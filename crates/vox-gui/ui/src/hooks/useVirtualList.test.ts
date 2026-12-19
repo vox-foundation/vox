@@ -12,6 +12,8 @@ function makeContainerRef(height: number) {
     value: () => ({ height, width: 400, top: 0, left: 0, right: 400, bottom: height, x: 0, y: 0, toJSON: () => {} }),
   });
   Object.defineProperty(el, 'offsetHeight', { value: height });
+  Object.defineProperty(el, 'clientHeight', { value: height });
+  Object.defineProperty(el, 'clientWidth', { value: 400 });
   return { current: el } as React.RefObject<HTMLDivElement>;
 }
 

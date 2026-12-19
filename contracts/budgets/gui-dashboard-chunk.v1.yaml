@@ -6,7 +6,7 @@
 #   1. Vite production build of dashboard-chunk-baseline-entry.ts (layout helpers only)
 #   2. Vite production build of dashboard-chunk-entry.ts (dnd-kit + recharts probe)
 #   3. react/react-dom externalized on both builds (incremental beyond app shell)
-#   4. es2022 target, esbuild minify; gzip via Node zlib.gzipSync
+#   4. es2022 target, oxc minify; gzip via Node zlib.gzipSync
 #   5. Incremental gzip = full chunk gzip − baseline chunk gzip
 #   6. Measurement runs in a child Node process (Vitest-safe)
 #
@@ -22,7 +22,7 @@ budget:
   measurement:
     tool: vite
     target: es2022
-    minify: esbuild
+    minify: oxc
     externals:
       - react
       - react-dom

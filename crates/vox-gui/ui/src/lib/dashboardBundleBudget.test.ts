@@ -10,7 +10,7 @@ import {
  * Measurement (see contracts/budgets/gui-dashboard-chunk.v1.yaml):
  * - Two Vite production builds (baseline vs full dashboard chunk entry)
  * - react / react-dom externalized (incremental lazy chunk beyond app shell)
- * - es2022 target, esbuild minify (matches vite.config.ts production defaults)
+ * - es2022 target, oxc minify (matches vite.config.ts production defaults)
  * - Incremental gzip = full chunk gzip − baseline chunk gzip (layout-only helpers)
  * - Measurement runs in a child Node process (Vitest-safe)
  *
