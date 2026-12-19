@@ -55,11 +55,11 @@
 
 ### Screenshots (Phase 646)
 
-- [ ] **SHOT-01**: Axis tour and CV loupe HD assets are true-resolution (`*-2560.webp` >= 2560 px wide) from `1440x900@2x` captures; encoder refuses to upscale.
-- [ ] **SHOT-02**: Frontpage hero uses a sharp live Vox Axis capture (light/dark) at >= 2x its display width.
-- [ ] **SHOT-03**: A single screenshot SSOT manifest covers every docs/README screenshot; a CI gate fails on unlisted, orphaned, duplicate or under-resolution images.
-- [ ] **SHOT-04**: Tutorials and how-tos showing Vox Axis use current SSOT captures with alt text; stale images removed.
-- [ ] **SHOT-05**: Captures refresh autonomously on GUI hash drift (scheduled/`docs-deploy.yml` job opens or updates a PR), and the frontpage spec asserts naturalWidth >= 2x rendered width.
+- [x] **SHOT-01**: Axis tour and CV loupe HD assets are true-resolution (`*-2560.webp` >= 2560 px wide) from `1440x900@2x` captures; encoder refuses to upscale.
+- [x] **SHOT-02**: Frontpage hero uses a sharp live Vox Axis capture (light/dark) at >= 2x its display width.
+- [x] **SHOT-03**: A single screenshot SSOT manifest covers every docs/README screenshot; a CI gate fails on unlisted, orphaned, duplicate or under-resolution images.
+- [x] **SHOT-04**: Tutorials and how-tos showing Vox Axis use current SSOT captures with alt text; stale images removed.
+- [x] **SHOT-05**: Captures refresh autonomously on GUI hash drift (scheduled/`docs-deploy.yml` job opens or updates a PR), and the frontpage spec asserts naturalWidth >= 2x rendered width.
 
 ## Deferred Requirements (`v12.0+`)
 
@@ -110,11 +110,11 @@
 | AUDIT-03 | Phase 645 | Pending |
 | AUDIT-04 | Phase 645 | Pending |
 | AUDIT-05 | Phase 645 | Pending |
-| SHOT-01 | Phase 646 | Pending |
-| SHOT-02 | Phase 646 | Pending |
-| SHOT-03 | Phase 646 | Pending |
-| SHOT-04 | Phase 646 | Pending |
-| SHOT-05 | Phase 646 | Pending |
+| SHOT-01 | Phase 646 | Complete |
+| SHOT-02 | Phase 646 | Complete |
+| SHOT-03 | Phase 646 | Complete |
+| SHOT-04 | Phase 646 | Complete |
+| SHOT-05 | Phase 646 | Complete |
 
 **Coverage:**
 - v11.4 requirements: `30` total
