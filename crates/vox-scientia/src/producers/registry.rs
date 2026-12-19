@@ -73,8 +73,9 @@ impl ProducerRegistry {
             super::socrates_telemetry::SocratesTelemetryProducer::new(codex.clone()),
         ));
         reg.register(Box::new(
-            super::mens_training_run::MensTrainingRunProducer::new(codex),
+            super::mens_training_run::MensTrainingRunProducer::new(codex.clone()),
         ));
+        reg.register(Box::new(super::chat_claims::ChatClaimsProducer::new(codex)));
         reg
     }
 }
@@ -88,6 +89,15 @@ impl Default for ProducerRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn default_with_codex_registers_chat_claims_producer() {
+        let codex = vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+            .await
+            .expect("in-memory codex");
+        let reg = ProducerRegistry::default_with_codex(codex);
+        assert!(reg.producer_names().contains(&"chat_claims"));
+    }
 
     #[tokio::test]
     async fn default_with_codex_registers_mens_training_run_producer() {
