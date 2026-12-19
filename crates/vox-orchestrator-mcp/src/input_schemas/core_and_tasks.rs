@@ -71,8 +71,8 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         }
 
         // ── Orchestrator status / no-arg tools ───────────────────────────────
-        "vox_orchestrator_status"
-        | "vox_orchestrator_persistence_outbox_lifecycle"
+        "vox_orchestrator_status" => derived_tool_schema!(crate::params::OrchestratorStatusParams),
+        "vox_orchestrator_persistence_outbox_lifecycle"
         | "vox_rebalance"
         | "vox_lock_status"
         | "vox_file_graph"

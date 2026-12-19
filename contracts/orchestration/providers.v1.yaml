@@ -120,7 +120,7 @@ providers:
       migration_window_days: 90
 
   - name: HuggingFaceRouter
-    description: "HuggingFace Dedicated Endpoints / TGI"
+    description: "HuggingFace Inference Endpoints (OpenAI-compatible; vLLM/SGLang engines; TGI archived Mar 2026 and not used)"
     secret_id: "HuggingFaceToken"
     supports_openai_compat: true
     default_route_kind: "HuggingFace"

@@ -55,6 +55,58 @@ pub const RATE_LIMITED_ERROR_CLASS: &str = "rate-limited";
 /// a separate HTTP-issuing path — see that module's doc for why there are two).
 pub const RATE_LIMITED_PREFIX: &str = "RATE_LIMITED: ";
 
+/// Prefix `llm_chat` returns when strict offline mode refuses a model endpoint.
+pub const OFFLINE_REFUSED_PREFIX: &str = "OFFLINE_REFUSED: ";
+
+/// Strict offline mode (`--offline` exports `VOX_POPULI_OFFLINE=1|true|yes`, CTRL-05):
+/// model dispatch may reach loopback only, and never through a proxy. Returns the
+/// refusal message, or `None` when the call may proceed. Same env and policy as
+/// `vox_populi::transport::privacy_ledger::validate_outbound_endpoint` (which this
+/// crate cannot depend on).
+pub fn offline_egress_refusal(base_url: &str) -> Option<String> {
+    let offline = std::env::var("VOX_POPULI_OFFLINE")
+        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"));
+    if !offline {
+        return None;
+    }
+    let proxied = [
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+    ]
+    .iter()
+    .any(|k| std::env::var(k).is_ok_and(|v| !v.trim().is_empty()));
+    offline_refusal(base_url, proxied)
+}
+
+fn offline_refusal(base_url: &str, proxied: bool) -> Option<String> {
+    let loopback = reqwest::Url::parse(base_url)
+        .ok()
+        .filter(|u| u.username().is_empty() && u.password().is_none())
+        .and_then(|u| {
+            let host = u
+                .host_str()?
+                .trim_start_matches('[')
+                .trim_end_matches(']')
+                .to_string();
+            Some(
+                host.eq_ignore_ascii_case("localhost")
+                    || host
+                        .parse::<std::net::IpAddr>()
+                        .is_ok_and(|ip| ip.is_loopback()),
+            )
+        })
+        .unwrap_or(false);
+    (proxied || !loopback).then(|| {
+        format!(
+            "{OFFLINE_REFUSED_PREFIX}offline mode allows loopback model endpoints only, without a proxy (got {base_url})"
+        )
+    })
+}
+
 /// Normalizes an egress/internal error class and optional HTTP status code onto
 /// the canonical taxonomy enum: `"rate_limited"`, `"timeout"`, `"auth_error"`,
 /// `"not_found"`, `"server_error"`, `"client_error"`, `"transport_error"`, `"unknown"`.
@@ -344,6 +396,9 @@ pub async fn llm_chat(
                 Ok(r) => r,
                 Err(e) => return Ok(Err(e)),
             };
+            if let Some(refusal) = offline_egress_refusal(&ereq.base_url) {
+                return Ok(Err(refusal));
+            }
             // `tool_calls`/`tool_call_id`/`name` pass straight through unchanged:
             // `LlmChatMessage::tool_calls` already reuses `vox_llm_egress::EgressToolCall`
             // (no JSON-string/Value conversion needed at this layer — that conversion is
@@ -1187,5 +1242,51 @@ pub(super) mod test_telemetry_capture {
             set_global_recorder(r.clone());
             r
         })
+    }
+}
+
+#[cfg(test)]
+mod offline_guard_tests {
+    use super::*;
+
+    #[test]
+    fn offline_policy_allows_only_unproxied_loopback() {
+        for ok in [
+            "http://127.0.0.1:11434/v1/chat/completions",
+            "http://localhost:8000/v1",
+            "http://[::1]:9000/chat",
+        ] {
+            assert_eq!(offline_refusal(ok, false), None, "{ok}");
+        }
+        for bad in [
+            "https://openrouter.ai/api/v1/chat/completions",
+            "http://198.51.100.7/chat",
+            "http://user:pw@127.0.0.1/chat",
+            "localhost:11434",
+        ] {
+            let msg = offline_refusal(bad, false).unwrap_or_default();
+            assert!(msg.starts_with(OFFLINE_REFUSED_PREFIX), "{bad}: {msg}");
+        }
+        assert!(offline_refusal("http://127.0.0.1:1/chat", true).is_some());
+    }
+
+    /// Wired path: `llm_chat` (what lowered `@ai` bodies call) refuses a remote
+    /// endpoint under `--offline` before any request is issued.
+    #[tokio::test]
+    #[serial_test::serial]
+    #[allow(unsafe_code)]
+    async fn llm_chat_refuses_remote_endpoint_when_offline() {
+        // SAFETY: serialized; restored below.
+        unsafe { std::env::set_var("VOX_POPULI_OFFLINE", "1") };
+        let mut cfg = LlmConfig::openrouter("openrouter/auto");
+        cfg.base_url = Some("http://198.51.100.7/chat/completions".into());
+        cfg.api_key = Some("test-key".into());
+        cfg.telemetry_skip_interaction = true;
+        let res = llm_chat(&ActivityOptions::new(), vec![], cfg).await;
+        unsafe { std::env::remove_var("VOX_POPULI_OFFLINE") };
+        match res {
+            ActivityResult::Ok(Err(e)) => assert!(e.starts_with(OFFLINE_REFUSED_PREFIX), "{e}"),
+            other => panic!("expected offline refusal, got {other:?}"),
+        }
     }
 }

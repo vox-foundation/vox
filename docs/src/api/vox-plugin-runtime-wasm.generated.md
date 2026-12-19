@@ -53,7 +53,6 @@ Install: `vox plugin install runtime-wasm`
 |---|---|
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
 | [`vox-skill-runtime`](./vox-skill-runtime.generated.md) | Normal |
-| [`vox-wasm-engine`](./vox-wasm-engine.generated.md) | Normal |
 
 ## Public API Surface
 
@@ -62,6 +61,7 @@ Install: `vox plugin install runtime-wasm`
 | Module | Description |
 |---|---|
 | `runtime` | — |
+| `wasm_engine` | — |
 
 ## Dependency Topology
 
@@ -73,8 +73,6 @@ graph {
     vox_plugin_runtime_wasm -> vox_plugin_api
     node vox_skill_runtime: "vox-skill-runtime"
     vox_plugin_runtime_wasm -> vox_skill_runtime
-    node vox_wasm_engine: "vox-wasm-engine"
-    vox_plugin_runtime_wasm -> vox_wasm_engine
 }
 ```
 
@@ -82,7 +80,11 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `runtime::WasmRuntime` | `pub struct WasmRuntime` | [`crates/vox-plugin-runtime-wasm/src/runtime.rs#L33-L35`](../../../crates/vox-plugin-runtime-wasm/src/runtime.rs#L33-L35) | Wasmtime-based WASI sandbox runtime.  Delegates all Wasmtime engine construction, WASI context wiring, and module execution to [`vox_wasm_engine::WasmHost`]. |
+| `struct` | `runtime::WasmRuntime` | `pub struct WasmRuntime` | [`crates/vox-plugin-runtime-wasm/src/runtime.rs#L33-L35`](../../../crates/vox-plugin-runtime-wasm/src/runtime.rs#L33-L35) | Wasmtime-based WASI sandbox runtime.  Delegates all Wasmtime engine construction, WASI context wiring, and module execution to [`crate::wasm_engine::WasmHost`]. |
 | `fn` | `runtime::new` | `pub fn new() -> Result<Self>` | [`crates/vox-plugin-runtime-wasm/src/runtime.rs#L39-L43`](../../../crates/vox-plugin-runtime-wasm/src/runtime.rs#L39-L43) | Create a new `WasmRuntime` with a fuel-enabled engine. |
 | `fn` | `runtime::with_fuel` | `pub fn with_fuel(fuel: u64) -> Result<Self>` | [`crates/vox-plugin-runtime-wasm/src/runtime.rs#L46-L49`](../../../crates/vox-plugin-runtime-wasm/src/runtime.rs#L46-L49) | Create a `WasmRuntime` with a custom fuel limit. |
+| `struct` | `wasm_engine::WasmRunOutcome` | `pub struct WasmRunOutcome` | [`crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L25-L34`](../../../crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L25-L34) | Outcome of a completed WASM module execution. |
+| `fn` | `wasm_engine::success` | `pub fn success(&self) -> bool` | [`crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L38-L40`](../../../crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L38-L40) | Returns `true` if the module exited successfully (exit code 0). |
+| `fn` | `wasm_engine::stdout_str` | `pub fn stdout_str(&self) -> std::borrow::Cow<'_, str>` | [`crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L43-L45`](../../../crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L43-L45) | Decode stdout as UTF-8, lossy. |
+| `fn` | `wasm_engine::stderr_str` | `pub fn stderr_str(&self) -> std::borrow::Cow<'_, str>` | [`crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L48-L50`](../../../crates/vox-plugin-runtime-wasm/src/wasm_engine/mod.rs#L48-L50) | Decode stderr as UTF-8, lossy. |
 

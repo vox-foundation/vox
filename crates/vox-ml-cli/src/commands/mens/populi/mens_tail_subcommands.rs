@@ -239,6 +239,9 @@ pub enum PopuliMensTail {
         plugin: String,
     },
 
+    /// Canary-ladder gates for `scripts/mens-canary-pipeline.vox` (check, verify-g4, curve, three-seed, decide, record).
+    #[command(subcommand)]
+    Canary(crate::commands::mens::canary::CanaryAction),
     /// Show each adapter run's per-spoke gate state from its receipts (no GPU).
     #[command(name = "gate-status")]
     GateStatus(crate::commands::mens::eval_gate::gate_status::GateStatusArgs),

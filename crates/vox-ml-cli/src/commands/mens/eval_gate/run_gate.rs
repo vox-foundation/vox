@@ -279,7 +279,15 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
                     }
                 }
                 vox_populi::mens::hub_sync::AutoSyncPlan::PublishAndRefresh { spokes } => {
-                    for spoke in spokes {
+                    // HUBS-04/05: no publish without a passing live quantized-endpoint receipt.
+                    let live_gate = super::live_promotion::require_live_endpoint_gate_for_publish(
+                        &run_dir,
+                        overall_passed,
+                    );
+                    if let Err(e) = &live_gate {
+                        eprintln!("  {} HF publish refused: {e:#}", "✗".red());
+                    }
+                    for spoke in spokes.into_iter().filter(|_| live_gate.is_ok()) {
                         match vox_populi::mens::hub_sync::publish_adapter_run_dir_with_spoke_blocking(
                             &run_dir,
                             None,

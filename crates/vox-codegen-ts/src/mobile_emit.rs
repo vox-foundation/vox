@@ -13,7 +13,7 @@
 //! **Capability SSOT:** Android/iOS permission hints for broader `@uses(...)` capabilities are defined in
 //! `contracts/capability/runtime-capabilities.v1.yaml` and projected to JSON as
 //! `runtime-capabilities.projection.json` next to Tauri packaging hints when **`vox compile`** runs
-//! `vox_tauri_codegen::emit_tauri_packaging_hints` with the repository contracts root discovered from the manifest path.
+//! `vox_codegen::tauri_codegen::emit_tauri_packaging_hints` with the repository contracts root discovered from the manifest path.
 
 use vox_compiler::shell_projection::ShellProjectionModule;
 

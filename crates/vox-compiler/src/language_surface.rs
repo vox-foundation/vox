@@ -1,6 +1,6 @@
 //! Single source of truth for **keyword** and **decorator** surface strings.
 //!
-//! The constants now live in the zero-dependency [`vox_language_surface`] crate so that
+//! The constants now live in the dependency-free [`vox_grammar_export::language_surface`] module so that
 //! both this crate and `vox-grammar-export` can share one SSOT without a cyclic
 //! dependency (`vox-compiler` depends on `vox-grammar-export`). They are re-exported here
 //! unchanged — every existing `vox_compiler::language_surface::*` path keeps working.
@@ -10,7 +10,7 @@
 //!
 //! See `docs/src/architecture/language-surface-ssot.md`.
 
-pub use vox_language_surface::*;
+pub use vox_grammar_export::language_surface::*;
 
 /// Returns a drift description when [`crate::feature_matrix::DecoratorFeature::ALL`]
 /// and [`LEXER_AT_DECORATORS`] disagree on membership (not just count).

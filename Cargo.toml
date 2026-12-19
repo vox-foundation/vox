@@ -5,9 +5,13 @@ exclude = [
     "crates/.vox",
     "crates/_corpus_verify_tmp",
     "crates/vox-cargo-shim",
+    # Offline generator with its own standalone manifest (see its Cargo.toml).
+    "crates/vox-scientia-jsonschema-codegen",
+    # Source-only: embedded into vox-codegen via #[path] (codegen_ts / codegen_svelte).
+    "crates/vox-codegen-svelte",
+    "crates/vox-codegen-ts",
     "crates/vox-arch-check/tests/fixtures/missing-desc",
 
-    "crates/vox-plugin-cloud",
     "crates/vox-plugin-host/tests/fixtures/noop-code",
     "crates/vox-plugin-host/tests/fixtures/noop-code-bad-abi",
     "crates/vox-plugin-host/tests/fixtures/noop-skill",
@@ -34,10 +38,7 @@ categories = ["development-tools", "compilers"]
 
 [workspace.lints.rust]
 unsafe_code = "warn"
-# `standalone` is vox-codegen-ts's own feature; the crate is also #[path]-embedded
-# into vox-codegen (where the feature isn't set), so declare it known to silence the
-# unexpected_cfgs warning in that embed context.
-unexpected_cfgs = { level = "deny", check-cfg = ['cfg(feature, values("standalone"))'] }
+unexpected_cfgs = "deny"
 
 [workspace.lints.clippy]
 all = "warn"
@@ -81,8 +82,6 @@ vox-cli                   = { path = "crates/vox-cli" }
 vox-bounded-fs            = { path = "crates/vox-bounded-fs", version = "0.7.0" }
 vox-compiler              = { path = "crates/vox-compiler" }
 vox-codegen         = { path = "crates/vox-codegen", default-features = false }
-vox-codegen-ts      = { path = "crates/vox-codegen-ts" }
-vox-codegen-svelte  = { path = "crates/vox-codegen-svelte" }
 vox-rn-codegen      = { path = "crates/vox-rn-codegen" }
 vox-config                = { path = "crates/vox-config" }
 vox-config-derive         = { path = "crates/vox-config-derive" }
@@ -119,7 +118,6 @@ vox-git                   = { path = "crates/vox-git", version = "0.7.0" }
 vox-vcs                   = { path = "crates/vox-vcs" }
 vox-constrained-gen       = { path = "crates/vox-constrained-gen" }
 vox-grammar-export        = { path = "crates/vox-grammar-export" }
-vox-language-surface      = { path = "crates/vox-language-surface" }
 
 vox-lsp                   = { path = "crates/vox-lsp" }
 vox-gamify                 = { path = "crates/vox-gamify" }
@@ -127,7 +125,6 @@ vox-hf-layout              = { path = "crates/vox-hf-layout", version = "0.7.0" 
 vox-populi                = { path = "crates/vox-populi" }
 vox-populi-types          = { path = "crates/vox-populi-types" }
 vox-ml-cli                  = { path = "crates/vox-ml-cli" }
-vox-mesh-policy           = { path = "crates/vox-mesh-policy", version = "0.7.0" }
 vox-mesh-transport        = { path = "crates/vox-mesh-transport", version = "0.7.0" }
 vox-mesh-types            = { path = "crates/vox-mesh-types", version = "0.7.0" }
 
@@ -137,10 +134,8 @@ vox-speech                = { path = "crates/vox-speech" }
 vox-orchestrator          = { path = "crates/vox-orchestrator" }
 vox-research-shim              = { path = "crates/vox-research-shim" }
 
-vox-orchestrator-test-helpers = { path = "crates/vox-orchestrator-test-helpers" }
 vox-orchestrator-mcp      = { path = "crates/vox-orchestrator-mcp" }
 vox-orchestrator-queue    = { path = "crates/vox-orchestrator-queue" }
-vox-orchestrator-driver   = { path = "crates/vox-orchestrator-driver" }
 vox-orchestrator-d        = { path = "crates/vox-orchestrator-d" }
 vox-orchestrator-types    = { path = "crates/vox-orchestrator-types", version = "0.7.0" }
 vox-orchestrator-models   = { path = "crates/vox-orchestrator-models" }
@@ -156,7 +151,6 @@ vox-plugin-nvml-probe     = { path = "crates/vox-plugin-nvml-probe" }
 vox-plugin-runtime-container = { path = "crates/vox-plugin-runtime-container" }
 vox-plugin-runtime-wasm   = { path = "crates/vox-plugin-runtime-wasm" }
 vox-plugin-publication    = { path = "crates/vox-plugin-publication" }
-vox-wasm-engine           = { path = "crates/vox-wasm-engine" }
 vox-package                    = { path = "crates/vox-package" }
 vox-package-types              = { path = "crates/vox-package-types" }
 
@@ -168,7 +162,6 @@ vox-cli-ci                = { path = "crates/vox-cli-ci" }
 vox-cli-share            = { path = "crates/vox-cli-share" }
 vox-cli-research          = { path = "crates/vox-cli-research" }
 vox-cli-review            = { path = "crates/vox-cli-review" }
-vox-cli-contracts         = { path = "crates/vox-cli-contracts" }
 
 
 vox-project-scaffold      = { path = "crates/vox-project-scaffold" }
@@ -179,9 +172,7 @@ vox-research-events       = { path = "crates/vox-research-events" }
 
 
 vox-quantize             = { path = "crates/vox-quantize", version = "0.7.0" }
-vox-rename-registry       = { path = "crates/vox-rename-registry" }
 vox-repository            = { path = "crates/vox-repository" }
-vox-shell-stdlib-types    = { path = "crates/vox-shell-stdlib-types" }
 vox-rule-pack             = { path = "crates/vox-rule-pack", version = "0.7.0" }
 vox-actor-runtime               = { path = "crates/vox-actor-runtime" }
 vox-scaling-policy        = { path = "crates/vox-scaling-policy", version = "0.7.0" }
@@ -195,7 +186,6 @@ vox-workflow-runtime      = { path = "crates/vox-workflow-runtime" }
 vox-search                = { path = "crates/vox-search" }
 vox-similarity            = { path = "crates/vox-similarity", version = "0.7.0" }
 vox-skill-discovery       = { path = "crates/vox-skill-discovery" }
-vox-tauri-codegen         = { path = "crates/vox-tauri-codegen" }
 vox-tauri-stt             = { path = "crates/vox-tauri-stt" }
 vox-term                  = { path = "crates/vox-term" }
 vox-terminal-core         = { path = "crates/vox-terminal-core" }
@@ -219,7 +209,6 @@ serde_json         = "1"
 serde_yaml         = { package = "serde_yaml_ng", version = "0.10" }
 toml               = "0.8"
 toml_edit          = "0.22"
-typify             = "0.7"
 miette             = { version = "7.6", features = ["fancy"] }
 aho-corasick       = "1"
 nucleo             = { version = "0.5" }
@@ -428,7 +417,6 @@ tiktoken-rs        = { version = "0.12", default-features = false }
 tower              = { version = "0.5", default-features = false }
 tower-lsp-server   = "0.23"
 # Serde schemas (v0.8 alias used by some crates)
-schemars08         = { package = "schemars", version = "0.8" }
 # Rand extras
 rand_distr         = "0.4"
 rand09             = { package = "rand", version = "0.9", features = ["small_rng"] }
@@ -461,10 +449,20 @@ candle-core = { path = "patches/candle-core-0.10.2" }
 lto = "thin"
 strip = "debuginfo"
 
+# CI builds are thrown away after the job: skip LTO and debuginfo, keep codegen
+# parallel. Shipped artifacts use `dist`, which is unchanged.
 [profile.ci]
 inherits = "release"
-lto = "thin"
+lto = "off"
+codegen-units = 16
+debug = 0
+incremental = false
 strip = "debuginfo"
+
+# Test binaries: no debuginfo (smaller binaries, faster links). Library code
+# under test still uses `dev` (debug = 1) for its line tables.
+[profile.test]
+debug = 0
 
 # Distribution profile: fat LTO + single codegen unit + symbol stripping.
 # Produces the smallest, fastest binaries for shipping.

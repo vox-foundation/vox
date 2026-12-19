@@ -178,7 +178,7 @@ Real LoC as of 2026-05-28:
 | `crates/vox-codegen/src/codegen_rust/emit/` | 4,751 | Library production; CLI broken at `main_boot.rs:288` |
 | `crates/vox-workflow-runtime/` | 3,058 | Production |
 | `crates/vox-actor-runtime/` | 8,745 | Production |
-| `crates/vox-tauri-codegen/` | 401 | Production |
+| `crates/vox-codegen/` | 401 | Production |
 | `crates/vox-gui/` (Rust + TS) | ~90 | Working desktop |
 | `crates/vox-tauri-stt/` (Rust glue + Kotlin + Swift) | 6,138 | Native code unwired; Rust returns "not connected" |
 | `crates/vox-populi/src/inference/` | (unmeasured here; assumed ~3-5K) | Production for desktop |
@@ -617,7 +617,7 @@ Files are written only if not present (scaffold-once behavior, matching existing
 }
 ```
 
-`app.json` template injects `expo.name` + `expo.slug` + `expo.ios.bundleIdentifier` + `expo.android.package` from `Vox.toml` metadata via the existing `vox-tauri-codegen`-style identifier projection.
+`app.json` template injects `expo.name` + `expo.slug` + `expo.ios.bundleIdentifier` + `expo.android.package` from `Vox.toml` metadata via the existing `vox-codegen`-style identifier projection.
 
 ### §7.3 LoC budget
 
@@ -955,13 +955,13 @@ On EAS Build, this happens in a build hook (`eas-build-pre-install`).
 The following are NOT modified by this spec:
 
 - `crates/vox-gui/` — desktop dashboard, stays Tauri 2.
-- `crates/vox-tauri-codegen/` (401 LoC) — continues to emit `tauri.conf.json` and capability projections for desktop only. Mobile-related projection code is removed.
+- `crates/vox-codegen/` (401 LoC) — continues to emit `tauri.conf.json` and capability projections for desktop only. Mobile-related projection code is removed.
 - The web-target emit (`codegen_ts` non-RN modules) — no behavioral changes; only refactored to consume `LayoutNode` (§4) instead of producing JSX inline. Snapshots stay byte-equal.
 - `crates/vox-codegen/src/codegen_rust/` — entirely server-side, unchanged. The mobile target does NOT emit Rust app code; the device-side Rust is `vox-runtime-rn` (via uniffi).
 
 ### §12.2 What narrows
 
-- `crates/vox-tauri-codegen/` loses any mobile-specific config emit (e.g. mobile capability filtering for AndroidManifest entries — that work moves to the Expo config plugin in §9).
+- `crates/vox-codegen/` loses any mobile-specific config emit (e.g. mobile capability filtering for AndroidManifest entries — that work moves to the Expo config plugin in §9).
 - `crates/vox-codegen-ts/src/mobile_emit.rs` becomes target-agnostic (~80 LoC), no longer emits `@tauri-apps/api` directly.
 
 ### §12.3 What retires
@@ -972,7 +972,7 @@ The following are NOT modified by this spec:
 
 | Change | LoC |
 |---|---:|
-| `vox-tauri-codegen` mobile bits removal | -80 |
+| `vox-codegen` mobile bits removal | -80 |
 | `mobile_emit.rs` refactor to adapter | -40 |
 | `vox-tauri-stt` deletion | -6,138 |
 | **Net delta** | **-6,258** |
@@ -1146,7 +1146,7 @@ This is a significant net deletion. The deleted code's responsibilities are abso
 
 - `crates/vox-tauri-stt/` deleted (§12.3).
 - `crates/vox-codegen-ts/src/mobile_emit.rs` finalized: no `@tauri-apps/api` references in either lowering.
-- Tauri-mobile-specific projections in `vox-tauri-codegen` removed.
+- Tauri-mobile-specific projections in `vox-codegen` removed.
 - Docs: `docs/how-to/build-android.md`, `docs/how-to/build-ios.md` (new).
 - Tutorial: `docs/tutorials/build-a-mobile-app.md`.
 - Mental-tracker README updated, Vox.toml keywords updated.

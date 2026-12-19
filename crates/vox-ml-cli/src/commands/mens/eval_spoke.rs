@@ -30,12 +30,41 @@ pub enum SpokeEvalSuite {
     VuvV2Heldout,
     VoxArchRustBench,
     PolyglotUiInteropBench,
+    /// A frozen `mens/data/v118_powered` suite (id from [`V118_SUITES`]), paired by the relative gate.
+    V118(&'static str),
 }
+
+/// The frozen v11.8 powered, sealed-confirm and control suites (`contracts/eval/heldout-digests.v2.json`).
+/// `swe_bench_vox_seed` is mined from git history and is not digest-frozen.
+pub const V118_SUITES: [&str; 18] = [
+    "vuv_v2_powered_105",
+    "vuv_v2_sealed_confirm",
+    "vox_arch_powered_105",
+    "vox_arch_sealed_confirm",
+    "polyglot_interop_powered_105",
+    "polyglot_interop_sealed_confirm",
+    "harness_powered_105",
+    "harness_sealed_confirm",
+    "rust_powered_105",
+    "rust_sealed_confirm",
+    "humaneval_vox_control",
+    "harness_mcpbench_105",
+    "harness_mcpbench_sealed",
+    "harness_taubench_105",
+    "harness_taubench_sealed",
+    "humaneval_vox_control_py",
+    "humaneval_vox_control_ts",
+    "swe_bench_vox_seed",
+];
 
 impl SpokeEvalSuite {
     /// Parse a `--spoke` / `--suite` CLI identifier into a canonical suite.
     pub fn parse(raw: &str) -> Result<Self> {
-        match raw.trim().to_ascii_lowercase().as_str() {
+        let key = raw.trim().to_ascii_lowercase();
+        if let Some(id) = V118_SUITES.iter().find(|id| **id == key) {
+            return Ok(Self::V118(id));
+        }
+        match key.as_str() {
             "agent_episodes"
             | "agent-episodes"
             | "agents"
@@ -73,7 +102,8 @@ impl SpokeEvalSuite {
             | "ui_interop"
             | "ui-interop" => Ok(Self::PolyglotUiInteropBench),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vuv_v2_heldout, vox_arch_rust_bench, polyglot_ui_interop_bench, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vuv_v2_heldout, vox_arch_rust_bench, polyglot_ui_interop_bench, rust, harness, tool-selection, argument-generation, or a v118 suite: {})",
+                V118_SUITES.join(", ")
             ),
         }
     }
@@ -94,6 +124,7 @@ impl SpokeEvalSuite {
             Self::VuvV2Heldout => "vuv_v2_heldout",
             Self::VoxArchRustBench => "vox_arch_rust_bench",
             Self::PolyglotUiInteropBench => "polyglot_ui_interop_bench",
+            Self::V118(id) => id,
         }
     }
 
@@ -627,6 +658,250 @@ pub fn run_polyglot_ui_interop_bench_with_infer(
     ))
 }
 
+/// One `humaneval_vox_control` item: a `.vox` function whose reference carries `@test` fns.
+#[derive(Debug, Clone, Deserialize)]
+struct HumanEvalVoxItem {
+    id: String,
+    family: String,
+    prompt: String,
+    signature: String,
+    reference: String,
+    training_eligible: bool,
+}
+
+/// Run `code` with the reference's `@test` functions (the candidate's own tests dropped):
+/// admission (lex, parse, HIR, typeck, interpreter smoke) and then every reference test.
+/// Returns the failure reason, or `None` when all tests pass.
+fn humaneval_vox_failure(code: &str, reference: &str) -> Option<String> {
+    // ponytail: the candidate is cut at its first `@test`; a helper fn after its tests is lost.
+    let body = code.split("@test").next().unwrap_or_default().trim();
+    let tests = reference.find("@test").map_or("", |i| &reference[i..]);
+    let hir = match vox_corpus::corpus::corpus_readiness::verify_vox_admission_hir(&format!(
+        "{body}\n\n{tests}"
+    )) {
+        Ok(hir) => hir,
+        Err(r) => return Some(format!("{}: {}", r.stage, r.diagnostics.join("; "))),
+    };
+    if hir.tests.is_empty() {
+        return Some("reference has no @test fn".to_string());
+    }
+    let mut interp = vox_compiler::eval::Interpreter::new(100_000);
+    if let Err(e) = interp.run_module(&hir) {
+        return Some(format!("run_module: {e:?}"));
+    }
+    hir.tests
+        .iter()
+        .find_map(|t| match interp.call(&t.name, vec![]) {
+            Ok(_) => None,
+            Err(e) => Some(format!("{}: {e:?}", t.name)),
+        })
+}
+
+/// Evaluate `humaneval_vox_control`: the answer must pass the reference's hidden `@test` fns.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub fn run_humaneval_vox_control_with_infer(
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let raw = vox_bounded_fs::read_utf8_path_capped(items_path)
+        .with_context(|| format!("reading {}", items_path.display()))?;
+    let mut items = Vec::new();
+    for (idx, line) in raw
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+    {
+        let item: HumanEvalVoxItem = serde_json::from_str(line)
+            .with_context(|| format!("parsing line {} in {}", idx + 1, items_path.display()))?;
+        if item.training_eligible {
+            bail!("held-out item '{}' has training_eligible=true", item.id);
+        }
+        items.push(item);
+    }
+    if let Some(n) = limit {
+        items.truncate(n);
+    }
+    let system = vox_corpus::training::generate_training_system_prompt();
+    let mut suite_items = Vec::with_capacity(items.len());
+    for item in &items {
+        let user = format!(
+            "{}\n\nRequired signature:\n```vox\n{}\n```",
+            item.prompt.trim(),
+            item.signature.trim()
+        );
+        let resp = infer(&build_engine_wrapped_request(
+            &user,
+            &system,
+            max_tokens,
+            seed,
+            no_prefix_cache,
+        ))?;
+        let code = extract_generic_fenced_code(&extract_generated_text(&resp));
+        let reason = humaneval_vox_failure(&code, &item.reference).unwrap_or_default();
+        suite_items.push(vox_eval::suite_report::SuiteItem {
+            id: item.id.clone(),
+            group: item.family.clone(),
+            passed: reason.is_empty(),
+            reason,
+        });
+    }
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), items_path.display().to_string());
+    inputs.insert(
+        "scorer".to_string(),
+        "admission+reference-tests-v1".to_string(),
+    );
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "humaneval_vox_control",
+        subject,
+        suite_items,
+        json!({
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "seed": seed,
+            "prefix_cache": !no_prefix_cache,
+        }),
+        inputs,
+    ))
+}
+
+/// Template or reasoning residue in a generation: chat-template tokens, or a `<think>`
+/// that never closed (the answer was lost inside it).
+fn has_format_leakage(text: &str) -> bool {
+    ["<|im_start|>", "<|im_end|>", "<|endoftext|>"]
+        .iter()
+        .any(|t| text.contains(t))
+        || (text.contains("<think>") && !text.contains("</think>"))
+}
+
+/// Score one frozen [`V118_SUITES`] suite (`mens/data/v118_powered/<id>.v1.jsonl`) and label the
+/// report with `id`, the name the relative gate pairs `suite_report.<id>[.base].json` on.
+///
+/// `inputs` also carries what `vox mens canary receipt` reads, as decimal strings:
+/// `n_infra_errors` (always 0: any inference or harness error aborts the run, so no report is
+/// written), `n_cheated` (Rust answers refused for a sandbox-escape API), `n_format_leakage`
+/// ([`has_format_leakage`]) and `n_tool_hallucination` (a tool call in a code suite, or a call
+/// to a tool the harness item did not offer).
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub fn run_v118_suite_with_infer(
+    id: &str,
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let (mut n_format_leakage, mut n_tool_calls) = (0usize, 0usize);
+    let mut report = {
+        let mut observe = |req: &str| -> Result<String> {
+            let resp = infer(req)?;
+            let text = extract_generated_text(&resp);
+            n_format_leakage += usize::from(has_format_leakage(&text));
+            n_tool_calls += usize::from(vox_eval::episode::parse_tool_call(&text).is_some());
+            Ok(resp)
+        };
+        let rust = |suite: &str, observe: &mut dyn FnMut(&str) -> Result<String>| {
+            run_rust_bench_with_infer(
+                suite,
+                items_path,
+                subject,
+                max_tokens,
+                seed,
+                no_prefix_cache,
+                limit,
+                &vox_corpus::corpus::rust_bench::RunOpts::default(),
+                observe,
+            )
+        };
+        let (path, subj) = (items_path, subject);
+        let (mt, sd, npc) = (max_tokens, seed, no_prefix_cache);
+        match id {
+            _ if id.starts_with("vuv_v2_") => {
+                run_vuv_v2_bench_with_infer(path, subj, mt, sd, npc, limit, &mut observe)?
+            }
+            _ if id.starts_with("rust_") => rust("rust_bench", &mut observe)?,
+            _ if id.starts_with("vox_arch_") => rust("vox_arch_rust_bench", &mut observe)?,
+            _ if id.starts_with("polyglot_interop_") => run_polyglot_ui_interop_bench_with_infer(
+                path,
+                subj,
+                mt,
+                sd,
+                npc,
+                limit,
+                &mut observe,
+            )?,
+            _ if id.starts_with("harness_") => {
+                super::eval_harness_suites::run_v118_harness_with_infer(
+                    path,
+                    id,
+                    subj,
+                    mt,
+                    sd,
+                    npc,
+                    limit,
+                    &mut observe,
+                )?
+            }
+            "humaneval_vox_control" => {
+                run_humaneval_vox_control_with_infer(path, subj, mt, sd, npc, limit, &mut observe)?
+            }
+            _ if id.starts_with("humaneval_vox_control_") => {
+                super::eval_harness_suites::run_humaneval_control_lang_with_infer(
+                    path,
+                    id,
+                    subj,
+                    mt,
+                    sd,
+                    npc,
+                    limit,
+                    &mut observe,
+                )?
+            }
+            "swe_bench_vox_seed" => super::eval_harness_suites::run_swe_bench_vox_with_infer(
+                path,
+                &vox_corpus::training::contract::find_workspace_root()
+                    .context("swe_bench_vox_seed needs the workspace git repo")?,
+                subj,
+                mt,
+                sd,
+                npc,
+                limit,
+                &vox_corpus::corpus::v118_powered_suites::SweRunOpts::default(),
+                &mut observe,
+            )?,
+            other => bail!("no scorer for v118 suite `{other}`"),
+        }
+    };
+    report.suite = id.to_string();
+    let n_cheated = report
+        .items
+        .iter()
+        .filter(|i| i.reason.starts_with("refused:"))
+        .count();
+    // The harness runner counts only calls to tools its item did not offer.
+    let n_tool_hallucination = match report.inputs.get("n_tool_hallucination") {
+        Some(n) => n.clone(),
+        None => n_tool_calls.to_string(),
+    };
+    for (k, v) in [
+        ("n_infra_errors", "0".to_string()),
+        ("n_cheated", n_cheated.to_string()),
+        ("n_format_leakage", n_format_leakage.to_string()),
+        ("n_tool_hallucination", n_tool_hallucination),
+    ] {
+        report.inputs.insert(k.to_string(), v);
+    }
+    Ok(report)
+}
+
 /// Write a `SuiteReport` with an optional additive `timing` object to `out_path`.
 pub fn write_suite_report_with_timing(
     out_path: &Path,
@@ -754,6 +1029,13 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
         }
         p => resolve_vuv_items(p.as_deref(), default_vuv_rel)?,
     };
+    if matches!(suite, SpokeEvalSuite::V118(_)) && args.adapter.is_none() && args.out.is_none() {
+        bail!(
+            "a base-model run of `{}` needs -o <run>/suite_report.{}.base.json, the name the relative gate pairs on",
+            suite.canonical_name(),
+            suite.canonical_name()
+        );
+    }
     let out_path = args
         .out
         .clone()
@@ -1042,6 +1324,22 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             &mut infer,
                         )
                     }
+                    SpokeEvalSuite::V118(id) => {
+                        let items_path = resolve_dataset_path(&format!(
+                            "{}/{id}.v1.jsonl",
+                            vox_corpus::corpus::v118_powered_suites::V118_POWERED_DIR
+                        ))?;
+                        run_v118_suite_with_infer(
+                            id,
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
                     SpokeEvalSuite::Salvage | SpokeEvalSuite::HarnessCombined => {
                         unreachable!("handled above")
                     }
@@ -1083,6 +1381,11 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
             "truncation_rate": summary.truncation_rate,
         });
         write_suite_report_with_timing(&out_path, &report, Some(timing_json))?;
+        if let (SpokeEvalSuite::V118(id), Some(dir)) = (suite, out_path.parent())
+            && id.starts_with("humaneval_vox_control")
+        {
+            super::eval_harness_suites::write_humaneval_cross_language(dir)?;
+        }
         eprintln!(
             "  {} {}: {}/{} passed ({:.1}%) [cached={}, generated={}] -> {}",
             "✓".green(),
@@ -1242,7 +1545,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_root() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+        crate::commands::mens::ensure_v118_suites()
     }
 
     #[test]
@@ -1761,5 +2064,93 @@ mod tests {
         assert_eq!(combined.groups.len(), 6);
         assert_eq!(combined.items[0].id, "condense::case_0");
         assert_eq!(combined.items[0].group, "condense");
+    }
+
+    #[test]
+    fn v118_suites_parse_and_name_the_reports_the_relative_gate_pairs() {
+        for id in V118_SUITES {
+            let suite = SpokeEvalSuite::parse(id).unwrap();
+            assert_eq!(suite, SpokeEvalSuite::V118(id));
+            assert_eq!(
+                suite.default_report_filename(),
+                format!("suite_report.{id}.json")
+            );
+            assert!(
+                repo_root()
+                    .join(format!("mens/data/v118_powered/{id}.v1.jsonl"))
+                    .is_file()
+            );
+        }
+        // A base-model run must name its `.base.json` output.
+        let err = run_eval_spoke_cli(EvalSpokeArgs {
+            spoke: "rust_powered_105".to_string(),
+            base_model: Some("Qwen/Qwen3.5-4B".to_string()),
+            adapter: None,
+            no_prefix_cache: false,
+            resume: false,
+            out: None,
+            max_tokens: 8,
+            limit: None,
+            seed: 42,
+            endpoint: None,
+            endpoint_model: None,
+            vuv_items: None,
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains(".base.json"), "{err}");
+    }
+
+    #[test]
+    fn humaneval_vox_control_runs_the_reference_tests() {
+        let raw = std::fs::read_to_string(
+            repo_root().join("mens/data/v118_powered/humaneval_vox_control.v1.jsonl"),
+        )
+        .unwrap();
+        let items: Vec<HumanEvalVoxItem> = raw
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(items.len(), 48);
+        for item in &items {
+            assert_eq!(
+                humaneval_vox_failure(&item.reference, &item.reference),
+                None,
+                "{}",
+                item.id
+            );
+        }
+        let gcd = &items
+            .iter()
+            .find(|i| i.id == "v118_hevox_math_001")
+            .unwrap()
+            .reference;
+        let wrong = "fn hevox_gcd(a: int, b: int) to int {\n    return a\n}";
+        assert!(
+            humaneval_vox_failure(wrong, gcd).is_some(),
+            "a wrong body passes"
+        );
+    }
+
+    #[test]
+    fn v118_runner_labels_the_suite_and_records_receipt_inputs() {
+        let path = repo_root().join("mens/data/v118_powered/vuv_v2_sealed_confirm.v1.jsonl");
+        let r = run_v118_suite_with_infer(
+            "vuv_v2_sealed_confirm",
+            &path,
+            "x",
+            8,
+            42,
+            false,
+            Some(4),
+            &mut |_| Ok(json!({"generated_text": "<think>never closed"}).to_string()),
+        )
+        .unwrap();
+        assert_eq!(r.suite, "vuv_v2_sealed_confirm");
+        assert_eq!(r.passed, 0);
+        assert_eq!(r.inputs["n_infra_errors"], "0");
+        assert_eq!(r.inputs["n_cheated"], "0");
+        assert_eq!(r.inputs["n_format_leakage"], "4");
+        assert_eq!(r.inputs["n_tool_hallucination"], "0");
     }
 }

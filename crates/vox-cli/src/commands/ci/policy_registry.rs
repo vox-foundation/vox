@@ -86,8 +86,8 @@ pub fn code_audit_entries() -> Vec<PolicyEntry> {
 
 /// Enumerate `contracts/ci/check-targets.v1.yaml` into `audit-check` entries.
 pub fn audit_check_entries(repo_root: &Path) -> Result<Vec<PolicyEntry>, String> {
-    use vox_cli_contracts::CheckProvider;
-    // Logic lives in the CheckProvider impl (vox-cli-contracts seam); this thin
+    use vox_cli_ci::cli_contracts::CheckProvider;
+    // Logic lives in the CheckProvider impl (vox_cli_ci::cli_contracts seam); this thin
     // wrapper keeps the `Result<_, String>` shape its callers expect.
     super::providers::VoxCliProviders
         .load_check_targets(repo_root)

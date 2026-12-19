@@ -72552,37 +72552,6 @@
       "coverage": null
     },
     {
-      "id": "crate.vox-cli-contracts",
-      "kind": "crate",
-      "title": "vox-cli-contracts",
-      "summary": "Trait seam between vox-cli (provides impls) and vox-cli-ci (consumes them), plus shared check-manifest types. Sync, no tokio — keep the floor low.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-cli-contracts",
-        "layer": 2,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-cli-contracts/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
       "id": "crate.vox-cli-core",
       "kind": "crate",
       "title": "vox-cli-core",
@@ -72788,68 +72757,6 @@
         "rule": "self"
       },
       "source_path": "crates/vox-codegen/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-codegen-svelte",
-      "kind": "crate",
-      "title": "vox-codegen-svelte",
-      "summary": "Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen.",
-      "op_id": null,
-      "status": null,
-      "domain": "compiler",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-codegen-svelte",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-codegen-svelte/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-codegen-ts",
-      "kind": "crate",
-      "title": "vox-codegen-ts",
-      "summary": "TypeScript / React codegen extracted from vox-codegen.",
-      "op_id": null,
-      "status": null,
-      "domain": "compiler",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-codegen-ts",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-codegen-ts/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",
@@ -73885,37 +73792,6 @@
       "coverage": null
     },
     {
-      "id": "crate.vox-language-surface",
-      "kind": "crate",
-      "title": "vox-language-surface",
-      "summary": "Single source of truth for Vox keyword/decorator/builtin surface strings. Has no logic dependencies (only the workspace-hack unifier), so vox-compiler and vox-grammar-export can share one SSOT without a cyclic dependency.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-language-surface",
-        "layer": 1,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-language-surface/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
       "id": "crate.vox-llm-config",
       "kind": "crate",
       "title": "vox-llm-config",
@@ -74028,37 +73904,6 @@
         "rule": "self"
       },
       "source_path": "crates/vox-mcp-registry/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-mesh-policy",
-      "kind": "crate",
-      "title": "vox-mesh-policy",
-      "summary": "Parses and pretty-prints donations.vox mesh policy files; defines WorkerDonationPolicy.",
-      "op_id": null,
-      "status": null,
-      "domain": "mesh",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-mesh-policy",
-        "layer": 2,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-mesh-policy/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",
@@ -74319,37 +74164,6 @@
       "coverage": null
     },
     {
-      "id": "crate.vox-orchestrator-driver",
-      "kind": "crate",
-      "title": "vox-orchestrator-driver",
-      "summary": "Thin L3 driver for embedding vox-orchestrator in CLI and MCP hosts.",
-      "op_id": null,
-      "status": null,
-      "domain": "orchestrator",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-orchestrator-driver",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-orchestrator-driver/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
       "id": "crate.vox-orchestrator-mcp",
       "kind": "crate",
       "title": "vox-orchestrator-mcp",
@@ -74431,37 +74245,6 @@
         "rule": "self"
       },
       "source_path": "crates/vox-orchestrator-queue/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-orchestrator-test-helpers",
-      "kind": "crate",
-      "title": "vox-orchestrator-test-helpers",
-      "summary": "Test fixtures and mocks for vox-orchestrator. Not for production code.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-orchestrator-test-helpers",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-orchestrator-test-helpers/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",
@@ -75311,37 +75094,6 @@
       "coverage": null
     },
     {
-      "id": "crate.vox-rename-registry",
-      "kind": "crate",
-      "title": "vox-rename-registry",
-      "summary": "Vox public-identifier rename registry and primitive-tag lookup (L0). Extracted from vox-compiler so tooling can use it without pulling in the full compiler.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-rename-registry",
-        "layer": 0,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-rename-registry/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
       "id": "crate.vox-repository",
       "kind": "crate",
       "title": "vox-repository",
@@ -75718,37 +75470,6 @@
       "coverage": null
     },
     {
-      "id": "crate.vox-shell-stdlib-types",
-      "kind": "crate",
-      "title": "vox-shell-stdlib-types",
-      "summary": "Shared data types for the Vox shell stdlib surface (std.fs.*, std.csv). L0 — zero workspace deps. Consumed by vox-compiler (interp path) and vox-actor-runtime (codegen path) to break the compiler↔runtime cycle.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-shell-stdlib-types",
-        "layer": 0,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-shell-stdlib-types/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
       "id": "crate.vox-similarity",
       "kind": "crate",
       "title": "vox-similarity",
@@ -75923,37 +75644,6 @@
         "rule": "self"
       },
       "source_path": "crates/vox-sql/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-tauri-codegen",
-      "kind": "crate",
-      "title": "vox-tauri-codegen",
-      "summary": "Emit minimal Tauri 2 shell files beside generated Vox Rust + Vite apps.",
-      "op_id": null,
-      "status": null,
-      "domain": "platform",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-tauri-codegen",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-tauri-codegen/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",
@@ -76202,37 +75892,6 @@
         "rule": "self"
       },
       "source_path": "crates/vox-vcs/",
-      "docs": [
-        {
-          "path": "docs/src/architecture/where-things-live.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": null
-    },
-    {
-      "id": "crate.vox-wasm-engine",
-      "kind": "crate",
-      "title": "vox-wasm-engine",
-      "summary": "Single-source-of-truth Wasmtime engine + WASI execution for Vox programs and skill plugins.",
-      "op_id": null,
-      "status": null,
-      "domain": "runtime",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": null,
-      "owner": {
-        "crate": "vox-wasm-engine",
-        "layer": 3,
-        "rule": "self"
-      },
-      "source_path": "crates/vox-wasm-engine/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",

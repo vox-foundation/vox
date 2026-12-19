@@ -678,6 +678,17 @@ fn resolve_populi_control_base(url_override: Option<String>) -> anyhow::Result<S
         .ok_or_else(|| anyhow::anyhow!("invalid or bind-all control URL: {}", raw.trim()))
 }
 
+/// Apply `--offline` by exporting `VOX_POPULI_OFFLINE=1`, which every
+/// `PopuliHttpClient` / `PopuliTransportState` constructor reads. Call before building either.
+pub fn apply_offline_flag(offline: bool) {
+    if offline {
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("VOX_POPULI_OFFLINE", "1");
+        }
+    }
+}
+
 /// Run a `vox populi` subcommand.
 pub async fn run(cmd: PopuliCli, global_json: bool) -> anyhow::Result<()> {
     match cmd {

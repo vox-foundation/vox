@@ -31,6 +31,9 @@ pub struct EncodedTrainStep {
     pub sample_weight: f64,
     pub token_weights: Option<Vec<f32>>,
     pub rejected: Option<EncodedRejectedStep>,
+    /// `syntax_spans` this row carried that the encoder could not rebase onto the ChatML text
+    /// (structural mismatch or invalid span); the trainer reports the sum as `skipped_syntax_spans`.
+    pub skipped_syntax_spans: usize,
 }
 
 /// One encoded, mask-validated training example buffered for sequence packing.

@@ -697,8 +697,47 @@ pub fn resolve_effective_profile(
         }
     }
 
+    enforce_lora_defaults(&mut p, &overrides)?;
+
     let _ = probe_gpu();
     Ok(p)
+}
+
+/// Largest `batch_size * grad_accum` (sequences per optimizer step) any preset may resolve to;
+/// the same bound `vox_eval::attempt_ledger` audits (`effective_batch_seqs <= 16`).
+pub const MAX_EFFECTIVE_BATCH_SEQS: usize = 16;
+
+/// Final pass over every resolved profile, whatever the model size or preset: `alpha = 2 * rank`
+/// unless `--alpha` was given, and `batch_size * grad_accum <= 16`. An explicit `--batch-size` and
+/// `--grad-accum` pair over the cap is refused; otherwise `grad_accum` (then `batch_size`) shrinks.
+fn enforce_lora_defaults(
+    p: &mut TrainPresetProfile,
+    overrides: &CliOverrides,
+) -> anyhow::Result<()> {
+    if overrides.alpha.is_none() {
+        p.alpha = 2.0 * p.rank as f32;
+    }
+    p.batch_size = p.batch_size.max(1);
+    p.grad_accum = p.grad_accum.max(1);
+    if p.batch_size * p.grad_accum > MAX_EFFECTIVE_BATCH_SEQS {
+        if overrides.batch_size.is_some()
+            && (overrides.grad_accum.is_some() || p.batch_size > MAX_EFFECTIVE_BATCH_SEQS)
+        {
+            anyhow::bail!(
+                "batch_size {} x grad_accum {} = {} sequences per step exceeds the {MAX_EFFECTIVE_BATCH_SEQS} cap",
+                p.batch_size,
+                p.grad_accum,
+                p.batch_size * p.grad_accum
+            );
+        }
+        if overrides.grad_accum.is_none() {
+            p.grad_accum = (MAX_EFFECTIVE_BATCH_SEQS / p.batch_size).max(1);
+        }
+        if p.batch_size * p.grad_accum > MAX_EFFECTIVE_BATCH_SEQS {
+            p.batch_size = MAX_EFFECTIVE_BATCH_SEQS / p.grad_accum;
+        }
+    }
+    Ok(())
 }
 
 /// Back-compat alias used in older docs.
@@ -929,6 +968,54 @@ mod preset_tests {
                 .expect("profile");
         // For a 7B model on 16GB, it should safely scale parameters down.
         assert!(profile.seq_len <= 384);
+    }
+
+    #[test]
+    #[serial]
+    fn every_resolved_preset_has_alpha_2r_and_capped_effective_batch() {
+        let dev = DeviceProfile::from_gpu_info("rtx 4080 super", 16384, "nvidia");
+        for name in [
+            "tiny",
+            "safe",
+            "4080",
+            "a100",
+            "distributed",
+            "mobile_edge",
+            "vox-gen",
+            "qwen3_dev_cpu",
+            "qwen3_16g",
+            "qwen3_24g",
+            "qwen3_48g",
+            "qwen3_96g",
+            "qwen35_0_8b",
+            "qwen35_9b",
+            "qwen38_27b",
+            "unknown_preset",
+        ] {
+            let p =
+                resolve_effective_profile(Some(name), dev.clone(), None, CliOverrides::default())
+                    .expect(name);
+            assert_eq!(p.alpha, 2.0 * p.rank as f32, "{name}: alpha must be 2r");
+            assert!(
+                p.batch_size * p.grad_accum <= MAX_EFFECTIVE_BATCH_SEQS,
+                "{name}: {}x{} over cap",
+                p.batch_size,
+                p.grad_accum
+            );
+        }
+        // An explicit rank without --alpha re-derives alpha; an explicit over-cap pair is refused.
+        let ov = CliOverrides {
+            rank: Some(8),
+            ..Default::default()
+        };
+        let p = resolve_effective_profile(Some("a100"), dev.clone(), None, ov).unwrap();
+        assert_eq!(p.alpha, 16.0);
+        let ov = CliOverrides {
+            batch_size: Some(8),
+            grad_accum: Some(8),
+            ..Default::default()
+        };
+        assert!(resolve_effective_profile(Some("a100"), dev, None, ov).is_err());
     }
 }
 

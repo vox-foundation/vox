@@ -10,7 +10,6 @@ vox-config = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
-sha2 = { workspace = true }
 sha3 = { workspace = true }
 hex = { workspace = true }
 vox-crypto = { workspace = true }
@@ -19,7 +18,6 @@ vox-db = { workspace = true }
 vox-db-types = { workspace = true }
 vox-actor-runtime = { workspace = true }
 tracing = { workspace = true }
-uuid = { workspace = true, features = ["v4", "serde"] }
 thiserror = { workspace = true }
 reqwest = { workspace = true, features = ["json"] }
 vox-http-client = { workspace = true }
@@ -38,8 +36,6 @@ pulldown-cmark = { workspace = true }
 tar = { workspace = true }
 flate2 = { workspace = true }
 
-tokio-stream = { workspace = true }
-scraper = { workspace = true }
 vox-search.workspace = true
 feed-rs = "2.3.1"
 nanopub = { workspace = true }

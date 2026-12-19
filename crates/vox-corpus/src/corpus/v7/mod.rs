@@ -15,7 +15,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use decontaminate::{
-    ContaminationHit, DecontaminateThresholds, HeldoutFirewall, REL_HELDOUT_SUITES,
+    BorderlineAdjudicator, ConservativeQuarantineAdjudicator, ContaminationHit,
+    DecontaminateThresholds, DeterministicHashedEmbedder, FourLayerDecontaminateConfig,
+    FourLayerFilterReport, HeldoutFirewall, QuarantineCandidate, REL_HELDOUT_SUITES,
+    REL_V118_POWERED_SUITES, SemanticEmbedder,
 };
 pub use harness_oracle::{
     AntiTautologyVerification, OracleVerification, ScaffoldedSnippet, extract_vox_code,

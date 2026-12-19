@@ -1,0 +1,56 @@
+{
+  "eval_suites": {
+    "vuv_v2_bench/items.v1.jsonl": { "count": 64, "under_105": true },
+    "vuv_v2_heldout/items.v1.jsonl": { "count": 24, "under_105": true },
+    "rust_bench/items.v1.jsonl": { "count": 80, "under_105": true },
+    "vox_arch_rust_bench/items.v1.jsonl": { "count": 64, "under_105": true },
+    "polyglot_ui_interop_bench/items.v1.jsonl": { "count": 64, "under_105": true },
+    "harness_suites/patch_edit.v1.jsonl": { "count": 24, "under_105": true },
+    "harness_suites/skill_dispatch.v1.jsonl": { "count": 24, "under_105": true },
+    "harness_suites/injection_resist.v1.jsonl": { "count": 24, "under_105": true },
+    "harness_suites/vox_native.v1.jsonl": { "count": 36, "under_105": true },
+    "harness_suites/condense_followup.v1.jsonl": { "count": 20, "under_105": true }
+  },
+  "jsx_tailwind_leaks": {
+    "verified_vox_codegen_v2.jsonl": { "total_leaks": 42 },
+    "mix_sources/rust_source.jsonl": { "total_leaks": 58 },
+    "mix_sources/v7_docs_idiom_qa.jsonl": { "total_leaks": 6 },
+    "mix_sources/v7_error_correction.jsonl": { "total_leaks": 3 },
+    "mix_sources/docs.jsonl": { "total_leaks": 45 },
+    "mix_sources/v7_codegen_verified.jsonl": { "total_leaks": 24 },
+    "mix_sources/v11_vox_lang_vuv2.jsonl": { "total_leaks": 1 },
+    "mix_sources/v11_ui_interop_arm_b.jsonl": { "total_leaks": 2 }
+  },
+  "heldout_collision_risks": {
+    "total_train_unique_prompts": 1109,
+    "heldout_prompt_exact_collisions": 0,
+    "known_domain_collisions": ["v11_cov_route_recipes -> /recipes route in heldout eval"]
+  },
+  "vuv_v2_real_compiler_primitives": {
+    "source_ssot": "crates/vox-codegen/src/web_ir/primitives/mod.rs",
+    "scroll_region_in_corpus": 0,
+    "diagnosis": "Real compiler primitive is `scroll_area` (3 occurrences in v11_vox_lang_vuv2.jsonl; 6 across all sources). Shell primitives (app_shell, dock_shell, split_pane, scroll_area, surface_header, status_bar) are starved below 15, explaining why 4B hallucinated `scroll_region` on 7/8 vuv_shells eval tasks.",
+    "vuv2_only": {
+      "stack": 4, "column": 98, "row": 63, "wrap": 0, "text": 256, "heading": 28,
+      "link": 0, "image": 0, "button": 250, "panel": 116, "card": 38, "list": 6,
+      "input": 14, "textarea": 3, "select": 4, "overlay": 12, "toast": 28, "drawer": 6,
+      "modal": 43, "app_shell": 3, "dock_shell": 3, "split_pane": 6, "bento_grid": 6,
+      "bento_card": 10, "scroll_area": 3, "surface_header": 11, "toolbar": 4, "status_bar": 7,
+      "icon": 4, "badge": 23, "avatar": 0, "combobox": 4, "switch": 12, "slider": 3,
+      "rotary_knob": 3, "tab": 9, "tabs": 3, "command_palette": 6, "dialog": 0, "popover": 4,
+      "dropdown_menu": 6, "sheet": 0, "data_table": 3, "stat_kpi": 3, "sparkline": 10,
+      "area_chart": 4, "terminal_well": 3, "empty_state": 3, "skeleton": 14
+    },
+    "all_sources": {
+      "stack": 107, "column": 941, "row": 594, "wrap": 11, "text": 2010, "heading": 351,
+      "link": 190, "image": 17, "button": 614, "panel": 333, "card": 59, "list": 388,
+      "input": 101, "textarea": 3, "select": 99, "overlay": 32, "toast": 47, "drawer": 10,
+      "modal": 74, "app_shell": 3, "dock_shell": 3, "split_pane": 6, "bento_grid": 6,
+      "bento_card": 13, "scroll_area": 6, "surface_header": 11, "toolbar": 6, "status_bar": 13,
+      "icon": 6, "badge": 24, "avatar": 0, "combobox": 4, "switch": 23, "slider": 7,
+      "rotary_knob": 3, "tab": 13, "tabs": 9, "command_palette": 6, "dialog": 1, "popover": 13,
+      "dropdown_menu": 6, "sheet": 1, "data_table": 6, "stat_kpi": 6, "sparkline": 16,
+      "area_chart": 4, "terminal_well": 3, "empty_state": 6, "skeleton": 15
+    }
+  }
+}

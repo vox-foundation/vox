@@ -40,20 +40,17 @@ vox-forge = { workspace = true, features = ["github", "gitlab"] }
 quick-xml = { workspace = true, features = ["serialize"] }
 reqwest = { workspace = true, features = ["multipart"] }
 vox-http-client = { workspace = true }
-mime_guess = { workspace = true }
 hex = { workspace = true }
 sha2 = { workspace = true }
 sha3 = { workspace = true }
 base64 = { workspace = true }
 urlencoding = { workspace = true }
 regex = { workspace = true }
-pulldown-cmark = { workspace = true }
 vox-bounded-fs = { workspace = true }
 vox-foundation = { workspace = true }
 vox-secrets = { workspace = true }
 vox-config = { workspace = true }
 vox-jsonschema-util.workspace = true
-unicode-segmentation = { workspace = true }
 vox-db = { workspace = true, optional = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
@@ -62,9 +59,7 @@ tokio = { workspace = true, features = ["test-util"] }
 tempfile = { workspace = true }
 axum = { workspace = true, features = ["http1", "tokio", "json", "query"] }
 jsonschema = { workspace = true, default-features = false }
-wiremock = { workspace = true }
 # Force deadpool's `rt_tokio_1` feature (see root Cargo.toml). Without it
 # `cargo test` builds (which pull wiremock + deadpool transitively) hit a
 # rustc-1.92 inference failure inside `deadpool::unmanaged::Pool::timeout_get`.
-deadpool = { workspace = true }
 vox-research-events = { workspace = true }

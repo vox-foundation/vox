@@ -133,6 +133,8 @@ pub struct LoraTrainingConfig {
     pub resume_from: Option<std::path::PathBuf>,
     pub epochs: usize,
     pub learning_rate: f64,
+    /// Linear-warmup optimizer steps; `0` = unset, resolved to `ceil(0.03 * total_steps)` by
+    /// [`Self::resolved_warmup_steps`].
     pub warmup_steps: usize,
     pub seed: u64,
     pub min_rating: u8,
@@ -188,6 +190,9 @@ pub struct LoraTrainingConfig {
     pub chatml: ChatmlConfig,
     /// Optional dynamic hook for running code evaluations (e.g. "cargo_build")
     pub reward_hook: Option<String>,
+    /// SFT-then-RLVR gate: `canary_receipt.json` of the finished SFT run; required when `reward_hook` is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sft_receipt: Option<std::path::PathBuf>,
     /// Process argv captured at training start — written to the manifest so a failed
     /// run can be relaunched with the exact same flags without operator memory.
     /// Defaulted to empty for backward serde compatibility with older configs.
@@ -233,10 +238,32 @@ pub struct LoraTrainingConfig {
     /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (`0.0` uses ORPO).
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub dpo_beta: f64,
+    /// QDoRA (trainable per-output magnitude over the LoRA direction); Candle QLoRA backends only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_dora: bool,
+    /// Dropout on the LoRA branch input (`0.0` = off; QDoRA needs `0.05..=0.10`).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub lora_dropout: f64,
+    /// OSFT consolidation: trainable share of each target weight's rank, applied when the adapter is merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub osft_unfreeze_rank_ratio: Option<f64>,
+    /// 3-seed `CANARY-03` challenger pass rates (percentage points); a spread above 7.7 pp switches the run to QDoRA.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qdora_seed_pass_rates_pp: Option<Vec<f64>>,
 }
 
 impl LoraTrainingConfig {
     /// Validate smart-tuning regularization and preference hyperparameters before training.
+    /// Explicit `warmup_steps`, else `ceil(0.03 * total_optimizer_steps)`.
+    #[must_use]
+    pub fn resolved_warmup_steps(&self, total_optimizer_steps: usize) -> usize {
+        if self.warmup_steps > 0 {
+            self.warmup_steps
+        } else {
+            total_optimizer_steps.saturating_mul(3).div_ceil(100)
+        }
+    }
+
     pub fn validate_smart_tuning(&self) -> anyhow::Result<()> {
         if !self.orpo_lambda.is_finite() || self.orpo_lambda < 0.0 {
             anyhow::bail!(
@@ -255,6 +282,30 @@ impl LoraTrainingConfig {
                 "dpo_beta > 0.0 ({}) requires orpo_lambda > 0.0 (got {}) so preference pairs are active",
                 self.dpo_beta,
                 self.orpo_lambda
+            );
+        }
+        if !self.lora_dropout.is_finite() || !(0.0..1.0).contains(&self.lora_dropout) {
+            anyhow::bail!("lora_dropout must be in [0, 1) (got {})", self.lora_dropout);
+        }
+        if self.use_dora && !(0.05..=0.10).contains(&self.lora_dropout) {
+            anyhow::bail!(
+                "use_dora needs lora_dropout in [0.05, 0.10] (got {})",
+                self.lora_dropout
+            );
+        }
+        if let Some(r) = self.osft_unfreeze_rank_ratio {
+            if !(r > 0.0 && r <= 1.0) {
+                anyhow::bail!("osft_unfreeze_rank_ratio must be in (0, 1] (got {r})");
+            }
+            if self.use_dora {
+                anyhow::bail!("OSFT (dense consolidation) and use_dora (adapter) are exclusive");
+            }
+        }
+        if let Some(rates) = &self.qdora_seed_pass_rates_pp
+            && (rates.len() != 3 || rates.iter().any(|r| !r.is_finite()))
+        {
+            anyhow::bail!(
+                "qdora_seed_pass_rates_pp needs exactly 3 finite pass rates (got {rates:?})"
             );
         }
         Ok(())
@@ -280,7 +331,7 @@ impl Default for LoraTrainingConfig {
             resume_from: None,
             epochs: 3,
             learning_rate: 2e-4,
-            warmup_steps: 100,
+            warmup_steps: 0,
             seed: 42,
             min_rating: 3,
             run_id: None,
@@ -313,6 +364,7 @@ impl Default for LoraTrainingConfig {
             allow_cpu_fallback: true,
             chatml: ChatmlConfig::default(),
             reward_hook: None,
+            sft_receipt: None,
             launch_argv: Vec::new(),
             gradient_checkpointing: false,
             max_runtime_secs: None,
@@ -325,6 +377,10 @@ impl Default for LoraTrainingConfig {
             orpo_lambda: 0.0,
             kl_beta: 0.0,
             dpo_beta: 0.0,
+            use_dora: false,
+            lora_dropout: 0.0,
+            osft_unfreeze_rank_ratio: None,
+            qdora_seed_pass_rates_pp: None,
         }
     }
 }
@@ -479,6 +535,15 @@ mod semcov_wave26_tests {
         let cfg = LoraTrainingConfig::default();
         assert!(cfg.rank > 0, "rank must be positive, got {}", cfg.rank);
         assert!(cfg.alpha > 0.0, "alpha must be positive, got {}", cfg.alpha);
+    }
+
+    #[test]
+    fn warmup_defaults_to_three_percent_of_total_steps() {
+        let mut cfg = LoraTrainingConfig::default();
+        assert_eq!(cfg.resolved_warmup_steps(1000), 30);
+        assert_eq!(cfg.resolved_warmup_steps(101), 4);
+        cfg.warmup_steps = 7;
+        assert_eq!(cfg.resolved_warmup_steps(1000), 7);
     }
 
     #[test]

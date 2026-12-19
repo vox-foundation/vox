@@ -166,7 +166,7 @@ ADR files (`docs/src/adr/004-…`, `docs/src/adr/015-…`) reference `vox-pm` hi
 
 `where-things-live.md` currently lists ~30 of 83 crates. Expand it to cover all 83 in one flat table grouped by layer. Missing crates (40 total):
 
-**Subsystem section gaps (32):** `vox-capability-registry`, `vox-checksum-manifest`, `vox-cli-core`, `vox-constrained-gen`, `vox-container`, `vox-corpus`, `vox-deploy-codegen`, `vox-doc-inventory`, `vox-eval`, `vox-exec-grammar`, `vox-forge`, `vox-git`, `vox-grammar-export`, `vox-install-policy`, `vox-integration-tests`, `vox-jsonschema-util`, `vox-mcp-meta`, `vox-mcp-registry`, `vox-openai-sse`, `vox-openai-wire`, `vox-primitives`, `vox-project-scaffold`, `vox-publisher`, `vox-repository`, `vox-reqwest-defaults`, `vox-scaling-policy`, `vox-scientia-ingest`, `vox-search`, `vox-tensor`, `vox-test-harness`, `vox-wasm-engine`, `vox-webhook`.
+**Subsystem section gaps (32):** `vox-capability-registry`, `vox-checksum-manifest`, `vox-cli-core`, `vox-constrained-gen`, `vox-container`, `vox-corpus`, `vox-deploy-codegen`, `vox-doc-inventory`, `vox-eval`, `vox-exec-grammar`, `vox-forge`, `vox-git`, `vox-grammar-export`, `vox-install-policy`, `vox-integration-tests`, `vox-jsonschema-util`, `vox-mcp-meta`, `vox-mcp-registry`, `vox-openai-sse`, `vox-openai-wire`, `vox-primitives`, `vox-project-scaffold`, `vox-publisher`, `vox-repository`, `vox-reqwest-defaults`, `vox-scaling-policy`, `vox-scientia-ingest`, `vox-search`, `vox-tensor`, `vox-test-harness`, `vox-plugin-runtime-wasm`, `vox-webhook`.
 
 (Note: after C1 lands, `vox-mcp-meta` is removed from the list — handled in PR1 sequencing.)
 

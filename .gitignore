@@ -338,3 +338,6 @@ graphify-out.pre-graphify-backup/
 
 # Advisory lock sidecars of the attempt ledger (never tracked).
 contracts/mens/attempt-ledger/**/*.lock
+
+# The SWE-bench-Vox seed is mined from git history, so it is committed, not rebuilt.
+!mens/data/v118_powered/swe_bench_vox_seed.v1.jsonl

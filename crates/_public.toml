@@ -238,14 +238,6 @@ depends_on = ["vox-bounded-fs"]
 rationale = "Hugging Face model cache layout and safetensors shard resolution."
 
 [[crates]]
-name = "vox-mesh-policy"
-layer = 1
-tier = 5
-publish = true
-depends_on = ["vox-mesh-types"]
-rationale = "Mesh routing, admission control, and capability policy evaluation."
-
-[[crates]]
 name = "vox-oauth-pkce"
 layer = 1
 tier = 5

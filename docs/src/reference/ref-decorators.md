@@ -77,6 +77,25 @@ fn hourly_task() {
   - Bare: `@deprecated fn old() to int { return 0 }` → warning: `'old' is deprecated`
   - With reason: `@deprecated("Use new_function instead") fn old() to int { return 0 }` → warning: `'old' is deprecated: Use new_function instead`
 
+### `@ai`
+- **Goal**: Implements a function with a model call. The body may be omitted.
+- **Options**: `model = "provider/model"` pins the route (otherwise the configured OpenRouter default); `structured_output = Type` and `max_iterations = N` request schema-checked JSON with re-prompting; `task_category`, `strengths`, `tier_max`, `cost_ceiling_usd_per_call` route by intent.
+- **Effect (Rust target)**: lowers to an `async fn` that builds the prompt from the arguments, calls `vox_actor_runtime::llm::llm_chat` with an `LlmConfig` whose key is resolved through Clavis (`vox_secrets`), and parses the reply into the declared return type (a `str` result is the reply text). Every call site, and every caller made async by one, is awaited automatically. Under `--offline` (`VOX_POPULI_OFFLINE=1`) the dispatch refuses any non-loopback or proxied endpoint with an `OFFLINE_REFUSED:` error.
+- **Effect (TypeScript targets)**: an `@ai` function is placed on the native server and is never emitted into a client bundle, so provider keys never reach the browser or phone. Clients call it through a `server` / `query` / `mutation` endpoint; the React Native client never runs an `@ai` body (or a caller of one) on-device. The `vox/codegen/missing-ts-ai-lowering` advisory notes this.
+- **Validation**: `@ai(model = "")` and calling an `@ai` function inside a lambda (where it cannot be awaited) are HIR errors with correction hints.
+- **Retired spelling**: `@llm` is a parse error (`vox/decorator/llm-retired`) carrying the machine-applicable replacement `@llm` → `@ai`.
+- **Example**: `examples/golden/ai_fixtures/llm_dispatch_endpoint.vox`
+
+```vox
+@ai(model = "openrouter/auto")
+@uses(net)
+fn summarize(text: str) to str
+
+server summarize_note(note: str) to str {
+    return summarize(note)
+}
+```
+
 ## Observability
 
 ### `@traced`

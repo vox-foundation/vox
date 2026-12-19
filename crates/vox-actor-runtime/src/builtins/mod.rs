@@ -463,7 +463,7 @@ pub fn vox_list_dir(path: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-pub use vox_shell_stdlib_types::fs_types::VoxFileRecord;
+pub use vox_ast::shell_stdlib::fs_types::VoxFileRecord;
 
 fn vox_file_record_from_meta(
     full_path: &str,

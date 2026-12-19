@@ -448,8 +448,10 @@ pub fn select_tools_for_turn_ranked(
         .filter(|(_, entry)| admissible(skill_registry, ctx, entry))
         .filter(|(_, entry)| {
             ctx.lane_allowed(entry.product_lane)
-                || priority_set.contains(&entry.name)
-                || CORE_DAILY_DRIVER_TOOLS.contains(&entry.name)
+                || ctx.pin_names.contains(&entry.name)
+                || ((priority_set.contains(&entry.name)
+                    || CORE_DAILY_DRIVER_TOOLS.contains(&entry.name))
+                    && entry.side_effect_class == SideEffectClass::ReadOnly)
         })
         .map(|(idx, entry)| {
             let is_pinned = ctx.pin_names.contains(&entry.name);
@@ -468,6 +470,175 @@ pub fn select_tools_for_turn_ranked(
         .collect();
 
     (selected, classified_spoke, turn_mode)
+}
+
+/// Maximum number of immutable core tools locked on turn 1 (`TRIAGE-04`).
+pub const KV_MONOTONIC_CORE_CAP: usize = 6;
+
+/// Maximum number of overflow tools appended monotonically on later turns (`TRIAGE-04`).
+pub const KV_MONOTONIC_OVERFLOW_CAP: usize = 4;
+
+/// Maximum total active tools (`core + overflow`) in [`SessionMonotonicToolShortlist`] (`TRIAGE-04`).
+pub const KV_MONOTONIC_TOTAL_CAP: usize = KV_MONOTONIC_CORE_CAP + KV_MONOTONIC_OVERFLOW_CAP;
+
+/// Monotonic session tool shortlist preserving a KV-cache-safe prefix across turns (`TRIAGE-04`).
+///
+/// Turn 1 locks the top `<= 6` ranked tools as immutable `core` at index 0. Subsequent turns
+/// never reorder or evict `core` or previously appended `overflow` tools; they only append new
+/// top-ranked non-core tools to `overflow` (up to 4 overflow tools, total active `<= 10`).
+#[derive(Debug, Clone, Default)]
+pub struct SessionMonotonicToolShortlist {
+    pub core: Vec<&'static McpToolRegistryEntry>,
+    pub overflow: Vec<&'static McpToolRegistryEntry>,
+    last_lanes: Option<Vec<&'static str>>,
+}
+
+impl SessionMonotonicToolShortlist {
+    /// Construct an empty monotonic session shortlist.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Active tools in strictly monotonic prefix order (`core` followed by `overflow`).
+    #[must_use]
+    pub fn active_tools(&self) -> Vec<&'static McpToolRegistryEntry> {
+        let mut out = Vec::with_capacity(self.core.len() + self.overflow.len());
+        out.extend_from_slice(&self.core);
+        out.extend_from_slice(&self.overflow);
+        out
+    }
+
+    /// Total number of active tools (`core + overflow`).
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.core.len() + self.overflow.len()
+    }
+
+    /// True when neither `core` nor `overflow` contains any tools.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.core.is_empty() && self.overflow.is_empty()
+    }
+}
+
+/// Select tools across turns while keeping the KV-cache tool prefix strictly monotonic (`TRIAGE-04`).
+///
+/// - On the first turn (`shortlist.core.is_empty()`), locks up to `6` top-ranked tools from
+///   [`select_tools_for_turn_ranked`] into `shortlist.core`.
+/// - On later turns, leaves `shortlist.core` and existing `shortlist.overflow` intact and appends
+///   newly ranked non-core tools into `shortlist.overflow` (up to `4` overflow, `<= 10` total).
+#[must_use]
+pub fn select_tools_for_turn_kv_monotonic(
+    shortlist: &mut SessionMonotonicToolShortlist,
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+) -> (
+    Vec<&'static McpToolRegistryEntry>,
+    vox_corpus::training::contract::OrganicSpokeKind,
+    vox_orchestrator::models::ConversationalTurnMode,
+) {
+    let (ranked, classified_spoke, turn_mode) =
+        select_tools_for_turn_ranked(registry, skill_registry, ctx, user_prompt, prior_spoke);
+
+    let lanes_changed = shortlist.last_lanes.as_ref() != Some(&ctx.lanes);
+    let keep_existing = |entry: &&'static McpToolRegistryEntry| -> bool {
+        if !admissible(skill_registry, ctx, entry) {
+            return false;
+        }
+        if ctx.lane_allowed(entry.product_lane) || ctx.pin_names.contains(&entry.name) {
+            return true;
+        }
+        // Preserve previously admitted read-only off-lane tools only while `ctx.lanes`
+        // has not changed (maintaining byte-identical KV prefixes across spoke switches).
+        !lanes_changed && entry.side_effect_class == SideEffectClass::ReadOnly
+    };
+    shortlist.core.retain(keep_existing);
+    shortlist.overflow.retain(keep_existing);
+    shortlist.last_lanes = Some(ctx.lanes.clone());
+
+    let total_cap = KV_MONOTONIC_TOTAL_CAP.min(ctx.max_tools);
+    let core_cap = KV_MONOTONIC_CORE_CAP.min(total_cap);
+    shortlist.core.truncate(core_cap);
+    let max_overflow =
+        KV_MONOTONIC_OVERFLOW_CAP.min(total_cap.saturating_sub(shortlist.core.len()));
+    shortlist.overflow.truncate(max_overflow);
+
+    let already_in_shortlist = |core: &[&'static McpToolRegistryEntry],
+                                overflow: &[&'static McpToolRegistryEntry],
+                                name: &str| {
+        core.iter().any(|e| e.name == name) || overflow.iter().any(|e| e.name == name)
+    };
+
+    if shortlist.core.is_empty() {
+        for entry in &ranked {
+            if shortlist.core.len() >= core_cap {
+                break;
+            }
+            if !shortlist.core.iter().any(|e| e.name == entry.name) {
+                shortlist.core.push(*entry);
+            }
+        }
+        for entry in &ranked {
+            if shortlist.overflow.len() >= max_overflow {
+                break;
+            }
+            if ctx.pin_names.contains(&entry.name)
+                && !already_in_shortlist(&shortlist.core, &shortlist.overflow, entry.name)
+            {
+                shortlist.overflow.push(*entry);
+            }
+        }
+    } else {
+        let unplaced_pins: Vec<&'static McpToolRegistryEntry> = ranked
+            .iter()
+            .copied()
+            .filter(|entry| {
+                ctx.pin_names.contains(&entry.name)
+                    && !already_in_shortlist(&shortlist.core, &shortlist.overflow, entry.name)
+            })
+            .collect();
+
+        // Make room in overflow for newly pinned tools by evicting trailing non-pinned overflow entries.
+        let free_overflow = max_overflow.saturating_sub(shortlist.overflow.len());
+        let need_evict = unplaced_pins.len().saturating_sub(free_overflow);
+        if need_evict > 0 {
+            let mut evicted = 0usize;
+            let mut idx = shortlist.overflow.len();
+            while idx > 0 && evicted < need_evict {
+                idx -= 1;
+                if !ctx.pin_names.contains(&shortlist.overflow[idx].name) {
+                    shortlist.overflow.remove(idx);
+                    evicted += 1;
+                }
+            }
+        }
+
+        for entry in unplaced_pins {
+            if shortlist.overflow.len() >= max_overflow {
+                break;
+            }
+            if !already_in_shortlist(&shortlist.core, &shortlist.overflow, entry.name) {
+                shortlist.overflow.push(entry);
+            }
+        }
+
+        for entry in ranked {
+            if shortlist.overflow.len() >= max_overflow {
+                break;
+            }
+            if !already_in_shortlist(&shortlist.core, &shortlist.overflow, entry.name) {
+                shortlist.overflow.push(entry);
+            }
+        }
+    }
+
+    let mut active = shortlist.active_tools();
+    active.truncate(ctx.max_tools);
+    (active, classified_spoke, turn_mode)
 }
 
 #[cfg(test)]
@@ -1083,6 +1254,167 @@ mod tests {
         assert!(
             !plan_names.contains("vox_terminal_send_input"),
             "{plan_names:?}"
+        );
+    }
+
+    #[test]
+    fn kv_monotonic_shortlist_locks_core_and_preserves_byte_identical_prefix_across_turns() {
+        let reg = new_registry_arc();
+        let ctx = TurnContext {
+            max_tools: DEFAULT_RANKED_MAX_TOOLS,
+            exclude_name_prefixes: vec!["vox_chat_"],
+            ..TurnContext::default()
+        };
+        let serialize_prefix = |tools: &[&'static McpToolRegistryEntry]| -> Vec<u8> {
+            let pairs: Vec<(&str, &str)> = tools.iter().map(|t| (t.name, t.description)).collect();
+            serde_json::to_vec(&pairs).expect("serialize tool prefix")
+        };
+
+        let mut shortlist = SessionMonotonicToolShortlist::new();
+
+        // Turn 1: RustWorkspace prompt locks <= 6 core tools, 0 overflow
+        let (t1_tools, spoke1, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &ctx,
+            "Fix the borrow checker error in crates/vox-cli/src/main.rs and run tests",
+            None,
+        );
+        assert!(!shortlist.core.is_empty());
+        assert!(shortlist.core.len() <= KV_MONOTONIC_CORE_CAP);
+        assert!(shortlist.overflow.is_empty());
+        assert_eq!(t1_tools.len(), shortlist.core.len());
+        let t1_prefix_bytes = serialize_prefix(&t1_tools);
+
+        // Turn 2: Completely different domain (PopuliMesh) appends to overflow, never mutates core
+        let (t2_tools, spoke2, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &ctx,
+            "Check GPU cluster populi node status and orchestrator queue",
+            Some(spoke1),
+        );
+        assert!(shortlist.overflow.len() <= KV_MONOTONIC_OVERFLOW_CAP);
+        assert!(t2_tools.len() <= KV_MONOTONIC_TOTAL_CAP);
+        assert!(t2_tools.len() >= t1_tools.len());
+        assert_eq!(
+            serialize_prefix(&t2_tools[..t1_tools.len()]),
+            t1_prefix_bytes,
+            "turn 1 prefix must remain byte-identical at index 0 on turn 2"
+        );
+        let t2_prefix_bytes = serialize_prefix(&t2_tools);
+
+        // Turn 3: Another domain (SkillCreation) keeps turn-2 prefix byte-identical and caps at <= 10
+        let (t3_tools, _, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &ctx,
+            "Search the skill registry and parse SKILL.md frontmatter",
+            Some(spoke2),
+        );
+        assert!(shortlist.core.len() <= KV_MONOTONIC_CORE_CAP);
+        assert!(shortlist.overflow.len() <= KV_MONOTONIC_OVERFLOW_CAP);
+        assert!(t3_tools.len() <= KV_MONOTONIC_TOTAL_CAP);
+        assert_eq!(
+            serialize_prefix(&t3_tools[..t1_tools.len()]),
+            t1_prefix_bytes,
+            "turn 1 prefix must remain byte-identical at index 0 on turn 3"
+        );
+        assert_eq!(
+            serialize_prefix(&t3_tools[..t2_tools.len()]),
+            t2_prefix_bytes,
+            "turn 2 prefix must remain byte-identical on turn 3"
+        );
+
+        let unique: HashSet<&str> = t3_tools.iter().map(|t| t.name).collect();
+        assert_eq!(unique.len(), t3_tools.len(), "no duplicate tools allowed");
+    }
+
+    #[test]
+    fn kv_monotonic_shortlist_refilters_on_context_changes_caps_and_pins() {
+        let reg = new_registry_arc();
+        install_restrictive_skill(&reg);
+        let mut shortlist = SessionMonotonicToolShortlist::new();
+
+        let turn1_ctx = TurnContext {
+            max_tools: DEFAULT_RANKED_MAX_TOOLS,
+            exclude_name_prefixes: vec!["vox_chat_"],
+            ..TurnContext::default()
+        };
+        let (t1, _, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &turn1_ctx,
+            "Fix crates/vox-cli/src/main.rs and run tests",
+            None,
+        );
+        assert!(t1.iter().any(|e| !e.http_read_role_eligible));
+
+        // Turn 2 switches to read-only ("plan") and narrows max_tools to 3: must evict non-read-only tools and truncate to 3.
+        let turn2_ctx = TurnContext {
+            permission_mode: Some(READ_ONLY_PERMISSION_MODE.to_string()),
+            max_tools: 3,
+            exclude_name_prefixes: vec!["vox_chat_"],
+            ..TurnContext::default()
+        };
+        let (t2, _, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &turn2_ctx,
+            "Check status",
+            None,
+        );
+        assert!(t2.len() <= 3);
+        assert!(t2.iter().all(|e| e.http_read_role_eligible));
+
+        // Turn 3 pins an admissible tool and changes lanes: non-ReadOnly off-lane tools are evicted and pin is included.
+        let turn3_ctx = TurnContext {
+            lanes: vec!["data"],
+            pin_names: vec!["vox_git_status"],
+            max_tools: 5,
+            ..TurnContext::default()
+        };
+        let (t3, _, _) = select_tools_for_turn_kv_monotonic(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &turn3_ctx,
+            "Check data",
+            None,
+        );
+        assert!(t3.len() <= 5);
+        assert!(t3.iter().any(|e| e.name == "vox_git_status"));
+        assert!(!t3.iter().any(|e| e.name == "vox_apply_structured_edit"));
+        assert!(
+            t3.iter().all(|e| {
+                e.product_lane == "data"
+                    || e.name == "vox_git_status"
+                    || e.side_effect_class == SideEffectClass::ReadOnly
+            }),
+            "unexpected non-ReadOnly off-lane tool in t3: {:?}",
+            t3.iter()
+                .map(|e| (e.name, e.product_lane, e.side_effect_class))
+                .collect::<Vec<_>>()
+        );
+
+        // Off-lane CORE_DAILY_DRIVER_TOOLS must not bypass non-empty lanes if non-ReadOnly unless pinned.
+        let data_ctx = TurnContext {
+            lanes: vec!["data"],
+            max_tools: 40,
+            ..TurnContext::default()
+        };
+        let (ranked_data, _, _) =
+            select_tools_for_turn_ranked(TOOL_REGISTRY, &reg, &data_ctx, "hi", None);
+        assert!(
+            !ranked_data
+                .iter()
+                .any(|e| e.name == "vox_apply_structured_edit"),
+            "non-ReadOnly CORE_DAILY_DRIVER_TOOLS must not leak off-lane"
         );
     }
 }

@@ -1798,8 +1798,51 @@ pub async fn handle_list_mcp_servers(state: &ServerState, args: Value) -> String
         *state.lazy_mcp_registry.lock() =
             crate::external_mcp::LazyMcpGroupRegistry::from_prefixed_tools(&defs);
     }
-    let payload = state.lazy_mcp_registry.lock().list_mcp_servers();
+    let force = args
+        .get("refresh")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let errors = if args.get("prefixed_tools").is_none() {
+        refresh_lazy_registry_from_config(
+            state,
+            std::env::var(crate::external_mcp::EXTERNAL_MCP_SERVERS_ENV)
+                .ok()
+                .as_deref(),
+            force,
+        )
+        .await
+    } else {
+        Vec::new()
+    };
+    let mut payload = state.lazy_mcp_registry.lock().list_mcp_servers();
+    if !errors.is_empty() {
+        payload["errors"] = Value::Array(errors);
+    }
     ToolResult::ok(payload).to_json()
+}
+
+/// Production caller of [`crate::external_mcp::connect_and_list_tools`]: when the lazy registry is
+/// empty (or `force`), connect to the operator-configured servers (`VOX_EXTERNAL_MCP_SERVERS`;
+/// BLAKE3 pin + egress allowlist enforced per server) and rebuild it. Returns per-server errors.
+pub(crate) async fn refresh_lazy_registry_from_config(
+    state: &ServerState,
+    raw_config: Option<&str>,
+    force: bool,
+) -> Vec<Value> {
+    if !force && state.lazy_mcp_registry.lock().group_count() > 0 {
+        return Vec::new();
+    }
+    let servers = match crate::external_mcp::parse_external_servers(raw_config) {
+        Ok(s) => s,
+        Err(e) => return vec![json!({ "error": e.to_string() })],
+    };
+    if servers.is_empty() {
+        return Vec::new();
+    }
+    let (defs, errors) = crate::external_mcp::list_configured_tools(&servers).await;
+    *state.lazy_mcp_registry.lock() =
+        crate::external_mcp::LazyMcpGroupRegistry::from_prefixed_tools(&defs);
+    errors
 }
 
 /// Dispatch `vox_list_mcp_tools` (`T3-PROMPT-LOOP-04`): tier-2 lazy MCP tool schema inspection for one server group.

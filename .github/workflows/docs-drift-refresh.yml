@@ -41,11 +41,11 @@ jobs:
       - name: Refresh test inventory (PRs no longer commit it; see ci.yml ssot-autoregen)
         run: ./target/debug/vox --quiet ci test-inventory --output contracts/reports/test-inventory.v1.json
 
-      - name: Refresh docs freshness ledger
-        run: ./target/debug/vox audit docs --update-ledger
+      - name: Refresh docs freshness ledger and findings
+        run: ./target/debug/vox audit docs --update-ledger --write-findings
 
-      - name: Refresh docs reality findings
-        run: ./target/debug/vox audit docs --write-findings
+      - name: Refresh Tier-1 OpenWiki documentation
+        run: ./target/debug/vox ci wiki-sync --write
 
       - name: Run external link checker (non-blocking)
         uses: lycheeverse/lychee-action@v2
@@ -87,11 +87,20 @@ jobs:
           HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
         run: |
           set -euo pipefail
+
+          # Enforce <= 3 open bot/docs draft branches before staging
+          open_bot_prs=$(gh pr list --state open --search "head:bot/doc" --json number --jq 'length')
+          if [ "${open_bot_prs:-0}" -ge 3 ]; then
+            echo "::warning::Already 3 or more open bot/doc draft PRs (${open_bot_prs}); pausing draft PR staging."
+            exit 0
+          fi
+
           allowed_paths=(
             "contracts/reports/docs-freshness/ledger.v1.json"
             "contracts/reports/docs-freshness/findings.v1.json"
             "contracts/reports/docs-freshness/metrics.v1.json"
             "contracts/reports/docs-freshness/external-links.v1.json"
+            "contracts/reports/docs-freshness/bot-metrics.v1.json"
             ".lycheeignore"
             "contracts/reports/test-inventory.v1.json"
           )
@@ -100,7 +109,23 @@ jobs:
               git add "$p"
             fi
           done
-          unexpected=$(git diff --cached --name-only | grep -vE '^(contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json|contracts/reports/test-inventory\.v1\.json|\.lycheeignore)$' || true)
+
+          # Stage Tier-1 healed docs/src/ files, rejecting docs/src/archive/ and any non-doc files
+          if [ -d "docs/src" ]; then
+            while IFS= read -r doc_file; do
+              if [ -n "$doc_file" ] && [ -e "$doc_file" ]; then
+                git add "$doc_file"
+              fi
+            done < <(git status --porcelain docs/src/ | awk '{print $NF}' | awk '/^docs\/src\/.*\.md$/ && !/^docs\/src\/archive\//')
+          fi
+
+          unexpected=$(git diff --cached --name-only | awk '
+            $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links|bot-metrics)\.v1\.json$/ { next }
+            $0 == "contracts/reports/test-inventory.v1.json" { next }
+            $0 == ".lycheeignore" { next }
+            $0 ~ /^docs\/src\/.*\.md$/ && $0 !~ /^docs\/src\/archive\// { next }
+            { print }
+          ')
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected staged paths in docs-drift-refresh: $unexpected"
             exit 1

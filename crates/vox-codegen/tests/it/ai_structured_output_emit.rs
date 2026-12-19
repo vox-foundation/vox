@@ -114,7 +114,7 @@ fn emit_fn_uses_prompt_cascade_when_prompt_fixture_present() {
 #[test]
 fn emit_fn_distributed_subagent_invokes_mesh_relay_helper() {
     let src = r#"
-        @subagent(policy = distributed, max_depth = 2)
+        @subagent(policy = distributed, max_depth = 1)
         @uses(net, spawn)
         fn mesh_delegate(spec: str) to str {
             return spec
@@ -141,7 +141,7 @@ fn emit_fn_distributed_subagent_invokes_mesh_relay_helper() {
 #[test]
 fn emit_fn_routes_subagent_fixture_via_dispatch_router() {
     let src = r#"
-        @subagent(policy = parallel, max_depth = 3)
+        @subagent(policy = parallel, max_depth = 1)
         @uses(net, spawn)
         fn delegate(spec: str) to str {
             return spec

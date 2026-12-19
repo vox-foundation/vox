@@ -24,6 +24,7 @@ Try **Vox Mens {{ f.size }}** in the [Vox Mens Playground Space](https://hugging
 
 {% if f.why_is_error %}<!-- hub card config error: {{ f.why.join(" ") }} -->{% else %}{{ f.why.join(" ") }}{% endif %}
 {%- if let Some(p) = f.peak %} Measured QLoRA peak memory during the {{ f.size }} run was {{ p.0 }} MiB (`{{ p.1 }}`).{% endif %}
+{%- if let Some(v) = f.serving_vram_mib %} Measured serving VRAM (separate from the training peak) was {{ v }} MiB.{% endif %}
 {% if f.trained %}
 {% include "partials/use_it.md" %}
 {% include "partials/onboarding.md" %}

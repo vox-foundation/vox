@@ -53,6 +53,16 @@ impl AgentosPolicyLedger {
     /// Evaluate policy with AgentOS mutation overlay for the given MCP agent id (`None` → key `0`).
     #[must_use]
     pub fn evaluate_for_agent(&self, agent_id: Option<u64>) -> PolicyDecision {
+        self.evaluate_for_agent_with_dispatch(agent_id, Default::default())
+    }
+
+    /// As [`Self::evaluate_for_agent`], with a caller-supplied (live) dispatch signal.
+    #[must_use]
+    pub fn evaluate_for_agent_with_dispatch(
+        &self,
+        agent_id: Option<u64>,
+        dispatch: crate::subagent_dispatch::DispatchSignal,
+    ) -> PolicyDecision {
         let mut g = self.inner.lock();
         let key = agent_id.unwrap_or(0);
         let mk = g
@@ -62,6 +72,7 @@ impl AgentosPolicyLedger {
             .or_else(|| g.last_mutation_kind_by_agent.get(&0).cloned());
         let ctx = PolicyContext {
             agentos_last_mutation_kind: mk,
+            dispatch,
             ..PolicyContext::default()
         };
         g.policy.evaluate(&ctx)

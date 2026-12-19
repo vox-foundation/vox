@@ -54,7 +54,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-capability-registry`](./vox-capability-registry.generated.md) | Normal |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Normal |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-codegen`](./vox-codegen.generated.md) | Normal |
@@ -82,7 +81,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-oauth-pkce`](./vox-oauth-pkce.generated.md) | Normal |
 | [`vox-openclaw-runtime`](./vox-openclaw-runtime.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | Normal |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Normal |
 | [`vox-package`](./vox-package.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
@@ -215,8 +213,6 @@ graph {
     vox_cli_research -> vox_capability_registry
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_research -> vox_cli_ci
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli_research -> vox_cli_contracts
     node vox_cli_core: "vox-cli-core"
     vox_cli_research -> vox_cli_core
     node vox_code_audit: "vox-code-audit"
@@ -229,6 +225,8 @@ graph {
     vox_cli_research -> vox_config
     node vox_container: "vox-container"
     vox_cli_research -> vox_container
+    node vox_corpus: "vox-corpus"
+    vox_cli_research -> vox_corpus
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_research
 }

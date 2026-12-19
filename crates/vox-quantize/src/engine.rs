@@ -6,7 +6,11 @@
 
 use crate::device::{DevicePref, select};
 use crate::error::QuantizeError;
-use crate::policy::{QuantMixture, TensorRole, resolve_dtype};
+use crate::imatrix::{Imatrix, quantize_with_imatrix, supports_imatrix};
+use crate::policy::{
+    QuantMixture, TensorRole, TwoStepExportSpec, resolve_dtype, validate_quant_tier_allowed,
+    validate_two_step_quant_export,
+};
 use crate::read::SafeTensorsSource;
 use crate::verify::{QuantReport, TensorQuantStat, round_trip_max_abs, round_trip_mse};
 use crate::write::ArtifactWriter;
@@ -22,7 +26,75 @@ pub struct QuantizeRequest {
     pub device: DevicePref,
 }
 
+/// Policy tier label for a mixture (`None` for `Manual`, which names no tier).
+fn mixture_tier(m: &QuantMixture) -> Option<&'static str> {
+    match m {
+        QuantMixture::Q4KM => Some("q4_k_m"),
+        QuantMixture::Q5KM => Some("q5_k_m"),
+        QuantMixture::Q6K => Some("q6_k"),
+        QuantMixture::Q8_0 => Some("q8_0"),
+        QuantMixture::Manual(_) => None,
+    }
+}
+
+/// [`quantize`] with an explicit [`TwoStepExportSpec`] (e.g. from a hub export manifest):
+/// the spec must pass the two-step 16-bit dequantize+fuse policy and name this mixture's tier.
+pub fn quantize_two_step(
+    req: &QuantizeRequest,
+    spec: &TwoStepExportSpec,
+) -> Result<QuantReport, QuantizeError> {
+    validate_two_step_quant_export(spec).map_err(QuantizeError::PolicyViolation)?;
+    if let Some(t) = mixture_tier(&req.mixture)
+        && spec
+            .target_tier
+            .trim()
+            .to_ascii_lowercase()
+            .replace('-', "_")
+            != t
+    {
+        return Err(QuantizeError::PolicyViolation(format!(
+            "spec target_tier '{}' does not match requested mixture '{t}'",
+            spec.target_tier
+        )));
+    }
+    quantize(req)
+}
+
 pub fn quantize(req: &QuantizeRequest) -> Result<QuantReport, QuantizeError> {
+    quantize_inner(req, None)
+}
+
+/// [`quantize`] with an importance matrix: tensors that have an entry in
+/// `imatrix` pick activation-weighted block scales (see [`crate::imatrix`]);
+/// the rest quantize exactly as [`quantize`] does. The two-step and banned-tier
+/// checks are the same code path.
+pub fn quantize_calibrated(
+    req: &QuantizeRequest,
+    imatrix: &Imatrix,
+) -> Result<QuantReport, QuantizeError> {
+    quantize_inner(req, Some(imatrix))
+}
+
+fn quantize_inner(
+    req: &QuantizeRequest,
+    imatrix: Option<&Imatrix>,
+) -> Result<QuantReport, QuantizeError> {
+    // Fail closed on blocked tiers before any I/O. `quantize` always reads sources through
+    // `load_f32` (full-precision dequantize) and writes a merged artifact, which is exactly the
+    // two-step contract.
+    if let Some(tier) = mixture_tier(&req.mixture) {
+        validate_two_step_quant_export(&TwoStepExportSpec {
+            dequantized_to_fp16: true,
+            fused_in_fp16: true,
+            target_tier: tier.to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: tier.to_string(),
+            serving_base_precision: tier.to_string(),
+            unmerged_adapter: false,
+        })
+        .map_err(QuantizeError::PolicyViolation)?;
+        validate_quant_tier_allowed(tier).map_err(QuantizeError::PolicyViolation)?;
+    }
     let dev = select(req.device)?;
     let src = SafeTensorsSource::open(&req.input_dir)?;
     let mut writer = ArtifactWriter::new();
@@ -92,7 +164,13 @@ pub fn quantize(req: &QuantizeRequest) -> Result<QuantReport, QuantizeError> {
                         fallback,
                     });
                 } else {
-                    let q = QTensor::quantize_onto(&t, resolved, &dev)?;
+                    let calib = imatrix
+                        .and_then(|im| im.weights_for_tensor(name))
+                        .filter(|w| w.len() == last_dim && supports_imatrix(resolved));
+                    let q = match calib {
+                        Some(w) => quantize_with_imatrix(&t, &w, resolved, &dev)?,
+                        None => QTensor::quantize_onto(&t, resolved, &dev)?,
+                    };
                     let (mse, max_abs) = if req.verify {
                         let mse = round_trip_mse(&t, &q)?;
                         if !mse.is_finite() {
@@ -242,6 +320,41 @@ mod tests {
     }
 
     #[test]
+    fn quantize_two_step_enforces_policy_before_io() {
+        let indir = tempfile::tempdir().unwrap();
+        let outdir = tempfile::tempdir().unwrap();
+        tiny_model(indir.path());
+        let req = QuantizeRequest {
+            input_dir: indir.path().to_path_buf(),
+            output_dir: outdir.path().to_path_buf(),
+            mixture: QuantMixture::Q4KM,
+            verify: false,
+            device: DevicePref::Cpu,
+        };
+        let mut spec = TwoStepExportSpec {
+            dequantized_to_fp16: true,
+            fused_in_fp16: true,
+            target_tier: "q4_k_m".into(),
+            mlx_q_group_size: None,
+            training_base_precision: "bf16".into(),
+            serving_base_precision: "bf16".into(),
+            unmerged_adapter: false,
+        };
+        assert!(quantize_two_step(&req, &spec).is_ok());
+        spec.fused_in_fp16 = false;
+        assert!(matches!(
+            quantize_two_step(&req, &spec),
+            Err(QuantizeError::PolicyViolation(_))
+        ));
+        spec.fused_in_fp16 = true;
+        spec.target_tier = "q8_0".into();
+        assert!(matches!(
+            quantize_two_step(&req, &spec),
+            Err(QuantizeError::PolicyViolation(_))
+        ));
+    }
+
+    #[test]
     fn quantizes_sharded_model() {
         let indir = tempfile::tempdir().unwrap();
         let outdir = tempfile::tempdir().unwrap();
@@ -328,5 +441,66 @@ mod tests {
         let norm = by_name["model.language_model.norm.weight"];
         assert_eq!(norm.target_dtype, "F32");
         assert!(!norm.fallback);
+    }
+
+    /// Read a quantized tensor back from a written artifact.
+    fn read_back(out: &std::path::Path, name: &str, dtype: GgmlDType, shape: &[usize]) -> QTensor {
+        for e in std::fs::read_dir(out).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().is_some_and(|x| x == "safetensors") {
+                let m = candle_core::safetensors::load(&p, &Device::Cpu).unwrap();
+                if let Some(t) = m.get(name) {
+                    let bytes = t.to_vec1::<u8>().unwrap();
+                    return candle_core::quantized::ggml_file::qtensor_from_ggml(
+                        dtype,
+                        &bytes,
+                        shape.to_vec(),
+                        &Device::Cpu,
+                    )
+                    .unwrap();
+                }
+            }
+        }
+        panic!("{name} not in artifact");
+    }
+
+    #[test]
+    fn quantize_calibrated_lowers_weighted_error_through_written_artifact() {
+        let indir = tempfile::tempdir().unwrap();
+        tiny_model(indir.path());
+        let name = "model.language_model.layers.0.self_attn.q_proj.weight";
+        // Importance concentrated on a few input columns (outlier channels).
+        let w: Vec<f32> = (0..256)
+            .map(|j| if j % 16 == 3 { 100.0 } else { 0.01 })
+            .collect();
+        let mut im = Imatrix::new();
+        // HF name without `language_model.`, as a llama.cpp file maps to.
+        im.insert("model.layers.0.self_attn.q_proj.weight", w.clone());
+        let src = SafeTensorsSource::open(indir.path()).unwrap();
+        let t = src.load_f32(name).unwrap();
+        let mut errs = Vec::new();
+        for cal in [false, true] {
+            let outdir = tempfile::tempdir().unwrap();
+            let req = QuantizeRequest {
+                input_dir: indir.path().to_path_buf(),
+                output_dir: outdir.path().to_path_buf(),
+                mixture: QuantMixture::Q4KM,
+                verify: true,
+                device: DevicePref::Cpu,
+            };
+            if cal {
+                quantize_calibrated(&req, &im).unwrap();
+            } else {
+                quantize(&req).unwrap();
+            }
+            let q = read_back(outdir.path(), name, GgmlDType::Q4K, &[256, 256]);
+            errs.push(crate::imatrix::weighted_error(&t, &q, &w).unwrap());
+        }
+        assert!(
+            errs[1] < errs[0],
+            "calibrated {} !< uncalibrated {}",
+            errs[1],
+            errs[0]
+        );
     }
 }

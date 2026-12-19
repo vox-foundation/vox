@@ -194,6 +194,9 @@ pub struct LoraTrainingConfig {
     pub chatml: ChatmlConfig,
     /// Optional dynamic hook for running code evaluations (e.g. "cargo_build")
     pub reward_hook: Option<String>,
+    /// SFT-then-RLVR ordering: required (and checked) whenever `reward_hook` is set; the
+    /// `canary_receipt.json` of the finished SFT run (`vox mens canary receipt`).
+    pub sft_receipt: Option<std::path::PathBuf>,
     /// Process argv captured at training start — written to the manifest so a failed
     /// run can be relaunched with the exact same flags without operator memory.
     /// Mirrors `vox_populi::mens::LoraTrainingConfig::launch_argv` for wire compat.
@@ -245,11 +248,58 @@ pub struct LoraTrainingConfig {
     /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (`0.0` uses ORPO).
     #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub dpo_beta: f64,
+    /// QDoRA: decompose each adapted weight into a trainable magnitude and a
+    /// LoRA-updated direction (see [`crate::dora`]). Turn on when the
+    /// `CANARY-03` 3-seed spread exceeds 7.7 pp ([`crate::dora::qdora_triggered`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_dora: bool,
+    /// Dropout on the LoRA branch input (`0.0` = off). QDoRA requires 0.05..=0.10.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub lora_dropout: f64,
+    /// OSFT dense-weight consolidation: trainable share of each target weight's
+    /// rank (top `1 - ratio` singular directions frozen; see [`crate::osft`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub osft_unfreeze_rank_ratio: Option<f64>,
+    /// `CANARY-03` calibration: challenger pass rates (percentage points) of the 3-seed canary
+    /// run. When `use_dora` is unset and [`crate::dora::qdora_triggered`] fires on them,
+    /// [`Self::apply_qdora_trigger`] switches the run to the QDoRA recipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qdora_seed_pass_rates_pp: Option<Vec<f64>>,
 }
 
 impl LoraTrainingConfig {
+    /// Explicit `warmup_steps`, else `ceil(0.03 * total_optimizer_steps)` (3% linear warmup).
+    #[must_use]
+    pub fn resolved_warmup_steps(&self, total_optimizer_steps: usize) -> usize {
+        if self.warmup_steps > 0 {
+            self.warmup_steps
+        } else {
+            total_optimizer_steps.saturating_mul(3).div_ceil(100)
+        }
+    }
+
+    /// Apply the QDoRA recipe when the 3-seed calibration spread says 4-bit variance hurts
+    /// (`qdora_triggered`). Never overrides an explicit `use_dora` / OSFT choice. Returns whether it fired.
+    pub fn apply_qdora_trigger(&mut self) -> bool {
+        let fire = !self.use_dora
+            && self.osft_unfreeze_rank_ratio.is_none()
+            && self
+                .qdora_seed_pass_rates_pp
+                .as_deref()
+                .is_some_and(crate::dora::qdora_triggered);
+        if fire {
+            *self = std::mem::take(self).with_qdora_recipe();
+        }
+        fire
+    }
+
     /// Validate smart-tuning regularization and preference hyperparameters before training.
     pub fn validate_smart_tuning(&self) -> anyhow::Result<()> {
+        vox_eval::canary_ladder::require_sft_receipt_for_rlvr(
+            self.reward_hook.as_deref(),
+            self.sft_receipt.as_deref(),
+        )
+        .map_err(anyhow::Error::msg)?;
         if !self.orpo_lambda.is_finite() || self.orpo_lambda < 0.0 {
             anyhow::bail!(
                 "orpo_lambda must be finite and >= 0.0 (got {})",
@@ -269,7 +319,47 @@ impl LoraTrainingConfig {
                 self.orpo_lambda
             );
         }
+        self.validate_qdora_osft()?;
+        // Dropout masks differ between a checkpointed forward and its recompute.
+        if self.lora_dropout > 0.0 && self.gradient_checkpointing {
+            anyhow::bail!(
+                "lora_dropout > 0 cannot be combined with gradient checkpointing (the recompute would draw a different mask)"
+            );
+        }
         Ok(())
+    }
+
+    /// Range checks for the QDoRA and OSFT options (no trainer-wiring check).
+    pub fn validate_qdora_osft(&self) -> anyhow::Result<()> {
+        use crate::dora::{QDORA_DROPOUT_MAX, QDORA_DROPOUT_MIN};
+        if !self.lora_dropout.is_finite() || !(0.0..1.0).contains(&self.lora_dropout) {
+            anyhow::bail!("lora_dropout must be in [0, 1) (got {})", self.lora_dropout);
+        }
+        if self.use_dora && !(QDORA_DROPOUT_MIN..=QDORA_DROPOUT_MAX).contains(&self.lora_dropout) {
+            anyhow::bail!(
+                "use_dora needs lora_dropout in [{QDORA_DROPOUT_MIN}, {QDORA_DROPOUT_MAX}] (got {})",
+                self.lora_dropout
+            );
+        }
+        if let Some(r) = self.osft_unfreeze_rank_ratio {
+            if !(r > 0.0 && r <= 1.0) {
+                anyhow::bail!("osft_unfreeze_rank_ratio must be in (0, 1] (got {r})");
+            }
+            if self.use_dora {
+                anyhow::bail!("OSFT (dense consolidation) and use_dora (adapter) are exclusive");
+            }
+        }
+        Ok(())
+    }
+
+    /// Apply the QDoRA recipe: rank 16, alpha 32, dropout 0.05, `use_dora`.
+    #[must_use]
+    pub fn with_qdora_recipe(mut self) -> Self {
+        self.use_dora = true;
+        self.rank = crate::dora::QDORA_RANK;
+        self.alpha = 2.0 * crate::dora::QDORA_RANK as f32;
+        self.lora_dropout = crate::dora::QDORA_DROPOUT_MIN;
+        self
     }
 }
 
@@ -292,7 +382,7 @@ impl Default for LoraTrainingConfig {
             resume_from: None,
             epochs: 3,
             learning_rate: 2e-4,
-            warmup_steps: 100,
+            warmup_steps: 0,
             seed: 42,
             min_rating: 3,
             run_id: None,
@@ -325,6 +415,7 @@ impl Default for LoraTrainingConfig {
             allow_cpu_fallback: true,
             chatml: ChatmlConfig::default(),
             reward_hook: None,
+            sft_receipt: None,
             launch_argv: Vec::new(),
             gradient_checkpointing: false,
             max_runtime_secs: None,
@@ -338,6 +429,10 @@ impl Default for LoraTrainingConfig {
             orpo_lambda: 0.0,
             kl_beta: 0.0,
             dpo_beta: 0.0,
+            use_dora: false,
+            lora_dropout: 0.0,
+            osft_unfreeze_rank_ratio: None,
+            qdora_seed_pass_rates_pp: None,
         }
     }
 }
@@ -353,6 +448,99 @@ mod tests {
             "workstation"
         );
         assert_eq!(TrainingDeploymentTarget::MobileEdge.as_str(), "mobile_edge");
+    }
+
+    #[test]
+    fn qdora_osft_options_validate_and_stay_off_the_default_wire() {
+        let def = serde_json::to_value(LoraTrainingConfig::default()).unwrap();
+        let obj = def.as_object().unwrap();
+        for k in ["use_dora", "lora_dropout", "osft_unfreeze_rank_ratio"] {
+            assert!(!obj.contains_key(k), "{k} must be omitted at default");
+        }
+        let q = LoraTrainingConfig::default().with_qdora_recipe();
+        assert_eq!((q.rank, q.lora_dropout), (16, 0.05));
+        assert!(q.validate_qdora_osft().is_ok());
+        // The layer build applies DoRA + dropout now; only checkpointed dropout is refused.
+        assert!(q.validate_smart_tuning().is_ok());
+        let ckpt = LoraTrainingConfig {
+            gradient_checkpointing: true,
+            ..q.clone()
+        };
+        assert!(ckpt.validate_smart_tuning().is_err());
+        let bad = LoraTrainingConfig {
+            lora_dropout: 0.2,
+            ..q.clone()
+        };
+        assert!(bad.validate_qdora_osft().is_err());
+        let osft = LoraTrainingConfig {
+            osft_unfreeze_rank_ratio: Some(0.25),
+            ..Default::default()
+        };
+        assert!(osft.validate_qdora_osft().is_ok());
+        let both = LoraTrainingConfig {
+            osft_unfreeze_rank_ratio: Some(0.25),
+            ..q
+        };
+        assert!(both.validate_qdora_osft().is_err());
+        for r in [0.0, 1.5, f64::NAN] {
+            let o = LoraTrainingConfig {
+                osft_unfreeze_rank_ratio: Some(r),
+                ..Default::default()
+            };
+            assert!(o.validate_qdora_osft().is_err());
+        }
+    }
+
+    #[test]
+    fn warmup_defaults_to_three_percent_of_optimizer_steps() {
+        let cfg = LoraTrainingConfig::default();
+        assert_eq!(cfg.warmup_steps, 0);
+        assert_eq!(cfg.resolved_warmup_steps(1000), 30);
+        assert_eq!(cfg.resolved_warmup_steps(101), 4);
+        let explicit = LoraTrainingConfig {
+            warmup_steps: 7,
+            ..Default::default()
+        };
+        assert_eq!(explicit.resolved_warmup_steps(1000), 7);
+    }
+
+    #[test]
+    fn rlvr_config_is_refused_without_a_completed_sft_receipt() {
+        let mut cfg = LoraTrainingConfig {
+            reward_hook: Some("cargo_build".to_string()),
+            ..Default::default()
+        };
+        let err = cfg.validate_smart_tuning().unwrap_err();
+        assert!(format!("{err:#}").contains("--sft-receipt"), "{err:#}");
+        cfg.sft_receipt = Some(std::path::PathBuf::from("/nonexistent/canary_receipt.json"));
+        assert!(cfg.validate_smart_tuning().is_err());
+        cfg.reward_hook = None;
+        assert!(cfg.validate_smart_tuning().is_ok());
+    }
+
+    #[test]
+    fn qdora_trigger_switches_the_run_to_the_recipe_only_above_the_spread() {
+        let mut wide = LoraTrainingConfig {
+            qdora_seed_pass_rates_pp: Some(vec![40.0, 44.0, 47.9]),
+            ..Default::default()
+        };
+        assert!(wide.apply_qdora_trigger());
+        assert!(wide.use_dora && wide.rank == 16 && wide.lora_dropout == 0.05);
+        assert!(wide.validate_smart_tuning().is_ok());
+        let mut tight = LoraTrainingConfig {
+            qdora_seed_pass_rates_pp: Some(vec![40.0, 44.0, 47.6]),
+            ..Default::default()
+        };
+        assert!(!tight.apply_qdora_trigger() && !tight.use_dora);
+        let mut osft = LoraTrainingConfig {
+            qdora_seed_pass_rates_pp: Some(vec![10.0, 44.0, 70.0]),
+            osft_unfreeze_rank_ratio: Some(0.25),
+            ..Default::default()
+        };
+        assert!(
+            !osft.apply_qdora_trigger(),
+            "an explicit OSFT choice is never overridden"
+        );
     }
 
     #[test]

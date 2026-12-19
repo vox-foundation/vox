@@ -39,13 +39,13 @@ fn gateway_cannot_approve_floored_park() {
                     let extra = McpExtraDispatch::new(server_state.clone());
 
                     let mut allowed = HashSet::new();
-                    allowed.insert("vox_skill_install".to_string());
+                    allowed.insert("vox_mesh_dispatch".to_string());
                     allowed.insert("vox_resolve_approval".to_string());
                     let gateway_state =
                         GatewayState::for_test_with_state(server_state, allowed).await;
                     let app = build_app(gateway_state.clone());
 
-                    // 1. Spawn POST /v1/tools/call vox_skill_install {}
+                    // 1. Spawn POST /v1/tools/call vox_mesh_dispatch {}
                     let app_clone = app.clone();
                     let call = tokio::spawn(async move {
                         let peer: SocketAddr = "127.0.0.1:1234".parse().unwrap();
@@ -55,8 +55,8 @@ fn gateway_cannot_approve_floored_park() {
                             .header("content-type", "application/json")
                             .body(Body::from(
                                 serde_json::json!({
-                                    "name": "vox_skill_install",
-                                    "args": {}
+                                    "name": "vox_mesh_dispatch",
+                                    "args": {"source": "fn main() {}"}
                                 })
                                 .to_string(),
                             ))
@@ -85,7 +85,7 @@ fn gateway_cannot_approve_floored_park() {
                         if let Some(entry) = approvals
                             .get("approvals")
                             .and_then(|a| a.as_array())
-                            .and_then(|arr| arr.iter().find(|e| e["tool"] == "vox_skill_install"))
+                            .and_then(|arr| arr.iter().find(|e| e["tool"] == "vox_mesh_dispatch"))
                         {
                             let summary = entry["summary"].as_str().expect("summary string");
                             assert!(
@@ -99,7 +99,7 @@ fn gateway_cannot_approve_floored_park() {
                         }
                         assert!(
                             tokio::time::Instant::now() < deadline,
-                            "vox_skill_install never parked via gateway"
+                            "vox_mesh_dispatch never parked via gateway"
                         );
                         tokio::time::sleep(vox_config::timeouts::D_20MS).await;
                     };
@@ -115,8 +115,7 @@ fn gateway_cannot_approve_floored_park() {
                                 "name": "vox_resolve_approval",
                                 "args": {
                                     "approval_id": approval_id,
-                                    "outcome": "approve",
-                                    "origin": "human"
+                                    "outcome": "approve"
                                 }
                             })
                             .to_string(),

@@ -23,6 +23,14 @@ pub struct PopuliAdapterManifestV3 {
     pub alpha: usize,
     #[serde(default)]
     pub use_rslora: bool,
+    /// Trained with DoRA: the adapter file also carries `<layer>.dora_magnitude_delta.weight`
+    /// and must be consolidated through `merge_qlora_into_base_subset` (never served as plain LoRA).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_dora: bool,
+    /// OSFT consolidation: `merge_qlora_into_base_subset` projects each folded delta onto the
+    /// complement of the weight's frozen top singular subspace (see `crate::osft`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub osft_unfreeze_rank_ratio: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,6 +102,8 @@ impl PopuliAdapterManifestV3 {
             rank,
             alpha,
             use_rslora: false,
+            use_dora: false,
+            osft_unfreeze_rank_ratio: None,
             base_model,
             provenance,
         }
@@ -104,6 +114,14 @@ impl PopuliAdapterManifestV3 {
     #[must_use]
     pub fn with_rslora(mut self, use_rslora: bool) -> Self {
         self.use_rslora = use_rslora;
+        self
+    }
+
+    /// Record the QDoRA / OSFT options this adapter was trained with.
+    #[must_use]
+    pub fn with_dora_osft(mut self, use_dora: bool, osft_unfreeze_rank_ratio: Option<f64>) -> Self {
+        self.use_dora = use_dora;
+        self.osft_unfreeze_rank_ratio = osft_unfreeze_rank_ratio;
         self
     }
 

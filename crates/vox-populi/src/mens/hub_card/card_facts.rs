@@ -57,6 +57,8 @@ pub(crate) struct CardFacts {
     pub why_is_error: bool,
     /// Measured training peak in MiB and the record that named it.
     pub peak: Option<(u64, String)>,
+    /// Measured serving VRAM in MiB when recorded; strictly separate from training `peak`.
+    pub serving_vram_mib: Option<u64>,
     pub heldout: Option<HeldOut>,
     /// D2 examples; `Some` only for a trained size whose adapter evidence is `Current` (checker B1).
     pub examples: Option<ExampleFacts>,
@@ -378,6 +380,16 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
                     .to_string(),
             ))
         });
+    let serving_vram_mib = rec
+        .run_summary
+        .as_ref()
+        .and_then(|s| s["serving_vram_mib"].as_u64())
+        .or_else(|| {
+            rec.adapter_card
+                .as_ref()
+                .and_then(|c| c["serving_vram_mib"].as_u64())
+        })
+        .filter(|_| gate.trained);
     let (collateral, alpha) = match (&rec.collateral, gate.state) {
         (Some(c), GateState::Passed) => slice_rows(c),
         _ => (Vec::new(), None),
@@ -484,6 +496,7 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
         why,
         why_is_error,
         peak,
+        serving_vram_mib,
         heldout: held_out(rec, &evidence).filter(|_| gate.trained),
         examples,
         request_json,
@@ -695,5 +708,34 @@ mod tests {
         assert!(!f_38.uses_no_think_switch);
         assert_eq!(f_38.repo, "vox-mens-qwen3.8-27b");
         assert_eq!(f_38.local_run_dir, "mens/runs/qwen3.8-27b");
+    }
+
+    #[test]
+    fn serving_vram_mib_is_none_when_unmeasured_and_separate_from_training_peak() {
+        let mut rec = current_gate_run();
+        let f_unmeasured = card_facts(&cx(), &rec);
+        assert_eq!(f_unmeasured.peak, Some((34460, "not recorded".to_string())));
+        assert_eq!(f_unmeasured.serving_vram_mib, None);
+
+        rec.adapter_card = Some(json!({"serving_vram_mib": 10240}));
+        let f_adapter = card_facts(&cx(), &rec);
+        assert_eq!(f_adapter.peak, Some((34460, "not recorded".to_string())));
+        assert_eq!(f_adapter.serving_vram_mib, Some(10240));
+
+        rec.run_summary = Some(json!({"serving_vram_mib": 12288}));
+        let f_summary = card_facts(&cx(), &rec);
+        assert_eq!(f_summary.peak, Some((34460, "not recorded".to_string())));
+        assert_eq!(f_summary.serving_vram_mib, Some(12288));
+
+        // Untrained runs must suppress serving_vram_mib just like peak and heldout.
+        let untrained = RunRecords {
+            train_record: Some(json!({"status": "not_trained", "peak_mb": 100})),
+            run_summary: Some(json!({"serving_vram_mib": 12288})),
+            adapter_card: Some(json!({"serving_vram_mib": 10240})),
+            ..Default::default()
+        };
+        let f_untrained = card_facts(&cx(), &untrained);
+        assert!(!f_untrained.trained);
+        assert_eq!(f_untrained.serving_vram_mib, None);
     }
 }

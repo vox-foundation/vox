@@ -19,8 +19,6 @@ regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
-miette = { workspace = true }
-owo-colors = { workspace = true }
 thiserror = { workspace = true }
 similar = { workspace = true }
 globset = { workspace = true }

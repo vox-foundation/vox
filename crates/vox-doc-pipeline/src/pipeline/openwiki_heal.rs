@@ -86,7 +86,9 @@ pub fn resolve_blast_radius(
     resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot)
 }
 
-fn resolve_blast_radius_with_snapshot(
+/// Same as [`resolve_blast_radius`] but reuses a snapshot the caller already extracted (parsing the
+/// whole polyglot repo is the dominant fixed cost, so callers that also need it should share it).
+pub fn resolve_blast_radius_with_snapshot(
     repo_root: &Path,
     changed_paths_or_symbols: &[String],
     snapshot: &PolyglotWikiSnapshot,
@@ -133,6 +135,7 @@ fn resolve_blast_radius_with_snapshot(
     }
     changed_inputs.sort();
     changed_inputs.dedup();
+
     let mut active_symbols: BTreeSet<String> = BTreeSet::new();
     for item in snapshot
         .interfaces
@@ -164,6 +167,40 @@ fn resolve_blast_radius_with_snapshot(
     doc_files.sort();
     doc_files.dedup();
 
+    // One multi-pattern scan per page instead of (changed inputs x pages) separate substring
+    // searches: the blast radius was O(pages * inputs * page length) and took tens of minutes on a
+    // large diff. Same match semantics (plain substring containment), found in a single pass.
+    let mut pattern_ids: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+    let mut patterns: Vec<String> = Vec::new();
+    let mut intern = |s: &str| -> Option<usize> {
+        if s.is_empty() {
+            return None;
+        }
+        if let Some(id) = pattern_ids.get(s) {
+            return Some(*id);
+        }
+        let id = patterns.len();
+        patterns.push(s.to_string());
+        pattern_ids.insert(s.to_string(), id);
+        Some(id)
+    };
+    let input_ids: Vec<(Option<usize>, Option<usize>)> = changed_inputs
+        .iter()
+        .map(|inp| {
+            let basename = Path::new(inp)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(inp.as_str());
+            (intern(inp), intern(basename))
+        })
+        .collect();
+    let symbol_ids: Vec<(&String, Option<usize>)> = active_symbols
+        .iter()
+        .map(|sym| (sym, intern(sym)))
+        .collect();
+    let automaton = aho_corasick::AhoCorasick::new(&patterns).ok();
+
     let mut impacted: Vec<ImpactedDocTarget> = Vec::new();
     for doc_rel in doc_files {
         let full = repo_root.join(&doc_rel);
@@ -173,14 +210,25 @@ fn resolve_blast_radius_with_snapshot(
         let mut reasons: BTreeSet<String> = BTreeSet::new();
         let mut cited_symbols: BTreeSet<String> = BTreeSet::new();
 
-        for inp in &changed_inputs {
-            let basename = Path::new(inp)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or(inp.as_str());
+        let mut present = vec![false; patterns.len()];
+        match &automaton {
+            Some(ac) => {
+                for m in ac.find_overlapping_iter(md.as_str()) {
+                    present[m.pattern().as_usize()] = true;
+                }
+            }
+            None => {
+                for (i, pat) in patterns.iter().enumerate() {
+                    present[i] = md.contains(pat.as_str());
+                }
+            }
+        }
+        let has = |id: Option<usize>| id.is_some_and(|i| present[i]);
+
+        for (inp, (inp_id, base_id)) in changed_inputs.iter().zip(&input_ids) {
             if inp == &doc_rel {
                 reasons.insert("direct_doc_drift".to_string());
-            } else if md.contains(inp.as_str()) || (!basename.is_empty() && md.contains(basename)) {
+            } else if has(*inp_id) || has(*base_id) {
                 reasons.insert(format!("documented_in:{inp}"));
             } else if (inp.contains("/adr/") || inp.ends_with(".adr.md"))
                 && (doc_rel.starts_with(&pages_prefix) || md.contains("adr"))
@@ -188,10 +236,11 @@ fn resolve_blast_radius_with_snapshot(
                 reasons.insert(format!("governed_by_adr:{inp}"));
             }
         }
-        for sym in &active_symbols {
-            if md.contains(sym.as_str()) {
+        for (sym, id) in &symbol_ids {
+            // An empty symbol name is contained in every page (matches the old `contains`).
+            if id.is_none() || has(*id) {
                 reasons.insert(format!("cites_symbol:{sym}"));
-                cited_symbols.insert(sym.clone());
+                cited_symbols.insert((*sym).clone());
             }
         }
 
@@ -270,56 +319,78 @@ fn classify_source_to_wiki_layer(rel_path: &str) -> &'static str {
     }
 }
 
-fn build_symbol_index(
-    snapshot: &PolyglotWikiSnapshot,
-) -> BTreeMap<(String, String), (usize, usize)> {
-    let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
-    for item in snapshot
-        .interfaces
-        .iter()
-        .chain(snapshot.schemas.iter())
-        .chain(snapshot.gui_surfaces.iter())
-        .chain(snapshot.workflows.iter())
-    {
-        by_file_and_symbol.insert(
-            (item.rel_path.clone(), item.name.clone()),
-            (item.start_line, item.end_line),
-        );
-        if let Some(short) = item.name.rsplit("::").next() {
-            by_file_and_symbol.insert(
-                (item.rel_path.clone(), short.to_string()),
-                (item.start_line, item.end_line),
-            );
-        }
-    }
-    by_file_and_symbol
-}
-
 /// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
 /// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
+/// Symbol line spans indexed by source file, built once per run. Building it parses the whole
+/// polyglot repo snapshot, so callers repairing many pages must share one index.
+pub struct AnchorIndex {
+    /// file -> (symbol, (start, end)) sorted by symbol, matching the old `BTreeMap` iteration order.
+    by_file: std::collections::HashMap<String, Vec<(String, (usize, usize))>>,
+    link_re: Regex,
+}
+
+impl AnchorIndex {
+    pub fn build(repo_root: &Path) -> Option<Self> {
+        Self::from_snapshot(&extract_polyglot_wiki_snapshot(repo_root))
+    }
+
+    pub fn from_snapshot(snapshot: &PolyglotWikiSnapshot) -> Option<Self> {
+        let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+        for item in snapshot
+            .interfaces
+            .iter()
+            .chain(snapshot.schemas.iter())
+            .chain(snapshot.gui_surfaces.iter())
+            .chain(snapshot.workflows.iter())
+        {
+            by_file_and_symbol.insert(
+                (item.rel_path.clone(), item.name.clone()),
+                (item.start_line, item.end_line),
+            );
+            if let Some(short) = item.name.rsplit("::").next() {
+                by_file_and_symbol.insert(
+                    (item.rel_path.clone(), short.to_string()),
+                    (item.start_line, item.end_line),
+                );
+            }
+        }
+        let mut by_file: std::collections::HashMap<String, Vec<(String, (usize, usize))>> =
+            std::collections::HashMap::new();
+        for ((file, sym), span) in by_file_and_symbol {
+            by_file.entry(file).or_default().push((sym, span));
+        }
+        let link_re = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)").ok()?;
+        Some(Self { by_file, link_re })
+    }
+}
+
 pub fn repair_shifted_line_anchors_in_markdown(
     repo_root: &Path,
     doc_rel_path: &str,
     markdown: &str,
 ) -> (String, usize) {
-    let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
-        return (markdown.to_string(), 0);
-    };
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let by_file_and_symbol = build_symbol_index(&snapshot);
-    repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, doc_rel_path, markdown)
+    match AnchorIndex::build(repo_root) {
+        Some(index) => repair_shifted_line_anchors_with_index(&index, doc_rel_path, markdown),
+        None => (markdown.to_string(), 0),
+    }
 }
 
-fn repair_shifted_line_anchors_with_index(
-    by_file_and_symbol: &BTreeMap<(String, String), (usize, usize)>,
-    link_re: &Regex,
+pub fn repair_shifted_line_anchors_with_index(
+    index: &AnchorIndex,
     doc_rel_path: &str,
     markdown: &str,
 ) -> (String, usize) {
+    let link_re = &index.link_re;
     let mut repairs = 0usize;
     let mut out = String::with_capacity(markdown.len());
     for line in markdown.lines() {
         let mut updated = line.to_string();
+        // Anchors always contain "#L"; skip the regex on every other line.
+        if !line.contains("#L") {
+            out.push_str(&updated);
+            out.push('\n');
+            continue;
+        }
         for caps in link_re.captures_iter(line) {
             let full_match = caps.get(0).map(|m| m.as_str()).unwrap_or("");
             let label = &caps[1];
@@ -332,14 +403,13 @@ fn repair_shifted_line_anchors_with_index(
 
             let normalized_target = resolve_relative_href(doc_rel_path, target_href);
             // Match either symbol cited in the label (`fn foo` / `foo`) or any known symbol on that line.
-            let candidate_span = by_file_and_symbol
-                .iter()
-                .filter(|((file, sym), _)| {
-                    *file == normalized_target
-                        && (label.contains(sym.as_str()) || line.contains(&format!("`{sym}`")))
-                })
-                .map(|(_, span)| *span)
-                .next();
+            let candidate_span = index.by_file.get(&normalized_target).and_then(|syms| {
+                syms.iter()
+                    .find(|(sym, _)| {
+                        label.contains(sym.as_str()) || line.contains(&format!("`{sym}`"))
+                    })
+                    .map(|(_, span)| *span)
+            });
 
             if let Some((new_start, new_end)) = candidate_span
                 && (new_start != old_start || new_end != old_end)
@@ -409,12 +479,9 @@ pub fn check_or_heal_git_diff_anchors(
         candidate_docs.push((imp.doc_path.clone(), repo_root.join(&imp.doc_path)));
     }
 
+    let mut anchor_index: Option<Option<AnchorIndex>> = None;
     let mut repaired_pages = Vec::new();
     let mut drift_errors = Vec::new();
-    let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
-        return Ok(Vec::new());
-    };
-    let by_file_and_symbol = build_symbol_index(&snapshot);
 
     for (rel, path) in candidate_docs {
         if !path.is_file() {
@@ -423,8 +490,13 @@ pub fn check_or_heal_git_diff_anchors(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) =
-            repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, &rel, &raw);
+        let Some(index) = anchor_index
+            .get_or_insert_with(|| AnchorIndex::from_snapshot(&snapshot))
+            .as_ref()
+        else {
+            continue;
+        };
+        let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             if auto_heal {
                 fs::write(&path, &repaired)
@@ -485,9 +557,7 @@ pub fn heal_tier1_deterministic(
         }
     }
 
-    let link_re = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)").ok();
-    let by_file_and_symbol = build_symbol_index(&snapshot);
-
+    let mut anchor_index: Option<Option<AnchorIndex>> = None;
     for (rel, path) in candidate_docs {
         if !path.is_file() {
             continue;
@@ -495,11 +565,13 @@ pub fn heal_tier1_deterministic(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let Some(ref re) = link_re else {
+        let Some(index) = anchor_index
+            .get_or_insert_with(|| AnchorIndex::build(repo_root))
+            .as_ref()
+        else {
             continue;
         };
-        let (repaired, count) =
-            repair_shifted_line_anchors_with_index(&by_file_and_symbol, re, &rel, &raw);
+        let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             repaired_anchors += count;
             updated_pages.insert(rel);
@@ -1392,3 +1464,53 @@ pub fn synthesize_section_scoped_prose_heal(
 #[cfg(test)]
 #[path = "openwiki_heal_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod blast_radius_scan_tests {
+    use super::resolve_blast_radius;
+
+    #[test]
+    fn multi_pattern_scan_matches_plain_substring_semantics() {
+        let root = std::env::temp_dir().join(format!("vox-blast-radius-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let root = root.as_path();
+        std::fs::create_dir_all(root.join("docs/src")).unwrap();
+        std::fs::write(
+            root.join("docs/src/a.md"),
+            "Mentions crates/foo/src/lib.rs directly.\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/b.md"),
+            "Only the basename helper.rs here.\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("docs/src/c.md"), "Nothing relevant.\n").unwrap();
+        let report = resolve_blast_radius(
+            root,
+            &[
+                "crates/foo/src/lib.rs".to_string(),
+                "crates/bar/src/helper.rs".to_string(),
+            ],
+        );
+        let docs: Vec<&str> = report
+            .impacted_docs
+            .iter()
+            .map(|d| d.doc_path.as_str())
+            .collect();
+        assert!(docs.contains(&"docs/src/a.md"), "{docs:?}");
+        assert!(docs.contains(&"docs/src/b.md"), "{docs:?}");
+        assert!(!docs.contains(&"docs/src/c.md"), "{docs:?}");
+        let a = report
+            .impacted_docs
+            .iter()
+            .find(|d| d.doc_path == "docs/src/a.md")
+            .unwrap();
+        assert!(
+            a.reasons
+                .iter()
+                .any(|r| r == "documented_in:crates/foo/src/lib.rs")
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+}

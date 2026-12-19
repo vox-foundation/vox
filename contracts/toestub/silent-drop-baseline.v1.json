@@ -1011,14 +1011,14 @@
     {
       "line": 64,
       "owner": "robot",
-      "path_glob": "**/crates/vox-rename-registry/src/renames.rs",
+      "path_glob": "**/crates/vox-arch-check/tests/rename_registry/renames.rs",
       "reason": "Grandfathered advisory silent-drop finding; gate guards NEW findings only.",
       "rule_id_prefix": "arch/cross-crate-dup"
     },
     {
       "line": 107,
       "owner": "robot",
-      "path_glob": "**/crates/vox-rename-registry/src/renames.rs",
+      "path_glob": "**/crates/vox-arch-check/tests/rename_registry/renames.rs",
       "reason": "Grandfathered advisory silent-drop finding; gate guards NEW findings only.",
       "rule_id_prefix": "arch/cross-crate-dup"
     },

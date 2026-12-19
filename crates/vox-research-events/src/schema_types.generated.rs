@@ -1,5 +1,5 @@
 // @generated — source: contracts/scientia/*.schema.json
-// Regenerate: cargo run -p vox-scientia-jsonschema-codegen
+// Regenerate: cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml
 
 // --- contracts/scientia\arxiv-handoff.schema.json ---
 pub mod arxiv_handoff_schema {
@@ -9,18 +9,12 @@ pub mod arxiv_handoff_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -149,17 +143,14 @@ pub mod arxiv_handoff_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaArXivAssistHandoffContentSha3256>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaArXivAssistHandoffContentSha3256> for ::std::string::String {
         fn from(value: ScientiaArXivAssistHandoffContentSha3256) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffContentSha3256 {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -168,14 +159,11 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffContentSha3256 {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaArXivAssistHandoffContentSha3256 {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaArXivAssistHandoffContentSha3256 {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -183,8 +171,7 @@ pub mod arxiv_handoff_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaArXivAssistHandoffContentSha3256 {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaArXivAssistHandoffContentSha3256 {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -231,9 +218,7 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffNote {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -242,9 +227,7 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffNote {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -296,17 +279,14 @@ pub mod arxiv_handoff_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaArXivAssistHandoffPrimaryAuthor>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaArXivAssistHandoffPrimaryAuthor> for ::std::string::String {
         fn from(value: ScientiaArXivAssistHandoffPrimaryAuthor) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffPrimaryAuthor {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -315,14 +295,11 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffPrimaryAuthor {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaArXivAssistHandoffPrimaryAuthor {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaArXivAssistHandoffPrimaryAuthor {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -330,8 +307,7 @@ pub mod arxiv_handoff_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaArXivAssistHandoffPrimaryAuthor {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaArXivAssistHandoffPrimaryAuthor {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -371,17 +347,14 @@ pub mod arxiv_handoff_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaArXivAssistHandoffPublicationId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaArXivAssistHandoffPublicationId> for ::std::string::String {
         fn from(value: ScientiaArXivAssistHandoffPublicationId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffPublicationId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -390,14 +363,11 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffPublicationId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaArXivAssistHandoffPublicationId {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaArXivAssistHandoffPublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -405,8 +375,7 @@ pub mod arxiv_handoff_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaArXivAssistHandoffPublicationId {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaArXivAssistHandoffPublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -446,17 +415,14 @@ pub mod arxiv_handoff_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaArXivAssistHandoffStagingGeneratedBy>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaArXivAssistHandoffStagingGeneratedBy> for ::std::string::String {
         fn from(value: ScientiaArXivAssistHandoffStagingGeneratedBy) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffStagingGeneratedBy {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -465,14 +431,13 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffStagingGeneratedBy {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaArXivAssistHandoffStagingGeneratedBy {
+        for ScientiaArXivAssistHandoffStagingGeneratedBy
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -481,7 +446,8 @@ pub mod arxiv_handoff_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaArXivAssistHandoffStagingGeneratedBy {
+        for ScientiaArXivAssistHandoffStagingGeneratedBy
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -528,9 +494,7 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::str::FromStr for ScientiaArXivAssistHandoffTitle {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -539,14 +503,11 @@ pub mod arxiv_handoff_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaArXivAssistHandoffTitle {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaArXivAssistHandoffTitle {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaArXivAssistHandoffTitle {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -584,18 +545,12 @@ pub mod canonical_publication_metadata_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -907,9 +862,8 @@ pub mod canonical_publication_metadata_v1_schema {
         pub provenance: ScientiaCanonicalPublicationMetadataV1Provenance,
         pub rights_and_funding: ScientiaCanonicalPublicationMetadataV1RightsAndFunding,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub schema_version: ::std::option::Option<
-            ScientiaCanonicalPublicationMetadataV1SchemaVersion,
-        >,
+        pub schema_version:
+            ::std::option::Option<ScientiaCanonicalPublicationMetadataV1SchemaVersion>,
         pub version: ::std::string::String,
     }
     ///`ScientiaCanonicalPublicationMetadataV1Contributors`
@@ -973,9 +927,7 @@ pub mod canonical_publication_metadata_v1_schema {
     #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
     #[serde(deny_unknown_fields)]
     pub struct ScientiaCanonicalPublicationMetadataV1Contributors {
-        pub authors: ::std::vec::Vec<
-            ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItem,
-        >,
+        pub authors: ::std::vec::Vec<ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItem>,
     }
     ///`ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItem`
     ///
@@ -1082,15 +1034,18 @@ pub mod canonical_publication_metadata_v1_schema {
         ::std::string::String,
     );
     impl ::std::ops::Deref
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName,
-    > for ::std::string::String {
+    impl
+        ::std::convert::From<
+            ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName,
+        > for ::std::string::String
+    {
         fn from(
             value: ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName,
         ) -> Self {
@@ -1098,11 +1053,10 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -1110,16 +1064,16 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1128,7 +1082,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1137,7 +1092,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemAffiliationName
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -1165,28 +1121,22 @@ pub mod canonical_publication_metadata_v1_schema {
     pub struct ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+    impl ::std::ops::Deref for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName,
-    > for ::std::string::String {
-        fn from(
-            value: ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName,
-        ) -> Self {
+    impl ::std::convert::From<ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName>
+        for ::std::string::String
+    {
+        fn from(value: ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+    impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -1194,16 +1144,16 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1212,7 +1162,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1221,7 +1172,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName {
+        for ScientiaCanonicalPublicationMetadataV1ContributorsAuthorsItemName
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -1290,18 +1242,14 @@ pub mod canonical_publication_metadata_v1_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub distribution_policy_ref: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub embargo_lift_utc: ::std::option::Option<
-            ::chrono::DateTime<::chrono::offset::Utc>,
-        >,
+        pub embargo_lift_utc: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub og_image_url: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub preferred_citation: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub primary_doi: ::std::option::Option<::std::string::String>,
-        pub routes: ::std::vec::Vec<
-            ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem,
-        >,
+        pub routes: ::std::vec::Vec<ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem>,
     }
     ///`ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem`
     ///
@@ -1331,7 +1279,7 @@ pub mod canonical_publication_metadata_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
         #[serde(rename = "crossref")]
@@ -1347,8 +1295,7 @@ pub mod canonical_publication_metadata_v1_schema {
         #[serde(rename = "social")]
         Social,
     }
-    impl ::std::fmt::Display
-    for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
+    impl ::std::fmt::Display for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
         fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
             match *self {
                 Self::Crossref => f.write_str("crossref"),
@@ -1360,12 +1307,9 @@ pub mod canonical_publication_metadata_v1_schema {
             }
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
+    impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "crossref" => Ok(Self::Crossref),
                 "datacite" => Ok(Self::Datacite),
@@ -1378,16 +1322,16 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
+        for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
+        for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1396,7 +1340,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem {
+        for ScientiaCanonicalPublicationMetadataV1DistributionRoutesItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1476,33 +1421,30 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::From<ScientiaCanonicalPublicationMetadataV1IdentityAbstract>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaCanonicalPublicationMetadataV1IdentityAbstract) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
+    impl ::std::convert::TryFrom<&str> for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
+        for ScientiaCanonicalPublicationMetadataV1IdentityAbstract
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1511,7 +1453,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
+        for ScientiaCanonicalPublicationMetadataV1IdentityAbstract
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1519,8 +1462,7 @@ pub mod canonical_publication_metadata_v1_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaCanonicalPublicationMetadataV1IdentityAbstract {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -1558,7 +1500,7 @@ pub mod canonical_publication_metadata_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
         #[serde(rename = "journal")]
@@ -1570,8 +1512,7 @@ pub mod canonical_publication_metadata_v1_schema {
         #[serde(rename = "social")]
         Social,
     }
-    impl ::std::fmt::Display
-    for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
+    impl ::std::fmt::Display for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
         fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
             match *self {
                 Self::Journal => f.write_str("journal"),
@@ -1581,12 +1522,9 @@ pub mod canonical_publication_metadata_v1_schema {
             }
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
+    impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "journal" => Ok(Self::Journal),
                 "preprint" => Ok(Self::Preprint),
@@ -1596,17 +1534,15 @@ pub mod canonical_publication_metadata_v1_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
+    impl ::std::convert::TryFrom<&str> for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
+        for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1615,7 +1551,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile {
+        for ScientiaCanonicalPublicationMetadataV1IdentityTargetProfile
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1644,33 +1581,30 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::From<ScientiaCanonicalPublicationMetadataV1IdentityTitle>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaCanonicalPublicationMetadataV1IdentityTitle) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
+    impl ::std::convert::TryFrom<&str> for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
+        for ScientiaCanonicalPublicationMetadataV1IdentityTitle
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1679,7 +1613,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
+        for ScientiaCanonicalPublicationMetadataV1IdentityTitle
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1687,8 +1622,7 @@ pub mod canonical_publication_metadata_v1_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaCanonicalPublicationMetadataV1IdentityTitle {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -1814,9 +1748,8 @@ pub mod canonical_publication_metadata_v1_schema {
     pub struct ScientiaCanonicalPublicationMetadataV1PolicyAiDisclosure {
         pub declared: bool,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub tools: ::std::vec::Vec<
-            ScientiaCanonicalPublicationMetadataV1PolicyAiDisclosureToolsItem,
-        >,
+        pub tools:
+            ::std::vec::Vec<ScientiaCanonicalPublicationMetadataV1PolicyAiDisclosureToolsItem>,
     }
     ///`ScientiaCanonicalPublicationMetadataV1PolicyAiDisclosureToolsItem`
     ///
@@ -1924,27 +1857,22 @@ pub mod canonical_publication_metadata_v1_schema {
     pub struct ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+    impl ::std::ops::Deref for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
     impl ::std::convert::From<ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest>
-    for ::std::string::String {
-        fn from(
-            value: ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest,
-        ) -> Self {
+        for ::std::string::String
+    {
+        fn from(value: ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+    impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 16usize {
                 return Err("shorter than 16 characters".into());
             }
@@ -1952,16 +1880,16 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+        for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+        for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -1970,7 +1898,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+        for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -1979,7 +1908,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest {
+        for ScientiaCanonicalPublicationMetadataV1ProvenanceManifestDigest
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -2004,30 +1934,23 @@ pub mod canonical_publication_metadata_v1_schema {
     /// </details>
     #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     #[serde(transparent)]
-    pub struct ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId(
-        ::std::string::String,
-    );
-    impl ::std::ops::Deref
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+    pub struct ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId(::std::string::String);
+    impl ::std::ops::Deref for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
     impl ::std::convert::From<ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId>
-    for ::std::string::String {
-        fn from(
-            value: ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId,
-        ) -> Self {
+        for ::std::string::String
+    {
+        fn from(value: ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+    impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -2035,16 +1958,16 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+        for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+        for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -2053,7 +1976,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+        for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -2062,7 +1986,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId {
+        for ScientiaCanonicalPublicationMetadataV1ProvenancePublicationId
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -2120,9 +2045,8 @@ pub mod canonical_publication_metadata_v1_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub conflict_of_interest: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub funding: ::std::vec::Vec<
-            ScientiaCanonicalPublicationMetadataV1RightsAndFundingFundingItem,
-        >,
+        pub funding:
+            ::std::vec::Vec<ScientiaCanonicalPublicationMetadataV1RightsAndFundingFundingItem>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub license: ::std::option::Option<::std::string::String>,
     }
@@ -2193,7 +2117,7 @@ pub mod canonical_publication_metadata_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaCanonicalPublicationMetadataV1SchemaVersion {
         #[serde(rename = "1.0")]
@@ -2211,9 +2135,7 @@ pub mod canonical_publication_metadata_v1_schema {
     }
     impl ::std::str::FromStr for ScientiaCanonicalPublicationMetadataV1SchemaVersion {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "1.0" => Ok(Self::X10),
                 "1.1" => Ok(Self::X11),
@@ -2221,17 +2143,15 @@ pub mod canonical_publication_metadata_v1_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaCanonicalPublicationMetadataV1SchemaVersion {
+    impl ::std::convert::TryFrom<&str> for ScientiaCanonicalPublicationMetadataV1SchemaVersion {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1SchemaVersion {
+        for ScientiaCanonicalPublicationMetadataV1SchemaVersion
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -2240,7 +2160,8 @@ pub mod canonical_publication_metadata_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaCanonicalPublicationMetadataV1SchemaVersion {
+        for ScientiaCanonicalPublicationMetadataV1SchemaVersion
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -2258,18 +2179,12 @@ pub mod discovery_signal_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -2402,9 +2317,7 @@ pub mod discovery_signal_schema {
     }
     impl ::std::str::FromStr for ScientiaDiscoverySignalCode {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -2413,9 +2326,7 @@ pub mod discovery_signal_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDiscoverySignalCode {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -2480,7 +2391,7 @@ pub mod discovery_signal_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDiscoverySignalFamily {
         #[serde(rename = "unspecified")]
@@ -2525,9 +2436,7 @@ pub mod discovery_signal_schema {
     }
     impl ::std::str::FromStr for ScientiaDiscoverySignalFamily {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "unspecified" => Ok(Self::Unspecified),
                 "eval_gate" => Ok(Self::EvalGate),
@@ -2546,9 +2455,7 @@ pub mod discovery_signal_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDiscoverySignalFamily {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -2652,7 +2559,7 @@ pub mod discovery_signal_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDiscoverySignalStrength {
         #[serde(rename = "supporting")]
@@ -2673,9 +2580,7 @@ pub mod discovery_signal_schema {
     }
     impl ::std::str::FromStr for ScientiaDiscoverySignalStrength {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "supporting" => Ok(Self::Supporting),
                 "strong" => Ok(Self::Strong),
@@ -2686,14 +2591,11 @@ pub mod discovery_signal_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDiscoverySignalStrength {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDiscoverySignalStrength {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaDiscoverySignalStrength {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -2719,18 +2621,12 @@ pub mod distribution_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -3024,9 +2920,7 @@ pub mod distribution_schema {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub channels: ::std::vec::Vec<ScientiaDistributionChannelsItem>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub distribution_policy: ::std::option::Option<
-            ScientiaDistributionDistributionPolicy,
-        >,
+        pub distribution_policy: ::std::option::Option<ScientiaDistributionDistributionPolicy>,
         ///Contract schema version — increment when the schema changes in a backward-incompatible way.
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub schema_version: ::std::option::Option<::std::num::NonZeroU64>,
@@ -3228,13 +3122,10 @@ pub mod distribution_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub github: ::std::option::Option<ScientiaDistributionChannelPayloadsGithub>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub hacker_news: ::std::option::Option<
-            ScientiaDistributionChannelPayloadsHackerNews,
-        >,
+        pub hacker_news: ::std::option::Option<ScientiaDistributionChannelPayloadsHackerNews>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub open_collective: ::std::option::Option<
-            ScientiaDistributionChannelPayloadsOpenCollective,
-        >,
+        pub open_collective:
+            ::std::option::Option<ScientiaDistributionChannelPayloadsOpenCollective>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub reddit: ::std::option::Option<ScientiaDistributionChannelPayloadsReddit>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -3282,9 +3173,8 @@ pub mod distribution_schema {
     #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
     #[serde(deny_unknown_fields)]
     pub struct ScientiaDistributionChannelPayloadsCratesIo {
-        pub crates_to_update: ::std::vec::Vec<
-            ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem,
-        >,
+        pub crates_to_update:
+            ::std::vec::Vec<ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem>,
     }
     ///`ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem`
     ///
@@ -3299,30 +3189,23 @@ pub mod distribution_schema {
     /// </details>
     #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     #[serde(transparent)]
-    pub struct ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem(
-        ::std::string::String,
-    );
-    impl ::std::ops::Deref
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+    pub struct ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem(::std::string::String);
+    impl ::std::ops::Deref for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
     impl ::std::convert::From<ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem>
-    for ::std::string::String {
-        fn from(
-            value: ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem,
-        ) -> Self {
+        for ::std::string::String
+    {
+        fn from(value: ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+    impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -3330,16 +3213,16 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+        for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+        for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3348,7 +3231,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+        for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3357,7 +3241,8 @@ pub mod distribution_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem {
+        for ScientiaDistributionChannelPayloadsCratesIoCratesToUpdateItem
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -3410,9 +3295,7 @@ pub mod distribution_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub draft: ::std::option::Option<bool>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub post_type: ::std::option::Option<
-            ScientiaDistributionChannelPayloadsGithubPostType,
-        >,
+        pub post_type: ::std::option::Option<ScientiaDistributionChannelPayloadsGithubPostType>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub release_tag: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -3453,7 +3336,7 @@ pub mod distribution_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDistributionChannelPayloadsGithubPostType {
         Release,
@@ -3469,9 +3352,7 @@ pub mod distribution_schema {
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsGithubPostType {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "Release" => Ok(Self::Release),
                 "Discussion" => Ok(Self::Discussion),
@@ -3479,17 +3360,15 @@ pub mod distribution_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsGithubPostType {
+    impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsGithubPostType {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsGithubPostType {
+        for ScientiaDistributionChannelPayloadsGithubPostType
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3498,7 +3377,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsGithubPostType {
+        for ScientiaDistributionChannelPayloadsGithubPostType
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3526,17 +3406,14 @@ pub mod distribution_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaDistributionChannelPayloadsGithubRepo>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaDistributionChannelPayloadsGithubRepo> for ::std::string::String {
         fn from(value: ScientiaDistributionChannelPayloadsGithubRepo) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsGithubRepo {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -3545,14 +3422,13 @@ pub mod distribution_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsGithubRepo {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsGithubRepo {
+        for ScientiaDistributionChannelPayloadsGithubRepo
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3561,7 +3437,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsGithubRepo {
+        for ScientiaDistributionChannelPayloadsGithubRepo
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3648,7 +3525,7 @@ pub mod distribution_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDistributionChannelPayloadsHackerNewsMode {
         #[serde(rename = "manual_assist")]
@@ -3663,26 +3540,22 @@ pub mod distribution_schema {
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsHackerNewsMode {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "manual_assist" => Ok(Self::ManualAssist),
                 _ => Err("invalid value".into()),
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsHackerNewsMode {
+    impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsHackerNewsMode {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsHackerNewsMode {
+        for ScientiaDistributionChannelPayloadsHackerNewsMode
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3691,7 +3564,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsHackerNewsMode {
+        for ScientiaDistributionChannelPayloadsHackerNewsMode
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3745,28 +3619,22 @@ pub mod distribution_schema {
     pub struct ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+    impl ::std::ops::Deref for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug,
-    > for ::std::string::String {
-        fn from(
-            value: ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug,
-        ) -> Self {
+    impl ::std::convert::From<ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug>
+        for ::std::string::String
+    {
+        fn from(value: ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+    impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -3774,16 +3642,16 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+        for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+        for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3792,7 +3660,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+        for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3801,7 +3670,8 @@ pub mod distribution_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug {
+        for ScientiaDistributionChannelPayloadsOpenCollectiveCollectiveSlug
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -3901,7 +3771,7 @@ pub mod distribution_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDistributionChannelPayloadsRedditKind {
         #[serde(rename = "link")]
@@ -3919,9 +3789,7 @@ pub mod distribution_schema {
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsRedditKind {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "link" => Ok(Self::Link),
                 "self_post" => Ok(Self::SelfPost),
@@ -3931,14 +3799,13 @@ pub mod distribution_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsRedditKind {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsRedditKind {
+        for ScientiaDistributionChannelPayloadsRedditKind
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -3947,7 +3814,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsRedditKind {
+        for ScientiaDistributionChannelPayloadsRedditKind
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -3976,33 +3844,30 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::From<ScientiaDistributionChannelPayloadsRedditSubreddit>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaDistributionChannelPayloadsRedditSubreddit) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsRedditSubreddit {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsRedditSubreddit {
+    impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsRedditSubreddit {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsRedditSubreddit {
+        for ScientiaDistributionChannelPayloadsRedditSubreddit
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -4011,7 +3876,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsRedditSubreddit {
+        for ScientiaDistributionChannelPayloadsRedditSubreddit
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -4019,8 +3885,7 @@ pub mod distribution_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaDistributionChannelPayloadsRedditSubreddit {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaDistributionChannelPayloadsRedditSubreddit {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -4123,9 +3988,8 @@ pub mod distribution_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub notify_subscribers: ::std::option::Option<bool>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub privacy_status: ::std::option::Option<
-            ScientiaDistributionChannelPayloadsYoutubePrivacyStatus,
-        >,
+        pub privacy_status:
+            ::std::option::Option<ScientiaDistributionChannelPayloadsYoutubePrivacyStatus>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub tags: ::std::vec::Vec<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -4157,7 +4021,7 @@ pub mod distribution_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
         #[serde(rename = "private")]
@@ -4178,9 +4042,7 @@ pub mod distribution_schema {
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "private" => Ok(Self::Private),
                 "unlisted" => Ok(Self::Unlisted),
@@ -4189,17 +4051,15 @@ pub mod distribution_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
+    impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
+        for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -4208,7 +4068,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus {
+        for ScientiaDistributionChannelPayloadsYoutubePrivacyStatus
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -4229,9 +4090,7 @@ pub mod distribution_schema {
     /// </details>
     #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     #[serde(transparent)]
-    pub struct ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef(
-        ::std::string::String,
-    );
+    pub struct ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef(::std::string::String);
     impl ::std::ops::Deref for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
@@ -4239,33 +4098,30 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::From<ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
+    impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
+        for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -4274,7 +4130,8 @@ pub mod distribution_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
+        for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -4282,8 +4139,7 @@ pub mod distribution_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaDistributionChannelPayloadsYoutubeVideoAssetRef {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -4325,7 +4181,7 @@ pub mod distribution_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaDistributionChannelsItem {
         #[serde(rename = "rss")]
@@ -4361,9 +4217,7 @@ pub mod distribution_schema {
     }
     impl ::std::str::FromStr for ScientiaDistributionChannelsItem {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "rss" => Ok(Self::Rss),
                 "twitter" => Ok(Self::Twitter),
@@ -4379,14 +4233,11 @@ pub mod distribution_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaDistributionChannelsItem {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaDistributionChannelsItem {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaDistributionChannelsItem {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -4394,8 +4245,7 @@ pub mod distribution_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaDistributionChannelsItem {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaDistributionChannelsItem {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -4477,7 +4327,10 @@ pub mod distribution_schema {
     pub struct ScientiaDistributionDistributionPolicy {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub approval_required: ::std::option::Option<bool>,
-        #[serde(default, skip_serializing_if = ":: std :: collections :: HashMap::is_empty")]
+        #[serde(
+            default,
+            skip_serializing_if = ":: std :: collections :: HashMap::is_empty"
+        )]
         pub channel_policy: ::std::collections::HashMap<
             ::std::string::String,
             ScientiaDistributionDistributionPolicyChannelPolicyValue,
@@ -4562,8 +4415,7 @@ pub mod distribution_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub worthiness_floor: ::std::option::Option<f64>,
     }
-    impl ::std::default::Default
-    for ScientiaDistributionDistributionPolicyChannelPolicyValue {
+    impl ::std::default::Default for ScientiaDistributionDistributionPolicyChannelPolicyValue {
         fn default() -> Self {
             Self {
                 enabled: Default::default(),
@@ -4614,7 +4466,8 @@ pub mod distribution_schema {
         pub min_topic_score: ::std::option::Option<f64>,
     }
     impl ::std::default::Default
-    for ScientiaDistributionDistributionPolicyChannelPolicyValueTopicFilters {
+        for ScientiaDistributionDistributionPolicyChannelPolicyValueTopicFilters
+    {
         fn default() -> Self {
             Self {
                 exclude_tags: Default::default(),
@@ -4633,18 +4486,12 @@ pub mod evidence_pack_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -4732,9 +4579,7 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::str::FromStr for RunRefConfigDigest {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 16usize {
                 return Err("shorter than 16 characters".into());
             }
@@ -4743,9 +4588,7 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for RunRefConfigDigest {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -4804,9 +4647,7 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::str::FromStr for RunRefRunId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -4815,9 +4656,7 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for RunRefRunId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -4930,17 +4769,14 @@ pub mod evidence_pack_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaEvidencePackV1ManifestDigest>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaEvidencePackV1ManifestDigest> for ::std::string::String {
         fn from(value: ScientiaEvidencePackV1ManifestDigest) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaEvidencePackV1ManifestDigest {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 16usize {
                 return Err("shorter than 16 characters".into());
             }
@@ -4949,14 +4785,11 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaEvidencePackV1ManifestDigest {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaEvidencePackV1ManifestDigest {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaEvidencePackV1ManifestDigest {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -4964,8 +4797,7 @@ pub mod evidence_pack_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaEvidencePackV1ManifestDigest {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaEvidencePackV1ManifestDigest {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5005,17 +4837,14 @@ pub mod evidence_pack_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaEvidencePackV1PublicationId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaEvidencePackV1PublicationId> for ::std::string::String {
         fn from(value: ScientiaEvidencePackV1PublicationId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaEvidencePackV1PublicationId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -5024,14 +4853,11 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaEvidencePackV1PublicationId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaEvidencePackV1PublicationId {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaEvidencePackV1PublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -5039,8 +4865,7 @@ pub mod evidence_pack_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaEvidencePackV1PublicationId {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaEvidencePackV1PublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5080,17 +4905,14 @@ pub mod evidence_pack_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaEvidencePackV1ReplayInstructions>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaEvidencePackV1ReplayInstructions> for ::std::string::String {
         fn from(value: ScientiaEvidencePackV1ReplayInstructions) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaEvidencePackV1ReplayInstructions {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -5099,14 +4921,11 @@ pub mod evidence_pack_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaEvidencePackV1ReplayInstructions {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaEvidencePackV1ReplayInstructions {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaEvidencePackV1ReplayInstructions {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -5114,8 +4933,7 @@ pub mod evidence_pack_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaEvidencePackV1ReplayInstructions {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaEvidencePackV1ReplayInstructions {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5145,18 +4963,12 @@ pub mod finding_candidate_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -5287,9 +5099,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::str::FromStr for DiscoverySignalShapeCode {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -5298,9 +5108,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for DiscoverySignalShapeCode {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -5365,7 +5173,7 @@ pub mod finding_candidate_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum DiscoverySignalShapeFamily {
         #[serde(rename = "unspecified")]
@@ -5410,9 +5218,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::str::FromStr for DiscoverySignalShapeFamily {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "unspecified" => Ok(Self::Unspecified),
                 "eval_gate" => Ok(Self::EvalGate),
@@ -5431,9 +5237,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for DiscoverySignalShapeFamily {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -5537,7 +5341,7 @@ pub mod finding_candidate_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum DiscoverySignalShapeStrength {
         #[serde(rename = "supporting")]
@@ -5558,9 +5362,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::str::FromStr for DiscoverySignalShapeStrength {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "supporting" => Ok(Self::Supporting),
                 "strong" => Ok(Self::Strong),
@@ -5571,9 +5373,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for DiscoverySignalShapeStrength {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -5686,9 +5486,7 @@ pub mod finding_candidate_v1_schema {
         pub candidate_class: ScientiaFindingCandidateLedgerRecordV1CandidateClass,
         pub candidate_id: ScientiaFindingCandidateLedgerRecordV1CandidateId,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub confidence: ::std::option::Option<
-            ScientiaFindingCandidateLedgerRecordV1Confidence,
-        >,
+        pub confidence: ::std::option::Option<ScientiaFindingCandidateLedgerRecordV1Confidence>,
         pub created_at_ms: i64,
         pub internal_signals: ::std::vec::Vec<DiscoverySignalShape>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
@@ -5730,7 +5528,7 @@ pub mod finding_candidate_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaFindingCandidateLedgerRecordV1CandidateClass {
         #[serde(rename = "algorithmic_improvement")]
@@ -5757,9 +5555,7 @@ pub mod finding_candidate_v1_schema {
     }
     impl ::std::str::FromStr for ScientiaFindingCandidateLedgerRecordV1CandidateClass {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "algorithmic_improvement" => Ok(Self::AlgorithmicImprovement),
                 "reproducibility_infra" => Ok(Self::ReproducibilityInfra),
@@ -5770,17 +5566,15 @@ pub mod finding_candidate_v1_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateClass {
+    impl ::std::convert::TryFrom<&str> for ScientiaFindingCandidateLedgerRecordV1CandidateClass {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateClass {
+        for ScientiaFindingCandidateLedgerRecordV1CandidateClass
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -5789,7 +5583,8 @@ pub mod finding_candidate_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateClass {
+        for ScientiaFindingCandidateLedgerRecordV1CandidateClass
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5818,33 +5613,30 @@ pub mod finding_candidate_v1_schema {
         }
     }
     impl ::std::convert::From<ScientiaFindingCandidateLedgerRecordV1CandidateId>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaFindingCandidateLedgerRecordV1CandidateId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaFindingCandidateLedgerRecordV1CandidateId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateId {
+    impl ::std::convert::TryFrom<&str> for ScientiaFindingCandidateLedgerRecordV1CandidateId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateId {
+        for ScientiaFindingCandidateLedgerRecordV1CandidateId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -5853,7 +5645,8 @@ pub mod finding_candidate_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateId {
+        for ScientiaFindingCandidateLedgerRecordV1CandidateId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -5861,8 +5654,7 @@ pub mod finding_candidate_v1_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaFindingCandidateLedgerRecordV1CandidateId {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaFindingCandidateLedgerRecordV1CandidateId {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -5931,18 +5723,12 @@ pub mod machine_suggestion_block_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -6010,18 +5796,12 @@ pub mod manifest_completion_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -6107,9 +5887,7 @@ pub mod manifest_completion_schema {
     #[serde(deny_unknown_fields)]
     pub struct ScientiaManifestCompletionReport {
         pub completeness_0_100: i64,
-        pub field_provenance: ::std::vec::Vec<
-            ScientiaManifestCompletionReportFieldProvenanceItem,
-        >,
+        pub field_provenance: ::std::vec::Vec<ScientiaManifestCompletionReportFieldProvenanceItem>,
         pub human_only_pending: ::std::vec::Vec<::std::string::String>,
         pub inferred_ok: ::std::vec::Vec<::std::string::String>,
         pub required_missing: ::std::vec::Vec<::std::string::String>,
@@ -6158,18 +5936,12 @@ pub mod novelty_evidence_bundle_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -6285,7 +6057,7 @@ pub mod novelty_evidence_bundle_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum NormalizedHitSource {
         #[serde(rename = "openalex")]
@@ -6312,9 +6084,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::str::FromStr for NormalizedHitSource {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "openalex" => Ok(Self::Openalex),
                 "crossref" => Ok(Self::Crossref),
@@ -6327,9 +6097,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for NormalizedHitSource {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -6376,9 +6144,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::str::FromStr for NormalizedHitWorkUri {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -6387,9 +6153,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for NormalizedHitWorkUri {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -6544,9 +6308,7 @@ pub mod novelty_evidence_bundle_v1_schema {
         pub computed_at_ms: i64,
         pub normalized_hits: ::std::vec::Vec<NormalizedHit>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub overlap_summary: ::std::option::Option<
-            ScientiaNoveltyEvidenceBundleV1OverlapSummary,
-        >,
+        pub overlap_summary: ::std::option::Option<ScientiaNoveltyEvidenceBundleV1OverlapSummary>,
         pub query_digest_sha256: ScientiaNoveltyEvidenceBundleV1QueryDigestSha256,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub query_traces: ::std::vec::Vec<ScientiaNoveltyEvidenceBundleV1QueryTracesItem>,
@@ -6573,17 +6335,14 @@ pub mod novelty_evidence_bundle_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaNoveltyEvidenceBundleV1BundleId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaNoveltyEvidenceBundleV1BundleId> for ::std::string::String {
         fn from(value: ScientiaNoveltyEvidenceBundleV1BundleId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaNoveltyEvidenceBundleV1BundleId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -6592,14 +6351,11 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaNoveltyEvidenceBundleV1BundleId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1BundleId {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaNoveltyEvidenceBundleV1BundleId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -6607,8 +6363,7 @@ pub mod novelty_evidence_bundle_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1BundleId {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaNoveltyEvidenceBundleV1BundleId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -6648,17 +6403,14 @@ pub mod novelty_evidence_bundle_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaNoveltyEvidenceBundleV1CandidateId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaNoveltyEvidenceBundleV1CandidateId> for ::std::string::String {
         fn from(value: ScientiaNoveltyEvidenceBundleV1CandidateId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaNoveltyEvidenceBundleV1CandidateId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -6667,14 +6419,13 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaNoveltyEvidenceBundleV1CandidateId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1CandidateId {
+        for ScientiaNoveltyEvidenceBundleV1CandidateId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -6682,8 +6433,7 @@ pub mod novelty_evidence_bundle_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1CandidateId {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaNoveltyEvidenceBundleV1CandidateId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -6743,9 +6493,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub max_semantic_score: ::std::option::Option<f64>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub recency_bucket: ::std::option::Option<
-            ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket,
-        >,
+        pub recency_bucket:
+            ::std::option::Option<ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket>,
     }
     impl ::std::default::Default for ScientiaNoveltyEvidenceBundleV1OverlapSummary {
         fn default() -> Self {
@@ -6782,7 +6531,7 @@ pub mod novelty_evidence_bundle_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
         #[serde(rename = "unknown")]
@@ -6806,9 +6555,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::str::FromStr for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "unknown" => Ok(Self::Unknown),
                 "stale" => Ok(Self::Stale),
@@ -6818,17 +6565,15 @@ pub mod novelty_evidence_bundle_v1_schema {
             }
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
+    impl ::std::convert::TryFrom<&str> for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
+        for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -6837,7 +6582,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket {
+        for ScientiaNoveltyEvidenceBundleV1OverlapSummaryRecencyBucket
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -6866,18 +6612,17 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::convert::From<ScientiaNoveltyEvidenceBundleV1QueryDigestSha256>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaNoveltyEvidenceBundleV1QueryDigestSha256) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(||
-            { ::regress::Regex::new("^[a-f0-9]{64}$").unwrap() });
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-f0-9]{64}$").unwrap());
             if PATTERN.find(value).is_none() {
                 return Err("doesn't match pattern \"^[a-f0-9]{64}$\"".into());
             }
@@ -6886,14 +6631,13 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -6902,7 +6646,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -6910,8 +6655,7 @@ pub mod novelty_evidence_bundle_v1_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaNoveltyEvidenceBundleV1QueryDigestSha256 {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -6960,7 +6704,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         pub cached: ::std::option::Option<bool>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub http_status: ::std::option::Option<i64>,
-        pub request_fingerprint_sha256: ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256,
+        pub request_fingerprint_sha256:
+            ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256,
         pub source: ::std::string::String,
     }
     ///`ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256`
@@ -6979,16 +6724,16 @@ pub mod novelty_evidence_bundle_v1_schema {
     pub struct ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+    impl ::std::ops::Deref for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256,
-    > for ::std::string::String {
+    impl
+        ::std::convert::From<ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256>
+        for ::std::string::String
+    {
         fn from(
             value: ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256,
         ) -> Self {
@@ -6996,13 +6741,12 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::str::FromStr
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256
+    {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(||
-            { ::regress::Regex::new("^[a-f0-9]{64}$").unwrap() });
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-f0-9]{64}$").unwrap());
             if PATTERN.find(value).is_none() {
                 return Err("doesn't match pattern \"^[a-f0-9]{64}$\"".into());
             }
@@ -7010,16 +6754,16 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7028,7 +6772,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -7037,7 +6782,8 @@ pub mod novelty_evidence_bundle_v1_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256 {
+        for ScientiaNoveltyEvidenceBundleV1QueryTracesItemRequestFingerprintSha256
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -7076,7 +6822,7 @@ pub mod novelty_evidence_bundle_v1_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaNoveltyEvidenceBundleV1SourcesItem {
         #[serde(rename = "openalex")]
@@ -7103,9 +6849,7 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::str::FromStr for ScientiaNoveltyEvidenceBundleV1SourcesItem {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "openalex" => Ok(Self::Openalex),
                 "crossref" => Ok(Self::Crossref),
@@ -7118,14 +6862,13 @@ pub mod novelty_evidence_bundle_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaNoveltyEvidenceBundleV1SourcesItem {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1SourcesItem {
+        for ScientiaNoveltyEvidenceBundleV1SourcesItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7133,8 +6876,7 @@ pub mod novelty_evidence_bundle_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaNoveltyEvidenceBundleV1SourcesItem {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaNoveltyEvidenceBundleV1SourcesItem {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -7152,18 +6894,12 @@ pub mod operator_status_surface_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -7284,9 +7020,7 @@ pub mod operator_status_surface_v1_schema {
         pub next_actions: ::std::vec::Vec<ScientiaOperatorStatusSurfaceV1NextActionsItem>,
         pub profile: ScientiaOperatorStatusSurfaceV1Profile,
         pub publication_id: ScientiaOperatorStatusSurfaceV1PublicationId,
-        pub route_readiness: ::std::vec::Vec<
-            ScientiaOperatorStatusSurfaceV1RouteReadinessItem,
-        >,
+        pub route_readiness: ::std::vec::Vec<ScientiaOperatorStatusSurfaceV1RouteReadinessItem>,
         pub snapshot_summary: ScientiaOperatorStatusSurfaceV1SnapshotSummary,
     }
     ///`ScientiaOperatorStatusSurfaceV1NextActionsItem`
@@ -7340,17 +7074,14 @@ pub mod operator_status_surface_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaOperatorStatusSurfaceV1Profile>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaOperatorStatusSurfaceV1Profile> for ::std::string::String {
         fn from(value: ScientiaOperatorStatusSurfaceV1Profile) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaOperatorStatusSurfaceV1Profile {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -7359,14 +7090,11 @@ pub mod operator_status_surface_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaOperatorStatusSurfaceV1Profile {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaOperatorStatusSurfaceV1Profile {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaOperatorStatusSurfaceV1Profile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7374,8 +7102,7 @@ pub mod operator_status_surface_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaOperatorStatusSurfaceV1Profile {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaOperatorStatusSurfaceV1Profile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -7415,17 +7142,14 @@ pub mod operator_status_surface_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaOperatorStatusSurfaceV1PublicationId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaOperatorStatusSurfaceV1PublicationId> for ::std::string::String {
         fn from(value: ScientiaOperatorStatusSurfaceV1PublicationId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaOperatorStatusSurfaceV1PublicationId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -7434,14 +7158,13 @@ pub mod operator_status_surface_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaOperatorStatusSurfaceV1PublicationId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaOperatorStatusSurfaceV1PublicationId {
+        for ScientiaOperatorStatusSurfaceV1PublicationId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7450,7 +7173,8 @@ pub mod operator_status_surface_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaOperatorStatusSurfaceV1PublicationId {
+        for ScientiaOperatorStatusSurfaceV1PublicationId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -7554,18 +7278,12 @@ pub mod publication_worthiness_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -7773,9 +7491,7 @@ pub mod publication_worthiness_schema {
     #[serde(deny_unknown_fields)]
     pub struct ScientiaPublicationWorthinessContract {
         pub decision_labels: ScientiaPublicationWorthinessContractDecisionLabels,
-        pub hard_red_lines: ::std::vec::Vec<
-            ScientiaPublicationWorthinessContractHardRedLinesItem,
-        >,
+        pub hard_red_lines: ::std::vec::Vec<ScientiaPublicationWorthinessContractHardRedLinesItem>,
         pub thresholds: ScientiaPublicationWorthinessContractThresholds,
         ///Advisory venue notes only. Current runtime evaluation does not automatically enforce these required_checks.
         pub venue_profiles: ::std::collections::HashMap<
@@ -7871,28 +7587,22 @@ pub mod publication_worthiness_schema {
     pub struct ScientiaPublicationWorthinessContractHardRedLinesItemDescription(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+    impl ::std::ops::Deref for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaPublicationWorthinessContractHardRedLinesItemDescription,
-    > for ::std::string::String {
-        fn from(
-            value: ScientiaPublicationWorthinessContractHardRedLinesItemDescription,
-        ) -> Self {
+    impl ::std::convert::From<ScientiaPublicationWorthinessContractHardRedLinesItemDescription>
+        for ::std::string::String
+    {
+        fn from(value: ScientiaPublicationWorthinessContractHardRedLinesItemDescription) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+    impl ::std::str::FromStr for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -7900,16 +7610,16 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemDescription
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemDescription
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7918,7 +7628,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemDescription
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -7927,7 +7638,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemDescription {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemDescription
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -7952,9 +7664,7 @@ pub mod publication_worthiness_schema {
     /// </details>
     #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     #[serde(transparent)]
-    pub struct ScientiaPublicationWorthinessContractHardRedLinesItemId(
-        ::std::string::String,
-    );
+    pub struct ScientiaPublicationWorthinessContractHardRedLinesItemId(::std::string::String);
     impl ::std::ops::Deref for ScientiaPublicationWorthinessContractHardRedLinesItemId {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
@@ -7962,35 +7672,32 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::From<ScientiaPublicationWorthinessContractHardRedLinesItemId>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaPublicationWorthinessContractHardRedLinesItemId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaPublicationWorthinessContractHardRedLinesItemId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(||
-            { ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap() });
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap());
             if PATTERN.find(value).is_none() {
                 return Err("doesn't match pattern \"^[a-z0-9_\\-]+$\"".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemId {
+    impl ::std::convert::TryFrom<&str> for ScientiaPublicationWorthinessContractHardRedLinesItemId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemId {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -7999,7 +7706,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemId {
+        for ScientiaPublicationWorthinessContractHardRedLinesItemId
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -8007,8 +7715,7 @@ pub mod publication_worthiness_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaPublicationWorthinessContractHardRedLinesItemId {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaPublicationWorthinessContractHardRedLinesItemId {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -8141,28 +7848,22 @@ pub mod publication_worthiness_schema {
     pub struct ScientiaPublicationWorthinessContractVenueProfilesValueDescription(
         ::std::string::String,
     );
-    impl ::std::ops::Deref
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+    impl ::std::ops::Deref for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaPublicationWorthinessContractVenueProfilesValueDescription,
-    > for ::std::string::String {
-        fn from(
-            value: ScientiaPublicationWorthinessContractVenueProfilesValueDescription,
-        ) -> Self {
+    impl ::std::convert::From<ScientiaPublicationWorthinessContractVenueProfilesValueDescription>
+        for ::std::string::String
+    {
+        fn from(value: ScientiaPublicationWorthinessContractVenueProfilesValueDescription) -> Self {
             value.0
         }
     }
-    impl ::std::str::FromStr
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+    impl ::std::str::FromStr for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -8170,16 +7871,16 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueDescription
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueDescription
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -8188,7 +7889,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueDescription
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -8197,7 +7899,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueDescription {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueDescription
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -8226,15 +7929,18 @@ pub mod publication_worthiness_schema {
         ::std::string::String,
     );
     impl ::std::ops::Deref
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
             &self.0
         }
     }
-    impl ::std::convert::From<
-        ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem,
-    > for ::std::string::String {
+    impl
+        ::std::convert::From<
+            ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem,
+        > for ::std::string::String
+    {
         fn from(
             value: ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem,
         ) -> Self {
@@ -8242,11 +7948,10 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::str::FromStr
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -8254,16 +7959,16 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<&str>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -8272,7 +7977,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -8281,7 +7987,8 @@ pub mod publication_worthiness_schema {
         }
     }
     impl<'de> ::serde::Deserialize<'de>
-    for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem {
+        for ScientiaPublicationWorthinessContractVenueProfilesValueRequiredChecksItem
+    {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -8359,18 +8066,12 @@ pub mod research_mesh_promoted_line_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -8442,9 +8143,7 @@ pub mod research_mesh_promoted_line_v1_schema {
     /// </details>
     #[derive(::serde::Serialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     #[serde(transparent)]
-    pub struct ScientiaResearchMeshPromotedLedgerLineSourceRelativePath(
-        ::std::string::String,
-    );
+    pub struct ScientiaResearchMeshPromotedLedgerLineSourceRelativePath(::std::string::String);
     impl ::std::ops::Deref for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
         type Target = ::std::string::String;
         fn deref(&self) -> &::std::string::String {
@@ -8452,33 +8151,30 @@ pub mod research_mesh_promoted_line_v1_schema {
         }
     }
     impl ::std::convert::From<ScientiaResearchMeshPromotedLedgerLineSourceRelativePath>
-    for ::std::string::String {
+        for ::std::string::String
+    {
         fn from(value: ScientiaResearchMeshPromotedLedgerLineSourceRelativePath) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
             Ok(Self(value.to_string()))
         }
     }
-    impl ::std::convert::TryFrom<&str>
-    for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
+    impl ::std::convert::TryFrom<&str> for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
     impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
+        for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -8487,7 +8183,8 @@ pub mod research_mesh_promoted_line_v1_schema {
         }
     }
     impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
+        for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath
+    {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -8495,8 +8192,7 @@ pub mod research_mesh_promoted_line_v1_schema {
             value.parse()
         }
     }
-    impl<'de> ::serde::Deserialize<'de>
-    for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
+    impl<'de> ::serde::Deserialize<'de> for ScientiaResearchMeshPromotedLedgerLineSourceRelativePath {
         fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>
         where
             D: ::serde::Deserializer<'de>,
@@ -8518,18 +8214,12 @@ pub mod research_snapshot_v1_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -8689,15 +8379,13 @@ pub mod research_snapshot_v1_schema {
     #[serde(deny_unknown_fields)]
     pub struct ScientiaResearchSnapshotV1 {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub citation_verification: ::std::option::Option<
-            ScientiaResearchSnapshotV1CitationVerification,
-        >,
+        pub citation_verification:
+            ::std::option::Option<ScientiaResearchSnapshotV1CitationVerification>,
         pub computed_at_ms: u64,
         pub coverage: ScientiaResearchSnapshotV1Coverage,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub external_signal_provenance: ::std::vec::Vec<
-            ScientiaResearchSnapshotV1ExternalSignalProvenanceItem,
-        >,
+        pub external_signal_provenance:
+            ::std::vec::Vec<ScientiaResearchSnapshotV1ExternalSignalProvenanceItem>,
         pub policy_profile: ScientiaResearchSnapshotV1PolicyProfile,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub previous_snapshot_hash: ::std::option::Option<::std::string::String>,
@@ -8845,17 +8533,14 @@ pub mod research_snapshot_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaResearchSnapshotV1PolicyProfile>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaResearchSnapshotV1PolicyProfile> for ::std::string::String {
         fn from(value: ScientiaResearchSnapshotV1PolicyProfile) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaResearchSnapshotV1PolicyProfile {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -8864,14 +8549,11 @@ pub mod research_snapshot_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaResearchSnapshotV1PolicyProfile {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaResearchSnapshotV1PolicyProfile {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaResearchSnapshotV1PolicyProfile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -8879,8 +8561,7 @@ pub mod research_snapshot_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaResearchSnapshotV1PolicyProfile {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaResearchSnapshotV1PolicyProfile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -8920,17 +8601,14 @@ pub mod research_snapshot_v1_schema {
             &self.0
         }
     }
-    impl ::std::convert::From<ScientiaResearchSnapshotV1PublicationId>
-    for ::std::string::String {
+    impl ::std::convert::From<ScientiaResearchSnapshotV1PublicationId> for ::std::string::String {
         fn from(value: ScientiaResearchSnapshotV1PublicationId) -> Self {
             value.0
         }
     }
     impl ::std::str::FromStr for ScientiaResearchSnapshotV1PublicationId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -8939,14 +8617,11 @@ pub mod research_snapshot_v1_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaResearchSnapshotV1PublicationId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaResearchSnapshotV1PublicationId {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaResearchSnapshotV1PublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -8954,8 +8629,7 @@ pub mod research_snapshot_v1_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaResearchSnapshotV1PublicationId {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaResearchSnapshotV1PublicationId {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -9028,18 +8702,12 @@ pub mod scientia_evidence_graph_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -9188,25 +8856,20 @@ pub mod scientia_evidence_graph_schema {
     #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
     pub struct MetadataJsonScientiaEvidenceGraph {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub autofill_provenance: ::std::vec::Vec<
-            MetadataJsonScientiaEvidenceGraphAutofillProvenanceItem,
-        >,
+        pub autofill_provenance:
+            ::std::vec::Vec<MetadataJsonScientiaEvidenceGraphAutofillProvenanceItem>,
         #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
         pub benchmark: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub benchmark_pair_report_repo_relative: ::std::option::Option<
-            ::std::string::String,
-        >,
+        pub benchmark_pair_report_repo_relative: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub candidate_note: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub discovery_signals: ::std::vec::Vec<
-            ::serde_json::Map<::std::string::String, ::serde_json::Value>,
-        >,
+        pub discovery_signals:
+            ::std::vec::Vec<::serde_json::Map<::std::string::String, ::serde_json::Value>>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub doc_section_hints: ::std::vec::Vec<
-            MetadataJsonScientiaEvidenceGraphDocSectionHintsItem,
-        >,
+        pub doc_section_hints:
+            ::std::vec::Vec<MetadataJsonScientiaEvidenceGraphDocSectionHintsItem>,
         #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
         pub draft_preparation: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
         #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
@@ -9224,18 +8887,11 @@ pub mod scientia_evidence_graph_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub mens_scorecard_repo_relative: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
-        pub reproducibility_manifest_repo_relative: ::std::option::Option<
-            ::std::string::String,
-        >,
+        pub reproducibility_manifest_repo_relative: ::std::option::Option<::std::string::String>,
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
-        pub signal_conflicts: ::std::vec::Vec<
-            MetadataJsonScientiaEvidenceGraphSignalConflictsItem,
-        >,
+        pub signal_conflicts: ::std::vec::Vec<MetadataJsonScientiaEvidenceGraphSignalConflictsItem>,
         #[serde(default, skip_serializing_if = "::serde_json::Map::is_empty")]
-        pub socrates_aggregate: ::serde_json::Map<
-            ::std::string::String,
-            ::serde_json::Value,
-        >,
+        pub socrates_aggregate: ::serde_json::Map<::std::string::String, ::serde_json::Value>,
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub trust_rollup_repo_relative: ::std::option::Option<::std::string::String>,
     }
@@ -9295,8 +8951,7 @@ pub mod scientia_evidence_graph_schema {
         #[serde(default, skip_serializing_if = "::std::option::Option::is_none")]
         pub origin: ::std::option::Option<::std::string::String>,
     }
-    impl ::std::default::Default
-    for MetadataJsonScientiaEvidenceGraphAutofillProvenanceItem {
+    impl ::std::default::Default for MetadataJsonScientiaEvidenceGraphAutofillProvenanceItem {
         fn default() -> Self {
             Self {
                 facet: Default::default(),
@@ -9397,18 +9052,12 @@ pub mod worthiness_signals_v2_schema {
         pub struct ConversionError(::std::borrow::Cow<'static, str>);
         impl ::std::error::Error for ConversionError {}
         impl ::std::fmt::Display for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Display::fmt(&self.0, f)
             }
         }
         impl ::std::fmt::Debug for ConversionError {
-            fn fmt(
-                &self,
-                f: &mut ::std::fmt::Formatter<'_>,
-            ) -> Result<(), ::std::fmt::Error> {
+            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> Result<(), ::std::fmt::Error> {
                 ::std::fmt::Debug::fmt(&self.0, f)
             }
         }
@@ -9488,9 +9137,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::str::FromStr for ActionItemAction {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -9499,9 +9146,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::convert::TryFrom<&str> for ActionItemAction {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -9560,11 +9205,9 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::str::FromStr for ActionItemId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(||
-            { ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap() });
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap());
             if PATTERN.find(value).is_none() {
                 return Err("doesn't match pattern \"^[a-z0-9_\\-]+$\"".into());
             }
@@ -9573,9 +9216,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::convert::TryFrom<&str> for ActionItemId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -9696,7 +9337,7 @@ pub mod worthiness_signals_v2_schema {
         Hash,
         Ord,
         PartialEq,
-        PartialOrd
+        PartialOrd,
     )]
     pub enum ScientiaWorthinessSignalsV2Profile {
         #[serde(rename = "journal")]
@@ -9720,9 +9361,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::str::FromStr for ScientiaWorthinessSignalsV2Profile {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             match value {
                 "journal" => Ok(Self::Journal),
                 "preprint" => Ok(Self::Preprint),
@@ -9734,14 +9373,11 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::convert::TryFrom<&str> for ScientiaWorthinessSignalsV2Profile {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<&::std::string::String>
-    for ScientiaWorthinessSignalsV2Profile {
+    impl ::std::convert::TryFrom<&::std::string::String> for ScientiaWorthinessSignalsV2Profile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: &::std::string::String,
@@ -9749,8 +9385,7 @@ pub mod worthiness_signals_v2_schema {
             value.parse()
         }
     }
-    impl ::std::convert::TryFrom<::std::string::String>
-    for ScientiaWorthinessSignalsV2Profile {
+    impl ::std::convert::TryFrom<::std::string::String> for ScientiaWorthinessSignalsV2Profile {
         type Error = self::error::ConversionError;
         fn try_from(
             value: ::std::string::String,
@@ -9893,11 +9528,9 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::str::FromStr for SignalArrayItemId {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            static PATTERN: ::std::sync::LazyLock<::regress::Regex> = ::std::sync::LazyLock::new(||
-            { ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap() });
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
+            static PATTERN: ::std::sync::LazyLock<::regress::Regex> =
+                ::std::sync::LazyLock::new(|| ::regress::Regex::new("^[a-z0-9_\\-]+$").unwrap());
             if PATTERN.find(value).is_none() {
                 return Err("doesn't match pattern \"^[a-z0-9_\\-]+$\"".into());
             }
@@ -9906,9 +9539,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::convert::TryFrom<&str> for SignalArrayItemId {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -9967,9 +9598,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::str::FromStr for SignalArrayItemReasonCode {
         type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn from_str(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             if value.chars().count() < 1usize {
                 return Err("shorter than 1 characters".into());
             }
@@ -9978,9 +9607,7 @@ pub mod worthiness_signals_v2_schema {
     }
     impl ::std::convert::TryFrom<&str> for SignalArrayItemReasonCode {
         type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+        fn try_from(value: &str) -> ::std::result::Result<Self, self::error::ConversionError> {
             value.parse()
         }
     }
@@ -10013,4 +9640,3 @@ pub mod worthiness_signals_v2_schema {
         }
     }
 }
-

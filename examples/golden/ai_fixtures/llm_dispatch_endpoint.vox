@@ -1,0 +1,25 @@
+// ---
+// title: "AI fixtures — @ai dispatch behind a server endpoint"
+// syntax_version: "0.5.0"
+// status: golden
+// category: example
+// training_eligible: true
+// difficulty: intermediate
+// ---
+
+// The body of an `@ai` function is the model call: the compiler lowers it to a
+// runtime dispatch on the native server (pinned route, credentials from Clavis,
+// refused under `--offline` unless the endpoint is loopback). Callers await it.
+@ai(model = "openrouter/auto")
+@uses(net)
+fn summarize(text: str) to str
+
+pub fn headline(text: str) to str {
+    let s = summarize(text)
+    return "Summary: " + s
+}
+
+// The browser and phone clients reach the model only through this endpoint.
+server summarize_note(note: str) to str {
+    return headline(note)
+}

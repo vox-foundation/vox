@@ -1,11 +1,11 @@
-//! `VoxCliProviders` — vox-cli's implementation of the vox-cli-contracts seam traits
+//! `VoxCliProviders` — vox-cli's implementation of the vox_cli_ci::cli_contracts seam traits
 //! (PR-2 of the CI extraction). The CI dispatcher (today in-crate, later in vox-cli-ci)
 //! takes `&dyn` these traits instead of reaching into audit/policy/runtime modules
 //! directly, so the subsystem can move out without a back-dependency on vox-cli.
 
 use std::path::Path;
 
-use vox_cli_contracts::{CheckProvider, GateStatusWriter, TerminalPolicyValidator};
+use vox_cli_ci::cli_contracts::{CheckProvider, GateStatusWriter, TerminalPolicyValidator};
 use vox_config::{
     PolicyDomain, PolicyEntry, PolicyResult, PolicySeverity, PolicySource, PolicySourceKind,
 };
@@ -23,7 +23,7 @@ impl CheckProvider for VoxCliProviders {
         let path = repo_root.join("contracts/ci/check-targets.v1.yaml");
         let text = std::fs::read_to_string(&path)
             .map_err(|e| anyhow::anyhow!("read {}: {e}", path.display()))?;
-        let manifest: vox_cli_contracts::CheckManifest = serde_yaml::from_str(&text)
+        let manifest: vox_cli_ci::cli_contracts::CheckManifest = serde_yaml::from_str(&text)
             .map_err(|e| anyhow::anyhow!("parse {}: {e}", path.display()))?;
         let mut out: Vec<PolicyEntry> = manifest
             .checks

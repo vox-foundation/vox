@@ -1067,7 +1067,7 @@ async fn run_dei_analyze(path: &str, apply: bool) -> Result<()> {
 */
 
 fn load_config() -> OrchestratorConfig {
-    vox_orchestrator_driver::build_embedded_orchestrator_config()
+    vox_cli_core::orchestrator_driver::build_embedded_orchestrator_config()
 }
 
 /// `vox dei doubt` — flag a task as suspect via the daemon's

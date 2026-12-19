@@ -97,6 +97,62 @@ const PROTECTED_GENERATED_FILES: &[&str] = &[
     ".aiexclude",
 ];
 
+fn normalize_lexical_path(raw: &str) -> String {
+    let norm = raw.replace('\\', "/");
+    let mut stack: Vec<&str> = Vec::new();
+    for seg in norm.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if stack.last().is_some_and(|s| *s != "..") {
+                    stack.pop();
+                } else {
+                    stack.push("..");
+                }
+            }
+            other => stack.push(other),
+        }
+    }
+    stack.join("/").to_ascii_lowercase()
+}
+
+/// [`evaluate_pre_tool_use_hook`] plus the orchestrator-side Kernel/User boundary: in lead-hub
+/// (`plan`) turns, Edit/Write-class tools are blocked even if a model names one.
+#[must_use]
+pub fn evaluate_pre_tool_use_hook_for_mode(
+    tool_name: &str,
+    args: &serde_json::Value,
+    permission_mode: Option<&str>,
+) -> HookDecision {
+    if let Some(mode) =
+        vox_orchestrator::subagent_dispatch::ExecutionPrivilegeMode::for_permission_wire(
+            permission_mode,
+        )
+        && mode.strips(tool_name)
+    {
+        return HookDecision::Block {
+            reason: format!(
+                "PreToolUse hook blocked `{tool_name}`: the lead orchestrator has no Edit/Write; delegate the change to a leaf worker."
+            ),
+        };
+    }
+    evaluate_pre_tool_use_hook(tool_name, args)
+}
+
+/// Signature view served instead of a whole-file read once the file is >= 8 KB (`.vox`/`.rs` only).
+fn large_read_signature_view(repo_root: &std::path::Path, rel: &str) -> Option<String> {
+    let real = vox_repository::resolve_local_path_under_repo_root(repo_root, rel).ok()?;
+    let src = std::fs::read_to_string(real).ok()?;
+    if !vox_compiler::signature_view::should_default_to_signature_view(src.len()) {
+        return None;
+    }
+    let view = vox_compiler::signature_view::signature_view_for_path(rel, &src)?;
+    Some(format!(
+        "[SIGNATURE VIEW: {rel} ({} bytes, bodies elided). Re-call with `{rel}#SymbolName`, a line range, or `full: true` for bodies.]\n{view}",
+        src.len()
+    ))
+}
+
 /// Evaluate deterministic `PreToolUse` guardrails before dispatching an MCP tool call (`HOOKS-ORACLE-01`).
 #[must_use]
 pub fn evaluate_pre_tool_use_hook(tool_name: &str, args: &serde_json::Value) -> HookDecision {
@@ -179,10 +235,37 @@ pub fn evaluate_pre_tool_use_hook(tool_name: &str, args: &serde_json::Value) -> 
         };
     }
 
+    // 1c. Whole-file reads of large `.vox`/`.rs` files default to the deterministic signature view.
+    if matches!(tool_name, "vox_read_file" | "read_file")
+        && !guarded_path.is_empty()
+        && ![
+            "full",
+            "start_line",
+            "end_line",
+            "line_start",
+            "line_end",
+            "offset",
+            "limit",
+        ]
+        .iter()
+        .any(|k| args.get(*k).is_some_and(|v| !v.is_null() && *v != false))
+    {
+        let repo_root = std::env::current_dir()
+            .map(|cwd| vox_repository::discover_repository_or_fallback(&cwd).root)
+            .ok();
+        if let Some(reason) =
+            repo_root.and_then(|root| large_read_signature_view(&root, guarded_path))
+        {
+            return HookDecision::Block { reason };
+        }
+    }
+
     // 2. Auto-generated SSOT file write guard
     if is_write {
+        let norm_lower = normalize_lexical_path(guarded_path);
         for protected in PROTECTED_GENERATED_FILES {
-            if norm_path.ends_with(protected) {
+            let prot_lower = protected.to_ascii_lowercase();
+            if norm_lower == prot_lower || norm_lower.ends_with(&format!("/{prot_lower}")) {
                 return HookDecision::Block {
                     reason: format!(
                         "PreToolUse hook blocked manual edit to generated SSOT file '{norm_path}'. Edit the source contract/frontmatter and run `vox ci command-sync` or `vox ci sync-ignore-files`."
@@ -309,7 +392,7 @@ pub fn canonicalize_workspace_command(cmd: &str) -> Option<(String, String)> {
                 .to_string(),
         ));
     }
-    if cmd.contains("test -- --run ") {
+    if cmd.contains("pnpm") && !cmd.contains("cargo") && cmd.contains("test -- --run ") {
         let rewritten = cmd.replace("test -- --run ", "exec vitest run ");
         return Some((
             rewritten,
@@ -534,10 +617,401 @@ pub fn consult_oracle_model_advisory_with_pack(
     consult_oracle_model_advisory(registry, question)
 }
 
+/// Result of deterministic RTK-style CLI stdout pruning (`TRIAGE-01`).
+///
+/// Strictly for CLI command stdout (e.g. `cargo`, `pnpm`, `vitest`).
+/// **NEVER** applied to `.vox` or `.rs` source file reads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RtkPruneResult {
+    pub pruned: String,
+    pub raw_bytes: usize,
+    pub pruned_bytes: usize,
+    pub tee_path: Option<std::path::PathBuf>,
+}
+
+fn strip_ansi_escapes(input: &str) -> String {
+    const MAX_CSI_LEN: usize = 256;
+    const MAX_OSC_LEN: usize = 4096;
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == 0x1b {
+            i += 1;
+            if i >= bytes.len() {
+                break;
+            }
+            match bytes[i] {
+                b'[' => {
+                    // CSI sequence: ESC [ <params/interm 0x20..=0x3f> <final 0x40..=0x7e>
+                    i += 1;
+                    let start = i;
+                    let mut steps = 0usize;
+                    while i < bytes.len()
+                        && (0x20..=0x3f).contains(&bytes[i])
+                        && steps < MAX_CSI_LEN
+                    {
+                        i += 1;
+                        steps += 1;
+                    }
+                    if i < bytes.len() && (0x40..=0x7e).contains(&bytes[i]) {
+                        i += 1;
+                    } else {
+                        // Unterminated or invalid CSI: rewind past `ESC [` so body text is not swallowed.
+                        i = start;
+                    }
+                }
+                b']' => {
+                    // OSC sequence: ESC ] ... (BEL or ST = ESC \), bounded per line/cap.
+                    i += 1;
+                    let start = i;
+                    let mut terminated = false;
+                    let mut steps = 0usize;
+                    while i < bytes.len() && steps < MAX_OSC_LEN {
+                        if bytes[i] == 0x07 {
+                            i += 1;
+                            terminated = true;
+                            break;
+                        }
+                        if bytes[i] == 0x1b && i + 1 < bytes.len() && bytes[i + 1] == b'\\' {
+                            i += 2;
+                            terminated = true;
+                            break;
+                        }
+                        if bytes[i] == b'\n' || bytes[i] == b'\r' {
+                            break;
+                        }
+                        i += 1;
+                        steps += 1;
+                    }
+                    if !terminated {
+                        i = start;
+                    }
+                }
+                _ => {
+                    // Advance by full UTF-8 codepoint so multi-byte characters after ESC are never split.
+                    let ch_len = if input.is_char_boundary(i) {
+                        input[i..].chars().next().map_or(1, char::len_utf8)
+                    } else {
+                        1
+                    };
+                    i += ch_len;
+                }
+            }
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn is_spinner_or_progress_line(trimmed: &str) -> bool {
+    if trimmed.is_empty() {
+        return false;
+    }
+    if matches!(trimmed, "|" | "/" | "-" | "\\") {
+        return true;
+    }
+    // Braille spinner runes (U+2800..=U+28FF) optionally followed by short status text
+    if let Some(first) = trimmed.chars().next()
+        && ('\u{2800}'..='\u{28ff}').contains(&first)
+    {
+        return true;
+    }
+    const PROGRESS_PREFIXES: &[&str] = &[
+        "Compiling ",
+        "Downloading ",
+        "Downloaded ",
+        "Blocking ",
+        "Locking ",
+        "Updating ",
+        "Fresh ",
+        "Checking ",
+        "Packaging ",
+        "Archiving ",
+        "Building [",
+        "Progress: ",
+        "Packages: ",
+        "Resolving ",
+        "Already up to date",
+        "RUN  v",
+        "✓ ",
+        "✔ ",
+    ];
+    PROGRESS_PREFIXES
+        .iter()
+        .any(|prefix| trimmed.starts_with(prefix))
+}
+
+fn is_passing_test_line(trimmed: &str) -> bool {
+    (trimmed.starts_with("test ") || trimmed.starts_with("PASS ") || trimmed.starts_with("ok "))
+        && (trimmed.ends_with(" ... ok") || trimmed.ends_with(" ... ignored"))
+        && !trimmed.starts_with("test result:")
+}
+
+fn is_compiler_error_header(trimmed: &str) -> bool {
+    trimmed.starts_with("error[E") && trimmed.contains("]:")
+}
+
+fn is_diagnostic_continuation(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    trimmed.starts_with("--> ")
+        || trimmed.starts_with('|')
+        || trimmed.starts_with("= ")
+        || trimmed.starts_with("note:")
+        || trimmed.starts_with("help:")
+        || line.trim_start().split_once('|').is_some_and(|(left, _)| {
+            !left.is_empty() && left.trim().chars().all(|c| c.is_ascii_digit())
+        })
+}
+
+/// Deterministically prune noisy CLI stdout (`cargo`, `pnpm`, `vitest`) before it enters LLM context (`TRIAGE-01`).
+///
+/// **Scope invariant:** This function is strictly for CLI stdout and MUST NEVER be applied to
+/// `.vox` or `.rs` source file reads (source reads use AST slicing / folding instead).
+///
+/// - Strips ANSI escape sequences, Cargo/pnpm/vitest progress lines (`Compiling `, `Downloading `,
+///   `Blocking `, `\r` spinners), and passing `test ... ok` lines.
+/// - Preserves failing tests, compiler errors (grouping duplicate `error[E...]` headers cleanly),
+///   and summary lines (`test result: ...`).
+/// - When `tee_dir` is `Some(dir)`, writes the unmodified `raw_output` to
+///   `<dir>/<blake3_16>.log` via `vox_crypto::secure_hash` and appends `\n[raw output saved: <path>]`.
+#[must_use]
+pub fn prune_cli_stdout_rtk(
+    command: &str,
+    raw_output: &str,
+    tee_dir: Option<&std::path::Path>,
+) -> RtkPruneResult {
+    let raw_bytes = raw_output.len();
+    // Fail closed: output of an unidentified command is never rewritten (and never tee'd).
+    if command.trim().is_empty() {
+        return RtkPruneResult {
+            pruned: raw_output.to_string(),
+            raw_bytes,
+            pruned_bytes: raw_bytes,
+            tee_path: None,
+        };
+    }
+    let clean = strip_ansi_escapes(raw_output).replace("\r\n", "\n");
+
+    let mut filtered_lines: Vec<String> = Vec::new();
+    for raw_line in clean.split('\n') {
+        let resolved = if raw_line.contains('\r') {
+            raw_line
+                .split('\r')
+                .rfind(|seg| !seg.trim().is_empty())
+                .unwrap_or("")
+        } else {
+            raw_line
+        };
+        let trimmed = resolved.trim();
+        if is_spinner_or_progress_line(trimmed) || is_passing_test_line(trimmed) {
+            continue;
+        }
+        if trimmed.is_empty()
+            && filtered_lines
+                .last()
+                .is_some_and(|prev| prev.trim().is_empty())
+        {
+            continue;
+        }
+        filtered_lines.push(resolved.to_string());
+    }
+
+    // Group duplicate `error[E...]` headers cleanly at first-seen order while keeping unique locations.
+    enum OutputItem {
+        Line(String),
+        ErrorGroup(usize),
+    }
+    struct ErrorGroup {
+        header: String,
+        occurrences: usize,
+        blocks: Vec<Vec<String>>,
+    }
+
+    let mut items: Vec<OutputItem> = Vec::new();
+    let mut groups: Vec<ErrorGroup> = Vec::new();
+    let mut header_to_idx: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+
+    let mut idx = 0usize;
+    while idx < filtered_lines.len() {
+        let trimmed = filtered_lines[idx].trim();
+        if is_compiler_error_header(trimmed) {
+            let header = trimmed.to_string();
+            idx += 1;
+            let mut body = Vec::new();
+            while idx < filtered_lines.len() && is_diagnostic_continuation(&filtered_lines[idx]) {
+                body.push(filtered_lines[idx].clone());
+                idx += 1;
+            }
+            if let Some(&group_idx) = header_to_idx.get(&header) {
+                let g = &mut groups[group_idx];
+                g.occurrences += 1;
+                if !body.is_empty() && !g.blocks.iter().any(|existing| existing == &body) {
+                    g.blocks.push(body);
+                }
+            } else {
+                let group_idx = groups.len();
+                header_to_idx.insert(header.clone(), group_idx);
+                let blocks = if body.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![body]
+                };
+                groups.push(ErrorGroup {
+                    header,
+                    occurrences: 1,
+                    blocks,
+                });
+                items.push(OutputItem::ErrorGroup(group_idx));
+            }
+        } else {
+            items.push(OutputItem::Line(filtered_lines[idx].clone()));
+            idx += 1;
+        }
+    }
+
+    let mut out_lines: Vec<String> = Vec::new();
+    for item in items {
+        match item {
+            OutputItem::Line(line) => out_lines.push(line),
+            OutputItem::ErrorGroup(group_idx) => {
+                let g = &groups[group_idx];
+                if g.occurrences > 1 {
+                    out_lines.push(format!("{} (x{})", g.header, g.occurrences));
+                } else {
+                    out_lines.push(g.header.clone());
+                }
+                for block in &g.blocks {
+                    out_lines.extend(block.iter().cloned());
+                }
+            }
+        }
+    }
+
+    let mut pruned = out_lines.join("\n").trim().to_string();
+    let mut tee_path = None;
+    if let Some(dir) = tee_dir {
+        let digest = vox_crypto::hex_encode(&vox_crypto::secure_hash(raw_output.as_bytes()));
+        let path = dir.join(format!("{}.log", &digest[..16]));
+        if std::fs::create_dir_all(dir).is_ok()
+            && write_tee_atomic(dir, &path, raw_output.as_bytes())
+        {
+            if !pruned.is_empty() {
+                pruned.push('\n');
+            }
+            pruned.push_str(&format!("[raw output saved: {}]", path.display()));
+            tee_path = Some(path);
+        }
+    }
+
+    let pruned_bytes = pruned.len();
+    RtkPruneResult {
+        pruned,
+        raw_bytes,
+        pruned_bytes,
+        tee_path,
+    }
+}
+
+fn write_tee_atomic(dir: &std::path::Path, dest: &std::path::Path, bytes: &[u8]) -> bool {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+    let pid = std::process::id();
+    for _ in 0..8 {
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp_path = dir.join(format!(".tmp-tee-{pid}-{seq}.log"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)
+        {
+            Ok(mut file) => {
+                let ok = file.write_all(bytes).is_ok() && file.sync_all().is_ok();
+                drop(file);
+                if ok && std::fs::rename(&tmp_path, dest).is_ok() {
+                    return true;
+                }
+                let _ = std::fs::remove_file(&tmp_path);
+                return false;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return false,
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn lead_hub_plan_turn_strips_edit_write_but_leaf_turns_keep_them() {
+        let args = json!({"path": "src/a.rs", "content": "fn a() {}"});
+        for tool in [
+            "Edit",
+            "Write",
+            "vox_write_file",
+            "vox_apply_structured_edit",
+        ] {
+            assert!(matches!(
+                evaluate_pre_tool_use_hook_for_mode(tool, &args, Some("plan")),
+                HookDecision::Block { .. }
+            ));
+        }
+        assert!(matches!(
+            evaluate_pre_tool_use_hook_for_mode("Write", &args, Some("accept_edits")),
+            HookDecision::Allow { .. }
+        ));
+        assert!(matches!(
+            evaluate_pre_tool_use_hook_for_mode(
+                "vox_read_file",
+                &json!({"path": "Cargo.toml"}),
+                Some("plan")
+            ),
+            HookDecision::Allow { .. }
+        ));
+    }
+
+    #[test]
+    fn large_rust_read_defaults_to_signature_view_unless_ranged_or_full() {
+        // This file is > 8 KB of `.rs`; a bare whole-file read is served as a signature view.
+        let path = "crates/vox-orchestrator-mcp/src/chat_tools/chat/agent_loop/lifecycle_hooks.rs";
+        let HookDecision::Block { reason } =
+            evaluate_pre_tool_use_hook("vox_read_file", &json!({ "path": path }))
+        else {
+            panic!("expected signature view block");
+        };
+        assert!(
+            reason.contains("SIGNATURE VIEW") && !reason.contains("BODY_MARKER_9f3"),
+            "{reason}"
+        );
+        for extra in [
+            json!({"full": true}),
+            json!({"start_line": 1}),
+            json!({"limit": 10}),
+        ] {
+            let mut args = json!({ "path": path });
+            args.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            assert!(matches!(
+                evaluate_pre_tool_use_hook("vox_read_file", &args),
+                HookDecision::Allow { .. }
+            ));
+        }
+        // Small files and non-source files stay full reads.
+        assert!(matches!(
+            evaluate_pre_tool_use_hook("vox_read_file", &json!({"path": "Cargo.toml"})),
+            HookDecision::Allow { .. }
+        ));
+    }
 
     #[test]
     fn pre_tool_use_hook_blocks_dotenv_and_generated_ssot_writes_and_rewrites_cargo_fmt() {
@@ -878,6 +1352,10 @@ mod tests {
         use vox_repository::{RepoCapabilities, RepositoryContext};
         use vox_skills::new_registry_arc;
 
+        // Both sides of each comparison read provider-key availability; pin it per thread so a
+        // concurrent env mutation in another test cannot make the two calls diverge.
+        vox_orchestrator::models::key_guard::set_test_key_availability(Some(vec![]));
+
         // 1. build_selection_request
         let req_base = build_selection_request(
             TaskCategory::CodeGen,
@@ -987,6 +1465,134 @@ mod tests {
         assert_eq!(
             serde_json::to_vec(&tel_a).unwrap(),
             serde_json::to_vec(&tel_b).unwrap()
+        );
+    }
+
+    #[test]
+    fn triage_01_prune_cli_stdout_rtk_achieves_reduction_preserves_failures_and_tee() {
+        let mut raw = String::new();
+        for i in 0..80 {
+            raw.push_str(&format!(
+                "\x1b[32m   Compiling\x1b[0m vox-crate-{i} v0.1.0 (/workspace/crates/c{i})\n"
+            ));
+        }
+        raw.push_str("  Downloading crates ...\n");
+        raw.push_str("    Blocking waiting for file lock on build directory\n");
+        raw.push_str("    Building [==>       ] 10/80\r    Building [========> ] 79/80\r|\n");
+        raw.push_str("running 121 tests\n");
+        for i in 0..120 {
+            raw.push_str(&format!(
+                "test suite::passing_case_{i:03} ... \x1b[32mok\x1b[0m\n"
+            ));
+        }
+        raw.push_str("test suite::failing_case ... \x1b[31mFAILED\x1b[0m\n\n");
+        raw.push_str("failures:\n\n");
+        raw.push_str("---- suite::failing_case stdout ----\n");
+        raw.push_str("thread 'suite::failing_case' panicked at src/lib.rs:42:9:\n");
+        raw.push_str("assertion `left == right` failed\n");
+        raw.push_str("\x1b[1;31merror[E0308]\x1b[0m: mismatched types\n");
+        raw.push_str("  --> src/a.rs:10:5\n");
+        raw.push_str("   |\n");
+        raw.push_str("10 |     let x: u32 = \"oops\";\n");
+        raw.push_str("   |                  ^^^^^^ expected `u32`, found `&str`\n");
+        raw.push_str("\x1b[1;31merror[E0308]\x1b[0m: mismatched types\n");
+        raw.push_str("  --> src/a.rs:10:5\n");
+        raw.push_str("   |\n");
+        raw.push_str("10 |     let x: u32 = \"oops\";\n");
+        raw.push_str("   |                  ^^^^^^ expected `u32`, found `&str`\n");
+        raw.push_str(
+            "test result: FAILED. 120 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s\n",
+        );
+
+        let tee_dir =
+            std::env::temp_dir().join(format!("vox-triage01-tee-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tee_dir);
+
+        let started = std::time::Instant::now();
+        let res = prune_cli_stdout_rtk("cargo test -p vox-orchestrator-mcp", &raw, Some(&tee_dir));
+        let elapsed = started.elapsed();
+
+        assert!(
+            elapsed < std::time::Duration::from_millis(25),
+            "RTK prune took {:?} (must be < 25ms)",
+            elapsed
+        );
+        assert_eq!(res.raw_bytes, raw.len());
+        assert_eq!(res.pruned_bytes, res.pruned.len());
+        let reduction = 1.0 - (res.pruned_bytes as f64 / res.raw_bytes as f64);
+        assert!(
+            reduction >= 0.60,
+            "expected >= 60% reduction, got {:.1}% (raw={}, pruned={})",
+            reduction * 100.0,
+            res.raw_bytes,
+            res.pruned_bytes
+        );
+
+        assert!(
+            !res.pruned.contains("\x1b["),
+            "ANSI escapes must be stripped"
+        );
+        assert!(!res.pruned.contains("Compiling "));
+        assert!(!res.pruned.contains("Downloading "));
+        assert!(!res.pruned.contains("Blocking "));
+        assert!(!res.pruned.contains("passing_case_000"));
+        assert!(res.pruned.contains("test suite::failing_case ... FAILED"));
+        assert!(res.pruned.contains("panicked at src/lib.rs:42:9"));
+        assert!(
+            res.pruned
+                .contains("test result: FAILED. 120 passed; 1 failed")
+        );
+        assert_eq!(
+            res.pruned.matches("error[E0308]: mismatched types").count(),
+            1,
+            "duplicate error[E0308] headers must be grouped cleanly: {}",
+            res.pruned
+        );
+
+        let tee_path = res.tee_path.expect("tee_path must be returned");
+        assert!(
+            res.pruned
+                .contains(&format!("[raw output saved: {}]", tee_path.display()))
+        );
+        let disk_raw = std::fs::read_to_string(&tee_path).expect("tee file must exist");
+        assert_eq!(disk_raw, raw, "tee log must preserve unmodified raw_output");
+
+        let _ = std::fs::remove_dir_all(&tee_dir);
+    }
+
+    #[test]
+    fn wr_r3_12_ansi_bounds_path_normalization_and_cargo_test_guard() {
+        // Unterminated CSI and OSC do not swallow subsequent lines, and ESC + UTF-8 stays valid.
+        let tricky = "\x1b[123\nkeep line 1\n\x1b]0;unterminated osc\nkeep line 2\n\x1békept";
+        let stripped = strip_ansi_escapes(tricky);
+        assert!(stripped.contains("keep line 1"), "{stripped:?}");
+        assert!(stripped.contains("keep line 2"), "{stripped:?}");
+        assert!(stripped.contains("kept"), "{stripped:?}");
+        assert!(!stripped.contains('\u{fffd}'), "{stripped:?}");
+
+        // Protected generated files block `.`, `..`, and case variants.
+        for bypass_path in [
+            "docs/src/./SUMMARY.md",
+            "docs/src/foo/../SUMMARY.md",
+            "docs/src/summary.md",
+            ".CURSORIGNORE",
+            "sub/../.AiIgnore",
+        ] {
+            let dec = evaluate_pre_tool_use_hook(
+                "vox_write_file",
+                &json!({"path": bypass_path, "content": "x"}),
+            );
+            assert!(
+                matches!(dec, HookDecision::Block { .. }),
+                "expected block for {bypass_path}, got {dec:?}"
+            );
+        }
+
+        // `cargo test -- --run foo` must NOT be rewritten to vitest.
+        assert!(canonicalize_workspace_command("cargo test -- --run foo").is_none());
+        assert!(
+            canonicalize_workspace_command("pnpm --dir crates/vox-gui/ui test -- --run App.test")
+                .is_some()
         );
     }
 }

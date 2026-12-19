@@ -7,7 +7,7 @@
 // difficulty: intermediate
 // ---
 
-@subagent(policy = parallel, max_depth = 2, budget_usd = 0.5, description = "parallel fanout")
+@subagent(policy = parallel, max_depth = 1, budget_usd = 0.5, description = "parallel fanout")
 @uses(net, spawn)
 fn fanout_tasks(goal: str) to str {
     return goal

@@ -41,14 +41,14 @@ Good:\n\
         }
         x if x == catalog::SUBAGENT_CHAIN_DEPTH_EXCEEDED => {
             "`@subagent(max_depth = N)` seeds `DispatchSignal.chain_depth`. Values **≥** \
-`DispatchConfig::default().max_chain_depth` (5) are rejected immediately by `DispatchRouter::route`, \
+`DispatchConfig::default().max_chain_depth` (1) are rejected immediately by `DispatchRouter::route`, \
 so the compiler flags them up front.\n\
 \n\
 Bad:\n\
   @subagent(policy = parallel, max_depth = 9)\n\
 \n\
 Good:\n\
-  @subagent(policy = parallel, max_depth = 3)\n"
+  @subagent(policy = parallel, max_depth = 0)\n"
         }
         x if x == catalog::SUBAGENT_DISTRIBUTED_NOT_WIRED => {
             "`@subagent(policy = distributed)` routes across the mesh and requires the `populi-transport` \

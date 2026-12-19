@@ -28,10 +28,6 @@ graph {
     l3_heavy_runtimes -> vox_code_audit
     node vox_codegen: "vox-codegen (library)"
     l3_heavy_runtimes -> vox_codegen
-    node vox_codegen_svelte: "vox-codegen-svelte (library)"
-    l3_heavy_runtimes -> vox_codegen_svelte
-    node vox_codegen_ts: "vox-codegen-ts (library)"
-    l3_heavy_runtimes -> vox_codegen_ts
     node vox_compiler: "vox-compiler (library)"
     l3_heavy_runtimes -> vox_compiler
     node vox_container: "vox-container (library)"
@@ -58,6 +54,10 @@ graph {
     l3_heavy_runtimes -> vox_git
     node vox_lsp: "vox-lsp (library)"
     l3_heavy_runtimes -> vox_lsp
+    node vox_ml_cli: "vox-ml-cli (binary)"
+    l3_heavy_runtimes -> vox_ml_cli
+    node vox_oauth_pkce: "vox-oauth-pkce (library)"
+    l3_heavy_runtimes -> vox_oauth_pkce
 }
 ```
 
@@ -70,8 +70,6 @@ graph {
 | [`vox-cli-core`](../../api/vox-cli-core.generated.md) | `library` | — | — |
 | [`vox-code-audit`](../../api/vox-code-audit.generated.md) | `library` | — | 25000 |
 | [`vox-codegen`](../../api/vox-codegen.generated.md) | `library` | — | 25000 |
-| [`vox-codegen-svelte`](../../api/vox-codegen-svelte.generated.md) | `library` | — | 10000 |
-| [`vox-codegen-ts`](../../api/vox-codegen-ts.generated.md) | `library` | — | 18000 |
 | [`vox-compiler`](../../api/vox-compiler.generated.md) | `library` | 21 | 45000 |
 | [`vox-container`](../../api/vox-container.generated.md) | `library` | — | — |
 | [`vox-corpus`](../../api/vox-corpus.generated.md) | `library` | — | 15000 |
@@ -89,11 +87,9 @@ graph {
 | [`vox-oauth-pkce`](../../api/vox-oauth-pkce.generated.md) | `library` | — | 2000 |
 | [`vox-openclaw-runtime`](../../api/vox-openclaw-runtime.generated.md) | `library` | — | — |
 | [`vox-orchestrator`](../../api/vox-orchestrator.generated.md) | `library` | 30 | 70000 |
-| [`vox-orchestrator-driver`](../../api/vox-orchestrator-driver.generated.md) | `library` | — | — |
 | [`vox-orchestrator-mcp`](../../api/vox-orchestrator-mcp.generated.md) | `library` | — | 40000 |
 | [`vox-orchestrator-models`](../../api/vox-orchestrator-models.generated.md) | `library` | — | — |
 | [`vox-orchestrator-queue`](../../api/vox-orchestrator-queue.generated.md) | `library` | — | — |
-| [`vox-orchestrator-test-helpers`](../../api/vox-orchestrator-test-helpers.generated.md) | `test-only` | 25 | — |
 | [`vox-package`](../../api/vox-package.generated.md) | `library` | — | — |
 | [`vox-plugin-catalog`](../../api/vox-plugin-catalog.generated.md) | `library` | — | — |
 | [`vox-plugin-host`](../../api/vox-plugin-host.generated.md) | `library` | — | — |
@@ -104,19 +100,17 @@ graph {
 | [`vox-rn-codegen`](../../api/vox-rn-codegen.generated.md) | `library` | — | 6000 |
 | [`vox-runtime-rn`](../../api/vox-runtime-rn.generated.md) | `library` | — | — |
 | [`vox-scientia`](../../api/vox-scientia.generated.md) | `library` | — | 15000 |
-| [`vox-scientia-jsonschema-codegen`](../../api/vox-scientia-jsonschema-codegen.generated.md) | `binary` | — | — |
+| `vox-scientia-jsonschema-codegen` | `binary` | — | — |
 | [`vox-search`](../../api/vox-search.generated.md) | `library` | — | — |
 | [`vox-skill-discovery`](../../api/vox-skill-discovery.generated.md) | `binary` | — | 8000 |
 | [`vox-skills`](../../api/vox-skills.generated.md) | `library` | — | — |
 | [`vox-speech`](../../api/vox-speech.generated.md) | `library` | — | — |
 | [`vox-sql`](../../api/vox-sql.generated.md) | `library` | 20 | 8000 |
-| [`vox-tauri-codegen`](../../api/vox-tauri-codegen.generated.md) | `library` | — | 6000 |
 | [`vox-tauri-stt`](../../api/vox-tauri-stt.generated.md) | `library` | — | — |
 | [`vox-telemetry-otlp`](../../api/vox-telemetry-otlp.generated.md) | `library` | — | 3000 |
 | [`vox-tensor`](../../api/vox-tensor.generated.md) | `library` | — | — |
 | [`vox-terminal-core`](../../api/vox-terminal-core.generated.md) | `library` | — | 25000 |
 | [`vox-test-harness`](../../api/vox-test-harness.generated.md) | `library` | — | — |
 | [`vox-vcs`](../../api/vox-vcs.generated.md) | `library` | — | 20000 |
-| [`vox-wasm-engine`](../../api/vox-wasm-engine.generated.md) | `library` | — | — |
 | [`vox-wire-format-validator`](../../api/vox-wire-format-validator.generated.md) | `binary` | — | 4000 |
 | [`vox-workflow-runtime`](../../api/vox-workflow-runtime.generated.md) | `library` | — | — |

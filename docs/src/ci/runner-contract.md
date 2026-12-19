@@ -102,7 +102,7 @@ Repeated “full rebuild” symptoms are often **cache fragmentation**, not Rust
 
 - **`vox ci grammar-export-check`** — wired in **`nightly.yml`**; asserts grammar exports are non-empty (EBNF/GBNF/Lark/JSON-Schema).
 - **`vox ci grammar-drift`** — SHA-256 of the EBNF export vs `mens/data/grammar_fingerprint.txt` (and Populi twin); updates the file when drift is detected. The **`ml_data_extraction.yml`** workflow runs this with **`--emit github`** (stdout: `drift=true|false` only, for `GITHUB_OUTPUT`). (The former `--emit gitlab` output channel was removed when the GitLab CI mirror was retired.)
-- **`vox ci repo-guards`** — replaces ad-hoc `grep`/`find` blocks: no `TypeVar(0)` in **`vox-codegen` / `vox-codegen-ts` sources** (typechecker uses that sentinel legitimately), filtered `opencode` references under `crates/`, and no stray root clutter files (same policy as the former GitLab `guards` job).
+- **`vox ci repo-guards`** — replaces ad-hoc `grep`/`find` blocks: no `TypeVar(0)` in **`vox-codegen` / `vox-codegen` sources** (typechecker uses that sentinel legitimately), filtered `opencode` references under `crates/`, and no stray root clutter files (same policy as the former GitLab `guards` job).
 
 ## Build timings (wall-clock `cargo check`)
 

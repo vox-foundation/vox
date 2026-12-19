@@ -70,6 +70,7 @@ fn build_adapter_manifest_v3(
         adapter_provenance_from_config(config),
     )
     .with_rslora(config.use_rslora)
+    .with_dora_osft(config.use_dora, config.osft_unfreeze_rank_ratio)
 }
 
 /// Prefer a local snapshot directory for serve. HF ids like `Qwen/Qwen3-0.6B`
@@ -164,6 +165,7 @@ fn skip_stats_json(
         "skip_short_seq": stats.skip_short_seq,
         "skip_curriculum": stats.skip_curriculum,
         "skip_token_id_oob": stats.skip_token_id_oob,
+        "skipped_syntax_spans": stats.skip_syntax_spans,
         "no_supervised_skip_rate": no_supervised_skip_rate
     });
     merge_object(&mut doc, truncation_counts_json(stats));

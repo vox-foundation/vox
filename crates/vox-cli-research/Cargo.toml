@@ -44,7 +44,6 @@ vox-audit = { workspace = true }
 vox-bounded-fs = { workspace = true, features = ["async"] }
 vox-capability-registry = { workspace = true }
 vox-cli-ci = { workspace = true }
-vox-cli-contracts = { workspace = true }
 vox-cli-core = { workspace = true }
 vox-code-audit = { workspace = true }
 vox-codegen = { workspace = true }
@@ -69,7 +68,6 @@ vox-mcp-registry = { workspace = true }
 vox-mesh-types = { workspace = true }
 vox-oauth-pkce = { workspace = true }
 vox-orchestrator = { workspace = true }
-vox-orchestrator-driver = { workspace = true }
 vox-orchestrator-mcp = { workspace = true, features = ["news-publish", "gui-visual-review", "heavy-browser", "eval-gate"] }
 vox-package = { workspace = true }
 vox-populi = { workspace = true }

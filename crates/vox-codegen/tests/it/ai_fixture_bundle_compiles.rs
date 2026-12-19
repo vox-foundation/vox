@@ -41,6 +41,28 @@ fn generated_ai_fixture_bundle_passes_cargo_check() {
     assert_bundle_passes_cargo_check(src, "ai_fixture_bundle_gen", "ai_fixture");
 }
 
+/// Slow: an endpoint that reaches an `@ai` fn through a helper must compile — the
+/// `.await`s on the lowered `llm_chat` dispatch are inserted by the HIR pass.
+#[test]
+#[ignore = "slow; runs nested cargo check; owner: codegen sunset: never; use --include-slow or CI"]
+fn generated_ai_caller_bundle_passes_cargo_check() {
+    let src = r#"
+        @ai(model = "openrouter/auto")
+        @uses(net)
+        fn summarize(text: str) to str
+
+        pub fn tidy(text: str) to str {
+            return summarize(text)
+        }
+
+        server ask(q: str) to str {
+            let s = tidy(q)
+            return s
+        }
+    "#;
+    assert_bundle_passes_cargo_check(src, "ai_caller_bundle_gen", "ai_caller");
+}
+
 /// Slow: an app with workflows of every return shape must compile — `main.rs` calls the
 /// generated `__vox_run_workflow` dispatcher and every workflow fn returns a `Result`
 /// its `?`-propagating body matches.

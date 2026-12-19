@@ -158,7 +158,7 @@ pub async fn vox_gui_tokens(state: &ServerState, _args: serde_json::Value) -> St
     match std::fs::read_to_string(&tokens_path) {
         Ok(content) => match vox_compiler::tokens::TokenRegistry::load_from_str(&content) {
             Ok(reg) => {
-                let dtcg_val = vox_codegen_ts::token_export::export_to_dtcg(&reg);
+                let dtcg_val = vox_codegen::codegen_ts::token_export::export_to_dtcg(&reg);
                 ToolResult::ok(dtcg_val).to_json()
             }
             Err(e) => {

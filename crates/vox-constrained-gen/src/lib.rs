@@ -15,6 +15,7 @@ pub mod deadlock;
 pub mod earley;
 pub mod pda;
 pub mod revision;
+pub mod think_fence;
 
 mod constrained_sampler;
 mod error;
@@ -24,6 +25,8 @@ mod sampler_state;
 
 pub use constrained_sampler::ConstrainedSampler;
 pub use error::{ConstrainedGenError, Result};
-pub use factory::build_sampler;
+pub use factory::{DecodeOptions, DecodePlan, build_sampler, plan_decode};
 pub use grammar_mode::GrammarMode;
 pub use sampler_state::SamplerState;
+pub use vox_grammar_export::gbnf::emit_gbnf;
+pub use vox_grammar_export::x_grammar_2::ConstrainedBackendChoice;

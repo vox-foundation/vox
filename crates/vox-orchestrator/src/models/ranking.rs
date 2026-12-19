@@ -174,13 +174,16 @@ impl ModelRegistry {
             .max_cost_usd_per_request;
         let privacy_mode = crate::route_policy::inference_privacy_mode();
         let scoreboard = self.scoreboard_snapshot();
+        let budget_hints = self.credit_budget_hints();
         let mut excluded: Vec<(String, Exclusion)> = Vec::new();
         let mut candidates: Vec<&ModelSpec> = Vec::new();
         // Eligible but for a strength tag: they still supersede older family members, so a
         // stale tagged entry cannot outlive its untagged successor.
         let mut untagged_successors: Vec<&ModelSpec> = Vec::new();
         for m in self.models_iter() {
-            let why = if !self.operational_status(&m.id).is_routable() {
+            let why = if !self.operational_status(&m.id).is_routable()
+                || self.is_in_rate_limit_cooldown(&m.id)
+            {
                 Some(Exclusion::Outage)
             } else if respect_penalties && self.is_penalized(&m.id, task_type) {
                 Some(Exclusion::Penalized)
@@ -230,8 +233,9 @@ impl ModelRegistry {
                     false,
                     task.and_then(|t| t.context_fill_ratio),
                     preference,
-                    None,
-                    scoreboard.get(&m.id),
+                    budget_hints.as_deref(),
+                    self.score_for_task(&m.id, task_type)
+                        .or_else(|| scoreboard.get(&m.id)),
                 );
                 let latest_delta =
                     super::family::latest_endpoint_metrics_bonus(m, health, &leaders);

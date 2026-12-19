@@ -511,11 +511,11 @@ describe('Loquela', () => {
     expect(onSlashCommand).toHaveBeenCalledWith('/compact', expect.any(Object));
   });
 
-  it('shows $0.000 (Local · 0% markup) when Local · Mens tier is selected (HUMANE-01)', () => {
+  it('shows local · $0 when Local · Mens tier is selected (HUMANE-01 / v7.8)', () => {
     renderLoquela();
     fireEvent.click(screen.getByRole('button', { name: /choose model tier/i }));
     fireEvent.click(screen.getByText('Local · Mens'));
-    expect(screen.getByTestId('loquela-cost-estimate')).toHaveTextContent('$0.000 (Local · 0% markup)');
+    expect(screen.getByTestId('loquela-cost-estimate')).toHaveTextContent('local · $0');
   });
 
   it('offers @term attention chips in @ popover and shows ambient terminal context pill when failed/pinned blocks exist (50-03, 50-04)', async () => {

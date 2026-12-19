@@ -15,6 +15,8 @@ pub mod core_ir;
 pub mod db_op_walk;
 /// Name resolution maps (`use`, re-exports).
 pub mod def_map;
+/// `@ai` call-site awaiting and dispatch validation.
+pub mod llm_dispatch;
 /// AST → HIR lowering entrypoints.
 pub mod lower;
 /// HIR node definitions (expressions, items, spans).

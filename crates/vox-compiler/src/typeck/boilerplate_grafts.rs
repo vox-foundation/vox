@@ -419,7 +419,7 @@ const AI_ROUTING_TASK_CATEGORIES: &[&str] = &[
 ];
 
 /// Must match `DispatchConfig::default().max_chain_depth` in `vox-orchestrator`.
-const AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH: u32 = 5;
+const AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH: u32 = 1;
 
 const VALID_PROMPT_STAGES: &[&str] = &[
     "Planner",
@@ -540,23 +540,23 @@ pub fn collect_ai_fixture_diagnostics(f: &crate::hir::HirFn) -> Vec<Diagnostic> 
             }
         }
         HirAiFixture::Subagent(sub) => {
-            if sub.max_depth >= AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH {
+            if sub.max_depth > AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH {
                 out.push(Diagnostic {
                     severity: TypeckSeverity::Error,
                     message: format!(
-                        "`@subagent(max_depth = {})` exceeds the default dispatch chain bound (< {}).",
+                        "`@subagent(max_depth = {})` exceeds the default dispatch chain bound (<= {}).",
                         sub.max_depth, AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH
                     ),
                     span: sub.span,
                     code: Some("vox/subagent/chain-depth-exceeded".into()),
                     category: DiagnosticCategory::Typecheck,
                     suggestions: vec![format!(
-                        "Lower `max_depth` to strictly less than {AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH}."
+                        "Lower `max_depth` to at most {AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH}."
                     )],
                     fixes: vec![],
                     line_col: None,
                     missing_cases: vec![],
-                    expected_type: Some(format!("max_depth < {AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH}")),
+                    expected_type: Some(format!("max_depth <= {AI_SUBAGENT_DEFAULT_MAX_CHAIN_DEPTH}")),
                     found_type: Some(format!("{}", sub.max_depth)),
                     context: None,
                     ast_node_kind: Some("HirAiFixture::Subagent".into()),

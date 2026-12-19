@@ -1,4 +1,4 @@
-x-vox-version: 1
+x-vox-version: 2
 schema_version: 1
 # SSOT for MENS QLoRA spoke training scope and Apple Silicon serving boundaries.
 # Enforced by `vox ci spoke-policy-guard` so coding agents cannot invent redundant
@@ -9,9 +9,13 @@ serving_backends:
     - vox-plugin-mens-candle-metal
     - vox-plugin-mens-candle-cuda
   local_serving:
-    - oMLX (http://127.0.0.1:8000/v1, EnginePool multi-LoRA, RAM+SSD paged KV cache)
-    - PopuliMesh (iroh QUIC distributed inference)
-    - Ollama (local OpenAI fallback)
+    - "oMLX (http://127.0.0.1:8000/v1, mlx>=0.32.5, mlx-lm>=0.32.2 !=0.31.0, 2-step 16-bit dequantize+fuse->affine, no mxfp4)"
+    - "vLLM (>=0.35.0 patching CVE-2026-114053 & CVE-2026-151508, --max-loras 4 --max-lora-rank 32, no unmerged NF4-on-BF16)"
+    - "SGLang (>=1.0.0 with sglang-router + SGLang-Omni>=0.2.0, RadixAttention + HiCache)"
+    - "llama.cpp (>55abc39 PR #18993 + vox-quantize Q8_0/Q4_K_M, ban Q3_*/Q2_*)"
+    - "CandleNative (vox mens serve :11435, bit-exact nf4_base_plus_lora_arm v2, --offline loopback)"
+    - "PopuliMesh (iroh QUIC distributed inference)"
+    - "Ollama (http://127.0.0.1:11434 fallback-only, single-model, no CPU grammar on dGPU)"
   gpu_mutual_exclusion: "1 Apple Silicon Metal GPU job at a time; preflight oMLX active residency before Candle QLoRA training."
 
 spokes:
@@ -50,6 +54,13 @@ spokes:
       - crates/vox-codegen-svelte
       - crates/vox-codegen-ts
     eval_suite: polyglot_ui_interop_bench
+    gate_p_value_max: 0.05
+
+  - id: predict
+    disposition: experimental_gated
+    rationale: "Local-first 0.8B next-prompt, live-ghost, and reply-chips adapter; ships only if relative gate and latency gate pass under 3-attempt ledger."
+    owned_by_compiler_or_codegen: []
+    eval_suite: predict_offline_bench
     gate_p_value_max: 0.05
 
   - id: css
@@ -97,9 +108,9 @@ spokes:
 
   - id: tauri-json
     disposition: forbidden
-    rationale: "tauri.conf.json and runtime-capabilities/default.json ACLs are deterministically projected from Vox.toml and @uses by vox-tauri-codegen."
+    rationale: "tauri.conf.json and runtime-capabilities/default.json ACLs are deterministically projected from Vox.toml and @uses by vox_codegen::tauri_codegen."
     owned_by_compiler_or_codegen:
-      - crates/vox-tauri-codegen
+      - crates/vox-codegen/src/tauri_codegen.rs
       - crates/vox-codegen/src/codegen_rust/emit/mod.rs
     eval_suite: null
     gate_p_value_max: null

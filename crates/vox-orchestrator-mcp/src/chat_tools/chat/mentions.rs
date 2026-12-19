@@ -127,6 +127,14 @@ pub fn safe_truncate_for_prompt(content: &str, max_bytes: usize) -> String {
 /// for `.vox`, `.rs`, and `.ts`/`.tsx` files (`SOTA-SLICE-01..04`).
 #[must_use]
 pub fn extract_compact_symbol_skeleton(path: &str, content: &str) -> String {
+    if path.ends_with(".vox") {
+        // Deterministic signature-only view (no neural compression of code).
+        let view = vox_compiler::signature_view::vox_signature_view(content);
+        return format!(
+            "[SIGNATURE VIEW: {path} ({} lines, bodies elided; read a line range for bodies)]\n{view}",
+            content.lines().count()
+        );
+    }
     let lines: Vec<&str> = content.lines().collect();
     let total_lines = lines.len();
     let mut entries = Vec::new();
@@ -398,7 +406,16 @@ pub(super) fn resolve_mentions_with_rules(
                 .to_string_lossy()
                 .replace('\\', "/");
             let line_count = content.lines().count();
-            let body = if line_count > 120 {
+            let big_view =
+                vox_compiler::signature_view::should_default_to_signature_view(content.len())
+                    .then(|| vox_compiler::signature_view::signature_view_for_path(&rel, &content))
+                    .flatten();
+            let body = if let Some(view) = big_view {
+                format!(
+                    "[SIGNATURE VIEW: {rel} ({} bytes, bodies elided; read a line range for bodies)]\n{view}",
+                    content.len()
+                )
+            } else if line_count > 120 {
                 extract_compact_symbol_skeleton(&rel, &content)
             } else {
                 safe_truncate_for_prompt(&content, 8000)
@@ -456,6 +473,33 @@ mod tests {
         assert!(start > 30 && end > start);
         assert!(slice.starts_with("pub fn process_order_5"));
         assert!(slice.ends_with('}'));
+    }
+
+    #[test]
+    fn rust_skeleton_and_8kb_mention_default_use_signature_view() {
+        let src = "pub fn f(a: u32) -> u32 {\n    let BODY_LEAK = a;\n    BODY_LEAK\n}\n";
+        // Under 120 lines but >= 8KB: the mention path still takes the signature view.
+        let big = format!("{src}// {}\n", "x".repeat(9000));
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(tmp.path().join("big.rs"), &big).expect("write");
+        let cache = Arc::new(parking_lot::Mutex::new(None));
+        let (expanded, files) =
+            resolve_mentions_with_rules("look @big.rs", tmp.path(), &cache, &[]);
+        assert_eq!(files, vec!["big.rs".to_string()]);
+        assert!(
+            expanded.contains("SIGNATURE VIEW") && !expanded.contains("BODY_LEAK"),
+            "{expanded}"
+        );
+    }
+
+    #[test]
+    fn vox_skeleton_uses_signature_view_without_body_leak() {
+        let src = "fn f(a: int) -> int {\n  let BODY_LEAK = a\n  return BODY_LEAK\n}\n";
+        let s = extract_compact_symbol_skeleton("a.vox", src);
+        assert!(
+            s.contains("fn f(a: int) -> int { ... }") && !s.contains("BODY_LEAK"),
+            "{s}"
+        );
     }
 
     #[test]

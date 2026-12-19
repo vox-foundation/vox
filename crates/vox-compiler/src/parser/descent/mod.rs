@@ -144,11 +144,27 @@ struct Parser {
 }
 
 impl Parser {
-    pub(crate) fn new(tokens: Vec<Spanned>) -> Self {
+    pub(crate) fn new(mut tokens: Vec<Spanned>) -> Self {
+        // `@llm` is the retired spelling of `@ai`: report it (hard error with the
+        // machine-applicable replacement), then parse it as `@ai` so recovery and
+        // the LSP see the same declaration the fix will produce.
+        let mut errors = vec![];
+        for t in &mut tokens {
+            if t.token == Token::AtLlm {
+                errors.push(ParseError::retired_decorator(
+                    Span::new(t.span.start, t.span.end),
+                    "@llm",
+                    "@ai",
+                    "vox/decorator/llm-retired",
+                    ParseSeverity::Error,
+                ));
+                t.token = Token::AtAi;
+            }
+        }
         Self {
             tokens,
             pos: 0,
-            errors: vec![],
+            errors,
             file_kind: crate::module::FileKind::Source,
             unknown_token_error_count: 0,
             expr_depth: 0,

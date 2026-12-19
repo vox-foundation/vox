@@ -2,7 +2,7 @@
 //!
 // SCIENTIA — contracts/scientia/*.schema.json
 // Stable serde names live in vox-research-events::schema_types; typify exhaust in schema_types::generated.
-// Regenerate: cargo run -p vox-scientia-jsonschema-codegen
+// Regenerate: cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml
 // Hand-maintained name map (lint reminder): discovery-signal → DiscoverySignal; finding-candidate.v1 → FindingCandidateV1;
 // novelty-evidence-bundle.v1 → NoveltyEvidenceBundle; evidence-pack.v1 → EvidencePackV1; worthiness-signals.v2 → WorthinessSignalsV2.
 

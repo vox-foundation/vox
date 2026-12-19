@@ -126,6 +126,86 @@ fn apply_live_pressure_margin(
     reclaimable_bytes.saturating_sub(margin)
 }
 
+const APPLE_LIVE_BUDGET_FLOOR_MIB: u64 = 11_000;
+
+/// Compute the live Apple Silicon memory budget in MiB from `vm_stat` page counts (`HUBS-07`).
+///
+/// Sums `(free + inactive + speculative) * page_size`, subtracts `max(raw * margin_pct, 2 GiB)`,
+/// converts to MiB, and fails closed if `< 11_000` MiB.
+pub fn compute_apple_live_budget_mb(
+    page_size: u64,
+    free_pages: u64,
+    inactive_pages: u64,
+    speculative_pages: u64,
+    margin_pct: f64,
+) -> Result<u64, String> {
+    if page_size == 0 {
+        return Err("Apple vm_stat page_size must be > 0".to_string());
+    }
+    if !margin_pct.is_finite() || !(margin_pct > 0.0 && margin_pct < 1.0) {
+        return Err(format!(
+            "Apple live memory margin_pct ({margin_pct}) must be finite and in (0.0, 1.0)"
+        ));
+    }
+    let total_pages = free_pages
+        .checked_add(inactive_pages)
+        .and_then(|sum| sum.checked_add(speculative_pages))
+        .ok_or_else(|| "Apple vm_stat total_pages overflowed u64".to_string())?;
+    let raw_bytes = total_pages
+        .checked_mul(page_size)
+        .ok_or_else(|| "Apple vm_stat raw_bytes overflowed u64".to_string())?;
+    let net_bytes =
+        apply_live_pressure_margin(raw_bytes, margin_pct, MIN_LIVE_PRESSURE_RESERVE_BYTES);
+    let budget_mib = net_bytes / crate::mens::hardware::types::BYTES_TO_MB;
+    if budget_mib < APPLE_LIVE_BUDGET_FLOOR_MIB {
+        return Err(format!(
+            "Apple live memory budget {budget_mib} MiB is below {APPLE_LIVE_BUDGET_FLOOR_MIB} MiB floor"
+        ));
+    }
+    Ok(budget_mib)
+}
+
+/// Enforce the single Metal GPU mutex between resident oMLX serving and active training (`HUBS-07`).
+pub fn validate_omlx_single_metal_gpu_mutex(
+    omlx_resident: bool,
+    training_active: bool,
+) -> Result<(), String> {
+    if omlx_resident && training_active {
+        return Err(
+            "oMLX cannot remain resident while Metal training is active (single Metal GPU mutex)"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+/// Gate for starting a resident oMLX server (`HUBS-07`): enforces the single Metal GPU mutex
+/// against `training_active`, then reads live `vm_stat` and requires the Apple budget floor.
+/// Returns the live budget in MiB. Non-Apple hosts fail closed (oMLX is Apple Silicon only).
+pub fn validate_omlx_serve_start(training_active: bool) -> Result<u64, String> {
+    validate_omlx_single_metal_gpu_mutex(true, training_active)?;
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("vm_stat")
+            .output()
+            .map_err(|e| format!("vm_stat failed to run: {e}"))?;
+        let (page_size, free, inactive, speculative) =
+            parse_vm_stat(&String::from_utf8_lossy(&out.stdout))
+                .ok_or_else(|| "could not parse vm_stat output".to_string())?;
+        compute_apple_live_budget_mb(
+            page_size,
+            free,
+            inactive,
+            speculative,
+            LIVE_PRESSURE_MARGIN_PCT,
+        )
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("oMLX serving requires an Apple Silicon host".to_string())
+    }
+}
+
 /// Live memory-pressure-derived working-set estimate, in bytes: current
 /// free+inactive+speculative pages (the standard macOS reclaimable-memory
 /// definition, read via `vm_stat`) minus a reserve for the OS/GUI.
@@ -148,7 +228,8 @@ pub(crate) fn live_pressure_budget_bytes() -> Option<u64> {
     }
     let (page_size, free, inactive, speculative) =
         parse_vm_stat(&String::from_utf8_lossy(&out.stdout))?;
-    let reclaimable_bytes = (free + inactive + speculative).saturating_mul(page_size);
+    let total_pages = free.checked_add(inactive)?.checked_add(speculative)?;
+    let reclaimable_bytes = total_pages.checked_mul(page_size)?;
     Some(apply_live_pressure_margin(
         reclaimable_bytes,
         LIVE_PRESSURE_MARGIN_PCT,
@@ -299,5 +380,40 @@ Pages purgeable:                               17793.\n";
             apply_live_pressure_margin(gib, 0.15, MIN_LIVE_PRESSURE_RESERVE_BYTES),
             0
         );
+    }
+
+    #[test]
+    fn compute_apple_live_budget_mb_enforces_margin_floor_and_fails_closed() {
+        // 16 KiB pages: 1_048_576 pages = 16 GiB raw; minus 15% (2.4 GiB > 2 GiB floor) = 13.6 GiB = 13_926 MiB >= 11_000 MiB.
+        let mib = compute_apple_live_budget_mb(16_384, 500_000, 400_000, 148_576, 0.15)
+            .expect("16 GiB raw with 15% margin clears 11_000 MiB floor");
+        assert_eq!(mib, 13_926);
+
+        // 12 GiB raw minus 15% (1.8 GiB < 2 GiB floor, so 2 GiB subtracted) = 10 GiB = 10_240 MiB < 11_000 MiB -> Err.
+        let pages_12gib = (12 * 1024 * 1024 * 1024) / 16_384;
+        let err = compute_apple_live_budget_mb(16_384, pages_12gib, 0, 0, 0.15).unwrap_err();
+        assert!(err.contains("11000 MiB"), "{err}");
+
+        // Invalid inputs fail closed.
+        assert!(compute_apple_live_budget_mb(0, 100, 0, 0, 0.15).is_err());
+        assert!(compute_apple_live_budget_mb(16_384, pages_12gib * 2, 0, 0, 1.0).is_err());
+        assert!(compute_apple_live_budget_mb(16_384, pages_12gib * 2, 0, 0, 0.0).is_err());
+        assert!(compute_apple_live_budget_mb(16_384, u64::MAX, 1, 0, 0.15).is_err());
+        assert!(compute_apple_live_budget_mb(16_384, u64::MAX / 2, 0, 0, 0.15).is_err());
+    }
+
+    #[test]
+    fn validate_omlx_single_metal_gpu_mutex_rejects_concurrent_residence() {
+        assert!(validate_omlx_single_metal_gpu_mutex(false, false).is_ok());
+        assert!(validate_omlx_single_metal_gpu_mutex(true, false).is_ok());
+        assert!(validate_omlx_single_metal_gpu_mutex(false, true).is_ok());
+        let err = validate_omlx_single_metal_gpu_mutex(true, true).unwrap_err();
+        assert!(err.contains("mutex"), "{err}");
+    }
+
+    #[test]
+    fn omlx_serve_start_fails_closed_while_training_is_active() {
+        let err = validate_omlx_serve_start(true).unwrap_err();
+        assert!(err.contains("mutex"), "{err}");
     }
 }

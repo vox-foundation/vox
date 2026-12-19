@@ -930,12 +930,32 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "docs-drift-refresh.yml must NEVER auto-merge or call `gh pr merge`"
     );
     assert!(
-        yml.contains("audit docs --update-ledger"),
-        "docs-drift-refresh.yml must refresh docs freshness ledger"
+        yml.contains("audit docs --update-ledger --write-findings"),
+        "docs-drift-refresh.yml must refresh docs freshness ledger and write findings"
+    );
+    assert!(
+        yml.contains("ci wiki-sync --write"),
+        "docs-drift-refresh.yml must refresh Tier-1 openwiki docs via `ci wiki-sync --write`"
+    );
+    assert!(
+        !yml.contains("docs-reality"),
+        "docs-drift-refresh.yml must NOT contain broken subcommand docs-reality"
     );
     assert!(
         yml.contains("scripts/lychee-triage.vox"),
         "docs-drift-refresh.yml must run scripts/lychee-triage.vox"
+    );
+    assert!(
+        yml.contains("head:bot/doc") && yml.contains("-ge 3"),
+        "docs-drift-refresh.yml must cap open bot/doc draft branches to <= 3"
+    );
+    assert!(
+        yml.contains("docs\\/src\\/archive\\/") || yml.contains("docs/src/archive/"),
+        "docs-drift-refresh.yml must explicitly exclude docs/src/archive/ from staged paths"
+    );
+    assert!(
+        !yml.contains("(?!"),
+        "docs-drift-refresh.yml must not use PCRE negative lookahead inside POSIX grep/awk"
     );
     for allowed in [
         "contracts/reports/docs-freshness/ledger.v1.json",
@@ -987,8 +1007,33 @@ fn self_heal_has_no_write_job() {
         !yml.contains("stage-draft-prs"),
         "docs-self-heal.yml must not contain placeholder stage-draft-prs write job"
     );
+    assert!(
+        yml.contains("audit docs --eval-golden-drift"),
+        "docs-self-heal.yml must run audit docs --eval-golden-drift"
+    );
+    assert!(
+        yml.contains("audit docs --verify-llm"),
+        "docs-self-heal.yml must run audit docs --verify-llm"
+    );
+    assert!(
+        yml.contains("openwiki_e2e_integration"),
+        "docs-self-heal.yml must run openwiki_e2e_integration"
+    );
+    assert!(
+        yml.contains("./.github/actions/install-linux-system-deps"),
+        "docs-self-heal.yml must use install-linux-system-deps composite action"
+    );
+    assert!(
+        yml.contains("./.github/actions/setup-rust"),
+        "docs-self-heal.yml must use setup-rust composite action"
+    );
     let doc: serde_yaml::Value =
         serde_yaml::from_str(&yml).expect("docs-self-heal.yml must parse as YAML");
+    assert_eq!(
+        doc["permissions"]["contents"].as_str(),
+        Some("read"),
+        "docs-self-heal.yml top-level permissions.contents must be read"
+    );
     let jobs = doc["jobs"].as_mapping().expect("jobs mapping");
     for (name, job) in jobs {
         assert_ne!(

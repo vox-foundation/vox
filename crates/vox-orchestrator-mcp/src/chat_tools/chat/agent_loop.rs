@@ -55,7 +55,7 @@ pub mod zero_paper_and_ratchet;
 pub use ast_slice_and_preflight::{
     FROZEN_PREFIX_CORE_TOOLS, PrefixLockedToolSelection, PreflightWriteReport, SymbolSlice,
     extract_symbol_slice, fold_code_to_ast_skeleton, preflight_check_write_guards,
-    select_prefix_locked_tools_for_turn,
+    select_prefix_locked_tools_for_session, select_prefix_locked_tools_for_turn,
 };
 pub(crate) use context_and_memo::*;
 pub use lifecycle_hooks::{
@@ -63,8 +63,9 @@ pub use lifecycle_hooks::{
     PostToolDecisionPack, PostToolDirective, canonicalize_workspace_command,
     consult_oracle_model_advisory, consult_oracle_model_advisory_with_pack,
     evaluate_post_tool_batch_hook, evaluate_post_tool_batch_with_decision_pack,
-    evaluate_pre_tool_use_hook, evaluate_stop_hook, evaluate_stop_hook_with_decision_pack,
-    resolve_mens_fast_apply_target, resolve_mens_fast_apply_target_with_pack,
+    evaluate_pre_tool_use_hook, evaluate_pre_tool_use_hook_for_mode, evaluate_stop_hook,
+    evaluate_stop_hook_with_decision_pack, resolve_mens_fast_apply_target,
+    resolve_mens_fast_apply_target_with_pack,
 };
 pub use salvage_and_stream::try_parse_streaming_read_prefetch;
 pub(crate) use salvage_and_stream::*;
@@ -84,8 +85,8 @@ pub(crate) use batch_and_eval_gate::apply_repair_escalation_to_config;
 #[cfg(feature = "eval-gate")]
 pub use batch_and_eval_gate::eval_gate_agent_loop_terminates_check;
 use batch_and_eval_gate::{
-    dispatch_tool_calls_batch, handle_repair_escalation_or_harvest_dpo, is_read_only_memoizable,
-    record_harness_issue_if_crossed,
+    SchemaShieldAttempts, dispatch_tool_calls_batch, handle_repair_escalation_or_harvest_dpo,
+    is_read_only_memoizable, record_harness_issue_if_crossed,
 };
 /// Run one user turn of the tool-calling agent loop to completion.
 ///
@@ -296,7 +297,8 @@ pub(crate) async fn run_agent_turn_with_cv(
                 );
             (score >= 3).then_some(spoke)
         });
-    let prefix_locked = select_prefix_locked_tools_for_turn(
+    let prefix_locked = select_prefix_locked_tools_for_session(
+        trace_session_id,
         TOOL_REGISTRY,
         &state.skill_registry,
         &turn_ctx,
@@ -304,9 +306,13 @@ pub(crate) async fn run_agent_turn_with_cv(
         prior_spoke_hint,
     );
     let classified_spoke = prefix_locked.classified_spoke;
+    let hub_mode = vox_orchestrator::subagent_dispatch::ExecutionPrivilegeMode::for_permission_wire(
+        permission_mode,
+    );
     let tool_defs: Vec<LlmToolDef> = prefix_locked
         .selected
         .iter()
+        .filter(|e| !hub_mode.is_some_and(|m| m.strips(e.name)))
         .enumerate()
         .map(|(rank, entry)| compact_tool_def_for_rank(rank, entry, tool_input_schema(entry.name)))
         .collect();
@@ -372,6 +378,7 @@ pub(crate) async fn run_agent_turn_with_cv(
     let mut intraturn_read_memo_invalidations = 0usize;
     let mut read_tool_memo: std::collections::HashMap<(String, String), (usize, String, String)> =
         std::collections::HashMap::new();
+    let mut schemashield_attempts = SchemaShieldAttempts::new();
     let mut tool_msg_iterations: Vec<(usize, usize, String)> = Vec::new();
     let mut executed_tool_ledger: Vec<String> = Vec::new();
     let mut failed_tool_calls: std::collections::HashMap<String, String> =
@@ -709,6 +716,7 @@ pub(crate) async fn run_agent_turn_with_cv(
                 &read_tool_memo,
                 &mut parallel_tool_batches_executed,
                 &mut telemetry,
+                &mut schemashield_attempts,
             )
             .await;
 
@@ -1326,6 +1334,9 @@ async fn invoke_llm_once(
     session_id: Option<&str>,
     stream_tokens: bool,
 ) -> Result<LlmResponse, String> {
+    // SSOT §2.1: compress XML-fenced prose only (never code), session-stable bytes.
+    let compressed = crate::prose_compress::compress_messages_for_session(session_id, messages);
+    let messages = compressed.as_deref().unwrap_or(messages);
     if stream_tokens
         && let Some(r) = stream_final_answer(
             state,

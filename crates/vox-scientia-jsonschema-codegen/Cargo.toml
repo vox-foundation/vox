@@ -1,9 +1,20 @@
+# STANDALONE MANIFEST — deliberately not part of the root workspace (v11.8).
+#
+# Offline generator run by hand when contracts/scientia/*.schema.json change. Excluding it
+# keeps typify, schemars 0.8 and serde_tokenstream (the packages only it needs) out of every
+# `--workspace` build. An excluded crate cannot inherit workspace fields, so they are spelled
+# out here (same pattern as crates/vox-cargo-shim). Keep them in step with the root
+# `[workspace.package]` / `[workspace.dependencies]`.
+#
+# Regenerate: cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml
+[workspace]
+
 [package]
 name = "vox-scientia-jsonschema-codegen"
 description = "Offline generator: contracts/scientia *.schema.json → vox-research-events Rust types."
-version.workspace = true
-edition.workspace = true
-license.workspace = true
+version = "0.6.0"    # SSOT: root Cargo.toml [workspace.package] version
+edition = "2024"     # SSOT: root Cargo.toml [workspace.package] edition
+license = "Apache-2.0"
 publish = false
 
 [[bin]]
@@ -11,14 +22,18 @@ name = "scientia-jsonschema-codegen"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = { workspace = true }
-prettyplease = { workspace = true }
-schemars08 = { workspace = true }
-serde_json = { workspace = true }
-syn = { workspace = true, features = ["full"] }
-typify = { workspace = true }
-walkdir = { workspace = true }
-workspace-hack = { version = "0.7", path = "../workspace-hack" }
+anyhow = "1"
+prettyplease = "0.2"
+schemars08 = { package = "schemars", version = "0.8" }
+serde_json = "1"
+syn = { version = "2", features = ["full"] }
+typify = "0.7"
+walkdir = "2"
 
-[lints]
-workspace = true
+# Inlined from the root [workspace.lints]; an excluded crate cannot inherit them.
+[lints.rust]
+unsafe_code = "warn"
+unexpected_cfgs = "deny"
+
+[lints.clippy]
+all = "warn"

@@ -414,11 +414,29 @@ impl ContextEnvelope {
 
     /// Attach AgentOS intent-derived suggested MCP tool names (bounded).
     #[must_use]
-    pub fn with_agentos_intent_hints(mut self, intent: &str, max_steps: usize) -> Self {
-        let tools: Vec<String> = crate::agentos::intent_planner::plan_intent(intent, max_steps)
-            .into_iter()
-            .map(str::to_string)
-            .collect();
+    pub fn with_agentos_intent_hints(self, intent: &str, max_steps: usize) -> Self {
+        // Envelopes are consumed by leaf workers (task submit), so they get the leaf allowlist.
+        self.with_agentos_intent_hints_for_mode(
+            intent,
+            max_steps,
+            crate::subagent_dispatch::ExecutionPrivilegeMode::UserLeafWorker,
+        )
+    }
+
+    /// Like [`Self::with_agentos_intent_hints`], with the tool list filtered by privilege mode (CTRL-02).
+    #[must_use]
+    pub fn with_agentos_intent_hints_for_mode(
+        mut self,
+        intent: &str,
+        max_steps: usize,
+        mode: crate::subagent_dispatch::ExecutionPrivilegeMode,
+    ) -> Self {
+        let planned = crate::agentos::intent_planner::plan_intent(intent, max_steps);
+        let tools: Vec<String> =
+            crate::subagent_dispatch::filter_tools_for_privilege_mode(mode, &planned)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
         let sparse = tools
             .iter()
             .any(|t| crate::agentos::checkpoint_engine::should_sparse_checkpoint(t));
@@ -685,5 +703,17 @@ mod agentos_hint_tests {
         let hints = env.agentos.expect("hints");
         assert!(hints.suggested_tools.iter().any(|t| t == "vox_write_file"));
         assert_eq!(hints.sparse_checkpoint_recommended, Some(true));
+    }
+
+    #[test]
+    fn lead_hub_hints_strip_mutating_tools() {
+        use crate::subagent_dispatch::ExecutionPrivilegeMode::KernelLeadHub;
+        let retrieval: crate::socrates::SessionRetrievalEnvelope =
+            serde_json::from_value(serde_json::json!({})).expect("empty retrieval envelope");
+        let env = ContextEnvelope::from_session_retrieval("repo", "sid", &retrieval)
+            .with_agentos_intent_hints_for_mode("patch readme and run tests", 4, KernelLeadHub);
+        let tools = env.agentos.expect("hints").suggested_tools;
+        assert!(tools.iter().any(|t| t == "vox_run_tests"));
+        assert!(!tools.iter().any(|t| t == "vox_write_file"), "{tools:?}");
     }
 }

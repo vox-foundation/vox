@@ -28,6 +28,12 @@ fn isolation_plan_from_config(config: &OrchestratorConfig) -> crate::isolation::
 
 impl crate::orchestrator::Orchestrator {
     pub fn new(config: OrchestratorConfig) -> Self {
+        // Tier-1 router: idempotent; lexical encoder unless an operator embedder installed one first.
+        // `VOX_TIER1_EMBED_URL` selects the embedding encoder; `VOX_TIER2_EDGE_URL` latches the edge server.
+        crate::models::tier1_calibrated_router::install_default_tier1_router(
+            crate::models::tier1_calibrated_router::embed_fn_from_env(),
+        );
+        crate::models::tier1_calibrated_router::install_tier2_edge_from_env();
         let bulletin = BulletinBoard::new(config.bulletin_capacity);
         let skill_registry = vox_skills::new_registry_arc();
         let event_bus = crate::events::EventBus::new(1024);

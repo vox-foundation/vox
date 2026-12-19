@@ -15,8 +15,11 @@
 
 use std::collections::HashSet;
 
-use vox_rename_registry::primitive_tags;
-use vox_rename_registry::renames::{RenameKind, RenameRegistry};
+#[allow(dead_code)]
+mod rename_registry;
+
+use rename_registry::primitive_tags;
+use rename_registry::renames::{RenameKind, RenameRegistry};
 
 #[test]
 fn registry_from_names_are_not_canonical_primitives() {

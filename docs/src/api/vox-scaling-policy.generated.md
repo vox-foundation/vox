@@ -92,6 +92,8 @@ graph {
     vox_integration_tests -> vox_scaling_policy
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_scaling_policy
+    node vox_orchestrator: "vox-orchestrator"
+    vox_orchestrator -> vox_scaling_policy
 }
 ```
 
@@ -105,6 +107,7 @@ graph {
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
+| [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

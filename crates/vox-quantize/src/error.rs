@@ -14,6 +14,8 @@ pub enum QuantizeError {
     Quantize(#[from] candle_core::Error),
     #[error("write error: {0}")]
     Write(String),
+    #[error("quantization policy violation: {0}")]
+    PolicyViolation(String),
     #[error("verification failed for tensor `{tensor}`: non-finite error (mse={mse})")]
     VerifyFailed { tensor: String, mse: f64 },
     #[error(transparent)]

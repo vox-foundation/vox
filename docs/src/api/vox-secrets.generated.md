@@ -165,12 +165,12 @@ graph {
     vox_code_audit -> vox_secrets
     node vox_codegen: "vox-codegen"
     vox_codegen -> vox_secrets
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_codegen_ts -> vox_secrets
     node vox_compiler: "vox-compiler"
     vox_compiler -> vox_secrets
     node vox_config: "vox-config"
     vox_config -> vox_secrets
+    node vox_db: "vox-db"
+    vox_db -> vox_secrets
 }
 ```
 
@@ -187,7 +187,6 @@ graph {
 | [`vox-cli-review`](./vox-cli-review.generated.md) | Direct workspace dependent |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 | [`vox-compiler`](./vox-compiler.generated.md) | Direct workspace dependent |
 | [`vox-config`](./vox-config.generated.md) | Direct workspace dependent |
 | [`vox-db`](./vox-db.generated.md) | Direct workspace dependent |

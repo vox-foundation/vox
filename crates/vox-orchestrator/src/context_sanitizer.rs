@@ -110,12 +110,21 @@ pub fn sanitize_historical_assistant_message(raw_assistant_text: &str) -> String
     parse_special_entity_tags(raw_assistant_text).visible_text
 }
 
+/// Drop Unicode tag characters (U+E0000..=U+E007F): invisible to people, readable by models, and
+/// the carrier for "ASCII smuggling" prompt injection.
+#[must_use]
+pub fn strip_unicode_tag_chars(s: &str) -> String {
+    s.chars()
+        .filter(|c| !('\u{E0000}'..='\u{E007F}').contains(c))
+        .collect()
+}
+
 /// Neutralize raw chat-template control tokens (`<|im_start|>`, `<|im_end|>`, `<|endoftext|>`, `<|system|>`)
 /// and forged tool/reasoning delimiters (`<tool_call>`, `<tool_response>`, `<think>`) in user input
 /// (`EscapeSpecialTokens`, `T3-PROMPT-LOOP-02`).
 #[must_use]
 pub fn escape_user_prompt_special_tokens(user_input: &str) -> String {
-    user_input
+    strip_unicode_tag_chars(user_input)
         .replace("<|im_start|>", "< |im_start| >")
         .replace("<|im_end|>", "< |im_end| >")
         .replace("<|endoftext|>", "< |endoftext| >")
@@ -164,5 +173,11 @@ mod tests {
         assert!(!escaped.contains("</tool_call>"));
         assert!(!escaped.contains("<tool_response>"));
         assert!(!escaped.contains("<think>"));
+    }
+
+    #[test]
+    fn strips_unicode_tag_smuggling_from_user_input() {
+        let smuggled = format!("hi{}{}", '\u{E0069}', '\u{E0067}');
+        assert_eq!(escape_user_prompt_special_tokens(&smuggled), "hi");
     }
 }

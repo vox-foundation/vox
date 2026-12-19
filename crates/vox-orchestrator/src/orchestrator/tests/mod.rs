@@ -255,6 +255,65 @@ mod orch_smoke {
         assert_eq!(orch.agent_for_session_id("chat-session-xyz"), Some(child));
     }
 
+    /// CTRL-01/02: star topology is enforced on the real spawn path: a delegated child cannot
+    /// spawn, an over-long delegation prompt is refused, and the live signal reflects state.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn spawn_path_enforces_chain_depth_and_prompt_budget() {
+        let orch = test_orchestrator();
+        let root = orch.spawn_agent("root").expect("root");
+        let child = orch
+            .spawn_dynamic_agent_with_parent("c", Some(root), Some("ok"), None, None, None, None)
+            .expect("root may delegate");
+        let sig = orch.dispatch_signal_for_agent(Some(child));
+        assert_eq!((sig.chain_depth, sig.active_workers), (1, 1));
+        assert!(matches!(
+            orch.spawn_dynamic_agent_with_parent("g", Some(child), None, None, None, None, None),
+            Err(OrchestratorError::SpawnRejected {
+                chain_depth: 1,
+                max: 1
+            })
+        ));
+        let long = "line\n".repeat(151);
+        assert!(matches!(
+            orch.spawn_dynamic_agent_with_parent(
+                "p",
+                Some(root),
+                Some(&long),
+                None,
+                None,
+                None,
+                None
+            ),
+            Err(OrchestratorError::TaskValidationFailed(_))
+        ));
+        // Policy path sees the same live signal.
+        let _ = orch.evaluate_orchestrator_policy_for_agent(Some(child.0));
+    }
+
+    /// CTRL-02: delegated leaf workers must complete with a `LeafWorkerReceiptV1`, not a transcript.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn leaf_worker_completion_requires_valid_receipt() {
+        let orch = test_orchestrator();
+        let root = orch.spawn_agent("root").expect("root");
+        let child = orch
+            .spawn_dynamic_agent_with_parent("c", Some(root), Some("ok"), None, None, None, None)
+            .expect("child");
+        let tid = crate::types::TaskId(9_001);
+        crate::sync_lock::rw_write(&*orch.task_assignments).insert(tid, child);
+        let att = |s: &str| CompletionAttestation {
+            completion_summary: Some(s.to_string()),
+            ..Default::default()
+        };
+        let err = orch
+            .complete_task_with_attestation(tid, Some(att("user: do it\nassistant: done")))
+            .await
+            .expect_err("transcript must be refused");
+        assert!(
+            matches!(err, OrchestratorError::TaskValidationFailed(_)),
+            "{err:?}"
+        );
+    }
+
     /// A spawn with no `chat_session_id` (e.g. scaling/handoff spawns) must
     /// not fabricate lineage — both new fields stay `None`.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

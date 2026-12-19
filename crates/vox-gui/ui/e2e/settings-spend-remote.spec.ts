@@ -19,7 +19,7 @@ test.describe('Settings spend meter — remote mode', () => {
     );
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto('/');
-    await page.getByRole('button', { name: /runtime/i }).click();
+    await page.getByTestId('settings-nav-runtime').click();
     await expect(page.getByTestId('surface-unavailable')).toHaveAttribute('data-reason', 'needs_local_machine');
     const meter = page.getByTestId('llm-spend');
     await expect(meter).toContainText('$1.2500');
