@@ -725,11 +725,12 @@ jobs:
           python3 -m pip install --user --break-system-packages numpy pyarrow
           uv python install 3.12
 
-      - name: Test inventory snapshot drift gate
-        # Keep contracts/reports/test-inventory.v1.json in lockstep with the
-        # scanner output. This is a blocking check and should run after vox-cli
-        # builds so docs-only changes still validate deterministically.
+      - name: Test inventory snapshot drift (report only)
+        # Descriptive counts. PRs no longer commit this file (it made every open PR conflict on
+        # each merge); Docs Drift Refresh regenerates it into its draft bot PR. So drift between
+        # refreshes is expected: report it, do not fail nightly on it.
         run: ./target/debug/vox ci test-inventory --check contracts/reports/test-inventory.v1.json
+        continue-on-error: true
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 

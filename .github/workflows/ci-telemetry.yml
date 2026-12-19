@@ -1,0 +1,115 @@
+# Persistent CI execution records. GitHub keeps run data for a limited time and only per run;
+# this appends every completed workflow run (all workflows) to the `ci-metrics` branch as
+# schema-versioned JSONL so wait/queue/flake analysis can use history, not one-off API pulls.
+#
+# Record (schema_version 1), one line per run attempt, in runs/YYYY-MM-DD.jsonl (run creation day):
+#   run_id, run_attempt, workflow, event, branch, head_sha, conclusion,
+#   created_at, run_started_at, updated_at,
+#   jobs[]: name, conclusion, created_at, started_at, completed_at, runner_name, labels,
+#           steps[]: name, conclusion, started_at, completed_at
+#           failed_log_tail: last 80 log lines (ANSI stripped) for failed jobs only
+# Queue time = job.started_at - job.created_at; run wall = updated_at - created_at.
+#
+# Nothing triggers on pushes to `ci-metrics` (no workflow has an unfiltered `push:`), so the
+# collector never starts CI. Read it with:
+#   git fetch origin ci-metrics && git show origin/ci-metrics:runs/2026-12-18.jsonl | jq ...
+name: CI Telemetry
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # hourly; each pass re-scans 48 h and skips runs already recorded
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: 'Look-back window in hours (use a large value once to backfill)'
+        required: false
+        default: '48'
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false   # serialize appends; never drop a pass mid-write
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # push to the ci-metrics data branch only
+      actions: read     # read runs, jobs and job logs
+    steps:
+      - name: Check out (or create) the ci-metrics branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q metrics && cd metrics
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin ci-metrics; then
+            git checkout -q -b ci-metrics FETCH_HEAD
+          else
+            git checkout -q --orphan ci-metrics
+            mkdir -p runs && echo "Append-only CI run records; see .github/workflows/ci-telemetry.yml on main." > README.md
+          fi
+          mkdir -p runs && touch seen.txt
+
+      - name: Append completed runs in the look-back window
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ inputs.hours || '48' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd metrics
+          case "$HOURS" in ''|*[!0-9]*) echo "hours must be an integer"; exit 1;; esac
+          since=$(date -u -d "${HOURS} hours ago" +%Y-%m-%dT%H:%M:%SZ)
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs?status=completed&per_page=100&created=>=${since}" \
+            -q '.workflow_runs[] | [.id, .run_attempt] | @tsv' > /tmp/runs.tsv
+          added=0
+          while IFS=$'\t' read -r id attempt; do
+            key="${id}.${attempt}"
+            grep -qxF "$key" seen.txt && continue
+            run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${attempt}")
+            jobs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/attempts/${attempt}/jobs?per_page=100" -q '.jobs[]' | jq -s '.')
+            # Failed-job log tails: enough to name the failing test or step for flake analysis.
+            tails='{}'
+            for jid in $(jq -r '.[] | select(.conclusion=="failure") | .id' <<<"$jobs"); do
+              # The raw tail is post-job cleanup; keep the lines that name the failure instead.
+              tail=$(gh api --allow-escape-sequences "repos/${GITHUB_REPOSITORY}/actions/jobs/${jid}/logs" 2>/dev/null \
+                | sed 's/\x1b\[[0-9;]*m//g' \
+                | grep -E '##\[error\]|^.{0,40}(FAIL|TIMEOUT|SIGSEGV|SIGABRT) |panicked at|Error:|✘|  [0-9]+\) \[|Summary \[|Tests +[0-9]+ (failed|passed)' \
+                | grep -v '\[urbs\] .* unavailable' \
+                | tail -n 60 || true)
+              tails=$(jq --arg k "$jid" --arg v "$tail" '. + {($k): $v}' <<<"$tails")
+            done
+            day=$(jq -r '.created_at[0:10]' <<<"$run")
+            jq -c --argjson jobs "$jobs" --argjson tails "$tails" '{
+                schema_version: 1,
+                run_id: .id, run_attempt: .run_attempt, workflow: .name, event: .event,
+                branch: .head_branch, head_sha: .head_sha, conclusion: .conclusion,
+                created_at: .created_at, run_started_at: .run_started_at, updated_at: .updated_at,
+                jobs: [ $jobs[] | {
+                  name, conclusion, created_at, started_at, completed_at, runner_name, labels,
+                  steps: [ (.steps // [])[] | {name, conclusion, started_at, completed_at} ],
+                  failed_log_tail: ($tails[(.id|tostring)] // null)
+                } ]
+              }' <<<"$run" >> "runs/${day}.jsonl"
+            echo "$key" >> seen.txt
+            added=$((added + 1))
+          done < /tmp/runs.tsv
+          echo "added=${added}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Push to ci-metrics
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd metrics
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -qm "ci-metrics: append run records ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push -q origin HEAD:ci-metrics
