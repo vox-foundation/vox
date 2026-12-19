@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 135,
-    "rust_files_scanned": 5092,
-    "cargo_unit_test_functions": 15668,
-    "cargo_integration_test_functions": 4046,
+    "rust_files_scanned": 5097,
+    "cargo_unit_test_functions": 15708,
+    "cargo_integration_test_functions": 4058,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 106,
-    "cargo_test_functions_total": 19714,
+    "cargo_test_functions_total": 19766,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -573,7 +573,7 @@
       "integration_rs_files": 0
     },
     "vox-orchestrator-mcp": {
-      "unit_tests": 1347,
+      "unit_tests": 1372,
       "integration_tests": 207,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -789,12 +789,12 @@
       "integration_rs_files": 0
     },
     "vox-publisher": {
-      "unit_tests": 204,
-      "integration_tests": 44,
+      "unit_tests": 210,
+      "integration_tests": 56,
       "bench_tests": 0,
       "ignored_tests": 0,
       "has_integration_dir": true,
-      "integration_rs_files": 15
+      "integration_rs_files": 17
     },
     "vox-python-bridge": {
       "unit_tests": 15,
@@ -845,7 +845,7 @@
       "integration_rs_files": 0
     },
     "vox-research-shim": {
-      "unit_tests": 185,
+      "unit_tests": 189,
       "integration_tests": 68,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -893,7 +893,7 @@
       "integration_rs_files": 0
     },
     "vox-scientia": {
-      "unit_tests": 388,
+      "unit_tests": 393,
       "integration_tests": 7,
       "bench_tests": 0,
       "ignored_tests": 1,
@@ -1095,9 +1095,9 @@
   },
   "rust_files_by_kind": {
     "benches": 4,
-    "integration_tests": 955,
+    "integration_tests": 957,
     "other": 28,
-    "unit_src": 4105
+    "unit_src": 4108
   },
   "zero_test_crates": [
     "vox-cli-contracts",
@@ -1288,7 +1288,7 @@
     "rust_doc_fence_lines": 116
   },
   "test_file_patterns": {
-    "sleep_sites": 342,
+    "sleep_sites": 343,
     "env_var_reads": 1039,
     "env_var_mutations": 1241,
     "command_new": 694,

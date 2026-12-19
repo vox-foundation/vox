@@ -17,7 +17,9 @@ use crate::server_state::ServerState;
 use super::MCP_GLOBAL_LLM_AGENT;
 use super::limits::HTTP_MAX_OUTPUT_TOKENS_CAP;
 use super::model_route_policy::{McpChatModelResolution, resolve_mcp_chat_model};
-use super::provider_adapter::{ProviderInferResult, infer_via_provider_adapter};
+use super::provider_adapter::{
+    ProviderInferResult, append_sources, infer_via_provider_adapter, is_research_stage_tool,
+};
 use base64::Engine;
 
 /// Routing context for [`mcp_infer_completion`] (sticky override, free-tier policy, Ollama fallback).
@@ -589,6 +591,7 @@ pub async fn mcp_infer_tool_completion(
             json_mode,
             tools.clone(),
             tool_choice.clone(),
+            is_research_stage_tool(tool),
         )
         .await;
 
@@ -601,7 +604,9 @@ pub async fn mcp_infer_tool_completion(
                 provider_reported_cost_usd,
                 cache_read_input_tokens,
                 cache_creation_input_tokens,
+                citations,
             }) => {
+                let text = append_sources(text, &citations);
                 let total_tok = (pt + ct) as u64;
                 // For cost estimation, combine cache-read and cache-creation tokens since
                 // estimated_cost_usd applies cache_read_cost_per_1k to the combined cached count.

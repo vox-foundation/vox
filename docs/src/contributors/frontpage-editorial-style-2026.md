@@ -63,4 +63,4 @@ Each flagship concept has one canonical home per surface:
 
 - Every GUI screenshot and Pass-1 / Pass-2 CV comparison on `voxlang.org` must render from the live `crates/vox-gui/ui` application via Playwright (`frontpage-tour-capture.spec.ts` at `2880×1800` physical pixels, Sharp-encoded to `1280w` and `2560w` Light & Dark `.webp` files and `BLAKE3`-verified against `docs-astro/src/data/tour-manifest.v1.json`). Synthetic HTML mockups are forbidden.
 - Never embed `.svg`, `<source>`, or `srcset` attributes in `README.md` or raw `docs/src/index.mdx` (`vox ci readme-assets`).
-- Keep above-the-fold eager image transfer on `/` (`vox_hero_banner.webp` + `nathaniel_hawthorne_bust.webp`) within the `<= 120 KiB` WAN budget (`<= 85 KiB` target, `CLS === 0`, `LCP <= 350 ms` at `10 Mbps`), and disclose whenever workbench captures display seeded harness data.
+- Keep above-the-fold eager image transfer on `/` (the hero is live HTML now, so only `nathaniel_hawthorne_bust.webp`) within the `<= 120 KiB` WAN budget (`<= 85 KiB` target, `CLS === 0`, `LCP <= 350 ms` at `10 Mbps`), and disclose whenever workbench captures display seeded harness data.

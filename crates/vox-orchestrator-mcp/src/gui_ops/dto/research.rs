@@ -32,7 +32,9 @@ pub struct EpistemicDagNodeDto {
     pub id: String,
     pub kind: String,
     pub label: String,
-    pub wave: u8,
+    /// Per-node wave; absent when the artifact does not record one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wave: Option<u8>,
     #[serde(default)]
     pub verdict: Option<String>,
     #[serde(default)]

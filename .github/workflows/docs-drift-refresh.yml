@@ -38,6 +38,9 @@ jobs:
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
 
+      - name: Refresh test inventory (PRs no longer commit it; see ci.yml ssot-autoregen)
+        run: ./target/debug/vox --quiet ci test-inventory --output contracts/reports/test-inventory.v1.json
+
       - name: Refresh docs freshness ledger
         run: ./target/debug/vox audit docs --update-ledger
 
@@ -90,13 +93,14 @@ jobs:
             "contracts/reports/docs-freshness/metrics.v1.json"
             "contracts/reports/docs-freshness/external-links.v1.json"
             ".lycheeignore"
+            "contracts/reports/test-inventory.v1.json"
           )
           for p in "${allowed_paths[@]}"; do
             if [ -e "$p" ]; then
               git add "$p"
             fi
           done
-          unexpected=$(git diff --cached --name-only | grep -vE '^(contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json|\.lycheeignore)$' || true)
+          unexpected=$(git diff --cached --name-only | grep -vE '^(contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json|contracts/reports/test-inventory\.v1\.json|\.lycheeignore)$' || true)
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected staged paths in docs-drift-refresh: $unexpected"
             exit 1

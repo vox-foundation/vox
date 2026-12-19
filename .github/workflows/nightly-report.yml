@@ -11,6 +11,8 @@ on:
       - Benchmarks (nightly, vox-compiler)
       - Cross-Platform Check (Windows + macOS + Ubuntu)
       - Docs Drift Refresh
+      - Axis Tour Refresh
+      - CI Telemetry
       - OS Compatibility Report
       - Setup Pipeline E2E
       - Build & Push vox-eval Docker Image

@@ -265,6 +265,14 @@ jobs:
         if: ${{ !cancelled() && steps.playwright_install.outcome == 'success' }}
         run: npx playwright test tests/reader-layout.spec.ts --reporter=line
 
+      # Every Axis screenshot shown on / and on each manifest consumer page must decode at
+      # >= 2x its CSS width (1440x900, DPR 2, light and dark); a low-res shot fails the PR.
+      - name: Screenshot resolution checks
+        id: shot_resolution
+        working-directory: docs-astro
+        if: ${{ !cancelled() && steps.playwright_install.outcome == 'success' }}
+        run: npx playwright test tests/frontpage-perf-and-cv-flywheel.spec.ts --grep @shot-resolution --reporter=line
+
       - name: VoxDiagram browser checks
         id: vox_diagram_browser
         working-directory: docs-astro

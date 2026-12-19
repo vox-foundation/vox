@@ -58,7 +58,7 @@ Each **leaf surface** opens as its own workbench tab in the header stack. The si
 ## Non-Modal Multi-Format Doc Dock & Multi-Repo Switcher
 
 <div class="vox-media-frame">
-  <img src="/assets/axis/non-modal-doc-studio-formats.webp" alt="Non-modal Doc Studio architecture showing live Memory Research VoxGraph and Terminal workspace beside the Read Split Edit multi-format right dock" width="1600" height="900" loading="lazy" />
+  <img src="/assets/axis/hd/doc-reader-light-2560.webp" alt="Vox Axis in the light theme with the Doc Studio drawer docked on the right in Read mode: Library and Reader, Findings Inbox, OpenWiki Self-Heal and KB Health tabs, the Read / Split / Edit toggle, the width control set to Split, frontmatter facets, a knowledge base summary and a NOTE callout, while the Memory view with its corpora and Top-K controls stays live on the left" width="1280" height="800" loading="lazy" decoding="async" />
   <div class="vox-media-caption">
     <strong>Non-Modal Doc Studio (<code>aria-modal="false"</code>)</strong> — <em>Inspect citations, edit OpenWiki layers, or draft Scientia manuscripts via <code>+ New Doc</code> without blocking terminal or search panels.</em>
   </div>
