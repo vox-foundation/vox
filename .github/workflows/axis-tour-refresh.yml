@@ -1,0 +1,154 @@
+name: Axis Tour Refresh
+
+# Phase 646-06: freshness is autonomous. When the GUI source BLAKE3 Merkle on main no
+# longer matches tour-manifest.v1.json, recapture every shot, re-encode, re-stamp the
+# fingerprint and open (or update) ONE draft PR on `bot/axis-tour-refresh`.
+# GUI pull requests only warn about this drift (owner decision 646-DECISIONS.md,
+# `gui-tour-parity --advisory-freshness`); this job is what makes the warning safe.
+# The bot only opens a DRAFT PR and never merges. Modelled on docs-drift-refresh.yml.
+
+on:
+  schedule:
+    # Daily 05:41 UTC (off-peak).
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-axis-tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-linux-system-deps
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: workspace
+          save-if: false
+
+      - name: Build vox CLI
+        run: cargo build -p vox-cli --locked
+
+      # Strict check: the bot must see ANY drift (the PR gate's advisory mode is not used here).
+      - name: Detect GUI hash drift
+        id: drift
+        shell: bash
+        run: |
+          set +e
+          ./target/debug/vox ci gui-tour-parity --check
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "Screenshots match the GUI source; nothing to refresh."
+          else
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::gui-tour-parity reported drift (exit $rc); recapturing."
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        if: steps.drift.outputs.drift == 'true'
+        with:
+          version: 11
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.drift.outputs.drift == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install UI and docs dependencies
+        if: steps.drift.outputs.drift == 'true'
+        run: |
+          pnpm --dir crates/vox-gui/ui install --frozen-lockfile
+          pnpm --dir docs-astro install --frozen-lockfile
+
+      # Same fonts docs-quality.yml installs: the wide-font stack needs DejaVu, so the
+      # recapture renders text the way the committed shots do.
+      - name: Install fonts and Playwright Chromium
+        if: steps.drift.outputs.drift == 'true'
+        run: |
+          sudo apt-get install -y fonts-dejavu-core fonts-liberation
+          pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
+
+      - name: Recapture, re-encode and re-stamp the tour
+        if: steps.drift.outputs.drift == 'true'
+        run: ./target/debug/vox run scripts/docs/refresh-axis-tour.vox
+
+      - name: Stage screenshots only and open draft PR (never auto-merge)
+        if: steps.drift.outputs.drift == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          # The only paths this bot may commit. A change anywhere else means main's
+          # generated GUI files are out of sync, which a screenshot PR must not paper over.
+          allowed_paths=(
+            "docs/src/assets/axis/"
+            "crates/vox-gui/assets/screens/"
+            "crates/vox-gui/assets/tours/"
+            "docs-astro/src/data/tour-manifest.v1.json"
+            "docs-astro/src/data/cv-before-after.v1.json"
+          )
+          allow_re='^(docs/src/assets/axis/|crates/vox-gui/assets/screens/|crates/vox-gui/assets/tours/|docs-astro/src/data/tour-manifest\.v1\.json$|docs-astro/src/data/cv-before-after\.v1\.json$)'
+          # Tracked changes (incl. deletions) plus new untracked files; the same set
+          # `git status --porcelain` reports, without its rename/quoting syntax.
+          unexpected=$( { git diff --name-only; git ls-files --others --exclude-standard; } | grep -vE "$allow_re" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::axis-tour-refresh changed paths outside the screenshot allowlist: $unexpected"
+            exit 1
+          fi
+          git add -A -- "${allowed_paths[@]}"
+          unexpected=$(git diff --cached --name-only | grep -vE "$allow_re" || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected staged paths in axis-tour-refresh: $unexpected"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "Recapture produced no committed-file changes; no draft PR needed."
+            exit 0
+          fi
+          if [ "$HAS_PAT" != "true" ]; then
+            echo "::warning::SSOT_AUTOREGEN_TOKEN is not set; draft PR opened with GITHUB_TOKEN will not auto-trigger required checks."
+          fi
+          short=$(grep -oE '"gui_source_blake3": *"[0-9a-f]+"' docs-astro/src/data/tour-manifest.v1.json | grep -oE '[0-9a-f]{64}' | cut -c1-12)
+          branch="bot/axis-tour-refresh"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git commit -m "chore(docs): refresh Vox Axis screenshots from GUI source ${short}"
+          git push --force-with-lease "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}" || \
+            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
+          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing_pr" ]; then
+            gh pr create --draft --base main --head "$branch" \
+              --title "chore(docs): refresh Vox Axis screenshots" \
+              --body "Generated by the scheduled Axis Tour Refresh job after GUI source drift (screenshots were older than the GUI code on main). Only screenshot assets and the tour manifests changed. Human review required before marking Ready for Review; this job never merges."
+          else
+            echo "Updated existing draft PR #${existing_pr} on branch ${branch}."
+          fi

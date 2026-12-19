@@ -502,6 +502,9 @@ pub enum CiCmd {
         /// Recompute and write `gui_source_blake3` and per-asset `blake3` & `bytes` in `docs-astro/src/data/tour-manifest.v1.json`.
         #[arg(long)]
         write_fingerprint: bool,
+        /// Report "screenshots older than the GUI source" (Merkle drift) as a warning instead of a failure. Every other violation stays blocking. Used by the PR gate; the refresh bot runs strict.
+        #[arg(long)]
+        advisory_freshness: bool,
     },
     /// Fail if changed LF-policy text files contain CRLF / CR (`*.ps1` exempt). Forward-only unless `--all`.
     #[command(name = "line-endings")]

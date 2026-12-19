@@ -142,16 +142,22 @@ describe('Console', () => {
 
   it('renders IntelliSense popover in console input when typing commands (51-04)', async () => {
     const t = await import('../../../transport');
-    vi.mocked(t.discoverySuggest).mockResolvedValueOnce([
+    // Persistent (not Once): the editor can re-fetch when its inputs change identity under load, and a
+    // re-fetch must not fall back to the default empty list, which would close the popover mid-test.
+    vi.mocked(t.discoverySuggest).mockResolvedValue([
       { action_id: 'vox.config.show', completion: 'config show', about: 'show config' },
     ]);
-    renderConsole({ pushToast: vi.fn() });
-    const input = screen.getByRole('textbox');
-    fireEvent.change(input, { target: { value: 'vox config' } });
+    try {
+      renderConsole({ pushToast: vi.fn() });
+      const input = screen.getByRole('textbox');
+      fireEvent.change(input, { target: { value: 'vox config' } });
 
-    await waitFor(() => expect(screen.getByTestId('intellisense-popover')).toBeTruthy());
-    expect(screen.getByTestId('intellisense-tab-all')).toBeTruthy();
-    expect(screen.getByTestId('intellisense-footer')).toBeTruthy();
+      expect(await screen.findByTestId('intellisense-popover')).toBeTruthy();
+      expect(await screen.findByTestId('intellisense-tab-all')).toBeTruthy();
+      expect(await screen.findByTestId('intellisense-footer')).toBeTruthy();
+    } finally {
+      vi.mocked(t.discoverySuggest).mockResolvedValue([]);
+    }
   });
 
   it('splits panes via Split Pane Right, renders live cwd and git_branch session tabs, and collapses on Close Terminal Pane', async () => {
