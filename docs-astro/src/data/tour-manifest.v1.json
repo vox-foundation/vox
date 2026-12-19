@@ -345,7 +345,9 @@
       "outputs": [
         1280
       ],
-      "pending_consumer": "GUI bug: with 9 mock workers the Concilium swimlane rows overlap the sequence board; capture kept for surface coverage, show it once the layout is fixed and re-captured"
+      "readme_mirror_themes": [
+        "light"
+      ]
     },
     {
       "id": "mesh",
@@ -640,8 +642,8 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "gui_source_blake3": "a66ea363d22c32d4b9360f3b2225420fedce3edfe093c474cae7c9ca8653a598",
-  "gui_source_file_count": 1020,
+  "gui_source_blake3": "6ae972ba6748731996342fc720fe7910e8dc198ecb783f645a4170d4febe16e4",
+  "gui_source_file_count": 1021,
   "assets": {
     "crates/vox-gui/assets/screens/approvals.webp": {
       "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",
@@ -727,6 +729,15 @@
     "crates/vox-gui/assets/screens/explorer.webp": {
       "blake3": "dd6e2249be890c72aa1d36f89a2228245713923ad86f1ddfb44cdf170b0afe48",
       "bytes": 80944,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/flow.webp": {
+      "blake3": "393c011efc4410e70f1a7dd2569d43eae97d1c0f4361f88c2f2984c23a3b8c22",
+      "bytes": 68888,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -1049,6 +1060,7 @@
       "height": 800,
       "blake3": "779db2c63edf88926e48885edbf7335156e7abdb637df95476f370eb4139def8",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1058,6 +1070,7 @@
       "height": 1600,
       "blake3": "74ebaa4f4207c4f40535981d48d8ec3de57fdc110b2edf0253413c4049215095",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1067,6 +1080,7 @@
       "height": 800,
       "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1076,6 +1090,7 @@
       "height": 1600,
       "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts",
         "docs/src/how-to/how-to-axis-workbench.md"
       ]
@@ -1212,10 +1227,10 @@
       "consumers": []
     },
     "docs/src/assets/axis/hd/flow-light-1280.webp": {
-      "bytes": 65892,
+      "bytes": 68888,
       "width": 1280,
       "height": 800,
-      "blake3": "2d8ec13f9d3325962f97e156ecd53b63b52a01f30b2506b1dc8df3052a06cb45",
+      "blake3": "393c011efc4410e70f1a7dd2569d43eae97d1c0f4361f88c2f2984c23a3b8c22",
       "consumers": []
     },
     "docs/src/assets/axis/hd/gsd-dark-1280.webp": {

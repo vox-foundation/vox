@@ -22,7 +22,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 - [x] **Phase 643: Collapsed Central Vox Axis Tour & Separately Styled `<VoxInsideCodex />` Frontpage Overhaul** (`TOUR-01..05`, `CODEX-01..04`)
 - [x] **Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization** (`UNIFY-03..05`, `CODEX-05`)
 - [x] **Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification** (`AUDIT-01..05`)
-- [ ] **Phase 646: High-Resolution Screenshot SSOT, Hero Recapture, Tutorial Axis Refresh & Autonomous Freshness** (`SHOT-01..05`)
+- [x] **Phase 646: High-Resolution Screenshot SSOT, Hero Recapture, Tutorial Axis Refresh & Autonomous Freshness** (`SHOT-01..05`)
 
 ---
 
@@ -103,11 +103,11 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 **Plans:** 7 plans (waves: 1 → 2 → 3 → 4 → 5 → 6 → 7)
 
 Plans:
-- [ ] 646-01-PLAN.md — Tracer: hero shot through manifest `shots[]` → DPR-2 capture → no-upscale crop encode → header-measured gate → `VoxHeroShot` on `/` and the GitHub README top image → decoded ≥ 2x test (`SHOT-01`, `SHOT-02`)
-- [ ] 646-02-PLAN.md — Collapse every hand-copied shot list into `shots[]`; manifest-driven choreography table; `--only` refresh; full true-2x recapture; drop `cv-flywheel-after` dups (`SHOT-01`, `SHOT-03`)
-- [ ] 646-03-PLAN.md — Consumer-scan gate (unlisted/orphan/duplicate/alt/relative-path/mirror, consumers recorded); repoint tutorials & how-tos to `hd/`; delete synthetic, duplicate and orphan images in the screenshot dirs (`SHOT-03`, `SHOT-04`)
-- [ ] 646-04-PLAN.md — All 33 surfaces covered: 19 generic + 2 chrome shots captured at true 2x; gate fails on an uncovered registry view (`SHOT-03`)
-- [ ] 646-05-PLAN.md — [decision: README screen format] vox-gui README screens become SSOT mirrors; per-(shot, theme) orphan rule; delete 44 MB of stale 1x PNGs (`SHOT-03`, `SHOT-04`)
-- [ ] 646-06-PLAN.md — [decision: PR drift policy] Scheduled `Axis Tour Refresh` draft-PR bot; remove deploy-time uncommitted refresh; optional advisory freshness in the PR gate (`SHOT-05`)
-- [ ] 646-07-PLAN.md — Manifest-driven `@shot-resolution` ≥ 2x test on `/` and every consumer page, wired into docs-quality CI; carousel `sizes` fix; SSOT docs; orphan cleanup outside the screenshot dirs (`SHOT-05`, `SHOT-04`)
+- [x] 646-01-PLAN.md — Tracer: hero shot through manifest `shots[]` → DPR-2 capture → no-upscale crop encode → header-measured gate → `VoxHeroShot` on `/` and the GitHub README top image → decoded ≥ 2x test (`SHOT-01`, `SHOT-02`)
+- [x] 646-02-PLAN.md — Collapse every hand-copied shot list into `shots[]`; manifest-driven choreography table; `--only` refresh; full true-2x recapture; drop `cv-flywheel-after` dups (`SHOT-01`, `SHOT-03`)
+- [x] 646-03-PLAN.md — Consumer-scan gate (unlisted/orphan/duplicate/alt/relative-path/mirror, consumers recorded); repoint tutorials & how-tos to `hd/`; delete synthetic, duplicate and orphan images in the screenshot dirs (`SHOT-03`, `SHOT-04`)
+- [x] 646-04-PLAN.md — All 33 surfaces covered: 19 generic + 2 chrome shots captured at true 2x; gate fails on an uncovered registry view (`SHOT-03`)
+- [x] 646-05-PLAN.md — [decision: README screen format] vox-gui README screens become SSOT mirrors; per-(shot, theme) orphan rule; delete 44 MB of stale 1x PNGs (`SHOT-03`, `SHOT-04`)
+- [x] 646-06-PLAN.md — [decision: PR drift policy] Scheduled `Axis Tour Refresh` draft-PR bot; remove deploy-time uncommitted refresh; optional advisory freshness in the PR gate (`SHOT-05`)
+- [x] 646-07-PLAN.md — Manifest-driven `@shot-resolution` ≥ 2x test on `/` and every consumer page, wired into docs-quality CI; carousel `sizes` fix; SSOT docs; orphan cleanup outside the screenshot dirs (`SHOT-05`, `SHOT-04`)
 
