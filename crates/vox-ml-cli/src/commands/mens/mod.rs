@@ -80,6 +80,22 @@ mod populi;
 #[cfg(test)]
 mod v94_eval_corpus;
 
+/// The frozen v11.8 suites are generated, not committed (`*.jsonl` is gitignored), so a clean
+/// checkout or CI has none. Tests that read them call this first; it writes them once.
+#[cfg(test)]
+pub(crate) fn ensure_v118_suites() -> std::path::PathBuf {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    ONCE.call_once(|| {
+        let probe = root.join("mens/data/v118_powered/vuv_v2_powered_105.v1.jsonl");
+        if !probe.exists() {
+            vox_corpus::corpus::v118_powered_suites::write_and_verify_v118_powered_suites(&root)
+                .expect("generate the v11.8 suites");
+        }
+    });
+    root
+}
+
 #[cfg(feature = "gpu")]
 pub use populi::{MensTokenizerCli, PopuliTrainBackendCli, TrainingDeploymentTargetCli};
 pub use populi::{PipelineProgress, PipelineStage, PopuliAction, run};

@@ -181,9 +181,9 @@ impl ModelRegistry {
         // stale tagged entry cannot outlive its untagged successor.
         let mut untagged_successors: Vec<&ModelSpec> = Vec::new();
         for m in self.models_iter() {
-            let why = if !self.operational_status(&m.id).is_routable() {
-                Some(Exclusion::Outage)
-            } else if self.is_in_rate_limit_cooldown(&m.id) {
+            let why = if !self.operational_status(&m.id).is_routable()
+                || self.is_in_rate_limit_cooldown(&m.id)
+            {
                 Some(Exclusion::Outage)
             } else if respect_penalties && self.is_penalized(&m.id, task_type) {
                 Some(Exclusion::Penalized)

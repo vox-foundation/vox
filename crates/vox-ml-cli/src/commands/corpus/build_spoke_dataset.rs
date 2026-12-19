@@ -755,17 +755,13 @@ fn collect_schema_and_call_symbols(
     }
 }
 
-fn rewrite_argument_value(
-    val: &mut Value,
-    fn_map: &BTreeMap<String, String>,
-    param_map: &BTreeMap<String, String>,
-) {
+fn rewrite_argument_value(val: &mut Value, param_map: &BTreeMap<String, String>) {
     match val {
         Value::Object(obj) => {
             let old = std::mem::take(obj);
             let mut next = Map::new();
             for (k, mut v) in old {
-                rewrite_argument_value(&mut v, fn_map, param_map);
+                rewrite_argument_value(&mut v, param_map);
                 let nk = param_map.get(&k).cloned().unwrap_or(k);
                 next.insert(nk, v);
             }
@@ -773,14 +769,14 @@ fn rewrite_argument_value(
         }
         Value::Array(arr) => {
             for item in arr {
-                rewrite_argument_value(item, fn_map, param_map);
+                rewrite_argument_value(item, param_map);
             }
         }
         Value::String(s) => {
             if let Ok(mut parsed) = serde_json::from_str::<Value>(s)
                 && matches!(parsed, Value::Object(_) | Value::Array(_))
             {
-                rewrite_argument_value(&mut parsed, fn_map, param_map);
+                rewrite_argument_value(&mut parsed, param_map);
                 if let Ok(reserialized) = serde_json::to_string(&parsed) {
                     *s = reserialized;
                 }
@@ -833,14 +829,16 @@ fn rewrite_json_symbols(
                 }
             }
             if let Some(args_val) = obj.get_mut("arguments") {
-                rewrite_argument_value(args_val, fn_map, param_map);
+                rewrite_argument_value(args_val, param_map);
             }
             let keys: Vec<String> = obj.keys().cloned().collect();
             for k in keys {
-                if k != "properties" && k != "arguments" && k != "required" {
-                    if let Some(v) = obj.get_mut(&k) {
-                        rewrite_json_symbols(v, fn_map, param_map);
-                    }
+                if k != "properties"
+                    && k != "arguments"
+                    && k != "required"
+                    && let Some(v) = obj.get_mut(&k)
+                {
+                    rewrite_json_symbols(v, fn_map, param_map);
                 }
             }
         }
@@ -899,7 +897,7 @@ fn replace_identifier_tokens(text: &str, replacements: &BTreeMap<String, String>
     }
     let mut out = text.to_string();
     let mut pairs: Vec<(&String, &String)> = replacements.iter().collect();
-    pairs.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    pairs.sort_by_key(|p| std::cmp::Reverse(p.0.len()));
     for (old, new) in pairs {
         if old == new || old.is_empty() {
             continue;
@@ -1318,9 +1316,7 @@ fn build_vuv_primitive_snippet(primitive: &str, variant: usize) -> (String, Stri
             )
         }
         "tabs" | "tab" => {
-            format!(
-                "column(gap=\"3\", pad=\"4\") {{\n        tabs() {{\n            tab(on_click={{fn() {{ active_label = \"Live\" }}}}) {{ \"Live\" }}\n            tab(on_click={{fn() {{ active_label = \"History\" }}}}) {{ \"History\" }}\n        }}\n        panel(surface=\"slate\", pad=\"3\") {{ text() {{ active_label }} }}\n    }}"
-            )
+            "column(gap=\"3\", pad=\"4\") {\n        tabs() {\n            tab(on_click={fn() { active_label = \"Live\" }}) { \"Live\" }\n            tab(on_click={fn() { active_label = \"History\" }}) { \"History\" }\n        }\n        panel(surface=\"slate\", pad=\"3\") { text() { active_label } }\n    }".to_string()
         }
         "overlay" => {
             format!(

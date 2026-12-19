@@ -1344,11 +1344,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(2)
-            .expect("workspace root")
-            .to_path_buf()
+        crate::commands::mens::ensure_v118_suites()
     }
 
     type SuiteRunner = fn(

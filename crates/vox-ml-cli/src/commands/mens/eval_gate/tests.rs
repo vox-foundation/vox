@@ -1061,7 +1061,7 @@ fn check_leakage_precondition_fails_closed_when_spoke_suite_missing() {
 // ---------------------------------------------------------------------------
 
 fn repo_root() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    crate::commands::mens::ensure_v118_suites()
 }
 
 fn v118_ids(suite: &str) -> Vec<String> {

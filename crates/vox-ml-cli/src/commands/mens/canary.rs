@@ -895,7 +895,7 @@ mod tests {
     }
 
     fn repo_root() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+        crate::commands::mens::ensure_v118_suites()
     }
 
     /// Score `suite` through the real v118 runner and scorer with an oracle that answers item

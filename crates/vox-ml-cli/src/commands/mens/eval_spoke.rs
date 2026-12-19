@@ -1545,7 +1545,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn repo_root() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+        crate::commands::mens::ensure_v118_suites()
     }
 
     #[test]
