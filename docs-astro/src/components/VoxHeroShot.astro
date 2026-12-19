@@ -1,0 +1,27 @@
+---
+// Front-page hero capture of Axis. One <picture> (dark source + light fallback) so only one image
+// is ever in the DOM; ThemedPictures makes the dark source follow the site theme, not the OS.
+// Paths are literal on purpose: the screenshot manifest scanner reads quoted src/srcset values.
+---
+
+<figure class="vox-home-shot" data-testid="vox-home-hero-shot">
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="/assets/axis/hd/chat-multidock-dark-1280.webp 1280w, /assets/axis/hd/chat-multidock-dark-2560.webp 2560w"
+      sizes="(min-width: 1100px) 860px, 100vw"
+    />
+    <img
+      src="/assets/axis/hd/chat-multidock-light-1280.webp"
+      srcset="/assets/axis/hd/chat-multidock-light-1280.webp 1280w, /assets/axis/hd/chat-multidock-light-2560.webp 2560w"
+      sizes="(min-width: 1100px) 860px, 100vw"
+      width="1280"
+      height="800"
+      alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
+      decoding="async"
+    />
+  </picture>
+  <figcaption>
+    Axis, the desktop app that comes with Vox. Here an AI assistant has just fixed a screen's low-contrast text, and every step is logged with a receipt you can check.
+  </figcaption>
+</figure>

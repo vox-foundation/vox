@@ -12,53 +12,24 @@ import VoxGuiTourCarousel from '../../docs-astro/src/components/VoxGuiTourCarous
 import VoxCvBeforeAfterLoupe from '../../docs-astro/src/components/VoxCvBeforeAfterLoupe.astro';
 import VoxInsideCodex from '../../docs-astro/src/components/VoxInsideCodex.astro';
 import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro';
+import VoxHeroShot from '../../docs-astro/src/components/VoxHeroShot.astro';
 
 <div class="vox-home-hero" data-testid="vox-suite-portal-hero">
   <p class="vox-home-kicker">
-    Free &amp; open source · Early days, built in the open
+    Free and open source · pre-1.0 · built in the open
   </p>
   <h1 class="vox-home-title">
     Vox
   </h1>
-  <p class="vox-home-lead">Build with AI.<br />Trust what you ship.</p>
+  <p class="vox-home-lead">Describe your whole app once, and Vox checks that every part fits together.</p>
   <p class="vox-home-sublead">
-    Vox is a language, a workbench and a research desk that check their own work. Your app's pieces are proven to fit, every change your AI makes is in plain view, and every claim traces back to its source. Nothing falls through the cracks.
+    Vox is a programming language, a desktop workbench for working alongside an AI assistant, and a research tool that ties every claim to its source.
   </p>
   <div class="vox-home-actions">
     <a href="#try-it" class="vox-hero-btn-primary">See it work ↓</a>
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
-  <div class="vox-flow" role="group" aria-label="Three parts of Vox, each of which checks its own work">
-    <div class="vox-flow-step">
-      <p class="vox-flow-label"><span>I</span> The language</p>
-      <p class="vox-flow-lede">Describe your app once. Vox builds the database, the server and the screens.</p>
-      <pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
-&nbsp;&nbsp;&nbsp;&nbsp;name: str
-&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
-&#125;</code></pre>
-      <p class="vox-flow-note">Checks: every piece fits before anything runs.</p>
-    </div>
-    <div class="vox-flow-step">
-      <p class="vox-flow-label"><span>II</span> The workbench</p>
-      <p class="vox-flow-lede">Axis is where you and your AI build side by side.</p>
-      <ul class="vox-flow-checks">
-        <li>Every change it makes, in plain view</li>
-        <li>Undo anything, step by step</li>
-        <li>It tests its own screens</li>
-      </ul>
-      <p class="vox-flow-note">Checks: nothing changes behind your back.</p>
-    </div>
-    <div class="vox-flow-step">
-      <p class="vox-flow-label"><span>III</span> The research desk</p>
-      <p class="vox-flow-lede">Ask hard questions and get answers you can verify.</p>
-      <ul class="vox-flow-checks">
-        <li>Every claim links to its source</li>
-        <li>Weak evidence is flagged, not hidden</li>
-        <li>Findings feed back into your project</li>
-      </ul>
-      <p class="vox-flow-note">Checks: no claim without a source.</p>
-    </div>
-  </div>
+  <VoxHeroShot />
   <figure class="vox-home-epigraph">
     <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
     <blockquote>
