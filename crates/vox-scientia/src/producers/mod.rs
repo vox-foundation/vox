@@ -12,6 +12,7 @@
 //!         │
 //!         ├─ CommitGraphProducer       (algorithmic_improvement / reproducibility_infra)
 //!         ├─ BenchHistoryProducer      (algorithmic_improvement)
+//!         ├─ ChatClaimsProducer        (technical claims in assistant chat turns)
 //!         └─ SocratesTelemetryProducer (telemetry_trust)
 //!         │
 //!         ▼
@@ -24,6 +25,7 @@
 pub mod adr_emergence;
 pub mod api_surface;
 pub mod bench_history;
+pub mod chat_claims;
 pub mod commit_graph;
 pub mod dedup;
 pub mod dep_adoption;
@@ -44,6 +46,7 @@ pub use registry::ProducerRegistry;
 pub use adr_emergence::AdrEmergenceProducer;
 pub use api_surface::ApiSurfaceProducer;
 pub use bench_history::BenchHistoryProducer;
+pub use chat_claims::ChatClaimsProducer;
 pub use commit_graph::CommitGraphProducer;
 pub use dep_adoption::DepAdoptionProducer;
 pub use doc_corpus::DocCorpusProducer;
