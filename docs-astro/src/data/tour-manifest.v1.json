@@ -345,9 +345,7 @@
       "outputs": [
         1280
       ],
-      "readme_mirror_themes": [
-        "light"
-      ]
+      "pending_consumer": "GUI bug: with 9 mock workers the Concilium swimlane rows overlap the sequence board; capture kept for surface coverage, show it once the layout is fixed and re-captured"
     },
     {
       "id": "mesh",
@@ -642,8 +640,8 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "gui_source_blake3": "6ae972ba6748731996342fc720fe7910e8dc198ecb783f645a4170d4febe16e4",
-  "gui_source_file_count": 1021,
+  "gui_source_blake3": "691167da547fe84b7740af89e685c64cdfc6bcb2392b4d31fee7281a6fa8c52a",
+  "gui_source_file_count": 1023,
   "assets": {
     "crates/vox-gui/assets/screens/approvals.webp": {
       "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",
@@ -729,15 +727,6 @@
     "crates/vox-gui/assets/screens/explorer.webp": {
       "blake3": "dd6e2249be890c72aa1d36f89a2228245713923ad86f1ddfb44cdf170b0afe48",
       "bytes": 80944,
-      "width": 1280,
-      "height": 800,
-      "consumers": [
-        "crates/vox-gui/README.md"
-      ]
-    },
-    "crates/vox-gui/assets/screens/flow.webp": {
-      "blake3": "393c011efc4410e70f1a7dd2569d43eae97d1c0f4361f88c2f2984c23a3b8c22",
-      "bytes": 68888,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -1223,10 +1212,10 @@
       "consumers": []
     },
     "docs/src/assets/axis/hd/flow-light-1280.webp": {
-      "bytes": 68888,
+      "bytes": 65892,
       "width": 1280,
       "height": 800,
-      "blake3": "393c011efc4410e70f1a7dd2569d43eae97d1c0f4361f88c2f2984c23a3b8c22",
+      "blake3": "2d8ec13f9d3325962f97e156ecd53b63b52a01f30b2506b1dc8df3052a06cb45",
       "consumers": []
     },
     "docs/src/assets/axis/hd/gsd-dark-1280.webp": {
