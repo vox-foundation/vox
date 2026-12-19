@@ -46,7 +46,7 @@ async fn workspace_mcp_refresh_returns_diagnostics() {
         .await
         .unwrap();
     let v: serde_json::Value = serde_json::from_str(&resp).unwrap();
-    assert_eq!(v["success"], true);
+    assert_eq!(v["success"], true, "refresh failed: {resp}");
     assert!(v["data"]["tool_count"].as_u64().unwrap_or(0) > 0);
     assert!(v["data"]["errors"].as_array().unwrap().is_empty());
 }

@@ -192,7 +192,7 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
     assert_eq!(wiki_st.stale_pages, 0);
 
     // Inject custom human narrative + exact anchor before shifting lines in src/lib.rs.
-    let interfaces_path = alpha.join("docs/openwiki/interfaces-and-apis.md");
+    let interfaces_path = alpha.join("docs/wiki/interfaces-and-apis.md");
     let orig_interfaces = fs::read_to_string(&interfaces_path).unwrap();
     let with_human_note = format!(
         "{orig_interfaces}\n## Operator Notes\n\nCustom human rationale preserved outside auto-fences. Do not drop 30s token window in [`alpha_authenticate`](src/lib.rs#L1-L1).\n"
@@ -232,7 +232,7 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
     // 5. Tier-2 Verified Semantic Prose Heal Proposal Staging & 1-Click Application.
     let db = VoxDb::open_memory().await.expect("open memory db");
     let mut mech = MechanicalEvidenceInput {
-        doc_path: "docs/openwiki/interfaces-and-apis.md".to_string(),
+        doc_path: "docs/wiki/interfaces-and-apis.md".to_string(),
         ..Default::default()
     };
     mech.referenced_symbols
@@ -245,7 +245,7 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
         StageHealProposalInput {
             proposal_id: "v79-proof-t2".to_string(),
             repository_id: onboard_alpha.repository_id.clone(),
-            doc_path: "docs/openwiki/interfaces-and-apis.md".to_string(),
+            doc_path: "docs/wiki/interfaces-and-apis.md".to_string(),
             summary_claim_rewrite: Some(
                 "Layer 2 polyglot endpoints and `alpha_authenticate` token verification across Rust/TS/Py/Go/Vox [alpha_authenticate](src/lib.rs#L4-L4)."
                     .to_string(),

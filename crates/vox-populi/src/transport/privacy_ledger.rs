@@ -421,8 +421,43 @@ mod tests {
     use super::*;
     use serial_test::serial;
 
+    /// CI runs tests behind a dead egress proxy (`HTTP_PROXY=127.0.0.1:9`), which the offline
+    /// guard correctly rejects. Tests that need a clean environment hold this for their scope.
+    struct ProxyEnvCleared(Vec<(&'static str, Option<String>)>);
+
+    impl ProxyEnvCleared {
+        fn new() -> Self {
+            let saved = PROXY_ENV_VARS
+                .iter()
+                .map(|k| (*k, std::env::var(k).ok()))
+                .collect();
+            for k in PROXY_ENV_VARS {
+                #[allow(unsafe_code)]
+                unsafe {
+                    std::env::remove_var(k);
+                }
+            }
+            Self(saved)
+        }
+    }
+
+    impl Drop for ProxyEnvCleared {
+        fn drop(&mut self) {
+            for (k, v) in self.0.drain(..) {
+                if let Some(v) = v {
+                    #[allow(unsafe_code)]
+                    unsafe {
+                        std::env::set_var(k, v);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
+    #[serial]
     fn offline_guard_allows_loopback_variants() {
+        let _env = ProxyEnvCleared::new();
         for ok in [
             "127.0.0.1",
             "127.0.0.1:9847",
@@ -445,7 +480,9 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn offline_guard_rejects_userinfo_proxies_redirects_and_non_loopback() {
+        let _env = ProxyEnvCleared::new();
         assert!(matches!(
             validate_outbound_endpoint("http://127.0.0.1@evil.com/steal", true, false, false),
             Err(OfflineViolation::UserinfoSpoofing { .. })
@@ -547,7 +584,9 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn ledger_records_allowed_and_blocked_and_caps_at_1024() {
+        let _env = ProxyEnvCleared::new();
         let ledger = PrivacyLedger::new();
         assert!(ledger.is_empty());
 

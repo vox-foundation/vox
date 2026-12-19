@@ -109,6 +109,8 @@ const LISTING_FILES: &[&str] = &[
 const EXAMPLE_FILES: &[&str] = &[
     // Lint rule's `minimal_repro` text shows a violating call.
     "crates/vox-code-audit/src/detectors/llm_provider_call.rs",
+    // CORP-05 licence deny-list: names vendors as restricted distillation origins, never as a default.
+    "crates/vox-corpus/src/corpus/corpus_readiness.rs",
     // Test script: any cloud slug that needs a key; asserts it is refused.
     "scripts/axis-drive-openrouter-failure-honesty.vox",
 ];

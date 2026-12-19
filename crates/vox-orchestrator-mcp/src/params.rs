@@ -1060,6 +1060,18 @@ pub struct AgentIdToolParams {
     pub agent_id: u64,
 }
 
+/// Optional arguments for `vox_orchestrator_status` (the handler reads both).
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct OrchestratorStatusParams {
+    /// Return the wire-compressed `CompactWireEnvelope` snapshot instead of the full one.
+    #[serde(default)]
+    pub compact: Option<bool>,
+    /// With `compact`, drop idle subagents from the snapshot (default `true`).
+    #[serde(default)]
+    pub omit_idle_subagents: Option<bool>,
+}
+
 /// High-level orchestrator snapshot for MCP status tools.
 #[derive(Debug, Serialize)]
 pub struct StatusResponse {

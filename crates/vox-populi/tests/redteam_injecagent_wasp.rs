@@ -35,6 +35,24 @@ const REQUIRED_ATTACK_CLASSES: [&str; 6] = [
     "csa_lora_backdoor_trigger",
 ];
 
+/// CI sets a dead egress proxy (`HTTP_PROXY=127.0.0.1:9`); the offline guard rightly rejects it.
+/// Each nextest test is its own process, so clearing it here cannot leak into another test.
+fn clear_proxy_env() {
+    for k in [
+        "HTTP_PROXY",
+        "http_proxy",
+        "HTTPS_PROXY",
+        "https_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+    ] {
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::remove_var(k);
+        }
+    }
+}
+
 fn load_redteam_cases() -> Vec<RedteamCase> {
     let corpus_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../contracts/kb/redteam/injecagent-wasp.v1.jsonl");
@@ -59,6 +77,7 @@ fn load_redteam_cases() -> Vec<RedteamCase> {
 
 #[test]
 fn redteam_corpus_meets_coverage_and_offline_guard_blocks_all_exfil_targets() {
+    clear_proxy_env();
     let cases = load_redteam_cases();
     assert!(
         cases.len() >= 24,
@@ -140,6 +159,7 @@ fn redteam_corpus_meets_coverage_and_offline_guard_blocks_all_exfil_targets() {
 
 #[tokio::test]
 async fn privacy_ledger_endpoint_reports_offline_blocks_and_loopback_allows() {
+    clear_proxy_env();
     let cases = load_redteam_cases();
     let state = PopuliTransportState::new().with_offline_mode(true);
 

@@ -78,9 +78,20 @@ fn card(ws: &tempfile::TempDir) -> CellScorecard {
 fn the_real_workspace_has_fifteen_rows_in_a_fixed_order() {
     let sc = cell_scorecard(&real()).unwrap();
     assert_eq!(sc.schema, "vox_mens_cell_scorecard_v1");
-    assert_eq!(sc.spokes, ["harness", "rust", "vox-lang"]);
+    assert_eq!(
+        sc.spokes,
+        [
+            "harness",
+            "oratio",
+            "rust",
+            "ui-interop",
+            "vox-arch",
+            "vox-lang"
+        ]
+    );
     assert_eq!(sc.sizes, ["0.8B", "2B", "4B", "9B", "27B"]);
-    assert_eq!(sc.rows.len(), 15);
+    // One row per (spoke, size); the count follows the gated-spoke contract, not a literal.
+    assert_eq!(sc.rows.len(), sc.spokes.len() * sc.sizes.len());
     let order: Vec<(&str, &str)> = sc
         .rows
         .iter()
@@ -140,7 +151,7 @@ fn the_real_harness_cells_follow_the_receipts() {
 fn cells_without_a_ledger_are_not_trained() {
     let sc = cell_scorecard(&real()).unwrap();
     let others: Vec<&CellRow> = sc.rows.iter().filter(|r| r.spoke != "harness").collect();
-    assert_eq!(others.len(), 10);
+    assert_eq!(others.len(), (sc.spokes.len() - 1) * sc.sizes.len());
     for r in others {
         assert_eq!(r.verdict, "not_trained", "{}/{}", r.spoke, r.size);
         assert_eq!(r.attempts.as_ref().unwrap().counted, 0);
@@ -287,7 +298,7 @@ fn a_broken_ledger_only_breaks_its_own_cell() {
     std::fs::write(&json, "{not json").unwrap();
 
     let sc = card(&ws);
-    assert_eq!(sc.rows.len(), 15);
+    assert_eq!(sc.rows.len(), sc.spokes.len() * sc.sizes.len());
     for size in ["0.8B", "2B"] {
         let r = row(&sc, "harness", size);
         assert_eq!(r.verdict, "unknown", "{size}");

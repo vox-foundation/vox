@@ -4860,6 +4860,8 @@ pub fn swe_bench_vox_task_from_commit(
             "diff",
             "--no-color",
             "--no-ext-diff",
+            // Pinned: the committed seed must not depend on a machine's `diff.algorithm`.
+            "--diff-algorithm=histogram",
             base.as_str(),
             sha,
             "--",

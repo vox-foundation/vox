@@ -126,8 +126,8 @@ async fn live_orchestrator_status_compact_and_dom_shedding_respect_transfer_budg
         "live compact status {} bytes exceeds 120 KiB ceiling",
         compact_raw.len()
     );
-    let parsed: CompactWireEnvelope =
-        serde_json::from_str(&compact_raw).expect("valid compact status json");
+    let parsed: CompactWireEnvelope = serde_json::from_str(&compact_raw)
+        .unwrap_or_else(|e| panic!("valid compact status json: {e}; got {compact_raw}"));
     let expanded = expand_wire_snapshot(&parsed);
     assert_eq!(expanded["success"], true);
 
