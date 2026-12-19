@@ -41,17 +41,17 @@ fn stdout_of(packed: str) to str {
     return packed.split("\u{1f}").get(0).unwrap()
 }
 
-fn is_generated_asset(path: str) to bool {
-    if path.starts_with("docs/src/assets/axis/") {
+fn is_generated_asset(rel: str) to bool {
+    if rel.starts_with("docs/src/assets/axis/") {
         return true
     }
-    if path.starts_with("crates/vox-gui/assets/") {
+    if rel.starts_with("crates/vox-gui/assets/") {
         return true
     }
-    if path.starts_with("docs-astro/src/data/tour-manifest") {
+    if rel.starts_with("docs-astro/src/data/tour-manifest") {
         return true
     }
-    return path.starts_with("docs-astro/src/data/cv-before-after")
+    return rel.starts_with("docs-astro/src/data/cv-before-after")
 }
 
 fn main() {
