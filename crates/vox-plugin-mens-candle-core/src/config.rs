@@ -506,8 +506,10 @@ mod tests {
 
     #[test]
     fn rlvr_config_is_refused_without_a_completed_sft_receipt() {
-        let mut cfg = LoraTrainingConfig::default();
-        cfg.reward_hook = Some("cargo_build".to_string());
+        let mut cfg = LoraTrainingConfig {
+            reward_hook: Some("cargo_build".to_string()),
+            ..Default::default()
+        };
         let err = cfg.validate_smart_tuning().unwrap_err();
         assert!(format!("{err:#}").contains("--sft-receipt"), "{err:#}");
         cfg.sft_receipt = Some(std::path::PathBuf::from("/nonexistent/canary_receipt.json"));
