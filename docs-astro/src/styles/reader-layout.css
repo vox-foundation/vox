@@ -1642,7 +1642,7 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   height: auto;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--vox-border-brass) 55%, transparent);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+  box-shadow: var(--sl-shadow-md);
 }
 
 .vox-home-shot figcaption {
@@ -1651,14 +1651,4 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   font-size: var(--sl-text-sm);
   color: var(--sl-color-gray-2);
   line-height: 1.5;
-}
-
-/* One capture per theme; the site theme (not the OS) decides which shows */
-.vox-home-shot .vox-shot-light,
-:root[data-theme='light'] .vox-home-shot .vox-shot-dark {
-  display: none;
-}
-
-:root[data-theme='light'] .vox-home-shot .vox-shot-light {
-  display: block;
 }

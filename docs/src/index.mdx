@@ -12,6 +12,7 @@ import VoxGuiTourCarousel from '../../docs-astro/src/components/VoxGuiTourCarous
 import VoxCvBeforeAfterLoupe from '../../docs-astro/src/components/VoxCvBeforeAfterLoupe.astro';
 import VoxInsideCodex from '../../docs-astro/src/components/VoxInsideCodex.astro';
 import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro';
+import VoxHeroShot from '../../docs-astro/src/components/VoxHeroShot.astro';
 
 <div class="vox-home-hero" data-testid="vox-suite-portal-hero">
   <p class="vox-home-kicker">
@@ -28,27 +29,7 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
     <a href="#try-it" class="vox-hero-btn-primary">See it work ↓</a>
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
-  <figure class="vox-home-shot" data-testid="vox-home-hero-shot">
-    <img
-      class="vox-shot-dark"
-      src="/assets/axis/hd/chat-multidock-dark-2560.webp"
-      width="1280"
-      height="800"
-      alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
-      decoding="async"
-    />
-    <img
-      class="vox-shot-light"
-      src="/assets/axis/hd/chat-multidock-light-2560.webp"
-      width="1280"
-      height="800"
-      alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
-      decoding="async"
-    />
-    <figcaption>
-      Axis, the desktop app that comes with Vox. Here an AI assistant has just fixed a screen's low-contrast text, and every step is logged with a receipt you can check.
-    </figcaption>
-  </figure>
+  <VoxHeroShot />
   <figure class="vox-home-epigraph">
     <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
     <blockquote>

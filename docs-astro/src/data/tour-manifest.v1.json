@@ -1060,6 +1060,7 @@
       "height": 800,
       "blake3": "779db2c63edf88926e48885edbf7335156e7abdb637df95476f370eb4139def8",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1069,6 +1070,7 @@
       "height": 1600,
       "blake3": "74ebaa4f4207c4f40535981d48d8ec3de57fdc110b2edf0253413c4049215095",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1078,6 +1080,7 @@
       "height": 800,
       "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts"
       ]
     },
@@ -1087,6 +1090,7 @@
       "height": 1600,
       "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a",
       "consumers": [
+        "docs-astro/src/components/VoxHeroShot.astro",
         "docs-astro/src/data/carousels.ts",
         "docs/src/how-to/how-to-axis-workbench.md"
       ]
