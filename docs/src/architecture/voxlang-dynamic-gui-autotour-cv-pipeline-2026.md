@@ -67,7 +67,7 @@ Phase 646 made `docs-astro/src/data/tour-manifest.v1.json` (`schema_version: 2`)
 **Authored keys** (edit these by hand):
 
 - `capture`: the viewport (1440x900) and device scale factor (2) every master is shot at, so masters are 2880x1800.
-- `shots[]`: one entry per surface, with `id`, `view`, `state`, `themes`, `outputs` (widths such as 1280 and 2560), an optional `crop`, `readme_mirror_themes` (themes copied as WebP into `crates/vox-gui/assets/screens/`, light as `{id}.webp`, others as `{id}-{theme}.webp`) and `pending_consumer` (a stated reason that waives the orphan rule for a shot whose capture is not shown yet; `flow` carries one until its GUI layout bug is fixed).
+- `shots[]`: one entry per surface, with `id`, `view`, `state`, `themes`, `outputs` (widths such as 1280 and 2560), an optional `crop`, `readme_mirror_themes` (themes copied as WebP into `crates/vox-gui/assets/screens/`, light as `{id}.webp`, others as `{id}-{theme}.webp`) and `pending_consumer` (a stated reason that waives the orphan rule for a shot whose capture is not shown yet; no shot carries one now that the `flow` layout bug is fixed).
 - `animated_tours[]` and `non_shots[]`: animated reels, diagrams and site tours that are not Axis captures. Both are exempt from the 2x rule; each non-shot states why.
 
 **Generated keys** (never edit; `vox ci gui-tour-parity --write-fingerprint` writes them): `assets{}` with header-measured width and height, BLAKE3 and `consumers` (every README, doc page, component or data file that references the asset), plus `gui_source_blake3` and capture metadata.

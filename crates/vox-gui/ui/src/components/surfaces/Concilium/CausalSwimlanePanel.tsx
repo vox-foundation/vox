@@ -123,7 +123,10 @@ export function CausalSwimlanePanel({
         </div>
       </div>
 
-      <div className="relative space-y-2">
+      <div
+        data-testid="concilium-swimlane-list"
+        className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
+      >
         {wakeupArcs.length > 0 && lanes.length > 0 && (
           <svg
             data-testid="concilium-wakeup-arcs"
@@ -198,7 +201,7 @@ export function CausalSwimlanePanel({
                   onSelectAgent(lane.agent_id);
                 }
               }}
-              className={`group relative flex flex-col gap-2 rounded-lg border p-2.5 transition-colors cursor-pointer lg:flex-row lg:items-center ${
+              className={`group relative flex shrink-0 flex-col gap-2 rounded-lg border p-2.5 transition-colors cursor-pointer lg:flex-row lg:items-center ${
                 isSelected
                   ? 'border-brass bg-brass/10 shadow-sm'
                   : 'border-border-subtle bg-bg-elevated hover:border-brass/60'
