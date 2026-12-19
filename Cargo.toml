@@ -358,6 +358,7 @@ landlock           = "0.4.4"
 win32job           = "2"
 windows-sys        = "0.59"
 quick-xml          = "0.41"
+resvg              = { version = "0.51", default-features = false, features = ["text", "system-fonts"] }  # pure-Rust SVG rasteriser; vox-diagram `png` feature only
 flate2             = { version = "1", default-features = false, features = ["rust_backend"] }
 bzip2              = "0.6.1"
 zstd               = "0.13.3"

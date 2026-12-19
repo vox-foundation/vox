@@ -54,7 +54,7 @@ vox-container = { workspace = true }
 vox-corpus = { workspace = true }
 vox-crypto = { workspace = true }
 vox-db = { workspace = true, features = ["legacy-import", "local"] }
-vox-doc-pipeline = { workspace = true }
+vox-doc-pipeline = { workspace = true, features = ["png"] }
 vox-effort-audit = { workspace = true }
 vox-effort-route = { workspace = true }
 vox-eval = { workspace = true }

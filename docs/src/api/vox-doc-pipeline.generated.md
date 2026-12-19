@@ -29,6 +29,12 @@ Documentation linter + corpus export for docs/src (Starlight owns sidebar/RSS ge
 Documentation linter: scans `docs/src/` for frontmatter, code fence, and doctest issues.
 
 
+## Features
+
+| Feature | Default / Enables |
+|---|---|
+| `png` | vox-diagram/png |
+
 ## Workspace Dependencies
 
 | Dependency | Kind |
