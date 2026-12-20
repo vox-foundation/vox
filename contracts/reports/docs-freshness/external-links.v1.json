@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "failures": [
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/axis_dual_mode_architecture.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/chat-multidock-light-2560.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/cv-flywheel-before-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/discovery-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-light-2560.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/reference/gui-navigation.md", "docs/src/tutorials/tut-getting-started.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/harness-health-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/memory-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/publications-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/research-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/scientia-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/theme-dark-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/theme-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/urbs-civilization-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/urbs-imperium-inspector-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/voxlang-frontpage-loadtime-before-after.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/architecture/voxlang-frontpage-perf-and-gui-tour-cv-ssot-2026.md"]
+    },
+    {
+      "url": "https://casrai.org/guides/statistical-fraud-detection-grim-sprite-statcheck",
+      "status": "Rejected status code: 410 Gone (410)",
+      "sources": ["docs/src/architecture/deep-research-trust-novelty-scoring-landscape-2026-08-01.md"]
+    },
+    {
+      "url": "https://formulae.brew.sh/api/cask/cursor.json",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/windows-macos-application-handoff-findings-2026-09.md"]
+    },
+    {
+      "url": "https://github.com/predibase/lorax",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/voxmens-hub-and-spoke-ssot-research-2026-06-18.md"]
+    }
+  ]
+}
