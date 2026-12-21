@@ -15,6 +15,10 @@ import {
 import type { RailRouting } from '../../../lib/routingSummary';
 import { PlanPanel, type PlanNodeView } from './PlanPanel';
 import { TaskCockpit } from './TaskCockpit';
+import {
+  mergeAgentPlanNodes,
+  type StickyRegistry,
+} from '../../../lib/taskStickyMerge';
 import { invokeCmd, listPlanNodes, termSessionList, termSessionOpen } from '../../../transport';
 import { labelForNavKey } from '../../../lib/navigation';
 import { WORKBENCH_TABBAR_TRAILING_SLOT_ID } from '../../../lib/domIds';
@@ -461,6 +465,7 @@ export function ChatSurface({
   const [secretaryToast, setSecretaryToast] = useState<SecretaryProposedPayload | null>(null);
   const activeId = activeSessionId ?? '';
   const [planNodes, setPlanNodes] = useState<PlanNodeView[]>([]);
+  const [taskStickyRegistry, setTaskStickyRegistry] = useState<StickyRegistry>({});
   // dockview's `addPanel` captures `params` at call time — it does not track
   // React re-renders. Keep a handle to the ready API so each panel's `node`
   // param can be refreshed whenever the underlying content changes (new
@@ -669,7 +674,10 @@ export function ChatSurface({
     let cancelled = false;
     listPlanNodes(planSessionId, planVersion)
       .then((rows: PlanNodeView[]) => {
-        if (!cancelled) setPlanNodes(rows);
+        if (!cancelled) {
+          // TASK-03: agent replan merges under human sticky overlays (never clobber).
+          setPlanNodes(mergeAgentPlanNodes(rows, taskStickyRegistry));
+        }
       })
       .catch(() => {
         if (!cancelled) setPlanNodes([]);
@@ -677,7 +685,7 @@ export function ChatSurface({
     return () => {
       cancelled = true;
     };
-  }, [planSessionId, planVersion]);
+  }, [planSessionId, planVersion, taskStickyRegistry]);
 
   useEffect(() => {
     let cancelled = false;
@@ -772,12 +780,26 @@ export function ChatSurface({
       nodes={planNodes}
       onDiscard={onDiscardPlan}
       alwaysOn
+      stickyRegistry={taskStickyRegistry}
+      onStickyRegistryChange={setTaskStickyRegistry}
     />
   );
 
   const needsYouNode = (
     <NeedsYouSurface
-      onOpenContext={onOpenFeedbackContext ?? (() => {})}
+      onOpenContext={
+        onOpenFeedbackContext ??
+        ((feedbackId: string) => {
+          // RIV-04: deep-link blocked Needs You items into harness river context.
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('vox:harness-river-focus', {
+                detail: { kind: 'needs-you', feedbackId },
+              }),
+            );
+          }
+        })
+      }
       pushToast={pushToast}
       attention={attention}
     />

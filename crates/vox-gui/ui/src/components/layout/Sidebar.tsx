@@ -663,7 +663,8 @@ export function Sidebar({
                     document.body,
                   )}
                 </div>
-                {isExpanded && key === 'chat' && chatSessions && (
+                {/* POL-01: only mount session controls when real handlers exist — never dead () => {} CTAs. */}
+                {isExpanded && key === 'chat' && chatSessions && onSessionChange && onCreateSession && (
                   <div className="vox-sidebar-sessions ml-2.5 border-l border-(--color-nav-border-strong) pl-1.5 max-h-[24vh] overflow-y-auto custom-scrollbar rounded-r bg-(--color-nav-hover) py-1 pr-1">
                     <SessionSidebarSection
                       sessions={chatSessions}
@@ -672,13 +673,13 @@ export function Sidebar({
                       archivedSessions={archivedChatSessions ?? []}
                       showArchived={showArchivedChatSessions ?? false}
                       pendingIssueSessionIds={pendingHarnessIssueSessionIds}
-                      onSessionChange={onSessionChange ?? (() => {})}
-                      onCreateSession={onCreateSession ?? (() => {})}
-                      onRenameSession={onRenameSession ?? (() => {})}
-                      onArchiveSession={onArchiveSession ?? (() => {})}
-                      onUnarchiveSession={onUnarchiveSession ?? (() => {})}
-                      onToggleArchivedView={onToggleArchivedSessions ?? (() => {})}
-                      onTaskBadgeClick={onTaskBadgeClick ?? (() => {})}
+                      onSessionChange={onSessionChange}
+                      onCreateSession={onCreateSession}
+                      onRenameSession={onRenameSession ?? onSessionChange}
+                      onArchiveSession={onArchiveSession ?? (() => undefined)}
+                      onUnarchiveSession={onUnarchiveSession ?? (() => undefined)}
+                      onToggleArchivedView={onToggleArchivedSessions ?? (() => undefined)}
+                      onTaskBadgeClick={onTaskBadgeClick ?? (() => undefined)}
                     />
                   </div>
                 )}

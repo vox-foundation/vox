@@ -8,12 +8,27 @@ import {
   selectRouteUnderFreeOnly,
   type RouteCandidate,
 } from '../../lib/freePoolRisk';
+import {
+  explainRouting,
+  setSessionChatPosture,
+} from '../../transport';
 
 const COST_OPTIONS: { id: CostPosture; label: string }[] = [
   { id: 'auto', label: 'Auto' },
   { id: 'local', label: 'Local' },
   { id: 'free_only', label: 'Free only' },
   { id: 'frontier', label: 'Frontier OK' },
+];
+
+const DEFAULT_FREE_BUDGETS: { label: string; remaining: number }[] = [
+  { label: 'OpenRouter :free', remaining: 0 },
+  { label: 'Local/MENS', remaining: Number.POSITIVE_INFINITY },
+];
+
+const DEFAULT_CANDIDATES: RouteCandidate[] = [
+  { provider: 'openrouter', model: 'free', tier: 'free', remainingFree: 1 },
+  { provider: 'local', model: 'mens', tier: 'local' },
+  { provider: 'openrouter', model: 'paid', tier: 'paid' },
 ];
 
 export interface FreePoolRiskStripProps {
@@ -24,6 +39,10 @@ export interface FreePoolRiskStripProps {
   initialCost?: CostPosture;
   initialRisk?: RiskLevel;
   candidates?: RouteCandidate[];
+  /** Active chat session for posture RPC (RISK-02/04). */
+  sessionId?: string | null;
+  /** When true, poll explain_routing for FREE-03 live explain. */
+  liveExplain?: boolean;
   onCostChange?: (c: CostPosture) => void;
   onRiskChange?: (r: RiskLevel) => void;
 }
@@ -33,24 +52,24 @@ export interface FreePoolRiskStripProps {
  * Independent controls; free-only never auto-selects paid.
  */
 export function FreePoolRiskStrip({
-  freeBudgets = [
-    { label: 'OpenRouter :free', remaining: 0 },
-    { label: 'Local/MENS', remaining: Number.POSITIVE_INFINITY },
-  ],
+  freeBudgets = DEFAULT_FREE_BUDGETS,
   lastRouteExplain = null,
   initialCost = 'free_only',
   initialRisk = 'assist',
-  candidates = [
-    { provider: 'openrouter', model: 'free', tier: 'free', remainingFree: 1 },
-    { provider: 'local', model: 'mens', tier: 'local' },
-    { provider: 'openrouter', model: 'paid', tier: 'paid' },
-  ],
+  candidates = DEFAULT_CANDIDATES,
+  sessionId = null,
+  liveExplain = true,
   onCostChange,
   onRiskChange,
 }: FreePoolRiskStripProps) {
   const [cost, setCost] = useState<CostPosture>(initialCost);
   const [risk, setRisk] = useState<RiskLevel>(initialRisk);
   const [routeMsg, setRouteMsg] = useState<string>('');
+  const [liveBudgets, setLiveBudgets] = useState(freeBudgets);
+
+  useEffect(() => {
+    setLiveBudgets(freeBudgets);
+  }, [freeBudgets]);
 
   useEffect(() => {
     const freeOnly = cost === 'free_only';
@@ -62,11 +81,55 @@ export function FreePoolRiskStrip({
     }
   }, [cost, candidates]);
 
+  // FREE-03: live routing explain when backend is available.
+  useEffect(() => {
+    if (!liveExplain) return;
+    let cancelled = false;
+    const mode = cost === 'free_only' ? 'free' : cost === 'local' ? 'local' : cost === 'frontier' ? 'frontier' : 'auto';
+    void explainRouting(mode, 'axis free-pool strip', 1)
+      .then((ex) => {
+        if (cancelled || !ex) return;
+        const chosen =
+          typeof ex.chosen === 'string'
+            ? ex.chosen
+            : ex.chosen && typeof ex.chosen === 'object'
+              ? JSON.stringify(ex.chosen)
+              : 'n/a';
+        setRouteMsg(`explain: ${chosen} (${ex.mode}; ${ex.total_models} models)`);
+        // Derive crude free-pool remaining from candidate count when present.
+        const freeCount = Array.isArray(ex.candidates)
+          ? ex.candidates.filter((c) => {
+              const s = typeof c === 'string' ? c : JSON.stringify(c);
+              return /:free|free.?tier|local/i.test(s);
+            }).length
+          : 0;
+        setLiveBudgets((prev) =>
+          prev.map((b) =>
+            b.label.toLowerCase().includes('openrouter')
+              ? { ...b, remaining: freeCount }
+              : b,
+          ),
+        );
+      })
+      .catch(() => {
+        /* offline / mock — keep local policy message */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cost, liveExplain]);
+
   const changeCost = (next: CostPosture) => {
     const rec = makePostureReceipt('cost', cost, next, 'Free-pool strip');
     emitPostureReceipt(rec);
     setCost(next);
     onCostChange?.(next);
+    const tier =
+      next === 'free_only' ? 'free' : next === 'local' ? 'local' : next === 'frontier' ? 'frontier' : null;
+    void setSessionChatPosture(sessionId, {
+      tier,
+      mode: next === 'free_only' ? 'free_only' : next,
+    }).catch(() => {});
   };
 
   const changeRisk = (next: RiskLevel) => {
@@ -74,6 +137,8 @@ export function FreePoolRiskStrip({
     emitPostureReceipt(rec);
     setRisk(next);
     onRiskChange?.(next);
+    // RISK-02/04: posture RPC + river receipt; never couples to paid models.
+    void setSessionChatPosture(sessionId, { risk: next }).catch(() => {});
   };
 
   return (
@@ -102,7 +167,7 @@ export function FreePoolRiskStrip({
 
       <div className="flex flex-wrap items-center gap-2" data-testid="free-pool-budgets">
         <span className="uppercase tracking-[0.08em] text-text-muted">Free pools</span>
-        {freeBudgets.map((b) => (
+        {liveBudgets.map((b) => (
           <span key={b.label} className="font-mono tabular-nums text-text-secondary">
             {b.label}: {b.remaining === Number.POSITIVE_INFINITY ? '∞' : b.remaining}
           </span>

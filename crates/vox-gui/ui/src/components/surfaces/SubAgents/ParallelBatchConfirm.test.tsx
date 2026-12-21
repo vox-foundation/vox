@@ -1,7 +1,11 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ParallelBatchConfirm } from './ParallelBatchConfirm';
+
+vi.mock('../../../transport', () => ({
+  hopperSubmit: vi.fn(async () => ({ id: 't1' })),
+}));
 
 const kids = [
   { name: 'a', prompt: 'do a', worktreePath: '/tmp/a', branch: 'b-a' },
@@ -9,12 +13,15 @@ const kids = [
 ];
 
 describe('ParallelBatchConfirm', () => {
-  it('launches isolated batch and shows lifecycle', () => {
+  it('launches isolated batch and shows lifecycle', async () => {
     const onLaunch = vi.fn();
     render(<ParallelBatchConfirm initialChildren={kids} onLaunch={onLaunch} />);
     fireEvent.click(screen.getByTestId('parallel-batch-launch'));
     expect(onLaunch).toHaveBeenCalled();
-    expect(screen.getByTestId('parallel-batch-lifecycle').textContent).toMatch(/running/);
+    expect(screen.getByTestId('parallel-batch-lifecycle').textContent).toMatch(/running|succeeded/);
+    await waitFor(() => {
+      expect(screen.getByTestId('parallel-batch-lifecycle').textContent).toMatch(/succeeded/);
+    });
   });
 
   it('blocks launch on shared worktree', () => {

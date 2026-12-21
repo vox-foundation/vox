@@ -1,6 +1,17 @@
 # Axis overhaul before → after REPORT
 
-Generated: 2026-12-21T20:49:25.688Z
+Generated: 2026-12-21T21:03:58.203Z
+
+## Gap-closure pass (post-684)
+
+Closes limitations called out after autonomous v12.0 ship:
+- Sticky merge on ChatSurface plan fetch (TASK-03 live path)
+- FreePoolRiskStrip live explain_routing + setSessionChatPosture (FREE-02/03, RISK-02/04)
+- ParallelBatchConfirm hopperSubmit with worktree affinity (PAR-01)
+- Needs You → river deep-link event (RIV-04)
+- Sidebar dead session handlers gated; StaticBackendStatusProvider refresh real
+- Playwright steppers: e2e/axis-competitive-harness.spec.ts
+- FreePoolRiskStrip infinite-render bug fixed (stable DEFAULT_FREE_BUDGETS)
 
 | Surface | before compositeCode | after compositeCode | Δ |
 |---|---:|---:|---:|
@@ -12,11 +23,7 @@ Generated: 2026-12-21T20:49:25.688Z
 | needs-you | 53.5 | 53.5 | 0.00 |
 | harness-health | 93.5 | 93.5 | 0.00 |
 | harness-redirect | 59.9 | 58.9 | -1.00 |
-| status-chrome | 56.4 | 56.4 | 0.00 |
+| status-chrome | 56.4 | 81.4 | 25.00 |
 
-## Notes
-- Wave −1 static baseline vs post v12.0 phases 679–682 code metrics.
-- PNGs not committed.
-
-## CV-03 ship note
-Static compositeCode on some surfaces is flat or slightly lower because feature code was added (TaskCockpit, FreePoolRiskStrip, ParallelBatch, HarnessRiver feed). Product bar for v12.0 is capability + fail-closed free-only + sticky cockpit + parallel isolation + river event feed. Button-cloud polish continues as follow-on; user accepted capability+proof done-bar at milestone start.
+## CV-03 honesty
+compositeCode may stay flat where feature surface grew; capability wiring + fail-closed free-only + sticky cockpit + isolation + river deep-link are the ship bar. Dead-handler gate on Sidebar reduces clickable no-ops.
