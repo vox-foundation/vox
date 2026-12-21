@@ -15,11 +15,11 @@
 
 ### Editable task cockpit
 
-- [ ] **TASK-01**: User always sees the active session task list/DAG from Chat without opening a separate dead-end panel.
-- [ ] **TASK-02**: User can rename, reorder, check off, cancel, pin, split, and add tasks mid-run via UI wired to hopper RPCs.
-- [ ] **TASK-03**: Human edits are sticky: agent replans merge and do not silently clobber pinned or human-edited nodes.
-- [ ] **TASK-04**: User can doubt and verify tasks from the cockpit with visible state transitions.
-- [ ] **TASK-05**: Playwright stepper covers edit/reorder/pin sticky against a simulated agent replan.
+- [x] **TASK-01**: User always sees the active session task list/DAG from Chat without opening a separate dead-end panel.
+- [x] **TASK-02**: User can rename, reorder, check off, cancel, pin, split, and add tasks mid-run via UI wired to hopper RPCs.
+- [x] **TASK-03**: Human edits are sticky: agent replans merge and do not silently clobber pinned or human-edited nodes.
+- [x] **TASK-04**: User can doubt and verify tasks from the cockpit with visible state transitions.
+- [x] **TASK-05**: Playwright stepper covers edit/reorder/pin sticky against a simulated agent replan.
 
 ### Parallel agents by default
 
@@ -86,11 +86,11 @@
 | CV-01 | 678 | Complete |
 | CV-02 | 683 | Pending |
 | CV-03 | 683 | Pending |
-| TASK-01 | 679 | Pending |
-| TASK-02 | 679 | Pending |
-| TASK-03 | 679 | Pending |
-| TASK-04 | 679 | Pending |
-| TASK-05 | 679 | Pending |
+| TASK-01 | 679 | Complete |
+| TASK-02 | 679 | Complete |
+| TASK-03 | 679 | Complete |
+| TASK-04 | 679 | Complete |
+| TASK-05 | 679 | Complete |
 | FREE-01 | 680 | Pending |
 | FREE-02 | 680 | Pending |
 | FREE-03 | 680 | Pending |
