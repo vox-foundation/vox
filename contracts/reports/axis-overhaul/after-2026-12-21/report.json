@@ -3,7 +3,7 @@
   "mode": "after",
   "date": "2026-12-21",
   "baseline": "before-2026-12-21",
-  "generatedAt": "2026-12-21T20:49:25.580Z",
+  "generatedAt": "2026-12-21T21:03:58.136Z",
   "repo": "vox",
   "harnessCriticalCount": 9,
   "rows": [
@@ -19,8 +19,8 @@
         },
         {
           "path": "src/components/surfaces/Chat/ChatSurface.tsx",
-          "sha256": "eb899759b9e0ca4213ff7f539908808df4bf6696ddaf0e91630d31c624f2ac27",
-          "bytes": 93837
+          "sha256": "aed757b0904aa85253117ae853562d011c864d860c815e570b810d9185da7ab4",
+          "bytes": 94658
         },
         {
           "path": "src/components/surfaces/Chat/PlanPanel.tsx",
@@ -30,7 +30,7 @@
       ],
       "metrics": {
         "buttonish": 98,
-        "deadHandlers": 22,
+        "deadHandlers": 20,
         "jargonTotal": 10,
         "jargonHits": {
           "MENS": 2,
@@ -89,13 +89,13 @@
       "files": [
         {
           "path": "src/components/surfaces/SubAgents/ParallelBatchConfirm.test.tsx",
-          "sha256": "45aceaeb89c97453b9c0ecdd533d8a29e76ade13eea335876f24f43cb3b13e76",
-          "bytes": 1254
+          "sha256": "2850876947d3c277d9553e3a146a0d4fbb4a989bcc812280c1da795c59184d2d",
+          "bytes": 1504
         },
         {
           "path": "src/components/surfaces/SubAgents/ParallelBatchConfirm.tsx",
-          "sha256": "9db2bbc55c74b02d69bd1b38ddba6b66baca5a1a9fb68139b7ae05abc37ee509",
-          "bytes": 3640
+          "sha256": "c01073b20251024b48295978ad70799fcae3858aa2aac5edf529d34788f56003",
+          "bytes": 4561
         },
         {
           "path": "src/components/surfaces/SubAgents/SubAgentActivityStream.tsx",
@@ -313,8 +313,8 @@
         },
         {
           "path": "src/components/surfaces/Harness/HarnessRiver.tsx",
-          "sha256": "bd66512d8cc33b2c631f8ff6122a7718eb83979e050be56156b09b5a75e42482",
-          "bytes": 5153
+          "sha256": "cdeb6ffd2f13acdbc416e5c82f070b66fe6dfcaf4affaddc197fceb358f97238",
+          "bytes": 5914
         },
         {
           "path": "src/components/surfaces/Harness/HarnessRiverPanel.tsx",
@@ -398,13 +398,13 @@
         },
         {
           "path": "src/components/layout/Sidebar.tsx",
-          "sha256": "2232389ba128f51c99ae47ae59b70cb6cbb01e4ed744db50d90bc7fec047b046",
-          "bytes": 34254
+          "sha256": "73602330501c78320d5e4746865a022d3170a9aee843939018419bf4a11f6fc6",
+          "bytes": 34412
         }
       ],
       "metrics": {
         "buttonish": 23,
-        "deadHandlers": 14,
+        "deadHandlers": 1,
         "jargonTotal": 7,
         "jargonHits": {
           "MENS": 3,
@@ -412,7 +412,7 @@
           "Ludus": 1,
           "Scientia": 1
         },
-        "compositeCode": 56.4
+        "compositeCode": 81.4
       },
       "missing": false
     }
@@ -437,7 +437,7 @@
       },
       "deadHandlers": {
         "before": 22,
-        "after": 22
+        "after": 20
       },
       "jargonTotal": {
         "before": 10,
@@ -597,7 +597,7 @@
       },
       "deadHandlers": {
         "before": 14,
-        "after": 14
+        "after": 1
       },
       "jargonTotal": {
         "before": 7,
@@ -605,8 +605,8 @@
       },
       "compositeCode": {
         "before": 56.4,
-        "after": 56.4,
-        "delta": 0
+        "after": 81.4,
+        "delta": 25
       }
     }
   ]

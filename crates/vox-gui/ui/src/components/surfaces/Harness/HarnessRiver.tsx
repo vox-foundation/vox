@@ -26,6 +26,24 @@ export function HarnessRiver({ seedEvents = [] }: HarnessRiverProps) {
 
   useEffect(() => {
     setLoadState('ready');
+    const onNeedsYouFocus = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind?: string; feedbackId?: string }>).detail;
+      if (!detail?.feedbackId) return;
+      setEvents((prev) =>
+        [
+          {
+            id: `needs-you-${detail.feedbackId}-${Date.now()}`,
+            tsMs: Date.now(),
+            kind: 'child' as const,
+            label: `Needs You → ${detail.feedbackId}`,
+            payload: detail,
+            childId: detail.feedbackId,
+          },
+          ...prev,
+        ].slice(0, 200),
+      );
+      setFilter('child');
+    };
     const onReceipt = (ev: Event) => {
       const detail = (ev as CustomEvent<PostureReceipt>).detail;
       if (!detail) return;
@@ -56,9 +74,11 @@ export function HarnessRiver({ seedEvents = [] }: HarnessRiverProps) {
     };
     window.addEventListener(FREE_POOL_RECEIPT_EVENT, onReceipt as EventListener);
     window.addEventListener(TASK_LEDGER_DELTA_EVENT, onLedger as EventListener);
+    window.addEventListener('vox:harness-river-focus', onNeedsYouFocus as EventListener);
     return () => {
       window.removeEventListener(FREE_POOL_RECEIPT_EVENT, onReceipt as EventListener);
       window.removeEventListener(TASK_LEDGER_DELTA_EVENT, onLedger as EventListener);
+      window.removeEventListener('vox:harness-river-focus', onNeedsYouFocus as EventListener);
     };
   }, []);
 

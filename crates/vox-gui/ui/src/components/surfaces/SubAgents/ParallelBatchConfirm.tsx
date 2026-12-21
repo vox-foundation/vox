@@ -5,6 +5,7 @@ import {
   advanceLifecycle,
   validateWorktreeIsolation,
 } from '../../../lib/parallelAgents';
+import { hopperSubmit } from '../../../transport';
 
 export interface ParallelBatchConfirmProps {
   initialChildren: ParallelChildSpec[];
@@ -38,6 +39,33 @@ export function ParallelBatchConfirm({
         ...c,
         lifecycle: advanceLifecycle('pending', 'start'),
       })),
+    );
+    // PAR-01: submit each child through hopper with worktree affinity tags.
+    void Promise.all(
+      drafts.map(async (c) => {
+        try {
+          await hopperSubmit(`[parallel:${c.name}] ${c.prompt}`, [
+            `worktree:${c.worktreePath}`,
+            `branch:${c.branch}`,
+          ]);
+          setLive((prev) =>
+            (prev ?? []).map((x) =>
+              x.name === c.name
+                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'succeed') }
+                : x,
+            ),
+          );
+        } catch (err) {
+          setLive((prev) =>
+            (prev ?? []).map((x) =>
+              x.name === c.name
+                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'fail') }
+                : x,
+            ),
+          );
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      }),
     );
   };
 
