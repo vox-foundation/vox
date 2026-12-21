@@ -1,0 +1,123 @@
+# Requirements: Vox — v12.0 Competitive Axis Harness
+
+**Defined:** 2026-12-21  
+**Workstream:** `axis-competitive-harness-v120`  
+**Core Value:** See, edit, and steer multi-agent work like top harnesses while defaulting to free multi-API tokens, dialing risk further than peers when chosen, and never losing the trail.  
+**Sources:** User milestone briefing; research/SUMMARY.md; existing Axis hopper/free/risk/river foundations.
+
+## v1 Requirements
+
+### CV proof (ship gate)
+
+- [ ] **CV-01**: Wave −1 baseline capture runs for harness-critical surfaces (Chat, Tasks, Sub-Agents, Flow, Runs, Needs You, Harness/redirect, status chrome) writing `artifacts/axis-overhaul/before-<date>/report.json` without committing PNGs.
+- [ ] **CV-02**: After mode refuses to run without a frozen baseline and produces per-surface after rows + `artifacts/axis-overhaul/REPORT.md` summarizing before→after.
+- [ ] **CV-03**: Milestone cannot be marked complete without CV-02 REPORT showing harness-critical surfaces improved or explicitly waived with user sign-off.
+
+### Editable task cockpit
+
+- [ ] **TASK-01**: User always sees the active session task list/DAG from Chat without opening a separate dead-end panel.
+- [ ] **TASK-02**: User can rename, reorder, check off, cancel, pin, split, and add tasks mid-run via UI wired to hopper RPCs.
+- [ ] **TASK-03**: Human edits are sticky: agent replans merge and do not silently clobber pinned or human-edited nodes.
+- [ ] **TASK-04**: User can doubt and verify tasks from the cockpit with visible state transitions.
+- [ ] **TASK-05**: Playwright stepper covers edit/reorder/pin sticky against a simulated agent replan.
+
+### Parallel agents by default
+
+- [ ] **PAR-01**: User can launch a batch of parallel child agents from a plan/cockpit selection with a confirmation card (editable prompts) before start.
+- [ ] **PAR-02**: Each child gets isolated workspace (worktree/branch policy); same-checkout multi-writers are refused.
+- [ ] **PAR-03**: Parallelizable plan nodes fan out by default under risk budget; user can force serial.
+- [ ] **PAR-04**: Lifecycle states (running, blocked, succeeded, failed) are visible per child with jump-to-river/Needs You.
+- [ ] **PAR-05**: Sub-Agents nav presents real child management (not a silent Concilium-only alias lie).
+- [ ] **PAR-06**: Playwright covers batch confirm → two isolated children → lifecycle terminal states.
+
+### Free-tier multi-API product surface
+
+- [ ] **FREE-01**: User can enable Free-only mode that fail-closes paid routes (exhaust → local/MENS → explicit break-glass).
+- [ ] **FREE-02**: HUD shows remaining free budgets across configured free providers/pools and which pool served the last turn.
+- [ ] **FREE-03**: Turn receipt/explain shows provider, tier, and why chosen (`routing_explain` / decide path).
+- [ ] **FREE-04**: Mutation test: forcing a paid route under Free-only fails closed and is visible in UI.
+- [ ] **FREE-05**: Offline/local path remains usable when cloud free pools are empty (no hard dependency on paid cloud).
+
+### Risk dial beyond peers
+
+- [ ] **RISK-01**: User has one plain-English risk dial (progressive levels) independent of cost/free pool.
+- [ ] **RISK-02**: Raising risk expands allowed tool/autonomy classes per existing matrix while keeping audit/receipts mandatory.
+- [ ] **RISK-03**: Lowering cost preference never weakens risk gates; raising risk never forces paid models.
+- [ ] **RISK-04**: Every dial change emits a sealed posture receipt visible in river/rail.
+- [ ] **RISK-05**: Playwright covers dial up/down + receipt + gate behavior smoke.
+
+### Unified observability river
+
+- [ ] **RIV-01**: Harness surface replaces static redirect with live river of tools, tokens, free-pool events, risk, children, receipts.
+- [ ] **RIV-02**: User can filter river by child/session and open raw receipt payloads.
+- [ ] **RIV-03**: Empty, loading, and error river states are real (no mock happy-path-only).
+- [ ] **RIV-04**: Needs You / blocked child events deep-link into river context.
+- [ ] **RIV-05**: Playwright stepper covers live event appearance for tool + child lifecycle.
+
+### Harness-critical polish
+
+- [ ] **POL-01**: Harness-critical surfaces meet 4-state checklist (empty/active/loading/error) with one primary CTA per region and no dead `() => {}` handlers in those paths.
+- [ ] **POL-02**: Primary labels use plain English (jargon crest-only) on cockpit, free HUD, risk dial, river.
+- [ ] **POL-03**: Related Vitest + Playwright for touched UI pass; no full-suite local runs required.
+
+## Future Requirements
+
+- Full 38-surface Roman UI overhaul waves 0–Final
+- Competitive named-vendor scorecard JSON
+- Cloud-hosted agents product
+- Finish v11.7 Predict/Shell/Polyglot/Router spoke training
+- Editor FIM autocomplete spoke
+
+## Out of Scope
+
+| Item | Reason |
+|------|--------|
+| Full 38-surface overhaul | Scope bleed; user deferred |
+| Silent paid fallback in free-only | Trust breaker |
+| Risk dial disabling receipts | Trust breaker |
+| Second agent runtime in GUI | Split-brain |
+| Committing CV PNGs outside allowlist | AGENTS.md / evidence policy |
+| Monetized multi-tenant cloud harness | FOSS local-first core |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| CV-01 | 678 | Pending |
+| CV-02 | 683 | Pending |
+| CV-03 | 683 | Pending |
+| TASK-01 | 679 | Pending |
+| TASK-02 | 679 | Pending |
+| TASK-03 | 679 | Pending |
+| TASK-04 | 679 | Pending |
+| TASK-05 | 679 | Pending |
+| FREE-01 | 680 | Pending |
+| FREE-02 | 680 | Pending |
+| FREE-03 | 680 | Pending |
+| FREE-04 | 680 | Pending |
+| FREE-05 | 680 | Pending |
+| RISK-01 | 680 | Pending |
+| RISK-02 | 680 | Pending |
+| RISK-03 | 680 | Pending |
+| RISK-04 | 680 | Pending |
+| RISK-05 | 680 | Pending |
+| PAR-01 | 681 | Pending |
+| PAR-02 | 681 | Pending |
+| PAR-03 | 681 | Pending |
+| PAR-04 | 681 | Pending |
+| PAR-05 | 681 | Pending |
+| PAR-06 | 681 | Pending |
+| RIV-01 | 682 | Pending |
+| RIV-02 | 682 | Pending |
+| RIV-03 | 682 | Pending |
+| RIV-04 | 682 | Pending |
+| RIV-05 | 682 | Pending |
+| POL-01 | 683 | Pending |
+| POL-02 | 683 | Pending |
+| POL-03 | 683 | Pending |
+
+**Coverage:** 31/31 v1 requirements mapped to exactly one phase (678–683).
+
+---
+*Requirements defined: 2026-12-21*  
+*Traceability filled by roadmap: 2026-12-21*
