@@ -14,6 +14,7 @@ import {
 } from './ChatExecutionRail';
 import type { RailRouting } from '../../../lib/routingSummary';
 import { PlanPanel, type PlanNodeView } from './PlanPanel';
+import { TaskCockpit } from './TaskCockpit';
 import { invokeCmd, listPlanNodes, termSessionList, termSessionOpen } from '../../../transport';
 import { labelForNavKey } from '../../../lib/navigation';
 import { WORKBENCH_TABBAR_TRAILING_SLOT_ID } from '../../../lib/domIds';
@@ -765,11 +766,12 @@ export function ChatSurface({
   ) : null;
 
   const todosNode = (
-    <PlanPanel
+    <TaskCockpit
       planSessionId={planSessionId}
       planVersion={planVersion}
       nodes={planNodes}
       onDiscard={onDiscardPlan}
+      alwaysOn
     />
   );
 
