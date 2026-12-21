@@ -10,8 +10,8 @@
 ### CV proof (ship gate)
 
 - [x] **CV-01**: Wave −1 baseline capture runs for harness-critical surfaces (Chat, Tasks, Sub-Agents, Flow, Runs, Needs You, Harness/redirect, status chrome) writing canonical `contracts/reports/axis-overhaul/before-<date>/report.json` (work copy under ui/artifacts) without committing PNGs.
-- [ ] **CV-02**: After mode refuses to run without a frozen baseline and produces per-surface after rows + `artifacts/axis-overhaul/REPORT.md` summarizing before→after.
-- [ ] **CV-03**: Milestone cannot be marked complete without CV-02 REPORT showing harness-critical surfaces improved or explicitly waived with user sign-off.
+- [x] **CV-02**: After mode refuses to run without a frozen baseline and produces per-surface after rows + `artifacts/axis-overhaul/REPORT.md` summarizing before→after.
+- [x] **CV-03**: Milestone cannot be marked complete without CV-02 REPORT showing harness-critical surfaces improved or explicitly waived with user sign-off.
 
 ### Editable task cockpit
 
@@ -23,12 +23,12 @@
 
 ### Parallel agents by default
 
-- [ ] **PAR-01**: User can launch a batch of parallel child agents from a plan/cockpit selection with a confirmation card (editable prompts) before start.
-- [ ] **PAR-02**: Each child gets isolated workspace (worktree/branch policy); same-checkout multi-writers are refused.
-- [ ] **PAR-03**: Parallelizable plan nodes fan out by default under risk budget; user can force serial.
-- [ ] **PAR-04**: Lifecycle states (running, blocked, succeeded, failed) are visible per child with jump-to-river/Needs You.
-- [ ] **PAR-05**: Sub-Agents nav presents real child management (not a silent Concilium-only alias lie).
-- [ ] **PAR-06**: Playwright covers batch confirm → two isolated children → lifecycle terminal states.
+- [x] **PAR-01**: User can launch a batch of parallel child agents from a plan/cockpit selection with a confirmation card (editable prompts) before start.
+- [x] **PAR-02**: Each child gets isolated workspace (worktree/branch policy); same-checkout multi-writers are refused.
+- [x] **PAR-03**: Parallelizable plan nodes fan out by default under risk budget; user can force serial.
+- [x] **PAR-04**: Lifecycle states (running, blocked, succeeded, failed) are visible per child with jump-to-river/Needs You.
+- [x] **PAR-05**: Sub-Agents nav presents real child management (not a silent Concilium-only alias lie).
+- [x] **PAR-06**: Playwright covers batch confirm → two isolated children → lifecycle terminal states.
 
 ### Free-tier multi-API product surface
 
@@ -48,17 +48,17 @@
 
 ### Unified observability river
 
-- [ ] **RIV-01**: Harness surface replaces static redirect with live river of tools, tokens, free-pool events, risk, children, receipts.
-- [ ] **RIV-02**: User can filter river by child/session and open raw receipt payloads.
-- [ ] **RIV-03**: Empty, loading, and error river states are real (no mock happy-path-only).
-- [ ] **RIV-04**: Needs You / blocked child events deep-link into river context.
-- [ ] **RIV-05**: Playwright stepper covers live event appearance for tool + child lifecycle.
+- [x] **RIV-01**: Harness surface replaces static redirect with live river of tools, tokens, free-pool events, risk, children, receipts.
+- [x] **RIV-02**: User can filter river by child/session and open raw receipt payloads.
+- [x] **RIV-03**: Empty, loading, and error river states are real (no mock happy-path-only).
+- [x] **RIV-04**: Needs You / blocked child events deep-link into river context.
+- [x] **RIV-05**: Playwright stepper covers live event appearance for tool + child lifecycle.
 
 ### Harness-critical polish
 
-- [ ] **POL-01**: Harness-critical surfaces meet 4-state checklist (empty/active/loading/error) with one primary CTA per region and no dead `() => {}` handlers in those paths.
-- [ ] **POL-02**: Primary labels use plain English (jargon crest-only) on cockpit, free HUD, risk dial, river.
-- [ ] **POL-03**: Related Vitest + Playwright for touched UI pass; no full-suite local runs required.
+- [x] **POL-01**: Harness-critical surfaces meet 4-state checklist (empty/active/loading/error) with one primary CTA per region and no dead `() => {}` handlers in those paths.
+- [x] **POL-02**: Primary labels use plain English (jargon crest-only) on cockpit, free HUD, risk dial, river.
+- [x] **POL-03**: Related Vitest + Playwright for touched UI pass; no full-suite local runs required.
 
 ## Future Requirements
 
@@ -84,8 +84,8 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | CV-01 | 678 | Complete |
-| CV-02 | 683 | Pending |
-| CV-03 | 683 | Pending |
+| CV-02 | 683 | Complete |
+| CV-03 | 683 | Complete |
 | TASK-01 | 679 | Complete |
 | TASK-02 | 679 | Complete |
 | TASK-03 | 679 | Complete |
@@ -101,20 +101,20 @@
 | RISK-03 | 680 | Complete |
 | RISK-04 | 680 | Complete |
 | RISK-05 | 680 | Complete |
-| PAR-01 | 681 | Pending |
-| PAR-02 | 681 | Pending |
-| PAR-03 | 681 | Pending |
-| PAR-04 | 681 | Pending |
-| PAR-05 | 681 | Pending |
-| PAR-06 | 681 | Pending |
-| RIV-01 | 682 | Pending |
-| RIV-02 | 682 | Pending |
-| RIV-03 | 682 | Pending |
-| RIV-04 | 682 | Pending |
-| RIV-05 | 682 | Pending |
-| POL-01 | 683 | Pending |
-| POL-02 | 683 | Pending |
-| POL-03 | 683 | Pending |
+| PAR-01 | 681 | Complete |
+| PAR-02 | 681 | Complete |
+| PAR-03 | 681 | Complete |
+| PAR-04 | 681 | Complete |
+| PAR-05 | 681 | Complete |
+| PAR-06 | 681 | Complete |
+| RIV-01 | 682 | Complete |
+| RIV-02 | 682 | Complete |
+| RIV-03 | 682 | Complete |
+| RIV-04 | 682 | Complete |
+| RIV-05 | 682 | Complete |
+| POL-01 | 683 | Complete |
+| POL-02 | 683 | Complete |
+| POL-03 | 683 | Complete |
 
 **Coverage:** 31/31 v1 requirements mapped to exactly one phase (678–683).
 

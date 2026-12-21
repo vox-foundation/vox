@@ -5,6 +5,7 @@ import { fetchTree, listenActivity } from './subAgentClient';
 import { SubAgentActivityStream } from './SubAgentActivityStream';
 import type { SubAgentNode } from './types';
 import { ConciliumView } from '../Concilium/ConciliumView';
+import { ParallelBatchConfirm } from './ParallelBatchConfirm';
 
 function findNode(nodes: SubAgentNode[], id: string): SubAgentNode | null {
   for (const n of nodes) {
@@ -95,15 +96,35 @@ export function SubAgentsView(props: SurfaceDecoratorProps) {
     [tree],
   );
 
+  const demoChildren = [
+    {
+      name: 'helper-a',
+      prompt: 'Investigate the selected tasks in isolation',
+      worktreePath: '../worktree-helper-a',
+      branch: 'orchestrator/helper-a',
+    },
+    {
+      name: 'helper-b',
+      prompt: 'Run checks on a separate worktree',
+      worktreePath: '../worktree-helper-b',
+      branch: 'orchestrator/helper-b',
+    },
+  ];
+
   return (
-    <ConciliumView
-      initialFocus="board"
-      subAgentNodes={tree}
-      selectedAgentId={selected}
-      onSelectAgent={handleSelectAgent}
-      pushToast={handlePushToast}
-      gamifyEnabled={props.gamifyEnabled}
-      renderSelectedAgentExtra={renderSelectedAgentExtra}
-    />
+    <div data-testid="sub-agents-surface" className="flex h-full min-h-0 flex-col gap-3">
+      <ParallelBatchConfirm initialChildren={demoChildren} />
+      <div className="min-h-0 flex-1">
+        <ConciliumView
+          initialFocus="board"
+          subAgentNodes={tree}
+          selectedAgentId={selected}
+          onSelectAgent={handleSelectAgent}
+          pushToast={handlePushToast}
+          gamifyEnabled={props.gamifyEnabled}
+          renderSelectedAgentExtra={renderSelectedAgentExtra}
+        />
+      </div>
+    </div>
   );
 }
