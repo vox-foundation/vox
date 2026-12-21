@@ -295,7 +295,19 @@ jobs:
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
           VOX_GUI_SKIP_SIDECAR_AUTOBUILD: "1"
-        run: cargo tauri build --target ${{ matrix.target }}
+        # Skip DMG on nightly: tauri's hdiutil path races with other volume
+        # activity on hosted Macs ("hdiutil: create failed - Resource busy"),
+        # which was failing Build GUI (aarch64-apple-darwin) and blocking the
+        # whole nightly draft. Portable .app.tar.gz / msi / deb / AppImage are
+        # enough for the exercise channel; release-gui still builds real DMGs.
+        run: |
+          set -euo pipefail
+          case "${{ matrix.target }}" in
+            *apple*) bundles=app ;;
+            *windows*) bundles=msi ;;
+            *) bundles=appimage,deb ;;
+          esac
+          cargo tauri build --target ${{ matrix.target }} --bundles "$bundles"
 
       - name: Collect GUI bundle artifacts
         shell: bash
@@ -306,6 +318,12 @@ jobs:
             \( -name '*.dmg' -o -name '*.app.tar.gz' -o -name '*.msi' -o -name '*.exe' \
                -o -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' \) \
             -exec cp {} gui-dist/ \; || true
+          # Nightly macOS builds `--bundles app` only (no DMG). Package the .app
+          # tree so the exercise channel still has a downloadable desktop artifact.
+          while IFS= read -r -d '' app; do
+            base="$(basename "$app" .app)"
+            tar -C "$(dirname "$app")" -czf "gui-dist/${base}-${{ matrix.target }}.app.tar.gz" "$(basename "$app")"
+          done < <(find target/${{ matrix.target }}/release/bundle -maxdepth 3 -type d -name '*.app' -print0 2>/dev/null || true)
           ls -la gui-dist || true
 
       - name: Upload GUI bundle
@@ -403,7 +421,10 @@ jobs:
 
   publish:
     name: Publish draft nightly release
+    # GUI and plugin zips are best-effort. Core CLI archives from build-binaries
+    # are required; a flaky Tauri/DMG leg must not erase the nightly channel.
     needs: [compute-ref, build-binaries, build-gui, build-plugin-zips]
+    if: ${{ !cancelled() && needs.compute-ref.result == 'success' && needs.build-binaries.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
