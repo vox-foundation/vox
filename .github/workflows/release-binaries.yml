@@ -367,6 +367,10 @@ jobs:
   # that is new, useful information the self-hosted hang never gave us.
   gpu-plugin-metal:
     name: Build mens-candle-metal plugin (${{ matrix.triple }})
+    # Wait for core `build` so macos runners are free for the required archives
+    # first; plugins are optional and must not compete with them for capacity.
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: macos-latest
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Non-blocking: a plugin build failure must never take down the core
@@ -426,6 +430,8 @@ jobs:
 
   gpu-plugin-cuda:
     name: Build ${{ matrix.id }} plugin
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # See gpu-plugin-metal -- same non-blocking contract. CUDA is the least
@@ -505,6 +511,9 @@ jobs:
 
   oratio-plugin:
     name: Build oratio speech plugin (${{ matrix.triple }})
+    # Same runner-capacity reason as gpu-plugin-metal: start after core build.
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ fromJson(matrix.runs_on) }}
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Same non-blocking contract as gpu-plugin-metal. `vox plugin install oratio`
