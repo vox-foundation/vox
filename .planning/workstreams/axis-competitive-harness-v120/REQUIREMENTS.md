@@ -32,19 +32,19 @@
 
 ### Free-tier multi-API product surface
 
-- [ ] **FREE-01**: User can enable Free-only mode that fail-closes paid routes (exhaust → local/MENS → explicit break-glass).
-- [ ] **FREE-02**: HUD shows remaining free budgets across configured free providers/pools and which pool served the last turn.
-- [ ] **FREE-03**: Turn receipt/explain shows provider, tier, and why chosen (`routing_explain` / decide path).
-- [ ] **FREE-04**: Mutation test: forcing a paid route under Free-only fails closed and is visible in UI.
-- [ ] **FREE-05**: Offline/local path remains usable when cloud free pools are empty (no hard dependency on paid cloud).
+- [x] **FREE-01**: User can enable Free-only mode that fail-closes paid routes (exhaust → local/MENS → explicit break-glass).
+- [x] **FREE-02**: HUD shows remaining free budgets across configured free providers/pools and which pool served the last turn.
+- [x] **FREE-03**: Turn receipt/explain shows provider, tier, and why chosen (`routing_explain` / decide path).
+- [x] **FREE-04**: Mutation test: forcing a paid route under Free-only fails closed and is visible in UI.
+- [x] **FREE-05**: Offline/local path remains usable when cloud free pools are empty (no hard dependency on paid cloud).
 
 ### Risk dial beyond peers
 
-- [ ] **RISK-01**: User has one plain-English risk dial (progressive levels) independent of cost/free pool.
-- [ ] **RISK-02**: Raising risk expands allowed tool/autonomy classes per existing matrix while keeping audit/receipts mandatory.
-- [ ] **RISK-03**: Lowering cost preference never weakens risk gates; raising risk never forces paid models.
-- [ ] **RISK-04**: Every dial change emits a sealed posture receipt visible in river/rail.
-- [ ] **RISK-05**: Playwright covers dial up/down + receipt + gate behavior smoke.
+- [x] **RISK-01**: User has one plain-English risk dial (progressive levels) independent of cost/free pool.
+- [x] **RISK-02**: Raising risk expands allowed tool/autonomy classes per existing matrix while keeping audit/receipts mandatory.
+- [x] **RISK-03**: Lowering cost preference never weakens risk gates; raising risk never forces paid models.
+- [x] **RISK-04**: Every dial change emits a sealed posture receipt visible in river/rail.
+- [x] **RISK-05**: Playwright covers dial up/down + receipt + gate behavior smoke.
 
 ### Unified observability river
 
@@ -91,16 +91,16 @@
 | TASK-03 | 679 | Complete |
 | TASK-04 | 679 | Complete |
 | TASK-05 | 679 | Complete |
-| FREE-01 | 680 | Pending |
-| FREE-02 | 680 | Pending |
-| FREE-03 | 680 | Pending |
-| FREE-04 | 680 | Pending |
-| FREE-05 | 680 | Pending |
-| RISK-01 | 680 | Pending |
-| RISK-02 | 680 | Pending |
-| RISK-03 | 680 | Pending |
-| RISK-04 | 680 | Pending |
-| RISK-05 | 680 | Pending |
+| FREE-01 | 680 | Complete |
+| FREE-02 | 680 | Complete |
+| FREE-03 | 680 | Complete |
+| FREE-04 | 680 | Complete |
+| FREE-05 | 680 | Complete |
+| RISK-01 | 680 | Complete |
+| RISK-02 | 680 | Complete |
+| RISK-03 | 680 | Complete |
+| RISK-04 | 680 | Complete |
+| RISK-05 | 680 | Complete |
 | PAR-01 | 681 | Pending |
 | PAR-02 | 681 | Pending |
 | PAR-03 | 681 | Pending |
