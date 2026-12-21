@@ -10,6 +10,7 @@ import type { RoutingHealth, RoutingSummary } from '../../types/tauri';
 import { routingCardValue, routingHealthProblems } from '../../lib/routingSummary';
 import { VoxSelect } from '../ui/Select';
 import { Switch } from '../ui/Switch';
+import { FreePoolRiskStrip } from './FreePoolRiskStrip';
 
 export interface BottomStatusBarRoutingPopoverProps {
   panelRef: React.RefObject<HTMLDivElement | null>;
@@ -168,6 +169,10 @@ export function BottomStatusBarRoutingPopover({
           {errorMsg}
         </p>
       )}
+
+      <div className="mt-2.5">
+        <FreePoolRiskStrip />
+      </div>
 
       <button
         type="button"
