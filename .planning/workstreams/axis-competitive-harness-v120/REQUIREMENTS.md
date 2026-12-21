@@ -9,7 +9,7 @@
 
 ### CV proof (ship gate)
 
-- [ ] **CV-01**: Wave −1 baseline capture runs for harness-critical surfaces (Chat, Tasks, Sub-Agents, Flow, Runs, Needs You, Harness/redirect, status chrome) writing `artifacts/axis-overhaul/before-<date>/report.json` without committing PNGs.
+- [x] **CV-01**: Wave −1 baseline capture runs for harness-critical surfaces (Chat, Tasks, Sub-Agents, Flow, Runs, Needs You, Harness/redirect, status chrome) writing canonical `contracts/reports/axis-overhaul/before-<date>/report.json` (work copy under ui/artifacts) without committing PNGs.
 - [ ] **CV-02**: After mode refuses to run without a frozen baseline and produces per-surface after rows + `artifacts/axis-overhaul/REPORT.md` summarizing before→after.
 - [ ] **CV-03**: Milestone cannot be marked complete without CV-02 REPORT showing harness-critical surfaces improved or explicitly waived with user sign-off.
 
@@ -83,7 +83,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CV-01 | 678 | Pending |
+| CV-01 | 678 | Complete |
 | CV-02 | 683 | Pending |
 | CV-03 | 683 | Pending |
 | TASK-01 | 679 | Pending |
