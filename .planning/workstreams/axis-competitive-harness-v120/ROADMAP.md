@@ -13,9 +13,9 @@ Ship Vox Axis as a competitive agent harness next to Warp, Cursor, Claude Code, 
 - [x] **Phase 678: CV Baseline Freeze (Wave −1)** — Freeze harness-critical before metrics
 - [x] **Phase 679: Editable Task Cockpit** — Always-on human-steerable task list/DAG
 - [x] **Phase 680: Free-Pool Product Surface + Risk Dial** — Free-only orchestration UX + risk beyond peers
-- [ ] **Phase 681: Parallel Agents by Default** — Fan-out, isolation, lifecycle, honest Sub-Agents
-- [ ] **Phase 682: Unified Observability River** — Live Harness surface
-- [ ] **Phase 683: Harness-Critical Polish + After CV** — Polish allowlist + ship-gate REPORT
+- [x] **Phase 681: Parallel Agents by Default** — Fan-out, isolation, lifecycle, honest Sub-Agents
+- [x] **Phase 682: Unified Observability River** — Live Harness surface
+- [x] **Phase 683: Harness-Critical Polish + After CV** — Polish allowlist + ship-gate REPORT
 
 ## Phase Details
 
@@ -86,9 +86,9 @@ Ship Vox Axis as a competitive agent harness next to Warp, Cursor, Claude Code, 
 | 678 | CV-01 | 3 | Complete |
 | 679 | TASK-01..05 | 3 | Complete |
 | 680 | FREE-01..05, RISK-01..05 | 3 | Complete |
-| 681 | PAR-01..06 | 3 | Not started |
-| 682 | RIV-01..05 | 3 | Not started |
-| 683 | CV-02..03, POL-01..03 | 3 | Not started |
+| 681 | PAR-01..06 | 3 | Complete |
+| 682 | RIV-01..05 | 3 | Complete |
+| 683 | CV-02..03, POL-01..03 | 3 | Complete |
 
 **Totals:** 6 phases · 31 requirements · 100% mapped
 
