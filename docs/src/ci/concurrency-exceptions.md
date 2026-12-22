@@ -23,7 +23,7 @@ a tag-push release build produces artifacts *for that tag*, and a newer tag's
 run is not a newer attempt at the same work, so "the latest run wins" — the
 assumption `cancel-in-progress` encodes — is simply false there.
 
-- `release-binaries.yml` — tag-push only; a release build must never be cancelled by a later tag.
+- `release-binaries.yml` — tag-push only; a release build must never be cancelled by a later tag. Declares `concurrency.group` with `cancel-in-progress: false` (serializes same-tag dispatches without killing an in-flight matrix). Apple core builds are one serial job per arch to avoid hosted-macOS queue cancels.
 - `release-gui.yml` — tag-push only; same as above.
 - `release-installers.yml` — tag-push only; same as above.
 - `release-crates.yml` — tag-push only; never cancel a crates.io publish midway (irreversible, half-published set).  Runbook: [crates-io-release-runbook.md](crates-io-release-runbook.md).

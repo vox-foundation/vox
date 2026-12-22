@@ -22,6 +22,12 @@ on:
 permissions:
   contents: read
 
+# Never cancel an in-flight tag build when another dispatch lands; macOS queue
+# starvation + cancel-in-progress was wiping legs that never got a runner.
+concurrency:
+  group: release-binaries-${{ github.event_name == 'push' && github.ref_name || inputs.tag || github.run_id }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -335,29 +341,30 @@ jobs:
             dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
           if-no-files-found: error
 
-  # Wave 2: macOS only, after Linux/Windows finish so the hosted Mac pool is free.
-  # max-parallel: 2 = at most two apple jobs at once (rc.6 cancelled unstarted legs).
+  # Wave 2: macOS — ONE job per arch, all packages serial.
+  # Hosted macOS is a tiny pool. A 5×2 matrix (even max-parallel: 2) still left
+  # legs queued 15+ minutes with runner_name empty / steps_len 0, then cancelled
+  # (rc.5–rc.7). Two jobs total (aarch64, then x86_64) never queues more Macs
+  # than the pool can serve. Artifact names stay release-<triple>-<package>.
   build-apple:
-    name: Build ${{ matrix.package }} ${{ matrix.target }}
+    name: Build all packages (${{ matrix.target }})
     needs: [guard, rehearsal-tag, build]
     if: ${{ !cancelled() && needs.build.result == 'success' && (needs.guard.result == 'success' || needs.rehearsal-tag.result == 'success') }}
     runs-on: macos-latest
     timeout-minutes: 360
     env:
       CARGO_BUILD_JOBS: "2"
-      # Hosted Macs cannot finish fat-LTO inside the cap; thin LTO for ship matrix.
       CARGO_PROFILE_DIST_LTO: thin
       CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
     strategy:
       fail-fast: false
-      max-parallel: 2
+      # Strictly one Mac at a time — never contend with yourself for runners.
+      max-parallel: 1
       matrix:
-        package: [vox, mens, langtool, lsp, voxup]
-        # Keep `- target:` list form so release_binaries_workflow_matrix_matches_ssot
-        # can union wave1+wave2 targets against SUPPORTED_RELEASE_TARGETS.
+        # `- target:` list form keeps release_binaries_workflow_matrix_matches_ssot happy.
         target:
-          - x86_64-apple-darwin
           - aarch64-apple-darwin
+          - x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v7
         with:
@@ -368,35 +375,48 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Build and package release artifact
-        if: matrix.package != 'voxup'
-        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version "${{ env.RELEASE_TAG }}" --out-dir dist --package ${{ matrix.package }}
-
-      - name: Build voxup
-        if: matrix.package == 'voxup'
-        run: cargo build --profile dist --locked -p voxup --target ${{ matrix.target }}
-
-      - name: Package voxup
-        if: matrix.package == 'voxup'
+      # Serial package loop: one checkout, one target dir, five archives.
+      # Order: lighter crates first so a late cancel still leaves something uploadable
+      # is intentionally NOT used — publish requires the full set; fail closed.
+      - name: Build and package vox, mens, langtool, lsp, voxup
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          cd target/${{ matrix.target }}/dist
-          tar -czf "../../../dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.tar.gz" voxup
+          target="${{ matrix.target }}"
+          tag="${{ env.RELEASE_TAG }}"
+          for pkg in vox mens langtool lsp; do
+            echo "::group::release-build package=$pkg target=$target"
+            cargo run --locked -p vox-cli ci release-build \
+              --target "$target" --version "$tag" --out-dir dist --package "$pkg"
+            echo "::endgroup::"
+          done
+          echo "::group::voxup"
+          cargo build --profile dist --locked -p voxup --target "$target"
+          (cd "target/${target}/dist" && tar -czf "../../../dist/voxup-${tag}-${target}.tar.gz" voxup)
+          echo "::endgroup::"
+          ls -la dist
 
-      - name: Smoke test packaged binary
+      - name: Smoke test all packaged binaries
         shell: bash
         run: |
           set -euo pipefail
           cd dist
           shopt -s nullglob
-          for f in vox-${{ env.RELEASE_TAG }}-*.tar.gz vox-ml-cli-*.tar.gz vox-langtool-*.tar.gz vox-lsp-*.tar.gz voxup-${{ env.RELEASE_TAG }}-*.tar.gz; do
+          for f in \
+            vox-${{ env.RELEASE_TAG }}-*.tar.gz \
+            vox-ml-cli-*.tar.gz \
+            vox-langtool-*.tar.gz \
+            vox-lsp-*.tar.gz \
+            voxup-${{ env.RELEASE_TAG }}-*.tar.gz
+          do
             [[ -f "$f" ]] || continue
             dir="_smoke_$$"
+            rm -rf "$dir"
             mkdir -p "$dir"
             tar -xzf "$f" -C "$dir"
             bin="$(find "$dir" -type f -perm -u+x | head -1)"
+            [[ -n "$bin" ]] || { echo "::error::no executable in $f"; exit 1; }
             ver_out="$("$bin" --version)"
             echo "$f -> $ver_out"
             if [[ "$ver_out" == *"+build.dev"* ]]; then
@@ -406,16 +426,36 @@ jobs:
             rm -rf "$dir"
           done
 
-      - name: Upload packaged binary
+      # One artifact per package so publish's release-<triple>-*/ layout is unchanged.
+      - name: Upload vox archive
         uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.target }}-${{ matrix.package }}
-          path: |
-            dist/vox-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
-            dist/vox-ml-cli-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
-            dist/vox-langtool-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
-            dist/vox-lsp-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
-            dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          name: release-${{ matrix.target }}-vox
+          path: dist/vox-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          if-no-files-found: error
+      - name: Upload mens archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}-mens
+          path: dist/vox-ml-cli-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          if-no-files-found: error
+      - name: Upload langtool archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}-langtool
+          path: dist/vox-langtool-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          if-no-files-found: error
+      - name: Upload lsp archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}-lsp
+          path: dist/vox-lsp-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          if-no-files-found: error
+      - name: Upload voxup archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}-voxup
+          path: dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
           if-no-files-found: error
 
   # Verifies the SHIPPED optimization level (spec F8) and GATES publish on it.
@@ -457,6 +497,7 @@ jobs:
     # Building only the runner's native arch guarantees a 404 for those users.
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - triple: macos-aarch64
