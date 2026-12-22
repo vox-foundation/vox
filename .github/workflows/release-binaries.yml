@@ -48,6 +48,9 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
             || { echo "::error::not a release tag"; exit 1; }
 
+  # Wave 1: Linux + Windows only. Hosted macOS is a tiny pool; queuing 10 apple
+  # matrix legs with linux/windows (rc.5/rc.6) left required macOS jobs never
+  # assigned (0 steps, cancelled) and skipped Publish. Apple is wave 2 below.
   build:
     name: Build ${{ matrix.package }} ${{ matrix.target }}
     needs: [guard, rehearsal-tag]
@@ -55,42 +58,30 @@ jobs:
     runs-on: ${{ fromJson(matrix.runs_on) }}
     # Linux builds inside ubuntu:22.04 so the binaries need glibc <= 2.35 and
     # run on 22.04/24.04/Debian 12; ubuntu-latest (26.04, glibc 2.43) output
-    # would not. Empty for macOS/Windows = run on the host.
+    # would not. Empty for Windows = run on the host.
     container: ${{ matrix.container }}
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max): RELEASE_CAP_MINS in workflow_policy_guard.rs
-    # One job per (target, package): one fat-LTO link each. All five links
-    # serially in one job took 2h55m on aarch64-apple-darwin and blew the
-    # 180-min cap on x86_64-apple-darwin.
+    # One job per (target, package): one fat-LTO link each.
     # CARGO_BUILD_JOBS caps the dep-compile phase's parallelism to protect
-    # peak RSS during the link, matching the dist-verify lane's budget for a
-    # single such link (see below).
-    # Hosted Macs cannot finish a fat-LTO, 1-codegen-unit link inside the 180 min
-    # cap (2h19m to 3h+; cancelled in rc.4). macOS ships thin LTO + 16 codegen
-    # units; Linux and Windows keep the full profile.dist. dist-verify still
-    # proves the fat profile links.
+    # peak RSS during the link, matching the dist-verify lane's budget.
     env:
       CARGO_BUILD_JOBS: "2"
-      CARGO_PROFILE_DIST_LTO: ${{ contains(matrix.target, 'apple') && 'thin' || 'fat' }}
-      CARGO_PROFILE_DIST_CODEGEN_UNITS: ${{ contains(matrix.target, 'apple') && '16' || '1' }}
+      CARGO_PROFILE_DIST_LTO: fat
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "1"
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         package: [vox, mens, langtool, lsp, voxup]
         target:
           - x86_64-unknown-linux-gnu
           - x86_64-pc-windows-msvc
-          - x86_64-apple-darwin
-          - aarch64-apple-darwin
         include:
           - target: x86_64-unknown-linux-gnu
             runs_on: '["ubuntu-latest"]'
             container: ubuntu:22.04
           - target: x86_64-pc-windows-msvc
             runs_on: '["windows-latest"]'
-          - target: x86_64-apple-darwin
-            runs_on: '["macos-latest"]'
-          - target: aarch64-apple-darwin
-            runs_on: '["macos-latest"]'
     steps:
       - name: Bootstrap ubuntu:22.04 container
         if: matrix.container != ''
@@ -344,6 +335,85 @@ jobs:
             dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
           if-no-files-found: error
 
+  # Wave 2: macOS only, after Linux/Windows finish so the hosted Mac pool is free.
+  # max-parallel: 2 = at most two apple jobs at once (rc.6 cancelled unstarted legs).
+  build-apple:
+    name: Build ${{ matrix.package }} ${{ matrix.target }}
+    needs: [guard, rehearsal-tag, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.guard.result == 'success' || needs.rehearsal-tag.result == 'success') }}
+    runs-on: macos-latest
+    timeout-minutes: 360
+    env:
+      CARGO_BUILD_JOBS: "2"
+      # Hosted Macs cannot finish fat-LTO inside the cap; thin LTO for ship matrix.
+      CARGO_PROFILE_DIST_LTO: thin
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        package: [vox, mens, langtool, lsp, voxup]
+        target: [x86_64-apple-darwin, aarch64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/setup-rust
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build and package release artifact
+        if: matrix.package != 'voxup'
+        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version "${{ env.RELEASE_TAG }}" --out-dir dist --package ${{ matrix.package }}
+
+      - name: Build voxup
+        if: matrix.package == 'voxup'
+        run: cargo build --profile dist --locked -p voxup --target ${{ matrix.target }}
+
+      - name: Package voxup
+        if: matrix.package == 'voxup'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cd target/${{ matrix.target }}/dist
+          tar -czf "../../../dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.tar.gz" voxup
+
+      - name: Smoke test packaged binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          shopt -s nullglob
+          for f in vox-${{ env.RELEASE_TAG }}-*.tar.gz vox-ml-cli-*.tar.gz vox-langtool-*.tar.gz vox-lsp-*.tar.gz voxup-${{ env.RELEASE_TAG }}-*.tar.gz; do
+            [[ -f "$f" ]] || continue
+            dir="_smoke_$$"
+            mkdir -p "$dir"
+            tar -xzf "$f" -C "$dir"
+            bin="$(find "$dir" -type f -perm -u+x | head -1)"
+            ver_out="$("$bin" --version)"
+            echo "$f -> $ver_out"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} reported +build.dev ($ver_out)"
+              exit 1
+            fi
+            rm -rf "$dir"
+          done
+
+      - name: Upload packaged binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}-${{ matrix.package }}
+          path: |
+            dist/vox-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-ml-cli-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-langtool-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-lsp-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+          if-no-files-found: error
+
   # Verifies the SHIPPED optimization level (spec F8) and GATES publish on it.
   #
   # A job here, not a standalone workflow: tag pushes cannot be gated by GitHub
@@ -367,10 +437,9 @@ jobs:
   # that is new, useful information the self-hosted hang never gave us.
   gpu-plugin-metal:
     name: Build mens-candle-metal plugin (${{ matrix.triple }})
-    # Wait for core `build` so macos runners are free for the required archives
-    # first; plugins are optional and must not compete with them for capacity.
-    needs: [build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # After both core waves so plugins never steal macOS runners from build-apple.
+    needs: [build, build-apple]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' }}
     runs-on: macos-latest
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Non-blocking: a plugin build failure must never take down the core
@@ -430,8 +499,8 @@ jobs:
 
   gpu-plugin-cuda:
     name: Build ${{ matrix.id }} plugin
-    needs: [build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [build, build-apple]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # See gpu-plugin-metal -- same non-blocking contract. CUDA is the least
@@ -511,9 +580,9 @@ jobs:
 
   oratio-plugin:
     name: Build oratio speech plugin (${{ matrix.triple }})
-    # Same runner-capacity reason as gpu-plugin-metal: start after core build.
-    needs: [build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # Same runner-capacity reason as gpu-plugin-metal: start after both core waves.
+    needs: [build, build-apple]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' }}
     runs-on: ${{ fromJson(matrix.runs_on) }}
     timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Same non-blocking contract as gpu-plugin-metal. `vox plugin install oratio`
@@ -622,9 +691,9 @@ jobs:
   # (see gui-macos.yml for why it cannot compile them itself).
   gui-macos:
     name: macOS desktop app
-    needs: build
-    # Explicit: the implicit success() is false when an ancestor (guard) was skipped.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [build, build-apple]
+    # Sidecars come from build-apple; both core waves must be green.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' }}
     # A called workflow cannot hold more permissions than its caller grants; the
     # cross-run artifact download in gui-macos.yml needs actions: read.
     permissions:
@@ -643,8 +712,8 @@ jobs:
     # publish WAIT (so checksums.txt is generated after their zips exist) --
     # it does not make publish depend on their success. gui-macos is listed the
     # same way: the desktop app is optional, voxup falls back to a CLI-only install.
-    needs: [build, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin, gui-macos]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.dist-verify.result == 'success' }}
+    needs: [build, build-apple, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin, gui-macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' && needs.dist-verify.result == 'success' }}
     permissions:
       contents: write
     steps:
