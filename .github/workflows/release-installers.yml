@@ -297,6 +297,8 @@ jobs:
         # (control.tar.gz, data.tar.gz) and linuxdeploy helper AppImages onto
         # the GitHub Release (see v0.7.0-rc.4 assets). Only the final MSI/DEB
         # (and optional brew tarball) belong on the release object.
+        # NOTE: do not use find \( ... \) across YAML newlines — GHA mangled the
+        # parens on rc.6 ("expected to find a ')'") and staged zero files.
         shell: bash
         run: |
           set -euo pipefail
@@ -304,15 +306,16 @@ jobs:
           mkdir -p dist-installers
           found=0
           while IFS= read -r -d '' f; do
-            cp "$f" "dist-installers/$(basename "$f")"
-            found=1
-          done < <(
-            find installer-artifacts -type f \(
-              -name '*.msi' -o -name '*.deb' -o -name 'vox-darwin.tar.gz' -o -name '*.sha256'
-            \) -print0
-          )
+            case "$f" in
+              *.msi|*.deb|*.sha256|*/vox-darwin.tar.gz|*/vox-darwin.tar.gz.sha256)
+                cp "$f" "dist-installers/$(basename "$f")"
+                found=1
+                ;;
+            esac
+          done < <(find installer-artifacts -type f -print0)
+          echo "Staged:"
           ls -la dist-installers
-          [ "$found" = 1 ] || { echo "::error::no installer files staged"; exit 1; }
+          [ "$found" = 1 ] || { echo "::error::no installer files staged"; find installer-artifacts -type f | head -100; exit 1; }
 
       - name: Attach to release
         uses: softprops/action-gh-release@v3
