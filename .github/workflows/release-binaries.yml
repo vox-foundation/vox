@@ -353,7 +353,11 @@ jobs:
       max-parallel: 2
       matrix:
         package: [vox, mens, langtool, lsp, voxup]
-        target: [x86_64-apple-darwin, aarch64-apple-darwin]
+        # Keep `- target:` list form so release_binaries_workflow_matrix_matches_ssot
+        # can union wave1+wave2 targets against SUPPORTED_RELEASE_TARGETS.
+        target:
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v7
         with:
