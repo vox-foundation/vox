@@ -12,6 +12,9 @@ vi.mock('../../../transport', () => ({
   hopperMarkDone: vi.fn(async () => undefined),
   hopperCancel: vi.fn(async () => undefined),
   hopperSubmit: vi.fn(async () => undefined),
+  provisionParallelWorktrees: vi.fn(async (children: any[]) =>
+    children.map((c) => ({ ...c, created: true, status: 'created' })),
+  ),
 }));
 
 describe('TaskCockpit', () => {
@@ -61,5 +64,26 @@ describe('TaskCockpit', () => {
     // split records sticky part B — count may stay 1 in PlanPanel until parent re-feeds nodes;
     // pin button still present
     expect(screen.getByTestId('task-cockpit-pin-t1')).toBeTruthy();
+  });
+
+  it('opens ParallelBatchConfirm from Run parallel and disables it under Force serial', () => {
+    render(
+      <TaskCockpit
+        planSessionId="s1"
+        planVersion={1}
+        nodes={[
+          { node_id: 't1', description: 'Check backend', status: 'pending' },
+          { node_id: 't2', description: 'Check UI', status: 'pending' },
+        ]}
+      />,
+    );
+    const runBtn = screen.getByTestId('task-cockpit-run-parallel') as HTMLButtonElement;
+    expect(runBtn.disabled).toBe(false);
+    fireEvent.click(runBtn);
+    expect(screen.getByTestId('parallel-batch-confirm')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('task-cockpit-force-serial'));
+    expect(runBtn.disabled).toBe(true);
+    expect(screen.queryByTestId('parallel-batch-confirm')).toBeNull();
   });
 });

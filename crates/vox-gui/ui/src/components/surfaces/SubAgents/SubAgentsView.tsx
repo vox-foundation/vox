@@ -100,13 +100,13 @@ export function SubAgentsView(props: SurfaceDecoratorProps) {
     {
       name: 'helper-a',
       prompt: 'Investigate the selected tasks in isolation',
-      worktreePath: '../worktree-helper-a',
+      worktreePath: '.vox-worktrees/helper-a',
       branch: 'orchestrator/helper-a',
     },
     {
       name: 'helper-b',
       prompt: 'Run checks on a separate worktree',
-      worktreePath: '../worktree-helper-b',
+      worktreePath: '.vox-worktrees/helper-b',
       branch: 'orchestrator/helper-b',
     },
   ];

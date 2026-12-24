@@ -5,7 +5,7 @@ import {
   advanceLifecycle,
   validateWorktreeIsolation,
 } from '../../../lib/parallelAgents';
-import { hopperSubmit } from '../../../transport';
+import { hopperSubmit, provisionParallelWorktrees } from '../../../transport';
 
 export interface ParallelBatchConfirmProps {
   initialChildren: ParallelChildSpec[];
@@ -27,46 +27,71 @@ export function ParallelBatchConfirm({
 
   const isolation = useMemo(() => validateWorktreeIsolation(drafts), [drafts]);
 
+  const [provisioning, setProvisioning] = useState(false);
+
   const launch = () => {
     if (!isolation.ok) {
       setError('reason' in isolation ? isolation.reason : 'Worktree isolation check failed');
       return;
     }
     setError(null);
-    onLaunch?.(drafts);
-    setLive(
-      drafts.map((c) => ({
-        ...c,
-        lifecycle: advanceLifecycle('pending', 'start'),
-      })),
-    );
-    // PAR-01: submit each child through hopper with worktree affinity tags.
-    void Promise.all(
-      drafts.map(async (c) => {
-        try {
-          await hopperSubmit(`[parallel:${c.name}] ${c.prompt}`, [
-            `worktree:${c.worktreePath}`,
-            `branch:${c.branch}`,
-          ]);
-          setLive((prev) =>
-            (prev ?? []).map((x) =>
-              x.name === c.name
-                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'succeed') }
-                : x,
-            ),
-          );
-        } catch (err) {
-          setLive((prev) =>
-            (prev ?? []).map((x) =>
-              x.name === c.name
-                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'fail') }
-                : x,
-            ),
-          );
-          setError(err instanceof Error ? err.message : String(err));
+    setProvisioning(true);
+    void (async () => {
+      let provisionedMap = new Map<string, { worktreePath: string; branch: string }>();
+      try {
+        const provisioned = await provisionParallelWorktrees(
+          drafts.map((c) => ({
+            name: c.name,
+            worktreePath: c.worktreePath,
+            branch: c.branch,
+          })),
+        );
+        for (const p of provisioned ?? []) {
+          provisionedMap.set(p.name, { worktreePath: p.worktreePath, branch: p.branch });
         }
-      }),
-    );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        setProvisioning(false);
+        return;
+      }
+
+      setProvisioning(false);
+      onLaunch?.(drafts);
+      setLive(
+        drafts.map((c) => ({
+          ...c,
+          lifecycle: advanceLifecycle('pending', 'start'),
+        })),
+      );
+      // PAR-01: submit each child through hopper with provisioned worktree affinity tags.
+      await Promise.all(
+        drafts.map(async (c) => {
+          const target = provisionedMap.get(c.name) ?? c;
+          try {
+            await hopperSubmit(`[parallel:${c.name}] ${c.prompt}`, [
+              `worktree:${target.worktreePath}`,
+              `branch:${target.branch}`,
+            ]);
+            setLive((prev) =>
+              (prev ?? []).map((x) =>
+                x.name === c.name
+                  ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'succeed') }
+                  : x,
+              ),
+            );
+          } catch (err) {
+            setLive((prev) =>
+              (prev ?? []).map((x) =>
+                x.name === c.name
+                  ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'fail') }
+                  : x,
+              ),
+            );
+            setError(err instanceof Error ? err.message : String(err));
+          }
+        }),
+      );
+    })();
   };
 
   return (
@@ -115,9 +140,9 @@ export function ParallelBatchConfirm({
           data-testid="parallel-batch-launch"
           className="rounded bg-brass/20 px-3 py-1 text-[12px] text-brass"
           onClick={launch}
-          disabled={!isolation.ok}
+          disabled={!isolation.ok || provisioning}
         >
-          Launch
+          {provisioning ? 'Provisioning…' : 'Launch'}
         </button>
         <button
           type="button"

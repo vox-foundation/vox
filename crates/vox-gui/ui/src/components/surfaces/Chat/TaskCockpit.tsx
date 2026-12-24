@@ -7,6 +7,11 @@ import {
   type StickyRegistry,
 } from '../../../lib/taskStickyMerge';
 import { recordTaskLedgerOp } from '../../../lib/taskLedgerSync';
+import {
+  planNodesToParallelBatch,
+  type ParallelChildSpec,
+} from '../../../lib/parallelAgents';
+import { ParallelBatchConfirm } from '../SubAgents/ParallelBatchConfirm';
 
 export interface TaskCockpitProps {
   planSessionId: string | null | undefined;
@@ -35,6 +40,8 @@ export function TaskCockpit({
   alwaysOn = true,
 }: TaskCockpitProps) {
   const [localReg, setLocalReg] = useState<StickyRegistry>({});
+  const [forceSerial, setForceSerial] = useState(false);
+  const [parallelBatch, setParallelBatch] = useState<ParallelChildSpec[] | null>(null);
   const registry = controlledReg ?? localReg;
   const setRegistry = useCallback(
     (next: StickyRegistry) => {
@@ -81,6 +88,16 @@ export function TaskCockpit({
     });
   };
 
+  const openParallelBatch = () => {
+    if (forceSerial || displayNodes.length === 0) return;
+    setParallelBatch(
+      planNodesToParallelBatch(
+        displayNodes.map((n) => ({ id: n.node_id, title: n.description })),
+        { baseWorktree: '.vox-worktrees', baseBranch: 'axis-parallel' },
+      ),
+    );
+  };
+
   const showEmptyChrome = alwaysOn && displayNodes.length === 0 && !planSessionId;
 
   return (
@@ -93,10 +110,40 @@ export function TaskCockpit({
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
           Task list
         </h2>
-        <span className="font-mono text-[10px] tabular-nums text-text-muted" data-testid="task-cockpit-count">
-          {displayNodes.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1 text-[10px] text-text-muted">
+            <input
+              type="checkbox"
+              data-testid="task-cockpit-force-serial"
+              checked={forceSerial}
+              onChange={(e) => {
+                setForceSerial(e.target.checked);
+                if (e.target.checked) setParallelBatch(null);
+              }}
+            />
+            <span>Force serial</span>
+          </label>
+          <button
+            type="button"
+            data-testid="task-cockpit-run-parallel"
+            disabled={forceSerial || displayNodes.length === 0}
+            onClick={openParallelBatch}
+            className="rounded border border-border-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-brass disabled:opacity-40"
+          >
+            Run parallel
+          </button>
+          <span className="font-mono text-[10px] tabular-nums text-text-muted" data-testid="task-cockpit-count">
+            {displayNodes.length}
+          </span>
+        </div>
       </header>
+
+      {parallelBatch ? (
+        <ParallelBatchConfirm
+          initialChildren={parallelBatch}
+          onCancel={() => setParallelBatch(null)}
+        />
+      ) : null}
 
       {showEmptyChrome ? (
         <p className="px-1 text-[12px] text-text-muted" data-testid="task-cockpit-empty-hint">

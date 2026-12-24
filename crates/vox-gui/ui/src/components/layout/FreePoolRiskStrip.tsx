@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   RISK_LEVELS,
   type CostPosture,
@@ -9,6 +9,7 @@ import {
   type RouteCandidate,
 } from '../../lib/freePoolRisk';
 import {
+  getFreePoolBudgets,
   setSessionChatPosture,
   voxTransport,
 } from '../../transport';
@@ -66,20 +67,63 @@ export function FreePoolRiskStrip({
   const [risk, setRisk] = useState<RiskLevel>(initialRisk);
   const [routeMsg, setRouteMsg] = useState<string>('');
   const [liveBudgets, setLiveBudgets] = useState(freeBudgets);
+  const [liveCandidates, setLiveCandidates] = useState<RouteCandidate[]>(candidates);
+  const [budgetSource, setBudgetSource] = useState<string | null>(null);
+  const trackerLoadedRef = useRef(false);
 
   useEffect(() => {
     setLiveBudgets(freeBudgets);
   }, [freeBudgets]);
 
   useEffect(() => {
+    setLiveCandidates(candidates);
+  }, [candidates]);
+
+  useEffect(() => {
     const freeOnly = cost === 'free_only';
-    const decision = selectRouteUnderFreeOnly(candidates, freeOnly);
+    const decision = selectRouteUnderFreeOnly(liveCandidates, freeOnly);
     if (decision.ok) {
       setRouteMsg(`${decision.pick.provider}/${decision.pick.model} (${decision.pick.tier})`);
     } else {
       setRouteMsg('reason' in decision ? decision.reason : 'no route available');
     }
-  }, [cost, candidates]);
+  }, [cost, liveCandidates]);
+
+  // FREE-02: bind UsageTracker remaining quotas when backend is available.
+  useEffect(() => {
+    if (!liveExplain) return;
+    let cancelled = false;
+    void getFreePoolBudgets()
+      .then((res) => {
+        if (cancelled || !res || !Array.isArray(res.pools) || res.pools.length === 0) return;
+        trackerLoadedRef.current = true;
+        setBudgetSource(res.source);
+        if (freeBudgets === DEFAULT_FREE_BUDGETS) {
+          setLiveBudgets(
+            res.pools.map((p) => ({
+              label: p.label,
+              remaining: p.unlimited ? Number.POSITIVE_INFINITY : p.remaining,
+            })),
+          );
+        }
+        if (candidates === DEFAULT_CANDIDATES) {
+          setLiveCandidates(
+            res.pools.map((p) => ({
+              provider: p.provider,
+              model: p.model,
+              tier: p.tier === 'cloud' ? 'paid' : p.tier,
+              remainingFree: p.unlimited ? Number.POSITIVE_INFINITY : p.remaining,
+            })),
+          );
+        }
+      })
+      .catch(() => {
+        /* offline / mock — keep local fallback */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [liveExplain, freeBudgets, candidates]);
 
   // FREE-03: live routing explain when backend is available.
   useEffect(() => {
@@ -96,20 +140,22 @@ export function FreePoolRiskStrip({
               ? JSON.stringify(ex.chosen)
               : 'n/a';
         setRouteMsg(`explain: ${chosen} (${ex.mode}; ${ex.total_models} models)`);
-        // Derive crude free-pool remaining from candidate count when present.
-        const freeCount = Array.isArray(ex.candidates)
-          ? ex.candidates.filter((c) => {
-              const s = typeof c === 'string' ? c : JSON.stringify(c);
-              return /:free|free.?tier|local/i.test(s);
-            }).length
-          : 0;
-        setLiveBudgets((prev) =>
-          prev.map((b) =>
-            b.label.toLowerCase().includes('openrouter')
-              ? { ...b, remaining: freeCount }
-              : b,
-          ),
-        );
+        // Only fall back to candidate-count proxy when UsageTracker budgets did not load.
+        if (!trackerLoadedRef.current) {
+          const freeCount = Array.isArray(ex.candidates)
+            ? ex.candidates.filter((c) => {
+                const s = typeof c === 'string' ? c : JSON.stringify(c);
+                return /:free|free.?tier|local/i.test(s);
+              }).length
+            : 0;
+          setLiveBudgets((prev) =>
+            prev.map((b) =>
+              b.label.toLowerCase().includes('openrouter')
+                ? { ...b, remaining: freeCount }
+                : b,
+            ),
+          );
+        }
       })
       .catch(() => {
         /* offline / mock — keep local policy message */
@@ -165,7 +211,7 @@ export function FreePoolRiskStrip({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" data-testid="free-pool-budgets">
+      <div className="flex flex-wrap items-center gap-2" data-testid="free-pool-budgets" data-source={budgetSource ?? 'default'}>
         <span className="uppercase tracking-[0.08em] text-text-muted">Free pools</span>
         {liveBudgets.map((b) => (
           <span key={b.label} className="font-mono tabular-nums text-text-secondary">
