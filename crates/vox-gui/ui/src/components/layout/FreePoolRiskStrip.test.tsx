@@ -84,10 +84,10 @@ describe('FreePoolRiskStrip', () => {
     render(<FreePoolRiskStrip liveExplain />);
     await waitFor(() => {
       expect(screen.getByTestId('free-pool-budgets').getAttribute('data-source')).toBe('usage_tracker');
+      expect(screen.getByTestId('free-pool-budgets').textContent).toContain('OpenRouter :free: 0');
+      expect(screen.getByTestId('free-pool-budgets').textContent).toContain('Local/MENS: ∞');
+      expect(screen.getByTestId('free-pool-route-explain').textContent).toContain('ollama/* (local)');
     });
-    expect(screen.getByTestId('free-pool-budgets').textContent).toContain('OpenRouter :free: 0');
-    expect(screen.getByTestId('free-pool-budgets').textContent).toContain('Local/MENS: ∞');
-    expect(screen.getByTestId('free-pool-route-explain').textContent).toContain('ollama/* (local)');
   });
 
   it('refuses paid route when UsageTracker reports free pool empty and no local pool', async () => {
