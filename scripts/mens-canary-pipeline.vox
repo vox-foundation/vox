@@ -209,7 +209,7 @@ fn main() {
     // Stage G2: Clean 4-layer decontaminated spoke datasets (500, 1500, 5000 rows)
     for rows in curve_cuts {
         let out_dir = "mens/data/canary/" + spoke + "/rows_" + rows
-        let g2_args = [
+        let mut g2_args = [
             "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
             "mens", "corpus", "build-spoke-dataset",
             "--spoke", spoke,
@@ -218,6 +218,10 @@ fn main() {
             "--max-anchor-ratio", "0.35",
             "--seed", data_seed
         ]
+        if is_kl_floor_spoke(spoke) {
+            g2_args.push("--diff-focus-weight")
+            g2_args.push("2.5")
+        }
         if not run_cargo_step(g2_args, dry_run, "G2:build-spoke-dataset:" + rows) {
             process.exit(1)
         }
