@@ -51,7 +51,7 @@ export function HarnessRiver({ seedEvents = [] }: HarnessRiverProps) {
         {
           id: `receipt-${detail.tsMs}`,
           tsMs: detail.tsMs,
-          kind: detail.kind === 'risk' ? 'risk' : 'free-pool',
+          kind: detail.kind === 'risk' ? ('risk' as const) : ('free-pool' as const),
           label: `${detail.kind}: ${detail.from} → ${detail.to}`,
           payload: detail,
         },
@@ -65,7 +65,7 @@ export function HarnessRiver({ seedEvents = [] }: HarnessRiverProps) {
         {
           id: `task-${detail.entry!.rev}`,
           tsMs: detail.entry!.tsMs,
-          kind: 'task',
+          kind: 'task' as const,
           label: detail.entry!.summary,
           payload: detail.entry,
         },

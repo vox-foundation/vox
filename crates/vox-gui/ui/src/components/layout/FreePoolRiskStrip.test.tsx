@@ -4,7 +4,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { FREE_POOL_RECEIPT_EVENT } from '../../lib/freePoolRisk';
 
 vi.mock('../../transport', () => ({
-  explainRouting: vi.fn(async () => null),
+  voxTransport: {
+    explainRouting: vi.fn(async () => null),
+  },
   setSessionChatPosture: vi.fn(async () => undefined),
 }));
 

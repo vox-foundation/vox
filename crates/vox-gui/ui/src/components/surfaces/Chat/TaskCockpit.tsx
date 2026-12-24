@@ -45,7 +45,11 @@ export function TaskCockpit({
   );
 
   const displayNodes = useMemo(
-    () => mergeAgentPlanNodes(nodes, registry),
+    () =>
+      mergeAgentPlanNodes(
+        nodes as Array<PlanNodeView & { pinned?: boolean }>,
+        registry,
+      ),
     [nodes, registry],
   );
 

@@ -7,79 +7,53 @@ import { installTauriMock } from './lib/tauriMock';
 import { addMockInitScript } from './lib/tauriMockShared';
 
 test.describe('axis competitive harness v12.0', () => {
-  test.beforeEach(async ({ page }) => {
-    await installTauriMock(page);
-    await addMockInitScript(page);
-  });
-
   test('RISK-05: free-pool strip risk dial emits posture path via routing popover', async ({
     page,
   }) => {
+    await addMockInitScript(page, installTauriMock, 'chat');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    // Open routing popover if status bar control exists
-    const routingBtn = page.getByTestId('bottom-status-bar-routing-button').or(
-      page.locator('[data-testid*="routing"]').first(),
-    );
-    if (await routingBtn.count()) {
-      await routingBtn.first().click({ timeout: 5000 }).catch(() => undefined);
-    }
+    const routingBtn = page.getByTestId('bottom-status-bar-routing-trigger');
+    await expect(routingBtn).toBeVisible();
+    await routingBtn.click();
     const strip = page.getByTestId('free-pool-risk-strip');
-    // Strip may only appear after popover open; tolerate missing if chrome not ready
-    if ((await strip.count()) === 0) {
-      test.info().annotations.push({
-        type: 'note',
-        description: 'free-pool-risk-strip not visible on cold start — covered by unit tests',
-      });
-      return;
-    }
     await expect(strip).toBeVisible();
     await page.getByTestId('risk-dial-agent').click();
+    await expect(page.getByTestId('risk-dial-agent')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('free-pool-risk-independence')).toContainText(/Risk dial/i);
   });
 
   test('PAR-06: Sub-Agents batch confirm isolation + lifecycle', async ({ page }) => {
-    await page.goto('/');
-    // Navigate to sub-agents if nav present
-    const subNav = page.getByRole('button', { name: /sub-?agents|helper agents|concilium/i }).first();
-    if (await subNav.count()) {
-      await subNav.click({ timeout: 5000 }).catch(() => undefined);
-    }
+    await addMockInitScript(page, installTauriMock, 'sub-agents');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#view=sub-agents');
     const batch = page.getByTestId('parallel-batch-confirm');
-    if ((await batch.count()) === 0) {
-      test.info().annotations.push({
-        type: 'note',
-        description: 'parallel-batch-confirm not on initial route — unit tests cover isolation',
-      });
-      return;
-    }
     await expect(batch).toBeVisible();
     await page.getByTestId('parallel-batch-launch').click();
     await expect(page.getByTestId('parallel-batch-lifecycle')).toContainText(/running|succeeded/i);
   });
 
   test('TASK-05 / RIV-05: task cockpit chrome and river empty/filter path', async ({ page }) => {
-    await page.goto('/');
-    // Task cockpit may live in chat dock
-    const chatNav = page.getByRole('button', { name: /^chat$/i }).or(page.getByTestId('nav-chat'));
-    if (await chatNav.count()) {
-      await chatNav.first().click({ timeout: 5000 }).catch(() => undefined);
-    }
+    await addMockInitScript(page, installTauriMock, 'chat');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#view=chat');
     const cockpit = page.getByTestId('task-cockpit');
-    if ((await cockpit.count()) > 0) {
-      await expect(cockpit).toBeVisible();
-      await expect(page.getByTestId('task-cockpit-count')).toBeVisible();
+    if (!(await cockpit.isVisible())) {
+      await page.getByRole('button', { name: 'Panels' }).click();
+      const panelsGroup = page.getByRole('group', { name: 'Workspace panels' });
+      await expect(panelsGroup).toBeVisible();
+      await panelsGroup.getByLabel('To-dos').click();
     }
-    const harnessNav = page.getByRole('button', { name: /harness/i }).first();
-    if (await harnessNav.count()) {
-      await harnessNav.click({ timeout: 5000 }).catch(() => undefined);
-    }
+    await expect(cockpit).toBeVisible();
+    await expect(page.getByTestId('task-cockpit-count')).toBeVisible();
+
+    await page.evaluate(() => {
+      window.location.hash = '#view=harness';
+    });
     const river = page.getByTestId('harness-river');
-    if ((await river.count()) > 0) {
-      await expect(river).toBeVisible();
-      // empty or list both valid
-      const empty = page.getByTestId('harness-river-empty');
-      const list = page.getByTestId('harness-river-list');
-      expect((await empty.count()) + (await list.count())).toBeGreaterThan(0);
-    }
+    await expect(river).toBeVisible();
+    await expect(
+      page.getByTestId('harness-river-empty').or(page.getByTestId('harness-river-list')),
+    ).toBeVisible();
   });
 });

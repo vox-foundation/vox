@@ -9,8 +9,8 @@ import {
   type RouteCandidate,
 } from '../../lib/freePoolRisk';
 import {
-  explainRouting,
   setSessionChatPosture,
+  voxTransport,
 } from '../../transport';
 
 const COST_OPTIONS: { id: CostPosture; label: string }[] = [
@@ -77,7 +77,7 @@ export function FreePoolRiskStrip({
     if (decision.ok) {
       setRouteMsg(`${decision.pick.provider}/${decision.pick.model} (${decision.pick.tier})`);
     } else {
-      setRouteMsg(decision.reason);
+      setRouteMsg('reason' in decision ? decision.reason : 'no route available');
     }
   }, [cost, candidates]);
 
@@ -86,7 +86,7 @@ export function FreePoolRiskStrip({
     if (!liveExplain) return;
     let cancelled = false;
     const mode = cost === 'free_only' ? 'free' : cost === 'local' ? 'local' : cost === 'frontier' ? 'frontier' : 'auto';
-    void explainRouting(mode, 'axis free-pool strip', 1)
+    void voxTransport.explainRouting(mode, 'axis free-pool strip', 1)
       .then((ex) => {
         if (cancelled || !ex) return;
         const chosen =
