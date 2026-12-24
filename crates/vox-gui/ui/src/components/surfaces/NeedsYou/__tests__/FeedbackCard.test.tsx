@@ -39,7 +39,7 @@ const proposal = {
 describe('FeedbackCard', () => {
   it('skill_proposal: Dismiss resolves with skip action', () => {
     const onResolve = vi.fn();
-    render(<FeedbackCard row={proposal} onResolve={onResolve} onOpenContext={() => {}} />);
+    render(<FeedbackCard row={proposal} onResolve={onResolve} onOpenContext={vi.fn()} />);
     expect(screen.getByText(/Recurring procedure/)).toBeTruthy();
     fireEvent.click(screen.getByText('Dismiss'));
     expect(onResolve).toHaveBeenCalledWith('F-9', { action: 'skip' });
@@ -47,21 +47,21 @@ describe('FeedbackCard', () => {
 
   it('skill_proposal: Save as skill resolves with accept_skill action', () => {
     const onResolve = vi.fn();
-    render(<FeedbackCard row={proposal} onResolve={onResolve} onOpenContext={() => {}} />);
+    render(<FeedbackCard row={proposal} onResolve={onResolve} onOpenContext={vi.fn()} />);
     fireEvent.click(screen.getByText('Save as skill'));
     expect(onResolve).toHaveBeenCalledWith('F-9', { action: 'accept_skill' });
   });
 
   it('clarification: option click resolves with answer action', () => {
     const onResolve = vi.fn();
-    render(<FeedbackCard row={clar} onResolve={onResolve} onOpenContext={() => {}} />);
+    render(<FeedbackCard row={clar} onResolve={onResolve} onOpenContext={vi.fn()} />);
     fireEvent.click(screen.getByText('Separate'));
     expect(onResolve).toHaveBeenCalledWith('F-1', { action: 'answer', option: 1, text: null });
   });
 
   it('doubt: overrule resolves with overrule action', () => {
     const onResolve = vi.fn();
-    render(<FeedbackCard row={doubt} onResolve={onResolve} onOpenContext={() => {}} />);
+    render(<FeedbackCard row={doubt} onResolve={onResolve} onOpenContext={vi.fn()} />);
     fireEvent.click(screen.getByLabelText(/overrule/i));
     expect(onResolve).toHaveBeenCalledWith('F-2', { action: 'overrule' });
   });

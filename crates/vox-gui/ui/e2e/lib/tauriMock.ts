@@ -870,6 +870,37 @@ export function installTauriMock(viewKey: string): void {
               { reason: 'superseded', count: 1, examples: ['acme/widget-4.8'] },
             ],
           };
+        case 'get_free_pool_budgets':
+          return {
+            source: 'usage_tracker',
+            freeOnlyRefusesPaid: true,
+            pools: [
+              {
+                provider: 'openrouter',
+                model: ':free',
+                label: 'OpenRouter :free',
+                tier: 'free',
+                callsUsed: 8,
+                dailyLimit: 50,
+                remaining: 42,
+                unlimited: false,
+                costToday: 0,
+                rateLimited: false,
+              },
+              {
+                provider: 'ollama',
+                model: '*',
+                label: 'Local/MENS',
+                tier: 'local',
+                callsUsed: 0,
+                dailyLimit: 4294967295,
+                remaining: 4294967295,
+                unlimited: true,
+                costToday: 0,
+                rateLimited: false,
+              },
+            ],
+          };
         case 'get_routing_health':
           return {
             schema_version: 1,
@@ -884,6 +915,16 @@ export function installTauriMock(viewKey: string): void {
             efficient_pick: 'acme/widget-5.5',
             violations: [],
           };
+        case 'provision_parallel_worktrees': {
+          const list = Array.isArray(args?.children) ? args.children : [];
+          return list.map((c: any) => ({
+            name: String(c?.name ?? ''),
+            worktreePath: String(c?.worktreePath ?? ''),
+            branch: String(c?.branch ?? ''),
+            created: true,
+            status: 'created',
+          }));
+        }
         case 'get_selection_policy': return { chain: ['anthropic/claude-opus', 'anthropic/claude-sonnet', 'anthropic/claude-haiku'], free_tier: true };
         case 'get_routing_intentions': return [
           { id: 'axis-quality', parent: 'Quality', branch: 'Opus', phase: 'Validated', conf: 0.92, note: 'Highest reasoning tier' },

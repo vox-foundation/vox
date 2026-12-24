@@ -2014,6 +2014,51 @@ export function hopperMarkDone(itemId: string): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_mark_done', { itemId });
 }
 
+export interface FreePoolBudgetItemDto {
+  provider: string;
+  model: string;
+  label: string;
+  tier: 'free' | 'local' | 'cloud';
+  callsUsed: number;
+  dailyLimit: number;
+  remaining: number;
+  unlimited: boolean;
+  costToday: number;
+  rateLimited: boolean;
+}
+
+export interface FreePoolBudgetsDto {
+  pools: FreePoolBudgetItemDto[];
+  source: 'usage_tracker' | 'provider_limits';
+  freeOnlyRefusesPaid: boolean;
+}
+
+/** Live per-pool free quotas from the daemon's UsageTracker (FREE-02). */
+export function getFreePoolBudgets(): Promise<FreePoolBudgetsDto | null> {
+  return safeInvoke<FreePoolBudgetsDto | null>('get_free_pool_budgets');
+}
+
+export interface ParallelWorktreeRequestDto {
+  name: string;
+  worktreePath: string;
+  branch: string;
+}
+
+export interface ProvisionedWorktreeDto {
+  name: string;
+  worktreePath: string;
+  branch: string;
+  created: boolean;
+  status: string;
+}
+
+/** Provision isolated git worktrees for a parallel child-agent batch (PAR-01/02). */
+export function provisionParallelWorktrees(
+  children: ParallelWorktreeRequestDto[],
+): Promise<ProvisionedWorktreeDto[]> {
+  return safeInvoke<ProvisionedWorktreeDto[]>('provision_parallel_worktrees', { children });
+}
+
 /** Submit a new hopper task with optional file/scope affinity. */
 export function hopperSubmit(intent: string, affinity: string[] = []): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_submit', { intent, affinity });

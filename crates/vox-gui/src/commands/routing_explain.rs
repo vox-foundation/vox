@@ -30,6 +30,10 @@ pub(crate) async fn get_routing_health_impl<B: BackendCalls>(b: &B) -> Result<Va
     api_data(b.api_v2_get("/models/routing-health").await?)
 }
 
+pub(crate) async fn get_free_pool_budgets_impl<B: BackendCalls>(b: &B) -> Result<Value, String> {
+    api_data(b.api_v2_get("/models/free-pool-budgets").await?)
+}
+
 /// How task dispatch would choose now for `mode` / `task` / `complexity` (1–10). Not chat: chat resolves
 /// through `models::select::decide` (premium aliases, confidence gating, per-request axes).
 #[tauri::command]
@@ -48,6 +52,14 @@ pub async fn get_routing_health(
     backend: tauri::State<'_, Arc<BackendState>>,
 ) -> Result<Value, String> {
     get_routing_health_impl(&backend.current().await).await
+}
+
+/// Live per-pool free quotas from the daemon's `UsageTracker` (`FREE-02`).
+#[tauri::command]
+pub async fn get_free_pool_budgets(
+    backend: tauri::State<'_, Arc<BackendState>>,
+) -> Result<Value, String> {
+    get_free_pool_budgets_impl(&backend.current().await).await
 }
 
 #[cfg(test)]
@@ -84,6 +96,24 @@ mod tests {
             Ok(json!({"v": 1, "data": {"ok": true}})),
         );
         assert_eq!(get_routing_health_impl(&b).await.unwrap()["ok"], true);
+    }
+
+    #[tokio::test]
+    async fn free_pool_budgets_forwards_daemon_route_and_errors() {
+        let b = FakeBackend::new().on_get(
+            "/models/free-pool-budgets",
+            Ok(json!({"v": 1, "data": {"source": "usage_tracker", "pools": []}})),
+        );
+        let v = get_free_pool_budgets_impl(&b).await.unwrap();
+        assert_eq!(v["source"], "usage_tracker");
+        assert_eq!(b.calls()[0].0, "get:/models/free-pool-budgets");
+
+        let bad = FakeBackend::new().on_get(
+            "/models/free-pool-budgets",
+            Ok(json!({"v": 1, "error": {"code": "unavailable", "message": "tracker offline"}})),
+        );
+        let e = get_free_pool_budgets_impl(&bad).await.unwrap_err();
+        assert!(e.contains("tracker offline"), "{e}");
     }
 
     #[test]

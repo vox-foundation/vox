@@ -5,8 +5,9 @@
 //! and tolerate a MISSING store — every rule degrades to grey `not_run`.
 //! NOTHING here toggles a rule — Edit/Disable are Phase 2.
 
-use serde::Serialize;
-use std::path::{Path, PathBuf};
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
 use tauri::command;
 use vox_config::policy::overrides;
 use vox_config::{PolicyEntry, PolicyRegistry};
@@ -285,6 +286,199 @@ pub fn list_branches() -> Result<Vec<BranchDto>, String> {
         .collect())
 }
 
+/// Request spec for provisioning one isolated parallel agent worktree (PAR-01/02).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParallelWorktreeRequestDto {
+    pub name: String,
+    pub worktree_path: String,
+    pub branch: String,
+}
+
+/// Result of provisioning one isolated parallel agent worktree (PAR-01/02).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProvisionedWorktreeDto {
+    pub name: String,
+    pub worktree_path: String,
+    pub branch: String,
+    pub created: bool,
+    pub status: String,
+}
+
+fn normalize_path_key(raw: &str) -> String {
+    let unified = raw.replace('\\', "/");
+    unified.trim_end_matches('/').to_ascii_lowercase()
+}
+
+fn is_valid_branch_name(branch: &str) -> bool {
+    if branch.is_empty()
+        || branch.starts_with('-')
+        || branch.contains("..")
+        || branch.contains("@{")
+    {
+        return false;
+    }
+    !branch.chars().any(|c| {
+        c.is_whitespace() || c.is_control() || c == '\\' || c == ':' || c == '?' || c == '*'
+    })
+}
+
+/// Validate a batch of parallel worktree requests before touching git.
+pub(crate) fn validate_worktree_batch(
+    children: &[ParallelWorktreeRequestDto],
+) -> Result<(), String> {
+    if children.is_empty() {
+        return Err("Parallel batch must contain at least one child".to_string());
+    }
+    let mut seen_paths = HashSet::new();
+    let mut seen_branches = HashSet::new();
+    for c in children {
+        let name = c.name.trim();
+        let raw_path = c.worktree_path.trim();
+        let branch = c.branch.trim();
+        if name.is_empty() {
+            return Err("Child name must not be empty".to_string());
+        }
+        if raw_path.is_empty() || raw_path == "." || raw_path == "./" || raw_path == ".\\" {
+            return Err(format!("Child {name} missing isolated worktree path"));
+        }
+        if Path::new(raw_path)
+            .components()
+            .any(|comp| comp == Component::ParentDir)
+        {
+            return Err(format!(
+                "Child {name} worktree path must not contain '..' traversal: {raw_path}"
+            ));
+        }
+        if !is_valid_branch_name(branch) {
+            return Err(format!("Child {name} has invalid branch name: {branch}"));
+        }
+        let path_key = normalize_path_key(raw_path);
+        if !seen_paths.insert(path_key) {
+            return Err(format!(
+                "Same-checkout multi-write refused: duplicate worktree path {raw_path}"
+            ));
+        }
+        if !seen_branches.insert(branch.to_string()) {
+            return Err(format!(
+                "Duplicate branch refused for parallel batch: {branch}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Provision isolated git worktrees for a parallel child-agent batch.
+pub(crate) fn provision_parallel_worktrees_in(
+    repo_root: &Path,
+    children: &[ParallelWorktreeRequestDto],
+) -> Result<Vec<ProvisionedWorktreeDto>, String> {
+    validate_worktree_batch(children)?;
+
+    let canonical_root =
+        std::fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
+    let existing = vox_git::read_only(repo_root, &["worktree", "list", "--porcelain"])
+        .map(|out| parse_worktree_porcelain(&out))
+        .unwrap_or_default();
+
+    let mut provisioned = Vec::with_capacity(children.len());
+    for c in children {
+        let raw_path = Path::new(c.worktree_path.trim());
+        let target = if raw_path.is_absolute() {
+            raw_path.to_path_buf()
+        } else {
+            canonical_root.join(raw_path)
+        };
+        let target_key = normalize_path_key(&target.display().to_string());
+        let root_key = normalize_path_key(&canonical_root.display().to_string());
+        if target_key == root_key {
+            return Err(format!(
+                "Same-checkout multi-write refused: {} targets repo root",
+                c.name
+            ));
+        }
+
+        if let Some(hit) = existing.iter().find(|b| {
+            let b_canon = std::fs::canonicalize(&b.path)
+                .map(|p| normalize_path_key(&p.display().to_string()))
+                .unwrap_or_else(|_| normalize_path_key(&b.path));
+            b_canon == target_key
+        }) {
+            if hit.branch == c.branch.trim() {
+                provisioned.push(ProvisionedWorktreeDto {
+                    name: c.name.trim().to_string(),
+                    worktree_path: target.display().to_string(),
+                    branch: c.branch.trim().to_string(),
+                    created: false,
+                    status: "existing".to_string(),
+                });
+                continue;
+            }
+            return Err(format!(
+                "Worktree path {} is already registered to branch {}",
+                target.display(),
+                hit.branch
+            ));
+        }
+
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create parent dir {}: {e}", parent.display()))?;
+        }
+
+        let target_str = target.display().to_string();
+        let branch = c.branch.trim();
+        let branch_exists = vox_git::read_only(
+            repo_root,
+            &["rev-parse", "--verify", &format!("refs/heads/{branch}")],
+        )
+        .is_ok();
+
+        let output = if branch_exists {
+            std::process::Command::new("git")
+                .current_dir(repo_root)
+                .args(["worktree", "add", &target_str, branch])
+                .output()
+        } else {
+            std::process::Command::new("git")
+                .current_dir(repo_root)
+                .args(["worktree", "add", "-b", branch, &target_str, "HEAD"])
+                .output()
+        }
+        .map_err(|e| format!("Failed to run git worktree add for {}: {e}", c.name))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!(
+                "git worktree add failed for {}: {}",
+                c.name,
+                stderr.trim()
+            ));
+        }
+
+        provisioned.push(ProvisionedWorktreeDto {
+            name: c.name.trim().to_string(),
+            worktree_path: target_str,
+            branch: branch.to_string(),
+            created: true,
+            status: "created".to_string(),
+        });
+    }
+
+    Ok(provisioned)
+}
+
+/// `provision_parallel_worktrees` — create isolated git worktrees for a parallel agent batch.
+#[command]
+pub fn provision_parallel_worktrees(
+    children: Vec<ParallelWorktreeRequestDto>,
+) -> Result<Vec<ProvisionedWorktreeDto>, String> {
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let root = find_repo_root(&cwd);
+    provision_parallel_worktrees_in(&root, &children)
+}
+
 /// Per-rule status for one branch. `status` ∈ pass|fail|warn|not_run.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -487,5 +681,68 @@ branch refs/heads/cc/foo-bar
         assert_eq!(rows[0].hits, 1);
         // An id with no recorded result still degrades to grey.
         assert_eq!(rows[1].status, "not_run");
+    }
+
+    fn req(name: &str, path: &str, branch: &str) -> ParallelWorktreeRequestDto {
+        ParallelWorktreeRequestDto {
+            name: name.to_string(),
+            worktree_path: path.to_string(),
+            branch: branch.to_string(),
+        }
+    }
+
+    #[test]
+    fn validate_worktree_batch_rejects_bad_inputs_and_accepts_distinct() {
+        assert!(validate_worktree_batch(&[]).is_err());
+        assert!(validate_worktree_batch(&[req("", "ws/a", "b-a")]).is_err());
+        assert!(validate_worktree_batch(&[req("a", ".", "b-a")]).is_err());
+        assert!(validate_worktree_batch(&[req("a", "../escape", "b-a")]).is_err());
+        assert!(validate_worktree_batch(&[req("a", "ws/a", "-bad")]).is_err());
+        assert!(validate_worktree_batch(&[req("a", "ws/a", "bad branch")]).is_err());
+        assert!(
+            validate_worktree_batch(&[req("a", "ws/same", "b-a"), req("b", "ws/same/", "b-b")])
+                .is_err()
+        );
+        assert!(
+            validate_worktree_batch(&[req("a", "ws/a", "same"), req("b", "ws/b", "same")]).is_err()
+        );
+        assert!(
+            validate_worktree_batch(&[req("a", "ws/a", "axis/a"), req("b", "ws/b", "axis/b")])
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn provision_parallel_worktrees_creates_isolated_checkouts() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let run = |args: &[&str]| {
+            let st = std::process::Command::new("git")
+                .current_dir(root)
+                .args(args)
+                .status()
+                .expect("git");
+            assert!(st.success(), "git {:?} failed", args);
+        };
+        run(&["init"]);
+        run(&["config", "user.email", "test@vox.local"]);
+        run(&["config", "user.name", "Vox Test"]);
+        std::fs::write(root.join("README.md"), "init\n").unwrap();
+        run(&["add", "README.md"]);
+        run(&["commit", "-m", "init"]);
+
+        let batch = vec![
+            req("a", ".vox-worktrees/ws-a", "axis-parallel-a"),
+            req("b", ".vox-worktrees/ws-b", "axis-parallel-b"),
+        ];
+        let created = provision_parallel_worktrees_in(root, &batch).expect("provision");
+        assert_eq!(created.len(), 2);
+        assert!(created.iter().all(|w| w.created && w.status == "created"));
+        assert!(root.join(".vox-worktrees/ws-a/.git").exists());
+        assert!(root.join(".vox-worktrees/ws-b/.git").exists());
+
+        // Re-running with identical branch+path succeeds idempotently.
+        let again = provision_parallel_worktrees_in(root, &batch).expect("idempotent");
+        assert!(again.iter().all(|w| !w.created && w.status == "existing"));
     }
 }
