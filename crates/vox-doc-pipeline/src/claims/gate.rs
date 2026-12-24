@@ -2,7 +2,7 @@ use super::findings::RealityAuditFinding;
 use super::suppressions::SuppressionsFile;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -68,6 +68,42 @@ impl BaselineFile {
         let before = self.deficits.len();
         self.deficits
             .retain(|d| active_fingerprints.contains(&d.fingerprint));
+        before - self.deficits.len()
+    }
+
+    /// Tighten baseline against live findings using the same fingerprint-or-`(page_path, raw_text)`
+    /// matching rule as [`Self::contains_deficit`]. Shifted fingerprints for still-active deficits
+    /// are refreshed in place so truly resolved deficits are dropped without falsely dropping
+    /// active ones.
+    pub fn tighten_with_findings(&mut self, findings: &[RealityAuditFinding]) -> usize {
+        let before = self.deficits.len();
+        let active_fps: HashSet<&str> = findings
+            .iter()
+            .map(|f| f.fingerprint.as_deref().unwrap_or(&f.id))
+            .collect();
+        let mut active_by_page_raw: HashMap<(&str, &str), &str> = HashMap::new();
+        for f in findings {
+            let fp = f.fingerprint.as_deref().unwrap_or(&f.id);
+            if let Some(raw) = f.claim_ids.first() {
+                for p in &f.doc_paths {
+                    active_by_page_raw
+                        .entry((p.as_str(), raw.as_str()))
+                        .or_insert(fp);
+                }
+            }
+        }
+        self.deficits.retain_mut(|d| {
+            if active_fps.contains(d.fingerprint.as_str()) {
+                return true;
+            }
+            if let Some(&new_fp) =
+                active_by_page_raw.get(&(d.page_path.as_str(), d.raw_text.as_str()))
+            {
+                d.fingerprint = new_fp.to_string();
+                return true;
+            }
+            false
+        });
         before - self.deficits.len()
     }
 }
@@ -172,17 +208,31 @@ where
         new_deficits.push(f.clone());
     }
 
-    let active_fps: HashSet<String> = findings
+    let active_fps: HashSet<&str> = findings
         .iter()
-        .map(|f| f.fingerprint.clone().unwrap_or_else(|| f.id.clone()))
+        .map(|f| f.fingerprint.as_deref().unwrap_or(&f.id))
         .collect();
+    let mut active_by_page_raw: HashMap<(&str, &str), &str> = HashMap::new();
+    for f in findings {
+        let fp = f.fingerprint.as_deref().unwrap_or(&f.id);
+        if let Some(raw) = f.claim_ids.first() {
+            for p in &f.doc_paths {
+                active_by_page_raw
+                    .entry((p.as_str(), raw.as_str()))
+                    .or_insert(fp);
+            }
+        }
+    }
     let mut tracked_deficits: Vec<&GrandfatheredDeficit> = baseline.deficits.iter().collect();
     if let Some(r) = ratchet {
         tracked_deficits.extend(r.deficits.iter());
     }
     let resolved_baselined_count = tracked_deficits
         .into_iter()
-        .filter(|d| !active_fps.contains(&d.fingerprint))
+        .filter(|d| {
+            !active_fps.contains(d.fingerprint.as_str())
+                && !active_by_page_raw.contains_key(&(d.page_path.as_str(), d.raw_text.as_str()))
+        })
         .count();
 
     let passed = new_deficits.is_empty() && suppression_errors.is_empty();
@@ -450,5 +500,68 @@ mod tests {
         active_fps.insert("fp-arch-new".to_string());
         assert_eq!(ratchet.tighten(&active_fps), 1);
         assert!(ratchet.deficits.is_empty());
+    }
+
+    #[test]
+    fn tighten_with_findings_refreshes_shifted_fp_and_drops_resolved() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let baseline = BaselineFile {
+            schema_version: 1,
+            generated_at: "2026-12-24T00:00:00Z".to_string(),
+            deficits: Vec::new(),
+        };
+        let mut ratchet = CorpusRatchetFile {
+            schema_version: 1,
+            generated_at: "2026-12-24T00:00:00Z".to_string(),
+            deficits: vec![
+                GrandfatheredDeficit {
+                    fingerprint: "fp-old-shifted".to_string(),
+                    page_path: "docs/src/architecture/where-things-live.md".to_string(),
+                    raw_text: "vox-primitives".to_string(),
+                },
+                GrandfatheredDeficit {
+                    fingerprint: "fp-truly-resolved".to_string(),
+                    page_path: "docs/src/architecture/old-audit.md".to_string(),
+                    raw_text: "crates/_frozen.md".to_string(),
+                },
+            ],
+        };
+        let suppressions = SuppressionsFile {
+            schema_version: 1,
+            suppressions: Vec::new(),
+        };
+
+        let shifted_finding = sample_finding(
+            "doc-deficit-0001",
+            "fp-new-shifted",
+            "docs/src/architecture/where-things-live.md",
+            "vox-primitives",
+        );
+
+        let before = evaluate_corpus_ratchet(
+            std::slice::from_ref(&shifted_finding),
+            &baseline,
+            &ratchet,
+            &suppressions,
+            today,
+        );
+        assert!(before.passed);
+        assert_eq!(before.resolved_baselined_count, 1);
+
+        let removed = ratchet.tighten_with_findings(std::slice::from_ref(&shifted_finding));
+        assert_eq!(removed, 1);
+        assert_eq!(ratchet.deficits.len(), 1);
+        assert_eq!(ratchet.deficits[0].fingerprint, "fp-new-shifted");
+
+        let after = evaluate_corpus_ratchet(
+            &[shifted_finding],
+            &baseline,
+            &ratchet,
+            &suppressions,
+            today,
+        );
+        assert!(after.passed);
+        assert_eq!(after.active_baselined_count, 1);
+        assert_eq!(after.resolved_baselined_count, 0);
     }
 }

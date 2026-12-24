@@ -775,11 +775,7 @@ fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
         let baseline_path = root.join("contracts/reports/docs-freshness/baseline.v1.json");
         let mut baseline = vox_doc_pipeline::claims::BaselineFile::load_from_file(&baseline_path)
             .map_err(|e| anyhow::anyhow!(e))?;
-        let active_fps: std::collections::HashSet<String> = findings
-            .iter()
-            .map(|f| f.fingerprint.clone().unwrap_or_else(|| f.id.clone()))
-            .collect();
-        let tightened = baseline.tighten(&active_fps);
+        let tightened = baseline.tighten_with_findings(&findings);
         baseline.save_to_file(&baseline_path)?;
         eprintln!(
             "Tightened baseline at {}: removed {} resolved deficits (remaining: {})",
@@ -793,7 +789,7 @@ fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
             let mut ratchet =
                 vox_doc_pipeline::claims::CorpusRatchetFile::load_from_file(&ratchet_path)
                     .map_err(|e| anyhow::anyhow!(e))?;
-            let ratchet_tightened = ratchet.tighten(&active_fps);
+            let ratchet_tightened = ratchet.tighten_with_findings(&findings);
             ratchet.save_to_file(&ratchet_path)?;
             eprintln!(
                 "Tightened corpus ratchet at {}: removed {} resolved deficits (remaining: {})",

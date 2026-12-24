@@ -177,7 +177,7 @@ fn main() {
     let gate_suites = gate_suites_for_spoke(spoke)
     let base_dir = "mens/runs/canary-" + spoke + "-" + rung + "-base"
     let curve_cuts = ["500", "1500", "5000"]
-    let data_seed = seeds[0]
+    let data_seed = seeds[0].unwrap_or("42")
 
     print("=== MENS Canary Pipeline (G1 -> G2 -> G4 -> G5 -> calibrate -> decide) ===")
     print("  Spoke:   " + spoke)
