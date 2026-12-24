@@ -111,7 +111,7 @@ export function TaskCockpit({
           Task list
         </h2>
         <div className="flex items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-1 text-[10px] text-text-muted">
+          <label className="flex cursor-pointer items-center gap-1 text-[11px] text-text-muted">
             <input
               type="checkbox"
               data-testid="task-cockpit-force-serial"
@@ -128,11 +128,11 @@ export function TaskCockpit({
             data-testid="task-cockpit-run-parallel"
             disabled={forceSerial || displayNodes.length === 0}
             onClick={openParallelBatch}
-            className="rounded border border-border-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-brass disabled:opacity-40"
+            className="rounded border border-border-subtle px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-brass disabled:opacity-40"
           >
             Run parallel
           </button>
-          <span className="font-mono text-[10px] tabular-nums text-text-muted" data-testid="task-cockpit-count">
+          <span className="font-mono text-[11px] tabular-nums text-text-muted" data-testid="task-cockpit-count">
             {displayNodes.length}
           </span>
         </div>
@@ -165,7 +165,7 @@ export function TaskCockpit({
               <button
                 type="button"
                 data-testid={`task-cockpit-pin-${n.node_id}`}
-                className="rounded px-1 text-[10px] text-text-muted hover:text-brass"
+                className="rounded px-1 text-[11px] text-text-muted hover:text-brass"
                 onClick={() => pinTask(n.node_id, n.description)}
               >
                 {registry[n.node_id]?.pinned || n.pinned ? 'Unpin' : 'Pin'}
@@ -173,7 +173,7 @@ export function TaskCockpit({
               <button
                 type="button"
                 data-testid={`task-cockpit-split-${n.node_id}`}
-                className="rounded px-1 text-[10px] text-text-muted hover:text-brass"
+                className="rounded px-1 text-[11px] text-text-muted hover:text-brass"
                 onClick={() => splitTask(n.node_id, n.description)}
               >
                 Split

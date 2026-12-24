@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FREE_POOL_RECEIPT_EVENT, type PostureReceipt } from '../../../lib/freePoolRisk';
 import { TASK_LEDGER_DELTA_EVENT, type TaskLedgerDeltaEventDetail } from '../../../lib/taskLedgerSync';
+import { VoxSelect } from '../../ui/Select';
+
+const RIVER_FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'tool', label: 'Tools' },
+  { value: 'token', label: 'Tokens' },
+  { value: 'free-pool', label: 'Free pool' },
+  { value: 'risk', label: 'Risk' },
+  { value: 'child', label: 'Children' },
+  { value: 'task', label: 'Tasks' },
+  { value: 'receipt', label: 'Receipts' },
+];
 
 export type RiverEvent = {
   id: string;
@@ -107,22 +119,15 @@ export function HarnessRiver({ seedEvents = [] }: HarnessRiverProps) {
     <section data-testid="harness-river" aria-label="Harness river" className="flex h-full min-h-0 flex-col gap-2 p-2">
       <header className="flex flex-wrap items-center gap-2">
         <h2 className="text-[12px] font-semibold text-text-primary">Observability river</h2>
-        <select
+        <VoxSelect
           data-testid="harness-river-filter"
-          className="rounded border border-border-subtle bg-transparent px-1 text-[11px]"
+          size="xs"
+          className="w-28"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onValueChange={setFilter}
           aria-label="Filter river"
-        >
-          <option value="all">All</option>
-          <option value="tool">Tools</option>
-          <option value="token">Tokens</option>
-          <option value="free-pool">Free pool</option>
-          <option value="risk">Risk</option>
-          <option value="child">Children</option>
-          <option value="task">Tasks</option>
-          <option value="receipt">Receipts</option>
-        </select>
+          options={RIVER_FILTER_OPTIONS}
+        />
       </header>
 
       {filtered.length === 0 ? (

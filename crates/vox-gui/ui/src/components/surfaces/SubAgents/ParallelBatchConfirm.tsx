@@ -6,6 +6,7 @@ import {
   validateWorktreeIsolation,
 } from '../../../lib/parallelAgents';
 import { hopperSubmit, provisionParallelWorktrees } from '../../../transport';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 
 export interface ParallelBatchConfirmProps {
   initialChildren: ParallelChildSpec[];
@@ -50,7 +51,7 @@ export function ParallelBatchConfirm({
           provisionedMap.set(p.name, { worktreePath: p.worktreePath, branch: p.branch });
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(sanitizeErrorForToast(err));
         setProvisioning(false);
         return;
       }
@@ -87,7 +88,7 @@ export function ParallelBatchConfirm({
                   : x,
               ),
             );
-            setError(err instanceof Error ? err.message : String(err));
+            setError(sanitizeErrorForToast(err));
           }
         }),
       );

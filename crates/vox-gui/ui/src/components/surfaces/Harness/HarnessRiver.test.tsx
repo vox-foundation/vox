@@ -31,8 +31,10 @@ describe('HarnessRiver', () => {
       />,
     );
     expect(await screen.findByTestId('harness-river-list')).toBeTruthy();
-    fireEvent.change(screen.getByTestId('harness-river-filter'), { target: { value: 'tool' } });
+    fireEvent.click(screen.getByTestId('harness-river-filter'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Tools' }));
     expect(screen.getByTestId('harness-river-row-e1')).toBeTruthy();
+    expect(screen.queryByTestId('harness-river-row-e2')).toBeNull();
     fireEvent.click(screen.getByTestId('harness-river-row-e1'));
     expect(screen.getByTestId('harness-river-payload').textContent).toMatch(/x\.ts/);
   });
