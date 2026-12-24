@@ -16,6 +16,8 @@
 //   VOX_CANARY_RUNG       (default: "0.8B", or "4B" for "vox-arch" / "harness")
 //   VOX_CANARY_DRY_RUN    (default: "1" -> print planned commands; "0" -> execute via process.run)
 //   VOX_CANARY_SEEDS      (default: "42,43,44"; three seeds for the CANARY-03 calibration)
+//   VOX_CANARY_LR         (default: "1e-4")
+//   VOX_CANARY_KL_BETA    (default: "0.05" for "vox-arch" / "harness", "" otherwise)
 //   VOX_CANARY_ATTEMPT_ID (default: "canary"; id recorded in the attempt ledger)
 //   VOX_CANARY_DIFF_AXES  (default: ""; comma-separated DiagnosisClass axes this attempt changed)
 //
@@ -127,7 +129,7 @@ fn run_cargo_step(args: list[str], dry_run: bool, label: str) to bool {
 
 // `vox mens canary <tail...>`; exits the pipeline when the gate refuses.
 fn canary_gate(tail: list[str], dry_run: bool, label: str, spoke: str, rung: str, attempt_id: str) {
-    let mut args = ["run", "-p", "vox-ml-cli", "--", "mens", "canary"]
+    let mut args = ["run", "-p", "vox-ml-cli", "--features", "gpu", "--", "mens", "canary"]
     for a in tail {
         args.push(a)
     }
@@ -140,22 +142,22 @@ fn canary_gate(tail: list[str], dry_run: bool, label: str, spoke: str, rung: str
 // recorded (GATE-15), so print the exact ledger command instead of guessing one.
 fn stop(label: str, spoke: str, rung: str, attempt_id: str) {
     print("STOPPED at " + label + ". If this attempt finished training, record it:")
-    let cmd = "  cargo run -p vox-ml-cli -- mens canary record --spoke " + spoke + " --rung " + rung + " --attempt-id " + attempt_id
+    let cmd = "  cargo run -p vox-ml-cli --features gpu -- mens canary record --spoke " + spoke + " --rung " + rung + " --attempt-id " + attempt_id
     print(cmd + " --status completed --diagnosis <gate_bookkeeping|data_contamination_or_coverage|hyperparameters_or_scale|capacity_limit>")
     print("  (use --status incomplete_capped instead if it was cut short)")
     process.exit(1)
 }
 
-fn check_tail(spoke: str, rung: str, data_dir: str, grad_accum: str) to list[str] {
+fn check_tail(spoke: str, rung: str, data_dir: str, grad_accum: str, lr: str, kl_beta: str) to list[str] {
     let mut tail = [
         "check", "--spoke", spoke, "--rung", rung,
-        "--rank", "16", "--alpha", "32", "--lr", "1e-4",
+        "--rank", "16", "--alpha", "32", "--lr", lr,
         "--batch-size", "1", "--grad-accum", grad_accum, "--seq-len", "4096",
         "--data-dir", data_dir
     ]
-    if is_kl_floor_spoke(spoke) {
+    if kl_beta isnt "" {
         tail.push("--kl-beta")
-        tail.push("0.05")
+        tail.push(kl_beta)
     }
     return tail
 }
@@ -168,6 +170,9 @@ fn main() {
     let rung = env.get("VOX_CANARY_RUNG").unwrap_or(default_rung)
     let dry_run_flag = env.get("VOX_CANARY_DRY_RUN").unwrap_or("1")
     let seeds = env.get("VOX_CANARY_SEEDS").unwrap_or("42,43,44").split(",")
+    let lr = env.get("VOX_CANARY_LR").unwrap_or("1e-4")
+    let default_kl = if is_kl_floor_spoke(spoke) { "0.05" } else { "" }
+    let kl_beta = env.get("VOX_CANARY_KL_BETA").unwrap_or(default_kl)
     let attempt_id = env.get("VOX_CANARY_ATTEMPT_ID").unwrap_or("canary")
     let diff_axes = env.get("VOX_CANARY_DIFF_AXES").unwrap_or("")
     let dry_run = dry_run_flag isnt "0"
@@ -205,7 +210,7 @@ fn main() {
     for rows in curve_cuts {
         let out_dir = "mens/data/canary/" + spoke + "/rows_" + rows
         let g2_args = [
-            "run", "-p", "vox-ml-cli", "--",
+            "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
             "mens", "corpus", "build-spoke-dataset",
             "--spoke", spoke,
             "--out-dir", out_dir,
@@ -236,7 +241,7 @@ fn main() {
         // >= 32 optimizer steps and a >= 10% loss drop from run_summary.json + telemetry.jsonl.
         let g4_data_dir = "mens/data/canary/" + spoke + "/rows_500"
         let g4_run_dir = tag + "-g4"
-        canary_gate(check_tail(spoke, rung, g4_data_dir, "1"), dry_run, "G4:check:s" + seed, spoke, rung, attempt_id)
+        canary_gate(check_tail(spoke, rung, g4_data_dir, "1", lr, kl_beta), dry_run, "G4:check:s" + seed, spoke, rung, attempt_id)
         let mut g4_args = [
             "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
             "mens", "train",
@@ -248,7 +253,7 @@ fn main() {
             "--output-dir", g4_run_dir,
             "--epochs", "1",
             "--max-runtime-secs", "120",
-            "--lr", "1e-4",
+            "--lr", lr,
             "--rank", "16",
             "--alpha", "32",
             "--batch-size", "1",
@@ -258,9 +263,9 @@ fn main() {
             "--fast-corpus",
             "--no-hf-sync"
         ]
-        if is_kl_floor_spoke(spoke) {
+        if kl_beta isnt "" {
             g4_args.push("--kl-beta")
-            g4_args.push("0.05")
+            g4_args.push(kl_beta)
         }
         if not run_cargo_step(g4_args, dry_run, "G4:micro-overfit:s" + seed) {
             stop("G4:micro-overfit:s" + seed, spoke, rung, attempt_id)
@@ -274,7 +279,7 @@ fn main() {
         for rows in curve_cuts {
             let g5_data_dir = "mens/data/canary/" + spoke + "/rows_" + rows
             let g5_run_dir = tag + "-g5-" + rows
-            canary_gate(check_tail(spoke, rung, g5_data_dir, "8"), dry_run, "G5:check:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            canary_gate(check_tail(spoke, rung, g5_data_dir, "8", lr, kl_beta), dry_run, "G5:check:s" + seed + ":" + rows, spoke, rung, attempt_id)
             let mut g5_train_args = [
                 "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
                 "mens", "train",
@@ -285,7 +290,7 @@ fn main() {
                 "--data-dir", g5_data_dir,
                 "--output-dir", g5_run_dir,
                 "--epochs", "1",
-                "--lr", "1e-4",
+                "--lr", lr,
                 "--rank", "16",
                 "--alpha", "32",
                 "--batch-size", "1",
@@ -295,15 +300,15 @@ fn main() {
                 "--fast-corpus",
                 "--no-hf-sync"
             ]
-            if is_kl_floor_spoke(spoke) {
+            if kl_beta isnt "" {
                 g5_train_args.push("--kl-beta")
-                g5_train_args.push("0.05")
+                g5_train_args.push(kl_beta)
             }
             if not run_cargo_step(g5_train_args, dry_run, "G5:train-curve:s" + seed + ":" + rows) {
                 stop("G5:train-curve:s" + seed + ":" + rows, spoke, rung, attempt_id)
             }
 
-            let compare_report = g5_run_dir + "/reasoning_compare.json"
+            let compare_report = g5_run_dir + ".reasoning_compare.json"
             let g5_seq_args = [
                 "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
                 "mens", "eval-reasoning-compare",
@@ -367,7 +372,7 @@ fn main() {
             }
 
             let g5_gate_args = [
-                "run", "-p", "vox-ml-cli", "--",
+                "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
                 "mens", "eval-gate",
                 "--run-dir", g5_run_dir,
                 "--policy", policy,

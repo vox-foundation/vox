@@ -50,7 +50,7 @@ pub enum CanaryAction {
         grad_accum: usize,
         #[arg(long)]
         seq_len: usize,
-        /// Dataset dir holding the builder's `build_report.json`.
+        /// Dataset dir holding the builder's `report.json` (or legacy `build_report.json`).
         #[arg(long)]
         data_dir: PathBuf,
         #[arg(long)]
@@ -281,14 +281,26 @@ pub fn run(action: CanaryAction) -> Result<()> {
             kl_beta,
             ledger_dir,
         } => {
-            let report: serde_json::Value = read_json(&data_dir.join("build_report.json"))?;
+            let report_path = {
+                let canonical = data_dir.join("report.json");
+                if canonical.is_file() {
+                    canonical
+                } else {
+                    data_dir.join("build_report.json")
+                }
+            };
+            let report: serde_json::Value = read_json(&report_path)?;
+            let report_name = report_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("report.json");
             let total_rows = report["train_rows"]
                 .as_u64()
-                .context("build_report.json: train_rows missing")?
+                .with_context(|| format!("{report_name}: train_rows missing"))?
                 as usize;
             let anchor_ratio = report["anchor_ratio"]
                 .as_f64()
-                .context("build_report.json: anchor_ratio missing")?;
+                .with_context(|| format!("{report_name}: anchor_ratio missing"))?;
             let audit = audit_lora_hyperparam_preflight(&LoraHyperparamConfig {
                 rank,
                 alpha,
@@ -633,6 +645,46 @@ mod tests {
             "residual_format_leakage_rate": leak,
             "residual_tool_hallucination_rate": 0.0
         })
+    }
+
+    #[test]
+    fn check_accepts_canonical_report_json() {
+        let d = tempfile::tempdir().expect("tmp");
+        let data = d.path().join("data");
+        let ledger = d.path().join("ledger");
+        std::fs::create_dir_all(&data).unwrap();
+        write(
+            &data.join("report.json"),
+            &serde_json::json!({"train_rows": 500, "anchor_ratio": 0.0}),
+        );
+        let res = mens(&[
+            "canary",
+            "check",
+            "--spoke",
+            "vox-lang",
+            "--rung",
+            "0.8B",
+            "--rank",
+            "16",
+            "--alpha",
+            "32",
+            "--lr",
+            "1e-4",
+            "--batch-size",
+            "1",
+            "--grad-accum",
+            "8",
+            "--seq-len",
+            "4096",
+            "--data-dir",
+            data.to_str().unwrap(),
+            "--ledger-dir",
+            ledger.to_str().unwrap(),
+        ]);
+        assert!(
+            res.is_ok(),
+            "canary check should accept report.json: {res:?}"
+        );
     }
 
     #[test]
