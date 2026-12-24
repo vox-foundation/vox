@@ -695,7 +695,11 @@ export function ChatSurface({
     })
       .then((fn) => {
         if (cancelled) {
-          try { void Promise.resolve(fn()).catch(() => {}); } catch { /* ignore */ }
+          try {
+            void Promise.resolve(fn()).catch((err) => {
+              console.debug('[ChatSurface] unlisten failed:', err);
+            });
+          } catch { /* ignore */ }
           return;
         }
         unlisten = fn;
@@ -704,7 +708,11 @@ export function ChatSurface({
     return () => {
       cancelled = true;
       if (unlisten) {
-        try { void Promise.resolve(unlisten()).catch(() => {}); } catch { /* ignore */ }
+        try {
+          void Promise.resolve(unlisten()).catch((err) => {
+            console.debug('[ChatSurface] unlisten cleanup failed:', err);
+          });
+        } catch { /* ignore */ }
       }
     };
   }, []);
@@ -737,7 +745,9 @@ export function ChatSurface({
           }, 3000);
         }
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.debug('[ChatSurface] feedback lookup failed:', err);
+    });
   }, [focusedFeedbackId, messages]);
 
 
@@ -920,7 +930,9 @@ export function ChatSurface({
           });
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.debug('[ChatSurface] plan/status fetch failed:', err);
+      });
     return () => {
       cancelled = true;
     };

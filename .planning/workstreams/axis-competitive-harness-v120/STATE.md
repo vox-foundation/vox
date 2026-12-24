@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 milestone: v12.0
 milestone_name: Competitive Axis Harness
-status: completed
-last_updated: "2026-12-21T21:05:00.000Z"
-last_activity: 2026-12-21
+status: archived
+last_updated: "2026-12-24T07:40:00.000Z"
+last_activity: 2026-12-24
 progress:
   total_phases: 6
   completed_phases: 6
@@ -22,14 +22,14 @@ Workstream: `axis-competitive-harness-v120`
 
 **Core value:** See, edit, and steer multi-agent work like top harnesses while defaulting to free multi-API tokens, dialing risk further than peers when chosen, and never losing the trail.
 
-**Current focus:** Gap-closure complete — ready for formal milestone audit/archive
+**Current focus:** Milestone v12.0 archived (Waves A–D complete)
 
 ## Current Position
 
-Phase: Complete (678–683) + gap-closure 2026-12-21
+Phase: Complete & Archived (678–683 + Waves A–D, 2026-12-24)
 Plan: —
-Status: All phases verified; limitations addressed (live RPC wiring, dead handlers, Playwright steppers, sticky merge on fetch, REPORT regenerated)
-Last activity: 2026-12-21 — Gap-closure pass after autonomous ship
+Status: Archived to `.planning/milestones/v12.0-{ROADMAP,REQUIREMENTS,MILESTONE-AUDIT}.md`; `after-2026-12-24` CV report refreshed
+Last activity: 2026-12-24 — Wave D polish, after-CV report refresh, and milestone archive
 
 ## Progress
 
@@ -39,5 +39,5 @@ Last activity: 2026-12-21 — Gap-closure pass after autonomous ship
 
 ## Session Continuity
 
-**Stopped At:** Gap-closure committed; optional `/gsd-audit-milestone` / `/gsd-complete-milestone`
+**Stopped At:** Milestone v12.0 archived on `feat/axis-competitive-harness-v120`; ready to push and open PR to `main`
 **Resume File:** None

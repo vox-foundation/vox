@@ -1,12 +1,13 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [],
+  "milestone": "v12.0",
+  "status": "archived",
+  "phases": ["678", "679", "680", "681", "682", "683"],
   "next": {
-    "command": "/gsd:discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "gh pr create",
+    "label": "Open PR to main",
+    "reason": "Milestone v12.0 Waves A-D complete and archived to .planning/milestones/v12.0-*.md"
   },
-  "updated_at": "2026-12-21T18:34:11.965Z"
+  "updated_at": "2026-12-24T07:40:00.000Z"
 }
