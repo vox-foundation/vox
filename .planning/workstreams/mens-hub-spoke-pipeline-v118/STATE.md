@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 milestone: v11.8
 milestone_name: "MENS Hub-and-Spoke, 4-Tier Triage & Zero-Regret Post-Training Pipeline"
-status: completed
-last_updated: "2026-12-17T10:15:00.000Z"
-last_activity: 2026-12-17
+status: archived
+last_updated: "2026-12-23T23:50:00.000Z"
+last_activity: 2026-12-23
 progress:
   total_phases: 8
   completed_phases: 8
@@ -27,5 +27,5 @@ Workstream: `mens-hub-spoke-pipeline-v118` (`.planning/workstreams/mens-hub-spok
 
 Phase: 677 of 670–677 (COMPLETE)
 Plan: 8/8 complete
-Status: Milestone `v11.8` verified & audited (`v11.8-MILESTONE-AUDIT.md`)
-Last activity: 2026-12-17 — Wave 4 completed (`vox check scripts/mens-canary-pipeline.vox` 0 warnings, `V99-REGATE-POSTMORTEM` complete, `vox-eval` 261/261, `vllm_lora` 15/15, `vox-arch-check` exit 0)
+Status: Milestone `v11.8` merged (`f15328e28`, PR #826 on `2026-12-19`), cleaned up, and archived (`2026-12-23`, `.planning/milestones/v11.8-*.md`)
+Last activity: 2026-12-23 — Post-merge closeout (`DECISIONS.md`): fixed `telemetry_spool` poison-pill mock server deadlock, refactored `RepairEscalationCtx`, moved `credit_health` backoff constants to `vox_config::timeouts`, kept `rust_bench` tests on isolated temp target dirs after catching concurrent `candidate_eval` binary collision, archived `v11.8` milestone files (`CANARY-03..05` remain operator GPU runs).

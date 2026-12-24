@@ -85,8 +85,9 @@ pub(crate) use batch_and_eval_gate::apply_repair_escalation_to_config;
 #[cfg(feature = "eval-gate")]
 pub use batch_and_eval_gate::eval_gate_agent_loop_terminates_check;
 use batch_and_eval_gate::{
-    SchemaShieldAttempts, dispatch_tool_calls_batch, handle_repair_escalation_or_harvest_dpo,
-    is_read_only_memoizable, record_harness_issue_if_crossed,
+    RepairEscalationCtx, SchemaShieldAttempts, dispatch_tool_calls_batch,
+    handle_repair_escalation_or_harvest_dpo, is_read_only_memoizable,
+    record_harness_issue_if_crossed,
 };
 /// Run one user turn of the tool-calling agent loop to completion.
 ///
@@ -877,26 +878,26 @@ pub(crate) async fn run_agent_turn_with_cv(
                     },
                 );
                 let prev_repair_interventions = synchronous_repair_interventions;
-                handle_repair_escalation_or_harvest_dpo(
+                handle_repair_escalation_or_harvest_dpo(RepairEscalationCtx {
                     state,
                     session_id,
-                    Some(&turn_id),
-                    Some(&trace_id),
-                    &mut trace_seq,
+                    turn_id: Some(&turn_id),
+                    trace_id: Some(&trace_id),
+                    trace_seq: &mut trace_seq,
                     tool_result_event_id,
                     classified_spoke,
-                    &user_message,
+                    user_message: &user_message,
                     call,
-                    &mut content,
+                    content: &mut content,
                     is_error_or_verify_fail,
                     has_inline_verification_failure,
                     repair_repeated,
-                    &mut failed_tool_calls,
-                    &mut synchronous_repair_interventions,
-                    &mut repair_escalated,
-                    &mut auto_dpo_pairs_harvested,
-                    &mut telemetry,
-                )
+                    failed_tool_calls: &mut failed_tool_calls,
+                    synchronous_repair_interventions: &mut synchronous_repair_interventions,
+                    repair_escalated: &mut repair_escalated,
+                    auto_dpo_pairs_harvested: &mut auto_dpo_pairs_harvested,
+                    telemetry: &mut telemetry,
+                })
                 .await;
                 if trace_capture && synchronous_repair_interventions > prev_repair_interventions {
                     let eid = crate::trace_log::emit_trace_event(

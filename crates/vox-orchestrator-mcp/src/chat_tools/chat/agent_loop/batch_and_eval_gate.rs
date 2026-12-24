@@ -768,27 +768,48 @@ pub(super) fn consult_persisted_repair_breaker(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) async fn handle_repair_escalation_or_harvest_dpo(
-    state: &ServerState,
-    session_id: Option<&str>,
-    turn_id: Option<&str>,
-    trace_id: Option<&str>,
-    trace_seq: &mut i64,
-    tool_result_event_id: Option<i64>,
-    classified_spoke: vox_corpus::training::contract::OrganicSpokeKind,
-    user_message: &str,
-    call: &vox_actor_runtime::llm::EgressToolCall,
-    content: &mut String,
-    is_error_or_verify_fail: bool,
-    has_inline_verification_failure: bool,
-    repair_repeated: bool,
-    failed_tool_calls: &mut std::collections::HashMap<String, String>,
-    synchronous_repair_interventions: &mut usize,
-    repair_escalated: &mut bool,
-    auto_dpo_pairs_harvested: &mut usize,
-    telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
-) {
+pub(super) struct RepairEscalationCtx<'a> {
+    pub state: &'a ServerState,
+    pub session_id: Option<&'a str>,
+    pub turn_id: Option<&'a str>,
+    pub trace_id: Option<&'a str>,
+    pub trace_seq: &'a mut i64,
+    pub tool_result_event_id: Option<i64>,
+    pub classified_spoke: vox_corpus::training::contract::OrganicSpokeKind,
+    pub user_message: &'a str,
+    pub call: &'a vox_actor_runtime::llm::EgressToolCall,
+    pub content: &'a mut String,
+    pub is_error_or_verify_fail: bool,
+    pub has_inline_verification_failure: bool,
+    pub repair_repeated: bool,
+    pub failed_tool_calls: &'a mut std::collections::HashMap<String, String>,
+    pub synchronous_repair_interventions: &'a mut usize,
+    pub repair_escalated: &'a mut bool,
+    pub auto_dpo_pairs_harvested: &'a mut usize,
+    pub telemetry: &'a mut std::collections::HashMap<String, serde_json::Value>,
+}
+
+pub(super) async fn handle_repair_escalation_or_harvest_dpo(ctx: RepairEscalationCtx<'_>) {
+    let RepairEscalationCtx {
+        state,
+        session_id,
+        turn_id,
+        trace_id,
+        trace_seq,
+        tool_result_event_id,
+        classified_spoke,
+        user_message,
+        call,
+        content,
+        is_error_or_verify_fail,
+        has_inline_verification_failure,
+        repair_repeated,
+        failed_tool_calls,
+        synchronous_repair_interventions,
+        repair_escalated,
+        auto_dpo_pairs_harvested,
+        telemetry,
+    } = ctx;
     consult_persisted_repair_breaker(
         state.workspace_root.as_deref(),
         call,
