@@ -47,6 +47,7 @@ pub const D_180S: Duration = Duration::from_secs(180);
 pub const D_195S: Duration = Duration::from_secs(195);
 pub const D_300S: Duration = Duration::from_secs(300);
 pub const D_600S: Duration = Duration::from_secs(600);
+pub const D_900S: Duration = Duration::from_secs(900);
 pub const D_1800S: Duration = Duration::from_secs(1800);
 pub const D_3600S: Duration = Duration::from_secs(3600);
 

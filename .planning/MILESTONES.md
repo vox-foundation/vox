@@ -1,5 +1,18 @@
 # Milestones
 
+## v11.8 MENS Hub-and-Spoke, 4-Tier Triage & Zero-Regret Post-Training Pipeline (Shipped: 2026-12-19; Archived: 2026-12-23)
+
+**Phases completed:** 8 phases (`Phases 670–677`), 45/48 requirements software/contract-complete (`CANARY-03..05` operator GPU runs remaining) — merged via PR #826 (`f15328e28`)  
+**Archive (`v11.8`):** [`v11.8-ROADMAP.md`](milestones/v11.8-ROADMAP.md) | [`v11.8-REQUIREMENTS.md`](milestones/v11.8-REQUIREMENTS.md) | [`v11.8-MILESTONE-AUDIT.md`](milestones/v11.8-MILESTONE-AUDIT.md) | [`v11.8-DECISIONS.md`](milestones/v11.8-DECISIONS.md)
+
+**Key accomplishments:**
+
+- **SSOT Collapse, Tri-State Relative Gate & Clean Corpus (`Phases 670–671`, `SSOT-01..06`, `GATE-10..15`, `CORP-01..06`):** Unified spoke/preset/precision contracts on the `Qwen3.5/3.8` ladder, shipped `relative_gate` (`PASS | FAIL | INCONCLUSIVE` + McNemar power) and 3-attempt ledger, upgraded `HeldoutFirewall` to 4 layers, and expanded primary eval suites to `n >= 105`.
+- **4-Tier Execution Triage, Star Topology & Grammar Export (`Phases 672–674`, `TRIAGE-01..06`, `CTRL-01..06`, `GRAM-01..05`):** Added RTK stdout pruning, `31/31` HIR `correction_hint` cards, calibrated Tier-1 encoder routing, monotonic MCP tool shortlisting, `SchemaShield-Lite`, Rule-of-2 session scoping, `BLAKE3` MCP pinning, `--offline` privacy ledger, and full-module GBNF/Lark/XGrammar-2 export.
+- **Six-Hub Hardening & Canary Pipeline (`Phases 675–677`, `HUBS-01..07`, `CANARY-01..02, 06..07`):** Enforced 2-step FP16 fusion, CVE-patched engine pins, `scripts/mens-canary-pipeline.vox`, `v9.9` re-gate postmortem, and `vLLM` aLoRA prototype. Hardware-dependent `CANARY-03..05` GPU runs remain operator-only.
+
+---
+
 ## v7.8 Lease-Managed Local Model Supervision, Progressive MENS Readiness, Multi-Factor Auto Model Scoring, Populi QUIC Mesh Inference & Progressive-Disclosure Chat Provenance (Shipped: 2026-12-10)
 
 **Phases completed:** 6 phases (`Phases 459–464`), 24/24 requirements verified (`100%`) — 5-axis `/gsd-code-review --fix` remediated ([`464-REVIEW.md`](workstreams/local-model-lifecycle-v78/phases/464-live-prod-verification-and-cv-flywheel-closure/464-REVIEW.md), [`464-REVIEW-FIX.md`](workstreams/local-model-lifecycle-v78/phases/464-live-prod-verification-and-cv-flywheel-closure/464-REVIEW-FIX.md))  
