@@ -1,6 +1,6 @@
 //! SchemaShield: pre-dispatch JSON argument validation and one-shot constrained repair (`TRIAGE-05`).
 //!
-//! Validates tool arguments against [`crate::input_schemas::tool_input_schema`], emits a
+//! Validates tool arguments against `crate::input_schemas::tool_input_schema`, emits a
 //! [`CanonicalToolCard`] error payload with Levenshtein-based drifted-key suggestions on the
 //! first failed attempt (`repair_attempt == 0`) along with a strict JSON Schema for constrained
 //! repair, and terminates (`TerminalReject`) when `repair_attempt >= 1`.
@@ -372,7 +372,7 @@ const DISPATCH_META_KEYS: [&str; 7] = [
     "parent_task_id",
 ];
 
-/// Validate `args` for `tool_name` against the registry + [`crate::input_schemas::tool_input_schema`],
+/// Validate `args` for `tool_name` against the registry + `crate::input_schemas::tool_input_schema`,
 /// returning a one-shot constrained-repair card on `repair_attempt == 0` or a terminal rejection on
 /// `repair_attempt >= 1` (`TRIAGE-05`).
 ///

@@ -222,7 +222,7 @@ pub fn scrub_turn(text: &str) -> Result<(String, usize), ContextRefusal> {
     Ok((kept.to_string(), redactions))
 }
 
-/// The last [`MAX_DRAFT_CHARS`] characters of a draft: all the engine ever reads of it.
+/// The last `MAX_DRAFT_CHARS` characters of a draft: all the engine ever reads of it.
 #[must_use]
 pub fn tail_draft(text: &str) -> &str {
     tail_chars(text, MAX_DRAFT_CHARS)

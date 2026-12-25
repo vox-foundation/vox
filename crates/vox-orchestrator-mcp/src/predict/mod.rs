@@ -1,8 +1,8 @@
 //! Local-first prediction engine core (664-03): the privacy boundary that decides where a
 //! prediction request may go and which text may leave the process.
 //!
-//! Layout: [`route`] resolves a route (a loopback model, or a cloud model only with a
-//! [`route::CloudGrant`]); [`context`] builds the only text that may be sent; [`messages`]
+//! Layout: `route` resolves a route (a loopback model, or a cloud model only with a
+//! `route::CloudGrant`); [`context`] builds the only text that may be sent; `messages`
 //! assembles the three prompt messages; [`dispatch`] holds the single outbound call site.
 
 pub mod benchmark;

@@ -2,8 +2,8 @@
 //!
 //! Untrusted text (web pages, external MCP results, anything the planner marks with
 //! `__quarantine_schema`) never reaches the planning model raw. A privilege-free
-//! reader ([`QuarantinedReader`]: it is handed only the raw text and the schema, no
-//! state, tools or network) proposes field values; [`seal`] then type-checks them
+//! reader (`QuarantinedReader`: it is handed only the raw text and the schema, no
+//! state, tools or network) proposes field values; `seal` then type-checks them
 //! against the schema:
 //!
 //! - `bool`, `integer` (range-checked) and `enum` (closed set) values are returned
@@ -11,14 +11,14 @@
 //! - `text` values are stored here and replaced by an opaque handle (`$q:<16 hex>`).
 //!   The planner can pass a handle on, but never reads it.
 //!
-//! At dispatch, [`enforce_taint_flow`] refuses any call whose arguments hold a
+//! At dispatch, `enforce_taint_flow` refuses any call whose arguments hold a
 //! handle when the tool touches a Rule-of-2 axis beyond untrusted input (private
 //! workspace / secrets, or external egress / state mutation). Benign tools get the
 //! handle resolved, and their output is quarantined in turn, so taint propagates.
 //!
 //! The default reader is extractive (JSON keys, then `key: value` lines). A model
 //! reader (CaMeL's Q-LLM) plugs in behind the same trait; its output goes through
-//! the same [`seal`] check, so a hijacked reader still cannot widen the types.
+//! the same `seal` check, so a hijacked reader still cannot widen the types.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::OnceLock;
@@ -111,7 +111,7 @@ impl QuarantineSchema {
 /// The quarantined (privilege-free) reader. It sees only `raw` and `schema`.
 pub trait QuarantinedReader: Send + Sync {
     fn name(&self) -> &'static str;
-    /// Propose a value per schema field. Output is untrusted and re-checked by [`seal`].
+    /// Propose a value per schema field. Output is untrusted and re-checked by `seal`.
     fn read(&self, raw: &str, schema: &QuarantineSchema) -> Map<String, Value>;
 }
 
@@ -188,7 +188,7 @@ impl QuarantinedReader for ExtractiveReader {
 
 /// Model-backed reader (CaMeL Q-LLM) over an OpenAI-compatible `/v1/chat/completions` server,
 /// enabled by `VOX_CAMEL_READER_URL` (+ optional `VOX_CAMEL_READER_MODEL`). It gets only the raw
-/// text and schema, no tools. Its JSON is untrusted: [`seal`] still enforces every field type.
+/// text and schema, no tools. Its JSON is untrusted: `seal` still enforces every field type.
 /// Any transport/parse failure falls back to [`ExtractiveReader`].
 pub struct ModelReader {
     url: String,

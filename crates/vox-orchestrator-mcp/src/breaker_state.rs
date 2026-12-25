@@ -3,7 +3,7 @@
 //! The agent loop already caps repair retries within one turn; this store carries
 //! the count across turns and sessions per `(workspace, file)`, so an agent cannot
 //! loop on the same broken file forever by starting new sessions. Entries expire
-//! after [`BreakerStore::ttl_secs`] without a new failure, and a success resets them.
+//! after `BreakerStore::ttl_secs` without a new failure, and a success resets them.
 //!
 //! Writes are atomic (temp file in the same directory, then rename). A corrupt or
 //! unreadable state file never wedges the agent: it is moved aside to

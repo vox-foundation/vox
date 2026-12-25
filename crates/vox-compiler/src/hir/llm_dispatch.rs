@@ -3,8 +3,8 @@
 //! An `@ai` function lowers to an `async fn` whose body calls
 //! `vox_actor_runtime::llm::llm_chat` (see `vox-codegen` `ai_fixture/llm.rs`). For that
 //! dispatch to be reachable, every direct call to an `@ai` function — and, transitively,
-//! to any function made async by such a call — must be awaited. [`await_llm_calls`]
-//! marks those call sites; [`validate_llm_dispatch`] reports the shapes the lowering
+//! to any function made async by such a call — must be awaited. `await_llm_calls`
+//! marks those call sites; `validate_llm_dispatch` reports the shapes the lowering
 //! cannot express.
 
 use std::collections::HashSet;
