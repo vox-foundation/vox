@@ -391,6 +391,9 @@ pattern          = 'jj_lib::'
 file_glob        = "crates/**/*.rs"
 exempt_files     = [
     "crates/vox-vcs/src/jj_backend.rs",
+    "crates/vox-vcs/src/jj_workspace.rs",
+    "crates/vox-vcs/src/jj_curation.rs",
+    "crates/vox-vcs/src/jj_git_sync.rs",
 ]
 allow_annotation = "// vox-arch-check: allow jj-lib"
 reason           = "All jj-lib calls must live in vox-vcs so the unstable jj-lib API has one auditable blast radius."

@@ -1845,6 +1845,36 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_jj_op_restore",
+      "mcp_tool": "vox_jj_op_restore",
+      "implicit": false,
+      "title": "JJ Operation Restore",
+      "description_model": "Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).",
+      "side_effect_class": "writes_files",
+      "scope_kind": "repository",
+      "reversible": false,
+      "requires_repo": true,
+      "preferred_for_models": false,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_jj_workspace_status",
+      "mcp_tool": "vox_jj_workspace_status",
+      "implicit": false,
+      "title": "JJ Workspace Status",
+      "description_model": "Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_journey_canonical_steps",
       "mcp_tool": "vox_journey_canonical_steps",
       "implicit": false,
@@ -2711,6 +2741,36 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_project_capsule_list",
+      "mcp_tool": "vox_project_capsule_list",
+      "implicit": false,
+      "title": "Project Capsule List",
+      "description_model": "List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_project_capsule_upsert",
+      "mcp_tool": "vox_project_capsule_upsert",
+      "implicit": false,
+      "title": "Project Capsule Upsert",
+      "description_model": "Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.",
+      "side_effect_class": "writes_files",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": false,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_project_init",
       "mcp_tool": "vox_project_init",
       "implicit": false,
@@ -3083,6 +3143,21 @@
       "title": "Run Tests",
       "description_model": "Run cargo test for a specific crate, optionally filtered by test name.",
       "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_scheduler_queue_status",
+      "mcp_tool": "vox_scheduler_queue_status",
+      "implicit": false,
+      "title": "Scheduler Queue Status",
+      "description_model": "Return read-only pity-timer scheduler policy and active queue score breakdowns.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": false,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
       "curated": true
     },
     {

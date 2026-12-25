@@ -13,11 +13,22 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 15
     groups:
+      jujutsu:
+        patterns:
+          - "jj-lib*"
+          - "jj-*"
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
       rust-deps:
         patterns:
           - "*"
+        exclude-patterns:
+          - "jj-lib*"
+          - "jj-*"
         update-types:
           - "minor"
           - "patch"
