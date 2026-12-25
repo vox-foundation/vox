@@ -62,11 +62,16 @@ impl EphemeralEnvAllocator {
         if let Some(existing) = self.active.get(&key) {
             return Ok(existing.clone());
         }
+        if self.ports_per_slot == 0 {
+            return Err("ports_per_slot must be >= 1".to_owned());
+        }
         let slot_index = self
             .free_slots
             .pop_first()
             .ok_or_else(|| format!("all {} ephemeral slots in use", self.max_concurrent_slots))?;
-        let offset = (slot_index as u16)
+        let slot_u16 = u16::try_from(slot_index)
+            .map_err(|_| "ephemeral slot index exceeds u16::MAX".to_owned())?;
+        let offset = slot_u16
             .checked_mul(self.ports_per_slot)
             .ok_or_else(|| "ephemeral port range overflow".to_owned())?;
         let port_start = self

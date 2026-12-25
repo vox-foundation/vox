@@ -87,18 +87,38 @@ impl ProjectCapsuleStore {
         Ok(self.projects_dir.join(format!("{slug}.json")))
     }
 
-    /// Atomically persist a capsule manifest (write temp file + rename).
+    /// Atomically persist a capsule manifest (unique temp file + rename).
     pub fn save(&self, record: &CapsuleManifestRecord) -> Result<PathBuf, String> {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
         let target = self.manifest_path(&record.slug)?;
         std::fs::create_dir_all(&self.projects_dir)
             .map_err(|e| format!("create projects dir: {e}"))?;
-        let tmp =
-            self.projects_dir
-                .join(format!(".{}.json.tmp.{}", record.slug, std::process::id()));
+        let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp = self.projects_dir.join(format!(
+            ".{}.json.tmp.{}.{}",
+            record.slug,
+            std::process::id(),
+            seq
+        ));
         let bytes =
             serde_json::to_vec_pretty(record).map_err(|e| format!("serialize capsule: {e}"))?;
-        std::fs::write(&tmp, bytes).map_err(|e| format!("write temp capsule: {e}"))?;
-        std::fs::rename(&tmp, &target).map_err(|e| format!("rename capsule: {e}"))?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| format!("create temp capsule: {e}"))?;
+        if let Err(e) = f.write_all(&bytes).and_then(|()| f.sync_all()) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("write temp capsule: {e}"));
+        }
+        drop(f);
+        if let Err(e) = std::fs::rename(&tmp, &target) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("rename capsule: {e}"));
+        }
         Ok(target)
     }
 
@@ -123,9 +143,22 @@ impl ProjectCapsuleStore {
             if path.extension().and_then(|s| s.to_str()) != Some("json") {
                 continue;
             }
-            let raw = std::fs::read_to_string(&path).map_err(|e| format!("read capsule: {e}"))?;
-            let rec: CapsuleManifestRecord =
-                serde_json::from_str(&raw).map_err(|e| format!("parse capsule: {e}"))?;
+            if std::fs::symlink_metadata(&path)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(true)
+            {
+                continue;
+            }
+            let Ok(raw) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(rec) = serde_json::from_str::<CapsuleManifestRecord>(&raw) else {
+                continue;
+            };
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            if rec.slug != stem || validate_slug(&rec.slug).is_err() {
+                continue;
+            }
             records.push(rec);
         }
         records.sort_by(|a, b| a.slug.cmp(&b.slug));
@@ -147,6 +180,12 @@ impl ProjectCapsuleStore {
         slug: &str,
         binding: RepoBindingRecord,
     ) -> Result<CapsuleManifestRecord, String> {
+        if binding.repository_id.trim().is_empty()
+            || binding.root_path.as_os_str().is_empty()
+            || binding.integration_bookmark.trim().is_empty()
+        {
+            return Err("repo binding requires non-empty repository_id, root_path, and integration_bookmark".to_owned());
+        }
         let mut record = self.load(slug)?;
         record
             .repo_bindings

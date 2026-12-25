@@ -49,7 +49,7 @@ export function ProjectTabsBar({
         aria-label="Project tabs"
         className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto"
       >
-        {projects.map((project) => {
+        {projects.map((project, index) => {
           const isActive = project.project_id === activeProjectId;
           const conflicts = conflictCounts?.[project.project_id] ?? 0;
           const repoCount = project.repo_bindings.length;
@@ -59,8 +59,29 @@ export function ProjectTabsBar({
               type="button"
               role="tab"
               aria-selected={isActive}
+              tabIndex={isActive ? 0 : -1}
               data-project-tab={project.slug}
               onClick={() => setActiveProjectId(project.project_id)}
+              onKeyDown={(e) => {
+                if (projects.length === 0) return;
+                let nextIdx: number | null = null;
+                if (e.key === 'ArrowRight') nextIdx = (index + 1) % projects.length;
+                else if (e.key === 'ArrowLeft')
+                  nextIdx = (index - 1 + projects.length) % projects.length;
+                else if (e.key === 'Home') nextIdx = 0;
+                else if (e.key === 'End') nextIdx = projects.length - 1;
+                if (nextIdx !== null) {
+                  e.preventDefault();
+                  const next = projects[nextIdx];
+                  if (next) {
+                    setActiveProjectId(next.project_id);
+                    const btn = e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                      `[data-project-tab="${next.slug}"]`,
+                    );
+                    btn?.focus();
+                  }
+                }
+              }}
               className={cn(
                 'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
                 isActive

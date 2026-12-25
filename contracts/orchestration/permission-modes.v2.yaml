@@ -148,11 +148,12 @@ risk_classes:
     class: destructive
     reversible: false
     always_requires_approval: true
-    floor: null
+    floor: history_rewrite
     rationale: >
       Restores a Jujutsu operation checkpoint across the repository working
       copy and operation view (v12.4 CDX-03). Always parks for human approval
-      even under accept_all or persisted allowlist.
+      even under accept_all or persisted allowlist, and cannot be self-approved
+      by an in-process agent dispatcher.
 
 # Any tool absent from `risk_classes` is treated as `unknown` and is NEVER
 # auto-approved by permission_mode or the allowlist — this preserves today's
@@ -225,6 +226,7 @@ floor_categories:
       Unconditionally rewrites or destroys repository history, or executes a
       history-rewriting shell command.
     tools:
+      - vox_jj_op_restore
       - vox_snapshot_restore
       - vox_undo
       - vox_workspace_merge

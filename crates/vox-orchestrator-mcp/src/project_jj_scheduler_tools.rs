@@ -51,8 +51,8 @@ pub struct SchedulerQueueStatusDto {
 
 fn validate_op_hex(op_id: &str) -> Result<String, String> {
     let trimmed = op_id.trim();
-    if trimmed.is_empty() || trimmed.len() > 128 {
-        return Err("op_id must be a non-empty hex string (1..=128 chars)".to_owned());
+    if trimmed.is_empty() || trimmed.len() > 128 || !trimmed.len().is_multiple_of(2) {
+        return Err("op_id must be a non-empty even-length hex string (2..=128 chars)".to_owned());
     }
     if !trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(format!("op_id must be hexadecimal: '{trimmed}'"));
@@ -110,57 +110,32 @@ pub async fn project_capsule_upsert(state: &ServerState, args: serde_json::Value
 
 /// Return read-only Jujutsu workspace status (via `vox_orchestrator::vcs_bridge`).
 pub async fn jj_workspace_status(state: &ServerState, _args: serde_json::Value) -> String {
-    #[cfg(feature = "jj")]
-    {
-        let root = &state.repository.root;
-        match vcs_bridge::current_revision(root).await {
-            Ok(rev) => {
-                let conflict_count = vcs_bridge::readonly_conflicts(root)
-                    .await
-                    .map(|c| c.len())
-                    .unwrap_or(0);
-                ToolResult::ok(JjWorkspaceStatusDto {
-                    repo_root: root.display().to_string(),
-                    feature_enabled: true,
-                    change_id: Some(rev.change_id.0),
-                    commit_id: Some(rev.commit_id.0),
-                    op_id: Some(rev.op_id.0),
-                    conflict_count,
-                    message: None,
-                })
-                .to_json()
-            }
-            Err(e) => ToolResult::ok(JjWorkspaceStatusDto {
-                repo_root: root.display().to_string(),
-                feature_enabled: true,
-                change_id: None,
-                commit_id: None,
-                op_id: None,
-                conflict_count: 0,
-                message: Some(e.to_string()),
-            })
-            .to_json(),
-        }
-    }
-    #[cfg(not(feature = "jj"))]
-    {
-        let _ = vcs_bridge::VcsBridgeError::FeatureDisabled;
-        ToolResult::ok(JjWorkspaceStatusDto {
-            repo_root: state.repository.root.display().to_string(),
-            feature_enabled: false,
-            change_id: None,
-            commit_id: None,
-            op_id: None,
-            conflict_count: 0,
-            message: Some("jj feature disabled in this build".to_owned()),
-        })
-        .to_json()
-    }
+    let root = &state.repository.root;
+    let probe = vcs_bridge::probe_workspace_status(root).await;
+    ToolResult::ok(JjWorkspaceStatusDto {
+        repo_root: root.display().to_string(),
+        feature_enabled: probe.feature_enabled,
+        change_id: probe.change_id,
+        commit_id: probe.commit_id,
+        op_id: probe.op_id,
+        conflict_count: probe.conflict_count,
+        message: probe.message,
+    })
+    .to_json()
 }
 
 /// Restore a Jujutsu operation checkpoint across the active repository working copy.
-/// Always gated behind `always_requires_approval: true` in `permission_modes.rs`.
+/// Always gated behind `always_requires_approval: true` AND `HISTORY_REWRITE_TOOLS` floor.
 pub async fn jj_op_restore(state: &ServerState, args: serde_json::Value) -> String {
+    if let Some(req_repo) = args.get("repository_id").and_then(|v| v.as_str()) {
+        if req_repo != state.repository.repository_id {
+            return ToolResult::<()>::err(format!(
+                "repository_id mismatch: requested '{req_repo}', active repo is '{}'",
+                state.repository.repository_id
+            ))
+            .to_json();
+        }
+    }
     let raw_op = args.get("op_id").and_then(|v| v.as_str()).unwrap_or("");
     let op_hex = match validate_op_hex(raw_op) {
         Ok(h) => h,
@@ -169,6 +144,7 @@ pub async fn jj_op_restore(state: &ServerState, args: serde_json::Value) -> Stri
     match vcs_bridge::restore_checkpoint(&state.repository.root, &op_hex).await {
         Ok(meta) => ToolResult::ok(serde_json::json!({
             "restored": true,
+            "repository_id": state.repository.repository_id,
             "op_id": op_hex,
             "revision": serde_json::to_value(meta).unwrap_or(serde_json::Value::Null),
         }))

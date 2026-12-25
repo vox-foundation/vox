@@ -16,19 +16,16 @@ use tokio::sync::Notify;
 pub struct WorkDedupKey(pub String);
 
 impl WorkDedupKey {
-    /// Compute a canonical BLAKE3 hex key over `(repo_id, jj_tree_id, task_kind, payload)`.
+    /// Compute a canonical length-prefixed BLAKE3 hex key over `(repo_id, jj_tree_id, task_kind, payload)`.
     #[must_use]
     pub fn compute(repo_id: &str, jj_tree_id: &str, task_kind: &str, payload: &str) -> Self {
         let mut buf = Vec::with_capacity(
-            repo_id.len() + jj_tree_id.len() + task_kind.len() + payload.len() + 3,
+            repo_id.len() + jj_tree_id.len() + task_kind.len() + payload.len() + 32,
         );
-        buf.extend_from_slice(repo_id.as_bytes());
-        buf.push(0);
-        buf.extend_from_slice(jj_tree_id.as_bytes());
-        buf.push(0);
-        buf.extend_from_slice(task_kind.as_bytes());
-        buf.push(0);
-        buf.extend_from_slice(payload.as_bytes());
+        for part in [repo_id, jj_tree_id, task_kind, payload] {
+            buf.extend_from_slice(&(part.len() as u64).to_le_bytes());
+            buf.extend_from_slice(part.as_bytes());
+        }
         let digest = vox_crypto::secure_hash(&buf);
         Self(vox_crypto::hex_encode(&digest))
     }
@@ -103,8 +100,14 @@ impl SingleFlightDedupBus {
                     }) if *expires_at_ms > now_ms => {
                         return Ok(payload.clone());
                     }
-                    Some(DedupEntry::InFlight(notify)) => Some(notify.clone()),
+                    Some(DedupEntry::InFlight(notify)) => {
+                        let mut notified = Box::pin(notify.clone().notified_owned());
+                        notified.as_mut().enable();
+                        Some(notified)
+                    }
                     _ => {
+                        // Prune expired completed entries on insert to bound memory.
+                        map.retain(|_, v| !matches!(v, DedupEntry::Completed { expires_at_ms, .. } if *expires_at_ms <= now_ms));
                         let notify = Arc::new(Notify::new());
                         map.insert(key.clone(), DedupEntry::InFlight(notify.clone()));
                         drop(map);
@@ -140,8 +143,8 @@ impl SingleFlightDedupBus {
                 }
             };
 
-            if let Some(notify) = waiter {
-                notify.notified().await;
+            if let Some(notified) = waiter {
+                notified.await;
             }
         }
     }

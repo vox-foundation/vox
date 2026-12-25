@@ -104,8 +104,8 @@ export function PitySchedulerTelemetryStrip({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] text-text-muted">
-                  <span>score {b.total_score}</span>
-                  <span>pity +{b.pity_bonus}</span>
+                  <span>score {b.total_score.toFixed(1)}</span>
+                  <span>pity +{b.pity_bonus.toFixed(1)}</span>
                   <span>ceiling {Math.ceil(b.ceiling_remaining_ms / 1000)}s</span>
                   <span>affinity +{b.affinity_bonus}</span>
                   {b.swap_penalty > 0 && <span>swap -{b.swap_penalty}</span>}

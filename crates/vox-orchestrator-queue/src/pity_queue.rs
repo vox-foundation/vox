@@ -130,7 +130,9 @@ impl PityFairQueue {
         let pity_bonus = if aged_ms == 0 {
             0.0
         } else {
-            self.policy.aging_alpha * (aged_ms as f64 / 1000.0).powf(self.policy.aging_gamma)
+            let raw =
+                self.policy.aging_alpha * (aged_ms as f64 / 1000.0).powf(self.policy.aging_gamma);
+            if raw.is_finite() { raw } else { 1.0e9 }
         };
         let ceiling_remaining_ms = self.policy.starvation_ceiling_ms.saturating_sub(wait_ms);
         let ceiling_override = wait_ms >= self.policy.starvation_ceiling_ms;
@@ -163,7 +165,7 @@ impl PityFairQueue {
 
     fn foreground_share_would_exceed_cap(&self) -> bool {
         let window = self.policy.monopoly_window_len.max(1);
-        if self.recent_tiers.len() < 4 {
+        if self.recent_tiers.len() < window.min(4) {
             return false;
         }
         let fg_count = self
@@ -171,8 +173,15 @@ impl PityFairQueue {
             .iter()
             .filter(|t| **t == QueuePriorityTier::ForegroundInteractive)
             .count();
-        let denom = (self.recent_tiers.len() + 1).min(window) as f64;
-        ((fg_count + 1) as f64) / denom > self.policy.foreground_monopoly_cap
+        let evicts_fg = self.recent_tiers.len() == window
+            && matches!(
+                self.recent_tiers.front(),
+                Some(QueuePriorityTier::ForegroundInteractive)
+            );
+        let next_fg = fg_count + usize::from(!evicts_fg);
+        let denom =
+            (self.recent_tiers.len() + usize::from(self.recent_tiers.len() < window)) as f64;
+        (next_fg as f64) / denom > self.policy.foreground_monopoly_cap
     }
 
     fn ranked_indices(
@@ -197,10 +206,14 @@ impl PityFairQueue {
             b.ceiling_override
                 .cmp(&a.ceiling_override)
                 .then_with(|| {
-                    if throttle_fg {
+                    if throttle_fg && !a.ceiling_override && !b.ceiling_override {
                         let a_fg = a.tier == QueuePriorityTier::ForegroundInteractive;
                         let b_fg = b.tier == QueuePriorityTier::ForegroundInteractive;
                         a_fg.cmp(&b_fg)
+                    } else if a.ceiling_override && b.ceiling_override {
+                        self.pending[*ia]
+                            .enqueued_at_ms
+                            .cmp(&self.pending[*ib].enqueued_at_ms)
                     } else {
                         std::cmp::Ordering::Equal
                     }

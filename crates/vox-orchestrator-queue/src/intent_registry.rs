@@ -92,11 +92,13 @@ impl CrossTabIntentRegistry {
         let agent_source = agent_source.into();
         let jj_change_id = jj_change_id.into();
         let mut map = self.leases.write();
+        map.retain(|_, v| v.expires_at_ms > now_ms);
 
         if let Some(existing) = map.get(&key) {
             let expired = existing.expires_at_ms <= now_ms;
-            let same_holder =
-                existing.project_id == project_id && existing.jj_change_id == jj_change_id;
+            let same_holder = existing.project_id == project_id
+                && existing.agent_source == agent_source
+                && existing.jj_change_id == jj_change_id;
             if !expired && !same_holder {
                 return LeaseAcquireOutcome::Conflict(IntentConflictWarning {
                     key: existing.key.clone(),
@@ -139,6 +141,9 @@ impl CrossTabIntentRegistry {
                 "stale fencing epoch {fencing_epoch}; current is {}",
                 lease.fencing_epoch
             ));
+        }
+        if lease.expires_at_ms <= now_ms {
+            return Err("intent lease expired; must reacquire".to_owned());
         }
         lease.expires_at_ms = now_ms.saturating_add(ttl_ms);
         Ok(lease.clone())

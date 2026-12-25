@@ -42,6 +42,10 @@ pub enum CapsuleConversionError {
     EmptyBookmark(String),
     #[error("empty repo root_path for repository '{0}'")]
     EmptyRootPath(String),
+    #[error("duplicate repository_id '{0}' in capsule")]
+    DuplicateRepositoryId(String),
+    #[error("scoped_instructions exceeds maximum length (65536 bytes)")]
+    InstructionsTooLarge,
 }
 
 fn priority_tier_to_str(tier: ProjectPriorityTier) -> &'static str {
@@ -113,11 +117,20 @@ pub fn capsule_from_record(
         ProjectId::new(record.project_id).map_err(CapsuleConversionError::InvalidProjectId)?;
     validate_project_slug(&record.slug).map_err(CapsuleConversionError::InvalidSlug)?;
     let priority_tier = parse_priority_tier(&record.priority_tier)?;
+    if record.scoped_instructions.len() > 65_536 {
+        return Err(CapsuleConversionError::InstructionsTooLarge);
+    }
 
+    let mut seen_repos = std::collections::HashSet::with_capacity(record.repo_bindings.len());
     let mut repo_bindings = Vec::with_capacity(record.repo_bindings.len());
     for b in record.repo_bindings {
         if b.repository_id.trim().is_empty() {
             return Err(CapsuleConversionError::EmptyRepositoryId);
+        }
+        if !seen_repos.insert(b.repository_id.clone()) {
+            return Err(CapsuleConversionError::DuplicateRepositoryId(
+                b.repository_id,
+            ));
         }
         if b.root_path.as_os_str().is_empty() {
             return Err(CapsuleConversionError::EmptyRootPath(b.repository_id));
@@ -135,6 +148,11 @@ pub fn capsule_from_record(
         });
     }
 
+    let mut protected_bookmarks = record.protected_bookmarks;
+    if !protected_bookmarks.iter().any(|b| b == "main") {
+        protected_bookmarks.push("main".to_owned());
+    }
+
     Ok(ProjectCapsuleV1 {
         project_id,
         slug: record.slug,
@@ -143,7 +161,7 @@ pub fn capsule_from_record(
         repo_bindings,
         scoped_instructions: record.scoped_instructions,
         pinned_kb_shards: record.pinned_kb_shards,
-        protected_bookmarks: record.protected_bookmarks,
+        protected_bookmarks,
         created_at_ms: record.created_at_ms,
     })
 }
@@ -349,7 +367,8 @@ impl ProjectCoordinator {
                 let maybe_handle = self
                     .handles
                     .iter()
-                    .find(|((p, r, _), _)| p == &capsule.slug && r == &binding.repository_id)
+                    .filter(|((p, r, _), _)| p == &capsule.slug && r == &binding.repository_id)
+                    .min_by_key(|((_, _, slot), _)| slot.as_str())
                     .map(|(_, h)| h);
                 if let Some(handle) = maybe_handle {
                     let changes = handle

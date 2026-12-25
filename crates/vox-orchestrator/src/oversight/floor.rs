@@ -62,8 +62,12 @@ impl FloorCategory {
 }
 
 /// Tools whose invocation unconditionally rewrites or destroys repository history.
-pub const HISTORY_REWRITE_TOOLS: &[&str] =
-    &["vox_snapshot_restore", "vox_undo", "vox_workspace_merge"];
+pub const HISTORY_REWRITE_TOOLS: &[&str] = &[
+    "vox_jj_op_restore",
+    "vox_snapshot_restore",
+    "vox_undo",
+    "vox_workspace_merge",
+];
 
 /// Tools whose invocation grants elevated or future permissions.
 pub const POLICY_GRANT_TOOLS: &[&str] = &[
@@ -560,7 +564,12 @@ pub mod safety_floor_tests {
     fn safety_floor_history_tools() {
         let root = Path::new("/tmp/test-repo");
         let empty_args = json!({});
-        for tool in ["vox_snapshot_restore", "vox_undo", "vox_workspace_merge"] {
+        for tool in [
+            "vox_jj_op_restore",
+            "vox_snapshot_restore",
+            "vox_undo",
+            "vox_workspace_merge",
+        ] {
             let input = FloorInput::tool(tool, &empty_args, root);
             assert_eq!(
                 classify_floor(&input),

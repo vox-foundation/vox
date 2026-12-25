@@ -61,8 +61,8 @@ fn build_base_ignores(
 }
 
 impl JjBackend {
-    /// Open an existing named workspace (e.g. `ws-<proj>-<repo>-<slot>`).
-    pub async fn open_named_workspace(root: &Path, _ws_name: &str) -> Result<Self, VcsError> {
+    /// Open an existing named workspace (e.g. `ws-<proj>-<repo>-<slot>`), verifying its name matches `ws_name`.
+    pub async fn open_named_workspace(root: &Path, ws_name: &str) -> Result<Self, VcsError> {
         let settings = Self::bot_settings()?;
         let store_factories = default_backend_factories();
         let wc_factories = default_working_copy_factories();
@@ -70,6 +70,12 @@ impl JjBackend {
             .create(root)
             .and_then(|loader| loader.load(&settings, &store_factories, &wc_factories))
             .map_err(|e| VcsError::Unavailable(format!("jj open_named_workspace: {e}")))?;
+        let actual = workspace.workspace_name().as_str();
+        if actual != ws_name {
+            return Err(VcsError::Unavailable(format!(
+                "jj open_named_workspace: expected '{ws_name}', found '{actual}'"
+            )));
+        }
         let repo = workspace
             .load_at_head()
             .await
@@ -422,21 +428,24 @@ impl JjBackend {
         let freshness = WorkingCopyFreshness::check_stale(locked.locked_wc(), &wc_commit, &repo)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj check_stale: {e}")))?;
-        st.repo = repo;
-        Ok(match freshness {
+        let status = match freshness {
             WorkingCopyFreshness::Fresh => WorkspaceFreshnessStatus::Fresh,
-            WorkingCopyFreshness::Updated(_) => WorkspaceFreshnessStatus::Updated,
+            WorkingCopyFreshness::Updated(op) => {
+                locked.finish(op.id().clone()).await.map_err(|e| {
+                    VcsError::Unavailable(format!("jj check_freshness finish: {e}"))
+                })?;
+                WorkspaceFreshnessStatus::Updated
+            }
             WorkingCopyFreshness::WorkingCopyStale => WorkspaceFreshnessStatus::Stale,
             WorkingCopyFreshness::SiblingOperation => WorkspaceFreshnessStatus::SiblingOperation,
-        })
+        };
+        st.repo = repo;
+        Ok(status)
     }
 
-    /// Update a stale workspace cleanly, preserving dirty edits via a recovery commit (`DDD-P5`).
+    /// Update a stale workspace cleanly, only creating a recovery commit when
+    /// `WorkingCopyFreshness::WorkingCopyStale` is reported (`DDD-P5`, `CR-07`).
     pub async fn update_stale(&mut self) -> Result<WorkspaceFreshnessStatus, VcsError> {
-        let status = self.check_freshness().await?;
-        if status == WorkspaceFreshnessStatus::Fresh {
-            return Ok(status);
-        }
         let mut st = self.state.lock().await;
         let ws_name = st.workspace.workspace_name().to_owned();
         let repo = st
@@ -445,28 +454,65 @@ impl JjBackend {
             .load_at_head(Some(&ws_name))
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj update_stale load: {e}")))?;
+        let wc_id = repo
+            .view()
+            .get_wc_commit_id(&ws_name)
+            .cloned()
+            .ok_or_else(|| VcsError::Unavailable("jj update_stale: no wc commit".into()))?;
+        let wc_commit = repo
+            .store()
+            .get_commit(&wc_id)
+            .map_err(|e| VcsError::Unavailable(format!("jj update_stale get_commit: {e}")))?;
         let mut locked = st
             .workspace
             .start_working_copy_mutation()
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj update_stale lock: {e}")))?;
-        let (new_repo, _recovery) = create_and_check_out_recovery_commit(
-            locked.locked_wc(),
-            &repo,
-            ws_name,
-            "vox stale-workspace recovery commit",
-        )
-        .await
-        .map_err(|e| VcsError::Unavailable(format!("jj update_stale recover: {e}")))?;
-        locked
-            .finish(new_repo.op_id().clone())
+        let freshness = WorkingCopyFreshness::check_stale(locked.locked_wc(), &wc_commit, &repo)
             .await
-            .map_err(|e| VcsError::Unavailable(format!("jj update_stale finish: {e}")))?;
-        st.repo = new_repo;
-        Ok(WorkspaceFreshnessStatus::Updated)
+            .map_err(|e| VcsError::Unavailable(format!("jj update_stale check_stale: {e}")))?;
+        match freshness {
+            WorkingCopyFreshness::Fresh => {
+                st.repo = repo;
+                Ok(WorkspaceFreshnessStatus::Fresh)
+            }
+            WorkingCopyFreshness::Updated(op) => {
+                locked
+                    .finish(op.id().clone())
+                    .await
+                    .map_err(|e| VcsError::Unavailable(format!("jj update_stale finish: {e}")))?;
+                st.repo = repo;
+                Ok(WorkspaceFreshnessStatus::Updated)
+            }
+            WorkingCopyFreshness::SiblingOperation => {
+                locked
+                    .finish(repo.op_id().clone())
+                    .await
+                    .map_err(|e| VcsError::Unavailable(format!("jj update_stale finish: {e}")))?;
+                st.repo = repo;
+                Ok(WorkspaceFreshnessStatus::Updated)
+            }
+            WorkingCopyFreshness::WorkingCopyStale => {
+                let (new_repo, _recovery) = create_and_check_out_recovery_commit(
+                    locked.locked_wc(),
+                    &repo,
+                    ws_name,
+                    "vox stale-workspace recovery commit",
+                )
+                .await
+                .map_err(|e| VcsError::Unavailable(format!("jj update_stale recover: {e}")))?;
+                locked
+                    .finish(new_repo.op_id().clone())
+                    .await
+                    .map_err(|e| VcsError::Unavailable(format!("jj update_stale finish: {e}")))?;
+                st.repo = new_repo;
+                Ok(WorkspaceFreshnessStatus::Updated)
+            }
+        }
     }
 
-    /// Advance a named bookmark only when `BookmarkFirewallPolicy` and `PromotionGateProof` pass.
+    /// Advance a named bookmark only when `BookmarkFirewallPolicy`, `PromotionGateProof`,
+    /// and target-commit conflict checks all pass (`WR-01`).
     pub async fn promote_bookmark(
         &mut self,
         bookmark: &str,
@@ -474,6 +520,17 @@ impl JjBackend {
         policy: &BookmarkFirewallPolicy,
         proof: &PromotionGateProof,
     ) -> Result<JjOperationId, VcsError> {
+        let trimmed = bookmark.trim();
+        if trimmed.is_empty()
+            || trimmed != bookmark
+            || bookmark
+                .chars()
+                .any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(VcsError::Unavailable(format!(
+                "BOOKMARK_FIREWALL: invalid bookmark name '{bookmark}'"
+            )));
+        }
         policy
             .validate_promotion(bookmark, proof)
             .map_err(VcsError::Unavailable)?;
@@ -494,6 +551,16 @@ impl JjBackend {
             .reload_at_head(Some(&ws_name))
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj promote_bookmark reload: {e}")))?;
+        let target_commit =
+            st.repo.store().get_commit(&commit_id).map_err(|e| {
+                VcsError::Unavailable(format!("jj promote_bookmark get_commit: {e}"))
+            })?;
+        if target_commit.has_conflict() {
+            return Err(VcsError::Unavailable(format!(
+                "BOOKMARK_FIREWALL: refusing to move '{bookmark}' to conflicted commit {}",
+                rev.commit_id.0
+            )));
+        }
         let mut tx = st.repo.start_transaction();
         tx.repo_mut()
             .set_local_bookmark_target(RefName::new(bookmark), RefTarget::normal(commit_id));
