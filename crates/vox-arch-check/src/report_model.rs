@@ -486,8 +486,19 @@ impl Report {
             } else {
                 "warn"
             };
+            // Same leading `[warn]`/`[ERROR]` marker as every other section: when stale
+            // evidence is the only finding, this line is the run's whole summary.
+            let header_label = if self
+                .evidence_findings
+                .iter()
+                .any(|f| f.kind.severity() == "ERROR")
+            {
+                strict_label
+            } else {
+                "warn"
+            };
             eprintln!(
-                "[evidence-ledger] {} finding(s) — claims in `docs/src/architecture/vox-as-llm-target-audit-and-plan-2026.md` point at:",
+                "[{header_label}] [evidence-ledger] {} finding(s) — claims in `docs/src/architecture/vox-as-llm-target-audit-and-plan-2026.md` point at:",
                 self.evidence_findings.len()
             );
             for f in &self.evidence_findings {

@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use tauri::command;
 use vox_config::policy::overrides;
 use vox_config::{PolicyEntry, PolicyRegistry};
+use vox_orchestrator_mcp::git_exec::GitExec;
 
 /// One catalog row for the GUI list/group rail. Non-sensitive metadata only.
 #[derive(Debug, Clone, Serialize)]
@@ -435,27 +436,14 @@ pub(crate) fn provision_parallel_worktrees_in(
         )
         .is_ok();
 
-        let output = if branch_exists {
-            std::process::Command::new("git")
-                .current_dir(repo_root)
-                .args(["worktree", "add", &target_str, branch])
-                .output()
+        let args: Vec<&str> = if branch_exists {
+            vec!["worktree", "add", &target_str, branch]
         } else {
-            std::process::Command::new("git")
-                .current_dir(repo_root)
-                .args(["worktree", "add", "-b", branch, &target_str, "HEAD"])
-                .output()
-        }
-        .map_err(|e| format!("Failed to run git worktree add for {}: {e}", c.name))?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!(
-                "git worktree add failed for {}: {}",
-                c.name,
-                stderr.trim()
-            ));
-        }
+            vec!["worktree", "add", "-b", branch, &target_str, "HEAD"]
+        };
+        GitExec::new(repo_root)
+            .run_blocking(&args)
+            .map_err(|e| format!("git worktree add failed for {}: {e}", c.name))?;
 
         provisioned.push(ProvisionedWorktreeDto {
             name: c.name.trim().to_string(),
@@ -717,12 +705,9 @@ branch refs/heads/cc/foo-bar
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let run = |args: &[&str]| {
-            let st = std::process::Command::new("git")
-                .current_dir(root)
-                .args(args)
-                .status()
-                .expect("git");
-            assert!(st.success(), "git {:?} failed", args);
+            GitExec::new(root)
+                .run_blocking(args)
+                .unwrap_or_else(|e| panic!("git {args:?} failed: {e}"));
         };
         run(&["init"]);
         run(&["config", "user.email", "test@vox.local"]);
