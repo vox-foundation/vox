@@ -1014,6 +1014,16 @@ pub(crate) fn relative_gate_verdict(
         })
         .unwrap_or_default();
 
+    for id in rg.suites.keys() {
+        let base = read_report(format!("suite_report.{id}.base.json"))?;
+        if base.subject.contains('@') && !base_pin.is_empty() && base.subject != base_pin {
+            anyhow::bail!(
+                "suite `{id}`: base report subject `{}` != adapter base_pin `{base_pin}`",
+                base.subject
+            );
+        }
+    }
+
     Ok(evaluate_relative_gate(
         &rg.policy,
         observed_base_rate,

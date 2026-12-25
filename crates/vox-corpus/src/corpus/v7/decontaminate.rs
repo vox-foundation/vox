@@ -71,7 +71,7 @@ pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 11] = [
 ];
 
 /// Additional `v118_powered` evaluation suites (`CORP-01`).
-pub const REL_V118_POWERED_SUITES: [(&str, &str); 17] = [
+pub const REL_V118_POWERED_SUITES: [(&str, &str); 19] = [
     (
         "vuv_v2_powered_105",
         "mens/data/v118_powered/vuv_v2_powered_105.v1.jsonl",
@@ -139,6 +139,14 @@ pub const REL_V118_POWERED_SUITES: [(&str, &str); 17] = [
     (
         "humaneval_vox_control_ts",
         "mens/data/v118_powered/humaneval_vox_control_ts.v1.jsonl",
+    ),
+    (
+        "oratio_powered_105",
+        "mens/data/v118_powered/oratio_powered_105.v1.jsonl",
+    ),
+    (
+        "oratio_sealed_confirm",
+        "mens/data/v118_powered/oratio_sealed_confirm.v1.jsonl",
     ),
 ];
 
@@ -438,6 +446,23 @@ fn looks_like_vox_code(code: &str) -> bool {
     let t = code.trim();
     if t.is_empty() {
         return false;
+    }
+    if ((t.starts_with('{') && t.ends_with('}')) || (t.starts_with('[') && t.ends_with(']')))
+        && serde_json::from_str::<serde_json::Value>(t).is_ok()
+    {
+        return false;
+    }
+    if let Some(inner) = t
+        .strip_prefix("<tool_call>")
+        .and_then(|s| s.strip_suffix("</tool_call>"))
+    {
+        let inner = inner.trim();
+        if inner.starts_with('{')
+            && inner.ends_with('}')
+            && serde_json::from_str::<serde_json::Value>(inner).is_ok()
+        {
+            return false;
+        }
     }
     t.contains('{')
         || t.contains("fn ")
@@ -2655,7 +2680,7 @@ pub fn accumulate_filtered(values: &[i32]) -> i32 {
 
     #[test]
     fn v118_powered_loader_enforces_training_eligible_false_and_indexes_fields() {
-        assert_eq!(REL_V118_POWERED_SUITES.len(), 17);
+        assert_eq!(REL_V118_POWERED_SUITES.len(), 19);
         let tmp = tempfile::tempdir().unwrap();
         let bad_path = tmp.path().join("bad.jsonl");
         std::fs::write(
@@ -2818,5 +2843,60 @@ pub fn accumulate_filtered(values: &[i32]) -> i32 {
             nan_rep.rejected[0].1.metric,
             "semantic_non_finite_fail_closed"
         );
+    }
+
+    #[test]
+    fn json_and_tool_call_skip_vox_ast_clone_but_keep_lexical_and_vox_checks() {
+        let mut fw = HeldoutFirewall::default();
+        let ref_oratio = r#"{"corrected_text":"vox mens oratio status --json --tag p00","confidence":0.88,"changes":[{"before":"uh vox mends oration status dash dash json","after":"vox mens oratio status --json"}],"keep_original":false}"#;
+        let ref_tool = r#"<tool_call>{"name":"vox_run_tests","arguments":{"crate_name":"vox-core","test_filter":"smoke"}}</tool_call>"#;
+        let ref_vox = "fn compute_quota_guard(used: int, cap: int, bonus: int) to int {\n    let avail: int = cap + bonus\n    if used > avail {\n        return avail\n    }\n    return used\n}";
+        fw.push_target("oratio_powered_105", "oratio_ref", "answer", ref_oratio, 4);
+        fw.push_target("harness_powered_105", "tool_ref", "answer", ref_tool, 4);
+        fw.push_target("vuv_v2_powered_105", "vox_ref", "answer", ref_vox, 4);
+
+        let clean_oratio = normalize_jsonl_row(
+            r#"{"id":"clean_oratio","prompt":"cargo fmt check on timber crate","response":"{\"corrected_text\":\"cargo fmt -p vox-timber --check\",\"confidence\":0.91,\"changes\":[{\"before\":\"um cargo fmt dash p vox timber\",\"after\":\"cargo fmt -p vox-timber --check\"}],\"keep_original\":false}"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+        let clean_tool = normalize_jsonl_row(
+            r#"{"id":"clean_tool","prompt":"Inspect workspace crate atlas","response":"<tool_call>{\"name\":\"vox_check_docs\",\"arguments\":{\"crate_name\":\"vox-atlas\",\"test_filter\":\"links\"}}</tool_call>"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+        let leaked_oratio = normalize_jsonl_row(
+            r#"{"id":"leaked_oratio","prompt":"unrelated short prompt","response":"{\"corrected_text\":\"vox mens oratio status --json --tag p00\",\"confidence\":0.90,\"changes\":[{\"before\":\"uh vox mends oration status dash dash json\",\"after\":\"vox mens oratio status --json\"}],\"keep_original\":false}"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+        let vox_clone = normalize_jsonl_row(
+            r#"{"id":"vox_clone","prompt":"Completely unrelated wording for quota calculation","response":"fn eval_limit(alpha: int, beta: int, gamma: int) to int {\n    let total: int = beta + gamma\n    if alpha > total {\n        return total\n    }\n    return alpha\n}"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+
+        let cfg = FourLayerDecontaminateConfig::default();
+        let report = fw.filter_rows_four_layer(
+            &[clean_oratio, clean_tool, leaked_oratio, vox_clone],
+            &cfg,
+            &DeterministicHashedEmbedder,
+            &ConservativeQuarantineAdjudicator,
+        );
+        let clean_ids: Vec<&str> = report.clean.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(clean_ids, vec!["clean_oratio", "clean_tool"]);
+        assert_eq!(report.rejected.len(), 2);
+        assert_eq!(report.rejected[0].0, "leaked_oratio");
+        assert!(
+            report.rejected[0].1.metric.contains("gram"),
+            "expected lexical gram rejection, got {}",
+            report.rejected[0].1.metric
+        );
+        assert_eq!(report.rejected[1].0, "vox_clone");
+        assert_eq!(report.rejected[1].1.metric, "vox_type2_ast_clone");
     }
 }

@@ -409,7 +409,8 @@ pub fn resolve_mens_fast_apply_target(
     registry: &ModelRegistry,
     spoke: vox_corpus::training::contract::OrganicSpokeKind,
 ) -> Option<(String, String)> {
-    let mut intent = SelectionIntent::for_task(TaskCategory::CodeGen);
+    let (task, _) = ModelRegistry::organic_spoke_routing_target(spoke);
+    let mut intent = SelectionIntent::for_task(task);
     intent.axes = SelectionAxes::FAST;
     intent.complexity = 3;
     intent.prefer_local = true;
@@ -430,7 +431,8 @@ pub fn resolve_mens_fast_apply_target_with_pack(
     let Some(pack) = pack else {
         return resolve_mens_fast_apply_target(registry, spoke);
     };
-    let mut intent = SelectionIntent::for_task(pack.task.unwrap_or(TaskCategory::CodeGen));
+    let (default_task, _) = ModelRegistry::organic_spoke_routing_target(spoke);
+    let mut intent = SelectionIntent::for_task(pack.task.unwrap_or(default_task));
     intent.axes = SelectionAxes::FAST;
     intent.complexity = pack.complexity.map(|c| c.clamp(1, 10)).unwrap_or(3);
     intent.prefer_local = pack.prefer_local.unwrap_or(true);
