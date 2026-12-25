@@ -11,10 +11,10 @@ Replace file-tab and terminal-tab sprawl with a **One-Tab-Per-Project Multi-Repo
 ## Phases
 
 - [x] **Phase 701 (`Carbon`): Research Briefs, Pitfall→Invariant Matrix, Dependabot `jj-lib` Hardening & Formal Architecture SSOT** — `RES-01..04`
-- [ ] **Phase 702 (`Neon` / `Helium`): Colocated Jujutsu (`jj-lib 0.48`) Workspace Engine, Bookmark Firewall & Non-Interactive Curation** — `JJ-01..08`
-- [ ] **Phase 703 (`Neon` / `Helium`): Multi-Repo Project Capsule, Global Cross-Tab Intent/Dedup Bus & Algebraic Conflict Workflow** — `CAPSULE-01..04`, `COORD-01..05`
-- [ ] **Phase 704 (`Neon` / `Helium`): Pity-Timer + Model-Affinity Mesh & Cloud Matrix Scheduler (Multi-Source Agent Bus)** — `SCHED-01..06`
-- [ ] **Phase 705 (`Carbon` Gate): Single-Tab-Per-Project Command Center GUI, 4-Scenario Multi-Agent `jj` Contention Suite & CV Visual Verification** — `GUI-01..05`, `DDD-01..04`
+- [x] **Phase 702 (`Neon` / `Helium`): Colocated Jujutsu (`jj-lib 0.48`) Workspace Engine, Bookmark Firewall & Non-Interactive Curation** — `JJ-01..08`
+- [x] **Phase 703 (`Neon` / `Helium`): Multi-Repo Project Capsule, Global Cross-Tab Intent/Dedup Bus & Algebraic Conflict Workflow** — `CAPSULE-01..04`, `COORD-01..05`
+- [x] **Phase 704 (`Neon` / `Helium`): Pity-Timer + Model-Affinity Mesh & Cloud Matrix Scheduler (Multi-Source Agent Bus)** — `SCHED-01..06`
+- [x] **Phase 705 (`Carbon` Gate): Single-Tab-Per-Project Command Center GUI, 4-Scenario Multi-Agent `jj` Contention Suite & CV Visual Verification** — `GUI-01..05`, `DDD-01..04`
 
 ## Phase Details
 
@@ -91,10 +91,10 @@ Replace file-tab and terminal-tab sprawl with a **One-Tab-Per-Project Multi-Repo
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 701. Research Briefs, Pitfall Matrix, Dependabot & Architecture SSOT | 1/1 | Complete | 2026-12-24 |
-| 702. Colocated `jj-lib 0.48` Workspace Engine & Bookmark Firewall | 0/3 | Planned | — |
-| 703. Multi-Repo Project Capsule, Cross-Tab Bus & Conflict Workflow | 0/2 | Planned | — |
-| 704. Pity-Timer + Model-Affinity Mesh & Cloud Scheduler | 0/2 | Planned | — |
-| 705. Command Center GUI, 4-Scenario Chaos Suite & CV Gate | 0/3 | Planned | — |
+| 702. Colocated `jj-lib 0.48` Workspace Engine & Bookmark Firewall | 3/3 | Complete | 2026-12-25 |
+| 703. Multi-Repo Project Capsule, Cross-Tab Bus & Conflict Workflow | 2/2 | Complete | 2026-12-25 |
+| 704. Pity-Timer + Model-Affinity Mesh & Cloud Scheduler | 2/2 | Complete | 2026-12-25 |
+| 705. Command Center GUI, 4-Scenario Chaos Suite & CV Gate | 3/3 | Complete | 2026-12-25 |
 
 **Coverage:** `36/36` requirements mapped (`100%`) across `10` execution plans (`702-01..03`, `703-01..02`, `704-01..02`, `705-01..03`) + completed `701-01-SUMMARY.md`. Codex DDD cycle 1 complete (`8/8` findings reconciled in `DOUBT-RECONCILIATION.md`, `702-03` scheduled in Wave 4 after `703-02` exports `vcs_bridge`). See `HANDOFF-carbon-neon-helium-v124.md` for the 5-wave parallel dispatch DAG.
 
