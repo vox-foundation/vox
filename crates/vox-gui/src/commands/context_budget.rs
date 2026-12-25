@@ -453,6 +453,8 @@ mod tests {
             compaction_strategy: Some("conservative".into()),
             cv_mode: Some("auto".into()),
             cv_max_passes: Some(2),
+            target_profile: Some("python".into()),
+            spoke_policy: Some("base_plus_harness".into()),
         };
         let raw_json = serde_json::to_string(&posture).unwrap();
         let b = FakeBackend::new()
