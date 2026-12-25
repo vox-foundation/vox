@@ -42,23 +42,6 @@ impl OrcidEndpoints {
     }
 }
 
-/// Resolve the ORCID client id/secret via Clavis.
-pub fn resolve_client_credentials() -> Result<(String, String), ScholarlyError> {
-    let get = |id: vox_secrets::SecretId, what: &str| {
-        vox_secrets::resolve_secret(id)
-            .expose()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| ScholarlyError::Config {
-                message: format!("ORCID {what} is not configured"),
-            })
-    };
-    Ok((
-        get(vox_secrets::SecretId::VoxOrcidClientId, "client id")?,
-        get(vox_secrets::SecretId::VoxOrcidClientSecret, "client secret")?,
-    ))
-}
-
 #[derive(Debug, Clone)]
 pub struct OrcidExternalId {
     /// e.g. `doi`, `uri`.

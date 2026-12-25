@@ -5,9 +5,7 @@ use anyhow::{Context, Result};
 use std::io::Write as _;
 use vox_publisher::scholarly::orcid_oauth::{PkceVerifier, TokenExchangeRequest};
 use vox_publisher::scholarly::orcid_publish::{self as orcid, StoredToken, WorkOverrides};
-use vox_publisher::scholarly::orcid_works::{
-    OrcidEndpoints, OrcidEnv, exchange_token, resolve_client_credentials,
-};
+use vox_publisher::scholarly::orcid_works::{OrcidEndpoints, OrcidEnv, exchange_token};
 use vox_secrets::SecretId;
 
 fn env_for(production: bool) -> OrcidEnv {
@@ -28,7 +26,7 @@ fn secret(id: SecretId) -> Option<String> {
 /// Three-legged OAuth, run by the record owner; the token is stored in Clavis, never printed.
 pub async fn publication_orcid_login(redirect_uri: &str, production: bool) -> Result<()> {
     let env = env_for(production);
-    let (client_id, client_secret) = resolve_client_credentials()
+    let (client_id, client_secret) = orcid::resolve_client_credentials()
         .context("set VOX_ORCID_CLIENT_ID and VOX_ORCID_CLIENT_SECRET (`vox secrets set`)")?;
     let state = uuid::Uuid::new_v4().simple().to_string();
     let verifier = PkceVerifier(format!(
