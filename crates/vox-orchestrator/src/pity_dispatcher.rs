@@ -119,7 +119,14 @@ fn to_breakdown(snap: PityQueueSnapshot, target: DispatchTargetKind) -> PityScor
 /// affinity scoring, and Clutch privacy-safe target selection.
 pub struct PityDispatcher {
     queue: PityFairQueue,
-    task_privacy: std::collections::HashMap<String, TaskPrivacyPolicy>,
+    /// Metadata keyed by `(project_id, task_id, enqueued_at_ms)` using a VecDeque
+    /// per `(task_id)`? Better: monotonic sequence prevents duplicate `task_id`
+    /// privacy overwrites (`CR-04`).
+    next_seq: u64,
+    task_privacy: std::collections::HashMap<
+        String,
+        std::collections::VecDeque<(u64, TaskPrivacyPolicy, Option<String>)>,
+    >,
     saturation_threshold: f64,
 }
 
@@ -129,6 +136,7 @@ impl PityDispatcher {
     pub fn new(policy: QueuePityPolicy) -> Self {
         Self {
             queue: PityFairQueue::new(policy),
+            next_seq: 0,
             task_privacy: std::collections::HashMap::new(),
             saturation_threshold: 0.90,
         }
@@ -136,7 +144,12 @@ impl PityDispatcher {
 
     /// Submit a task from any agent source (`UiTab`, `Cli`, `Mcp`, `Cron`, `SubAgent`).
     pub fn enqueue(&mut self, req: DispatchSubmitRequest) {
-        self.task_privacy.insert(req.task_id.clone(), req.privacy);
+        let seq = self.next_seq;
+        self.next_seq = self.next_seq.wrapping_add(1);
+        self.task_privacy
+            .entry(req.task_id.clone())
+            .or_default()
+            .push_back((seq, req.privacy, req.requested_model.clone()));
         self.queue.enqueue(QueueTask {
             task_id: req.task_id,
             project_id: req.project_id,
@@ -168,12 +181,14 @@ impl PityDispatcher {
             .peek_scores(now_ms, local_resident)
             .into_iter()
             .map(|snap| {
-                let privacy = self
+                let (privacy, req_model) = self
                     .task_privacy
                     .get(&snap.task_id)
-                    .copied()
-                    .unwrap_or(TaskPrivacyPolicy::LocalOnly);
-                let (target, _) = self.choose_target(None, privacy, snap.ceiling_override, nodes);
+                    .and_then(|q| q.front())
+                    .map(|(_, p, m)| (*p, m.as_deref()))
+                    .unwrap_or((TaskPrivacyPolicy::LocalOnly, None));
+                let (target, _) =
+                    self.choose_target(req_model, privacy, snap.ceiling_override, nodes);
                 to_breakdown(snap, target)
             })
             .collect()
@@ -193,6 +208,7 @@ impl PityDispatcher {
                 .iter()
                 .filter(|n| {
                     n.available
+                        && n.utilization.is_finite()
                         && n.utilization < self.saturation_threshold
                         && n.resident_model.as_deref() == Some(req_model)
                 })
@@ -214,7 +230,11 @@ impl PityDispatcher {
         // 2. Otherwise pick least-loaded unsaturated local or LAN node.
         if let Some(best) = nodes
             .iter()
-            .filter(|n| n.available && n.utilization < self.saturation_threshold)
+            .filter(|n| {
+                n.available
+                    && n.utilization.is_finite()
+                    && n.utilization < self.saturation_threshold
+            })
             .min_by(|a, b| {
                 a.utilization
                     .partial_cmp(&b.utilization)
@@ -230,10 +250,15 @@ impl PityDispatcher {
         }
 
         // 3. Saturated local + LAN: obey Clutch privacy boundary strictly.
-        let cloud_allowed = matches!(
-            privacy,
-            TaskPrivacyPolicy::Balanced | TaskPrivacyPolicy::Genius
-        );
+        //    Never burst to cloud if any available node has non-finite (unknown) utilization.
+        let has_unknown_util = nodes
+            .iter()
+            .any(|n| n.available && !n.utilization.is_finite());
+        let cloud_allowed = !has_unknown_util
+            && matches!(
+                privacy,
+                TaskPrivacyPolicy::Balanced | TaskPrivacyPolicy::Genius
+            );
         if cloud_allowed && (ceiling_override || privacy == TaskPrivacyPolicy::Genius) {
             return (DispatchTargetKind::CloudBurst, None);
         }
@@ -241,9 +266,17 @@ impl PityDispatcher {
         // 4. Privacy forbids cloud burst (or task is not ceiling-expired under Balanced):
         //    keep on least-loaded available local/LAN node.
         let fallback = nodes.iter().filter(|n| n.available).min_by(|a, b| {
-            a.utilization
-                .partial_cmp(&b.utilization)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            let au = if a.utilization.is_finite() {
+                a.utilization
+            } else {
+                1.0
+            };
+            let bu = if b.utilization.is_finite() {
+                b.utilization
+            } else {
+                1.0
+            };
+            au.partial_cmp(&bu).unwrap_or(std::cmp::Ordering::Equal)
         });
         match fallback {
             Some(node) if node.is_local => {
@@ -267,8 +300,17 @@ impl PityDispatcher {
         let (task, snap) = self.queue.pop_next(now_ms, local_resident)?;
         let privacy = self
             .task_privacy
-            .remove(&task.task_id)
+            .get_mut(&task.task_id)
+            .and_then(|q| q.pop_front())
+            .map(|(_, p, _)| p)
             .unwrap_or(TaskPrivacyPolicy::LocalOnly);
+        if self
+            .task_privacy
+            .get(&task.task_id)
+            .is_some_and(std::collections::VecDeque::is_empty)
+        {
+            self.task_privacy.remove(&task.task_id);
+        }
         let (target, node_id) = self.choose_target(
             task.requested_model.as_deref(),
             privacy,

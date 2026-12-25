@@ -296,8 +296,8 @@ impl JjBackend {
         _paths: Vec<PathBuf>,
     ) -> Result<ChangeId, VcsError> {
         let description = label.unwrap_or("").to_string();
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
         let mut st = self.state.lock().await;
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
 
         let (new_op_hex, commit_id) = {
             let JjState {
@@ -452,32 +452,41 @@ impl JjBackend {
     /// becomes the new current op. Returns the restored op's `ChangeId`.
     pub async fn undo(&mut self) -> Result<ChangeId, VcsError> {
         let mut st = self.state.lock().await;
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
 
         // Find the parent of the current head operation.
-        let head = st.repo.operation().clone();
+        let head_repo = st
+            .repo
+            .reload_at_head(Some(&name))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj undo reload_at_head: {e}")))?;
+        let head = head_repo.operation().clone();
         let parents = head
             .parents()
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj op parents: {e}")))?;
         let parent = parents.into_iter().next().ok_or(VcsError::NothingToUndo)?;
 
-        // Reload the repo at the parent operation.
-        let restored = st
-            .repo
+        // Reload the repo at the parent operation and commit a new undo op onto op_heads_store.
+        let target_repo = head_repo
             .loader()
             .load_at(&parent)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj load_at parent op: {e}")))?;
+        let mut tx = head_repo.start_transaction();
+        tx.set_workspace_name(&name);
+        tx.repo_mut()
+            .set_view(target_repo.view().store_view().clone());
+        let new_repo = tx
+            .commit(format!("undo op {}", head.id().hex()))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj undo commit: {e}")))?;
 
-        // Resolve the working-copy commit recorded at the restored op (computed
-        // before `restored` is moved into the state) so we can materialize its
-        // tree onto the filesystem — a *real* undo that reverts files, not just a
-        // re-point of the working-copy operation id.
-        let restored_op_id = restored.op_id().clone();
-        let restored_commit = match restored.view().get_wc_commit_id(&name).cloned() {
+        let new_op_id = new_repo.op_id().clone();
+        let returned_op_hex = new_op_id.hex();
+        let restored_commit = match new_repo.view().get_wc_commit_id(&name).cloned() {
             Some(id) => Some(
-                restored
+                new_repo
                     .store()
                     .get_commit(&id)
                     .map_err(|e| VcsError::Unavailable(format!("jj undo get_commit: {e}")))?,
@@ -489,32 +498,30 @@ impl JjBackend {
             let JjState {
                 workspace, repo, ..
             } = &mut *st;
-            *repo = restored;
             match &restored_commit {
                 // Check the restored commit's tree out to disk and record the
-                // working-copy state against the restored op.
+                // working-copy state against the committed undo op.
                 Some(commit) => {
                     workspace
-                        .check_out(restored_op_id, None, commit)
+                        .check_out(new_op_id, None, commit)
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo checkout: {e}")))?;
                 }
-                // No wc commit at the restored op (e.g. a bare/empty view): fall
-                // back to re-pointing the working-copy operation id only.
                 None => {
                     let locked = workspace
                         .start_working_copy_mutation()
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo wc lock: {e}")))?;
                     locked
-                        .finish(restored_op_id)
+                        .finish(new_op_id)
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo wc finish: {e}")))?;
                 }
             }
+            *repo = new_repo;
         }
 
-        Ok(op_hex_to_change_id(&parent.id().hex()))
+        Ok(op_hex_to_change_id(&returned_op_hex))
     }
 
     /// P2 Task 4 (conflicts-as-data): surface conflicts in the current
@@ -528,7 +535,7 @@ impl JjBackend {
     /// not a blocking error" property the spec wants.
     pub async fn conflicts(&self) -> Result<Vec<Conflict>, VcsError> {
         let st = self.state.lock().await;
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
         let store = st.repo.store();
 
         let wc_commit_id = st
@@ -656,7 +663,7 @@ impl JjBackend {
     /// is needed (unlike push), so this works purely in-process.
     pub async fn create_branch(&mut self, name: &str) -> Result<(), VcsError> {
         let mut st = self.state.lock().await;
-        let ws_name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let ws_name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
         let wc_commit_id = st
             .repo
             .view()

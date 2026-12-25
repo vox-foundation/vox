@@ -128,11 +128,13 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
     }
   };
 
+  const repoHarnessLabel = useLabel('repo-harness');
+
   if (condensed) {
     const conflictCount = conflictRows(isolation).length;
     return (
       <section className="space-y-2 text-[11px] text-text-muted">
-        <h2 className="font-display text-xs text-text-primary tracking-wider uppercase">{useLabel('repo-harness')}</h2>
+        <h2 className="font-display text-xs text-text-primary tracking-wider uppercase">{repoHarnessLabel}</h2>
         <div>{conflictCount} active conflict{conflictCount === 1 ? '' : 's'}</div>
       </section>
     );
@@ -214,7 +216,7 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
       <BentoGrid preset="hero">
         <BentoCard span="hero-main" className="vox-recessed-console-frame gap-3 rounded-[14px]">
           <div className="vox-recessed-tablet flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-text-primary">
-            <h2 className="vox-roman-accent font-display text-xs font-bold tracking-wider uppercase">{useLabel('repo-harness')}</h2>
+            <h2 className="vox-roman-accent font-display text-xs font-bold tracking-wider uppercase">{repoHarnessLabel}</h2>
             <div className="flex flex-wrap items-center gap-2 font-sans text-[11px]">
               <span className="vox-roman-chip rounded-lg border px-2 py-0.5">
                 MODE: <strong className="uppercase">{(isolation?.strategy_default ?? 'shared_branch').replace(/_/g, ' ')}</strong>

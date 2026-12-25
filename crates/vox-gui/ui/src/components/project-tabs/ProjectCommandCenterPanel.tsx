@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, FolderGit2 } from 'lucide-react';
 import { sanitizeErrorForToast } from '../../lib/backendGuard';
 import {
@@ -39,24 +39,28 @@ export function ProjectCommandCenterPanel({
   const [workspaces, setWorkspaces] = useState<readonly JjWorkspaceSlotDto[]>([]);
   const [scheduler, setScheduler] = useState<PitySchedulerStatusDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
 
   const activeCapsule =
     capsules.find((c) => c.project_id === activeProjectId) ?? capsules[0] ?? null;
   const resolvedProjectId = activeProjectId ?? activeCapsule?.project_id ?? null;
 
   const loadData = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setError(null);
     try {
       const [loadedCapsules, loadedScheduler] = await Promise.all([
         listProjectCapsules(),
         fetchPitySchedulerStatus(),
       ]);
-      setCapsules(loadedCapsules);
-      setScheduler(loadedScheduler);
       const targetId = activeProjectId ?? loadedCapsules[0]?.project_id;
       const loadedWorkspaces = await fetchJjWorkspaceStatus(targetId);
+      if (seq !== reqSeqRef.current) return;
+      setCapsules(loadedCapsules);
+      setScheduler(loadedScheduler);
       setWorkspaces(loadedWorkspaces);
     } catch (err) {
+      if (seq !== reqSeqRef.current) return;
       setError(sanitizeErrorForToast(err));
     }
   }, [activeProjectId]);
@@ -85,6 +89,7 @@ export function ProjectCommandCenterPanel({
           title: 'Restore failed',
           body: msg,
         });
+        throw err;
       }
     },
     [loadData, pushToast],

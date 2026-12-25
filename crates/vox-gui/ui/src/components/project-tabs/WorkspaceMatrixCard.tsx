@@ -32,13 +32,17 @@ export function WorkspaceMatrixCard({
 }: WorkspaceMatrixCardProps) {
   const [confirmTarget, setConfirmTarget] = useState<JjWorkspaceSlotDto | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const handleConfirmRestore = async () => {
     if (!confirmTarget) return;
     setRestoring(true);
+    setRestoreError(null);
     try {
       await onRestoreCheckpoint(confirmTarget.repository_id, confirmTarget.op_id);
       setConfirmTarget(null);
+    } catch (err) {
+      setRestoreError(err instanceof Error ? err.message : 'Checkpoint restore failed.');
     } finally {
       setRestoring(false);
     }
@@ -123,6 +127,11 @@ export function WorkspaceMatrixCard({
             Restore <span className="font-mono font-medium">{confirmTarget.repository_id}</span> to
             checkpoint <span className="font-mono font-medium">{confirmTarget.op_id}</span>?
           </p>
+          {restoreError && (
+            <p role="alert" className="text-[11px] text-danger">
+              {restoreError}
+            </p>
+          )}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"

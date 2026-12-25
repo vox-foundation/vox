@@ -93,18 +93,55 @@ impl Default for BookmarkFirewallPolicy {
     }
 }
 
+fn glob_segment_match(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let rest: Vec<&str> = parts.collect();
+    if rest.is_empty() {
+        return text == first;
+    }
+    if !text.starts_with(first) {
+        return false;
+    }
+    let mut cursor = first.len();
+    for (idx, part) in rest.iter().enumerate() {
+        let is_last = idx + 1 == rest.len();
+        if is_last {
+            if !text[cursor..].ends_with(part) {
+                return false;
+            }
+            let middle_end = text.len() - part.len();
+            return middle_end >= cursor && !text[cursor..middle_end].contains('/');
+        }
+        let Some(pos) = text[cursor..].find(part) else {
+            return false;
+        };
+        if text[cursor..cursor + pos].contains('/') {
+            return false;
+        }
+        cursor += pos + part.len();
+    }
+    true
+}
+
 impl BookmarkFirewallPolicy {
-    /// Return true when `bookmark` matches any protected pattern (`*` matches one segment or suffix).
+    /// Return true when `bookmark` matches any protected pattern. Normalizes
+    /// case and strips optional `refs/heads/` prefix, supports multi-wildcard
+    /// single-segment `*`, and prevents overlapping prefix/suffix matches.
     #[must_use]
     pub fn is_protected(&self, bookmark: &str) -> bool {
+        let norm = bookmark
+            .trim()
+            .strip_prefix("refs/heads/")
+            .unwrap_or(bookmark.trim())
+            .to_ascii_lowercase();
         self.protected_patterns.iter().any(|pat| {
-            if pat == bookmark {
-                return true;
-            }
-            if let Some((prefix, suffix)) = pat.split_once('*') {
-                return bookmark.starts_with(prefix) && bookmark.ends_with(suffix);
-            }
-            false
+            let pnorm = pat
+                .trim()
+                .strip_prefix("refs/heads/")
+                .unwrap_or(pat.trim())
+                .to_ascii_lowercase();
+            glob_segment_match(&pnorm, &norm)
         })
     }
 
@@ -187,8 +224,18 @@ mod tests {
     fn bookmark_firewall_gates_protected_bookmarks() {
         let policy = BookmarkFirewallPolicy::default();
         assert!(policy.is_protected("main"));
+        assert!(policy.is_protected("MAIN"));
+        assert!(policy.is_protected("refs/heads/main"));
         assert!(policy.is_protected("proj/alpha/integration"));
+        assert!(!policy.is_protected("proj/a/b/integration"));
         assert!(!policy.is_protected("scratch/agent-1"));
+
+        let overlap_policy = BookmarkFirewallPolicy {
+            protected_patterns: vec!["a*a".into(), "proj/*/env/*/main".into()],
+        };
+        assert!(!overlap_policy.is_protected("a"));
+        assert!(overlap_policy.is_protected("axa"));
+        assert!(overlap_policy.is_protected("proj/alpha/env/prod/main"));
 
         let bad_checks = PromotionGateProof {
             commit_id: JjCommitId("abc".into()),

@@ -96,11 +96,6 @@ pub async fn rebase_siblings_and_collect_conflicts(
     let mut conflict_tasks = Vec::new();
 
     for sib in siblings {
-        let report = sib
-            .handle
-            .rebase_onto(&sib.source_commit.0, &landed_dest_commit.0)
-            .await
-            .map_err(|e| format!("rebase_onto({}): {e}", sib.project_id))?;
         let freshness = sib
             .handle
             .update_stale()
@@ -110,6 +105,11 @@ pub async fn rebase_siblings_and_collect_conflicts(
             freshness,
             WorkspaceFreshnessStatus::Updated | WorkspaceFreshnessStatus::Stale
         );
+        let report = sib
+            .handle
+            .rebase_onto(&sib.source_commit.0, &landed_dest_commit.0)
+            .await
+            .map_err(|e| format!("rebase_onto({}): {e}", sib.project_id))?;
 
         let spawned = detect_and_spawn_conflict_tasks(
             &sib.repository_id,

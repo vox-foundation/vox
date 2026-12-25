@@ -114,6 +114,9 @@ pub async fn run(action: VcsAction) -> Result<()> {
         }
 
         VcsAction::Merge { rev, push } => {
+            if push {
+                bail!("vox vcs merge --push: push must pass BookmarkFirewall gates first");
+            }
             let current = vox_orchestrator::vcs_bridge::current_revision(&cwd)
                 .await
                 .context("vox vcs merge: failed to read current revision")?;
@@ -129,9 +132,6 @@ pub async fn run(action: VcsAction) -> Result<()> {
                     "rebased_descendants": report.rebased_descendants,
                 })
             );
-            if push {
-                bail!("vox vcs merge --push: push must pass BookmarkFirewall gates first");
-            }
         }
     }
 

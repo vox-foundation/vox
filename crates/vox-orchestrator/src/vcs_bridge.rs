@@ -161,6 +161,58 @@ pub async fn restore_checkpoint(
         .map_err(|e| VcsBridgeError::Backend(e.to_string()))
 }
 
+/// Feature-independent workspace status probe returned by [`probe_workspace_status`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct WorkspaceStatusProbe {
+    pub feature_enabled: bool,
+    pub change_id: Option<String>,
+    pub commit_id: Option<String>,
+    pub op_id: Option<String>,
+    pub conflict_count: usize,
+    pub message: Option<String>,
+}
+
+/// Probe current Jujutsu workspace status without leaking `#[cfg(feature = "jj")]`
+/// into downstream crates (`CR-05`).
+pub async fn probe_workspace_status(root: &Path) -> WorkspaceStatusProbe {
+    #[cfg(feature = "jj")]
+    {
+        match current_revision(root).await {
+            Ok(rev) => {
+                let conflict_count = readonly_conflicts(root).await.map(|c| c.len()).unwrap_or(0);
+                WorkspaceStatusProbe {
+                    feature_enabled: true,
+                    change_id: Some(rev.change_id.0),
+                    commit_id: Some(rev.commit_id.0),
+                    op_id: Some(rev.op_id.0),
+                    conflict_count,
+                    message: None,
+                }
+            }
+            Err(e) => WorkspaceStatusProbe {
+                feature_enabled: true,
+                change_id: None,
+                commit_id: None,
+                op_id: None,
+                conflict_count: 0,
+                message: Some(e.to_string()),
+            },
+        }
+    }
+    #[cfg(not(feature = "jj"))]
+    {
+        let _ = root;
+        WorkspaceStatusProbe {
+            feature_enabled: false,
+            change_id: None,
+            commit_id: None,
+            op_id: None,
+            conflict_count: 0,
+            message: Some("jj feature disabled in this build".to_owned()),
+        }
+    }
+}
+
 /// Feature-disabled stub for callers compiled without `jj`.
 #[cfg(not(feature = "jj"))]
 pub async fn restore_checkpoint(_root: &Path, _op_id_hex: &str) -> Result<(), VcsBridgeError> {

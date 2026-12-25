@@ -9,7 +9,7 @@ use crate::jj_workspace::revision_meta;
 use crate::types::{CurationReport, JjOperationId, JjRevisionMeta, OpCheckpoint, ResolveStrategy};
 use jj_lib::absorb::{AbsorbSource, absorb_hunks, split_hunks_to_trees};
 use jj_lib::backend::CommitId;
-use jj_lib::matchers::{EverythingMatcher, PrefixMatcher};
+use jj_lib::matchers::EverythingMatcher;
 use jj_lib::merged_tree_builder::MergedTreeBuilder;
 use jj_lib::object_id::ObjectId;
 use jj_lib::op_store::OperationId;
@@ -326,7 +326,8 @@ impl JjBackend {
         })
     }
 
-    /// Restore the repo view and working copy to `op_id` (`DDD-P6`, `DDD-P9`).
+    /// Restore the repo view and working copy to `op_id` by committing a new
+    /// operation onto `op_heads_store` (`DDD-P6`, `DDD-P9`, `CR-02`).
     pub async fn restore_checkpoint(
         &mut self,
         op_id: &JjOperationId,
@@ -335,34 +336,44 @@ impl JjBackend {
             .ok_or_else(|| VcsError::Unavailable(format!("invalid op hex: {}", op_id.0)))?;
         let mut st = self.state.lock().await;
         let ws_name = st.workspace.workspace_name().to_owned();
-        let target_op = st
+        let head_repo = st
             .repo
+            .reload_at_head(Some(&ws_name))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj restore reload_at_head: {e}")))?;
+        let target_op = head_repo
             .loader()
             .load_operation(&raw_op)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj load_operation: {e}")))?;
-        let restored = st
-            .repo
+        let target_repo = head_repo
             .loader()
             .load_at(&target_op)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj restore load_at: {e}")))?;
-        let restored_op_id = restored.op_id().clone();
-        let wc_commit_id = restored
+        let mut tx = head_repo.start_transaction();
+        tx.set_workspace_name(&ws_name);
+        tx.repo_mut()
+            .set_view(target_repo.view().store_view().clone());
+        let new_repo = tx
+            .commit(format!("restore checkpoint {}", op_id.0))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj restore commit: {e}")))?;
+        let wc_commit_id = new_repo
             .view()
             .get_wc_commit_id(&ws_name)
             .cloned()
             .ok_or_else(|| VcsError::Unavailable("jj restore_checkpoint: no wc commit".into()))?;
-        let wc_commit = restored
+        let wc_commit = new_repo
             .store()
             .get_commit(&wc_commit_id)
             .map_err(|e| VcsError::Unavailable(format!("jj restore get_commit: {e}")))?;
         st.workspace
-            .check_out(restored_op_id, None, &wc_commit)
+            .check_out(new_repo.op_id().clone(), None, &wc_commit)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj restore checkout: {e}")))?;
-        let meta = revision_meta(&restored, &wc_commit);
-        st.repo = restored;
+        let meta = revision_meta(&new_repo, &wc_commit);
+        st.repo = new_repo;
         Ok(meta)
     }
 
@@ -443,11 +454,5 @@ impl JjBackend {
             .map_err(|e| VcsError::Unavailable(format!("jj resolve check_out: {e}")))?;
         st.repo = new_repo;
         Ok(())
-    }
-
-    /// Unused helper guard keeping `PrefixMatcher` ready if split switches to prefix matching.
-    #[allow(dead_code)]
-    pub(crate) fn _prefix_matcher_check(paths: Vec<RepoPathBuf>) -> PrefixMatcher {
-        PrefixMatcher::new(paths)
     }
 }

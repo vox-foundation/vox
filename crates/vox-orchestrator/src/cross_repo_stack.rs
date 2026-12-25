@@ -122,10 +122,43 @@ impl CrossRepoChangeStack {
         inject_promote_failure_repo: Option<&str>,
     ) -> Result<StackPromotionReceipt, StackRollbackReport> {
         let mut proofs = Vec::with_capacity(self.entries.len());
+        let mut seen_repos = std::collections::HashSet::with_capacity(self.entries.len());
 
-        // Phase 1: preflight gates + zero conflicts across ALL repos.
+        // Phase 1: preflight checkpoint presence, uniqueness, proof match,
+        // gates, and zero conflicts across ALL repos.
         for entry in &self.entries {
+            if !seen_repos.insert(entry.repository_id.as_str()) {
+                return Err(self
+                    .rollback_all(
+                        entry.repository_id.clone(),
+                        format!("duplicate repository_id '{}' in stack", entry.repository_id),
+                        Vec::new(),
+                    )
+                    .await);
+            }
+            if entry.checkpoint_op.is_none() {
+                return Err(self
+                    .rollback_all(
+                        entry.repository_id.clone(),
+                        "missing pre-flight checkpoint_op; call begin_stack_checkpoints first"
+                            .to_owned(),
+                        Vec::new(),
+                    )
+                    .await);
+            }
             let proof = gates(entry);
+            if proof.commit_id != entry.revision.commit_id {
+                return Err(self
+                    .rollback_all(
+                        entry.repository_id.clone(),
+                        format!(
+                            "BOOKMARK_FIREWALL: proof commit_id {} != revision commit_id {}",
+                            proof.commit_id.0, entry.revision.commit_id.0
+                        ),
+                        Vec::new(),
+                    )
+                    .await);
+            }
             if let Err(err) = entry
                 .firewall_policy
                 .validate_promotion(&entry.bookmark, &proof)

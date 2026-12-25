@@ -330,10 +330,18 @@ export async function upsertProjectCapsule(
       `Cannot persist project capsule in browser preview (${BROWSER_PREVIEW_REASON}).`,
     );
   }
-  return callHonestMcpTool<ProjectCapsuleDto, ProjectCapsuleDto>(
+  return callHonestMcpTool<
+    ProjectCapsuleDto & { path?: string },
+    ProjectCapsuleDto
+  >(
     'vox_project_capsule_upsert',
-    { capsule },
-    (data) => (data && data.project_id ? data : null),
+    { ...capsule },
+    (data) => {
+      if (data && typeof data.slug === 'string') {
+        return { ...capsule, ...data };
+      }
+      return null;
+    },
   );
 }
 
@@ -369,12 +377,32 @@ export async function restoreJjCheckpoint(
     );
   }
   return callHonestMcpTool<
-    { repository_id: string; restored_op_id: string; change_id: string },
+    {
+      repository_id?: string;
+      restored_op_id?: string;
+      op_id?: string;
+      restored?: boolean;
+      change_id?: string;
+      revision?: { change_id?: { 0?: string } | string };
+    },
     { repository_id: string; restored_op_id: string; change_id: string }
   >(
     'vox_jj_op_restore',
     { repository_id: repositoryId, op_id: opId },
-    (data) => (data && data.restored_op_id ? data : null),
+    (data) => {
+      if (!data) return null;
+      const restoredOp = data.restored_op_id ?? data.op_id;
+      if (!restoredOp) return null;
+      const revChange =
+        typeof data.revision?.change_id === 'string'
+          ? data.revision.change_id
+          : data.change_id ?? '';
+      return {
+        repository_id: data.repository_id ?? repositoryId,
+        restored_op_id: restoredOp,
+        change_id: revChange,
+      };
+    },
   );
 }
 
@@ -382,9 +410,33 @@ export async function fetchPitySchedulerStatus(): Promise<PitySchedulerStatusDto
   if (!backendAvailable()) {
     return { ...PREVIEW_SCHEDULER, entries: [...PREVIEW_SCHEDULER.entries] };
   }
-  return callHonestMcpTool<PitySchedulerStatusDto, PitySchedulerStatusDto>(
+  return callHonestMcpTool<
+    Partial<PitySchedulerStatusDto> & { items?: PityScoreBreakdownDto[] },
+    PitySchedulerStatusDto
+  >(
     'vox_scheduler_queue_status',
     {},
-    (data) => (data && Array.isArray(data.entries) ? data : null),
+    (data) => {
+      if (!data) return null;
+      if (Array.isArray(data.entries)) {
+        return {
+          active_local_model: data.active_local_model ?? null,
+          foreground_share_pct: data.foreground_share_pct ?? 0,
+          entries: data.entries,
+        };
+      }
+      if (Array.isArray(data.items)) {
+        return {
+          active_local_model: data.active_local_model ?? null,
+          foreground_share_pct: data.foreground_share_pct ?? 0,
+          entries: data.items.map((breakdown) => ({
+            task_id: breakdown.task_id,
+            agent_source: 'mcp',
+            breakdown,
+          })),
+        };
+      }
+      return null;
+    },
   );
 }
