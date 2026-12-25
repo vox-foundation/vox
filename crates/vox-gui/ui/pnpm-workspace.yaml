@@ -12,6 +12,8 @@ packages:
 # pinned minimum.
 overrides:
   esbuild: '>=0.28.1'
+  # vitest 3 asks for tinypool 1.x, which has no patched release.
+  'tinypool@<2.1.2': '^2.1.2'
 
 # esbuild ships a postinstall that fetches its platform binary. pnpm 11 blocks
 # dependency build scripts unless they are explicitly allowed; without this the
