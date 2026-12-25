@@ -1,0 +1,39 @@
+{
+  "channel": "openreview",
+  "produced_by": "submit_with_adapter(openreview) against loopback mock",
+  "payload": [
+    {
+      "method": "POST",
+      "path": "/notes/edits",
+      "content_type": "application/json",
+      "body": {
+        "invitation": "VoxAudit/2026/Conference/-/Submission",
+        "signatures": [
+          "~Ada_Lovelace1"
+        ],
+        "readers": [
+          "everyone"
+        ],
+        "writers": [
+          "~Ada_Lovelace1"
+        ],
+        "note": {},
+        "content": {
+          "title": {
+            "value": "Deterministic Novelty Scoring Under Partial Retrieval"
+          },
+          "abstract": {
+            "value": "We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks."
+          },
+          "authors": {
+            "value": [
+              {
+                "name": "Ada Lovelace"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "channel": "rss",
+  "produced_by": "adapters::rss::update_feed into a temp dir",
+  "payload": {
+    "feed_xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n  <title>Vox Language Updates</title>\n  <link>https://voxlang.org/</link>\n  <description>Changelog, release notes, and documentation updates.</description>\n  <language>en-us</language>\n  <lastBuildDate>Thu, 24 Dec 2026 00:00:00 +0000</lastBuildDate>\n  <atom:link href=\"https://voxlang.org/feed.xml\" rel=\"self\" type=\"application/rss+xml\" />\n\n  <item>\n    <title>Deterministic Novelty Scoring Under Partial Retrieval</title>\n    <link>https://voxlang.org/news/audit-e2e-2026.html</link>\n    <guid isPermaLink=\"true\">https://voxlang.org/news/audit-e2e-2026.html</guid>\n    <description><![CDATA[We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks.]]></description>\n    <pubDate>Thu, 24 Dec 2026 00:00:00 +0000</pubDate>\n  </item>\n\n</channel>\n</rss>"
+  }
+}

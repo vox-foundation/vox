@@ -1,0 +1,52 @@
+{
+  "channel": "discord",
+  "produced_by": "handoff::build_syndication_handoff_payload (no code in this repo sends it)",
+  "payload": {
+    "schema_version": 1,
+    "idempotency_key": "b639bf3dd7defcb1f921dd6a8f463e02dc391039ac3fa7acc2870226fc456316",
+    "item_id": "audit-e2e-2026",
+    "content_sha3_256": "bed71bcbf67ea720b57c412b903cd4f2456daee0f54f35d84c908508999570f3",
+    "approval_token_digest": null,
+    "channels": [
+      "discord"
+    ],
+    "item": {
+      "id": "audit-e2e-2026",
+      "title": "Deterministic Novelty Scoring Under Partial Retrieval",
+      "author": "Ada Lovelace",
+      "published_at": "2026-12-24T00:00:00Z",
+      "tags": [],
+      "content_markdown": "We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks.",
+      "syndication": {
+        "rss": false,
+        "hacker_news": false,
+        "researchgate": false,
+        "linkedin": false,
+        "twitter": null,
+        "bluesky": null,
+        "mastodon": null,
+        "discord": null,
+        "social": [
+          "discord"
+        ],
+        "short_summary": null,
+        "reddit": null,
+        "youtube": null,
+        "open_collective": null,
+        "forge": null,
+        "crates_io": null,
+        "scholarly": [],
+        "distribution_policy": {
+          "channel_policy": {},
+          "retry_profile": null,
+          "rate_limit_profile": null,
+          "approval_required": null,
+          "dry_run": null
+        },
+        "dry_run": false
+      },
+      "topic_pack": null
+    },
+    "generated_at_ms": 0
+  }
+}

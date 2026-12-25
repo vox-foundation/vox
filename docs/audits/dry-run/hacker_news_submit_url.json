@@ -1,0 +1,8 @@
+{
+  "channel": "hacker_news_submit_url",
+  "produced_by": "Publisher::publish_all dry run (a link a human opens; nothing is sent)",
+  "payload": {
+    "status": "dry_run",
+    "external_id": "https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fvoxlang.org%2Fnews%2Faudit-e2e-2026.html&t=Deterministic+Novelty+Scoring+Under+Partial+Retrieval"
+  }
+}

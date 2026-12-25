@@ -1,0 +1,52 @@
+{
+  "channel": "orcid",
+  "produced_by": "OrcidWorksClient::create_work against loopback mock (no production caller exists)",
+  "payload": [
+    {
+      "method": "POST",
+      "path": "/v3.0/0000-0002-1825-0097/work",
+      "content_type": "application/json",
+      "body": {
+        "title": {
+          "title": {
+            "value": "Deterministic Novelty Scoring Under Partial Retrieval"
+          }
+        },
+        "type": "JOURNAL_ARTICLE",
+        "publication-date": {
+          "year": {
+            "value": "2026"
+          },
+          "month": {
+            "value": "12"
+          },
+          "day": {
+            "value": "24"
+          }
+        },
+        "external-ids": {
+          "external-id": [
+            {
+              "external-id-type": "uri",
+              "external-id-value": "https://voxlang.org/news/audit-e2e-2026.html",
+              "external-id-relationship": "self"
+            }
+          ]
+        },
+        "contributors": {
+          "contributor": [
+            {
+              "credit-name": {
+                "value": "Ada Lovelace"
+              },
+              "contributor-attributes": {
+                "contributor-role": "AUTHOR"
+              }
+            }
+          ]
+        },
+        "short-description": "We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks."
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "channel": "osf",
+  "produced_by": "OsfAdapter::submit against loopback mock",
+  "payload": [
+    {
+      "method": "POST",
+      "path": "/nodes/",
+      "content_type": "application/vnd.api+json",
+      "body": {
+        "data": {
+          "type": "nodes",
+          "attributes": {
+            "title": "Deterministic Novelty Scoring Under Partial Retrieval",
+            "category": "paper",
+            "public": false,
+            "description": "Vox SCIENTIA publication node"
+          }
+        }
+      }
+    }
+  ]
+}
