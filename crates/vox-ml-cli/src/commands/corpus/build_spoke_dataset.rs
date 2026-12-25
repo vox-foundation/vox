@@ -2062,14 +2062,14 @@ fn synthesize_core_fill_rows(
                 let (prompt, response) = match idx % 8 {
                     0 => {
                         let sig = format!(
-                            "pub fn vox_arch_{sub}_clavis_norm_{idx}(raw: &str) -> Result<String, &'static str>"
+                            "pub fn vox_arch_{sub}_clavis_slot_{idx}(scope: &str, entry: &str) -> Result<String, &'static str>"
                         );
                         (
                             format!(
-                                "Implement `{sig}` trimming whitespace, uppercasing, and requiring `VOX_` prefix with length >= 6."
+                                "Implement `{sig}` trimming both inputs, rejecting empty strings or characters outside ASCII alphanumeric and underscore, and returning `VOX_<SCOPE>_<ENTRY>` uppercased."
                             ),
                             format!(
-                                "{sig} {{\n    let s = raw.trim().to_ascii_uppercase();\n    if !s.starts_with(\"VOX_\") || s.len() < 6 {{\n        return Err(\"invalid clavis id\");\n    }}\n    Ok(s)\n}}"
+                                "{sig} {{\n    let s = scope.trim();\n    let e = entry.trim();\n    if s.is_empty() || e.is_empty() {{\n        return Err(\"empty clavis segment\");\n    }}\n    if !s.chars().chain(e.chars()).all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {{\n        return Err(\"invalid clavis char\");\n    }}\n    Ok(format!(\"VOX_{{}}_{{}}\", s.to_ascii_uppercase(), e.to_ascii_uppercase()))\n}}"
                             ),
                         )
                     }
@@ -2087,26 +2087,28 @@ fn synthesize_core_fill_rows(
                     }
                     2 => {
                         let sig = format!(
-                            "pub fn vox_arch_{sub}_ct_eq_{idx}(lhs: &[u8], rhs: &[u8]) -> bool"
+                            "pub fn vox_arch_{sub}_tag_verify_{idx}(left: &[u8], right: &[u8], min_bytes: usize) -> bool"
                         );
                         (
                             format!(
-                                "Implement `{sig}` comparing two byte slices in constant time without early byte exit."
+                                "Implement `{sig}` rejecting tags shorter than `min_bytes` or mismatched lengths, then comparing bytes with a `while` accumulator loop without early exit."
                             ),
                             format!(
-                                "{sig} {{\n    if lhs.len() != rhs.len() {{\n        return false;\n    }}\n    lhs.iter().zip(rhs.iter()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0\n}}"
+                                "{sig} {{\n    if left.len() < min_bytes || left.len() != right.len() {{\n        return false;\n    }}\n    let mut diff: u8 = 0;\n    let mut k = 0usize;\n    while k < left.len() {{\n        diff |= left[k] ^ right[k];\n        k += 1;\n    }}\n    diff == 0\n}}"
                             ),
                         )
                     }
                     3 => {
                         let sig = format!(
-                            "pub fn vox_arch_{sub}_dag_ok_{idx}(caller_layer: u8, callee_layer: u8) -> bool"
+                            "pub fn vox_arch_{sub}_tier_span_{idx}(origin_tier: u16, target_tier: u16, peer_ok: bool) -> Result<u16, &'static str>"
                         );
                         (
                             format!(
-                                "Write `{sig}` enforcing `layers.toml` downward-only dependency ordering."
+                                "Write `{sig}` rejecting upward edges, rejecting peer edges unless `peer_ok` is true, and returning the downward tier distance otherwise."
                             ),
-                            format!("{sig} {{\n    caller_layer >= callee_layer\n}}"),
+                            format!(
+                                "{sig} {{\n    if origin_tier < target_tier {{\n        return Err(\"upward edge rejected\");\n    }}\n    if origin_tier == target_tier && !peer_ok {{\n        return Err(\"peer edge disabled\");\n    }}\n    Ok(origin_tier - target_tier)\n}}"
+                            ),
                         )
                     }
                     4 => {
