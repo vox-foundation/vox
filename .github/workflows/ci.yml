@@ -154,7 +154,7 @@ jobs:
           if [ "$full" != "false" ] || [ -z "$(echo "$args" | xargs)" ]; then
             args="--workspace --exclude vox-gui"
           fi
-          # vox-gui needs ui/dist + the release sidecar (tauri-build); it is covered by nightly.
+          # vox-gui needs ui/dist + sidecar files (tauri-build); the `gui-rust` job tests it.
           args=$(echo "$args" | sed 's/-p vox-gui//g' | xargs)
           echo "p_args=$args" >> "$GITHUB_OUTPUT"
           grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
@@ -426,24 +426,74 @@ jobs:
           save-if: false   # nightly.yml windows-cache-seed on main is the only writer
       - run: cargo check --workspace --exclude vox-gui --all-targets --locked
 
+  # The other jobs exclude vox-gui (tauri-build needs ui/dist and the sidecar files). Its
+  # tests also read gate policy, contracts and populi/orchestrator code, so those trigger it.
+  gui-rust:
+    name: vox-gui Rust tests (runs only when its inputs change)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: vox-gui inputs changed?
+        id: gui
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          # Fail closed: an empty base or a git error runs the tests.
+          if [ -n "$BASE_SHA" ] && git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|mens/config/|contracts/(gui|mens|reports/mens)/|Cargo\.lock$|\.github/workflows/ci\.yml$)' /tmp/changed.txt; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: ./.github/actions/install-linux-system-deps
+        if: steps.gui.outputs.run == 'true'
+        with:
+          extra-packages: libasound2-dev
+      - uses: ./.github/actions/setup-rust
+        if: steps.gui.outputs.run == 'true'
+        with:
+          cache: "false"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.gui.outputs.run == 'true'
+        with:
+          shared-key: workspace
+          save-if: false
+      # No test reads the built frontend; tauri-build only needs the directory to exist.
+      - name: Frontend placeholder
+        if: steps.gui.outputs.run == 'true'
+        run: mkdir -p crates/vox-gui/ui/dist && echo '<html></html>' > crates/vox-gui/ui/dist/index.html
+      - uses: ./.github/actions/stage-tauri-sidecars
+        if: steps.gui.outputs.run == 'true'
+        with:
+          placeholder: "true"
+      - name: vox-gui tests
+        if: steps.gui.outputs.run == 'true'
+        run: cargo test -p vox-gui --locked
+
   gate:
     # Branch-protection required context — do not rename (required_context_guard).
     name: Check, Build, and Test (Rust)
-    needs: [linux, tests, ui]
+    needs: [linux, tests, ui, gui-rust]
     if: always()   # must still run (and fail) on a cancelled dep — a skipped gate satisfies branch protection's required-context check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: linux, tests and ui must all succeed
+      - name: linux, tests, ui and gui-rust must all succeed
         shell: bash
         env:
           LINUX: ${{ needs.linux.result }}
           TESTS: ${{ needs.tests.result }}
           RUN_TESTS: ${{ needs.linux.outputs.run_tests }}
           UI: ${{ needs.ui.result }}
+          GUI_RUST: ${{ needs.gui-rust.result }}
         run: |
           [ "$LINUX" = success ] || { echo "::error::linux=$LINUX"; exit 1; }
           [ "$UI" = success ] || { echo "::error::ui=$UI"; exit 1; }
+          [ "$GUI_RUST" = success ] || { echo "::error::gui-rust=$GUI_RUST"; exit 1; }
           # A skipped `tests` counts only when linux itself decided no tests were due
           # (no Rust changes, or a toolchain bump); every other non-success fails.
           if [ "$RUN_TESTS" = true ]; then
