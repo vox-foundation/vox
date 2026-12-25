@@ -128,7 +128,7 @@ pub enum CiCmd {
         /// Execute Tier-1 AST blast-radius auto-heal (and optional Tier-2 proposal review).
         #[arg(long)]
         heal: bool,
-        /// Automatically apply pending verified Tier-2 heal proposals in `kb_heal_proposals`.
+        /// Automatically apply approved Tier-2 heal proposals (`status == "approved"`) in `kb_heal_proposals`.
         #[arg(long = "auto-apply")]
         auto_apply: bool,
         /// Apply a specific staged `kb_heal_proposals` id on disk.

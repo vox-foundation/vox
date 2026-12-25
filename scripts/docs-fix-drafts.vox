@@ -8,8 +8,9 @@
 // meets promotion thresholds (`precision >= 80%`, `false_positive_rate <= 10%`,
 // `open_draft_branches <= 3`) before staging any human-reviewed draft PRs.
 //
-// Note: `.github/workflows/docs-self-heal.yml` runs the read-only verifier; weekly
-// write-side draft PR staging is owned by `.github/workflows/docs-drift-refresh.yml`.
+// Note: Write-side Draft-PR scheduling (`bot/doc-self-heal-*` Draft PRs and
+// `bot-metrics.v1.json`) moves to `.github/workflows/docs-self-heal.yml` in Phase 721
+// (currently read-only until Phase 721 updates it).
 //
 // Usage:
 //   vox run scripts/docs-fix-drafts.vox
@@ -29,7 +30,7 @@ fn main() {
         i = i + 1;
     }
 
-    let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan"];
+    let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan", "--open-draft-prs"];
     if dry_run {
         cmd_args = cmd_args.push("--dry-run");
     }

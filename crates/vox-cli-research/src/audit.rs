@@ -169,6 +169,16 @@ pub struct DocsAuditArgs {
     #[arg(long)]
     pub self_heal_plan: bool,
 
+    /// Materialize and open/update `<= 3` human-reviewed Draft PRs (`bot/doc-self-heal-<subsystem>`)
+    /// for passing Tier-2 prose heal candidates (`HEAL-04`).
+    #[arg(long)]
+    pub open_draft_prs: bool,
+
+    /// Reconcile `contracts/reports/docs-freshness/bot-metrics.v1.json` from GitHub
+    /// `bot/doc-self-heal-*` PR outcomes (`HEAL-04`).
+    #[arg(long)]
+    pub sync_bot_metrics: bool,
+
     /// Show prioritized staleness re-verification queue ordered by usage * days_overdue (`CI-LOOP-04`).
     #[arg(long)]
     pub staleness_queue: bool,
@@ -494,6 +504,8 @@ fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
             || args.mine_golden_drift.is_some()
             || args.consolidate_duplicates
             || args.self_heal_plan
+            || args.open_draft_prs
+            || args.sync_bot_metrics
             || args.staleness_queue
             || args.demote_legacy.is_some());
     if only_light_openwiki {
@@ -1073,9 +1085,61 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
             redirects
         );
     }
-    if args.self_heal_plan {
-        let ledger =
+    if args.sync_bot_metrics {
+        let bot_path = root.join("contracts/reports/docs-freshness/bot-metrics.v1.json");
+        let existing =
+            vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger::load_or_default(&bot_path);
+        let output = Command::new("gh")
+            .args([
+                "pr",
+                "list",
+                "--state",
+                "all",
+                "--limit",
+                "200",
+                "--search",
+                "head:bot/doc-self-heal-",
+                "--json",
+                "number,headRefName,state,mergedAt,files",
+            ])
+            .current_dir(root)
+            .output()
+            .context("invoke `gh pr list` for --sync-bot-metrics")?;
+        if !output.status.success() {
+            bail!(
+                "`gh pr list` failed with exit code {:?}: {}",
+                output.status.code(),
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        let raw_json = String::from_utf8_lossy(&output.stdout);
+        let sync_res = reconcile_bot_metrics_from_gh_json_with_meta(&existing, &raw_json)?;
+        if sync_res.hit_limit_ceiling {
+            eprintln!(
+                "warning: --sync-bot-metrics hit gh pr list limit ({}); older bot/doc-self-heal-* PRs may be truncated and precision metrics may be incomplete",
+                GH_PR_LIST_SYNC_LIMIT
+            );
+        }
+        let reconciled = sync_res.ledger;
+        if !args.dry_run {
+            reconciled.save_to_file(&bot_path)?;
+        }
+        println!(
+            "Synced Bot Metrics{}: open_drafts={}, accepted={}, rejected={}, discarded={}, auto_paused={}",
+            if args.dry_run { " (dry-run)" } else { "" },
+            reconciled.open_draft_branches.len(),
+            reconciled.accepted_prs,
+            reconciled.rejected_prs,
+            reconciled.discarded_candidates,
+            reconciled.is_auto_paused()
+        );
+    }
+
+    if args.self_heal_plan || args.open_draft_prs {
+        let bot_path = root.join("contracts/reports/docs-freshness/bot-metrics.v1.json");
+        let mut ledger =
             vox_doc_pipeline::claims::self_heal_bot::run_self_heal_bot_check(root, !args.dry_run)?;
+        let mut persisted_ledger = ledger.clone();
         println!(
             "Self-Heal Bot Ready: open_drafts={}, precision={:.1}%, auto_paused={}",
             ledger.open_draft_branches.len(),
@@ -1087,51 +1151,112 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
         let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
         let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
         let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
-        let mut candidates_to_stage = Vec::new();
+        let mut candidates_to_stage: Vec<SelfHealStagingCandidate> = Vec::new();
 
-        if let Ok(raw_cache) = std::fs::read_to_string(&cache_path)
-            && let Ok(cache) = serde_json::from_str::<
-                vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache,
-            >(&raw_cache)
-        {
+        if let Some(cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
             for verdict in cache.entries.values() {
                 if verdict.verdict
-                    == vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
-                    && !verdict.evidence_citations.is_empty()
+                    != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
+                    || verdict.evidence_citations.is_empty()
                 {
-                    if let Ok(cand) = vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
-                        root,
-                        &verdict.doc_path,
-                        verdict.line,
-                        &verdict.evidence_citations,
-                        &[],
-                        &rewriter,
-                        Some(&judge),
-                    ) {
-                        candidates_to_stage.push((cand, verdict.evidence_citations.clone()));
+                    continue;
+                }
+                if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+                    root,
+                    &verdict.doc_path,
+                ) {
+                    eprintln!(
+                        "warning: {}:L{}: doc path rejected: {e}",
+                        verdict.doc_path, verdict.line
+                    );
+                    continue;
+                }
+                let spans = match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+                    root,
+                    &verdict.doc_path,
+                    &verdict.evidence_citations,
+                ) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        eprintln!(
+                            "warning: {}:L{}: evidence load failed: {e}",
+                            verdict.doc_path, verdict.line
+                        );
+                        continue;
+                    }
+                };
+                match vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
+                    root,
+                    &verdict.doc_path,
+                    verdict.line,
+                    &verdict.evidence_citations,
+                    &spans,
+                    &rewriter,
+                    Some(&judge),
+                ) {
+                    Ok(cand) => candidates_to_stage.push(SelfHealStagingCandidate {
+                        candidate: cand,
+                        evidence_citations: verdict.evidence_citations.clone(),
+                        evidence_spans: spans,
+                    }),
+                    Err(e) => {
+                        eprintln!(
+                            "warning: {}:L{}: section prose heal skipped: {e}",
+                            verdict.doc_path, verdict.line
+                        );
                     }
                 }
             }
         }
 
-        // Also plan retired symbol fixes that are autofix eligible
+        // Also plan retired symbol fixes that are autofix eligible, preserving exact :Lstart-Lend citations
         let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
         if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
             let mut checked_docs = std::collections::BTreeSet::new();
             for m in pages {
                 if checked_docs.insert(m.extracted.source_file.clone()) {
-                    if let Ok(fixes) =
-                        vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
-                            root,
-                            &registry,
-                            &m.extracted.source_file,
-                        )
-                    {
-                        for fix in fixes {
-                            candidates_to_stage.push((
-                                fix,
-                                vec!["contracts/documentation/retired-symbols.v1.yaml".to_string()],
-                            ));
+                    if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+                        root,
+                        &m.extracted.source_file,
+                    ) {
+                        eprintln!(
+                            "warning: {}: doc path rejected: {e}",
+                            m.extracted.source_file
+                        );
+                        continue;
+                    }
+                    match vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
+                        root,
+                        &registry,
+                        &m.extracted.source_file,
+                    ) {
+                        Ok(fixes) => {
+                            for fix in fixes {
+                                let citations = fix.evidence_citations.clone();
+                                match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+                                    root,
+                                    &fix.doc_path,
+                                    &citations,
+                                ) {
+                                    Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
+                                        candidate: fix,
+                                        evidence_citations: citations,
+                                        evidence_spans: spans,
+                                    }),
+                                    Err(e) => {
+                                        eprintln!(
+                                            "warning: {}: retired-symbol evidence load failed: {e}",
+                                            fix.doc_path
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            eprintln!(
+                                "warning: {}: plan_retired_symbol_fixes failed: {e}",
+                                m.extracted.source_file
+                            );
                         }
                     }
                 }
@@ -1140,66 +1265,90 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
 
         println!(
             "Synthesized {} passing 4-gate prose heal candidate(s).",
-            candidates_to_stage.len()
+            candidates_to_stage
+                .iter()
+                .filter(|c| c.candidate.gate_report.passed)
+                .count()
         );
 
         if !args.dry_run && !candidates_to_stage.is_empty() {
             let repo = vox_repository::discover_repository_or_fallback(root);
-            let staging_count = std::thread::scope(|s| {
-                s.spawn(|| {
+            let staging_result: Result<SelfHealStagingOutcome> = std::thread::scope(|s| {
+                s.spawn(|| -> Result<SelfHealStagingOutcome> {
                     let rt = tokio::runtime::Builder::new_current_thread()
                         .enable_all()
                         .build()
-                        .ok()?;
+                        .context("build tokio runtime for VoxDb staging")?;
                     rt.block_on(async {
-                        let db = vox_db::VoxDb::connect_default().await.ok()?;
-                        let mut count = 0usize;
-                        for (idx, (cand, citations)) in candidates_to_stage.into_iter().enumerate() {
-                            let prop_id = format!("heal:{}:{}", repo.repository_id, cand.doc_path.replace('/', "-"));
-                            let gate_rep = vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
-                                root,
-                                &cand.doc_path,
-                                &std::fs::read_to_string(root.join(&cand.doc_path)).unwrap_or_default(),
-                                &cand.patched_markdown,
-                                &citations,
-                            );
-                            let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
-                                passed: gate_rep.passed,
-                                rewrite_guard_passed: gate_rep.rewrite_guard_passed,
-                                doc_lint_passed: gate_rep.doc_lint_passed,
-                                diagram_check_passed: gate_rep.diagram_check_passed,
-                                doctest_passed: gate_rep.doctest_passed,
-                                diagnostics: gate_rep.diagnostics,
-                            };
-                            let input = vox_search::promotion::StageHealProposalInput {
-                                proposal_id: format!("{prop_id}-{idx}"),
-                                repository_id: repo.repository_id.clone(),
-                                doc_path: cand.doc_path.clone(),
-                                summary_claim_rewrite: None,
-                                prose_note: Some(cand.summary),
-                                evidence_citations: citations,
-                                mechanical_input: vox_search::kb_staleness::MechanicalEvidenceInput {
-                                    doc_path: cand.doc_path,
-                                    ..Default::default()
-                                },
-                                has_mechanical_anchors: true,
-                                llm_config: None,
-                                section_target: None,
-                                four_gate_verdict: Some(four_gate_verdict),
-                                require_four_gates: true,
-                            };
-                            if vox_search::promotion::stage_verified_prose_heal_proposal(&db, root, input).await.is_ok() {
-                                count += 1;
-                            }
-                        }
-                        Some(count)
+                        let db = vox_db::VoxDb::connect_default()
+                            .await
+                            .context("connect VoxDb for staging self-heal proposals")?;
+                        Ok(stage_candidates_into_voxdb(
+                            &db,
+                            root,
+                            &repo.repository_id,
+                            &candidates_to_stage,
+                        )
+                        .await)
                     })
                 })
                 .join()
-                .ok()
-                .flatten()
-            }).unwrap_or(0);
-            println!("Staged {staging_count} verified prose heal proposal(s) into VoxDb.");
+                .map_err(|_| anyhow!("VoxDb staging worker thread panicked"))?
+            });
+            let _ = finalize_self_heal_staging_result(staging_result)?;
+        }
+
+        if args.open_draft_prs {
+            let planned_specs = plan_deduplicated_draft_prs(&mut ledger, &candidates_to_stage)?;
+
+            if args.dry_run {
+                println!(
+                    "Planned {} Draft PR(s) (dry-run; no git or network writes):",
+                    planned_specs.len()
+                );
+                for (spec, _) in &planned_specs {
+                    println!(
+                        "  • branch={} base={} draft={} auto_merge={} in_place={} paths={:?} title={}",
+                        spec.branch_name,
+                        spec.target_base,
+                        spec.is_draft,
+                        spec.auto_merge,
+                        spec.updated_in_place,
+                        spec.modified_paths,
+                        spec.title
+                    );
+                }
+            } else {
+                let mut live_open_branches = fetch_live_open_bot_draft_branches(root)?;
+                persisted_ledger.discarded_candidates = ledger.discarded_candidates;
+                for (spec, patched_md) in &planned_specs {
+                    if should_skip_new_draft_pr(&live_open_branches, &spec.branch_name) {
+                        eprintln!(
+                            "Live GitHub open Draft PR cap ({}) reached (open={}); skipping new Draft PR for `{}`",
+                            vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS,
+                            live_open_branches.len(),
+                            spec.branch_name
+                        );
+                        continue;
+                    }
+                    materialize_draft_pr_branch_in_temp_worktree(root, spec, patched_md)?;
+                    let opened_or_updated =
+                        push_and_open_or_update_draft_pr(root, spec, &mut live_open_branches)?;
+                    if opened_or_updated {
+                        let doc_path = spec.modified_paths.first().cloned().unwrap_or_default();
+                        persisted_ledger
+                            .open_draft_branches
+                            .insert(spec.branch_name.clone(), doc_path);
+                        persisted_ledger.save_to_file(&bot_path)?;
+                        println!(
+                            "Opened/updated Draft PR for branch `{}` ({})",
+                            spec.branch_name,
+                            spec.modified_paths.join(", ")
+                        );
+                    }
+                }
+                persisted_ledger.save_to_file(&bot_path)?;
+            }
         }
     }
 
@@ -1533,6 +1682,735 @@ pub fn write_json_if_changed<T: serde::Serialize>(
     Ok(true)
 }
 
+/// Candidate bundle prepared for VoxDb staging (`HEAL-02`, `HEAL-03`).
+#[derive(Debug, Clone)]
+pub struct SelfHealStagingCandidate {
+    pub candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate,
+    pub evidence_citations: Vec<String>,
+    pub evidence_spans: Vec<vox_doc_pipeline::claims::llm_verifier::EvidenceSpan>,
+}
+
+/// Outcome of staging passing Tier-2 prose heal candidates into `kb_heal_proposals`.
+#[derive(Debug, Clone, Default)]
+pub struct SelfHealStagingOutcome {
+    pub staged_ids: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+const GH_PR_LIST_SYNC_LIMIT: usize = 200;
+
+fn load_llm_verify_cache_for_heal_plan(
+    cache_path: &Path,
+) -> Result<Option<vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache>> {
+    match std::fs::read_to_string(cache_path) {
+        Ok(raw) => {
+            let parsed = serde_json::from_str::<
+                vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache,
+            >(&raw)
+            .with_context(|| format!("failed to parse {}", cache_path.display()))?;
+            Ok(Some(parsed))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e).with_context(|| format!("failed to read {}", cache_path.display())),
+    }
+}
+
+fn finalize_self_heal_staging_result(
+    staging_result: Result<SelfHealStagingOutcome>,
+) -> Result<SelfHealStagingOutcome> {
+    let outcome = staging_result.context("VoxDb self-heal staging failed")?;
+    println!(
+        "Staged {} verified prose heal proposal(s) into VoxDb ({} error(s)).",
+        outcome.staged_ids.len(),
+        outcome.errors.len()
+    );
+    for err in &outcome.errors {
+        eprintln!("  stage error: {err}");
+    }
+    if !outcome.errors.is_empty() {
+        bail!(
+            "self-heal staging failed with {} error(s): {}",
+            outcome.errors.len(),
+            outcome.errors.join("; ")
+        );
+    }
+    Ok(outcome)
+}
+
+fn plan_deduplicated_draft_prs(
+    ledger: &mut vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger,
+    candidates_to_stage: &[SelfHealStagingCandidate],
+) -> Result<
+    Vec<(
+        vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
+        String,
+    )>,
+> {
+    let mut planned_specs = Vec::new();
+    let mut seen_docs = std::collections::BTreeSet::new();
+    let mut seen_branches: std::collections::BTreeMap<String, String> =
+        std::collections::BTreeMap::new();
+
+    for item in candidates_to_stage {
+        if !item.candidate.gate_report.passed || !item.candidate.doc_path.starts_with("docs/src/") {
+            continue;
+        }
+        if !seen_docs.insert(item.candidate.doc_path.clone()) {
+            continue;
+        }
+        let subsystem = vox_doc_pipeline::pipeline::openwiki_heal::derive_doc_subsystem(
+            &item.candidate.doc_path,
+        );
+        let branch_name = format!("bot/doc-self-heal-{subsystem}");
+        if let Some(first_doc) = seen_branches.get(&branch_name) {
+            eprintln!(
+                "warning: skipping {} because branch `{branch_name}` was already planned for {first_doc}",
+                item.candidate.doc_path
+            );
+            continue;
+        }
+        let patch = vox_doc_pipeline::claims::self_heal_bot::CandidateDocPatch {
+            subsystem,
+            target_doc_path: item.candidate.doc_path.clone(),
+            updated_markdown: item.candidate.patched_markdown.clone(),
+            evidence_citations: item.evidence_citations.clone(),
+            summary: item.candidate.summary.clone(),
+        };
+        match ledger.plan_or_update_draft_pr(&patch) {
+            Ok(Some(spec)) => {
+                if !spec.is_draft || spec.auto_merge {
+                    bail!(
+                        "refusing draft PR spec with is_draft={}, auto_merge={} for {}",
+                        spec.is_draft,
+                        spec.auto_merge,
+                        spec.branch_name
+                    );
+                }
+                seen_branches.insert(spec.branch_name.clone(), item.candidate.doc_path.clone());
+                planned_specs.push((spec, item.candidate.patched_markdown.clone()));
+            }
+            Ok(None) => {
+                eprintln!(
+                    "Draft PR cap ({}) reached or bot auto-paused; skipping {}",
+                    vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS,
+                    item.candidate.doc_path
+                );
+            }
+            Err(rej) => {
+                eprintln!(
+                    "warning: draft PR rejected for {}: {:?}",
+                    item.candidate.doc_path, rej
+                );
+            }
+        }
+    }
+    Ok(planned_specs)
+}
+
+fn grounded_backtick_symbols_from_spans(
+    prose: &str,
+    spans: &[vox_doc_pipeline::claims::llm_verifier::EvidenceSpan],
+) -> std::collections::BTreeSet<String> {
+    vox_doc_pipeline::claims::llm_verifier::grounded_backtick_symbols_from_spans(prose, spans)
+}
+
+/// Stage verified Tier-2 prose heal candidates into `kb_heal_proposals` using real
+/// `SectionRewriteTarget` edits, unique `heal:<repo>:<slug>:L<start>-L<end>` IDs, and
+/// explicit error reporting (`HEAL-02`, `HEAL-03`).
+pub async fn stage_candidates_into_voxdb(
+    db: &vox_db::VoxDb,
+    root: &Path,
+    repository_id: &str,
+    candidates: &[SelfHealStagingCandidate],
+) -> SelfHealStagingOutcome {
+    let mut outcome = SelfHealStagingOutcome::default();
+    for item in candidates {
+        if !item.candidate.gate_report.passed {
+            outcome.errors.push(format!(
+                "{}: candidate failed 4-gate check: {}",
+                item.candidate.doc_path,
+                item.candidate.gate_report.diagnostics.join("; ")
+            ));
+            continue;
+        }
+        let Some(edit) = item.candidate.section_edit.as_ref() else {
+            outcome.errors.push(format!(
+                "{}: candidate missing section_edit",
+                item.candidate.doc_path
+            ));
+            continue;
+        };
+        let loaded_spans;
+        let spans = if !item.evidence_spans.is_empty() {
+            &item.evidence_spans[..]
+        } else {
+            match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+                root,
+                &item.candidate.doc_path,
+                &item.evidence_citations,
+            ) {
+                Ok(s) => {
+                    loaded_spans = s;
+                    &loaded_spans[..]
+                }
+                Err(e) => {
+                    outcome.errors.push(format!(
+                        "{}:L{}-L{}: evidence load failed: {e}",
+                        item.candidate.doc_path, edit.line_start, edit.line_end
+                    ));
+                    continue;
+                }
+            }
+        };
+
+        let slug = item.candidate.doc_path.trim_matches('/').replace('/', "-");
+        let prop_id = format!(
+            "heal:{}:{}:L{}-L{}",
+            repository_id, slug, edit.line_start, edit.line_end
+        );
+        let resolved_graph_symbols =
+            grounded_backtick_symbols_from_spans(&edit.replacement_prose, spans);
+        let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
+            passed: item.candidate.gate_report.passed,
+            rewrite_guard_passed: item.candidate.gate_report.rewrite_guard_passed,
+            doc_lint_passed: item.candidate.gate_report.doc_lint_passed,
+            diagram_check_passed: item.candidate.gate_report.diagram_check_passed,
+            doctest_passed: item.candidate.gate_report.doctest_passed,
+            diagnostics: item.candidate.gate_report.diagnostics.clone(),
+        };
+        let input = vox_search::promotion::StageHealProposalInput {
+            proposal_id: prop_id.clone(),
+            repository_id: repository_id.to_string(),
+            doc_path: item.candidate.doc_path.clone(),
+            summary_claim_rewrite: None,
+            prose_note: Some(item.candidate.summary.clone()),
+            evidence_citations: item.evidence_citations.clone(),
+            mechanical_input: vox_search::kb_staleness::MechanicalEvidenceInput {
+                doc_path: item.candidate.doc_path.clone(),
+                resolved_graph_symbols,
+                ..Default::default()
+            },
+            has_mechanical_anchors: true,
+            llm_config: None,
+            section_target: Some(vox_search::promotion::SectionRewriteTarget {
+                line_start: edit.line_start,
+                line_end: edit.line_end,
+                replacement_prose: edit.replacement_prose.clone(),
+            }),
+            four_gate_verdict: Some(four_gate_verdict),
+            require_four_gates: true,
+        };
+        match vox_search::promotion::stage_verified_prose_heal_proposal(db, root, input).await {
+            Ok(_) => outcome.staged_ids.push(prop_id),
+            Err(e) => outcome
+                .errors
+                .push(format!("{prop_id}: staging failed: {e:#}")),
+        }
+    }
+    outcome
+}
+
+/// Result of reconciling `BotMetricsLedger` from `gh pr list` JSON, including whether the
+/// pagination ceiling (`GH_PR_LIST_SYNC_LIMIT`) was reached.
+#[derive(Debug, Clone)]
+pub struct BotMetricsSyncResult {
+    pub ledger: vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger,
+    pub total_records: usize,
+    pub hit_limit_ceiling: bool,
+}
+
+/// Reconcile `BotMetricsLedger` from `gh pr list --json number,headRefName,state,mergedAt,files`
+/// JSON output, counting only `bot/doc-self-heal-*` PRs (`HEAL-04`).
+pub fn reconcile_bot_metrics_from_gh_json(
+    existing: &vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger,
+    raw_json: &str,
+) -> Result<vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger> {
+    Ok(reconcile_bot_metrics_from_gh_json_with_meta(existing, raw_json)?.ledger)
+}
+
+/// Reconcile `BotMetricsLedger` from `gh pr list` JSON while surfacing limit-ceiling truncation metadata.
+pub fn reconcile_bot_metrics_from_gh_json_with_meta(
+    existing: &vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger,
+    raw_json: &str,
+) -> Result<BotMetricsSyncResult> {
+    #[derive(Debug, serde::Deserialize)]
+    struct GhPrFileObj {
+        path: String,
+    }
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(untagged)]
+    enum GhPrFileEntry {
+        Obj(GhPrFileObj),
+        Str(String),
+    }
+    impl GhPrFileEntry {
+        fn as_path(&self) -> &str {
+            match self {
+                Self::Obj(o) => &o.path,
+                Self::Str(s) => s,
+            }
+        }
+    }
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct GhPrRecord {
+        #[serde(default)]
+        head_ref_name: String,
+        #[serde(default)]
+        state: String,
+        #[serde(default)]
+        merged_at: Option<String>,
+        #[serde(default)]
+        files: Vec<GhPrFileEntry>,
+    }
+
+    let records: Vec<GhPrRecord> =
+        serde_json::from_str(raw_json).context("parse gh pr list JSON")?;
+    let total_records = records.len();
+    let hit_limit_ceiling = total_records >= GH_PR_LIST_SYNC_LIMIT;
+    let mut open_draft_branches = std::collections::BTreeMap::new();
+    let mut accepted_prs = 0usize;
+    let mut rejected_prs = 0usize;
+
+    for pr in records {
+        if !pr.head_ref_name.starts_with("bot/doc-self-heal-") {
+            continue;
+        }
+        let state_upper = pr.state.trim().to_ascii_uppercase();
+        let is_merged = state_upper == "MERGED"
+            || pr
+                .merged_at
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty());
+        if state_upper == "OPEN" {
+            let doc_path = pr
+                .files
+                .iter()
+                .map(GhPrFileEntry::as_path)
+                .find(|p| p.starts_with("docs/src/"))
+                .or_else(|| {
+                    pr.files
+                        .iter()
+                        .map(GhPrFileEntry::as_path)
+                        .find(|p| !p.trim().is_empty())
+                })
+                .map(str::to_string)
+                .or_else(|| existing.open_draft_branches.get(&pr.head_ref_name).cloned())
+                .unwrap_or_default();
+            open_draft_branches.insert(pr.head_ref_name, doc_path);
+        } else if is_merged {
+            accepted_prs += 1;
+        } else if state_upper == "CLOSED" {
+            rejected_prs += 1;
+        }
+    }
+
+    Ok(BotMetricsSyncResult {
+        ledger: vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger {
+            schema_version: existing.schema_version.max(1),
+            open_draft_branches,
+            accepted_prs,
+            rejected_prs,
+            discarded_candidates: existing.discarded_candidates,
+        },
+        total_records,
+        hit_limit_ceiling,
+    })
+}
+
+fn parse_live_open_bot_draft_branches(
+    raw_json: &str,
+) -> Result<std::collections::BTreeSet<String>> {
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct OpenPrHead {
+        #[serde(default)]
+        head_ref_name: String,
+    }
+    let records: Vec<OpenPrHead> =
+        serde_json::from_str(raw_json).context("parse live open draft PR list JSON")?;
+    Ok(records
+        .into_iter()
+        .map(|r| r.head_ref_name)
+        .filter(|b| b.starts_with("bot/doc-self-heal-"))
+        .collect())
+}
+
+fn should_skip_new_draft_pr(
+    live_open_branches: &std::collections::BTreeSet<String>,
+    branch_name: &str,
+) -> bool {
+    !live_open_branches.contains(branch_name)
+        && live_open_branches.len()
+            >= vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS
+}
+
+fn fetch_live_open_bot_draft_branches(
+    repo_root: &Path,
+) -> Result<std::collections::BTreeSet<String>> {
+    let out = Command::new("gh")
+        .args([
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--search",
+            "head:bot/doc-self-heal-",
+            "--json",
+            "headRefName",
+        ])
+        .current_dir(repo_root)
+        .output()
+        .context("invoke `gh pr list --state open --search head:bot/doc-self-heal-`")?;
+    if !out.status.success() {
+        bail!(
+            "`gh pr list --state open --search head:bot/doc-self-heal-` failed with exit code {:?}: {}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    let raw_json = String::from_utf8_lossy(&out.stdout);
+    parse_live_open_bot_draft_branches(&raw_json)
+}
+
+/// Fetch `origin/<branch_name>` into `refs/remotes/origin/<branch_name>` when it exists on `origin`
+/// so `git push --force-with-lease` has an up-to-date tracking ref even on shallow/fresh clones.
+/// Returns `Ok(false)` gracefully if the branch does not yet exist on `origin`.
+fn fetch_origin_branch_if_exists(repo_root: &Path, branch_name: &str) -> Result<bool> {
+    let ls_out = git_cmd_isolated(repo_root)
+        .args(["ls-remote", "--exit-code", "--heads", "origin", branch_name])
+        .output()
+        .context("check remote draft PR branch via git ls-remote")?;
+    if ls_out.status.code() == Some(2) {
+        return Ok(false);
+    }
+    if !ls_out.status.success() {
+        bail!(
+            "git ls-remote origin {} failed: {}",
+            branch_name,
+            String::from_utf8_lossy(&ls_out.stderr).trim()
+        );
+    }
+    let refspec = format!("refs/heads/{branch_name}:refs/remotes/origin/{branch_name}");
+    let fetch_out = git_cmd_isolated(repo_root)
+        .args(["fetch", "origin", &refspec])
+        .output()
+        .context("fetch existing origin draft PR branch before force-with-lease")?;
+    if !fetch_out.status.success() {
+        bail!(
+            "git fetch origin {} failed: {}",
+            branch_name,
+            String::from_utf8_lossy(&fetch_out.stderr).trim()
+        );
+    }
+    Ok(true)
+}
+
+fn git_cmd_isolated(cwd: &Path) -> Command {
+    // vox-arch-check: allow git-exec
+    let mut cmd = Command::new("git");
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("GIT_") {
+            cmd.env_remove(&k);
+        }
+    }
+    cmd.current_dir(cwd);
+    cmd
+}
+
+/// Materialize a `BotDraftPrSpec` onto local branch `spec.branch_name` inside an ephemeral
+/// detached git worktree so the primary checkout is never dirtied (`HEAL-04`).
+pub fn materialize_draft_pr_branch_in_temp_worktree(
+    repo_root: &Path,
+    spec: &vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
+    patched_markdown: &str,
+) -> Result<()> {
+    if !spec.is_draft || spec.auto_merge {
+        bail!(
+            "refusing non-draft or auto-merge spec for `{}` (is_draft={}, auto_merge={})",
+            spec.branch_name,
+            spec.is_draft,
+            spec.auto_merge
+        );
+    }
+    if !spec.branch_name.starts_with("bot/doc-self-heal-") {
+        bail!(
+            "refusing draft PR materialization for non-self-heal branch `{}`",
+            spec.branch_name
+        );
+    }
+    if spec.modified_paths.len() != 1 {
+        bail!(
+            "expected exactly 1 target doc path in BotDraftPrSpec, got {}",
+            spec.modified_paths.len()
+        );
+    }
+    let target_rel = &spec.modified_paths[0];
+    vox_doc_pipeline::claims::self_heal_bot::validate_bot_target_path(target_rel)
+        .map_err(|rej| anyhow!("invalid bot target path `{target_rel}`: {rej:?}"))?;
+
+    let base_ref = if git_cmd_isolated(repo_root)
+        .args(["rev-parse", "--verify", &spec.target_base])
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
+        spec.target_base.as_str()
+    } else {
+        "HEAD"
+    };
+
+    let tmp = tempfile::tempdir().context("create ephemeral worktree tempdir")?;
+    let wt_dir = tmp.path().join("wt");
+
+    struct WorktreeCleanup<'a> {
+        repo_root: &'a Path,
+        wt_dir: &'a Path,
+        active: bool,
+    }
+    impl Drop for WorktreeCleanup<'_> {
+        fn drop(&mut self) {
+            if self.active {
+                let _ = git_cmd_isolated(self.repo_root)
+                    .args(["worktree", "remove", "--force"])
+                    .arg(self.wt_dir)
+                    .output();
+            }
+        }
+    }
+
+    let add_out = git_cmd_isolated(repo_root)
+        .args(["worktree", "add", "--detach"])
+        .arg(&wt_dir)
+        .arg(base_ref)
+        .output()
+        .context("spawn git worktree add")?;
+    if !add_out.status.success() {
+        bail!(
+            "git worktree add failed: {}",
+            String::from_utf8_lossy(&add_out.stderr).trim()
+        );
+    }
+    let mut guard = WorktreeCleanup {
+        repo_root,
+        wt_dir: &wt_dir,
+        active: true,
+    };
+
+    let target_full = wt_dir.join(target_rel);
+    if let Some(parent) = target_full.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("create parent dirs for {}", target_full.display()))?;
+    }
+    std::fs::write(&target_full, patched_markdown)
+        .with_context(|| format!("write patched doc {}", target_full.display()))?;
+
+    let stage_out = git_cmd_isolated(&wt_dir)
+        .args(["add", "--", target_rel])
+        .output()
+        .context("spawn git add in temp worktree")?;
+    if !stage_out.status.success() {
+        bail!(
+            "git add failed in temp worktree: {}",
+            String::from_utf8_lossy(&stage_out.stderr).trim()
+        );
+    }
+
+    let diff_out = git_cmd_isolated(&wt_dir)
+        .args(["diff", "--cached", "--name-only"])
+        .output()
+        .context("spawn git diff --cached --name-only")?;
+    if !diff_out.status.success() {
+        bail!(
+            "git diff --cached --name-only failed: {}",
+            String::from_utf8_lossy(&diff_out.stderr).trim()
+        );
+    }
+    let staged: Vec<String> = String::from_utf8_lossy(&diff_out.stdout)
+        .lines()
+        .map(|l| l.trim().replace('\\', "/"))
+        .filter(|l| !l.is_empty())
+        .collect();
+    if staged != vec![target_rel.clone()] {
+        bail!(
+            "refusing commit: staged paths {:?} did not match strictly [{}]",
+            staged,
+            target_rel
+        );
+    }
+
+    let commit_out = git_cmd_isolated(&wt_dir)
+        .args([
+            "-c",
+            "user.name=vox-doc-bot",
+            "-c",
+            "user.email=vox-doc-bot@users.noreply.github.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            &spec.title,
+        ])
+        .output()
+        .context("spawn git commit in temp worktree")?;
+    if !commit_out.status.success() {
+        bail!(
+            "git commit failed in temp worktree: {}",
+            String::from_utf8_lossy(&commit_out.stderr).trim()
+        );
+    }
+
+    let sha_out = git_cmd_isolated(&wt_dir)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .context("resolve commit sha in temp worktree")?;
+    if !sha_out.status.success() {
+        bail!(
+            "git rev-parse HEAD failed in temp worktree: {}",
+            String::from_utf8_lossy(&sha_out.stderr).trim()
+        );
+    }
+    let commit_sha = String::from_utf8_lossy(&sha_out.stdout).trim().to_string();
+
+    let branch_out = git_cmd_isolated(repo_root)
+        .args(["branch", "-f", &spec.branch_name, &commit_sha])
+        .output()
+        .context("update local draft PR branch")?;
+    if !branch_out.status.success() {
+        bail!(
+            "git branch -f {} {} failed: {}",
+            spec.branch_name,
+            commit_sha,
+            String::from_utf8_lossy(&branch_out.stderr).trim()
+        );
+    }
+
+    let rm_out = git_cmd_isolated(repo_root)
+        .args(["worktree", "remove", "--force"])
+        .arg(&wt_dir)
+        .output()
+        .context("remove ephemeral temp worktree")?;
+    guard.active = false;
+    if !rm_out.status.success() {
+        bail!(
+            "git worktree remove failed: {}",
+            String::from_utf8_lossy(&rm_out.stderr).trim()
+        );
+    }
+    Ok(())
+}
+
+fn push_and_open_or_update_draft_pr(
+    repo_root: &Path,
+    spec: &vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
+    live_open_branches: &mut std::collections::BTreeSet<String>,
+) -> Result<bool> {
+    let existing_out = Command::new("gh")
+        .args([
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--head",
+            &spec.branch_name,
+            "--json",
+            "number",
+        ])
+        .current_dir(repo_root)
+        .output()
+        .context("check existing open draft PR via gh")?;
+    if !existing_out.status.success() {
+        bail!(
+            "gh pr list for `{}` failed: {}",
+            spec.branch_name,
+            String::from_utf8_lossy(&existing_out.stderr).trim()
+        );
+    }
+    let existing: Vec<serde_json::Value> =
+        serde_json::from_slice(&existing_out.stdout).unwrap_or_default();
+    let existing_pr_num = existing
+        .first()
+        .and_then(|v| v.get("number"))
+        .and_then(|v| v.as_u64());
+
+    if existing_pr_num.is_none() {
+        let refreshed_live = fetch_live_open_bot_draft_branches(repo_root)?;
+        *live_open_branches = refreshed_live;
+        if should_skip_new_draft_pr(live_open_branches, &spec.branch_name) {
+            eprintln!(
+                "Live GitHub open Draft PR cap ({}) reached (open={}); refusing to create new Draft PR for `{}`",
+                vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS,
+                live_open_branches.len(),
+                spec.branch_name
+            );
+            return Ok(false);
+        }
+    }
+
+    let _ = fetch_origin_branch_if_exists(repo_root, &spec.branch_name)?;
+    let push_out = git_cmd_isolated(repo_root)
+        .args(["push", "--force-with-lease", "origin", &spec.branch_name])
+        .output()
+        .context("push draft PR branch to origin")?;
+    if !push_out.status.success() {
+        bail!(
+            "git push {} failed: {}",
+            spec.branch_name,
+            String::from_utf8_lossy(&push_out.stderr).trim()
+        );
+    }
+
+    if let Some(num) = existing_pr_num {
+        let edit_out = Command::new("gh")
+            .args([
+                "pr",
+                "edit",
+                &num.to_string(),
+                "--title",
+                &spec.title,
+                "--body",
+                &spec.body,
+            ])
+            .current_dir(repo_root)
+            .output()
+            .context("update existing draft PR via gh")?;
+        if !edit_out.status.success() {
+            bail!(
+                "gh pr edit #{num} failed: {}",
+                String::from_utf8_lossy(&edit_out.stderr).trim()
+            );
+        }
+        live_open_branches.insert(spec.branch_name.clone());
+    } else {
+        // Strictly `--draft`; NEVER auto-merge or call `gh pr merge`.
+        let create_out = Command::new("gh")
+            .args([
+                "pr",
+                "create",
+                "--draft",
+                "--base",
+                &spec.target_base,
+                "--head",
+                &spec.branch_name,
+                "--title",
+                &spec.title,
+                "--body",
+                &spec.body,
+            ])
+            .current_dir(repo_root)
+            .output()
+            .context("create draft PR via gh")?;
+        if !create_out.status.success() {
+            bail!(
+                "gh pr create --draft for `{}` failed: {}",
+                spec.branch_name,
+                String::from_utf8_lossy(&create_out.stderr).trim()
+            );
+        }
+        live_open_branches.insert(spec.branch_name.clone());
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1805,5 +2683,510 @@ mod tests {
         let updated = serde_json::json!({ "schema_version": 1, "items": ["a", "b", "c"] });
         assert!(write_json_if_changed(&path, &updated).unwrap());
         assert_ne!(std::fs::read(&path).unwrap(), first_bytes);
+    }
+}
+
+#[cfg(test)]
+mod phase_717_heal_tests {
+    use super::*;
+    use vox_doc_pipeline::claims::llm_verifier::{
+        ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, EvidenceSpan, JudgeOutput,
+        load_evidence_spans_jailed,
+    };
+    use vox_doc_pipeline::claims::self_heal_bot::{BotDraftPrSpec, BotMetricsLedger};
+    use vox_doc_pipeline::pipeline::openwiki_heal::{
+        ProseSectionSlice, SectionProseRewriter, plan_retired_symbol_fixes,
+        synthesize_section_scoped_prose_heal,
+    };
+
+    #[test]
+    fn reconcile_bot_metrics_from_gh_json_counts_open_merged_and_closed_unmerged_self_heal_prs() {
+        let existing = BotMetricsLedger {
+            schema_version: 1,
+            open_draft_branches: std::collections::BTreeMap::from([(
+                "bot/doc-self-heal-stale".to_string(),
+                "docs/src/stale.md".to_string(),
+            )]),
+            accepted_prs: 99,
+            rejected_prs: 99,
+            discarded_candidates: 7,
+        };
+        let payload = serde_json::json!([
+            {
+                "number": 101,
+                "headRefName": "bot/doc-self-heal-arch",
+                "state": "OPEN",
+                "mergedAt": null,
+                "files": [{"path": "docs/src/architecture/overview.md"}]
+            },
+            {
+                "number": 102,
+                "headRefName": "bot/doc-self-heal-cli",
+                "state": "MERGED",
+                "mergedAt": "2026-12-20T00:00:00Z",
+                "files": [{"path": "docs/src/reference/cli.md"}]
+            },
+            {
+                "number": 103,
+                "headRefName": "bot/doc-self-heal-db",
+                "state": "MERGED",
+                "mergedAt": "2026-12-21T00:00:00Z",
+                "files": [{"path": "docs/src/reference/db.md"}]
+            },
+            {
+                "number": 104,
+                "headRefName": "bot/doc-self-heal-bad",
+                "state": "CLOSED",
+                "mergedAt": null,
+                "files": [{"path": "docs/src/reference/bad.md"}]
+            },
+            {
+                "number": 105,
+                "headRefName": "bot/docs-drift-refresh",
+                "state": "OPEN",
+                "mergedAt": null,
+                "files": [{"path": "contracts/reports/docs-freshness/ledger.v1.json"}]
+            }
+        ])
+        .to_string();
+
+        let reconciled =
+            reconcile_bot_metrics_from_gh_json(&existing, &payload).expect("reconcile");
+        assert_eq!(reconciled.open_draft_branches.len(), 1);
+        assert_eq!(
+            reconciled
+                .open_draft_branches
+                .get("bot/doc-self-heal-arch")
+                .map(String::as_str),
+            Some("docs/src/architecture/overview.md")
+        );
+        assert_eq!(reconciled.accepted_prs, 2);
+        assert_eq!(reconciled.rejected_prs, 1);
+        assert_eq!(reconciled.discarded_candidates, 7);
+        assert!(!reconciled.is_auto_paused());
+    }
+
+    #[tokio::test]
+    async fn stage_candidates_into_voxdb_uses_section_targets_preserves_retired_line_citations_and_surfaces_errors()
+     {
+        struct FixedRewriter;
+        impl SectionProseRewriter for FixedRewriter {
+            fn rewrite_section(
+                &self,
+                _: &str,
+                _: &ProseSectionSlice,
+                _: &[String],
+                _: &[EvidenceSpan],
+            ) -> Option<String> {
+                Some("Pipeline timeout is 45 seconds.".to_string())
+            }
+        }
+        struct FixedJudge;
+        impl ClaimEntailmentJudge for FixedJudge {
+            fn judge(&self, _: &DocClaimCandidate, _: &[EvidenceSpan]) -> Option<JudgeOutput> {
+                Some(JudgeOutput {
+                    verdict: ClaimVerdictKind::Verified,
+                    rationale: "matches 45".to_string(),
+                    estimated_tokens: 10,
+                })
+            }
+        }
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("crates/vox-package")).unwrap();
+        std::fs::write(
+            root.join("crates/vox-package/Cargo.toml"),
+            "[package]\nname = \"vox-package\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(
+            root.join("src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("docs/src")).unwrap();
+        let guide_md = "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nBuild with `vox-pm` for packaging.\n\nPipeline timeout is 30 seconds.\n";
+        std::fs::write(root.join("docs/src/guide.md"), guide_md).unwrap();
+
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root).expect("registry");
+        let fixes =
+            plan_retired_symbol_fixes(root, &registry, "docs/src/guide.md").expect("plan fixes");
+        assert_eq!(fixes.len(), 1, "expected 1 retired fix: {fixes:?}");
+        let retired_fix = fixes.into_iter().next().unwrap();
+        assert!(
+            retired_fix
+                .evidence_citations
+                .iter()
+                .all(|c| c.contains(":L")),
+            "retired fix must carry :Lstart-Lend citation: {:?}",
+            retired_fix.evidence_citations
+        );
+        assert!(
+            retired_fix.gate_report.passed,
+            "retired fix must pass 4 gates: {:?}",
+            retired_fix.gate_report
+        );
+        let retired_spans = load_evidence_spans_jailed(
+            root,
+            &retired_fix.doc_path,
+            &retired_fix.evidence_citations,
+        )
+        .expect("retired spans");
+
+        let drifted_citations = vec!["[src/lib.rs:L1-L1]".to_string()];
+        let drifted_spans =
+            load_evidence_spans_jailed(root, "docs/src/guide.md", &drifted_citations)
+                .expect("drifted spans");
+        let drifted_cand = synthesize_section_scoped_prose_heal(
+            root,
+            "docs/src/guide.md",
+            10,
+            &drifted_citations,
+            &drifted_spans,
+            &FixedRewriter,
+            Some(&FixedJudge),
+        )
+        .expect("drifted cand");
+        assert!(drifted_cand.gate_report.passed);
+
+        let mut broken_cand = drifted_cand.clone();
+        broken_cand.section_edit = None;
+
+        let bundles = vec![
+            SelfHealStagingCandidate {
+                evidence_citations: retired_fix.evidence_citations.clone(),
+                candidate: retired_fix,
+                evidence_spans: retired_spans,
+            },
+            SelfHealStagingCandidate {
+                evidence_citations: drifted_citations,
+                candidate: drifted_cand,
+                evidence_spans: drifted_spans,
+            },
+            SelfHealStagingCandidate {
+                evidence_citations: vec!["[src/lib.rs:L1-L1]".to_string()],
+                candidate: broken_cand,
+                evidence_spans: vec![],
+            },
+        ];
+
+        let db = vox_db::VoxDb::open_memory().await.expect("mem db");
+        let outcome = stage_candidates_into_voxdb(&db, root, "repo-test", &bundles).await;
+        assert_eq!(
+            outcome.staged_ids.len(),
+            2,
+            "staged={:?} errors={:?}",
+            outcome.staged_ids,
+            outcome.errors
+        );
+        assert_eq!(outcome.errors.len(), 1, "expected 1 surfaced error");
+        assert!(
+            outcome
+                .staged_ids
+                .contains(&"heal:repo-test:docs-src-guide.md:L8-L8".to_string()),
+            "ids={:?}",
+            outcome.staged_ids
+        );
+        assert!(
+            outcome
+                .staged_ids
+                .contains(&"heal:repo-test:docs-src-guide.md:L10-L10".to_string()),
+            "ids={:?}",
+            outcome.staged_ids
+        );
+
+        let rows = db
+            .kb_heal_proposals_list(Some("repo-test"), Some("pending"), 20)
+            .await
+            .expect("list");
+        assert_eq!(rows.len(), 2);
+        for row in &rows {
+            assert!(
+                !row.patched_markdown.contains("- Grounded heal note:"),
+                "staged row must not append footer note: {}",
+                row.patched_markdown
+            );
+        }
+        let retired_row = rows
+            .iter()
+            .find(|r| r.id == "heal:repo-test:docs-src-guide.md:L8-L8")
+            .expect("retired row");
+        assert!(
+            retired_row
+                .patched_markdown
+                .contains("Build with `vox-package` for packaging.")
+        );
+        assert!(
+            retired_row
+                .evidence_citations
+                .iter()
+                .all(|c| c.contains(":L"))
+                && !retired_row.evidence_citations.is_empty()
+        );
+        let drifted_row = rows
+            .iter()
+            .find(|r| r.id == "heal:repo-test:docs-src-guide.md:L10-L10")
+            .expect("drifted row");
+        assert!(
+            drifted_row
+                .patched_markdown
+                .contains("Pipeline timeout is 45 seconds.")
+        );
+    }
+
+    #[test]
+    fn materialize_draft_pr_branch_in_temp_worktree_commits_only_target_doc_without_dirtying_main_checkout()
+     {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("docs/src")).unwrap();
+        let orig_md = "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nOld text.\n";
+        let patched_md =
+            "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nNew text.\n";
+        std::fs::write(root.join("docs/src/guide.md"), orig_md).unwrap();
+        std::fs::write(root.join("README.md"), "# Untouched\n").unwrap();
+
+        let run_git = |args: &[&str]| {
+            // vox-arch-check: allow git-exec
+            let mut cmd = Command::new("git");
+            for (k, _) in std::env::vars_os() {
+                if k.to_string_lossy().starts_with("GIT_") {
+                    cmd.env_remove(&k);
+                }
+            }
+            let out = cmd.args(args).current_dir(root).output().expect("git");
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+
+        run_git(&["init", "-b", "main"]);
+        run_git(&["config", "user.name", "Test"]);
+        run_git(&["config", "user.email", "test@example.com"]);
+        run_git(&["config", "commit.gpgsign", "false"]);
+        run_git(&["add", "."]);
+        run_git(&["commit", "-m", "initial"]);
+
+        let spec = BotDraftPrSpec {
+            branch_name: "bot/doc-self-heal-guide".to_string(),
+            target_base: "main".to_string(),
+            is_draft: true,
+            auto_merge: false,
+            updated_in_place: false,
+            title: "docs(guide): self-heal drift in docs/src/guide.md".to_string(),
+            body: "body".to_string(),
+            modified_paths: vec!["docs/src/guide.md".to_string()],
+        };
+
+        materialize_draft_pr_branch_in_temp_worktree(root, &spec, patched_md)
+            .expect("materialize branch");
+
+        assert_eq!(run_git(&["rev-parse", "--abbrev-ref", "HEAD"]), "main");
+        assert!(
+            run_git(&["status", "--porcelain"]).is_empty(),
+            "main checkout must remain clean"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("docs/src/guide.md")).unwrap(),
+            orig_md
+        );
+        let changed = run_git(&["diff", "--name-only", "main..bot/doc-self-heal-guide"]);
+        assert_eq!(changed, "docs/src/guide.md");
+        let branch_content = run_git(&["show", "bot/doc-self-heal-guide:docs/src/guide.md"]);
+        assert_eq!(branch_content, patched_md.trim_end_matches('\n'));
+    }
+
+    #[test]
+    fn fetch_origin_branch_if_exists_handles_new_and_existing_remote_branches_for_force_with_lease()
+    {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let bare = tmp.path().join("origin.git");
+        let repo = tmp.path().join("work");
+        std::fs::create_dir_all(&bare).unwrap();
+        std::fs::create_dir_all(&repo).unwrap();
+
+        let run_git = |cwd: &Path, args: &[&str]| {
+            let out = git_cmd_isolated(cwd).args(args).output().expect("git");
+            assert!(
+                out.status.success(),
+                "git {:?} in {} failed: {}",
+                args,
+                cwd.display(),
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+
+        run_git(&bare, &["init", "--bare", "-b", "main"]);
+        run_git(&repo, &["init", "-b", "main"]);
+        run_git(&repo, &["config", "user.name", "Test"]);
+        run_git(&repo, &["config", "user.email", "test@example.com"]);
+        run_git(&repo, &["config", "commit.gpgsign", "false"]);
+        std::fs::write(repo.join("README.md"), "# Init\n").unwrap();
+        run_git(&repo, &["add", "."]);
+        run_git(&repo, &["commit", "-m", "init"]);
+        run_git(
+            &repo,
+            &["remote", "add", "origin", &bare.display().to_string()],
+        );
+        run_git(&repo, &["push", "-u", "origin", "main"]);
+
+        // 1. New branch does not exist on origin -> graceful Ok(false)
+        let branch = "bot/doc-self-heal-guide";
+        run_git(&repo, &["branch", branch, "HEAD"]);
+        assert!(!fetch_origin_branch_if_exists(&repo, branch).expect("ls-remote new"));
+        run_git(&repo, &["push", "--force-with-lease", "origin", branch]);
+
+        // 2. Delete local tracking ref to simulate fresh shallow runner where remote branch exists
+        run_git(
+            &repo,
+            &["update-ref", "-d", &format!("refs/remotes/origin/{branch}")],
+        );
+        // Make a new commit on the branch
+        std::fs::write(repo.join("README.md"), "# Updated\n").unwrap();
+        run_git(&repo, &["checkout", branch]);
+        run_git(&repo, &["add", "README.md"]);
+        run_git(&repo, &["commit", "-m", "update"]);
+        run_git(&repo, &["checkout", "main"]);
+
+        // Fetching existing remote branch restores refs/remotes/origin/<branch> so --force-with-lease succeeds
+        assert!(fetch_origin_branch_if_exists(&repo, branch).expect("fetch existing"));
+        run_git(&repo, &["push", "--force-with-lease", "origin", branch]);
+    }
+
+    #[test]
+    fn phase_717_remediation_guards_live_pr_cap_limit_warning_branch_dedup_cache_errors_and_staging_errors()
+     {
+        // 1. Live open PR cap fail-closed logic
+        let live_json = serde_json::json!([
+            {"headRefName": "bot/doc-self-heal-a"},
+            {"headRefName": "bot/doc-self-heal-b"},
+            {"headRefName": "bot/doc-self-heal-c"},
+            {"headRefName": "unrelated-branch"}
+        ])
+        .to_string();
+        let live = parse_live_open_bot_draft_branches(&live_json).expect("parse live");
+        assert_eq!(live.len(), 3);
+        assert!(
+            should_skip_new_draft_pr(&live, "bot/doc-self-heal-d"),
+            "4th new branch must be skipped when live_open >= 3"
+        );
+        assert!(
+            !should_skip_new_draft_pr(&live, "bot/doc-self-heal-a"),
+            "existing open branch may update in place"
+        );
+
+        // 2. --sync-bot-metrics limit 200 ceiling detection
+        let existing = BotMetricsLedger::default();
+        let mut arr = Vec::new();
+        for i in 0..GH_PR_LIST_SYNC_LIMIT {
+            arr.push(serde_json::json!({
+                "number": i + 1,
+                "headRefName": "other-branch",
+                "state": "CLOSED",
+                "mergedAt": null,
+                "files": []
+            }));
+        }
+        let at_limit = reconcile_bot_metrics_from_gh_json_with_meta(
+            &existing,
+            &serde_json::Value::Array(arr.clone()).to_string(),
+        )
+        .expect("reconcile at limit");
+        assert!(at_limit.hit_limit_ceiling);
+        arr.pop();
+        let below_limit = reconcile_bot_metrics_from_gh_json_with_meta(
+            &existing,
+            &serde_json::Value::Array(arr).to_string(),
+        )
+        .expect("reconcile below limit");
+        assert!(!below_limit.hit_limit_ceiling);
+
+        // 3. Branch deduplication skips second colliding doc (e.g. docs/src/foo.md vs docs/src/foo.mdx)
+        let make_cand = |doc_path: &str| SelfHealStagingCandidate {
+            candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate {
+                doc_path: doc_path.to_string(),
+                summary: "fix".to_string(),
+                unified_diff: String::new(),
+                original_hash: "h".to_string(),
+                patched_markdown: "---\ntitle: T\n---\n\n# T\n\nBody.\n".to_string(),
+                evidence_citations: vec!["[src/lib.rs:L1-L1]".to_string()],
+                gate_report: vox_doc_pipeline::pipeline::openwiki_heal::Tier2GateReport {
+                    passed: true,
+                    rewrite_guard_passed: true,
+                    doc_lint_passed: true,
+                    diagram_check_passed: true,
+                    doctest_passed: true,
+                    diagnostics: vec![],
+                },
+                draft_pr: None,
+                section_edit: None,
+            },
+            evidence_citations: vec!["[src/lib.rs:L1-L1]".to_string()],
+            evidence_spans: vec![],
+        };
+        let mut ledger = BotMetricsLedger::default();
+        let planned = plan_deduplicated_draft_prs(
+            &mut ledger,
+            &[
+                make_cand("docs/src/reference/foo.md"),
+                make_cand("docs/src/reference/foo.mdx"),
+            ],
+        )
+        .expect("plan dedup");
+        assert_eq!(planned.len(), 1, "colliding branch_name must be skipped");
+        assert_eq!(
+            planned[0].0.modified_paths,
+            vec!["docs/src/reference/foo.md"]
+        );
+
+        // 4. Corrupt llm-verify-cache.v1.json surfaces parse Err (missing returns Ok(None))
+        let tmp = tempfile::tempdir().unwrap();
+        let missing = tmp.path().join("missing.json");
+        assert!(
+            load_llm_verify_cache_for_heal_plan(&missing)
+                .unwrap()
+                .is_none()
+        );
+        let corrupt = tmp.path().join("corrupt.json");
+        std::fs::write(&corrupt, "{not valid json").unwrap();
+        assert!(load_llm_verify_cache_for_heal_plan(&corrupt).is_err());
+
+        // 5. finalize_self_heal_staging_result returns Err on DB error or non-empty outcome.errors
+        assert!(finalize_self_heal_staging_result(Err(anyhow!("connect failed"))).is_err());
+        assert!(
+            finalize_self_heal_staging_result(Ok(SelfHealStagingOutcome {
+                staged_ids: vec!["p1".into()],
+                errors: vec!["p2 failed".into()],
+            }))
+            .is_err()
+        );
+        assert!(
+            finalize_self_heal_staging_result(Ok(SelfHealStagingOutcome {
+                staged_ids: vec!["p1".into()],
+                errors: vec![],
+            }))
+            .is_ok()
+        );
+
+        // 6. Whole-token grounding rejects `rs`/`src`/`fn` substrings and citation paths
+        let spans = vec![EvidenceSpan {
+            citation: "[crates/demo/src/lib.rs:L1-L1]".into(),
+            text: "pub const TIMEOUT_SECS: u64 = 45; // fn_src_rs".into(),
+        }];
+        let syms = grounded_backtick_symbols_from_spans(
+            "Use `TIMEOUT_SECS`, never `TIMEOUT`, `rs`, `src`, or `fn`.",
+            &spans,
+        );
+        assert!(syms.contains("TIMEOUT_SECS"));
+        assert!(!syms.contains("TIMEOUT"));
+        assert!(!syms.contains("rs"));
+        assert!(!syms.contains("src"));
+        assert!(!syms.contains("fn"));
     }
 }

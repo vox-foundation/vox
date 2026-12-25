@@ -175,7 +175,22 @@ fn phase_191_llm_claim_verifier_and_golden_drift_benchmark() {
         assert!(metrics.ineligible_reason.is_some());
     }
 
-    let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+    let tracked_cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+    let tmp_dir =
+        std::env::temp_dir().join(format!("vox-openwiki-e2e-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    std::fs::create_dir_all(&tmp_dir).expect("create temp cache dir");
+    struct TempDirGuard(std::path::PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _guard = TempDirGuard(tmp_dir.clone());
+    let cache_path = tmp_dir.join("llm-verify-cache.v1.json");
+    if tracked_cache_path.is_file() {
+        std::fs::copy(&tracked_cache_path, &cache_path).expect("copy tracked cache to temp dir");
+    }
     let sample_doc =
         vec![root.join("docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md")];
     let cache = run_advisory_claim_verification(

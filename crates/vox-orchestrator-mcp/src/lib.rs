@@ -121,6 +121,8 @@ pub(crate) mod lock_guard;
 pub mod news_tools;
 /// OpenClaw native gateway and skill tools.
 pub mod openclaw_tools;
+/// Shared Clavis-gated async-safe OpenWiki entailment judge and prose rewriter (`HEAL-01`).
+pub mod openwiki_llm;
 /// Best-effort, redacted capture of every MCP tool call into `agent_operations`.
 pub mod operation_capture;
 /// Oratio speech-to-text (Candle Whisper).

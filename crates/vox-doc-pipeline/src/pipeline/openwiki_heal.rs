@@ -65,6 +65,13 @@ pub struct Tier2GateReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Tier2SectionEdit {
+    pub line_start: usize,
+    pub line_end: usize,
+    pub replacement_prose: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Tier2ProseHealCandidate {
     pub doc_path: String,
     pub summary: String,
@@ -74,6 +81,8 @@ pub struct Tier2ProseHealCandidate {
     pub evidence_citations: Vec<String>,
     pub gate_report: Tier2GateReport,
     pub draft_pr: Option<BotDraftPrSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section_edit: Option<Tier2SectionEdit>,
 }
 
 /// Resolve affected documentation pages by tracing modified file paths and symbol names across
@@ -835,7 +844,48 @@ fn extract_negations(s: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Resolve an evidence file path jailed strictly inside `repo_root`, rejecting `..`,
+/// backslashes, absolute paths, and symlinks along any path component below `repo_root`.
+fn resolve_jailed_repo_file(repo_root: &Path, raw_rel: &str) -> Option<std::path::PathBuf> {
+    let rel = raw_rel.trim();
+    if rel.is_empty() || rel.contains('\\') {
+        return None;
+    }
+    let path = Path::new(rel);
+    if path.is_absolute() {
+        return None;
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => return None,
+        }
+    }
+    if normal_segments.is_empty() {
+        return None;
+    }
+    let canon_root = fs::canonicalize(repo_root).ok()?;
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = fs::symlink_metadata(&cur).ok()?;
+        if meta.file_type().is_symlink() {
+            return None;
+        }
+    }
+    let canon_file = fs::canonicalize(&cur).ok()?;
+    if !canon_file.starts_with(&canon_root) || !canon_file.is_file() {
+        return None;
+    }
+    Some(canon_file)
+}
+
 /// Extract numeric literals from on-disk line spans identified by `[path:Lstart-Lend]` citations (`D-05`).
+/// Paths are jailed strictly inside `repo_root` (rejecting `..`, symlinks, and absolute paths).
 pub fn extract_cited_numbers_from_evidence(
     repo_root: &Path,
     evidence_citations: &[String],
@@ -849,8 +899,10 @@ pub fn extract_cited_numbers_from_evidence(
         let Some((path_part, range_part)) = trimmed.rsplit_once(":L") else {
             continue;
         };
-        let full = repo_root.join(path_part.trim());
-        let Ok(content) = fs::read_to_string(&full) else {
+        let Some(canon_file) = resolve_jailed_repo_file(repo_root, path_part) else {
+            continue;
+        };
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&canon_file) else {
             continue;
         };
         let (start, end) = if let Some((s_str, e_str)) = range_part.split_once("-L") {
@@ -865,7 +917,8 @@ pub fn extract_cited_numbers_from_evidence(
         if start == 0 || end < start {
             continue;
         }
-        for (idx, line) in content.lines().enumerate() {
+        let norm_content = content.replace("\r\n", "\n");
+        for (idx, line) in norm_content.lines().enumerate() {
             let line_num = idx + 1;
             if line_num >= start && line_num <= end {
                 for token in line
@@ -897,7 +950,8 @@ pub fn synthesize_line_scoped_fix(
     let full = repo_root.join(doc_rel_path);
     let original_md =
         fs::read_to_string(&full).map_err(|e| format!("failed to read {}: {e}", full.display()))?;
-    let mut lines: Vec<String> = original_md.split('\n').map(str::to_string).collect();
+    let norm_orig = original_md.replace("\r\n", "\n");
+    let mut lines: Vec<String> = norm_orig.split('\n').map(str::to_string).collect();
     let idx = line_no
         .checked_sub(1)
         .filter(|i| *i < lines.len())
@@ -910,13 +964,14 @@ pub fn synthesize_line_scoped_fix(
         ));
     }
     lines[idx] = lines[idx].replace(&from, &to);
+    let replacement_line = lines[idx].clone();
     let patched_markdown = lines.join("\n");
 
     let evidence_citations = vec![evidence_citation.to_string()];
     let gate_report = verify_tier2_candidate_four_gates(
         repo_root,
         doc_rel_path,
-        &original_md,
+        &norm_orig,
         &patched_markdown,
         &evidence_citations,
     );
@@ -925,12 +980,17 @@ pub fn synthesize_line_scoped_fix(
         summary: format!(
             "{doc_rel_path}:{line_no}: replace {from} with {to} ({evidence_citation})"
         ),
-        unified_diff: render_unified_diff(&original_md, &patched_markdown, doc_rel_path),
+        unified_diff: render_unified_diff(&norm_orig, &patched_markdown, doc_rel_path),
         original_hash: hash_normalized_code(&original_md),
         patched_markdown,
         evidence_citations,
         gate_report,
         draft_pr: None,
+        section_edit: Some(Tier2SectionEdit {
+            line_start: line_no,
+            line_end: line_no,
+            replacement_prose: replacement_line,
+        }),
     })
 }
 
@@ -966,6 +1026,33 @@ pub fn is_autofix_eligible_path(doc_rel_path: &str) -> bool {
             && w[7] == b'-'
             && w[8..10].iter().all(u8::is_ascii_digit)
     })
+}
+
+fn retired_symbol_entry_citation(
+    repo_root: &Path,
+    rel: &str,
+    needle: &str,
+    replacement: &str,
+) -> Option<String> {
+    let text = fs::read_to_string(repo_root.join(rel)).ok()?;
+    let norm = text.replace("\r\n", "\n");
+    let lines: Vec<&str> = norm.lines().collect();
+    let needle_low = needle.to_ascii_lowercase();
+    let repl_low = replacement.to_ascii_lowercase();
+    let idx = lines
+        .iter()
+        .position(|l| l.to_ascii_lowercase().contains(&needle_low))?;
+    let mut end = idx;
+    for (offset, line) in lines.iter().enumerate().skip(idx + 1).take(3) {
+        if line.trim_start().starts_with("- ") {
+            break;
+        }
+        if line.to_ascii_lowercase().contains(&repl_low) {
+            end = offset;
+            break;
+        }
+    }
+    Some(format!("[{rel}:L{}-L{}]", idx + 1, end + 1))
 }
 
 /// Plan one surgical fix per prescriptive retired-symbol mention in `doc_rel_path` that has a
@@ -1005,17 +1092,21 @@ pub fn plan_retired_symbol_fixes(
         if !seen.insert((rm.extracted.line_number, rm.extracted.raw_text.clone())) {
             continue;
         }
-        let citation = crate::claims::self_heal_bot::contract_line_citation(
+        let citation = retired_symbol_entry_citation(
             repo_root,
             "contracts/documentation/retired-symbols.v1.yaml",
             &rm.extracted.normalized_target,
+            replacement,
         )
         .or_else(|| {
             let manifest = format!("crates/{replacement}/Cargo.toml");
-            repo_root
-                .join(&manifest)
-                .is_file()
-                .then(|| format!("[{manifest}:L1-L1]"))
+            crate::claims::self_heal_bot::contract_line_citation(repo_root, &manifest, replacement)
+                .or_else(|| {
+                    repo_root
+                        .join(&manifest)
+                        .is_file()
+                        .then(|| format!("[{manifest}:L1-L1]"))
+                })
         });
         let Some(citation) = citation else { continue };
         if let Ok(c) = synthesize_line_scoped_fix(
@@ -1062,6 +1153,54 @@ pub fn apply_retired_symbol_fixes(
     Ok(applied)
 }
 
+/// Derive a deterministic lowercase `[a-z0-9-]` subsystem slug (`<= 48` chars, no leading/trailing `-`)
+/// from a documentation relative path (e.g. `docs/src/architecture/foo.md` -> `architecture-foo`).
+/// When the sanitized slug exceeds 48 chars, keeps up to 39 prefix chars + `"-"` + an 8-hex
+/// SHA-256 prefix of the normalized `doc_rel_path` to prevent branch-name collisions.
+#[must_use]
+pub fn derive_doc_subsystem(doc_rel_path: &str) -> String {
+    let norm = doc_rel_path.trim().replace('\\', "/");
+    let trimmed = norm.trim_start_matches("./");
+    let stripped = trimmed
+        .strip_prefix("docs/src/")
+        .or_else(|| trimmed.strip_prefix("docs/"))
+        .unwrap_or(trimmed);
+    let without_ext = stripped
+        .strip_suffix(".mdx")
+        .or_else(|| stripped.strip_suffix(".md"))
+        .unwrap_or(stripped);
+
+    let mut slug = String::with_capacity(without_ext.len());
+    let mut prev_hyphen = true;
+    for ch in without_ext.chars() {
+        let lower = ch.to_ascii_lowercase();
+        if lower.is_ascii_lowercase() || lower.is_ascii_digit() {
+            slug.push(lower);
+            prev_hyphen = false;
+        } else if !prev_hyphen {
+            slug.push('-');
+            prev_hyphen = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    if slug.is_empty() {
+        return "docs".to_string();
+    }
+    if slug.len() <= 48 {
+        return slug;
+    }
+    let digest = crate::claims::llm_verifier::sha256_hex(trimmed.as_bytes());
+    let hash8 = &digest[..8];
+    let prefix = slug[..39].trim_end_matches('-');
+    if prefix.is_empty() {
+        hash8.to_string()
+    } else {
+        format!("{prefix}-{hash8}")
+    }
+}
+
 pub fn synthesize_grounded_prose_patch(
     repo_root: &Path,
     doc_rel_path: &str,
@@ -1069,6 +1208,7 @@ pub fn synthesize_grounded_prose_patch(
     new_fact: &str,
     evidence_citation: &str,
     draft_subsystem: Option<&str>,
+    ledger: &mut BotMetricsLedger,
 ) -> Result<Tier2ProseHealCandidate, String> {
     let full = repo_root.join(doc_rel_path);
     let original_md =
@@ -1115,7 +1255,6 @@ pub fn synthesize_grounded_prose_patch(
         && let Some(subsystem) = draft_subsystem
         && (doc_rel_path.starts_with("docs/src/"))
     {
-        let mut ledger = BotMetricsLedger::default();
         ledger
             .plan_or_update_draft_pr(&CandidateDocPatch {
                 subsystem: subsystem.to_string(),
@@ -1138,6 +1277,7 @@ pub fn synthesize_grounded_prose_patch(
         evidence_citations,
         gate_report,
         draft_pr,
+        section_edit: None,
     })
 }
 
@@ -1246,7 +1386,8 @@ pub fn extract_enclosing_prose_section(
     if target_line == 0 {
         return None;
     }
-    let lines: Vec<&str> = markdown.lines().collect();
+    let norm_md = markdown.replace("\r\n", "\n");
+    let lines: Vec<&str> = norm_md.lines().collect();
     if target_line > lines.len() {
         return None;
     }
@@ -1383,16 +1524,43 @@ pub fn synthesize_section_scoped_prose_heal(
     let full = repo_root.join(doc_rel_path);
     let original_md =
         fs::read_to_string(&full).map_err(|e| format!("failed to read {}: {e}", full.display()))?;
+    synthesize_section_scoped_prose_heal_from_markdown(
+        repo_root,
+        doc_rel_path,
+        &original_md,
+        claim_line,
+        evidence_citations,
+        evidence_spans,
+        rewriter,
+        judge,
+    )
+}
 
-    let section = extract_enclosing_prose_section(&original_md, claim_line).ok_or_else(|| {
+/// Pure snapshot-consistent variant of [`synthesize_section_scoped_prose_heal`] operating on an
+/// already-read `original_md` snapshot so async callers never splice onto stale line numbers if
+/// the file on disk mutates concurrently.
+#[allow(clippy::too_many_arguments)]
+pub fn synthesize_section_scoped_prose_heal_from_markdown(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    original_md: &str,
+    claim_line: usize,
+    evidence_citations: &[String],
+    evidence_spans: &[crate::claims::llm_verifier::EvidenceSpan],
+    rewriter: &dyn SectionProseRewriter,
+    judge: Option<&dyn crate::claims::llm_verifier::ClaimEntailmentJudge>,
+) -> Result<Tier2ProseHealCandidate, String> {
+    let norm_orig = original_md.replace("\r\n", "\n");
+    let section = extract_enclosing_prose_section(&norm_orig, claim_line).ok_or_else(|| {
         format!("failed to extract enclosing prose section at line {claim_line} in {doc_rel_path}")
     })?;
 
     let replacement = rewriter
         .rewrite_section(doc_rel_path, &section, evidence_citations, evidence_spans)
-        .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?;
+        .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?
+        .replace("\r\n", "\n");
 
-    let orig_lines: Vec<&str> = original_md.lines().collect();
+    let orig_lines: Vec<&str> = norm_orig.lines().collect();
     let mut new_lines = Vec::with_capacity(orig_lines.len());
     let start_0 = section.line_start - 1;
     let end_0 = section.line_end - 1;
@@ -1409,14 +1577,14 @@ pub fn synthesize_section_scoped_prose_heal(
         new_lines.push(line.to_string());
     }
     let mut patched_markdown = new_lines.join("\n");
-    if original_md.ends_with('\n') && !patched_markdown.ends_with('\n') {
+    if norm_orig.ends_with('\n') && !patched_markdown.ends_with('\n') {
         patched_markdown.push('\n');
     }
 
     let gate_report = verify_tier2_candidate_four_gates(
         repo_root,
         doc_rel_path,
-        &original_md,
+        &norm_orig,
         &patched_markdown,
         evidence_citations,
     );
@@ -1447,17 +1615,22 @@ pub fn synthesize_section_scoped_prose_heal(
         "{doc_rel_path}:L{}-L{}: section prose rewrite grounded in citations",
         section.line_start, section.line_end
     );
-    let unified_diff = render_unified_diff(&original_md, &patched_markdown, doc_rel_path);
+    let unified_diff = render_unified_diff(&norm_orig, &patched_markdown, doc_rel_path);
 
     Ok(Tier2ProseHealCandidate {
         doc_path: doc_rel_path.to_string(),
         summary,
         unified_diff,
-        original_hash: hash_normalized_code(&original_md),
+        original_hash: hash_normalized_code(original_md),
         patched_markdown,
         evidence_citations: evidence_citations.to_vec(),
         gate_report,
         draft_pr: None,
+        section_edit: Some(Tier2SectionEdit {
+            line_start: section.line_start,
+            line_end: section.line_end,
+            replacement_prose: replacement,
+        }),
     })
 }
 

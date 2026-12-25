@@ -53,3 +53,10 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
 | C17 | `ROADMAP` | Phase 722 omitted deps on 717/719/720; Phase 721 text polluted `dep_phases` | **Valid + actionable** | Fixed both `Depends on:` lines in `ROADMAP.md`. |
 
 **Cycle 2 Stop Condition:** Spec fully hardened across both single-model fresh-context review (12 findings) and cross-model Codex review (17 findings). Proceeding to autonomous Phase 717–722 execution (`Carbon` planning → `Neon`/`Helium` execution).
+
+## Cycle 3 — Phase 717 Implementation Diff Review (`research` subagent `099cbfae-e90a-4a27-a4cc-8664e96a2c82`)
+
+- **13 findings raised;** #3–#13 fixed & regression-tested (`vox-doc-pipeline`, `vox-db`, `vox-search`, `vox-orchestrator-mcp`, `vox-cli-research`, `vox-cli` all green, `0` new deps, `0` `layers.toml` edits).
+- **#1 (`- Grounded heal note:` fallback in `wiki_heal_propose` / `promotion.rs`):** Classified as **Valid trade-off** for backward compatibility with existing `mcp_wiki_heal_propose_list_apply_demote_and_reject_cycle`; neither `--self-heal-plan` nor `wiki_heal_scan` can hit it.
+- **#2 (`docs-drift-refresh.yml` `head:bot/doc-self-heal-` early-exit gate):** Scheduled explicitly for **Phase 721** alongside `ci_workflow_contract.rs` update.
+- **#7 note (`apply_staged_heal_proposal` direct-apply on `pending`):** Backward compatibility retained for existing direct-apply tests (`v91_self_healing_openwiki_e2e_proof`, `mcp_wiki_heal_propose_list_apply_demote_and_reject_cycle`); `wiki-sync --auto-apply` enforces `status == "approved"` on both DB & IPC paths and `wiki_heal_approve` rejects non-`pending` rows.

@@ -197,26 +197,13 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                             println!("Rejected heal proposal `{id}` (found={ok})");
                         } else {
                             let ctx = vox_repository::discover_repository_or_fallback(&target_root);
-                            let pending = db
-                                .kb_heal_proposals_list(
-                                    Some(&ctx.repository_id),
-                                    Some("pending"),
-                                    50,
-                                )
-                                .await?;
-                            let mut count = 0usize;
-                            for row in pending {
-                                let _ = vox_search::promotion::apply_staged_heal_proposal(
-                                    &db,
-                                    &target_root,
-                                    &row.id,
-                                    "ci-auto-apply",
-                                    Some("Auto-applied passing Tier-2 proposal"),
-                                )
-                                .await?;
-                                count += 1;
-                            }
-                            println!("Auto-applied {count} verified Tier-2 heal proposal(s).");
+                            let count = auto_apply_approved_heal_proposals(
+                                &db,
+                                &ctx.repository_id,
+                                &target_root,
+                            )
+                            .await?;
+                            println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
                         }
                     }
                     Err(connect_err) => {
@@ -266,12 +253,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                             let list_res = vox_cli_research::daemon_tool::tool_call(
                                 &client,
                                 "vox_repo_catalog_refresh",
-                                serde_json::json!({
-                                    "action": "wiki_heal_list",
-                                    "path": root_str,
-                                    "repository_id": ctx.repository_id,
-                                    "status": "pending",
-                                }),
+                                daemon_wiki_heal_list_payload(&root_str, &ctx.repository_id),
                             )
                             .await?;
                             let mut count = 0usize;
@@ -281,6 +263,9 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 .into_iter()
                                 .flatten()
                             {
+                                if !is_approved_proposal_json(row) {
+                                    continue;
+                                }
                                 let Some(id) = row
                                     .get("id")
                                     .and_then(|v| v.as_str())
@@ -296,13 +281,13 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                         "path": target_root.display().to_string(),
                                         "proposal_id": id,
                                         "reviewed_by": "ci-auto-apply",
-                                        "review_note": "Auto-applied passing Tier-2 proposal",
+                                        "review_note": "Auto-applied approved Tier-2 proposal",
                                     }),
                                 )
                                 .await?;
                                 count += 1;
                             }
-                            println!("Auto-applied {count} verified Tier-2 heal proposal(s).");
+                            println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
                         }
                     }
                 }
@@ -1360,6 +1345,65 @@ fn python_bridge_parity_from_status(status: std::process::ExitStatus) -> Result<
     }
 }
 
+const AUTO_APPLY_PROPOSAL_STATUS: &str = "approved";
+const AUTO_APPLY_PAGE_LIMIT: i64 = 50;
+
+fn auto_apply_page_limit_notice(fetched_len: usize) -> Option<String> {
+    if fetched_len >= AUTO_APPLY_PAGE_LIMIT as usize {
+        Some(format!(
+            "notice: auto_apply_approved_heal_proposals reached the page limit ({AUTO_APPLY_PAGE_LIMIT}); re-run `vox ci wiki-sync --auto-apply` to apply any remaining approved proposals."
+        ))
+    } else {
+        None
+    }
+}
+
+fn daemon_wiki_heal_list_payload(root_str: &str, repository_id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "action": "wiki_heal_list",
+        "path": root_str,
+        "repository_id": repository_id,
+        "status": AUTO_APPLY_PROPOSAL_STATUS,
+    })
+}
+
+fn is_approved_proposal_json(row: &serde_json::Value) -> bool {
+    row.get("status").and_then(|v| v.as_str()) == Some(AUTO_APPLY_PROPOSAL_STATUS)
+}
+
+async fn auto_apply_approved_heal_proposals(
+    db: &vox_db::VoxDb,
+    repository_id: &str,
+    target_root: &std::path::Path,
+) -> Result<usize> {
+    let approved = db
+        .kb_heal_proposals_list(
+            Some(repository_id),
+            Some(AUTO_APPLY_PROPOSAL_STATUS),
+            AUTO_APPLY_PAGE_LIMIT,
+        )
+        .await?;
+    if let Some(notice) = auto_apply_page_limit_notice(approved.len()) {
+        eprintln!("{notice}");
+    }
+    let mut count = 0usize;
+    for row in approved {
+        if row.status != AUTO_APPLY_PROPOSAL_STATUS {
+            continue;
+        }
+        let _ = vox_search::promotion::apply_staged_heal_proposal(
+            db,
+            target_root,
+            &row.id,
+            "ci-auto-apply",
+            Some("Auto-applied approved Tier-2 proposal"),
+        )
+        .await?;
+        count += 1;
+    }
+    Ok(count)
+}
+
 /// Pure mapping from a tracked gate's `Ok`/`Err` outcome to the `PolicyResult`
 /// recorded in the per-branch status store. Extracted so the honesty-critical
 /// "failure ⇒ Fail" contract is unit-testable without invoking a real gate:
@@ -1501,5 +1545,111 @@ mod gate_status_tests {
         // Real guard verdicts still require freshness.
         assert!(should_enforce_freshness(&CiCmd::SsotDrift));
         assert!(should_enforce_freshness(&CiCmd::RepoGuards));
+    }
+
+    #[tokio::test]
+    async fn wiki_sync_auto_apply_skips_pending_and_applies_only_approved_proposals() {
+        use vox_search::kb_staleness::MechanicalEvidenceInput;
+        use vox_search::promotion::{StageHealProposalInput, stage_verified_prose_heal_proposal};
+
+        assert_eq!(super::AUTO_APPLY_PROPOSAL_STATUS, "approved");
+        let ipc_payload = super::daemon_wiki_heal_list_payload("/tmp/repo", "repo-1");
+        assert_eq!(
+            ipc_payload.get("status").and_then(|v| v.as_str()),
+            Some("approved")
+        );
+        assert!(super::is_approved_proposal_json(&serde_json::json!({
+            "id": "p-approved",
+            "status": "approved"
+        })));
+        assert!(!super::is_approved_proposal_json(&serde_json::json!({
+            "id": "p-pending",
+            "status": "pending"
+        })));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("docs/src")).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/auth.rs"), "pub fn verify() {}\n").unwrap();
+
+        let orig_a = "---\ntitle: \"A\"\n---\n# A\n\n<!-- kb:summary -->\nDo not allow empty 30s tokens when calling `verify`.\n<!-- /kb:summary -->\n";
+        let orig_b = "---\ntitle: \"B\"\n---\n# B\n\n<!-- kb:summary -->\nDo not allow empty 30s tokens when calling `verify`.\n<!-- /kb:summary -->\n";
+        std::fs::write(root.join("docs/src/a.md"), orig_a).unwrap();
+        std::fs::write(root.join("docs/src/b.md"), orig_b).unwrap();
+
+        let db = vox_db::VoxDb::open_memory().await.unwrap();
+        let make_input = |id: &str, doc_path: &str| {
+            let mut mech = MechanicalEvidenceInput {
+                doc_path: doc_path.into(),
+                ..Default::default()
+            };
+            mech.referenced_symbols.push("verify".into());
+            mech.resolved_graph_symbols.insert("verify".into());
+            StageHealProposalInput {
+                proposal_id: id.into(),
+                repository_id: "repo-1".into(),
+                doc_path: doc_path.into(),
+                summary_claim_rewrite: Some(
+                    "Tokens must not expire before 30s and are verified by `verify` [auth](src/auth.rs#L1-L1)."
+                        .into(),
+                ),
+                prose_note: None,
+                evidence_citations: vec!["[src/auth.rs:L1-L1]".into()],
+                mechanical_input: mech,
+                has_mechanical_anchors: true,
+                llm_config: None,
+                section_target: None,
+                four_gate_verdict: None,
+                require_four_gates: false,
+            }
+        };
+
+        stage_verified_prose_heal_proposal(&db, root, make_input("p-pending", "docs/src/a.md"))
+            .await
+            .expect("stage p-pending");
+        stage_verified_prose_heal_proposal(&db, root, make_input("p-approved", "docs/src/b.md"))
+            .await
+            .expect("stage p-approved");
+        assert!(
+            db.kb_heal_proposal_update_status("p-approved", "approved", Some("human"), Some("ok"))
+                .await
+                .unwrap()
+        );
+
+        let count = super::auto_apply_approved_heal_proposals(&db, "repo-1", root)
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+
+        assert_eq!(
+            std::fs::read_to_string(root.join("docs/src/a.md")).unwrap(),
+            orig_a,
+            "pending proposal must not be applied"
+        );
+        assert_eq!(
+            db.kb_heal_proposal_get("p-pending")
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "pending"
+        );
+        assert_ne!(
+            std::fs::read_to_string(root.join("docs/src/b.md")).unwrap(),
+            orig_b,
+            "approved proposal must be applied"
+        );
+        assert_eq!(
+            db.kb_heal_proposal_get("p-approved")
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "applied"
+        );
+        assert!(super::auto_apply_page_limit_notice(49).is_none());
+        let notice = super::auto_apply_page_limit_notice(50).expect("page limit notice");
+        assert!(notice.contains("50"), "{notice}");
     }
 }

@@ -88,10 +88,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Enforce <= 3 open bot/docs draft branches before staging
-          open_bot_prs=$(gh pr list --state open --search "head:bot/doc" --json number --jq 'length')
+          # Enforce <= 3 open bot/doc-self-heal-* draft branches before staging
+          open_bot_prs=$(gh pr list --state open --search "head:bot/doc-self-heal-" --json number --jq 'length')
           if [ "${open_bot_prs:-0}" -ge 3 ]; then
-            echo "::warning::Already 3 or more open bot/doc draft PRs (${open_bot_prs}); pausing draft PR staging."
+            echo "::warning::Already 3 or more open bot/doc-self-heal-* draft PRs (${open_bot_prs}); pausing draft PR staging."
             exit 0
           fi
 
@@ -100,7 +100,6 @@ jobs:
             "contracts/reports/docs-freshness/findings.v1.json"
             "contracts/reports/docs-freshness/metrics.v1.json"
             "contracts/reports/docs-freshness/external-links.v1.json"
-            "contracts/reports/docs-freshness/bot-metrics.v1.json"
             ".lycheeignore"
             "contracts/reports/test-inventory.v1.json"
           )
@@ -120,7 +119,7 @@ jobs:
           fi
 
           unexpected=$(git diff --cached --name-only | awk '
-            $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links|bot-metrics)\.v1\.json$/ { next }
+            $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links)\.v1\.json$/ { next }
             $0 == "contracts/reports/test-inventory.v1.json" { next }
             $0 == ".lycheeignore" { next }
             $0 ~ /^docs\/src\/.*\.md$/ && $0 !~ /^docs\/src\/archive\// { next }

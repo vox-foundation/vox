@@ -173,6 +173,10 @@ impl BotMetricsLedger {
     }
 
     /// Returns true if the bot should auto-pause due to low precision (`BOT-04`).
+    ///
+    /// **Cold-start contract:** intentionally returns `false` while
+    /// `accepted_prs + rejected_prs < 5`, so an honest `0/0` reset does not block initial
+    /// Draft-PR staging before at least 5 human PR outcomes have been recorded.
     pub fn is_auto_paused(&self) -> bool {
         let total = self.accepted_prs + self.rejected_prs;
         total >= 5 && self.acceptance_precision() < MIN_BOT_ACCEPTANCE_PRECISION
@@ -693,6 +697,7 @@ pub fn run_advisory_claim_verification_with_judge(
     } else {
         LlmVerifyCache::default()
     };
+    cache.purge_invalid_or_self_citing(repo_root);
     let registry = GroundTruthRegistry::load(repo_root)?;
     let docs_dir = repo_root.join("docs/src");
     let mut md_paths = Vec::new();
@@ -722,7 +727,25 @@ pub fn run_advisory_claim_verification_with_judge(
             }
         }
     }
-    md_paths.sort();
+    if filter_paths.is_none() {
+        md_paths.sort_by(|a, b| {
+            let rel_a = a
+                .strip_prefix(repo_root)
+                .unwrap_or(a)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let rel_b = b
+                .strip_prefix(repo_root)
+                .unwrap_or(b)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let eligible_a = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&rel_a);
+            let eligible_b = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&rel_b);
+            eligible_b.cmp(&eligible_a).then_with(|| rel_a.cmp(&rel_b))
+        });
+    } else {
+        md_paths.sort();
+    }
 
     let mut evaluated = 0usize;
     'outer: for full_path in md_paths {
@@ -747,8 +770,13 @@ pub fn run_advisory_claim_verification_with_judge(
             {
                 break 'outer;
             }
-            if cache.get(&claim).is_some() {
-                continue;
+            if let Some(existing) = cache.get(&claim) {
+                let should_upgrade_no_judge = judge.is_some()
+                    && existing.verdict == ClaimVerdictKind::Uncertain
+                    && existing.rationale.contains("(no NLI judge)");
+                if !should_upgrade_no_judge {
+                    continue;
+                }
             }
             evaluated += 1;
             let verdict = verify_claim_grounded_with(repo_root, &registry, &claim, judge);
@@ -1090,5 +1118,96 @@ mod tests {
             "doc-to-self citations must be rejected, got {:?}",
             v_self.evidence_citations
         );
+    }
+
+    #[test]
+    fn advisory_verification_purges_self_citations_and_upgrades_no_judge_uncertain_entries() {
+        let base = std::env::temp_dir().join(format!(
+            "vox-self-heal-advisory-upgrade-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(base.join("docs/src/architecture")).unwrap();
+        fs::write(
+            base.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            base.join("crates/vox-demo/src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\n",
+        )
+        .unwrap();
+
+        let doc_rel = "docs/src/architecture/demo.md";
+        let doc_path = base.join(doc_rel);
+        let doc_text = "The default timeout is defined in `crates/vox-demo/src/lib.rs` as 30s.\n";
+        fs::write(&doc_path, doc_text).unwrap();
+
+        // Seed cache via an offline run first (creates a real "(no NLI judge)" Uncertain entry),
+        // then inject a legacy self-citing Verified entry into the cache file.
+        let cache_path = base.join("llm-verify-cache.v1.json");
+        let mut seeded = run_advisory_claim_verification_with_judge(
+            &base,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            None,
+        )
+        .expect("seed offline cache");
+        assert_eq!(seeded.entries.len(), 1);
+        let orig_entry = seeded.entries.values().next().unwrap();
+        assert_eq!(orig_entry.verdict, ClaimVerdictKind::Uncertain);
+        assert!(
+            orig_entry.rationale.contains("(no NLI judge)"),
+            "{orig_entry:?}"
+        );
+
+        seeded.entries.insert(
+            "legacy_self_cite_key".to_string(),
+            DocClaimVerdict {
+                doc_path: doc_rel.to_string(),
+                line: 1,
+                verdict: ClaimVerdictKind::Verified,
+                evidence_citations: vec![format!("[{doc_rel}:L1-L1]")],
+                rationale: "legacy self cite".to_string(),
+                estimated_tokens: 15,
+            },
+        );
+        fs::write(&cache_path, serde_json::to_string_pretty(&seeded).unwrap()).unwrap();
+
+        // Run with FixedJudge(Drifted): must purge self-citing entry and upgrade "(no NLI judge)" entry
+        let judge = FixedJudge(ClaimVerdictKind::Drifted);
+        let upgraded = run_advisory_claim_verification_with_judge(
+            &base,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            Some(&judge),
+        )
+        .expect("upgrade with judge");
+        assert!(
+            !upgraded.entries.contains_key("legacy_self_cite_key"),
+            "legacy self-citing Verified entry must be purged"
+        );
+        assert_eq!(upgraded.entries.len(), 1);
+        let upgraded_entry = upgraded.entries.values().next().unwrap();
+        assert_eq!(upgraded_entry.verdict, ClaimVerdictKind::Drifted);
+
+        // Running again with judge: None must NOT overwrite the existing valid Drifted verdict
+        let preserved = run_advisory_claim_verification_with_judge(
+            &base,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            None,
+        )
+        .expect("offline re-run preserves valid verdicts");
+        assert_eq!(preserved.entries.len(), 1);
+        let preserved_entry = preserved.entries.values().next().unwrap();
+        assert_eq!(preserved_entry.verdict, ClaimVerdictKind::Drifted);
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

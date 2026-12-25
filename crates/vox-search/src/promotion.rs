@@ -451,8 +451,10 @@ pub struct StagedHealProposalOutcome {
 }
 
 fn compact_unified_diff(original: &str, patched: &str, doc_path: &str) -> String {
-    let a: Vec<&str> = original.lines().collect();
-    let b: Vec<&str> = patched.lines().collect();
+    let norm_a = original.replace("\r\n", "\n");
+    let norm_b = patched.replace("\r\n", "\n");
+    let a: Vec<&str> = norm_a.lines().collect();
+    let b: Vec<&str> = norm_b.lines().collect();
     let mut prefix = 0usize;
     while prefix < a.len() && prefix < b.len() && a[prefix] == b[prefix] {
         prefix += 1;
@@ -499,7 +501,48 @@ fn replace_summary_block(md: &str, new_summary: &str) -> Result<String> {
     Ok(out)
 }
 
+/// Resolve an evidence file path jailed strictly inside `repo_root`, rejecting `..`,
+/// backslashes, absolute paths, and symlinks along any path component below `repo_root`.
+fn resolve_jailed_repo_file(repo_root: &Path, raw_rel: &str) -> Option<PathBuf> {
+    let rel = raw_rel.trim();
+    if rel.is_empty() || rel.contains('\\') {
+        return None;
+    }
+    let path = Path::new(rel);
+    if path.is_absolute() {
+        return None;
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => return None,
+        }
+    }
+    if normal_segments.is_empty() {
+        return None;
+    }
+    let canon_root = std::fs::canonicalize(repo_root).ok()?;
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = std::fs::symlink_metadata(&cur).ok()?;
+        if meta.file_type().is_symlink() {
+            return None;
+        }
+    }
+    let canon_file = std::fs::canonicalize(&cur).ok()?;
+    if !canon_file.starts_with(&canon_root) || !canon_file.is_file() {
+        return None;
+    }
+    Some(canon_file)
+}
+
 /// Extract numeric literals from on-disk line spans identified by `[path:Lstart-Lend]` or `path:Lstart-Lend` citations (`D-05`).
+/// Paths are jailed strictly inside `repo_root` (rejecting `..`, symlinks, and absolute paths).
 pub fn extract_cited_numbers_from_evidence(
     repo_root: &Path,
     evidence_citations: &[String],
@@ -513,8 +556,10 @@ pub fn extract_cited_numbers_from_evidence(
         let Some((path_part, range_part)) = trimmed.rsplit_once(":L") else {
             continue;
         };
-        let full = repo_root.join(path_part.trim());
-        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full) else {
+        let Some(canon_file) = resolve_jailed_repo_file(repo_root, path_part) else {
+            continue;
+        };
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&canon_file) else {
             continue;
         };
         let (start, end) = if let Some((s_str, e_str)) = range_part.split_once("-L") {
@@ -529,7 +574,8 @@ pub fn extract_cited_numbers_from_evidence(
         if start == 0 || end < start {
             continue;
         }
-        for (idx, line) in content.lines().enumerate() {
+        let norm_content = content.replace("\r\n", "\n");
+        for (idx, line) in norm_content.lines().enumerate() {
             let line_num = idx + 1;
             if line_num >= start && line_num <= end {
                 for token in line
@@ -555,7 +601,9 @@ fn replace_section_lines(
     if line_start == 0 || line_end < line_start {
         bail!("invalid section line range {line_start}..={line_end}");
     }
-    let orig_lines: Vec<&str> = original_md.lines().collect();
+    let norm_orig = original_md.replace("\r\n", "\n");
+    let norm_repl = replacement_prose.replace("\r\n", "\n");
+    let orig_lines: Vec<&str> = norm_orig.lines().collect();
     if line_start > orig_lines.len() + 1 {
         bail!(
             "line_start {line_start} out of bounds (doc has {} lines)",
@@ -575,14 +623,12 @@ fn replace_section_lines(
         out.push_str(line);
         out.push('\n');
     }
-    out.push_str(replacement_prose.trim());
+    out.push_str(norm_repl.trim());
     out.push('\n');
     for line in suffix {
         out.push_str(line);
         out.push('\n');
     }
-    // If original did not end with newline and suffix was empty, or original ended with newline:
-    // keep ending newline standard.
     Ok(out)
 }
 
@@ -1160,5 +1206,41 @@ mod tests {
         let content_after =
             std::fs::read_to_string(repo.join("docs/wiki/section_test.md")).unwrap();
         assert!(content_after.contains("Paragraph 2 with 5 updated items."));
+    }
+
+    #[test]
+    fn extract_cited_numbers_jails_paths_and_replace_section_normalizes_crlf() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        let outside = tmp.path().join("outside.rs");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(&outside, "pub const LEAK: u64 = 77777;\n").unwrap();
+        std::fs::write(repo.join("src/ok.rs"), "pub const OK: u64 = 123;\r\n").unwrap();
+
+        let mut cits = vec![
+            "[src/ok.rs:L1-L1]".to_string(),
+            "[../outside.rs:L1-L1]".to_string(),
+            format!("[{}:L1-L1]", outside.display()),
+        ];
+        #[cfg(unix)]
+        {
+            let link = repo.join("src/link.rs");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            cits.push("[src/link.rs:L1-L1]".to_string());
+        }
+        let nums = extract_cited_numbers_from_evidence(&repo, &cits);
+        assert!(nums.contains("123"), "{nums:?}");
+        assert!(
+            !nums.contains("77777"),
+            "must not read escaped paths: {nums:?}"
+        );
+
+        let crlf_orig = "# Title\r\n\r\nLine 3 old.\r\n\r\nLine 5 keep.\r\n";
+        let patched =
+            replace_section_lines(crlf_orig, 3, 3, "Line 3 new.\r\n").expect("replace crlf");
+        assert!(!patched.contains('\r'));
+        assert_eq!(patched.lines().count(), crlf_orig.lines().count());
+        assert!(patched.contains("Line 3 new."));
+        assert!(patched.contains("Line 5 keep."));
     }
 }

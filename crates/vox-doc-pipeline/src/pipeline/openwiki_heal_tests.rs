@@ -74,6 +74,7 @@ fn tier2_four_gates_accepts_grounded_patch_and_rejects_violations() {
     );
     let rel_doc = rel_doc_owned.as_str();
 
+    let mut ledger = BotMetricsLedger::default();
     let candidate = synthesize_grounded_prose_patch(
         &root,
         rel_doc,
@@ -81,6 +82,7 @@ fn tier2_four_gates_accepts_grounded_patch_and_rejects_violations() {
         "Returns true only for non-empty tokens.",
         "[src/lib.rs:L2-L4]",
         None,
+        &mut ledger,
     )
     .expect("synthesize");
     assert!(candidate.gate_report.passed, "{:?}", candidate.gate_report);
@@ -501,6 +503,357 @@ fn check_or_heal_git_diff_anchors_reports_drift_or_repairs_inplace() {
     let recheck = check_or_heal_git_diff_anchors(&root, &changed, false);
     assert!(recheck.is_ok(), "recheck should pass once healed");
     assert!(recheck.unwrap().is_empty());
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+fn write_valid_docs_src_page(root: &Path, rel: &str, title: &str) {
+    let full = root.join(rel);
+    if let Some(parent) = full.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    let content = format!(
+        "---\n\
+title: \"{title}\"\n\
+description: \"Verified documentation page for {title}.\"\n\
+category: \"Architecture SSOTs\"\n\
+status: \"current\"\n\
+topic: \"doc-pipeline\"\n\
+domain: \"documentation\"\n\
+authorship: \"llm-assisted\"\n\
+authorship_model: \"claude-opus-4-6\"\n\
+---\n\n\
+# {title}\n\n\
+<!-- kb:summary -->\n\
+This documentation page describes the verified runtime contract for {title} in the Vox repository, covering how grounded evidence citations, automated prose patching, and deterministic pre-PR verification gates keep documentation synchronized with the underlying source implementation across workspace subsystems without manual drift or broken code references.\n\
+<!-- /kb:summary -->\n\n\
+## Human Architecture Notes\n\n\
+Initial verified baseline notes.\n"
+    );
+    fs::write(&full, content).unwrap();
+}
+
+#[test]
+fn synthesize_grounded_prose_patch_mutates_caller_ledger_enforces_three_pr_cap_and_updates_in_place()
+ {
+    let root = setup_polyglot_fixture("ledger-cap");
+    for slug in ["sub-a", "sub-b", "sub-c", "sub-d"] {
+        write_valid_docs_src_page(&root, &format!("docs/src/architecture/{slug}.md"), slug);
+    }
+
+    let mut ledger = BotMetricsLedger::default();
+    assert!(!ledger.is_auto_paused());
+
+    let c_a1 = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-a.md",
+        "verify_session",
+        "First grounded fact for sub-a.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-a"),
+        &mut ledger,
+    )
+    .expect("sub-a #1");
+    assert!(c_a1.gate_report.passed, "{:?}", c_a1.gate_report);
+    assert!(c_a1.section_edit.is_none());
+    let pr_a1 = c_a1.draft_pr.expect("sub-a #1 draft PR");
+    assert!(!pr_a1.updated_in_place);
+    assert!(pr_a1.is_draft);
+    assert!(!pr_a1.auto_merge);
+
+    // Second call for sub-a updates in place rather than opening a second branch
+    let c_a2 = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-a.md",
+        "verify_session",
+        "Second grounded fact for sub-a.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-a"),
+        &mut ledger,
+    )
+    .expect("sub-a #2");
+    let pr_a2 = c_a2.draft_pr.expect("sub-a #2 draft PR");
+    assert!(pr_a2.updated_in_place);
+    assert_eq!(ledger.open_draft_branches.len(), 1);
+
+    let c_b = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-b.md",
+        "verify_session",
+        "Grounded fact for sub-b.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-b"),
+        &mut ledger,
+    )
+    .expect("sub-b");
+    assert!(c_b.draft_pr.is_some());
+
+    let c_c = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-c.md",
+        "verify_session",
+        "Grounded fact for sub-c.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-c"),
+        &mut ledger,
+    )
+    .expect("sub-c");
+    assert!(c_c.draft_pr.is_some());
+    assert_eq!(ledger.open_draft_branches.len(), 3);
+
+    // Fourth distinct subsystem must be capped to None
+    let c_d = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-d.md",
+        "verify_session",
+        "Grounded fact for sub-d.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-d"),
+        &mut ledger,
+    )
+    .expect("sub-d");
+    assert!(c_d.draft_pr.is_none());
+    assert_eq!(ledger.open_draft_branches.len(), 3);
+
+    // Auto-paused ledger (accepted: 1, rejected: 4 -> 20% < 80% with total >= 5) yields None
+    let mut paused_ledger = BotMetricsLedger {
+        accepted_prs: 1,
+        rejected_prs: 4,
+        ..Default::default()
+    };
+    assert!(paused_ledger.is_auto_paused());
+    let c_paused = synthesize_grounded_prose_patch(
+        &root,
+        "docs/src/architecture/sub-a.md",
+        "verify_session",
+        "Fact under paused ledger.",
+        "[src/lib.rs:L2-L4]",
+        Some("sub-a"),
+        &mut paused_ledger,
+    )
+    .expect("paused");
+    assert!(c_paused.draft_pr.is_none());
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn section_and_line_scoped_heals_populate_section_edit_and_derive_doc_subsystem() {
+    let root = setup_polyglot_fixture("section-edit-meta");
+    let pages_rel = crate::pipeline::openwiki_polyglot::openwiki_pages_rel(&root);
+    let doc_rel = format!("{pages_rel}/interfaces-and-apis.md");
+    let doc_path = root.join(&doc_rel);
+
+    let mut md = fs::read_to_string(&doc_path).unwrap();
+    md.push_str(
+        "\n## Section Edit Test\n\nUse `old_helper` here.\n\nFirst line of paragraph.\nSecond line of paragraph.\n",
+    );
+    fs::write(&doc_path, &md).unwrap();
+
+    let lines: Vec<&str> = md.lines().collect();
+    let old_helper_line = lines
+        .iter()
+        .position(|l| l.contains("`old_helper`"))
+        .unwrap()
+        + 1;
+    let para_start_line = lines
+        .iter()
+        .position(|l| l.contains("First line of paragraph."))
+        .unwrap()
+        + 1;
+    let para_end_line = para_start_line + 1;
+
+    // 1. synthesize_line_scoped_fix populates exact 1-based single-line section_edit
+    let line_cand = synthesize_line_scoped_fix(
+        &root,
+        &doc_rel,
+        old_helper_line,
+        "old_helper",
+        "verify_session",
+        "[src/lib.rs:L2-L4]",
+    )
+    .expect("line fix");
+    assert_eq!(
+        line_cand.section_edit,
+        Some(Tier2SectionEdit {
+            line_start: old_helper_line,
+            line_end: old_helper_line,
+            replacement_prose: "Use `verify_session` here.".to_string(),
+        })
+    );
+
+    // 2. synthesize_section_scoped_prose_heal populates exact 1-based paragraph section_edit
+    let rewriter = DummyRewriter {
+        replacement: "Rewritten paragraph grounded in `verify_session`.".to_string(),
+    };
+    let cit = "[src/lib.rs:L2-L4]".to_string();
+    let spans = vec![crate::claims::llm_verifier::EvidenceSpan {
+        citation: cit.clone(),
+        text: "pub fn verify_session(token: &str) -> bool".to_string(),
+    }];
+    let judge = TestJudge(crate::claims::llm_verifier::ClaimVerdictKind::Verified);
+    let sec_cand = synthesize_section_scoped_prose_heal(
+        &root,
+        &doc_rel,
+        para_start_line,
+        std::slice::from_ref(&cit),
+        &spans,
+        &rewriter,
+        Some(&judge),
+    )
+    .expect("section heal");
+    assert_eq!(
+        sec_cand.section_edit,
+        Some(Tier2SectionEdit {
+            line_start: para_start_line,
+            line_end: para_end_line,
+            replacement_prose: "Rewritten paragraph grounded in `verify_session`.".to_string(),
+        })
+    );
+
+    // 3. derive_doc_subsystem produces deterministic lowercase [a-z0-9-] slug <= 48 chars without trailing '-'
+    let slug =
+        derive_doc_subsystem("docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md");
+    assert!(!slug.is_empty());
+    assert!(slug.len() <= 48, "slug too long: {slug}");
+    assert!(!slug.ends_with('-'), "trailing hyphen in {slug}");
+    assert!(!slug.starts_with('-'), "leading hyphen in {slug}");
+    assert!(
+        slug.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+        "invalid chars in {slug}"
+    );
+    assert_eq!(
+        slug,
+        derive_doc_subsystem("docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md")
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn derive_doc_subsystem_preserves_uniqueness_for_long_paths_sharing_48_char_prefix() {
+    let a = "docs/src/architecture/very-long-shared-subsystem-documentation-guide-alpha.md";
+    let b = "docs/src/architecture/very-long-shared-subsystem-documentation-guide-beta.md";
+    let slug_a = derive_doc_subsystem(a);
+    let slug_b = derive_doc_subsystem(b);
+    assert_ne!(
+        slug_a, slug_b,
+        "long slugs with shared prefix must not collide"
+    );
+    for slug in [&slug_a, &slug_b] {
+        assert!(slug.len() <= 48, "slug exceeds 48 chars: {slug}");
+        assert!(
+            !slug.starts_with('-') && !slug.ends_with('-'),
+            "bad hyphens: {slug}"
+        );
+        assert!(
+            slug.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            "invalid chars: {slug}"
+        );
+        // Must end with `-<8 hex chars>`
+        let suffix = slug.rsplit('-').next().unwrap_or("");
+        assert_eq!(suffix.len(), 8, "expected 8-hex hash suffix in {slug}");
+        assert!(
+            suffix.chars().all(|c| c.is_ascii_hexdigit()),
+            "expected hex suffix in {slug}"
+        );
+    }
+    assert_eq!(slug_a, derive_doc_subsystem(a));
+}
+
+#[test]
+fn extract_cited_numbers_from_evidence_jails_paths_against_escapes_absolute_and_symlinks() {
+    let base = std::env::temp_dir().join(format!(
+        "vox-openwiki-cited-nums-jail-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&base);
+    let repo = base.join("repo");
+    let outside = base.join("outside.rs");
+    fs::create_dir_all(repo.join("src")).unwrap();
+    fs::write(&outside, "pub const SECRET_NUM: u64 = 99999;\n").unwrap();
+    fs::write(repo.join("src/ok.rs"), "pub const SAFE_NUM: u64 = 42;\n").unwrap();
+
+    let mut cits = vec![
+        "[src/ok.rs:L1-L1]".to_string(),
+        "[../outside.rs:L1-L1]".to_string(),
+        format!("[{}:L1-L1]", outside.display()),
+    ];
+    #[cfg(unix)]
+    {
+        let link = repo.join("src/link.rs");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        cits.push("[src/link.rs:L1-L1]".to_string());
+    }
+
+    let nums = extract_cited_numbers_from_evidence(&repo, &cits);
+    assert!(
+        nums.contains("42"),
+        "valid in-repo number must be extracted: {nums:?}"
+    );
+    assert!(
+        !nums.contains("99999"),
+        "escaped/absolute/symlinked file must never be read: {nums:?}"
+    );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn crlf_files_preserve_line_counts_and_strip_cr_in_line_and_section_heals() {
+    let root = setup_polyglot_fixture("crlf-heal");
+    let pages_rel = crate::pipeline::openwiki_polyglot::openwiki_pages_rel(&root);
+    let doc_rel = format!("{pages_rel}/crlf-doc.md");
+    let doc_path = root.join(&doc_rel);
+    let crlf_md = "---\r\ntitle: \"CRLF\"\r\nstatus: \"current\"\r\n---\r\n\r\n# CRLF\r\n\r\nUse `old_helper` here.\r\n\r\nTimeout is 30 seconds.\r\n";
+    fs::write(&doc_path, crlf_md).unwrap();
+
+    let line_cand = synthesize_line_scoped_fix(
+        &root,
+        &doc_rel,
+        8,
+        "old_helper",
+        "verify_session",
+        "[src/lib.rs:L2-L4]",
+    )
+    .expect("crlf line fix");
+    assert!(line_cand.gate_report.passed, "{:?}", line_cand.gate_report);
+    assert!(!line_cand.patched_markdown.contains('\r'));
+    let line_edit = line_cand.section_edit.expect("line section_edit");
+    assert_eq!(line_edit.line_start, 8);
+    assert_eq!(line_edit.line_end, 8);
+    assert_eq!(line_edit.replacement_prose, "Use `verify_session` here.");
+    assert!(!line_edit.replacement_prose.contains('\r'));
+
+    let rewriter = DummyRewriter {
+        replacement: "Timeout is 30 seconds (`verify_session`).\r\n".to_string(),
+    };
+    let cit = "[src/lib.rs:L2-L4]".to_string();
+    let spans = vec![crate::claims::llm_verifier::EvidenceSpan {
+        citation: cit.clone(),
+        text: "pub fn verify_session(token: &str) -> bool".to_string(),
+    }];
+    let sec_cand = synthesize_section_scoped_prose_heal_from_markdown(
+        &root,
+        &doc_rel,
+        crlf_md,
+        10,
+        std::slice::from_ref(&cit),
+        &spans,
+        &rewriter,
+        None,
+    )
+    .expect("crlf section heal");
+    assert!(sec_cand.gate_report.passed, "{:?}", sec_cand.gate_report);
+    assert!(!sec_cand.patched_markdown.contains('\r'));
+    assert_eq!(
+        sec_cand.patched_markdown.lines().count(),
+        crlf_md.lines().count()
+    );
+    let sec_edit = sec_cand.section_edit.expect("sec_edit");
+    assert_eq!((sec_edit.line_start, sec_edit.line_end), (10, 10));
+    assert!(!sec_edit.replacement_prose.contains('\r'));
 
     let _ = fs::remove_dir_all(&root);
 }

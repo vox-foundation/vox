@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     hasher
@@ -147,7 +147,8 @@ fn citation_path(citation: &str) -> Option<&str> {
 /// its own evidence (`LLM-HEAL-01`).
 pub fn is_doc_self_citation(doc_path: &str, citation: &str) -> bool {
     citation_path(citation).is_some_and(|p| {
-        p.replace('\\', "/").trim_start_matches("./") == doc_path.trim_start_matches("./")
+        p.replace('\\', "/").trim_start_matches("./")
+            == doc_path.replace('\\', "/").trim_start_matches("./")
     })
 }
 
@@ -193,7 +194,11 @@ pub fn extract_claim_candidates(
         let mut anchors = Vec::new();
         for cap in inline_code_re.captures_iter(trimmed) {
             let sym = cap[1].to_string();
-            if sym.contains("::") || sym.contains('/') || sym.contains('_') {
+            if sym.contains("::")
+                || sym.contains('/')
+                || sym.contains('_')
+                || sym.starts_with("vox-")
+            {
                 anchors.push(sym);
             }
         }
@@ -277,6 +282,30 @@ impl LlmVerifyCache {
         self.entries
             .insert(key, enforce_citation_requirement(verdict));
     }
+
+    /// Purge legacy self-citing entries (including `Uncertain` entries carrying self-citations)
+    /// and any `Verified`/`Drifted` entries whose citations are empty or fail on-disk validation.
+    pub fn purge_invalid_or_self_citing(&mut self, repo_root: &Path) -> usize {
+        let before = self.entries.len();
+        self.entries.retain(|_, entry| {
+            let cites_self = entry
+                .evidence_citations
+                .iter()
+                .any(|c| is_doc_self_citation(&entry.doc_path, c));
+            if cites_self {
+                return false;
+            }
+            if entry.verdict == ClaimVerdictKind::Uncertain {
+                return true;
+            }
+            !entry.evidence_citations.is_empty()
+                && entry
+                    .evidence_citations
+                    .iter()
+                    .all(|c| is_valid_line_range_citation_on_disk(repo_root, c))
+        });
+        before.saturating_sub(self.entries.len())
+    }
 }
 
 /// Validates that a citation follows `[path:Lstart-Lend]` AND that `path` exists under `repo_root` (`OPENWIKI-VERIFY-03`).
@@ -293,6 +322,291 @@ pub fn is_valid_line_range_citation_on_disk(repo_root: &Path, citation: &str) ->
     } else {
         false
     }
+}
+
+/// Load real on-disk UTF-8 line slices for `[path:Lstart-Lend]` citations jailed strictly inside
+/// `repo_root`. Fails closed on empty citations, malformed spans, `..` traversal, absolute paths,
+/// backslashes, symlinks along any path component under `repo_root`, doc-to-self citations,
+/// missing/non-file targets, and out-of-range line spans (`HEAL-02`).
+pub fn load_evidence_spans_jailed(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    citations: &[String],
+) -> Result<Vec<EvidenceSpan>, String> {
+    if citations.is_empty() {
+        return Err("evidence citations must not be empty".to_string());
+    }
+    let canon_root = std::fs::canonicalize(repo_root).map_err(|e| {
+        format!(
+            "failed to canonicalize repository root {}: {e}",
+            repo_root.display()
+        )
+    })?;
+    let canon_doc = std::fs::canonicalize(repo_root.join(doc_rel_path.trim().replace('\\', "/")))
+        .ok()
+        .or_else(|| std::fs::canonicalize(repo_root.join(doc_rel_path)).ok());
+
+    let mut spans = Vec::with_capacity(citations.len());
+    for citation in citations {
+        if !is_valid_line_range_citation(citation) {
+            return Err(format!("invalid line-range citation `{citation}`"));
+        }
+        if is_doc_self_citation(doc_rel_path, citation) {
+            return Err(format!(
+                "doc-to-self evidence citation rejected for `{doc_rel_path}`: `{citation}`"
+            ));
+        }
+
+        let trimmed = citation
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']');
+        let (raw_path, range_part) = trimmed
+            .rsplit_once(":L")
+            .ok_or_else(|| format!("malformed line-range citation `{citation}`"))?;
+        let rel_path = raw_path.trim();
+        let (start_str, end_str) = range_part
+            .split_once("-L")
+            .ok_or_else(|| format!("malformed line range in `{citation}`"))?;
+        let start = start_str
+            .parse::<usize>()
+            .map_err(|_| format!("invalid start line in `{citation}`"))?;
+        let end = end_str
+            .parse::<usize>()
+            .map_err(|_| format!("invalid end line in `{citation}`"))?;
+        if start < 1 || end < start {
+            return Err(format!(
+                "invalid line range L{start}-L{end} in `{citation}`"
+            ));
+        }
+
+        if rel_path.is_empty() || rel_path.contains('\\') {
+            return Err(format!(
+                "invalid relative path `{rel_path}` in `{citation}`"
+            ));
+        }
+        let path = Path::new(rel_path);
+        if path.is_absolute() {
+            return Err(format!(
+                "absolute path rejected in evidence citation `{citation}`"
+            ));
+        }
+
+        let mut normal_segments = Vec::new();
+        for comp in path.components() {
+            match comp {
+                std::path::Component::Normal(seg) => normal_segments.push(seg),
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_) => {
+                    return Err(format!(
+                        "path traversal/root component rejected in evidence citation `{citation}`"
+                    ));
+                }
+            }
+        }
+        if normal_segments.is_empty() {
+            return Err(format!(
+                "empty normalized path in evidence citation `{citation}`"
+            ));
+        }
+
+        let mut cur = repo_root.to_path_buf();
+        let mut norm_parts = Vec::with_capacity(normal_segments.len());
+        for seg in &normal_segments {
+            cur.push(seg);
+            let meta = std::fs::symlink_metadata(&cur).map_err(|e| {
+                format!(
+                    "evidence target `{rel_path}` missing or unreadable at {}: {e}",
+                    cur.display()
+                )
+            })?;
+            if meta.file_type().is_symlink() {
+                return Err(format!(
+                    "symlink rejected in evidence citation `{citation}` at {}",
+                    cur.display()
+                ));
+            }
+            norm_parts.push(seg.to_string_lossy().into_owned());
+        }
+
+        let norm_rel = norm_parts.join("/");
+        let normalized_citation = format!("[{norm_rel}:L{start}-L{end}]");
+        if is_doc_self_citation(doc_rel_path, &normalized_citation) {
+            return Err(format!(
+                "doc-to-self evidence citation rejected for `{doc_rel_path}`: `{normalized_citation}`"
+            ));
+        }
+
+        let canon_file = std::fs::canonicalize(&cur)
+            .map_err(|e| format!("failed to canonicalize evidence file `{norm_rel}`: {e}"))?;
+        if !canon_file.starts_with(&canon_root) {
+            return Err(format!(
+                "evidence path `{norm_rel}` escapes repository root"
+            ));
+        }
+        if canon_doc.as_ref().is_some_and(|d| d == &canon_file) {
+            return Err(format!(
+                "doc-to-self evidence citation rejected (canonical match) for `{doc_rel_path}`: `{normalized_citation}`"
+            ));
+        }
+        if !canon_file.is_file() {
+            return Err(format!("evidence path `{norm_rel}` is not a regular file"));
+        }
+
+        let content = vox_bounded_fs::read_utf8_path_capped(&canon_file)
+            .map_err(|e| format!("failed to read evidence file `{norm_rel}` as UTF-8: {e}"))?;
+        let norm_content = content.replace("\r\n", "\n");
+        let lines: Vec<&str> = norm_content.lines().collect();
+        if start < 1 || end < start || end > lines.len() {
+            return Err(format!(
+                "evidence span L{start}-L{end} out of range for `{norm_rel}` ({} lines)",
+                lines.len()
+            ));
+        }
+
+        spans.push(EvidenceSpan {
+            citation: normalized_citation,
+            text: lines[start - 1..end].join("\n"),
+        });
+    }
+
+    Ok(spans)
+}
+
+/// Validate a documentation path is strictly jailed under `repo_root/docs/` with no `..`
+/// traversal, no absolute/root prefixes, no symlinks along any path component under `repo_root`,
+/// and canonical containment inside `repo_root`. Returns the canonicalized file path.
+pub fn validate_jailed_doc_path(
+    repo_root: &Path,
+    doc_rel_path: &str,
+) -> Result<std::path::PathBuf, String> {
+    let trimmed = doc_rel_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\\') {
+        return Err(format!("invalid doc path `{doc_rel_path}`"));
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return Err(format!("absolute doc path rejected: `{doc_rel_path}`"));
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                return Err(format!(
+                    "path traversal/root component rejected in doc path `{doc_rel_path}`"
+                ));
+            }
+        }
+    }
+    if normal_segments.first().and_then(|s| s.to_str()) != Some("docs") || normal_segments.len() < 2
+    {
+        return Err(format!(
+            "doc path `{doc_rel_path}` must reside under `docs/`"
+        ));
+    }
+
+    let canon_root = std::fs::canonicalize(repo_root).map_err(|e| {
+        format!(
+            "failed to canonicalize repository root {}: {e}",
+            repo_root.display()
+        )
+    })?;
+
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = std::fs::symlink_metadata(&cur).map_err(|e| {
+            format!(
+                "doc path `{doc_rel_path}` missing or unreadable at {}: {e}",
+                cur.display()
+            )
+        })?;
+        if meta.file_type().is_symlink() {
+            return Err(format!(
+                "symlink rejected in doc path `{doc_rel_path}` at {}",
+                cur.display()
+            ));
+        }
+    }
+
+    let canon_file = std::fs::canonicalize(&cur)
+        .map_err(|e| format!("failed to canonicalize doc path `{doc_rel_path}`: {e}"))?;
+    if !canon_file.starts_with(&canon_root) {
+        return Err(format!("doc path `{doc_rel_path}` escapes repository root"));
+    }
+    if !canon_file.is_file() {
+        return Err(format!("doc path `{doc_rel_path}` is not a regular file"));
+    }
+    Ok(canon_file)
+}
+
+fn is_ident_boundary_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || c == '-'
+}
+
+/// True when `needle` appears in `haystack` on identifier word boundaries (neither preceded nor
+/// followed by `[A-Za-z0-9_-]` when `needle` starts/ends with one).
+#[must_use]
+pub fn contains_whole_identifier_token(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    let starts_ident = needle.chars().next().is_some_and(is_ident_boundary_char);
+    let ends_ident = needle
+        .chars()
+        .next_back()
+        .is_some_and(is_ident_boundary_char);
+    let mut offset = 0usize;
+    while let Some(rel) = haystack[offset..].find(needle) {
+        let start = offset + rel;
+        let end = start + needle.len();
+        let left_ok = !starts_ident
+            || haystack[..start]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !is_ident_boundary_char(c));
+        let right_ok = !ends_ident
+            || haystack[end..]
+                .chars()
+                .next()
+                .is_none_or(|c| !is_ident_boundary_char(c));
+        if left_ok && right_ok {
+            return true;
+        }
+        let step = haystack[start..].chars().next().map_or(1, char::len_utf8);
+        offset = start + step;
+    }
+    false
+}
+
+/// Extract backticked code tokens from `prose` that appear as whole identifier tokens inside at
+/// least one evidence span's text (never matching citation file paths/extensions).
+#[must_use]
+pub fn grounded_backtick_symbols_from_spans(
+    prose: &str,
+    spans: &[EvidenceSpan],
+) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut parts = prose.split('`');
+    let _ = parts.next();
+    while let Some(code) = parts.next() {
+        let tok = code.trim();
+        if !tok.is_empty()
+            && spans
+                .iter()
+                .any(|s| contains_whole_identifier_token(&s.text, tok))
+        {
+            out.insert(tok.to_string());
+        }
+        let _ = parts.next();
+    }
+    out
 }
 
 #[cfg(test)]
@@ -371,5 +685,316 @@ mod tests {
         assert!(cache.get(&claims[0]).is_some());
         assert_eq!(cache.cache_hits, 1);
         assert_eq!(cache.tokens_spent, 95);
+    }
+
+    #[test]
+    fn load_evidence_spans_jailed_slices_valid_lines_and_rejects_escapes_symlinks_self_and_oob() {
+        let base =
+            std::env::temp_dir().join(format!("vox-llm-verifier-jailed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        let outside = base.join("outside.rs");
+        std::fs::create_dir_all(repo.join("crates/demo/src")).unwrap();
+        std::fs::create_dir_all(repo.join("docs/src")).unwrap();
+        std::fs::write(&outside, "secret line 1\nsecret line 2\n").unwrap();
+        std::fs::write(
+            repo.join("crates/demo/src/lib.rs"),
+            "line 1\nline 2\nline 3\nline 4\n",
+        )
+        .unwrap();
+        std::fs::write(repo.join("docs/src/guide.md"), "# Guide\n\nBody line.\n").unwrap();
+
+        // Valid 1-based inclusive line slice
+        let spans = load_evidence_spans_jailed(
+            &repo,
+            "docs/src/guide.md",
+            &["[crates/demo/src/lib.rs:L2-L3]".to_string()],
+        )
+        .expect("valid span");
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].citation, "[crates/demo/src/lib.rs:L2-L3]");
+        assert_eq!(spans[0].text, "line 2\nline 3");
+
+        // Empty citations rejected
+        assert!(load_evidence_spans_jailed(&repo, "docs/src/guide.md", &[]).is_err());
+
+        // Parent traversal `..` rejected
+        assert!(
+            load_evidence_spans_jailed(
+                &repo,
+                "docs/src/guide.md",
+                &["[../outside.rs:L1-L1]".to_string()],
+            )
+            .is_err()
+        );
+        assert!(
+            load_evidence_spans_jailed(
+                &repo,
+                "docs/src/guide.md",
+                &["[crates/../../outside.rs:L1-L1]".to_string()],
+            )
+            .is_err()
+        );
+
+        // Absolute path rejected
+        let abs_cit = format!("[{}:L1-L1]", outside.display());
+        assert!(load_evidence_spans_jailed(&repo, "docs/src/guide.md", &[abs_cit]).is_err());
+
+        // Unix symlink inside repo_root rejected
+        #[cfg(unix)]
+        {
+            let link_file = repo.join("crates/demo/src/link.rs");
+            std::os::unix::fs::symlink(&outside, &link_file).unwrap();
+            assert!(
+                load_evidence_spans_jailed(
+                    &repo,
+                    "docs/src/guide.md",
+                    &["[crates/demo/src/link.rs:L1-L1]".to_string()],
+                )
+                .is_err()
+            );
+
+            let link_dir = repo.join("crates/linked_dir");
+            std::os::unix::fs::symlink(&base, &link_dir).unwrap();
+            assert!(
+                load_evidence_spans_jailed(
+                    &repo,
+                    "docs/src/guide.md",
+                    &["[crates/linked_dir/outside.rs:L1-L1]".to_string()],
+                )
+                .is_err()
+            );
+        }
+
+        // Doc-to-self citation rejected
+        assert!(
+            load_evidence_spans_jailed(
+                &repo,
+                "docs/src/guide.md",
+                &["[docs/src/guide.md:L1-L2]".to_string()],
+            )
+            .is_err()
+        );
+
+        // Missing file rejected
+        assert!(
+            load_evidence_spans_jailed(
+                &repo,
+                "docs/src/guide.md",
+                &["[crates/demo/src/missing.rs:L1-L1]".to_string()],
+            )
+            .is_err()
+        );
+
+        // Out-of-range line span rejected
+        assert!(
+            load_evidence_spans_jailed(
+                &repo,
+                "docs/src/guide.md",
+                &["[crates/demo/src/lib.rs:L2-L99]".to_string()],
+            )
+            .is_err()
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn purge_invalid_or_self_citing_drops_legacy_self_citations_and_preserves_valid_verdicts() {
+        let repo =
+            std::env::temp_dir().join(format!("vox-llm-verifier-purge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(repo.join("crates/demo/src")).unwrap();
+        std::fs::create_dir_all(repo.join("docs/src")).unwrap();
+        std::fs::write(repo.join("crates/demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+        std::fs::write(repo.join("docs/src/guide.md"), "# Guide\n").unwrap();
+
+        let mut cache = LlmVerifyCache::default();
+        // 1. Legacy self-citing Verified -> must be purged
+        cache.entries.insert(
+            "k_self_verified".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 2,
+                verdict: ClaimVerdictKind::Verified,
+                evidence_citations: vec!["[docs/src/guide.md:L1-L1]".to_string()],
+                rationale: "legacy self cite".to_string(),
+                estimated_tokens: 10,
+            },
+        );
+        // 2. Empty-citation Verified -> must be purged
+        cache.entries.insert(
+            "k_empty_verified".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 3,
+                verdict: ClaimVerdictKind::Verified,
+                evidence_citations: vec![],
+                rationale: "missing citation".to_string(),
+                estimated_tokens: 10,
+            },
+        );
+        // 3. Non-existent on-disk citation Drifted -> must be purged
+        cache.entries.insert(
+            "k_missing_drifted".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 4,
+                verdict: ClaimVerdictKind::Drifted,
+                evidence_citations: vec!["[crates/demo/src/missing.rs:L1-L1]".to_string()],
+                rationale: "stale missing file".to_string(),
+                estimated_tokens: 10,
+            },
+        );
+        // 4. Uncertain carrying self-citation -> must be purged
+        cache.entries.insert(
+            "k_self_uncertain".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 5,
+                verdict: ClaimVerdictKind::Uncertain,
+                evidence_citations: vec!["[docs/src/guide.md:L1-L1]".to_string()],
+                rationale: "downgraded self cite".to_string(),
+                estimated_tokens: 0,
+            },
+        );
+        // 5. Valid Verified -> must be preserved
+        cache.entries.insert(
+            "k_valid_verified".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 6,
+                verdict: ClaimVerdictKind::Verified,
+                evidence_citations: vec!["[crates/demo/src/lib.rs:L1-L1]".to_string()],
+                rationale: "valid verified".to_string(),
+                estimated_tokens: 12,
+            },
+        );
+        // 6. Valid Drifted -> must be preserved
+        cache.entries.insert(
+            "k_valid_drifted".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 7,
+                verdict: ClaimVerdictKind::Drifted,
+                evidence_citations: vec!["[crates/demo/src/lib.rs:L1-L1]".to_string()],
+                rationale: "valid drifted".to_string(),
+                estimated_tokens: 12,
+            },
+        );
+        // 7. Valid non-self Uncertain -> must be preserved
+        cache.entries.insert(
+            "k_valid_uncertain".to_string(),
+            DocClaimVerdict {
+                doc_path: "docs/src/guide.md".to_string(),
+                line: 8,
+                verdict: ClaimVerdictKind::Uncertain,
+                evidence_citations: vec!["[crates/demo/src/lib.rs:L1-L1]".to_string()],
+                rationale: "offline uncertain".to_string(),
+                estimated_tokens: 0,
+            },
+        );
+
+        let removed = cache.purge_invalid_or_self_citing(&repo);
+        assert_eq!(removed, 4);
+        assert!(!cache.entries.contains_key("k_self_verified"));
+        assert!(!cache.entries.contains_key("k_empty_verified"));
+        assert!(!cache.entries.contains_key("k_missing_drifted"));
+        assert!(!cache.entries.contains_key("k_self_uncertain"));
+        assert!(cache.entries.contains_key("k_valid_verified"));
+        assert!(cache.entries.contains_key("k_valid_drifted"));
+        assert!(cache.entries.contains_key("k_valid_uncertain"));
+
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn extract_claim_candidates_captures_hyphenated_vox_crate_anchors() {
+        let hashes = BTreeMap::new();
+        let md = "The compiler replaces `vox-lexer` with the unified frontend.\n\
+                  Routing policies live in `vox-socrates-policy` today.\n";
+        let claims = extract_claim_candidates("docs/src/architecture/crates.md", md, &hashes);
+        assert_eq!(claims.len(), 2, "{claims:?}");
+        assert_eq!(claims[0].symbol_anchors, vec!["vox-lexer".to_string()]);
+        assert_eq!(
+            claims[1].symbol_anchors,
+            vec!["vox-socrates-policy".to_string()]
+        );
+    }
+
+    #[test]
+    fn load_evidence_spans_jailed_rejects_non_normalized_self_citation_via_canonical_match() {
+        let base = std::env::temp_dir().join(format!(
+            "vox-llm-verifier-canon-self-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        std::fs::create_dir_all(repo.join("docs/src/sub")).unwrap();
+        std::fs::write(repo.join("docs/src/guide.md"), "# Guide\n\nBody.\n").unwrap();
+
+        for tricky_doc_path in [
+            "docs\\src\\guide.md",
+            "docs//src/guide.md",
+            "docs/src/sub/../guide.md",
+            "./docs/src/guide.md",
+        ] {
+            let err = load_evidence_spans_jailed(
+                &repo,
+                tricky_doc_path,
+                &["[docs/src/guide.md:L1-L2]".to_string()],
+            )
+            .expect_err(&format!(
+                "non-normalized self-citation for `{tricky_doc_path}` must fail closed"
+            ));
+            assert!(
+                err.contains("doc-to-self"),
+                "expected doc-to-self error for `{tricky_doc_path}`, got: {err}"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn validate_jailed_doc_path_and_whole_token_grounding_enforce_boundaries() {
+        let base =
+            std::env::temp_dir().join(format!("vox-llm-verifier-doc-jail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        let outside = base.join("outside.md");
+        std::fs::create_dir_all(repo.join("docs/src")).unwrap();
+        std::fs::create_dir_all(repo.join("crates/demo/src")).unwrap();
+        std::fs::write(&outside, "# Secret\n").unwrap();
+        std::fs::write(repo.join("docs/src/ok.md"), "# Ok\n").unwrap();
+        std::fs::write(repo.join("crates/demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+
+        assert!(validate_jailed_doc_path(&repo, "docs/src/ok.md").is_ok());
+        assert!(validate_jailed_doc_path(&repo, "crates/demo/src/lib.rs").is_err());
+        assert!(validate_jailed_doc_path(&repo, "docs/../../outside.md").is_err());
+        assert!(validate_jailed_doc_path(&repo, &outside.display().to_string()).is_err());
+        #[cfg(unix)]
+        {
+            let link = repo.join("docs/src/link.md");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            assert!(validate_jailed_doc_path(&repo, "docs/src/link.md").is_err());
+        }
+
+        // Whole-token matching rejects substrings like `rs`, `src`, `fn`, `MAX` while accepting exact symbols
+        let spans = vec![EvidenceSpan {
+            citation: "[crates/demo/src/lib.rs:L1-L2]".to_string(),
+            text: "pub const MAX_RETRIES: usize = 5;\npub fn_helper_src_parsers() {}\n".to_string(),
+        }];
+        let grounded = grounded_backtick_symbols_from_spans(
+            "Use `MAX_RETRIES`, never `MAX`, `rs`, `src`, or `fn`.",
+            &spans,
+        );
+        assert!(grounded.contains("MAX_RETRIES"), "{grounded:?}");
+        assert!(!grounded.contains("MAX"), "{grounded:?}");
+        assert!(!grounded.contains("rs"), "{grounded:?}");
+        assert!(!grounded.contains("src"), "{grounded:?}");
+        assert!(!grounded.contains("fn"), "{grounded:?}");
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
