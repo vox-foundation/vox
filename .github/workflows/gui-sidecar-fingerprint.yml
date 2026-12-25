@@ -107,7 +107,7 @@ jobs:
 
       - name: Label PR (advisory; check always green)
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           RELEVANT: ${{ steps.changes.outputs.relevant }}
           HASH_DRIFT: ${{ steps.changes.outputs.hash_drift }}
