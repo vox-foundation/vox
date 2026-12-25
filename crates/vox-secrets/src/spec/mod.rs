@@ -101,6 +101,7 @@ pub fn requirements_for_profile_mode(
             SecretId::VoxArxivAssistHandoffSecret,
             SecretId::VoxOrcidClientId,
             SecretId::VoxOrcidClientSecret,
+            SecretId::VoxOrcidToken,
             SecretId::VoxDataCiteRepository,
             SecretId::VoxDataCitePassword,
         ],
@@ -217,6 +218,7 @@ pub fn capabilities_for_secret(id: SecretId) -> &'static [Capability] {
         | SecretId::VoxArxivAssistHandoffSecret
         | SecretId::VoxOrcidClientId
         | SecretId::VoxOrcidClientSecret
+        | SecretId::VoxOrcidToken
         | SecretId::VoxDataCiteRepository
         | SecretId::VoxDataCitePassword => &[Capability::ScholarlyPublication],
         SecretId::VoxSearchQdrantApiKey

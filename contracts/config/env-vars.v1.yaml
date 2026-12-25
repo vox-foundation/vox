@@ -3003,6 +3003,12 @@ variables:
     required: false
     introduced_in: "0.3.0"
     description: "TODO"
+  - name: "VOX_ORCID_TOKEN"
+    owner_crate: "vox-secrets"
+    kind: "string"
+    required: false
+    introduced_in: "0.6.0"
+    description: "ORCID user access token (JSON with iD and environment), written by publication-orcid --login."
   - name: "VOX_PARSER_DEBUG"
     owner_crate: "vox-compiler"
     kind: "string"

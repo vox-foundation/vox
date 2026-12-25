@@ -13245,6 +13245,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: db.publication-orcid
+  title: Db Publication-orcid
+  description: CLI operation `vox db publication-orcid`
+  description_human: null
+  product_lane: data
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - db
+    - publication-orcid
+    status: active
+    latin_ns: codex
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: db.publication-publish
   title: Db Publication-publish
   description: CLI operation `vox db publication-publish`

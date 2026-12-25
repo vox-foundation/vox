@@ -304,6 +304,7 @@ db/publication-media-upsert
 db/publication-novelty-fetch
 db/publication-novelty-happy-path
 db/publication-openreview-profile
+db/publication-orcid
 db/publication-preflight
 db/publication-prepare
 db/publication-prepare-validated
