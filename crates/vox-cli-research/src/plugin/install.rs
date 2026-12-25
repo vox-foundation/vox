@@ -958,9 +958,12 @@ mod tests {
         );
 
         let dir = tempfile::tempdir().expect("tempdir");
-        let err = extract_plugin_zip_capped(&buf, dir.path(), 1_000)
+        // The zip crate may refuse the forged size before our cap trips, so
+        // assert the property (rejected, output bounded), not the message.
+        extract_plugin_zip_capped(&buf, dir.path(), 1_000)
             .expect_err("must reject an entry that decompresses past the cap");
-        assert!(err.to_string().contains("expands beyond"), "got: {err}");
+        let written = std::fs::metadata(dir.path().join("bomb.bin")).map_or(0, |m| m.len());
+        assert!(written <= 1_001, "wrote {written} bytes past the cap");
     }
 
     #[test]
