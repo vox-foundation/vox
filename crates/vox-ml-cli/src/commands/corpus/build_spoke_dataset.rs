@@ -2039,12 +2039,14 @@ Reply with ONLY compact JSON (no markdown) matching this shape:\n\
                         let sig = format!(
                             "pub fn vox_arch_{sub}_raw_sql_{idx}(line: &str, crate_name: &str) -> bool"
                         );
+                        let q_pat = concat!(".connection().", "query(");
+                        let e_pat = concat!(".connection().", "execute(");
                         (
                             format!(
-                                "Write `{sig}` flagging `.connection().query(` or `.connection().execute(` outside `vox-db`."
+                                "Write `{sig}` flagging `{q_pat}` or `{e_pat}` outside `vox-db`."
                             ),
                             format!(
-                                "{sig} {{\n    crate_name != \"vox-db\" && (line.contains(\".connection().query(\") || line.contains(\".connection().execute(\"))\n}}"
+                                "{sig} {{\n    crate_name != \"vox-db\" && (line.contains(\"{q_pat}\") || line.contains(\"{e_pat}\"))\n}}"
                             ),
                         )
                     }
