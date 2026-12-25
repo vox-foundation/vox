@@ -52,7 +52,7 @@ async function buildEntryGzipBytes(entry: string): Promise<number> {
         outDir,
         emptyOutDir: true,
         target: 'es2022',
-        minify: 'esbuild',
+        minify: 'oxc',
         cssCodeSplit: false,
         reportCompressedSize: false,
         rollupOptions: {

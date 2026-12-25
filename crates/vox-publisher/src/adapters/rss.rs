@@ -26,7 +26,8 @@ pub async fn update_feed(item: &UnifiedNewsItem, site: &NewsSiteConfig) -> Resul
         xml_escape_minimal(&item.title),
         link,
         link,
-        item.content_markdown,
+        // `]]>` would close the CDATA section early; split it across two sections.
+        item.content_markdown.replace("]]>", "]]]]><![CDATA[>"),
         pub_date
     );
 

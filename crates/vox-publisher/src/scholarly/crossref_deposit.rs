@@ -137,13 +137,16 @@ impl ScholarlyAdapter for CrossrefDepositAdapter {
                 reason: "VOX_SCHOLARLY_DISABLE_LIVE is set".into(),
             });
         }
-        // DOI may be in metadata_json; default to a provisional identifier.
+        // Never invent a DOI: a deposit registers it permanently.
         let doi = manifest
             .metadata_json
             .as_deref()
             .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
-            .and_then(|v| v["doi"].as_str().map(str::to_string))
-            .unwrap_or_else(|| format!("10.5281/vox-provisional-{}", manifest.publication_id));
+            .and_then(|v| v["doi"].as_str().map(str::trim).map(str::to_string))
+            .filter(|d| !d.is_empty())
+            .ok_or_else(|| ScholarlyError::Config {
+                message: "Crossref deposit needs a `doi` in metadata_json".into(),
+            })?;
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let xml = build_crossref_deposit_xml(&doi, &manifest.title, &manifest.author, &today);
         let part = reqwest::multipart::Part::bytes(xml.into_bytes())
@@ -208,6 +211,25 @@ mod tests {
         assert!(xml.contains("10.1234/test-doi"));
         assert!(xml.contains("My Title"));
         assert!(xml.contains("Author Name"));
+    }
+
+    #[tokio::test]
+    async fn submit_without_doi_is_refused_before_any_request() {
+        let adapter =
+            CrossrefDepositAdapter::new("http://127.0.0.1:1".into(), "u".into(), "p".into());
+        let manifest = PublicationManifest {
+            publication_id: "no-doi".into(),
+            content_type: "paper".into(),
+            source_ref: None,
+            title: "T".into(),
+            author: "A".into(),
+            abstract_text: None,
+            body_markdown: "b".into(),
+            citations_json: None,
+            metadata_json: None,
+        };
+        let err = adapter.submit(&manifest).await.expect_err("must refuse");
+        assert!(matches!(err, ScholarlyError::Config { .. }), "got {err:?}");
     }
 
     #[test]

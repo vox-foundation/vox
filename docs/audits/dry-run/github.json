@@ -1,0 +1,17 @@
+{
+  "channel": "github",
+  "produced_by": "adapters::forge::post (release) against loopback mock",
+  "payload": [
+    {
+      "method": "POST",
+      "path": "/repos/vox-foundation/vox/releases",
+      "content_type": "application/json",
+      "body": {
+        "tag_name": "audit-e2e-2026",
+        "name": "Deterministic Novelty Scoring Under Partial Retrieval",
+        "body": "We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks.",
+        "draft": true
+      }
+    }
+  ]
+}

@@ -85,18 +85,19 @@ jobs:
                 | grep -E '##\[error\]|^.{0,40}(FAIL|TIMEOUT|SIGSEGV|SIGABRT) |panicked at|Error:|✘|  [0-9]+\) \[|Summary \[|Tests +[0-9]+ (failed|passed)' \
                 | grep -v '\[urbs\] .* unavailable' \
                 | tail -n 60 || true)
-              tails=$(jq --arg k "$jid" --arg v "$tail" '. + {($k): $v}' <<<"$tails")
+              tails=$(jq --arg k "$jid" --rawfile v <(printf '%s' "$tail") '. + {($k): $v}' <<<"$tails")
             done
             day=$(jq -r '.created_at[0:10]' <<<"$run")
-            jq -c --argjson jobs "$jobs" --argjson tails "$tails" '{
+            # Files, not argv: a single argument is capped at 128 KiB ("Argument list too long").
+            jq -c --slurpfile jobs <(printf '%s' "$jobs") --slurpfile tails <(printf '%s' "$tails") '{
                 schema_version: 1,
                 run_id: .id, run_attempt: .run_attempt, workflow: .name, event: .event,
                 branch: .head_branch, head_sha: .head_sha, conclusion: .conclusion,
                 created_at: .created_at, run_started_at: .run_started_at, updated_at: .updated_at,
-                jobs: [ $jobs[] | {
+                jobs: [ $jobs[0][] | {
                   name, conclusion, created_at, started_at, completed_at, runner_name, labels,
                   steps: [ (.steps // [])[] | {name, conclusion, started_at, completed_at} ],
-                  failed_log_tail: ($tails[(.id|tostring)] // null)
+                  failed_log_tail: ($tails[0][(.id|tostring)] // null)
                 } ]
               }' <<<"$run" >> "runs/${day}.jsonl"
             echo "$key" >> seen.txt

@@ -302,6 +302,8 @@ jobs:
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
           VOX_GUI_SKIP_SIDECAR_AUTOBUILD: "1"
+        # bash on every leg: the Windows default shell (pwsh) cannot parse the script.
+        shell: bash
         # Skip DMG on nightly: tauri's hdiutil path races with other volume
         # activity on hosted Macs ("hdiutil: create failed - Resource busy"),
         # which was failing Build GUI (aarch64-apple-darwin) and blocking the
@@ -526,7 +528,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! releases_json=$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" --slurp --jq 'flatten'); then
+          if ! releases_json=$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" --slurp | jq 'flatten'); then
             echo "::error::Failed to query GitHub releases for ${GH_REPO} via gh api" >&2
             exit 1
           fi
