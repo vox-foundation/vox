@@ -1845,6 +1845,16 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_jj_op_restore",
+      "mcp_tool": "vox_jj_op_restore",
+      "implicit": true
+    },
+    {
+      "capability_id": "mcp.vox_jj_workspace_status",
+      "mcp_tool": "vox_jj_workspace_status",
+      "implicit": true
+    },
+    {
       "capability_id": "mcp.vox_journey_canonical_steps",
       "mcp_tool": "vox_journey_canonical_steps",
       "implicit": false,
@@ -2711,6 +2721,16 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_project_capsule_list",
+      "mcp_tool": "vox_project_capsule_list",
+      "implicit": true
+    },
+    {
+      "capability_id": "mcp.vox_project_capsule_upsert",
+      "mcp_tool": "vox_project_capsule_upsert",
+      "implicit": true
+    },
+    {
       "capability_id": "mcp.vox_project_init",
       "mcp_tool": "vox_project_init",
       "implicit": false,
@@ -3084,6 +3104,11 @@
       "description_model": "Run cargo test for a specific crate, optionally filtered by test name.",
       "side_effect_class": "spawns_process",
       "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_scheduler_queue_status",
+      "mcp_tool": "vox_scheduler_queue_status",
+      "implicit": true
     },
     {
       "capability_id": "mcp.vox_schola_submit",

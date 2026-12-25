@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 433
+**Total tools:** 438
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -227,6 +227,8 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_hopper_reprioritize` | workflow |  | No | Override a hopper item's priority (0 background, 1 normal, 2 urgent) with a developer capability. |
 | `vox_hopper_submit` | workflow |  | No | Submit an intent to the persistent task hopper as a developer-sourced item. |
 | `vox_inline_edit` | ai |  | No | AI inline edit on a file range. Editor sends current text; Rust queries LLM and returns replacement. |
+| `vox_jj_op_restore` | ai |  | No | Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval). |
+| `vox_jj_workspace_status` | ai |  | Yes | Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count. |
 | `vox_journey_canonical_steps` | ai |  | Yes | List ordered canonical developer-journey steps from Codex (SSOT `developer_journey_steps`). |
 | `vox_kb_cite` | ai |  | Yes | Build a citation (heading path, doc link with anchor, kb:// URI, indexed commit) for an indexed KB Library chunk by chunk_hash. |
 | `vox_kb_get` | ai |  | Yes | Fetch one indexed KB Library document by docs/src rel_path (frontmatter, chunk list, reconstructed markdown) or one chunk by 64-hex chunk_hash; reads only the index, never the file system. |
@@ -315,6 +317,8 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_preference_get` | data |  | No | Get a user preference value by key from VoxDb. |
 | `vox_preference_list` | data |  | No | List all user preferences, optionally filtered by a key prefix. |
 | `vox_preference_set` | data |  | No | Set a user preference key to a value in VoxDb. |
+| `vox_project_capsule_list` | ai |  | Yes | List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/. |
+| `vox_project_capsule_upsert` | ai |  | No | Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json. |
 | `vox_project_init` | platform |  | No | Scaffold `Vox.toml`, `src/main.vox`, `.vox_modules/`, or a skill markdown file — parity with `vox init` under the bound repo root (optional `target_subdir`). |
 | `vox_propose_skill` | ai |  | No | Surface a mined recurring operation procedure as a non-blocking "save as skill?" suggestion in the NeedsYou inbox. |
 | `vox_publish_message` | ai |  | No | Publish a message to the bulletin board for all agents to receive. |
@@ -353,6 +357,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_retire_agent` | ai |  | No | Retire an agent: release locks and affinity, unregister heartbeat, return remaining tasks. |
 | `vox_revert_file` | ai |  | No | Discard uncommitted working-tree changes to one repository-relative file (git checkout -- file). |
 | `vox_run_tests` | app |  | No | Run cargo test for a specific crate, optionally filtered by test name. |
+| `vox_scheduler_queue_status` | ai |  | Yes | Return read-only pity-timer scheduler policy and active queue score breakdowns. |
 | `vox_schola_submit` | ai |  | No | Enqueue a background orchestrator task for Mens training intent; canonical execution remains `vox mens train`. |
 | `vox_scientia_assist_suggestions` | data |  | No | Bounded Research-routed LLM assist — returns heuristic block plus optional JSON-only checklist/gap suggestions grounded on manifest scientia_evidence; never authoritative for novelty. |
 | `vox_scientia_discovery_ack` | data |  | No | Acknowledge one discovery-inbox row so it leaves the unacknowledged list. |
