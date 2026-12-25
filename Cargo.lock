@@ -3041,7 +3041,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccc2776f0c61eca1ca32528f85548abd1a4be8fb53d1b21c013e4f18da1e7090"
 dependencies = [
  "data-encoding",
- "syn 2.0.118",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -5364,7 +5364,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19753d40da53d0ec41604750eeb969097a90fb2d7f7992730d904541c04e2c19"
 dependencies = [
  "bstr",
- "hashbrown 0.17.1",
+ "hashbrown 0.15.5",
 ]
 
 [[package]]
@@ -21385,7 +21385,7 @@ dependencies = [
  "unicode-normalization",
  "url",
  "uuid",
- "wasm-encoder 0.258.3",
+ "wasm-encoder 0.261.0",
  "wasmparser 0.258.3",
  "wasmtime-environ",
  "wasmtime-internal-core",
