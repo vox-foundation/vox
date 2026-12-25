@@ -68,10 +68,12 @@ impl crate::orchestrator::Orchestrator {
             let env_opt = crate::sync_lock::rw_read(&*self.context_store).get(&key);
             if let Some(env_json) = env_opt {
                 if let Ok(mut env) = serde_json::from_str::<crate::ContextEnvelope>(&env_json) {
+                    let original = env.clone();
                     env.operating_mode =
                         Some(crate::context_envelope::OperatingMode::Verification {
                             reason: reason.clone(),
                         });
+                    crate::context_lifecycle::reseal_context_envelope(&original, &mut env);
                     if let Ok(new_json) = serde_json::to_string(&env) {
                         crate::sync_lock::rw_write(&*self.context_store)
                             .set(agent_id, key, new_json, 3600);
@@ -209,7 +211,9 @@ impl crate::orchestrator::Orchestrator {
             let store = crate::sync_lock::rw_write(&*self.context_store);
             if let Some(env_json) = store.get(&key) {
                 if let Ok(mut env) = serde_json::from_str::<crate::ContextEnvelope>(&env_json) {
+                    let original = env.clone();
                     env.operating_mode = None; // Clear Verification mode
+                    crate::context_lifecycle::reseal_context_envelope(&original, &mut env);
                     if let Ok(new_json) = serde_json::to_string(&env) {
                         store.set(agent_id, key, new_json, 3600);
                     }

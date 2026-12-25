@@ -365,15 +365,39 @@ pub struct ContextEnvelope {
     pub agentos: Option<ContextAgentOsHints>,
 }
 
+/// Sorted object keys (`preserve_order` is on in some builds) and `f32`-rounded floats.
+fn canonical_json(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<_> = map.into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Object(
+                entries
+                    .into_iter()
+                    .map(|(k, v)| (k, canonical_json(v)))
+                    .collect(),
+            )
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(canonical_json).collect()),
+        // ponytail: serde_json parses floats only to within 1 ulp without `float_roundtrip`,
+        // so floats are MACed at f32 precision.
+        Value::Number(n) if n.is_f64() => {
+            Value::from(format!("f32:{:e}", n.as_f64().unwrap_or_default() as f32))
+        }
+        other => other,
+    }
+}
+
 impl ContextEnvelope {
+    /// MAC over every field except `obo_token`: domain prefix, then JSON with sorted keys.
     fn token_mac(&self, key: &[u8]) -> [u8; 32] {
-        let msg = format!(
-            "{}:{}:{}",
-            self.subject.task_id.as_deref().unwrap_or(""),
-            self.subject.thread_id.as_deref().unwrap_or(""),
-            self.created_at_unix_ms
-        );
-        vox_crypto::keyed_hash(&vox_crypto::secure_hash(key), msg.as_bytes())
+        let mut unsigned = self.clone();
+        unsigned.obo_token = None;
+        let value = serde_json::to_value(&unsigned).expect("context envelope serializes");
+        let mut msg = b"vox.context-envelope.obo.v1\0".to_vec();
+        msg.extend(canonical_json(value).to_string().into_bytes());
+        vox_crypto::keyed_hash(&vox_crypto::secure_hash(key), &msg)
     }
 
     /// Sign this envelope with a keyed BLAKE3 MAC, assigning an `obo_token`.

@@ -200,7 +200,7 @@ pub const SPECS_PLATFORM: &[SecretSpec] = &[
         backend_key: None,
         auth_registry: None,
         policy: SecretPolicy::optional_skip(),
-        remediation: "Generated into the vault on first use. Set the same VOX_CONTEXT_ENVELOPE_SIGNING_SECRET on every node that must accept another node's envelope tokens.",
+        remediation: "Run `vox secrets set VOX_CONTEXT_ENVELOPE_SIGNING_SECRET --stdin`; use the same value on every node that must accept another node's envelope tokens.",
         scope_description: "",
     },
     SecretSpec {

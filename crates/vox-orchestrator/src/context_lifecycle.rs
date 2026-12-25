@@ -182,31 +182,39 @@ pub fn clamp_context_envelope_injection_budget(envelope: &mut ContextEnvelope) {
 
 /// Server key for envelope tokens (issuers pass it to [`ContextEnvelope::sign`]).
 ///
-/// Generated into the Clavis vault on first use so other local processes share it.
-/// `None` (vault unavailable or unreadable) means verification fails closed.
+/// Never generated here: provision it with
+/// `vox secrets set VOX_CONTEXT_ENVELOPE_SIGNING_SECRET --stdin`. `None` means reject.
 pub fn envelope_signing_key() -> Option<String> {
-    use vox_secrets::{ResolutionStatus, SecretId, resolve_secret};
-    const ID: SecretId = SecretId::VoxContextEnvelopeSigningSecret;
+    vox_secrets::resolve_secret(vox_secrets::SecretId::VoxContextEnvelopeSigningSecret)
+        .expose()
+        .filter(|k| !k.trim().is_empty())
+        .map(str::to_string)
+}
 
-    let resolved = resolve_secret(ID);
-    if let Some(key) = resolved.expose() {
-        return Some(key.to_string());
+/// Re-sign `mutated` after a trusted server-side change to `original`.
+///
+/// Does nothing unless `original` carried a token that verifies, so it never launders input.
+pub fn reseal_context_envelope(original: &ContextEnvelope, mutated: &mut ContextEnvelope) {
+    if original.obo_token.is_some()
+        && let Some(key) = envelope_signing_key()
+        && original.verify(key.as_bytes())
+    {
+        *mutated = mutated.clone().sign(key.as_bytes());
     }
-    // Generate only when truly absent: a backend error must not overwrite a real key.
-    if !matches!(
-        resolved.status,
-        ResolutionStatus::MissingOptional | ResolutionStatus::MissingRequired
-    ) {
-        return None;
+}
+
+/// The stored envelope that may be merged into. Under enforcement, one that does not
+/// verify is dropped, so a re-signed merge result cannot carry unverified content.
+pub fn trusted_prior_envelope(cfg: &OrchestratorConfig, stored: Option<String>) -> Option<String> {
+    if !cfg.context_lifecycle_enforce {
+        return stored;
     }
-    let mut bytes = [0u8; 32];
-    getrandom::getrandom(&mut bytes).ok()?;
-    if let Err(e) = vox_secrets::store_secret(ID, &hex::encode(bytes), None) {
-        tracing::warn!(error = %e, "could not persist context envelope signing key");
-        return None;
-    }
-    // Read back so racing processes converge on whichever write won.
-    resolve_secret(ID).expose().map(str::to_string)
+    stored.filter(|raw| {
+        serde_json::from_str::<ContextEnvelope>(raw).is_ok_and(|env| {
+            env.obo_token.is_some()
+                && envelope_signing_key().is_some_and(|k| env.verify(k.as_bytes()))
+        })
+    })
 }
 
 /// Apply configured shadow/enforce policy after validation.
@@ -580,6 +588,64 @@ mod tests {
             rejected
         );
         assert_eq!(apply(&env.sign(secret.as_bytes()), Some("s1")), Ok(()));
+    }
+
+    #[test]
+    fn token_covers_the_whole_envelope() {
+        let key = b"k";
+        let mut env = minimal_envelope("repo", Some("s1"));
+        env.trust.confidence = Some(1.0 / 3.0);
+        env.content.structured_payload = Some(serde_json::json!({"b": 0.1 + 0.2, "a": [1, "x"]}));
+        let signed = env.sign(key);
+        let json = serde_json::to_string(&signed).unwrap();
+        let back: ContextEnvelope = serde_json::from_str(&json).unwrap();
+        assert!(back.verify(key), "survives a store round trip");
+        let tampers: [fn(&mut ContextEnvelope); 4] = [
+            |e| e.subject.session_id = Some("s2".to_string()),
+            |e| e.subject.repository_id = "other".to_string(),
+            |e| e.content.summary_text.push('!'),
+            |e| e.trust.authority_rank += 1,
+        ];
+        for tamper in tampers {
+            let mut bad = signed.clone();
+            tamper(&mut bad);
+            assert!(!bad.verify(key));
+        }
+    }
+
+    #[test]
+    fn reseal_and_prior_trust_require_a_verified_token() {
+        let secret = "unit-test-envelope-secret";
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("VOX_CONTEXT_ENVELOPE_SIGNING_SECRET", secret) };
+        let signed = minimal_envelope("repo", Some("s1")).sign(secret.as_bytes());
+        let mut mutated = signed.clone();
+        mutated.content.summary_text.push('!');
+        reseal_context_envelope(&signed, &mut mutated);
+        assert!(mutated.verify(secret.as_bytes()));
+
+        let forged = minimal_envelope("repo", Some("s1")).sign(b"s1");
+        let mut mutated = forged.clone();
+        reseal_context_envelope(&forged, &mut mutated);
+        assert_eq!(mutated, forged);
+
+        let cfg = OrchestratorConfig {
+            context_lifecycle_enforce: true,
+            ..OrchestratorConfig::default()
+        };
+        let json = |e: &ContextEnvelope| Some(serde_json::to_string(e).unwrap());
+        assert_eq!(trusted_prior_envelope(&cfg, json(&forged)), None);
+        assert_eq!(trusted_prior_envelope(&cfg, json(&signed)), json(&signed));
+    }
+
+    #[test]
+    fn absent_key_rejects_and_is_not_generated() {
+        // SAFETY: nextest runs each test in its own process. env_only never reads the vault.
+        unsafe {
+            std::env::set_var("VOX_SECRETS_BACKEND", "env_only");
+            std::env::remove_var("VOX_CONTEXT_ENVELOPE_SIGNING_SECRET");
+        }
+        assert_eq!(envelope_signing_key(), None);
     }
 
     #[test]
