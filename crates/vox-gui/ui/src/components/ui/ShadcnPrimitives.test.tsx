@@ -158,6 +158,9 @@ describe('RomanRotaryKnob (AXIS-SHADCN-03)', () => {
 
     const slider = screen.getByRole('slider', { name: 'Precision knob' });
 
+    // jsdom has no active pointer for synthetic events, so capture would throw.
+    slider.setPointerCapture = () => {};
+
     // Shift fine drag: +70px with Shift -> +5 instead of +50 -> 55
     fireEvent.pointerDown(slider, { pointerId: 2, clientY: 200 });
     fireEvent.pointerMove(slider, { pointerId: 2, clientY: 130, shiftKey: true });
