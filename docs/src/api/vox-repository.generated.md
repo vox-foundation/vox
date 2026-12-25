@@ -60,6 +60,12 @@ Discover the logical repository root (Git work tree or fallback), compute a stab
 |---|---|
 | `RepositoryContext` | Fully resolved repository context for tooling (MCP, sessions, affinity). |
 
+### Functions
+
+| Function | Description |
+|---|---|
+| `workspace_fingerprint` | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
+
 ## Dependency Topology
 
 ```vox-diagram
@@ -120,7 +126,8 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L147-L162`](../../../crates/vox-repository/src/lib.rs#L147-L162) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L148-L163`](../../../crates/vox-repository/src/lib.rs#L148-L163) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `fn` | `workspace_fingerprint` | `pub fn workspace_fingerprint(&self) -> WorkspaceFingerprint` | [`crates/vox-repository/src/lib.rs#L168-L170`](../../../crates/vox-repository/src/lib.rs#L168-L170) | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
 | `struct` | `gpu_inventory::GpuInventorySnapshot` | `pub struct GpuInventorySnapshot` | [`crates/vox-repository/src/gpu_inventory.rs#L10-L19`](../../../crates/vox-repository/src/gpu_inventory.rs#L10-L19) | Driver-visible NVIDIA inventory snapshot (Layer A — probe-backed). |
 | `fn` | `gpu_inventory::probe_nvidia_gpu_inventory_best_effort` | `pub fn probe_nvidia_gpu_inventory_best_effort() -> Option<GpuInventorySnapshot>` | [`crates/vox-repository/src/gpu_inventory.rs#L27-L29`](../../../crates/vox-repository/src/gpu_inventory.rs#L27-L29) | Probe NVIDIA GPUs via NVML.  NVML probing has moved to `vox-plugin-nvml-probe`. This stub always returns `None`. Callers should migrate to plugin-host dispatch via `VoxPlugin::as_hardware_probe()` to get live GPU inventory. |
 | `struct` | `populi_toml::VoxMeshTransport` | `pub struct VoxMeshTransport` | [`crates/vox-repository/src/populi_toml.rs#L13-L24`](../../../crates/vox-repository/src/populi_toml.rs#L13-L24) | Mesh transport options (TLS, WireGuard hints). |
