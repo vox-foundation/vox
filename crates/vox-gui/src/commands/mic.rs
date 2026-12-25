@@ -339,12 +339,22 @@ mod tests {
 
         #[allow(unsafe_code)]
         unsafe {
-            std::env::remove_var("VOX_ORATIO_DOMAIN_MODE");
+            std::env::set_var("VOX_ORATIO_DOMAIN_MODE", "general");
         }
         let general = transcribe_audio_file(&p).expect("general-domain transcribe");
         assert_eq!(
             general, "box dine error",
             "General domain must not apply code_confusion_map"
+        );
+
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("VOX_ORATIO_DOMAIN_MODE", "python");
+        }
+        let python = transcribe_audio_file(&p).expect("python-domain transcribe");
+        assert_eq!(
+            python, "box dine error",
+            "Python domain must not apply Rust code_confusion_map"
         );
 
         #[allow(unsafe_code)]

@@ -1070,8 +1070,11 @@ async fn chat_message_falls_back_to_cloud_when_unpinned_vox_local_is_unreachable
     }
     *state.mcp_chat_model_override.write() = None;
 
-    let params: ChatMessageParams =
-        serde_json::from_value(serde_json::json!({ "prompt": "test" })).expect("chat params");
+    let params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+        "prompt": "test",
+        "target_profile": "vox_app"
+    }))
+    .expect("chat params");
 
     let response_json = chat_message(&state, params).await;
 

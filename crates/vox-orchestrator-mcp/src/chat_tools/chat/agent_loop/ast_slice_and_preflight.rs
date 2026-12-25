@@ -445,7 +445,7 @@ pub fn preflight_check_write_guards_for_repo(
     let mut banned_imports = Vec::new();
     let mut versioned_model_literals = Vec::new();
 
-    if is_vox_monorepo && norm_path.ends_with(".rs") {
+    if norm_path.ends_with(".rs") {
         for line in content.lines() {
             let t = line.trim();
             let rest = t
@@ -470,7 +470,8 @@ pub fn preflight_check_write_guards_for_repo(
                         unlinked_crates.push(root.to_string());
                     }
                 }
-                if !norm_path.contains("crates/vox-crypto/")
+                if is_vox_monorepo
+                    && !norm_path.contains("crates/vox-crypto/")
                     && matches!(
                         root,
                         "chacha20poly1305"
