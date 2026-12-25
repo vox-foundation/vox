@@ -416,6 +416,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   }
 }
