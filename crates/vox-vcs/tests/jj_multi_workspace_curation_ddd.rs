@@ -1,6 +1,6 @@
 //! DDD verification for keyed multi-workspaces & stale recovery (`DDD-P5`),
 //! `BookmarkFirewall`, and non-interactive curation + `op restore` (`DDD-P6`).
-//! Zero `jj_lib::` imports.
+//! Zero `jj-lib` imports.
 
 #![cfg(feature = "jj")]
 

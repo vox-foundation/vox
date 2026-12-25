@@ -1,7 +1,7 @@
-//! Integration tests for `JjBackend` public APIs (zero `jj_lib::` imports,
+//! Integration tests for `JjBackend` public APIs (zero `jj-lib` imports,
 //! keeping `docs/src/architecture/layers.toml` `jj-lib-confined` intact).
 //! Tests needing `#[cfg(test)]`-only helpers (`create_conflict_for_test`) or
-//! direct `jj_lib::` inspection stay inside `jj_backend.rs`'s `#[cfg(test)] mod tests`.
+//! direct `jj-lib` inspection stay inside `jj_backend.rs`'s `#[cfg(test)] mod tests`.
 
 #![cfg(feature = "jj")]
 

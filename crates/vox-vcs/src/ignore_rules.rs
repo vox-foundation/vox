@@ -1,5 +1,5 @@
 //! Pure ignore-pattern loading for bounded `jj` snapshots (`DDD-P2`).
-//! Zero `jj_lib::` imports — keeps `layers.toml` `jj-lib-confined` intact.
+//! Zero `jj-lib` imports — keeps `layers.toml` `jj-lib-confined` intact.
 
 use crate::types::SnapshotPolicy;
 use std::path::Path;
