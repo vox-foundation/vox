@@ -1,0 +1,19 @@
+{
+  "docs_ui.site.title": "Vox: Mit KI bauen. Verlässlich ausliefern.",
+  "docs_ui.site.description": "Vor-1.0-Dokumentation für Vox, eine KI-native Full-Stack-Programmiersprache, die .vox nach Rust und TypeScript kompiliert.",
+  "docs_ui.section.getting_started": "Erste Schritte",
+  "docs_ui.section.tutorials": "Tutorials",
+  "docs_ui.section.how_to": "Anleitungen",
+  "docs_ui.section.reference": "Sprachreferenz",
+  "docs_ui.section.api_reference": "API-Referenz — Crates",
+  "docs_ui.section.examples": "Beispiele",
+  "docs_ui.section.concepts": "Konzepte",
+  "docs_ui.section.library": "Bibliothek",
+  "docs_ui.section.adrs": "Architekturentscheidungen (ADR)",
+  "docs_ui.section.architecture": "Architektur-SSOTs",
+  "docs_ui.section.contributors": "Mitwirkende",
+  "docs_ui.section.ci_quality": "CI & Qualität",
+  "docs_ui.section.operations": "Betrieb",
+  "docs_ui.section.internals": "Interna",
+  "docs_ui.banner.english_fallback": "Diese Seite wurde noch nicht übersetzt und wird auf Englisch angezeigt."
+}

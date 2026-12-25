@@ -1,0 +1,318 @@
+---
+title: "教程：深度研究、知识预检与 Scientia 发布"
+description: "基于统计原型运行可验证的多波次研究，引导实时波次，控制 KB 索引与 Socrates 隔离，在非模态 Doc Dock 中编辑综合内容，并暂存 arXiv.org 稿件。"
+category: "Tutorials"
+status: "current"
+sort_order: 8
+topic: "scientia-research"
+domain: "knowledge"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox deep research tutorial", "Scientia arXiv publication", "multi-wave AI research", "verifiable RAG citations"]
+code_anchors:
+  - "crates/vox-gui/ui/src/components/surfaces/Research/ResearchView.tsx"
+  - "crates/vox-gui/ui/src/components/surfaces/Publications/PublicationsView.tsx"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# 教程：深度研究、知识预检与 Scientia 发布
+
+{/* kb:summary */}
+本实践教程将逐步介绍 Vox 的闭环 Deep Research 与 Scientia 发布系统。你将使用统计研究者原型构建调查框架，通过 Live KB Prior-Art Preflight 检查现有知识，使用 `+1 Wave Refinement` 引导多波次证据综合，在即时作用域 KB 索引与 Socrates 验证隔离区之间做出选择，在非模态 Doc Dock 中完善报告，并暂存经过验证的 `arXiv.org` 学术手稿包。
+{/* /kb:summary */}
+
+Vox 将技术调查作为有状态的验证循环运行：查询会在调用外部提供方之前检查您的本地知识库，展示子查询和引用的域名，并将经验证的综合结果送入可搜索的记忆库或 `arXiv.org` 发布流水线。
+
+<div class="vox-media-frame">
+  <img src="/assets/axis/scientia-research-arxiv-flywheel.webp" alt="End-to-end architectural diagram of the Verifiable Deep Research to arXiv.org Flywheel spanning Archetype Preflight, 4-Tier Continuum and Wave Steering, Scoped Storage Gate, Non-Modal Doc Dock, and 7-Stage arXiv Bundle" width="1376" height="768" loading="lazy" decoding="async" />
+  <div class="vox-media-caption">
+<strong>端到端可验证研究闭环</strong> — <em>从实时知识库现有技术预检，经由 <code>+1 Wave Refinement</code> 引导、限定范围的 <code>Index Now</code> 与 Socrates 隔离、非模态分屏编辑，直至 SHA3 绑定的 <code>arXiv.org</code> 包合成。</em>
+  </div>
+</div>
+
+### 选择原型、通道与领域模式
+
+| 统计原型 | 最佳问题形态 | 推荐连续谱 &amp; 模式 | 最佳持久化操作 |
+|---|---|---|---|
+| **现有技术排查** | *“我们的仓库或文献中是否已有人解决或记录过 X？”* | `Fast`（`1–2` 轮）· `General` 或 `Scholarly` | `Index Now`（`Global Library`） |
+| **实证基准测试** | *“延迟、Recall@5 和 Pass@1 在统计显著性上如何对比？”* | `Deep` (`3` 轮) · `Scholarly` | `Index Now` + `Edit in Doc Dock` -> `Publications` |
+| **架构权衡** | *“哪些不变量、扇入限制和迁移风险会影响此设计？”* | `Deep` (`2–3` 波次) · `CodeGen` | `Index Now` (`Repo-Local KB`) |
+| **验证与声明审计** | *“哪些被引用的基准测试或文档声明实际上与实时源片段相匹配？”* | `Auto` 或 `Deep` · `Scholarly` | `Save to KB`（Socrates 隔离区） |
+
+<div class="vox-showcase-grid" data-testid="tut-research-visual-showcase">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/research-arcane.webp" alt="Vox Axis Research surface in Imperial Carrara light theme showing above-the-fold synthesis report, headline verdict banner, statistical archetypes, and Edit in Doc Dock action" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">研究 · 帝国卡拉拉（奥术）</span>
+<h3 class="vox-showcase-title">裁决横幅、子查询与波次引导</h3>
+      <p class="vox-showcase-desc">
+在窗格顶部首先呈现认知裁定与报告，同时让会话筛选器、模式、波次引导和存储路由一键可达。
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/research-slate.webp" alt="Vox Axis Research surface in Minimalist Grey-Blue Slate dark theme showing empirical synthesis telemetry and wave controls" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge">研究 · 玄武板岩 (void)</span>
+<h3 class="vox-showcase-title">Slate 深色模式与作用域持久化</h3>
+      <p class="vox-showcase-desc">
+在 Carrara 浅色与 Slate 深色之间顺畅切换，并在子查询遥测、可靠性门禁与 Doc Dock 交接中保持对比度。
+      </p>
+    </div>
+  </div>
+</div>
+
+---
+
+## 端到端演练
+
+<Steps>
+
+1. **借助原型与实时知识库既有方案预检界定问题**
+
+从空白输入框冷启动深度研究智能体，往往会重复团队已经记录过的调研。在 Vox Axis 的**研究**视图（`research`）中，可先选择一个统计**原型**预设——**现有技术梳理**、**实证基准测试**、**架构权衡**或**验证与论断审计**——并查看紧凑的**知识库预检**状态条在发出 Web 请求前检查您的 3 层联邦知识库。
+
+直接点击任意预检命中项，即可在非模态 **Doc Dock** 中检查它，且不会清除查询草稿。在终端中，请先检查本地产物或验证实时搜索提供方：
+
+   ```bash
+   vox research search "Personalized PageRank multi-repo retrieval"
+   vox research probe "HippoRAG code graph retrieval" --json
+   ```
+
+2. **选择研究连续谱（`Off | Auto | Fast | Deep`）与领域模式**
+
+Vox 提供正交的 4 级连续体（`Off | Auto | Fast | Deep`）以及四个一键式**领域模式**（`General`、`CodeGen`、`Scholarly`、`Shopping`），用于调整检索权重、引用严格度和综合格式。
+
+   <Tabs>
+     <TabItem label="Vox Axis GUI">
+1. 在 `research-domain-mode-pill` 控件上选择**模式：学术**（或针对编译器/API 权衡选择 **CodeGen**）。
+2. 选择 **快速** 进行 15 秒内的验证，或选择 **深度** 进行带引用审计的多轮交叉质询（`[N]` 论断匹配与对比检查）。
+3. 过往会话随时可通过左侧栏中的**会话历史筛选器**（`research-history-filter-input`）进行搜索。
+     </TabItem>
+     <TabItem label="Vox CLI">
+       ```bash
+       vox research run "Compare HippoRAG Personalized PageRank vs dense-only vector RAG on polyglot codebases" \
+         --lane deep \
+         --waves 3 \
+         --domain-mode scholarly \
+         --json
+       ```
+
+使用 `--json` 输出的结构化 `ResearchResult` 载荷示例：
+
+       ```json
+       {
+         "answer": "Fusing Graphify AST cross-edges + HippoRAG PPR with BM25/HNSW RRF resolves multi-hop code-to-doc citations without per-file LLM indexing [1][2].",
+         "sources": [
+           { "url": "https://arxiv.org/abs/2405.14831", "title": "HippoRAG: Neurobiologically Inspired Long-Term Memory for LLMs", "score": 0.94 }
+         ],
+         "citations": [
+           { "index": 1, "url": "https://arxiv.org/abs/2405.14831", "title": "HippoRAG: Neurobiologically Inspired Long-Term Memory for LLMs" }
+         ],
+         "research_metadata": {
+           "quality_score": 91,
+           "wave_count": 3,
+           "subqueries": [
+             "HippoRAG personalized pagerank multi-hop retrieval",
+             "AST symbol cross-edges documentation blast radius"
+           ],
+           "claims_extracted_count": 6,
+           "claims_verified_count": 6,
+           "synthesis_model": "anthropic/claude-sonnet-4-6"
+         }
+       }
+       ```
+     </TabItem>
+   </Tabs>
+
+3. **观察实时子查询、标记不可靠域名并引导 `+1 Wave Refinement`**
+
+`ResearchView` 不会将检索过程隐藏在不透明的加载指示器背后，而是在 **过程与引导** 栏（`research-process-control-strip`）中展示发出的确切子查询、引用的域名以及任何自动剪除的来源。
+
+- **无需重启即可调整方向：** 输入一条收窄范围的指令（例如，*“严格聚焦于确定性 AST 交叉边，并排除纯 LLM GraphRAG 索引流水线”*），然后触发 **`+1 Wave Refinement`** 以追加一个保留证据的波次。
+- **惩罚噪声域名：** 标记过时的镜像或幻觉生成的帖子，以便后续运行自动降低其排名：
+
+   ```bash
+   # 42 = numeric scientia_research_sessions.id (see `vox research history`)
+   vox research flag 42 --url https://example.invalid/outdated-post --defect hallucinated_api --notes "Pre-0.6 syntax"
+   ```
+
+4. **控制知识的落地位置：`Index Now` vs. `Save to KB` 隔离区**
+
+一旦综合结果通过认知置信度横幅，便由**你**决定它是立即进入实时搜索，还是暂停等待人工声明审核：
+
+| 操作 | 目标范围 | 立即可搜索？ | 何时使用 |
+|---|---|---|---|
+| **`Index Now` (`Repo-Local KB`)** | 当前活动仓库的文档根目录（Vox 上为 `docs/src/`） | 是 — 即时 BM25 + HNSW + Graphify 召回 | 已验证的架构笔记、基准测试结论、仓库决策 |
+| **`Index Now` (`Global Library`)** | `~/.vox/library/`（跨所有仓库） | 是——在每个已接入的仓库中均可用 | 跨项目设计模式、安全检查清单、工具笔记 |
+| **`Save to KB`** | Socrates 发现隔离收件箱 | 否 — 等待人工审核与提升 | 未经验证的外部网页摘要，需要手动引用审计 |
+
+   <Aside type="tip" title="Zero-Leakage Repository Isolation">
+索引到**仓库本地知识库**会按 `repository_id` 对 Tantivy 和 `VoxDb` 行进行分区，使专有实现笔记与同级项目保持隔离，同时仍允许你将通用经验提升到 `~/.vox/library/`。
+   </Aside>
+
+5. **在非模态文档停靠栏中完善（`Edit in Doc Dock`）**
+
+点击综合判定正上方的 **`Edit in Doc Dock`**，在非模态右侧停靠栏（`DocViewerDrawer`）中生成包含规范 YAML frontmatter 和 `<!-- kb:summary -->` 块的 Markdown 报告。由于该停靠栏设置了 `aria-modal="false"`，你可以在 **`Split`** 或 **`Edit`** 模式下实时编辑的同时，继续进行研究、在 `Memory` 中对比引用或运行检查。
+
+更希望先在终端中将其保存为被 Git 忽略的本地草稿？直接从 CLI 导出：
+
+   ```bash
+   vox research publish 42 --slug ppr-vs-dense-code-rag
+   ```
+
+6. **提升并暂存 7 阶段 `arXiv.org` 发布包**
+
+当某项实证发现值得撰写为正式论文或技术报告时，请切换到 **出版物**（`publications`）或 **Scientia**（`scientia`），以管理完整的 7 阶段生命周期（`draft` -> `doi_reserved` -> `orcid_attributed` -> `approved` -> `submitted` -> `published`，以及 `failed` 恢复）。
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/publications-arcane.webp" alt="Vox Axis Publications Studio showing 7-stage arXiv lifecycle controls, subject taxonomy, SPDX license metadata, and dual-approval status" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">出版工作室</span>
+<h3 class="vox-showcase-title">7 阶段生命周期与 <code>arXiv.org</code> 导出</h3>
+         <p class="vox-showcase-desc">
+整洁地管理学术元数据、摘要绑定的双重审批以及零桩 <code>main.tex</code> + <code>references.bib</code> 捆绑包。
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/scientia-arcane.webp" alt="Vox Axis Scientia dashboard with clickable publication candidates, quick manuscript pills, and reply-window monitors" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Scientia 候选雷达</span>
+<h3 class="vox-showcase-title">可点击的候选项快速选择器</h3>
+         <p class="vox-showcase-desc">
+直接点击候选标签（<code>{'cand-*'}</code>）和 <code>{'PUB-*'}</code> 清单，即可打开声明审核和暂存控件，无需复制 ID。
+         </p>
+       </div>
+     </div>
+   </div>
+
+通过 CLI 运行完整的确定性预检、摘要绑定的双重审批以及 `arXiv.org` 暂存包：
+
+   ```bash
+   vox scientia publication-prepare \
+     --publication-id ppr-code-rag-2026 \
+     --author "Ada Lovelace" \
+     .vox/cache/research-drafts/ppr-vs-dense-code-rag-2026.md
+
+   vox scientia publication-preflight --publication-id ppr-code-rag-2026 --with-worthiness
+   vox scientia publication-approve --publication-id ppr-code-rag-2026 --approver reviewer-a
+   vox scientia publication-approve --publication-id ppr-code-rag-2026 --approver reviewer-b
+
+   vox scientia publication-scholarly-pipeline-run \
+     --publication-id ppr-code-rag-2026 \
+     --preflight-profile arxiv-assist \
+     --staging-output-dir dist/arxiv-bundle \
+     --venue arxiv-assist \
+     --dry-run
+   ```
+
+检查 `publication-preflight --with-worthiness` 输出的内容（`PreflightReport`；`publication-status` 会将其与活跃内容摘要和审批计数一同包装）：
+
+   ```json
+   {
+     "ok": true,
+     "readiness_score": 94,
+     "findings": [],
+     "manual_required": [],
+     "next_actions": [
+       {
+         "code": "scholarly_dry_run",
+         "summary": "Run scholarly pipeline dry-run",
+         "reason": "Dual approvals verified for active digest",
+         "command_hint": "vox scientia publication-scholarly-pipeline-run --publication-id ppr-code-rag-2026 --dry-run"
+       }
+     ],
+     "confidence": "auto_with_review",
+     "destination_readiness": [
+       { "destination": "arxiv_assist", "ready": true, "remediation": "" }
+     ]
+   }
+   ```
+
+</Steps>
+
+## 故障排除与常见陷阱
+
+<details open class="vox-details-card">
+  <summary class="vox-details-summary">
+常见 Scientia &amp; 研究恢复模式
+  </summary>
+  <div style="margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.58;">
+    <ul>
+<li><strong>获批后编辑了 Markdown？</strong>双重批准以密码学方式绑定到 <code>{'content_sha3_256'}</code>。对正文的任何微调都会重新计算摘要哈希，并需要在提交前由两名不同的审核者提供新的 <code>publication-approve</code> 签名。</li>
+<li><strong><code>arxiv-assist</code> 预检因缺少摘要或元数据而被阻塞？</strong>请确保你的 Markdown frontmatter 包含 <code>description</code>/<code>{'abstract_text'}</code>，或在执行 <code>publication-prepare</code> 时传入 <code>--abstract-text</code> 和 <code>--scholarly-metadata-json</code>（ORCID + SPDX 许可证）。</li>
+<li><strong>暂存后出现临时远程上传超时？</strong>通过 <code>vox db publication-retry-failed --publication-id &lt;id&gt; --dry-run</code> 幂等恢复，避免重复提交；待凭据或限制解除后再实际重新运行。</li>
+    </ul>
+  </div>
+</details>
+
+---
+
+## 交互式实验：`.vox` 中的类型化研究论断 &amp; 发布流水线
+
+请注意 Vox 如何让你在同一个内聚的模块中表达领域模式（`table ResearchClaim`）、持久化验证工作流（`activity` + `workflow`）以及通过 MCP 暴露的智能体工具（`tool`）。直接在浏览器中运行或修改下方示例：
+
+<VoxPlayground initialCode={`// Typed research claim ledger + durable check + MCP tool in one .vox module
+table ResearchClaim {
+slug:       str
+confidence: int
+verified:   bool
+}
+
+query verified_claim_count() to int {
+return len(db.ResearchClaim.all())
+}
+
+tool "Record a citation-backed research claim" record_claim(slug: str, confidence: int) to Result[str] {
+    if confidence < 70 {
+return Error("置信度低于 Socrates 阈值；路由至隔离区")
+    }
+let _id = db.ResearchClaim.insert({ slug: slug, confidence: confidence, verified: true })?
+return Ok("已索引经验证的声明：" + slug)
+}
+
+activity audit_citation(slug: str, confidence: int) to Result[str] {
+    if confidence < 50 {
+return Error("支持来源不足：" + slug)
+    }
+return Ok("citation-audited:" + slug)
+}
+
+workflow publish_research_note(slug: str, confidence: int) to str {
+let verdict = audit_citation(slug, confidence)
+    match verdict {
+Ok(receipt) => "已准备好进行 arXiv 暂存 (" + receipt + ")"
+Error(reason) => "已暂留待审核：" + reason
+    }
+}
+
+fn main() to Result[str] {
+let msg = record_claim("ppr-code-atlas-2026", 92)?
+print(msg)
+print("已存储的声明总数：" + str(verified_claim_count()))
+print(publish_research_note("ppr-code-atlas-2026", 92))
+return Ok("research-pipeline-ok")
+}`} />
+
+---
+
+## 下一步
+
+<CardGrid>
+  <Card title="Knowledgebases &amp; OpenWiki" icon="open-book">
+在[知识库 &amp; OpenWiki](tut-knowledgebase-and-openwiki.mdx)中，将已验证的综合结果输入多仓库搜索、个性化 PageRank、5 层 OpenWiki 枢纽和 Doc Studio。
+  </Card>
+  <Card title="Publish Scientia Findings" icon="approve-check">
+请在 [操作指南：发布 Scientia 研究发现](../how-to/how-to-scientia-publication.md) 中查看 `vox scientia` 标志、ORCID/DOI 模式、价值评估标准和分发路由。
+  </Card>
+  <Card title="Vox Axis Desktop Workbench" icon="laptop">
+在 [Vox Axis 桌面工作台](../how-to/how-to-axis-workbench.md) 中探索快捷键绑定（`Cmd/Ctrl+K`、`Alt+1..4`）、`VRBS ROMA` 空间导航以及全部 33 个 GUI 视图。
+  </Card>
+</CardGrid>

@@ -1,0 +1,19 @@
+{
+  "docs_ui.site.title": "Vox: AI와 함께 만들고, 신뢰하며 배포하세요.",
+  "docs_ui.site.description": ".vox를 Rust와 TypeScript로 컴파일하는 AI 네이티브 풀스택 프로그래밍 언어 Vox의 1.0 이전 문서입니다.",
+  "docs_ui.section.getting_started": "시작하기",
+  "docs_ui.section.tutorials": "튜토리얼",
+  "docs_ui.section.how_to": "사용 가이드",
+  "docs_ui.section.reference": "언어 레퍼런스",
+  "docs_ui.section.api_reference": "API 레퍼런스 — Crates",
+  "docs_ui.section.examples": "예제",
+  "docs_ui.section.concepts": "개념",
+  "docs_ui.section.library": "라이브러리",
+  "docs_ui.section.adrs": "아키텍처 결정 (ADR)",
+  "docs_ui.section.architecture": "아키텍처 SSOT",
+  "docs_ui.section.contributors": "기여자",
+  "docs_ui.section.ci_quality": "CI 및 품질",
+  "docs_ui.section.operations": "운영",
+  "docs_ui.section.internals": "내부 구조",
+  "docs_ui.banner.english_fallback": "이 페이지는 아직 번역되지 않아 영어로 표시됩니다."
+}

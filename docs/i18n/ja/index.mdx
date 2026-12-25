@@ -1,0 +1,249 @@
+---
+title: "Vox"
+description: "Voxは、AIでソフトウェアを構築するためのオープンソースの言語、ワークベンチ、研究ツールキットです。すべての部分が自身の作業をチェックするため、抜け漏れが生じません。"
+sort_order: 0
+category: "Getting Started"
+status: "current"
+training_eligible: true
+---
+
+import VoxPlayground from '../../../docs-astro/src/components/VoxPlayground.astro';
+import VoxGuiTourCarousel from '../../../docs-astro/src/components/VoxGuiTourCarousel.astro';
+import VoxCvBeforeAfterLoupe from '../../../docs-astro/src/components/VoxCvBeforeAfterLoupe.astro';
+import VoxInsideCodex from '../../../docs-astro/src/components/VoxInsideCodex.astro';
+import ThemedPictures from '../../../docs-astro/src/components/ThemedPictures.astro';
+
+<div class="vox-home-hero" data-testid="vox-suite-portal-hero">
+  <p class="vox-home-kicker">
+無料 &amp; オープンソース · 初期段階、オープンに開発中
+  </p>
+  <h1 class="vox-home-title">
+Vox
+  </h1>
+<p class="vox-home-lead">AIとともに構築する。<br />リリースするものに信頼を。</p>
+  <p class="vox-home-sublead">
+Vox は、自らの作業を検証する言語であり、ワークベンチであり、リサーチデスクです。アプリの各要素が正しく噛み合うことが証明され、AI が加えるすべての変更は一目で確認でき、すべての主張を出典まで遡って追跡できます。見落とされるものは何一つありません。
+  </p>
+  <div class="vox-home-actions">
+<a href="#try-it" class="vox-hero-btn-primary">動作を見る ↓</a>
+<a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">クイックスタート →</a>
+  </div>
+  <div class="vox-flow" role="group" aria-label="Three parts of Vox, each of which checks its own work">
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>I</span> 言語</p>
+<p class="vox-flow-lede">アプリを一度記述するだけ。Voxがデータベース、サーバー、画面を構築します。</p>
+<pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;name: str
+&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
+&#125;</code></pre>
+<p class="vox-flow-note">チェック: 実行前にすべての要素が噛み合います。</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>II</span> ワークベンチ</p>
+<p class="vox-flow-lede">Axisは、あなたとAIが並んで構築する場所です。</p>
+      <ul class="vox-flow-checks">
+<li>行う変更はすべて、そのまま見える</li>
+<li>あらゆる操作をステップごとに元に戻す</li>
+<li>自身の画面をテストします</li>
+      </ul>
+<p class="vox-flow-note">チェック: 知らないうちに変更されることはありません。</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>III</span> リサーチデスク</p>
+<p class="vox-flow-lede">難しい質問を投げかけ、検証可能な回答を得られます。</p>
+      <ul class="vox-flow-checks">
+<li>すべての主張が出典にリンクしています</li>
+<li>弱い根拠は非表示にせず、フラグを立てます</li>
+<li>検出結果がプロジェクトにフィードバックされます</li>
+      </ul>
+<p class="vox-flow-note">チェック: 出典のない主張は不可。</p>
+    </div>
+  </div>
+</div>
+
+<a id="why"></a>
+
+## 問題：ソフトウェアは互いに連携しない部品で作られている
+
+一般的なアプリは、実際には3つの言語で書かれた3つのプログラムから成り立っています。データベース、サーバー、そしてユーザーがクリックする画面です。それらは別々に書かれ、手作業でつなぎ合わされています。ほとんどのバグはそのつなぎ目に潜んでいます。片方では名前を変えたのにもう片方では変えていないフィールド、どこにもつながっていないボタン、ログに漏れてしまうパスワードなどです。
+
+<div class="vox-story-grid">
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="15" y="4" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M9 7h6M7 10l3 5M17 10l-3 5" stroke-dasharray="2 2"/></svg>
+<h3>ピースが多すぎます</h3>
+<p>すべての機能は複数の言語にわたる複数のファイルに関係し、それぞれが互いに一致している必要があります。</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h6M14 12h6"/><path d="M10 9v6M14 9v6"/><circle cx="12" cy="5" r="1.3"/><path d="M12 6.5v2"/></svg>
+<h3>バグは隙間に潜む</h3>
+<p>各部分は単体では問題なく見えます。誤りが現れるのは、実際の人が間違ったものをクリックしたときだけです。</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01"/><path d="M10 15.5c1.2.7 2.8.7 4 0"/><path d="M19.5 3.5l1 1M21 2l-1.5 1.5" /></svg>
+<h3>AIアシスタントは推測する</h3>
+<p>コーディングアシスタントは素早くコードを書きますが全体像が見えないため、不足部分を自信満々に推測で埋めてしまいます。</p>
+  </div>
+</div>
+
+## 考え方：1つの記述を全体として検証する
+
+Vox では、アプリを**1つの記述**として書きます。保持するデータ、許可するアクション、各画面に表示する内容です。Vox はそのすべてを一度に把握するため、間違いはリリース後のバグ報告ではなく、書いている最中に1行を指すメッセージとして表示されます。
+
+これはAIにとってなおさら重要です。Voxで作業するアシスタントは、どこを間違えたかを*正確に*伝えられるため、推測し直す代わりにそれを修正できます。
+
+<ol class="vox-steps">
+<li><strong>一度書くだけ。</strong>データ、アクション、画面を1つの読みやすいファイルに。</li>
+<li><strong>Voxがチェックします。</strong>ケースの漏れ、データの不一致、安全でないアクセス、壊れたボタンは、実行される前に検出されます。</li>
+<li><strong>Voxがビルドします。</strong>データベース、サーバー、そしてWebまたはデスクトップアプリが、すでに連携された状態で生成されます。</li>
+</ol>
+
+<a id="try-it"></a>
+
+## 動作を見る
+
+下の例を選んでください。左側が記述する内容です。右側が、それをもとにVoxが生成するデータストレージ、裏側のサーバー、そして画面です。インストールは不要です。
+
+<VoxPlayground />
+
+<div class="vox-stat">
+<p class="vox-stat-figures"><span>82%</span> 対 <span>68%</span></p>
+  <p>
+100件のプログラミングタスクを用いた独自のテストでは、Voxのエラーメッセージを与えられたAIモデルは、Voxでは<strong>82%</strong>（TypeScriptでは<strong>68%</strong>）の割合で初回に正しく完了し、完了までに使用したトークン（AIモデルが読み書きする単位）も28%少なくなりました。
+これは私たち自身で実行した1つのベンチマークですので、頼りにする前に<a href="/architecture/vox-vs-ts-empirical-benchmark-2026/">測定方法をお読みください</a>。
+  </p>
+</div>
+
+<a id="vox-axis-workbench"></a>
+
+## Vox Axis: あなたとAIが共に働く場所
+
+[Vox Axis](https://github.com/vox-foundation/vox-axis)は、Voxと組み合わせて使うデスクトップアプリです。AIアシスタントとチャットし、アシスタントが行うすべての変更を確認し、プロジェクトが把握しているすべての情報を検索できるコントロールルームとして機能します。以下のツアーは実際のアプリで録画したもので、2つ目のパネルでは崩れたレイアウトを自ら見つけて修正する様子を確認できます。
+
+<div class="vox-axis-showcase-suite">
+  <VoxGuiTourCarousel />
+<a id="in-chat-visual-self-repair"></a>
+  <VoxCvBeforeAfterLoupe />
+</div>
+
+<a id="what-is-inside"></a>
+
+## 含まれているもの
+
+6つのパート、1つのルール：それぞれが自分の作業を検証します。いずれかのカードの **内部の仕組み** を開くと技術的な詳細を、**証明を確認** を開くと実際のコマンドと出力を確認できます。
+
+<VoxInsideCodex />
+
+## Voxはあなたに適していますか？
+
+Voxはプレ1.0であり、オープンに開発されています。あなたやAIアシスタントのためにコンピュータに接続ミスを検出させたい、新規のWebアプリやデスクトップアプリに適しています。安定版リリース、ワンクリックインストーラー、またはReactやSvelte以外のフレームワークが必要な場合は、まだ適していません。得られるものと手放すものは次のとおりです。
+
+<details class="vox-details-card">
+  <summary class="vox-details-summary">
+得られるものと、支払うコスト（エンジニア向け）
+  </summary>
+  <div style="margin-top: 0.85rem;">
+
+| 採用した選択 | 得られるもの | かかるコスト |
+|:---|:---|:---|
+| **サポートされている2つのアプリスタック** | VoxはSQLite/Tursoデータベース上で`React 19 + Axum`（Web）または`Svelte 5 + Tauri 2`（デスクトップ）のいずれかを生成し、35の自動チェック（VUV v2）が生成された各UIをテストします。 | Django、Spring、Go、またはVueを標準としているチームは、生成対象のフレームワークを切り替えることができません。 |
+| **すべての抜け漏れを処理しなければならない** | データの欠落、エラー、レコードIDの取り違えは、ユーザーが遭遇したときではなく、コードのチェック時に検出されます（`Option[T]`、`Result[T]`、`Id[T]`）。 | 失敗する可能性がある処理では、毎回必ず何が起きるかを明示する必要があります（`match` または `?`）。 |
+| **今すぐ実行、または本格ビルド** | `vox run` は Rust のビルドステップなしで、付与した権限（`--caps`）に制限されたサンドボックス内でスクリプトを即座に実行します。オンラインプレイグラウンドも同様に動作します。`vox build` は配布用の実際のソースコードを生成します。 | 出力されたサーバーをこのリポジトリ外でコンパイルするには、現在ローカルチェックアウト（`VOX_REPO_ROOT`）が必要です。 |
+| **初期段階で変化が速い** | 「含まれているもの」にあるすべてがオープンソース（Apache-2.0）として1か所にまとまっており、閲覧や変更ができます。 | 古い構文は廃止されるとすぐに動作しなくなるほか、現時点ではソースからインストールする必要があります（既製のダウンロード版はまだありません）。 |
+
+  </div>
+</details>
+
+各パートの現在の状況: [すべてのパートのステータス](https://github.com/vox-foundation/vox#status) · [安定性](/reference/stability/) · [v1.0 リリース基準](/architecture/v1-release-criteria/)
+
+
+## 開発者について
+
+Vox は Bertrand Reyna-Brainerd が主導し、Vox Foundation（設立準備中）が管理しています。すべて [Apache-2.0](https://github.com/vox-foundation/vox/blob/main/LICENSE) ライセンスの下でオープンソースとして公開されており、[Open Collective](https://opencollective.com/vox-foundation)、[GitHub Sponsors](https://github.com/sponsors/brbrainerd)、[Ko-fi](https://ko-fi.com/voxlang) を通じた利用者からの資金提供によって支えられています。
+
+作業は4つのリポジトリにまたがります：[**vox**](https://github.com/vox-foundation/vox)（言語、ツール、ドキュメント）、[**vox-axis**](https://github.com/vox-foundation/vox-axis)（デスクトップアプリ）、[**voxlang.org**](https://github.com/vox-foundation/voxlang.org)（このサイトとオンラインサンドボックス）、そしてコアのVoxが決して依存しない非公開の運用リポジトリです。
+
+[イシュー](https://github.com/vox-foundation/vox/issues) · [RSS](https://voxlang.org/feed.xml) · [`llms.txt`](https://voxlang.org/llms.txt)
+
+## 構成を把握する
+
+| やりたいこと… | ここから始める |
+|:---|:---|
+| **実践で学ぶ** | [インストール](/reference/installation/) · [はじめに](/tutorials/tut-getting-started/) · [UI &amp; Svelte/Tauri 統合](/tutorials/tut-ui-integration/) · [ディープリサーチ &amp; Scientia](/tutorials/tut-deep-research-and-scientia/) · [ナレッジベース &amp; OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [永続的ワークフロー](/tutorials/tut-workflow-durability/) |
+| **特定の作業を完了する** | [VUV v2 ビューの作成](/how-to/how-to-author-views/) · [Vox Axis ワークベンチ](/how-to/how-to-axis-workbench/) · [Metal &amp; oMLX での MENS トレーニング](/how-to/how-to-train-mens-macos-metal/) · [arXiv バンドルの公開](/how-to/how-to-scientia-publication/) · [AI エージェントと MCP](/how-to/how-to-ai-agents/) · [外部アプリのブートストラップ](/how-to/external-app-bootstrap/) |
+| **なぜ機能するかを理解する** | [AI 向けに Vox を選ぶ理由](/explanation/why-vox-for-ai/) · [Vox vs. TypeScript ベンチマーク](/architecture/vox-vs-ts-empirical-benchmark-2026/) · [VUV v2 の UI 保証](/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/) · [チャット内 CV フライホイール](/architecture/chat-auto-cv-flywheel-routing-ssot-2026/) · [動的 GUI オートツアー](/architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026/) |
+| **情報を探す** | [構文](/reference/ref-syntax/) · [Web &amp; デスクトップスタック](/reference/vox-web-stack/) · [CLI](/reference/cli/) · [デコレータ](/reference/ref-decorators/) · [安定性](/reference/stability/) · [ファイルの配置場所](/architecture/where-things-live/) · [コントリビューターハブ](/contributors/contributor-hub/) |
+
+<figure class="vox-home-epigraph">
+  <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
+  <blockquote>
+    <p>
+「それは事実なのか――それとも私の見た夢なのか――電気の力によって、物質の世界が一つの巨大な神経となり、息つく間もない一瞬のうちに何千マイルも震えているというのは？ むしろ、この丸い地球は広大な頭部であり、知性に満ちた一つの脳なのだ！」
+    </p>
+<footer>— ナサニエル・ホーソーン、<cite>七破風の屋敷</cite> (1851)</footer>
+  </blockquote>
+</figure>
+
+## 開発を始める
+
+
+<div class="vox-progressive-tiers" data-testid="progressive-onboarding-tiers">
+  <div class="vox-tier-card vox-tier-card--cyan">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--cyan">1分:</span> ブラウザで実行
+      </h3>
+      <p class="vox-tier-body">
+このページで実際のVoxプログラムをそのまま試して、どのように変換されるか見てみましょう。インストールは不要です。
+      </p>
+      <ul class="vox-tier-list--cyan">
+<li>どのブラウザでも動作します</li>
+<li>試せる4つのサンプルアプリ</li>
+<li>ファイルから隔離され、安全に実行されます</li>
+      </ul>
+    </div>
+    <a href="#try-it" class="vox-tier-btn-cyan-bottom">
+プレイグラウンドに戻る ↑
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--amber">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--amber">インストール:</span> ソースからビルド &amp; ローカルで確認
+      </h3>
+      <p class="vox-tier-body">
+インストーラーはまだありません。Rust ツールチェーンを使ってソースから Vox をビルドします（初回のビルドには時間がかかります）。その後、プロジェクトに誤りがないか確認するか、既存の画面を取り込んでください。
+      </p>
+      <ul class="vox-tier-list--amber">
+<li>誤りを見つける：<span class="vox-tier-code--amber">vox check</span></li>
+<li>Web またはデスクトップアプリをビルド: <span class="vox-tier-code--amber">vox build</span></li>
+<li>既存の画面をインポート: <span class="vox-tier-code--amber">vox import-ui</span></li>
+      </ul>
+    </div>
+    <a href="/tutorials/tut-getting-started/#2-5-minute-single-file-full-stack-app" class="vox-tier-btn-amber">
+クイックスタート →
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--emerald">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--emerald">次へ:</span> AxisでAIと協働する
+      </h3>
+      <p class="vox-tier-body">
+<a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a>をインストールし、ご自身のプロジェクトでAIアシスタントに実際のタスクを任せてみてください。
+      </p>
+      <ul class="vox-tier-list--emerald">
+<li>その画面のいくつかは Vox 自体で書かれています</li>
+<li>レイアウトの問題や読みにくい画面を見つけて修正します</li>
+<li>独自のAIを持ち込み：クラウドAPIキー（該当プロバイダーから請求）または自身のマシン上で動作するモデル</li>
+      </ul>
+    </div>
+    <a href="/how-to/how-to-axis-workbench/" class="vox-tier-btn-emerald">
+Axisガイド →
+    </a>
+  </div>
+</div>
+
+
+<ThemedPictures />

@@ -1,0 +1,388 @@
+---
+title: "教程：管理知识库、自愈式 OpenWiki 与 Doc Studio"
+description: "将任意仓库接入 Vox 的 3 层联邦知识库，生成带确定性自动围栏的 5 层多语言 OpenWiki 中心，运行 Tier-1 和 Tier-2 自愈，并在非模态 Doc Dock 中编写多格式文档。"
+category: "Tutorials"
+status: "current"
+sort_order: 9
+topic: "knowledge-base"
+domain: "knowledge"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox knowledge base tutorial", "OpenWiki self-healing documentation", "multi-repo RAG", "Graphify Personalized PageRank", "markdown AsciiDoc editor"]
+code_anchors:
+  - "crates/vox-gui/ui/src/components/surfaces/Memory/MemoryView.tsx"
+  - "crates/vox-gui/ui/src/components/surfaces/DocReader/DocReader.tsx"
+  - "crates/vox-doc-pipeline/src/pipeline/openwiki.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# 教程：管理知识库、自修复 OpenWiki 与 Doc Studio
+
+{/* kb:summary */}
+本教程展示如何在单个或联邦多语言仓库中将 Vox 用作通用文档与知识库引擎。你将配置 3 层联邦知识库，使用 W3C SKOS 分面和 HippoRAG Personalized PageRank 检索来索引源码与文档文件，生成带有受保护自动围栏的 5 层 OpenWiki 中心，针对代码变更运行 Tier-1 和 Tier-2 自愈，并在非模态 Doc Dock 中编写 Markdown、AsciiDoc、YAML、JSON 和 CSV 文件。
+{/* /kb:summary */}
+
+外部 Wiki 会逐渐与代码审查不同步，而简单的生成器则会覆盖人工编写的设计理由。Vox 将 **3 层联邦知识库**、**多语言 Graphify + 个性化 PageRank**、**受保护的 `openwiki:auto` 围栏**以及**双层自愈循环**直接搭配在非模态 **Doc Studio** 旁。
+
+<div class="vox-media-frame">
+  <img src="/assets/axis/federated-kb-openwiki-arch.webp" alt="Architecture diagram of the Vox Federated Knowledge Base and Self-Healing OpenWiki loop spanning 3-Layer Federated KB, Graphify plus HippoRAG PPR, 5-Layer OpenWiki with protected auto-fences, and Two-Tier Self-Healing" width="1600" height="900" loading="lazy" decoding="async" />
+  <div class="vox-media-caption">
+<strong>通用知识库与自愈式 OpenWiki 循环</strong> — <em>通过确定性 AST 交叉边、受保护的 <code>openwiki:auto</code> 围栏以及经 4 道门禁验证的正文自愈，将仓库本地文档（在 Vox 上就地位于 <code>docs/src/</code>，或在旧版/外部仓库中位于 <code>docs/wiki/</code>）、个人 <code>~/.vox/library/</code> 与基线规范整合在一起。</em>
+  </div>
+</div>
+
+<div class="vox-showcase-grid" data-testid="tut-kb-visual-showcase">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/memory-arcane.webp" alt="Vox Axis Memory view in Imperial Carrara theme showing 3-layer Federated KB controls, single-row citation cards, Top-K Depth rotary dial, and Search Shard actions" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">记忆 · 3 层联邦知识库</span>
+<h3 class="vox-showcase-title">限定范围搜索与单行引用</h3>
+      <p class="vox-showcase-desc">
+同时切换 <code>Repo-Local</code>、<code>Global Library</code> 和 <code>Vox Baseline</code> 分片，检查溯源标签，并启动 <code>Expand</code>、<code>Research</code> 或 <code>Open</code>。
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/doc-reader-arcane.webp" alt="Non-modal DocViewerDrawer docked on the right beside live Memory workspace showing Read Split Edit toolbar, frontmatter facets, kb summary card, NOTE callout, and GFM table" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">文档停靠栏 · 非模态分栏工作室</span>
+<h3 class="vox-showcase-title">实时工作区 + 多格式编辑器</h3>
+      <p class="vox-showcase-desc">
+以 <code>Split | Wide | Full</code> 宽度编辑 Markdown、MDX、AsciiDoc、JSON、YAML、TOML、CSV 和源代码，不会阻塞后台窗格。
+      </p>
+    </div>
+  </div>
+</div>
+
+---
+
+## 理解 3 层联邦知识库
+
+Vox 将持久的共享工程标准与仓库特定架构和临时缓存分片分离开来，以便你可以在核心 Vox 仓库内或跨自己的多语言项目运行 Vox：
+
+| 层级 | 存储位置 | 范围 &amp; Git 策略 | 归属内容 |
+|---|---|---|---|
+| **第 1 层：Vox 基线规范** | `docs/src/`（权威 Vox 规范） | 内置 / 只读基线 | 语言语法、持久化工作流、`VoxDb`、MCP 契约、治理 ADR |
+| **第 2 层：全局库** | `~/.vox/library/` | 用户全局，跨所有仓库 | 跨项目操作手册、提升的发现、可复用的检查清单与标准 |
+| **第 3 层：仓库本地 Wiki** | 仓库的文档根目录（Vox 上为 `docs/src/`，其次若存在则为 `docs/wiki/`，否则为 `docs/`）+ `.vox/cache/`（或 `--read-only` `~/.vox/repos/<id>/`） | 受跟踪的 Markdown + 被 gitignore 忽略的分片 | 仓库 OpenWiki 5 层中心节点、本地架构决策、符号引用 |
+
+<Aside type="note" title="Zero-Footprint Read-Only Onboarding">
+需要为上游第三方仓库搜索、映射并生成 OpenWiki，且不向其检出目录写入 `.vox/` 或文档文件？在初始化或添加时传入 `--read-only` 即可——所有索引和 OpenWiki 缓存都会隔离保存在 `~/.vox/repos/<id>/` 下。
+</Aside>
+
+---
+
+## 分步指南
+
+<Steps>
+
+1. **接入任意仓库 &amp; 联合同级项目 (`vox repo`)**
+
+在任意 Rust、TypeScript/JavaScript、Python、Go、Vox 或混合仓库中，搭建框架脚手架（`VOX.md`、`AGENTS.md`、`.voxignore`、`.well-known/llms.txt`、如 `docs/src/` 或 `docs/wiki/` 的文档根目录，以及 `.vox/repositories.yaml`），然后联邦关联同级或上游参考仓库：
+
+   <Tabs>
+     <TabItem label="CLI">
+       ```bash
+       # Initialize the current repository's KB, OpenWiki, and .vox/repositories.yaml
+       vox repo init --name my-service
+
+       # Or onboard an external reference repo with zero working-tree writes
+       vox repo init --read-only
+
+       # Register a sibling repository and an upstream read-only reference
+       vox repo catalog refresh --add ../payments-worker --name "Payments Worker"
+       vox repo catalog refresh --add ../upstream-sdk --name "Upstream SDK" --read-only
+
+       # List cataloged repos, switch live daemon focus, or search code across repos
+       vox repo catalog list
+       vox repo catalog refresh --switch payments-worker
+       vox repo query text "IdempotencyKey"
+       ```
+
+提交到主工作区的 `.vox/repositories.yaml` 示例：
+
+       ```yaml
+       schema_version: 1
+       primary_repository_id: my-service
+       repositories:
+         - repository_id: my-service
+           display_name: "My Service"
+           root: "."
+           read_only: false
+         - repository_id: payments-worker
+           display_name: "Payments Worker"
+           root: "../payments-worker"
+           read_only: false
+         - repository_id: upstream-sdk
+           display_name: "Upstream SDK"
+           root: "../upstream-sdk"
+           read_only: true   # shards stay isolated in ~/.vox/repos/upstream-sdk/
+       ```
+     </TabItem>
+     <TabItem label="Vox Axis GUI">
+1. 打开 **仓库** 界面（`repository`）或点击底部状态栏中常驻的 **仓库切换器**。
+2. 通过引导面板注册同级仓库，选择**混合（`docs/src/` / `docs/wiki/`）**或**只读外部（`~/.vox/repos/`）**存储模式。
+3. 切换活动仓库会在 `vox-orchestrator-d` 中实时更新 `active_repository_id`，无需重启应用，也不会跨项目泄漏 `repo_local` 分片。
+     </TabItem>
+   </Tabs>
+
+2. **使用 W3C SKOS 分面与混合 Graphify 搜索编写结构化页面（`vox kb` + `VoxGraph`）**
+
+每个精选页面都带有绑定到 `contracts/documentation/kb-taxonomy.v1.yaml`（`category`、`status: "current"`、`topic`、`domain`、`authorship`）的可由机器检查的 YAML frontmatter，并在 H1 标题正下方包含一个 40–120 词的 `<!-- kb:summary -->`。建立索引时，`vox-search` 通过倒数排名融合（RRF）融合四路检索：
+
+1. 针对标题分块（`chunk_hash`、标题路径、`kb://` URI）的 **Tantivy BM25 词法搜索**
+2. **HNSW 语义向量检索**
+3. **多语言 Graphify AST + 文档 + 决策交叉边** (`documented_in`, `cites_symbol`, `governed_by_adr`)
+4. **HippoRAG 个性化 PageRank (PPR) &amp; Leiden 社区摘要** — 以零前期 LLM 索引成本解决跨代码和文档的多跳问题
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/vox-search-arcane.webp" alt="VoxGraph Search Index panel showing live shard diagnostics, Knowledge Corpus health, TTL and LOD knobs with explanatory tooltips, and Search Shard in Memory button" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">搜索索引 · VoxGraph</span>
+<h3 class="vox-showcase-title">实时分片健康状态 &amp; 图同步</h3>
+         <p class="vox-showcase-desc">
+检查活跃节点/边数量，调整 <code>TTL</code> 和 <code>LOD</code> 控件，运行增量 <code>blake3</code> 图同步，或跳转到 <code>Search Shard in Memory</code>。
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/memory-slate.webp" alt="Memory view in Minimalist Grey-Blue Slate dark theme showing clean hierarchy, corpus toggles, and single-row Open, Pin, Research actions" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+
+<h3 class="vox-showcase-title">联邦语料库过滤</h3>
+         <p class="vox-showcase-desc">
+内联展开命中结果，将任意引用直接转为多轮 <code>Research</code>，或通过 <code>Open</code> 在 Doc Studio 中查看其文件。
+         </p>
+       </div>
+     </div>
+   </div>
+
+通过 CLI 验证索引健康状态、执行 single-flight 重建索引并运行检索评估：
+
+   ```bash
+   vox kb status
+   vox kb reindex
+   vox kb eval
+   ```
+
+3. **生成带人工安全自动围栏的 5 层多语言 OpenWiki（`vox ci wiki-sync`）**
+
+运行 OpenWiki 生成，为你的代码库合成五个结构化系统层——涵盖模块架构、CLI/HTTP/MCP/API 接口、SQL/VoxDb 数据模型、GUI 界面以及工作流/运行手册——并附带经验证的 `vox-diagram` 拓扑：
+
+   ```bash
+   # Preview or initialize the OpenWiki pages in the repo's docs root (docs/src/openwiki/ on Vox) + .vox/cache/openwiki/manifest.v1.json
+   vox ci wiki-sync --polyglot --init
+
+   # Write/refresh all 5 OpenWiki layers deterministically
+   vox ci wiki-sync --polyglot --write
+
+   # Inspect repository OpenWiki status or diff without writing
+   vox repo status --wiki status
+   vox ci wiki-sync --polyglot --diff
+   ```
+
+关键在于，OpenWiki 会将机器维护的符号表、源码 `#Lstart-Lend` 引用和依赖关系图隔离在确定性的围栏标记内，从而确保周围的架构正文、设计依据和运维手册**绝不会被覆盖**：
+
+   ```markdown
+   ---
+   title: "Layer 2 — API, CLI & MCP Interfaces"
+   description: "Generated and human-annotated interface catalog for my-service."
+   category: "Architecture SSOTs"
+   status: "current"
+   topic: "knowledge-base"
+   domain: "knowledge"
+   authorship: "llm-assisted"
+   authorship_model: "claude-opus-4-6"
+   ---
+
+   # Layer 2 — API, CLI & MCP Interfaces
+
+   <!-- kb:summary -->
+   Documents the HTTP, CLI, and MCP contracts exposed by my-service, pairing architectural notes maintained by engineers with automatically refreshed symbol signatures and source line anchors regenerated cleanly inside deterministic OpenWiki auto-fences.
+   <!-- /kb:summary -->
+
+   ## Human Engineering Context (Never Overwritten)
+
+   Keep custom rollout caveats, SLO thresholds, and deprecation warnings right here. Repeated `vox ci wiki-sync --polyglot --write` runs leave every word outside auto-fences untouched.
+
+   <!-- openwiki:auto:start id="interface-inventory" -->
+   | Interface | Kind | Source Anchor |
+   |---|---|---|
+   | `complete_task` | MCP Tool | `src/main.vox#L14-L18` |
+   <!-- openwiki:auto:end -->
+   ```
+
+4. **代码变更时运行双层自愈（`--heal` &amp; 自愈差异检查器）**
+
+每当源文件发生变更时，Vox 会在 Graphify 的反向 `documented_in` / `cites_symbol` / `governed_by_adr` 影响范围内运行两个互补的自愈层级，而不是扫描无关文档：
+
+- **Tier 1（零 LLM 确定性 AST 自动修复）：** 追踪 `git diff` 影响，并更新 `openwiki:auto` 围栏内发生偏移的 `#Lstart-Lend` 锚点、函数/结构体签名、CLI/MCP 表格以及 `vox-diagram` 图表（`0` 次 LLM 调用）：
+
+     ```bash
+     vox ci wiki-sync --polyglot --heal
+     ```
+
+- **第 2 层（4 道门禁验证的语义正文建议）：** 当行为变更导致周围的叙述性正文失效时，`vox audit docs --verify-llm` 会结合证据引用评估论断蕴含关系，`vox audit docs --self-heal-plan` 会根据当前指标检查机器人就绪状态，而 `vox audit docs --heal-retired --apply`（或 Axis GUI 中的 **Scan & Propose Heals**）会为已弃用符号写入精准的单 token 替换，并通过 **四项检查** 门禁——`kb_rewrite_guard` 反幻觉检查、`vox-doc-pipeline --lint-only`、`vox-diagram` 验证以及 `.vox` 文档测试编译——随后再将已批准的差异暂存至 `kb_heal_proposals`（`Apply Patch`、`Edit`、`Demote` 或 `Reject`）：
+
+     ```bash
+     vox audit docs --verify-llm
+     vox audit docs --heal-retired --apply
+     vox ci wiki-sync --polyglot --heal --auto-apply
+     ```
+
+检查 Tier-1 和 Tier-2 如何在具体的函数重命名 + 参数添加中协作：
+
+   <Tabs>
+     <TabItem label="1. Code Diff (src/billing.vox)">
+       ```diff
+       -tool "Charge invoice" charge_invoice(id: Id[Invoice]) to Result[str] {
+       +tool "Charge invoice with idempotency key" charge_invoice(id: Id[Invoice], key: str) to Result[str] {
+            return Ok("charged:" + key)
+        }
+       ```
+     </TabItem>
+     <TabItem label="2. Tier-1 Auto-Fence (0 LLM)">
+       ```diff
+        ## Human Engineering Context (Never Overwritten)
+        Keep custom rollout caveats and SLO thresholds right here.
+
+        <!-- openwiki:auto:start id="interface-inventory" -->
+       -| `charge_invoice(id: Id[Invoice])` | MCP Tool | `src/billing.vox#L14-L18` |
+       +| `charge_invoice(id: Id[Invoice], key: str)` | MCP Tool | `src/billing.vox#L28-L34` |
+        <!-- openwiki:auto:end -->
+       ```
+     </TabItem>
+     <TabItem label="3. Tier-2 4-Gate Prose Diff">
+       ```diff
+       -Call `charge_invoice` with an invoice id only; duplicate retries are unchecked.
+       +Pass a caller-generated `key` (`[src/billing.vox:L28-L34]`) so `charge_invoice` enforces idempotent billing retries.
+       ```
+     </TabItem>
+   </Tabs>
+
+5. **在非模态多格式文档工作室（`DocViewerDrawer` + `DocReader`）中并排工作**
+
+在任意 `MemoryView` 引用卡片上点击 **`Open`**、在 `Research` 综合结果上点击 **`Edit in Doc Dock`**，或通过 `Cmd/Ctrl+K` 打开任意页面，都会将 **Doc Studio** 挂载到右侧的非模态停靠栏（`aria-modal="false"`）中。由于没有焦点陷阱或变暗的背景遮罩，你在编写文档时，Vox Axis 的其余部分仍保持实时交互：
+
+- **工作区宽度与最小化：** 切换 **`Split`**（48%，与实时遥测并排停靠）、**`Wide`**（68%）、**`Full`**（88%），或使用 **`Minimize`** 在切换到终端、`VoxGraph` 或 `Research` 时折叠为非阻塞胶囊。
+- **三种实时模式（`Read | Split | Edit`）&amp; 多格式解析：** 编辑时提供并排渲染预览，支持 **Markdown/GFM**（表格、任务清单、GitHub `[!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]` 提示框）、可点击的 YAML frontmatter 分面标签、可展开的 `kb:summary` 横幅、内联 **`AsciiDoc`（`.adoc`）**、语法格式化的 **`JSON` / `JSONL`**、**`YAML` / `TOML`**、**`CSV` / `TSV`** 可排序网格，以及带行号的 **`.vox` / `.rs` / `.ts` / `.sql`** 代码查看器。
+- **`+ New Doc` &amp; 安全的多根目录持久化（`write_doc_markdown`）：** 通过 `+ New Doc` 使用快捷插入工具栏（`H2`、`Table`、`Alert`、`Task`、`Diagram`）和经过 `.env*` 密钥及路径遍历防护校验的路径输入，直接在 `docs/src/`（或外部仓库中的 `docs/wiki/`）或 `~/.vox/library/` 中创建全新的模板化笔记。
+
+   <div class="vox-media-frame">
+     <img src="/assets/axis/non-modal-doc-studio-formats.webp" alt="Non-modal Doc Viewer Dock architectural layout showing live unblocked Memory Research VoxGraph and Terminal workspace on the left and multi-format Read Split Edit Dock on the right" width="1600" height="900" loading="lazy" decoding="async" />
+     <div class="vox-media-caption">
+<strong>并排非阻塞工作流（<code>aria-modal="false"</code>）</strong> — <em>触发任意引用的 <code>Open</code> 操作或 Research 的 <code>Edit in Doc Dock</code>，而不会阻塞活动的终端测试或搜索范围。</em>
+     </div>
+   </div>
+
+| 文件类别 | 扩展名 | Doc Studio 中的渲染能力（`Read` &amp; `Split`） |
+|---|---|---|
+| **Markdown &amp; MDX** | `.md`, `.mdx` | YAML frontmatter 分面标签、可折叠 `kb:summary`、GFM 表格、核对清单、`[!NOTE]` / `[!TIP]` / `[!WARNING]` 提示框 |
+| **AsciiDoc** | `.adoc`, `.asciidoc` | 章节层级、提示块、属性头、源代码块 |
+| **配置与数据** | `.yaml`, `.yml`, `.toml`, `.json`, `.jsonl`, `.csv`, `.tsv` | 已验证的结构化树、键值对摘要、可排序/易读的表格网格 |
+| **源代码** | `.vox`, `.rs`, `.ts`, `.tsx`, `.sql` | 语法高亮，从 1 开始的行号，与 `[path:Lstart-Lend]` Graphify 锚点匹配 |
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/doc-reader-slate.webp" alt="Non-modal Doc Studio in Basalt Slate dark theme docked beside active workspace controls" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">文档工作室 · 玄武板岩 (void)</span>
+<h3 class="vox-showcase-title">覆盖阅读、分栏与编辑的 WCAG 对比度</h3>
+         <p class="vox-showcase-desc">
+语义化 Style Dictionary 令牌可让 Markdown 提示框、代码块、结构化检查器和分栏窗格在浅色和深色主题下都保持清晰锐利。
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/discovery-arcane.webp" alt="Vox Axis Discovery chronicle surface with passive Live auto-sync and single-header navigation into Research, Memory, and Publications" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">发现 · 实时自动同步</span>
+<h3 class="vox-showcase-title">被动编年史 &amp; 飞轮跃迁</h3>
+         <p class="vox-showcase-desc">
+通过实时事件监听器被动跟踪候选合成、自愈建议和发布运行，并支持一键界面导航。
+         </p>
+       </div>
+     </div>
+   </div>
+
+</Steps>
+
+## 常见陷阱 &amp; 运维方案
+
+<details open class="vox-details-card">
+  <summary class="vox-details-summary">
+保持联邦 Wiki &amp; 自愈流水线整洁
+  </summary>
+  <div style="margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.58;">
+    <ul>
+<li><strong>请勿手动编辑 <code>openwiki:auto</code> 围栏内的内容：</strong>在 <code>&lt;!-- openwiki:auto:start --&gt;</code> 和 <code>&lt;!-- openwiki:auto:end --&gt;</code> 之间的任何编辑都会在下次执行 <code>vox ci wiki-sync</code> 时被覆盖。请务必在这些标记之外撰写团队理由。</li>
+<li><strong>将每个 <code>&lt;!-- kb:summary --&gt;</code> 控制在 40–120 个词以内：</strong><code>vox-doc-pipeline --lint-only</code> 会强制检查页面 H1 正下方的词数范围，使检索片段在 <code>voxlang.org</code> 和 Axis Memory 中保持信息密集且一致。</li>
+<li><strong>对第三方供应商代码检出使用 <code>--read-only</code>：</strong>保持 <code>{'read_only: true'}</code> 会将 Graphify 和 Tantivy 分片严格存储在 <code>~/.vox/repos/&lt;id&gt;/</code> 中，且在上游代码检出中不会产生任何未跟踪文件。</li>
+    </ul>
+  </div>
+</details>
+
+---
+
+## 交互式实验：在 `.vox` 中建模自愈式 Wiki 注册表
+
+你可以在单个 `.vox` 模块中，将自定义知识库规则或团队 Wiki 验证器公开为一等的 Vox schema、服务器处理程序和 MCP 工具。尝试编辑并运行下面的示例：
+
+<VoxPlayground initialCode={`// Typed OpenWiki inventory + staleness check + MCP lookup tool in .vox
+table WikiPage {
+slug:       str
+layer_num:  int
+needs_heal: bool
+}
+
+query stale_page_count() to int {
+return len(db.WikiPage.where({ needs_heal: true }))
+}
+
+server register_wiki_page(slug: str, layer_num: int, needs_heal: bool) to Result[str] {
+    if layer_num < 1 or layer_num > 5 {
+return Error("OpenWiki 层数必须在 1 到 5 之间")
+    }
+let _id = db.WikiPage.insert({ slug: slug, layer_num: layer_num, needs_heal: needs_heal })?
+return Ok("已注册第 " + str(layer_num) + " 层页面: " + slug)
+}
+
+tool "Inspect OpenWiki staleness summary" wiki_health_report() to Result[str] {
+let total = len(db.WikiPage.all())
+let stale = stale_page_count()
+return Ok("OpenWiki pages=" + str(total) + " pending_heal=" + str(stale))
+}
+
+fn main() to Result[str] {
+print(register_wiki_page("layer-1-architecture", 1, false)?)
+print(register_wiki_page("layer-2-mcp-contracts", 2, true)?)
+let summary = wiki_health_report()?
+print(summary)
+return Ok(summary)
+}`} />
+
+---
+
+## 接下来去哪里
+
+<CardGrid>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+在 [深度研究 &amp; Scientia](tut-deep-research-and-scientia.mdx) 中，将你的知识库与现有技术预检、`+1 Wave` 引导以及 `arXiv.org` 资料包搭配使用。
+  </Card>
+  <Card title="Universal KB Architecture" icon="open-book">
+审阅 [Universal KB &amp; OpenWiki](../architecture/universal-kb-graphify-openwiki-multirepo-research-2026.md) 中的 `(repository_id, corpus_tier)` 分区和 Graphify 交叉边。
+  </Card>
+  <Card title="Self-Maintaining Docs SSOT" icon="approve-check">
+在 [自维护文档 SSOT](../architecture/openwiki-self-healing-docs-ssot-2026.md) 中检查 `vox-doc-pipeline` 的新鲜度门禁和锚点验证。
+  </Card>
+  <Card title="Search &amp; Hybrid Retrieval" icon="magnifier">
+在[搜索与检索参考](../reference/ref-search.md)中配置 Pagefind、Axis `⌘K` Omnibar 和多仓库 RRF 检索。
+  </Card>
+</CardGrid>

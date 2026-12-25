@@ -1,0 +1,6 @@
+{
+  "cli.diag.deprecated_notice": "`vox {old}` は非推奨です — 代わりに `vox {new}` を使用してください。",
+  "cli.diag.error_prefix": "エラー:",
+  "cli.diag.hint_prefix": "ヒント:",
+  "cli.diag.warning_prefix": "警告:"
+}

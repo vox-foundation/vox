@@ -1,0 +1,318 @@
+---
+title: "Tutorial: Deep Research, Wissens-Preflight & Scientia-Publikation"
+description: "Verifizierbare Multi-Wave-Forschung auf Basis statistischer Archetypen ausführen, Live-Waves steuern, KB-Indexierung vs. Socrates-Quarantäne kontrollieren, Synthesen im nicht-modalen Doc Dock bearbeiten und arXiv.org-Manuskripte bereitstellen."
+category: "Tutorials"
+status: "current"
+sort_order: 8
+topic: "scientia-research"
+domain: "knowledge"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox deep research tutorial", "Scientia arXiv publication", "multi-wave AI research", "verifiable RAG citations"]
+code_anchors:
+  - "crates/vox-gui/ui/src/components/surfaces/Research/ResearchView.tsx"
+  - "crates/vox-gui/ui/src/components/surfaces/Publications/PublicationsView.tsx"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# Tutorial: Tiefenrecherche, Wissens-Preflight & Scientia-Publikation
+
+{/* kb:summary */}
+Dieses praxisorientierte Tutorial führt durch das geschlossene Deep-Research- und Scientia-Publikationssystem von Vox. Sie strukturieren Untersuchungen anhand statistischer Forscher-Archetypen, prüfen vorhandenes Wissen über den Live KB Prior-Art Preflight, steuern mehrwellige Evidenzsynthesen mit `+1 Wave Refinement`, wählen zwischen sofortiger bereichsbezogener KB-Indexierung und der Socrates-Verifizierungsquarantäne, verfeinern Berichte im nicht-modalen Doc Dock und stellen validierte wissenschaftliche `arXiv.org`-Manuskriptpakete bereit.
+{/* /kb:summary */}
+
+Vox führt technische Untersuchungen als zustandsbehaftete Verifizierungsschleife aus: Abfragen prüfen Ihre lokale Wissensdatenbank, bevor externe Anbieter aufgerufen werden, legen Unterabfragen und zitierte Domains offen und speisen verifizierte Synthesen in einen durchsuchbaren Speicher oder eine `arXiv.org`-Publikationspipeline ein.
+
+<div class="vox-media-frame">
+  <img src="/assets/axis/scientia-research-arxiv-flywheel.webp" alt="End-to-end architectural diagram of the Verifiable Deep Research to arXiv.org Flywheel spanning Archetype Preflight, 4-Tier Continuum and Wave Steering, Scoped Storage Gate, Non-Modal Doc Dock, and 7-Stage arXiv Bundle" width="1376" height="768" loading="lazy" decoding="async" />
+  <div class="vox-media-caption">
+<strong>Durchgängig verifizierbare Forschungsschleife</strong> — <em>Von der Live-KB-Vorabprüfung zum Stand der Technik über die <code>+1 Wave Refinement</code>-Steuerung, bereichsbezogenes <code>Index Now</code> vs. Socrates-Quarantäne und nicht-modales Split-Editing bis hin zur SHA3-gebundenen <code>arXiv.org</code>-Bundle-Synthese.</em>
+  </div>
+</div>
+
+### Archetyp, Lane &amp; Domänenmodus auswählen
+
+| Statistischer Archetyp | Beste Frageform | Empfohlenes Kontinuum &amp; Modus | Beste Persistenzaktion |
+|---|---|---|---|
+| **Recherche zum Stand der Technik** | *„Hat jemand X bereits in unseren Repos oder in der Literatur gelöst oder dokumentiert?“* | `Fast` (`1–2` Wellen) · `General` oder `Scholarly` | `Index Now` (`Global Library`) |
+| **Empirischer Benchmark** | *„Wie schneiden Latenz, Recall@5 und Pass@1 im Vergleich mit statistischer Signifikanz ab?“* | `Deep` (`3` Wellen) · `Scholarly` | `Index Now` + `Edit in Doc Dock` -> `Publications` |
+| **Architektur-Kompromiss** | *„Welche Invarianten, Fan-in-Limits und Migrationsrisiken wirken sich auf dieses Design aus?“* | `Deep` (`2–3` Wellen) · `CodeGen` | `Index Now` (`Repo-Local KB`) |
+| **Verifizierung &amp; Behauptungsprüfung** | *„Welche zitierten Benchmarks oder Behauptungen in der Dokumentation stimmen tatsächlich mit Live-Quellabschnitten überein?“* | `Auto` oder `Deep` · `Scholarly` | `Save to KB` (Socrates-Quarantäne) |
+
+<div class="vox-showcase-grid" data-testid="tut-research-visual-showcase">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/research-arcane.webp" alt="Vox Axis Research surface in Imperial Carrara light theme showing above-the-fold synthesis report, headline verdict banner, statistical archetypes, and Edit in Doc Dock action" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Forschung · Imperial Carrara (arkan)</span>
+<h3 class="vox-showcase-title">Urteils-Banner, Unterabfragen &amp; Wellensteuerung</h3>
+      <p class="vox-showcase-desc">
+Beginnt oben im Bereich mit dem epistemischem Urteil und dem Bericht, während Sitzungsfilter, Modi, Wellensteuerung und Speicher-Routing nur einen Klick entfernt bleiben.
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/research-slate.webp" alt="Vox Axis Research surface in Minimalist Grey-Blue Slate dark theme showing empirical synthesis telemetry and wave controls" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Forschung · Basalt Slate (void)</span>
+<h3 class="vox-showcase-title">Slate-Dunkelmodus &amp; bereichsbezogene Persistenz</h3>
+      <p class="vox-showcase-desc">
+Wechselt sauber zwischen Carrara hell und Slate dunkel bei gleichbleibendem Kontrast in Subquery-Telemetrie, Zuverlässigkeits-Gates und Doc-Dock-Übergabe.
+      </p>
+    </div>
+  </div>
+</div>
+
+---
+
+## End-to-End-Durchlauf
+
+<Steps>
+
+
+
+Wenn Sie einen Deep-Research-Agenten kalt mit einem leeren Eingabefeld starten, wiederholt er oft Untersuchungen, die Ihr Team bereits dokumentiert hat. In der Ansicht **Research** (`research`) von Vox Axis beginnen Sie mit einer der statistischen **Archetype**-Voreinstellungen – **Prior-Art Sweep**, **Empirical Benchmark**, **Architecture Trade-off** oder **Verification &amp; Claim Audit** – und beobachten, wie die kompakte **KB Preflight**-Leiste Ihre 3-schichtige Federated Knowledge Base prüft, bevor Webanfragen gesendet werden.
+
+Klicken Sie direkt auf einen beliebigen Preflight-Treffer, um ihn im nicht-modalen **Doc Dock** zu prüfen, ohne Ihre Entwurfsabfrage zu leeren. Prüfen Sie im Terminal zuerst lokale Artefakte oder verifizieren Sie Live-Suchanbieter:
+
+   ```bash
+   vox research search "Personalized PageRank multi-repo retrieval"
+   vox research probe "HippoRAG code graph retrieval" --json
+   ```
+
+2. **Wählen Sie das Recherche-Kontinuum (`Off | Auto | Fast | Deep`) & den Domänenmodus**
+
+Vox bietet ein orthogonales 4-stufiges Kontinuum (`Off | Auto | Fast | Deep`) sowie vier 1-Klick-**Domänenmodi** (`General`, `CodeGen`, `Scholarly`, `Shopping`), die Retrieval-Gewichtung, Zitierstrenge und Syntheseformatierung abstimmen.
+
+   <Tabs>
+     <TabItem label="Vox Axis GUI">
+1. Wählen Sie **Modus: Wissenschaftlich** (oder **CodeGen** für Compiler-/API-Abwägungen) über das Steuerelement `research-domain-mode-pill` aus.
+2. Wählen Sie **Fast** für eine Überprüfung in unter 15 s oder **Deep** für eine mehrstufige Kreuzprüfung mit Zitatprüfung (Abgleich von `[N]`-Aussagen und kontrastive Prüfungen).
+3. Vergangene Sitzungen bleiben jederzeit über den **Sitzungsverlaufsfilter** (`research-history-filter-input`) in der linken Leiste durchsuchbar.
+     </TabItem>
+     <TabItem label="Vox CLI">
+       ```bash
+       vox research run "Compare HippoRAG Personalized PageRank vs dense-only vector RAG on polyglot codebases" \
+         --lane deep \
+         --waves 3 \
+         --domain-mode scholarly \
+         --json
+       ```
+
+Beispiel für eine strukturierte `ResearchResult`-Payload, die mit `--json` ausgegeben wird:
+
+       ```json
+       {
+         "answer": "Fusing Graphify AST cross-edges + HippoRAG PPR with BM25/HNSW RRF resolves multi-hop code-to-doc citations without per-file LLM indexing [1][2].",
+         "sources": [
+           { "url": "https://arxiv.org/abs/2405.14831", "title": "HippoRAG: Neurobiologically Inspired Long-Term Memory for LLMs", "score": 0.94 }
+         ],
+         "citations": [
+           { "index": 1, "url": "https://arxiv.org/abs/2405.14831", "title": "HippoRAG: Neurobiologically Inspired Long-Term Memory for LLMs" }
+         ],
+         "research_metadata": {
+           "quality_score": 91,
+           "wave_count": 3,
+           "subqueries": [
+             "HippoRAG personalized pagerank multi-hop retrieval",
+             "AST symbol cross-edges documentation blast radius"
+           ],
+           "claims_extracted_count": 6,
+           "claims_verified_count": 6,
+           "synthesis_model": "anthropic/claude-sonnet-4-6"
+         }
+       }
+       ```
+     </TabItem>
+   </Tabs>
+
+3. **Live-Subqueries beobachten, unzuverlässige Domains markieren & `+1 Wave Refinement` steuern**
+
+Anstatt den Abruf hinter einem intransparenten Spinner zu verbergen, legt `ResearchView` die exakt abgesetzten Unterabfragen, die zitierten Domains und alle automatisch verworfenen Quellen in der Leiste **Prozess &amp; Steuerung** (`research-process-control-strip`) offen.
+
+- **Steuern ohne Neustart:** Geben Sie eine einschränkende Anweisung ein (zum Beispiel *„Strikt auf deterministische AST-Querkanten konzentrieren und reine LLM-GraphRAG-Indexierungspipelines auslassen“*) und lösen Sie **`+1 Wave Refinement`** aus, um eine evidenzerhaltende Welle anzuhängen.
+- **Verrauschte Domains abwerten:** Markieren Sie veraltete Mirrors oder halluzinierte Beiträge, damit künftige Durchläufe sie automatisch herabstufen:
+
+   ```bash
+   # 42 = numeric scientia_research_sessions.id (see `vox research history`)
+   vox research flag 42 --url https://example.invalid/outdated-post --defect hallucinated_api --notes "Pre-0.6 syntax"
+   ```
+
+4. **Steuern, wo Wissen landet: `Index Now` vs. `Save to KB`-Quarantäne**
+
+Sobald eine Synthese das Banner für epistemische Konfidenz passiert, entscheiden **Sie**, ob sie sofort in die Live-Suche gelangt oder für eine menschliche Überprüfung der Behauptungen pausiert:
+
+| Aktion | Zielbereich | Sofort durchsuchbar? | Wann verwenden |
+|---|---|---|---|
+| **`Index Now` (`Repo-Local KB`)** | das Dokumentationsstammverzeichnis des aktiven Repos (`docs/src/` bei Vox) | Ja — sofortiger Abruf über BM25 + HNSW + Graphify | Verifizierte Architekturnotizen, Benchmark-Erkenntnisse, Repo-Entscheidungen |
+| **`Index Now` (`Global Library`)** | `~/.vox/library/` über alle Repos hinweg | Ja — in jedem eingebundenen Repo verfügbar | Projektübergreifende Entwurfsmuster, Sicherheitschecklisten, Werkzeug-Hinweise |
+| **`Save to KB`** | Quarantäne-Posteingang für Socrates-Ergebnisse | Nein — wartet auf menschliche Prüfung &amp; Übernahme | Nicht verifizierte externe Web-Zusammenfassungen, die eine manuelle Quellenprüfung erfordern |
+
+   <Aside type="tip" title="Zero-Leakage Repository Isolation">
+Die Indexierung in die **Repo-Local KB** partitioniert Tantivy- und `VoxDb`-Zeilen nach `repository_id`, sodass proprietäre Implementierungsnotizen von Schwesterprojekten isoliert bleiben, während allgemeine Erkenntnisse weiterhin in `~/.vox/library/` übernommen werden können.
+   </Aside>
+
+5. **Im nicht-modalen Doc-Dock verfeinern (`Edit in Doc Dock`)**
+
+Klicken Sie direkt über dem synthetisierten Urteil auf **`Edit in Doc Dock`**, um den Markdown-Bericht mit kanonischem YAML-Frontmatter und einem `<!-- kb:summary -->`-Block im nicht-modalen rechten Dock (`DocViewerDrawer`) zu materialisieren. Da das Dock `aria-modal="false"` setzt, können Sie weiter recherchieren, Quellenangaben in `Memory` vergleichen oder Prüfungen ausführen, während Sie live im Modus **`Split`** oder **`Edit`** bearbeiten.
+
+Möchten Sie lieber zuerst lokal über das Terminal als von Git ignorierten Entwurf speichern? Direkt über die CLI exportieren:
+
+   ```bash
+   vox research publish 42 --slug ppr-vs-dense-code-rag
+   ```
+
+6. **Hochstufen &amp; Bereitstellen eines 7-stufigen `arXiv.org`-Publikationspakets**
+
+Wenn ein empirischer Befund ein formales Paper oder einen technischen Bericht rechtfertigt, wechseln Sie zu **Publikationen** (`publications`) oder **Scientia** (`scientia`), um den gesamten 7-stufigen Lebenszyklus zu verwalten (`draft` -> `doi_reserved` -> `orcid_attributed` -> `approved` -> `submitted` -> `published`, plus Wiederherstellung nach `failed`).
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/publications-arcane.webp" alt="Vox Axis Publications Studio showing 7-stage arXiv lifecycle controls, subject taxonomy, SPDX license metadata, and dual-approval status" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Publikationsstudio</span>
+<h3 class="vox-showcase-title">7-stufiger Lebenszyklus &amp; <code>arXiv.org</code>-Export</h3>
+         <p class="vox-showcase-desc">
+Wissenschaftliche Metadaten, Digest-gebundene doppelte Freigaben und Stub-freie Bundles aus <code>main.tex</code> + <code>references.bib</code> sauber verwalten.
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/scientia-arcane.webp" alt="Vox Axis Scientia dashboard with clickable publication candidates, quick manuscript pills, and reply-window monitors" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Scientia Kandidaten-Radar</span>
+<h3 class="vox-showcase-title">Anklickbare Kandidaten-Schnellauswahl</h3>
+         <p class="vox-showcase-desc">
+Klicken Sie direkt auf Kandidaten-Pills (<code>{'cand-*'}</code>) und <code>{'PUB-*'}</code>-Manifeste, um Claim Review und Staging-Steuerelemente zu öffnen, ohne IDs kopieren zu müssen.
+         </p>
+       </div>
+     </div>
+   </div>
+
+Führen Sie die vollständige deterministische Vorabprüfung, die Digest-gebundene doppelte Freigabe und das `arXiv.org`-Staging-Bundle über die CLI aus:
+
+   ```bash
+   vox scientia publication-prepare \
+     --publication-id ppr-code-rag-2026 \
+     --author "Ada Lovelace" \
+     .vox/cache/research-drafts/ppr-vs-dense-code-rag-2026.md
+
+   vox scientia publication-preflight --publication-id ppr-code-rag-2026 --with-worthiness
+   vox scientia publication-approve --publication-id ppr-code-rag-2026 --approver reviewer-a
+   vox scientia publication-approve --publication-id ppr-code-rag-2026 --approver reviewer-b
+
+   vox scientia publication-scholarly-pipeline-run \
+     --publication-id ppr-code-rag-2026 \
+     --preflight-profile arxiv-assist \
+     --staging-output-dir dist/arxiv-bundle \
+     --venue arxiv-assist \
+     --dry-run
+   ```
+
+Prüfen, was `publication-preflight --with-worthiness` ausgibt (`PreflightReport`; `publication-status` umschließt dies mit dem aktiven Inhalts-Digest und den Freigabezahlen):
+
+   ```json
+   {
+     "ok": true,
+     "readiness_score": 94,
+     "findings": [],
+     "manual_required": [],
+     "next_actions": [
+       {
+         "code": "scholarly_dry_run",
+         "summary": "Run scholarly pipeline dry-run",
+         "reason": "Dual approvals verified for active digest",
+         "command_hint": "vox scientia publication-scholarly-pipeline-run --publication-id ppr-code-rag-2026 --dry-run"
+       }
+     ],
+     "confidence": "auto_with_review",
+     "destination_readiness": [
+       { "destination": "arxiv_assist", "ready": true, "remediation": "" }
+     ]
+   }
+   ```
+
+</Steps>
+
+## Fehlerbehebung &amp; häufige Fallstricke
+
+<details open class="vox-details-card">
+  <summary class="vox-details-summary">
+Häufige Wiederherstellungsmuster für Scientia &amp; Forschung
+  </summary>
+  <div style="margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.58;">
+    <ul>
+<li><strong>Markdown nach den Genehmigungen bearbeitet?</strong> Doppelte Genehmigungen sind kryptografisch an <code>{'content_sha3_256'}</code> gebunden. Jede Änderung am Fließtext berechnet den Digest neu und erfordert vor dem Einreichen neue <code>publication-approve</code>-Signaturen von zwei verschiedenen Reviewern.</li>
+<li><strong><code>arxiv-assist</code>-Preflight wegen fehlendem Abstract oder fehlenden Metadaten blockiert?</strong> Stellen Sie sicher, dass Ihr Markdown-Frontmatter <code>description</code>/<code>{'abstract_text'}</code> enthält, oder übergeben Sie <code>--abstract-text</code> und <code>--scholarly-metadata-json</code> (ORCIDs + SPDX-Lizenz) während <code>publication-prepare</code>.</li>
+<li><strong>Vorübergehende Zeitüberschreitung beim Remote-Upload nach dem Staging?</strong> Stellen Sie den Vorgang idempotent ohne doppelte Einreichungen über <code>vox db publication-retry-failed --publication-id &lt;id&gt; --dry-run</code> wieder her und führen Sie ihn anschließend live erneut aus, sobald Zugangsdaten oder Limits geklärt sind.</li>
+    </ul>
+  </div>
+</details>
+
+---
+
+## Interaktives Labor: Typisierte Forschungsbehauptung &amp; Publikationspipeline in `.vox`
+
+Beachten Sie, wie Sie mit Vox das Domänenschema (`table ResearchClaim`), den dauerhaften Verifizierungs-Workflow (`activity` + `workflow`) und das über MCP bereitgestellte Agenten-Werkzeug (`tool`) in einem einzigen zusammenhängenden Modul ausdrücken können. Führen Sie das untenstehende Beispiel direkt in Ihrem Browser aus oder ändern Sie es:
+
+<VoxPlayground initialCode={`// Typed research claim ledger + durable check + MCP tool in one .vox module
+table ResearchClaim {
+slug:       str
+confidence: int
+verified:   bool
+}
+
+query verified_claim_count() to int {
+return len(db.ResearchClaim.all())
+}
+
+tool "Record a citation-backed research claim" record_claim(slug: str, confidence: int) to Result[str] {
+    if confidence < 70 {
+return Error("Konfidenz unter dem Socrates-Schwellenwert; in Quarantäne umleiten")
+    }
+let _id = db.ResearchClaim.insert({ slug: slug, confidence: confidence, verified: true })?
+return Ok("Verifizierte Behauptung indiziert: " + slug)
+}
+
+activity audit_citation(slug: str, confidence: int) to Result[str] {
+    if confidence < 50 {
+return Error("Unzureichende unterstützende Quellen für " + slug)
+    }
+return Ok("citation-audited:" + slug)
+}
+
+workflow publish_research_note(slug: str, confidence: int) to str {
+let verdict = audit_citation(slug, confidence)
+    match verdict {
+Ok(receipt) => "Bereit für arXiv-Staging (" + receipt + ")"
+Error(reason) => "Zur Prüfung zurückgehalten: " + reason
+    }
+}
+
+fn main() to Result[str] {
+let msg = record_claim("ppr-code-atlas-2026", 92)?
+print(msg)
+print("Insgesamt gespeicherte Behauptungen: " + str(verified_claim_count()))
+print(publish_research_note("ppr-code-atlas-2026", 92))
+return Ok("research-pipeline-ok")
+}`} />
+
+---
+
+## Nächste Schritte
+
+<CardGrid>
+  <Card title="Knowledgebases &amp; OpenWiki" icon="open-book">
+Speisen Sie verifizierte Synthesen in die Multi-Repo-Suche, Personalized PageRank, 5-schichtige OpenWiki-Hubs und das Doc Studio unter [Wissensdatenbanken &amp; OpenWiki](tut-knowledgebase-and-openwiki.mdx) ein.
+  </Card>
+  <Card title="Publish Scientia Findings" icon="approve-check">
+Prüfen Sie die Flags von `vox scientia`, ORCID-/DOI-Schemata, Würdigkeitskriterien und das Verteilungsrouting in [How-To: Scientia-Ergebnisse veröffentlichen](../how-to/how-to-scientia-publication.md).
+  </Card>
+  <Card title="Vox Axis Desktop Workbench" icon="laptop">
+Erkunden Sie Tastenbelegungen (`Cmd/Ctrl+K`, `Alt+1..4`), die räumliche `VRBS ROMA`-Navigation und alle 33 GUI-Ansichten in der [Vox Axis Desktop Workbench](../how-to/how-to-axis-workbench.md).
+  </Card>
+</CardGrid>

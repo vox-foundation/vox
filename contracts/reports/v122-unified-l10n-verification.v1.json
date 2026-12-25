@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "milestone": "v12.2",
+  "workstream": "unified-localization-engine-v122",
+  "generated_at": "2026-12-25T13:53:00.000Z",
+  "status": "complete",
+  "source_locale": "en",
+  "target_locales": [
+    "zh-Hans",
+    "ja",
+    "ko",
+    "es",
+    "pt-BR",
+    "de",
+    "fr"
+  ],
+  "budget_cap_usd": 5.0,
+  "estimated_llm_cost_usd_range": "0.90-1.40 (via openrouter ~google/gemini-flash-latest; static catalogs $0.00)",
+  "catalogs": {
+    "namespaces": [
+      "axis",
+      "vuv",
+      "cli",
+      "compiler",
+      "lsp",
+      "docs_ui"
+    ],
+    "source_files": 6,
+    "target_files": 42,
+    "total_files": 48,
+    "keys_per_locale": {
+      "axis": 36,
+      "vuv": 76,
+      "cli": 4,
+      "compiler": 1,
+      "lsp": 1,
+      "docs_ui": 17
+    },
+    "validated_target_entries": 945,
+    "validation_errors": 0,
+    "lockfile_status": "stamped_and_verified_945_catalog_plus_9742_docs_blake3_entries"
+  },
+  "surfaces": {
+    "contracts": {
+      "status": "verified",
+      "files": [
+        "contracts/l10n/locales.v1.json",
+        "contracts/l10n/glossary.v1.yaml",
+        "contracts/l10n/docs-tier-a.v1.yaml",
+        "contracts/l10n/l10n-lock.v1.json"
+      ],
+      "operations_catalog_diff": "107 0 (4 sorted rows only)",
+      "command_registry_diff": "47 0 (ci l10n-check, l10n, l10n status, l10n sync only)",
+      "l10n_check": "l10n-check OK (48 files, 945 entries)"
+    },
+    "axis_gui": {
+      "status": "complete_unit_verified",
+      "paraglide_compile": "passed_0_warnings_8_locales",
+      "vitest_i18n_suites": "19/19 passed (real ja, zh-Hans, de assertions)",
+      "parent_surface_test": "3/3 passed",
+      "playwright_spec": "crates/vox-gui/ui/e2e/l10n-locales.spec.ts (authored; blocked by pre-existing FreePoolRiskStrip.tsx / RomanSurfaceHeader.tsx)"
+    },
+    "vuv_decks": {
+      "status": "verified",
+      "decks_parameterized": 7,
+      "hosts_wired": 7,
+      "gui_vuv_sync_write": "gui-vuv-sync OK (7 surfaces)",
+      "gui_vuv_sync_check": "gui-vuv-sync OK (7 surfaces)"
+    },
+    "rust_core": {
+      "status": "verified",
+      "vox_foundation_l10n": "7/7 passed",
+      "vox_compiler_format_diagnostic_summary": "1/1 passed",
+      "vox_lsp_format_lsp_hover_heading": "1/1 passed",
+      "rustfmt_edition_2024": "exit 0 on all edited files"
+    },
+    "vox_cli_engine": {
+      "status": "verified",
+      "modules": [
+        "crates/vox-cli/src/l10n_engine/{mod,types,hash,validator,check,delta,markdown_blocks}.rs",
+        "crates/vox-cli/src/commands/l10n.rs"
+      ],
+      "enhancements": [
+        "execute_delta_concurrent via tokio::sync::Semaphore + JoinSet (--concurrency, default 24)",
+        "per-locale system prompts with locale_term_pins",
+        "clean_frontmatter_value unwraps echoed title:/description: prefixes and outer quotes",
+        "has_unbalanced_braces skips bare MDX JSX brace lines",
+        "plan_docs_delta hashes trimmed target text + accepts valid FrontmatterTranslatable lock entries"
+      ],
+      "unit_tests": "29/29 passed (0.05s)",
+      "command_catalog_paths_baseline": "1/1 passed (0.07s)",
+      "l10n_status": "42/42 rows fresh, 0 stale (945/945 entries)",
+      "dry_run_ui": "delta_items=0 skipped_fresh=903 estimated_tokens=0",
+      "dry_run_rust": "delta_items=0 skipped_fresh=42 estimated_tokens=0",
+      "dry_run_docs": "delta_items=16 skipped_fresh=9742 estimated_tokens=9760"
+    },
+    "docs_astro_chrome": {
+      "status": "verified",
+      "starlight_build": "7,643 pages built across 8 locales; Pagefind 7,661 HTML files; all internal links valid",
+      "playwright_l10n_locales": "2/2 passed",
+      "playwright_llms": "3/3 passed",
+      "unit_tests": "28/28 passed"
+    },
+    "docs_tier_a_markdown": {
+      "status": "complete_99_84_percent",
+      "allowlist_pages": 28,
+      "synced_files_under_docs_i18n": 196,
+      "locale_dirs": [
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "ko",
+        "pt-br",
+        "zh-cn"
+      ],
+      "blocks_fresh": 9742,
+      "blocks_total": 9758,
+      "blocks_failed_english_fallback": 16,
+      "per_locale": {
+        "ja": "1,392 / 1,394 fresh (2 remaining; 56 frontmatter lines unwrapped)",
+        "zh-Hans": "1,394 / 1,394 fresh (0 failures, 10m42s)",
+        "ko": "1,392 / 1,394 fresh (2 failures, 12m5s)",
+        "es": "1,393 / 1,394 fresh (1 failure, 11m4s)",
+        "pt-BR": "1,394 / 1,394 fresh (0 failures, 10m28s)",
+        "de": "1,386 / 1,394 fresh (8 failures, 13m14s)",
+        "fr": "1,391 / 1,394 fresh (3 failures, 11m2s)"
+      },
+      "provider": "openrouter",
+      "model": "~google/gemini-flash-latest"
+    }
+  },
+  "pre_existing_unrelated_failures": [
+    "vox-arch-check: 0 errors in l10n files; 1 pre-existing inversion vox-ml-cli -> vox-plugin-mens-candle-core; 6 pre-existing raw-git-exec in vox-corpus / vox-ml-cli",
+    "Sidebar.test.tsx: 32/34 passed (both language label tests passed; 2 unrelated SessionSidebarSection failures)",
+    "SettingsView.test.tsx: 16/16 failed from pre-existing ReferenceError: subtitle is not defined in RomanSurfaceHeader.tsx:119",
+    "vite build: pre-existing missing explainRouting import in FreePoolRiskStrip.tsx:3"
+  ]
+}

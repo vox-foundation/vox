@@ -1,0 +1,216 @@
+---
+title: "インタラクティブなフルスタックウォークスルー: 1つの .vox ファイルから SQL、Rust、React へ"
+description: "単一の .vox モジュールが Turso SQL DDL、Rust Axum ハンドラー、React TSX コンポーネント、MCP エージェントツールにコンパイルされる仕組みを示す、ステップバイステップの Starlight MDX ウォークスルー。"
+category: "Tutorials"
+status: "current"
+sort_order: 7
+topic: "language-grammar"
+domain: "language"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox full-stack tutorial", "Vox SQL Rust React codegen", "Starlight MDX interactive tutorial", "MCP tool declaration"]
+code_anchors:
+  - "examples/golden/getting_started.vox"
+  - "crates/vox-compiler/src/lib.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# インタラクティブなフルスタック・ウォークスルー: 1つの .vox ファイルから SQL、Rust、React へ
+
+{/* kb:summary */}
+このインタラクティブなチュートリアルでは、単一の `.vox` ファイルで完全なフルスタックモジュールを構築し、連動して生成される4つのコンパイラ出力を確認する手順を順を追って説明します：Turso/SQLite スキーマ定義、`Result[T]` エラー伝播を備えた型付き Rust Axum ルートハンドラー、リアクティブな TypeScript/React コンポーネント、および JSON-Schema Model Context Protocol (MCP) エージェントツール。
+{/* /kb:summary */}
+
+<Aside type="tip" title="Single-Source Schema Projection">
+1つの `table` 宣言は、DTOのコピーを手作業で保守することなく、SQL DDL、Rust構造体、HTTPハンドラ、TypeScriptクライアントに直接コンパイルされます。
+</Aside>
+
+## ステップバイステップのビルドパス
+
+<Steps>
+
+1. **型付きスキーマを宣言する (`table`)**
+
+すべての `table` ブロックは主キー（`Id[Ticket]`）を自動的に用意し、フィールドを SQLite/Turso のカラム親和性と Rust/TypeScript の型の両方にマッピングします：
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+   ```
+
+2. **読み取りクエリと書き込みミューテーションの追加（`query` / `mutation` / `server`）**
+
+クエリは読み取り専用です。ミューテーションとサーバー関数は `Result[T]` を返すため、データベースエラーやバリデーションエラーは `?` または `match` で明示的に処理する必要があります:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   query open_ticket_count() to int {
+       return len(db.Ticket.all())
+   }
+
+   server create_ticket(title: str, priority: int) to Result[str] {
+       if priority < 1 {
+           return Error("Priority must be at least 1")
+       }
+       let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+       return Ok("Created ticket: " + title)
+   }
+   ```
+
+3. **AIエージェントツール（`tool`）とリアクティブUI（`component`）を公開する**
+
+`tool` キーワードは HMAC レシート検証付きの MCP ツールスキーマを生成し、`component` はリアクティブな `.tsx` ビューを出力します:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   tool "Resolve a support ticket by ID" resolve_ticket(id: Id[Ticket]) to Result[str] {
+       db.Ticket.delete(id)?
+       return Ok("resolved")
+   }
+
+   component TicketHeader() {
+       view: column(raw_class="ticket-header") {
+           heading(level=2) { "Support Queue" }
+           text() { "Typed across SQL, Axum, React, and MCP" }
+       }
+   }
+   ```
+
+</Steps>
+
+---
+
+## コンパイラ出力のサイドバイサイド表示 (`vox build`)
+
+下のタブを切り替えて、単一の `.vox` ソースモジュールと、生成された SQLite/Turso DDL、Rust Axum ハンドラー、および React TSX コンポーネントを比較してください:
+
+<Tabs>
+  <TabItem label="1. Source (.vox)">
+```vox
+table Ticket {
+    title: str
+    priority: int
+    resolved: bool
+}
+
+query open_ticket_count() to int {
+    return len(db.Ticket.all())
+}
+
+server create_ticket(title: str, priority: int) to Result[str] {
+    let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+    return Ok("Created: " + title)
+}
+
+component TicketHeader() {
+    view: column(raw_class="ticket-header") {
+        heading(level=2) { "Support Queue" }
+        text() { "Synchronized schema and UI" }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="2. Turso / SQLite DDL">
+```sql
+CREATE TABLE IF NOT EXISTS ticket (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    resolved BOOLEAN NOT NULL DEFAULT 0
+);
+```
+  </TabItem>
+  <TabItem label="3. Rust Axum Handler">
+```rust
+pub async fn create_ticket(
+    State(db): State<VoxDb>,
+    Json(req): Json<CreateTicketReq>,
+) -> Result<Json<String>, AppError> {
+    let _id = db.insert_ticket(&req.title, req.priority, false).await?;
+    Ok(Json(format!("Created: {}", req.title)))
+}
+```
+  </TabItem>
+  <TabItem label="4. React / TypeScript (.tsx)">
+```tsx
+export function TicketHeader(): JSX.Element {
+  return (
+    <div className="vox-column ticket-header">
+      <h2>Support Queue</h2>
+      <span>Synchronized schema and UI</span>
+    </div>
+  );
+}
+```
+  </TabItem>
+</Tabs>
+
+---
+
+## インタラクティブなライブサンドボックス
+
+以下の `.vox` プログラムを編集・実行して、スキーマ変更のテストや生成されたターゲットの確認をリアルタイムで行ってください:
+
+<VoxPlayground initialCode={`table Ticket {
+title: str
+priority: int
+resolved: bool
+}
+
+query open_ticket_count() to int {
+return len(db.Ticket.all())
+
+
+tool "Resolve ticket" resolve_ticket(id: Id[Ticket]) to Result[str] {
+db.Ticket.delete(id)?
+return Ok("resolved")
+}
+
+fn main() to Result[str] {
+let id = db.Ticket.insert({ title: "Upgrade KB to Starlight MDX", priority: 1, resolved: false })?
+print("未解決のチケット: " + str(open_ticket_count()))
+let status = resolve_ticket(id)?
+print("解決後: " + str(open_ticket_count()))
+return Ok(status)
+}`} />
+
+---
+
+## OpenWikiでコードとドキュメントの同期を保つ
+
+フルスタックの `.vox` アプリが単一モジュールを超える規模になったら、`vox ci wiki-sync --polyglot --write` を実行して、`table Ticket` スキーマ、`server` ハンドラー、React の `component` サーフェス、`tool` の MCP エンドポイントをリポジトリのドキュメントルート（`docs/openwiki/`、または `docs/src/` が存在する場合は `docs/src/openwiki/`）内の 5 層の OpenWiki に投影してください。機械生成されたインターフェーステーブルは `<!-- openwiki:auto:start -->` フェンス内に収まるため、文章による設計ドキュメントはリファクタリング後もそのまま保持され、Tier-1 自己修復（`--heal`）によりすべての `#Lstart-Lend` 行アンカーが正確に維持されます。
+
+---
+
+## 次のステップ
+
+<CardGrid>
+  <Card title="Knowledgebases &amp; OpenWiki" icon="open-book">
+[ナレッジベース &amp; OpenWiki](tut-knowledgebase-and-openwiki.mdx) で、5層のOpenWikiハブを同期し、ドキュメントを並べて作成できます。
+  </Card>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+[Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx) で、Prior-Art Preflight の実行、ウェーブの誘導、`arXiv.org` バンドルのステージングを行います。
+  </Card>
+  <Card title="Task-List App Tutorial" icon="rocket">
+[最初のフルスタックアプリ](tut-first-app.md)でミューテーションとルートをステップバイステップで構築するか、[はじめに](tut-getting-started.md)をもう一度確認してください。
+  </Card>
+  <Card title="Durable Workflows" icon="setting">
+[永続ワークフロー](tut-workflow-durability.md)および[構文リファレンス](../reference/ref-syntax.md)で、アクティビティの序数、シグナル、タイマーをクリーンにジャーナルへ記録する。
+  </Card>
+</CardGrid>
