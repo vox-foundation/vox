@@ -30,6 +30,8 @@ on:
       - CI liveness
       - Cache seed
       - Docs Self-Heal
+      - PR Size
+      - PR Vouch
     types: [completed]
 
 permissions:

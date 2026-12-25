@@ -1,0 +1,8 @@
+{
+  "channel": "software_heritage",
+  "produced_by": "scholarly::software_heritage::save_code_now_url",
+  "payload": {
+    "method": "POST",
+    "url": "https://archive.softwareheritage.org/api/1/origin/save/git/url/https://github.com/vox-foundation/vox/"
+  }
+}

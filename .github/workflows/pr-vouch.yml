@@ -2,8 +2,11 @@
 name: PR Vouch
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  # New PRs are picked up on a timer: GitHub blocks pull_request_target on public
+  # repos, and pull_request gives fork PRs a read-only token.
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
   issue_comment:
     types: [created]
   push:
@@ -14,7 +17,8 @@ on:
       - .github/workflows/pr-vouch.yml
 
 concurrency:
-  group: pr-vouch-${{ github.event.pull_request.number || github.run_id }}
+  # One group per comment so unrelated comments cannot cancel a /recheck-vouch.
+  group: pr-vouch-${{ github.event_name == 'issue_comment' && github.run_id || github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -35,11 +39,6 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            if (context.eventName === "pull_request_target") {
-              const pr = context.payload.pull_request;
-              core.setOutput("targets", JSON.stringify([{ number: pr.number, user: pr.user.login }]));
-              return;
-            }
             if (context.eventName === "issue_comment") {
               const issue = context.payload.issue;
               const body = context.payload.comment?.body ?? "";
@@ -59,9 +58,16 @@ jobs:
               state: "open",
               per_page: 100,
             });
+            // Trust depends only on the author, so the timer just fills in missing
+            // labels; VOUCHED.td pushes and manual dispatch re-check every PR.
+            const targets = pulls.filter(
+              (pull) =>
+                context.eventName !== "schedule" ||
+                !pull.labels.some((label) => label.name.startsWith("vouch:")),
+            );
             core.setOutput(
               "targets",
-              JSON.stringify(pulls.map((pull) => ({ number: pull.number, user: pull.user.login }))),
+              JSON.stringify(targets.map((pull) => ({ number: pull.number, user: pull.user.login }))),
             );
 
   label:

@@ -642,8 +642,8 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "gui_source_blake3": "b7446ec5a41eba57489fcbb19b1146c6622cac952a29da1c909c5b2cea1f3a6c",
-  "gui_source_file_count": 1024,
+  "gui_source_blake3": "49f0af3b6dbb653f9c22733b89979bb8c093279259246d4f8b041c74d9fa9d36",
+  "gui_source_file_count": 1038,
   "assets": {
     "crates/vox-gui/assets/screens/approvals.webp": {
       "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",

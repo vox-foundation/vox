@@ -1,0 +1,18 @@
+{
+  "channel": "arxiv",
+  "produced_by": "submission::arxiv::arxiv_operator_handoff_value (operator upload; no API)",
+  "payload": {
+    "schema_version": 1,
+    "workflow": "arxiv_operator_assist",
+    "publication_id": "audit-e2e-2026",
+    "title": "Deterministic Novelty Scoring Under Partial Retrieval",
+    "primary_author": "Ada Lovelace",
+    "content_sha3_256": "ffabfc909a8638c0264632ee39df1543442f612558f6767f9e5c1997a5b8622d",
+    "main_tex_relpath": "main.tex",
+    "body_markdown_relpath": "body.md",
+    "staging_generated_by": "vox-publisher/submission",
+    "arxiv_bundle_relpath": "arxiv_bundle.tar.gz",
+    "staging_checksums_relpath": "staging_checksums.json",
+    "note": "Operator-assisted arXiv submission; not an automated arXiv API deposit."
+  }
+}
