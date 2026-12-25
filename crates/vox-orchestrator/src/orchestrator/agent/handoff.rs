@@ -48,7 +48,11 @@ impl crate::orchestrator::Orchestrator {
                         return Err(OrchestratorError::HandoffInvariant(e));
                     }
                     let key = crate::socrates::session_context_envelope_key(session_id);
-                    let existing = crate::sync_lock::rw_read(&*self.context_store).get(&key);
+                    let existing = crate::context_lifecycle::trusted_prior_envelope(
+                        &cfg,
+                        crate::sync_lock::rw_read(&*self.context_store).get(&key),
+                        expectations,
+                    );
                     let merged =
                         match crate::context_lifecycle::merge_context_envelope_for_session_store(
                             existing.as_deref(),
