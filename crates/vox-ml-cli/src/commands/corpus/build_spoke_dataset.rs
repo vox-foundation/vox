@@ -1521,6 +1521,160 @@ pub fn classify_mix_bucket(row: &V7CorpusRow) -> MixBucket {
     MixBucket::Core
 }
 
+fn synthesize_oratio_asr_pair(idx: usize, dom: &str, keep: bool) -> (String, String) {
+    const RUNGS: &[&str] = &["0.8B", "2B", "4B", "9B"];
+    let rung = RUNGS[idx % RUNGS.len()];
+    let n = (idx % 9) + 1;
+    let (raw, fixed, conf) = match idx % 10 {
+        0 => (
+            format!("uh cargo build dash p vox {dom} dash dash release dash dash locked"),
+            format!("cargo build -p vox-{dom} --release --locked"),
+            0.61f32,
+        ),
+        1 => (
+            format!("um cargo fmt dash p vox {dom} dash dash check"),
+            format!("cargo fmt -p vox-{dom} --check"),
+            0.57f32,
+        ),
+        2 => (
+            format!("cargo doc dash p vox {dom} dash dash no deps dash dash open"),
+            format!("cargo doc -p vox-{dom} --no-deps --open"),
+            0.63f32,
+        ),
+        3 => (
+            format!(
+                "uh cargo test dash p vox {dom} dash dash nocapture parser colon colon edge_{idx}"
+            ),
+            format!("cargo test -p vox-{dom} -- --nocapture parser::edge_{idx}"),
+            0.55f32,
+        ),
+        4 => (
+            format!(
+                "um git log dash n {n} dash dash oneline crates slash vox {dom} slash src slash lib dot rs"
+            ),
+            format!("git log -n {n} --oneline crates/vox-{dom}/src/lib.rs"),
+            0.59f32,
+        ),
+        5 => (
+            format!("git show dash dash name only HEAD tilde {n} dash dash crates slash vox {dom}"),
+            format!("git show --name-only HEAD~{n} -- crates/vox-{dom}"),
+            0.58f32,
+        ),
+        6 => (
+            format!("uh vox ci spoke check dash dash spoke {dom} dash dash seed {idx}"),
+            format!("vox ci spoke-check --spoke {dom} --seed {idx}"),
+            0.64f32,
+        ),
+        7 => (
+            format!(
+                "um vox canary wait no vox mens canary check dash dash rung {rung} dash dash seed {idx}"
+            ),
+            format!("vox mens canary check --rung {rung} --seed {idx}"),
+            0.54f32,
+        ),
+        8 => (
+            format!("rg dash n fn_{dom}_{idx} crates slash vox {dom} slash src"),
+            format!("rg -n fn_{dom}_{idx} crates/vox-{dom}/src"),
+            0.62f32,
+        ),
+        _ => (
+            format!("cargo tree dash p vox {dom} dash dash edges normal dash dash depth 2"),
+            format!("cargo tree -p vox-{dom} --edges normal --depth 2"),
+            0.60f32,
+        ),
+    };
+    let (raw_line, refined_line, out_conf, changes, keep_flag) = if keep {
+        (
+            fixed.clone(),
+            fixed.clone(),
+            0.93 + ((idx % 5) as f32) * 0.01,
+            json!([]),
+            true,
+        )
+    } else {
+        (
+            raw.clone(),
+            raw.clone(),
+            conf,
+            json!([{"before": raw, "after": fixed}]),
+            false,
+        )
+    };
+    let payload = format!("[VOX_ORATIO_ASR]\n{refined_line}\n{raw_line}\n{out_conf:.2}");
+    let response = json!({
+        "corrected_text": fixed,
+        "confidence": if keep_flag { 0.95 } else { 0.88 },
+        "changes": changes,
+        "keep_original": keep_flag,
+    })
+    .to_string();
+    (payload, response)
+}
+
+fn synthesize_oratio_vox_pair(idx: usize, dom: &str, edge: bool) -> Option<(String, String)> {
+    let cap_dom = dom[..1].to_ascii_uppercase() + &dom[1..];
+    let (prompt, response) = if edge {
+        match idx % 2 {
+            0 => (
+                format!(
+                    "Repair noisy dictated Vox function {dom}_clamp_{idx} taking low int mid int high int arrow int; wait no keep bounded value with let res equal low plus mid and if res above high return high else return res."
+                ),
+                format!(
+                    "fn {dom}_clamp_{idx}(low: int, mid: int, high: int) to int {{\n    let res: int = low + mid\n    if res > high {{\n        return high\n    }}\n    return res\n}}"
+                ),
+            ),
+            _ => (
+                format!(
+                    "Normalize spoken Vox actor {cap_dom}Guard{idx} with on apply step int returning step plus 2 after binding next, and on clear returning 0."
+                ),
+                format!(
+                    "actor {cap_dom}Guard{idx} {{\n    on apply(step: int) to int {{\n        let next: int = step + 2\n        return next\n    }}\n    on clear() to int {{\n        return 0\n    }}\n}}"
+                ),
+            ),
+        }
+    } else {
+        match idx % 4 {
+            0 => (
+                format!(
+                    "uh create a vox function {dom}_bound_{idx} taking first int second int limit int arrow int let sum equal first plus second semicolon wait no if sum exceeds limit return limit otherwise return sum"
+                ),
+                format!(
+                    "fn {dom}_bound_{idx}(first: int, second: int, limit: int) to int {{\n    let sum: int = first + second\n    if sum > limit {{\n        return limit\n    }}\n    return sum\n}}"
+                ),
+            ),
+            1 => (
+                format!(
+                    "um declare vox table {dom}_entry_{idx} with label str weight int and active bool"
+                ),
+                format!(
+                    "table {dom}_entry_{idx} {{\n    label: str\n    weight: int\n    active: bool\n}}"
+                ),
+            ),
+            2 => (
+                format!(
+                    "okay define vox actor {cap_dom}Node{idx} handling on bump delta int returning next equals delta plus 3 and on reset returning 0"
+                ),
+                format!(
+                    "actor {cap_dom}Node{idx} {{\n    on bump(delta: int) to int {{\n        let next: int = delta + 3\n        return next\n    }}\n    on reset() to int {{\n        return 0\n    }}\n}}"
+                ),
+            ),
+            _ => (
+                format!(
+                    "write vox query read_{dom}_{idx} taking min_rank int arrow str returning none if min_rank below 0 else {dom}"
+                ),
+                format!(
+                    "query read_{dom}_{idx}(min_rank: int) to str {{\n    if min_rank < 0 {{\n        return \"none\"\n    }}\n    return \"{dom}\"\n}}"
+                ),
+            ),
+        }
+    };
+    if admit_vox_check_and_vuv(&response).is_ok() {
+        Some((prompt, response))
+    } else {
+        None
+    }
+}
+
 fn synthesize_edge_repair_rows(
     spoke: SpokeTarget,
     needed: usize,
@@ -1529,6 +1683,50 @@ fn synthesize_edge_repair_rows(
 ) -> Vec<V7CorpusRow> {
     if needed == 0 {
         return Vec::new();
+    }
+    if spoke == SpokeTarget::Oratio {
+        const DOMAINS: &[&str] = &[
+            "cobalt", "quartz", "timber", "mesa", "signal", "stream", "orbit", "vector", "prism",
+            "atlas", "copper", "basalt",
+        ];
+        let mut out = Vec::with_capacity(needed);
+        let mut attempts = 0usize;
+        let max_attempts = needed * 8 + 32;
+        while out.len() < needed && attempts < max_attempts {
+            let idx = offset + attempts + ((seed as usize) % 13);
+            let dom = DOMAINS[idx % DOMAINS.len()];
+            let is_asr = attempts % 2 == 0;
+            attempts += 1;
+            let (task_family, prompt, response) = if is_asr {
+                let keep = attempts % 6 == 0;
+                let (p, r) = synthesize_oratio_asr_pair(idx, dom, keep);
+                ("asr_cli_json_refine", p, r)
+            } else {
+                let Some((p, r)) = synthesize_oratio_vox_pair(idx, dom, true) else {
+                    continue;
+                };
+                ("speech_to_vox_code", p, r)
+            };
+            out.push(V7CorpusRow {
+                id: format!("v118_edge_repair_oratio_{idx}"),
+                category: "error_correction".to_string(),
+                origin: "vox.repair_trace".to_string(),
+                response_mode: "code_only".to_string(),
+                lane: spoke.default_lane().to_string(),
+                task_family: task_family.to_string(),
+                source: format!("generated/edge_repair/oratio_{idx}"),
+                prompt,
+                response,
+                think_tokens_est: 0,
+                construct_tags: vec!["error_correction".to_string(), "oratio".to_string()],
+                rating: 5,
+                difficulty: Some(3),
+                mix_weight: 1.0,
+                test_harness: None,
+                training_eligible: true,
+            });
+        }
+        return out;
     }
     let mut out = Vec::with_capacity(needed);
     for i in offset..offset + needed {
@@ -1645,42 +1843,7 @@ fn synthesize_edge_repair_rows(
                 }
                 (prompt, response)
             }
-            SpokeTarget::Oratio => {
-                let (prompt, response) = if i % 2 == 0 {
-                    let noisy = format!(
-                        "uh cargo check dash p vox colon colon runtime item {idx} dash dash features gpu"
-                    );
-                    let fixed = format!("cargo check -p vox-runtime-item-{idx} --features gpu");
-                    let p = format!(
-                        "Normalize this speech-to-text line for a Rust CLI. Preserve paths, --flags, and :: tokens.\n\n\
-Original text:\n{noisy}\n\n\
-Raw ASR:\n{noisy}\n\n\
-Deterministic confidence: 0.58\n\n\
-Reply with ONLY compact JSON (no markdown) matching this shape:\n\
-{{\"corrected_text\":string,\"confidence\":number between 0 and 1,\"changes\":[{{\"before\":string,\"after\":string}}],\"keep_original\":boolean}}\n"
-                    );
-                    let r = json!({
-                        "corrected_text": fixed,
-                        "confidence": 0.87,
-                        "changes": [{"before": noisy, "after": fixed}],
-                        "keep_original": false,
-                    })
-                    .to_string();
-                    (p, r)
-                } else {
-                    let p = format!(
-                        "Normalize noisy speech transcript #{idx}: 'um actually fix vox fn check_bound_{idx} taking val int arrow bool returning val under {idx}'."
-                    );
-                    let r = format!(
-                        "fn check_bound_{idx}(val: int) to bool {{\n    return val < {idx}\n}}"
-                    );
-                    if admit_vox_check_and_vuv(&r).is_err() {
-                        continue;
-                    }
-                    (p, r)
-                };
-                (prompt, response)
-            }
+            SpokeTarget::Oratio => unreachable!("handled by early return"),
         };
         out.push(V7CorpusRow {
             id: format!("v118_edge_repair_{}_{i}", spoke.as_str()),
@@ -1838,77 +2001,24 @@ fn synthesize_core_fill_rows(
         SpokeTarget::Oratio => {
             const DOMAINS: &[&str] = &[
                 "cobalt", "quartz", "timber", "mesa", "signal", "stream", "orbit", "vector",
-                "prism", "atlas",
+                "prism", "atlas", "copper", "basalt",
             ];
             let mut out = Vec::with_capacity(missing);
-            for i in 0..missing {
-                let idx = offset + i + ((seed as usize) % 11);
+            let mut attempts = 0usize;
+            let max_attempts = missing * 8 + 32;
+            while out.len() < missing && attempts < max_attempts {
+                let idx = offset + attempts + ((seed as usize) % 11);
                 let dom = DOMAINS[idx % DOMAINS.len()];
-                let (category, prompt, response) = if i % 2 == 0 {
-                    let keep = i % 6 == 0;
-                    let raw = if keep {
-                        format!("cargo check -p vox-{dom} --tests --idx {idx}")
-                    } else {
-                        format!("um vox {dom} check dash dash strict dash dash idx {idx}")
-                    };
-                    let fixed = if keep {
-                        raw.clone()
-                    } else {
-                        format!("vox {dom} check --strict --idx {idx}")
-                    };
-                    let conf = if keep { 0.93f32 } else { 0.64f32 };
-                    let p = format!(
-                        "Normalize this speech-to-text line for a Rust CLI. Preserve paths, --flags, and :: tokens.\n\n\
-Original text:\n{fixed_or_raw}\n\n\
-Raw ASR:\n{raw}\n\n\
-Deterministic confidence: {conf}\n\n\
-Reply with ONLY compact JSON (no markdown) matching this shape:\n\
-{{\"corrected_text\":string,\"confidence\":number between 0 and 1,\"changes\":[{{\"before\":string,\"after\":string}}],\"keep_original\":boolean}}\n",
-                        fixed_or_raw = if keep { &fixed } else { &raw }
-                    );
-                    let changes = if keep {
-                        json!([])
-                    } else {
-                        json!([{"before": raw, "after": fixed}])
-                    };
-                    let r = json!({
-                        "corrected_text": fixed,
-                        "confidence": if keep { 0.94 } else { 0.89 },
-                        "changes": changes,
-                        "keep_original": keep,
-                    })
-                    .to_string();
+                let is_asr = attempts % 2 == 0;
+                attempts += 1;
+                let (category, prompt, response) = if is_asr {
+                    let keep = attempts % 6 == 0;
+                    let (p, r) = synthesize_oratio_asr_pair(idx, dom, keep);
                     ("asr_cli_json_refine", p, r)
                 } else {
-                    let (p, r) = match (i / 2) % 3 {
-                        0 => (
-                            format!(
-                                "uh create a vox function {dom}_mix_{idx} with lhs int and rhs int arrow int returning lhs plus rhs"
-                            ),
-                            format!(
-                                "fn {dom}_mix_{idx}(lhs: int, rhs: int) to int {{\n    return lhs + rhs\n}}"
-                            ),
-                        ),
-                        1 => (
-                            format!(
-                                "um declare vox table {dom}_bucket_{idx} with title str and rank int"
-                            ),
-                            format!(
-                                "table {dom}_bucket_{idx} {{\n    title: str\n    rank: int\n}}"
-                            ),
-                        ),
-                        _ => (
-                            format!(
-                                "okay write vox query fetch_{dom}_{idx} returning str with value {dom}"
-                            ),
-                            format!(
-                                "query fetch_{dom}_{idx}() to str {{\n    return \"{dom}\"\n}}"
-                            ),
-                        ),
-                    };
-                    if admit_vox_check_and_vuv(&r).is_err() {
+                    let Some((p, r)) = synthesize_oratio_vox_pair(idx, dom, false) else {
                         continue;
-                    }
+                    };
                     ("speech_to_vox_code", p, r)
                 };
                 out.push(V7CorpusRow {
@@ -2235,7 +2345,25 @@ fn write_rows_with_diff_focus(
     let mut with_spans = 0usize;
     for row in rows {
         let mut v = row.to_dogfood_v1_json();
-        if spoke == SpokeTarget::Oratio && row.category == "asr_cli_json_refine" {
+        if spoke == SpokeTarget::Oratio
+            && let Some(rest) = row.prompt.strip_prefix("[VOX_ORATIO_ASR]\n")
+            && let Some((refined, tail)) = rest.split_once('\n')
+            && let Some((raw, conf)) = tail.split_once('\n')
+        {
+            let user_prompt = format!(
+                "Normalize this speech-to-text line for a Rust CLI. Preserve paths, --flags, and :: tokens.\n\n\
+Original text:\n{refined}\n\n\
+Raw ASR:\n{raw}\n\n\
+Deterministic confidence: {conf}\n\n\
+Reply with ONLY compact JSON (no markdown) matching this shape:\n\
+{{\"corrected_text\":string,\"confidence\":number between 0 and 1,\"changes\":[{{\"before\":string,\"after\":string}}],\"keep_original\":boolean}}\n"
+            );
+            v["messages"] = json!([
+                {"role": "system", "content": ORATIO_LLM_SYSTEM},
+                {"role": "user", "content": user_prompt},
+                {"role": "assistant", "content": row.response},
+            ]);
+        } else if spoke == SpokeTarget::Oratio && row.category == "asr_cli_json_refine" {
             v["messages"] = json!([
                 {"role": "system", "content": ORATIO_LLM_SYSTEM},
                 {"role": "user", "content": row.prompt},
@@ -2569,6 +2697,35 @@ fn admit_row_for_spoke(
         || (spoke == SpokeTarget::UiInterop && is_ui_interop_vox_row(row))
     {
         return verify_vox_row_clean(row);
+    }
+    if spoke == SpokeTarget::Oratio {
+        if classify_mix_bucket(row) == MixBucket::RefusalOrClarification {
+            return Ok(());
+        }
+        if row.prompt.starts_with("[VOX_ORATIO_ASR]\n") || row.category == "asr_cli_json_refine" {
+            let v: Value = serde_json::from_str(&row.response)
+                .map_err(|e| ("oratio_asr_json_invalid", e.to_string()))?;
+            let Some(obj) = v.as_object() else {
+                return Err((
+                    "oratio_asr_json_invalid",
+                    "response is not a JSON object".into(),
+                ));
+            };
+            if !obj.get("corrected_text").is_some_and(Value::is_string)
+                || !obj.get("confidence").is_some_and(Value::is_number)
+                || !obj.get("changes").is_some_and(Value::is_array)
+                || !obj.get("keep_original").is_some_and(Value::is_boolean)
+            {
+                return Err((
+                    "oratio_asr_json_invalid",
+                    "missing required ASR JSON fields".into(),
+                ));
+            }
+            return Ok(());
+        }
+        if row.category == "speech_to_vox_code" || row.task_family == "speech_to_vox_code" {
+            return admit_vox_check_and_vuv(&row.response);
+        }
     }
     if spoke == SpokeTarget::UiInterop
         || classify_mix_bucket(row) == MixBucket::RefusalOrClarification
@@ -3956,5 +4113,60 @@ mod tests {
         let ui_train = std::fs::read_to_string(ui_out.join("train.jsonl")).unwrap();
         assert!(ui_train.contains("ui_svelte"));
         assert!(!ui_train.contains("ui_vox_bad"));
+    }
+
+    #[test]
+    fn oratio_builds_clean_mix_with_firewall_and_expands_asr_wrapper() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out_dir = tmp.path().join("oratio_out");
+        let args = BuildSpokeDatasetArgs {
+            spoke: SpokeTarget::Oratio,
+            input: Vec::new(),
+            out_dir: out_dir.clone(),
+            report_out: None,
+            quarantine_out: None,
+            target_rows: 40,
+            max_anchor_ratio: 0.35,
+            min_vuv_primitive_count: 0,
+            cipher_mask_ratio: 0.0,
+            seed: 42,
+            skip_firewall: false,
+            embedder_url: None,
+            embedder_model: String::new(),
+            judge_url: None,
+            judge_model: String::new(),
+            allow_mix_shortfall: false,
+            repo_root: None,
+            val_ratio: 0.0,
+            diff_focus_weight: 1.0,
+        };
+        let rep = build_spoke_dataset(&args).unwrap();
+        assert!(rep.mix_satisfied, "expected exact 70/20/10 mix");
+        assert_eq!(rep.train_rows, 40);
+        let raw = std::fs::read_to_string(out_dir.join("train.jsonl")).unwrap();
+        let (mut asr_rows, mut vox_rows) = (0usize, 0usize);
+        for line in raw.lines() {
+            let v: Value = serde_json::from_str(line).unwrap();
+            let cat = v["category"].as_str().unwrap_or("");
+            let fam = v["task_family"].as_str().unwrap_or("");
+            if fam == "asr_cli_json_refine" {
+                asr_rows += 1;
+                let msgs = v["messages"].as_array().expect("messages array");
+                assert_eq!(msgs[0]["role"], "system");
+                let user = msgs[1]["content"].as_str().unwrap_or("");
+                assert!(
+                    user.contains("Normalize this speech-to-text line for a Rust CLI."),
+                    "missing wrapped ASR instruction in serialized message"
+                );
+                assert!(
+                    !user.contains("[VOX_ORATIO_ASR]"),
+                    "sentinel leaked into serialized messages"
+                );
+            } else if cat == "speech_to_vox_code" || fam == "speech_to_vox_code" {
+                vox_rows += 1;
+            }
+        }
+        assert!(asr_rows > 0, "expected asr_cli_json_refine rows");
+        assert!(vox_rows > 0, "expected speech_to_vox_code rows");
     }
 }
