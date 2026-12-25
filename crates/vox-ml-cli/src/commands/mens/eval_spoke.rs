@@ -30,13 +30,14 @@ pub enum SpokeEvalSuite {
     VuvV2Heldout,
     VoxArchRustBench,
     PolyglotUiInteropBench,
+    SpeechToCode,
     /// A frozen `mens/data/v118_powered` suite (id from [`V118_SUITES`]), paired by the relative gate.
     V118(&'static str),
 }
 
-/// The frozen v11.8 powered, sealed-confirm and control suites (`contracts/eval/heldout-digests.v2.json`).
+/// The frozen v11.8+ powered, sealed-confirm and control suites (`contracts/eval/heldout-digests.v2.json`).
 /// `swe_bench_vox_seed` is mined from git history and is not digest-frozen.
-pub const V118_SUITES: [&str; 18] = [
+pub const V118_SUITES: [&str; 20] = [
     "vuv_v2_powered_105",
     "vuv_v2_sealed_confirm",
     "vox_arch_powered_105",
@@ -54,6 +55,8 @@ pub const V118_SUITES: [&str; 18] = [
     "harness_taubench_sealed",
     "humaneval_vox_control_py",
     "humaneval_vox_control_ts",
+    "oratio_powered_105",
+    "oratio_sealed_confirm",
     "swe_bench_vox_seed",
 ];
 
@@ -101,8 +104,9 @@ impl SpokeEvalSuite {
             | "polyglot-ui-interop-bench"
             | "ui_interop"
             | "ui-interop" => Ok(Self::PolyglotUiInteropBench),
+            "speech_to_code" | "speech-to-code" | "oratio" => Ok(Self::SpeechToCode),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vuv_v2_heldout, vox_arch_rust_bench, polyglot_ui_interop_bench, rust, harness, tool-selection, argument-generation, or a v118 suite: {})",
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vuv_v2_heldout, vox_arch_rust_bench, polyglot_ui_interop_bench, speech_to_code, oratio, rust, harness, tool-selection, argument-generation, or a v118 suite: {})",
                 V118_SUITES.join(", ")
             ),
         }
@@ -124,6 +128,7 @@ impl SpokeEvalSuite {
             Self::VuvV2Heldout => "vuv_v2_heldout",
             Self::VoxArchRustBench => "vox_arch_rust_bench",
             Self::PolyglotUiInteropBench => "polyglot_ui_interop_bench",
+            Self::SpeechToCode => "speech_to_code",
             Self::V118(id) => id,
         }
     }
@@ -780,6 +785,207 @@ fn has_format_leakage(text: &str) -> bool {
         || (text.contains("<think>") && !text.contains("</think>"))
 }
 
+fn strip_json_fence(raw: &str) -> &str {
+    let t = raw.trim();
+    if let Some(rest) = t.strip_prefix("```json").or_else(|| t.strip_prefix("```")) {
+        let body = rest.trim_start();
+        if let Some(end) = body.rfind("```") {
+            return body[..end].trim();
+        }
+        return body.trim();
+    }
+    t
+}
+
+/// Evaluate `oratio_powered_105`, `oratio_sealed_confirm`, or `speech_to_code`:
+/// scores both `asr_cli_json_refine` (JSON contract + protected tokens + hallucination guard)
+/// and `speech_to_vox_code` (`verify_vox_admission_hir` + zero blocking VUV v2 WebIR errors +
+/// zero React/JSX + required symbols).
+pub fn run_oratio_suite_with_infer(
+    suite_name: &str,
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let raw = vox_bounded_fs::read_utf8_path_capped(items_path)
+        .with_context(|| format!("reading {}", items_path.display()))?;
+    let mut rows = Vec::new();
+    for (idx, line) in raw
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+    {
+        let item: Value = serde_json::from_str(line)
+            .with_context(|| format!("parsing line {} in {}", idx + 1, items_path.display()))?;
+        if item.get("training_eligible").and_then(Value::as_bool) != Some(false) {
+            bail!(
+                "held-out oratio item line {} missing training_eligible=false",
+                idx + 1
+            );
+        }
+        rows.push(item);
+    }
+    if let Some(n) = limit {
+        rows.truncate(n);
+    }
+
+    let vox_system = vox_corpus::training::generate_training_system_prompt();
+    let mut suite_items = Vec::with_capacity(rows.len());
+    for item in &rows {
+        let id = item["id"].as_str().unwrap_or("unknown").to_string();
+        let group = item["group"].as_str().unwrap_or("unknown").to_string();
+        let prompt = item["prompt"].as_str().unwrap_or_default();
+        let reason = match group.as_str() {
+            "asr_cli_json_refine" => {
+                let sys = item["system_prompt"]
+                    .as_str()
+                    .unwrap_or("You correct ASR transcripts. Output JSON only; booleans lowercase; confidence between 0 and 1 inclusive.");
+                let resp = infer(&build_engine_wrapped_request(
+                    prompt,
+                    sys,
+                    max_tokens,
+                    seed,
+                    no_prefix_cache,
+                ))?;
+                let generated = extract_generated_text(&resp);
+                let body = generated.rsplit("</think>").next().unwrap_or(&generated);
+                let raw_text = item["raw_text"].as_str().unwrap_or_default();
+                let expected = item["expected_text"].as_str().unwrap_or_default();
+                let expect_keep = item["keep_original"].as_bool().unwrap_or(false);
+                let cleaned = strip_json_fence(body);
+                if cleaned.len() > raw_text.len() * 6 + 200 {
+                    "hallucination_guard: output exceeded length cap".to_string()
+                } else {
+                    match serde_json::from_str::<Value>(cleaned) {
+                        Err(e) => format!("invalid JSON: {e}"),
+                        Ok(v) => {
+                            let mut errs = Vec::new();
+                            let conf_ok = v
+                                .get("confidence")
+                                .and_then(Value::as_f64)
+                                .is_some_and(|c| c.is_finite() && (0.0..=1.0).contains(&c));
+                            if !conf_ok {
+                                errs.push("confidence missing or outside [0,1]".to_string());
+                            }
+                            if !v.get("changes").is_some_and(Value::is_array) {
+                                errs.push("changes must be array".to_string());
+                            }
+                            let keep = v.get("keep_original").and_then(Value::as_bool);
+                            let Some(keep_b) = keep else {
+                                errs.push("keep_original must be bool".to_string());
+                                suite_items.push(vox_eval::suite_report::SuiteItem {
+                                    id,
+                                    group,
+                                    passed: false,
+                                    reason: errs.join("; "),
+                                });
+                                continue;
+                            };
+                            let corrected = v
+                                .get("corrected_text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .trim();
+                            if corrected.len() > raw_text.len() * 3 + 20 {
+                                errs.push(
+                                    "hallucination_guard: corrected_text exceeded length cap"
+                                        .to_string(),
+                                );
+                            }
+                            if keep_b != expect_keep {
+                                errs.push(format!(
+                                    "keep_original={keep_b} != expected {expect_keep}"
+                                ));
+                            }
+                            if corrected.split_whitespace().collect::<Vec<_>>()
+                                != expected.split_whitespace().collect::<Vec<_>>()
+                            {
+                                errs.push(format!(
+                                    "corrected_text `{corrected}` != expected `{expected}`"
+                                ));
+                            }
+                            if let Some(prots) = item["protected_tokens"].as_array() {
+                                for tok in prots.iter().filter_map(Value::as_str) {
+                                    if !corrected.contains(tok) {
+                                        errs.push(format!("missing protected token `{tok}`"));
+                                    }
+                                }
+                            }
+                            errs.join("; ")
+                        }
+                    }
+                }
+            }
+            "speech_to_vox_code" => {
+                let resp = infer(&build_engine_wrapped_request(
+                    prompt,
+                    &vox_system,
+                    max_tokens,
+                    seed,
+                    no_prefix_cache,
+                ))?;
+                let code = extract_generic_fenced_code(&extract_generated_text(&resp));
+                let mut errs =
+                    vox_corpus::corpus::corpus_readiness::check_vox_react_jsx_contamination(&code);
+                if errs.is_empty() {
+                    match vox_corpus::corpus::corpus_readiness::verify_vox_admission_hir(&code) {
+                        Err(r) => errs.push(format!("{}: {}", r.stage, r.diagnostics.join("; "))),
+                        Ok(hir) => {
+                            let (web_ir, _) =
+                                vox_codegen::web_ir::lower::lower_hir_to_web_ir_with_summary(&hir);
+                            let (diags, _) =
+                                vox_codegen::web_ir::validate::validate_web_ir_with_metrics(
+                                    &web_ir,
+                                );
+                            for d in diags.iter().filter(|d| {
+                                !vox_codegen::web_ir::validate::is_advisory_diagnostic(d)
+                            }) {
+                                errs.push(format!("{}: {}", d.code, d.message));
+                            }
+                        }
+                    }
+                }
+                if let Some(reqs) = item["required_patterns"].as_array() {
+                    for pat in reqs.iter().filter_map(Value::as_str) {
+                        if !code.contains(pat) {
+                            errs.push(format!("missing required `{pat}`"));
+                        }
+                    }
+                }
+                errs.join("; ")
+            }
+            other => format!("unknown oratio group `{other}`"),
+        };
+        suite_items.push(vox_eval::suite_report::SuiteItem {
+            id,
+            group,
+            passed: reason.is_empty(),
+            reason,
+        });
+    }
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), items_path.display().to_string());
+    inputs.insert("scorer".to_string(), "oratio-json+vox-hir-v1".to_string());
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        suite_name,
+        subject,
+        suite_items,
+        json!({
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "seed": seed,
+            "prefix_cache": !no_prefix_cache,
+        }),
+        inputs,
+    ))
+}
+
 /// Score one frozen [`V118_SUITES`] suite (`mens/data/v118_powered/<id>.v1.jsonl`) and label the
 /// report with `id`, the name the relative gate pairs `suite_report.<id>[.base].json` on.
 ///
@@ -849,6 +1055,9 @@ pub fn run_v118_suite_with_infer(
                     limit,
                     &mut observe,
                 )?
+            }
+            _ if id.starts_with("oratio_") => {
+                run_oratio_suite_with_infer(id, path, subj, mt, sd, npc, limit, &mut observe)?
             }
             "humaneval_vox_control" => {
                 run_humaneval_vox_control_with_infer(path, subj, mt, sd, npc, limit, &mut observe)?
@@ -1315,6 +1524,22 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             "mens/data/polyglot_ui_interop_bench/items.v1.jsonl",
                         )?;
                         run_polyglot_ui_interop_bench_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::SpeechToCode => {
+                        let items_path = resolve_dataset_path(&format!(
+                            "{}/oratio_powered_105.v1.jsonl",
+                            vox_corpus::corpus::v118_powered_suites::V118_POWERED_DIR
+                        ))?;
+                        run_oratio_suite_with_infer(
+                            suite.canonical_name(),
                             &items_path,
                             &subject,
                             args.max_tokens,
@@ -1923,10 +2148,75 @@ mod tests {
             SpokeEvalSuite::PolyglotUiInteropBench
         );
         assert_eq!(
+            SpokeEvalSuite::parse("oratio").unwrap(),
+            SpokeEvalSuite::SpeechToCode
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("speech_to_code").unwrap(),
+            SpokeEvalSuite::SpeechToCode
+        );
+        assert_eq!(
             SpokeEvalSuite::parse("harness_v98_and_cv_repair").unwrap(),
             SpokeEvalSuite::HarnessCombined
         );
         assert!(SpokeEvalSuite::parse("unknown_spoke").is_err());
+    }
+
+    #[test]
+    fn oratio_suite_scores_references_100_pct_and_rejects_broken_outputs() {
+        let suites = vox_corpus::corpus::v118_powered_suites::build_all_v118_suites();
+        for suite in ["oratio_powered_105", "oratio_sealed_confirm"] {
+            let tmp = tempfile::tempdir().unwrap();
+            let path = tmp.path().join(format!("{suite}.v1.jsonl"));
+            let rows = &suites[suite].1;
+            let body: String = rows
+                .iter()
+                .map(|r| serde_json::to_string(r).unwrap() + "\n")
+                .collect();
+            std::fs::write(&path, body).unwrap();
+            let ok = run_oratio_suite_with_infer(
+                suite,
+                &path,
+                "oracle",
+                512,
+                42,
+                false,
+                None,
+                &mut |req| {
+                    let v: Value = serde_json::from_str(req)?;
+                    let prompt = v["prompt"].as_str().unwrap_or_default();
+                    let row = rows
+                        .iter()
+                        .find(|r| r["prompt"].as_str() == Some(prompt))
+                        .expect("matching prompt");
+                    Ok(json!({ "generated_text": row["reference"] }).to_string())
+                },
+            )
+            .unwrap();
+            assert_eq!(
+                ok.passed,
+                rows.len(),
+                "{suite} failed: {:?}",
+                ok.items
+                    .iter()
+                    .filter(|i| !i.passed)
+                    .take(3)
+                    .collect::<Vec<_>>()
+            );
+
+            let bad = run_oratio_suite_with_infer(
+                suite,
+                &path,
+                "broken",
+                512,
+                42,
+                false,
+                Some(6),
+                &mut |_| Ok(json!({ "generated_text": "not json or code" }).to_string()),
+            )
+            .unwrap();
+            assert_eq!(bad.passed, 0);
+        }
     }
 
     #[test]

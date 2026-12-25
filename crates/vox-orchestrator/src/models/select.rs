@@ -1722,6 +1722,27 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
             s += 0.2;
         }
     }
+    if let Some(hint) = intent.caller_hint {
+        let spoke_tag = if hint.starts_with("mens_spoke:") {
+            Some(hint)
+        } else {
+            match hint {
+                "vox-lang" | "vox_lang" => Some("mens_spoke:vox-lang"),
+                "vox-arch" | "vox_arch" => Some("mens_spoke:vox-arch"),
+                "harness" | "agent_harness" | "mcp_tool_chain" => Some("mens_spoke:harness"),
+                "oratio" | "speech_to_code" => Some("mens_spoke:oratio"),
+                "rust" | "rust_workspace" => Some("mens_spoke:rust"),
+                _ => None,
+            }
+        };
+        if let Some(tag) = spoke_tag
+            && m.supported_parameters
+                .iter()
+                .any(|p| p.eq_ignore_ascii_case(tag))
+        {
+            s += 1.0;
+        }
+    }
     s += super::select_predict::required_param_bonus(m, intent);
     // Tie-breaker: larger context.
     s += (m.capabilities.max_context as f64).log10().max(0.0) / 100.0;

@@ -66,7 +66,7 @@ impl SuiteRoleKind {
     }
 }
 
-const SUITE_META: [(&str, &str, SuiteRoleKind); 17] = [
+const SUITE_META: [(&str, &str, SuiteRoleKind); 19] = [
     (
         "vuv_v2_powered_105",
         "mens/data/v118_powered/vuv_v2_powered_105.v1.jsonl",
@@ -151,6 +151,16 @@ const SUITE_META: [(&str, &str, SuiteRoleKind); 17] = [
         "humaneval_vox_control_ts",
         "mens/data/v118_powered/humaneval_vox_control_ts.v1.jsonl",
         SuiteRoleKind::CrossBenchmarkControl,
+    ),
+    (
+        "oratio_powered_105",
+        "mens/data/v118_powered/oratio_powered_105.v1.jsonl",
+        SuiteRoleKind::Primary,
+    ),
+    (
+        "oratio_sealed_confirm",
+        "mens/data/v118_powered/oratio_sealed_confirm.v1.jsonl",
+        SuiteRoleKind::SealedConfirm,
     ),
 ];
 
@@ -5098,7 +5108,207 @@ pub fn load_swe_bench_vox_seed(path: &Path) -> anyhow::Result<Vec<SweBenchVoxTas
 // 7. Public Suite Assembly, Oracle Verification, and Materialization
 // ---------------------------------------------------------------------------
 
-/// Build all 17 `v11.8` suites: statistically powered primaries (`n >= 105`), disjoint sealed
+/// Build deterministic, disjoint Oratio powered suites (`108` primary / `36` sealed):
+/// half `asr_cli_json_refine` (using the exact `llm_correction_prompt` format) and half
+/// `speech_to_vox_code` (disfluent spoken dictation -> compiler-verified `.vox` code).
+fn build_oratio_suite(sealed: bool) -> Vec<Value> {
+    let prefix = if sealed {
+        "v118_oratio_sealed"
+    } else {
+        "v118_oratio"
+    };
+    let n_per_group = if sealed { 18 } else { 54 };
+    let mut out = Vec::with_capacity(n_per_group * 2);
+
+    const ORATIO_LLM_SYSTEM: &str = "You correct ASR transcripts. Output JSON only; booleans lowercase; confidence between 0 and 1 inclusive.";
+
+    let cli_commands: &[(&str, &str, &[&str], bool)] = if sealed {
+        &[
+            (
+                "cargo test dash p vox colon colon eval dash dash lib relative gate",
+                "cargo test -p vox-eval --lib relative_gate",
+                &["-p", "--lib"],
+                false,
+            ),
+            (
+                "vox mends probe dash dash detailed dash dash model qwen",
+                "vox mens probe --detailed --model qwen",
+                &["--detailed", "--model"],
+                false,
+            ),
+            (
+                "git status dash dash short branch crates slash vox speech",
+                "git status --short --branch crates/vox-speech",
+                &["--short", "crates/vox-speech"],
+                false,
+            ),
+            (
+                "vox check scripts slash mens canary pipeline dot vox",
+                "vox check scripts/mens-canary-pipeline.vox",
+                &["scripts/mens-canary-pipeline.vox"],
+                false,
+            ),
+            (
+                "cargo clippy -p vox-speech --tests -- -D warnings",
+                "cargo clippy -p vox-speech --tests -- -D warnings",
+                &["-p", "--tests", "-D"],
+                true,
+            ),
+            (
+                "vox mens eval-gate --run-dir mens/runs/latest --no-hf-sync",
+                "vox mens eval-gate --run-dir mens/runs/latest --no-hf-sync",
+                &["--run-dir", "--no-hf-sync"],
+                true,
+            ),
+        ]
+    } else {
+        &[
+            (
+                "uh vox mends oration status dash dash json",
+                "vox mens oratio status --json",
+                &["--json"],
+                false,
+            ),
+            (
+                "um cargo check dash p vox colon colon db dash dash locked",
+                "cargo check -p vox-db --locked",
+                &["-p", "--locked"],
+                false,
+            ),
+            (
+                "git diff dash dash stat crates slash vox core",
+                "git diff --stat crates/vox-core",
+                &["--stat", "crates/vox-core"],
+                false,
+            ),
+            (
+                "vox oration listen samples slash demo dot wav dash dash route tool",
+                "vox oratio listen samples/demo.wav --route tool",
+                &["samples/demo.wav", "--route"],
+                false,
+            ),
+            (
+                "cargo test -p vox-corpus --lib v118_powered_suites",
+                "cargo test -p vox-corpus --lib v118_powered_suites",
+                &["-p", "--lib"],
+                true,
+            ),
+            (
+                "vox ci spoke-policy-guard --strict",
+                "vox ci spoke-policy-guard --strict",
+                &["--strict"],
+                true,
+            ),
+        ]
+    };
+
+    for i in 0..n_per_group {
+        let (noisy_base, expected_base, protected, keep_orig) =
+            cli_commands[i % cli_commands.len()];
+        let tag = if sealed { "s" } else { "p" };
+        let flag_suffix = format!("--tag {tag}{i:02}");
+        let raw = format!("{noisy_base} {flag_suffix}");
+        let expected = format!("{expected_base} {flag_suffix}");
+        let refined = if keep_orig {
+            expected.clone()
+        } else {
+            raw.clone()
+        };
+        let conf = if keep_orig { 0.94f32 } else { 0.62f32 };
+        let prompt = format!(
+            "Normalize this speech-to-text line for a Rust CLI. Preserve paths, --flags, and :: tokens.\n\n\
+Original text:\n{refined}\n\n\
+Raw ASR:\n{raw}\n\n\
+Deterministic confidence: {conf}\n\n\
+Reply with ONLY compact JSON (no markdown) matching this shape:\n\
+{{\"corrected_text\":string,\"confidence\":number between 0 and 1,\"changes\":[{{\"before\":string,\"after\":string}}],\"keep_original\":boolean}}\n"
+        );
+        let changes = if keep_orig {
+            json!([])
+        } else {
+            json!([{"before": noisy_base, "after": expected_base}])
+        };
+        let reference = json!({
+            "corrected_text": expected,
+            "confidence": if keep_orig { 0.95 } else { 0.88 },
+            "changes": changes,
+            "keep_original": keep_orig,
+        })
+        .to_string();
+        let mut prot: Vec<String> = protected.iter().map(|s| (*s).to_string()).collect();
+        prot.push("--tag".to_string());
+        prot.push(format!("{tag}{i:02}"));
+
+        out.push(json!({
+            "id": format!("{prefix}_asr_{i:03}"),
+            "group": "asr_cli_json_refine",
+            "system_prompt": ORATIO_LLM_SYSTEM,
+            "prompt": prompt,
+            "raw_text": raw,
+            "refined_text": refined,
+            "expected_text": expected,
+            "keep_original": keep_orig,
+            "protected_tokens": prot,
+            "reference": reference,
+            "training_eligible": false,
+        }));
+    }
+
+    let domains: &[&str] = if sealed {
+        &["harbor", "quarry", "beacon", "foundry", "canopy", "glacier"]
+    } else {
+        &[
+            "ledger", "sensor", "relay", "archive", "dispatch", "transit",
+        ]
+    };
+    for i in 0..n_per_group {
+        let dom = domains[i % domains.len()];
+        let suffix = if sealed { "sealed" } else { "eval" };
+        let fn_name = format!("{dom}_{suffix}_calc_{i:02}");
+        let actor_name = format!(
+            "{}{suffix}Unit{i:02}",
+            dom[..1].to_ascii_uppercase() + &dom[1..]
+        );
+        let table_name = format!("{dom}_{suffix}_log_{i:02}");
+        let (prompt, reference, required): (String, String, Vec<String>) = match i % 3 {
+            0 => (
+                format!(
+                    "uh write a vox function {fn_name} taking alpha int and beta int arrow int returning alpha plus beta times two semicolon wait no alpha plus beta"
+                ),
+                format!(
+                    "fn {fn_name}(alpha: int, beta: int) to int {{\n    return alpha + beta\n}}"
+                ),
+                vec![format!("fn {fn_name}"), "return".to_string()],
+            ),
+            1 => (
+                format!("um define a vox table {table_name} with field code str and count int"),
+                format!("table {table_name} {{\n    code: str\n    count: int\n}}"),
+                vec![format!("table {table_name}"), "code: str".to_string()],
+            ),
+            _ => (
+                format!(
+                    "okay make a vox actor {actor_name} on bump step int arrow int returning step plus one"
+                ),
+                format!(
+                    "actor {actor_name} {{\n    on bump(step: int) to int {{\n        return step + 1\n    }}\n}}"
+                ),
+                vec![format!("actor {actor_name}"), "on bump".to_string()],
+            ),
+        };
+        out.push(json!({
+            "id": format!("{prefix}_vox_{i:03}"),
+            "group": "speech_to_vox_code",
+            "prompt": prompt,
+            "reference": reference,
+            "required_patterns": required,
+            "training_eligible": false,
+        }));
+    }
+
+    out
+}
+
+/// Build all 19 `v11.8`+ suites: statistically powered primaries (`n >= 105`), disjoint sealed
 /// confirmation splits (`>= 36`), and `humaneval_vox_control` with its Python/TS controls (`48`).
 #[must_use]
 pub fn build_all_v118_suites() -> BTreeMap<&'static str, (&'static str, Vec<Value>)> {
@@ -5193,6 +5403,8 @@ pub fn build_all_v118_suites() -> BTreeMap<&'static str, (&'static str, Vec<Valu
             "humaneval_vox_control_ts",
             build_humaneval_control_lang_suite("typescript"),
         ),
+        ("oratio_powered_105", build_oratio_suite(false)),
+        ("oratio_sealed_confirm", build_oratio_suite(true)),
     ] {
         let rel = SUITE_META
             .iter()
@@ -5362,6 +5574,48 @@ pub fn verify_v118_suite_oracles() -> anyhow::Result<()> {
                     syn::parse_file(&combined).with_context(|| {
                         format!("{suite_id}/{id}: syn::parse_file failed on Rust code")
                     })?;
+                }
+                "oratio_powered_105" | "oratio_sealed_confirm" => {
+                    let group = row.get("group").and_then(Value::as_str).unwrap_or_default();
+                    match group {
+                        "asr_cli_json_refine" => {
+                            let parsed: Value =
+                                serde_json::from_str(reference).with_context(|| {
+                                    format!("{suite_id}/{id}: reference is not valid JSON")
+                                })?;
+                            for key in ["corrected_text", "confidence", "changes", "keep_original"]
+                            {
+                                if parsed.get(key).is_none() {
+                                    bail!("{suite_id}/{id}: reference JSON missing `{key}`");
+                                }
+                            }
+                            let expected = row
+                                .get("expected_text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            if parsed["corrected_text"].as_str() != Some(expected) {
+                                bail!("{suite_id}/{id}: reference corrected_text != expected_text");
+                            }
+                        }
+                        "speech_to_vox_code" => {
+                            for bad in BANNED_REACT_AND_HALLUCINATED_TOKENS {
+                                if reference.contains(bad) {
+                                    bail!(
+                                        "{suite_id}/{id}: reference contains forbidden token `{bad}`"
+                                    );
+                                }
+                            }
+                            let receipt = verify_vox_admission(reference);
+                            if !receipt.passed {
+                                bail!(
+                                    "{suite_id}/{id} failed verify_vox_admission ({}): {:?}",
+                                    receipt.stage,
+                                    receipt.diagnostics
+                                );
+                            }
+                        }
+                        other => bail!("{suite_id}/{id}: unknown oratio group `{other}`"),
+                    }
                 }
                 "polyglot_interop_powered_105" | "polyglot_interop_sealed_confirm" => {
                     let family = row
@@ -5635,9 +5889,9 @@ mod tests {
 
     #[test]
     fn v118_powered_oracles_and_counts_pass() {
-        verify_v118_suite_oracles().expect("all 17 v118 suites pass oracle gates");
+        verify_v118_suite_oracles().expect("all 19 v118 suites pass oracle gates");
         let suites = build_all_v118_suites();
-        assert_eq!(suites.len(), 17);
+        assert_eq!(suites.len(), 19);
 
         for primary in [
             "vuv_v2_powered_105",
@@ -5647,6 +5901,7 @@ mod tests {
             "rust_powered_105",
             "harness_mcpbench_105",
             "harness_taubench_105",
+            "oratio_powered_105",
         ] {
             let count = suites[primary].1.len();
             assert!(
@@ -5664,6 +5919,7 @@ mod tests {
             "rust_sealed_confirm",
             "harness_mcpbench_sealed",
             "harness_taubench_sealed",
+            "oratio_sealed_confirm",
         ] {
             let count = suites[sealed].1.len();
             assert!(
@@ -5684,10 +5940,10 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         let receipts = write_and_verify_v118_powered_suites(tmp.path())
             .expect("materialize v118 suites + heldout-digests.v2.json in tempdir");
-        assert_eq!(receipts.len(), 17);
+        assert_eq!(receipts.len(), 19);
         let verified = verify_v118_disk_bytes_match_digests_v2(tmp.path())
             .expect("tempdir disk bytes match heldout-digests.v2.json");
-        assert_eq!(verified.len(), 17);
+        assert_eq!(verified.len(), 19);
     }
 
     #[test]
@@ -5707,7 +5963,7 @@ mod tests {
             .expect("copy the committed heldout-digests.v2.json");
         let verified = verify_v118_disk_bytes_match_digests_v2(tmp.path())
             .expect("generated v118 suites must match contracts/eval/heldout-digests.v2.json");
-        assert_eq!(verified.len(), 17);
+        assert_eq!(verified.len(), 19);
     }
 
     #[test]
@@ -5716,7 +5972,7 @@ mod tests {
         let root = repo_root();
         let receipts = write_and_verify_v118_powered_suites(&root)
             .expect("materialize v118 powered suites to repo");
-        assert_eq!(receipts.len(), 17);
+        assert_eq!(receipts.len(), 19);
     }
 
     fn stateful_items(suite: &str) -> Vec<V118StatefulItem> {

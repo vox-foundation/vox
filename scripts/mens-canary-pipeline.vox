@@ -68,6 +68,23 @@ fn policy_for_spoke(spoke: str) to str {
     return "mens/config/eval-gates-ladder.yaml"
 }
 
+// The primary powered suite used for domain-specific G5 learning-curve checks.
+fn primary_suite_for_spoke(spoke: str) to str {
+    if spoke is "harness" {
+        return "harness_powered_105"
+    }
+    if spoke is "vox-arch" {
+        return "vox_arch_powered_105"
+    }
+    if spoke is "oratio" {
+        return "oratio_powered_105"
+    }
+    if spoke is "rust" {
+        return "rust_powered_105"
+    }
+    return "vuv_v2_powered_105"
+}
+
 // The `relative_gate.suites` of policy_for_spoke(spoke), scored for adapter and base.
 fn gate_suites_for_spoke(spoke: str) to list[str] {
     if spoke is "vox-lang" {
@@ -78,6 +95,9 @@ fn gate_suites_for_spoke(spoke: str) to list[str] {
     }
     if spoke is "vox-arch" {
         return ["vox_arch_powered_105", "vox_arch_sealed_confirm"]
+    }
+    if spoke is "oratio" {
+        return ["oratio_powered_105", "oratio_sealed_confirm"]
     }
     if spoke is "rust" {
         return ["rust_powered_105", "rust_sealed_confirm"]
@@ -312,26 +332,20 @@ fn main() {
                 stop("G5:train-curve:s" + seed + ":" + rows, spoke, rung, attempt_id)
             }
 
-            let compare_report = g5_run_dir + ".reasoning_compare.json"
-            let g5_seq_args = [
-                "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
-                "mens", "eval-reasoning-compare",
-                "--base", model,
-                "--adapter", g5_run_dir,
-                "--out", compare_report,
-                "--sequential"
-            ]
-            if not run_cargo_step(g5_seq_args, dry_run, "G5:sequential-mcnemar:s" + seed + ":" + rows) {
-                stop("G5:sequential-mcnemar:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            let primary_suite = primary_suite_for_spoke(spoke)
+            let primary_report = g5_run_dir + "/suite_report." + primary_suite + ".json"
+            let primary_base = base_dir + "/suite_report." + primary_suite + ".base.json"
+            if not run_cargo_step(eval_suite_args(primary_suite, ["--adapter", g5_run_dir], primary_report), dry_run, "G5:domain-eval:s" + seed + ":" + rows) {
+                stop("G5:domain-eval:s" + seed + ":" + rows, spoke, rung, attempt_id)
             }
-            let mut curve_tail = ["curve", "--report", compare_report]
+            let mut curve_tail = ["curve", "--report", primary_report, "--base-report", primary_base, "--min-lift-pp", "0.9"]
             if prev_report isnt "" {
                 curve_tail.push("--prev-report")
                 curve_tail.push(prev_report)
             }
             canary_gate(curve_tail, dry_run, "G5:curve-halt:s" + seed + ":" + rows, spoke, rung, attempt_id)
 
-            prev_report = compare_report
+            prev_report = primary_report
             last_run_dir = g5_run_dir
             if rows isnt "5000" {
                 continue

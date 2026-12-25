@@ -71,7 +71,7 @@ pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 11] = [
 ];
 
 /// Additional `v118_powered` evaluation suites (`CORP-01`).
-pub const REL_V118_POWERED_SUITES: [(&str, &str); 17] = [
+pub const REL_V118_POWERED_SUITES: [(&str, &str); 19] = [
     (
         "vuv_v2_powered_105",
         "mens/data/v118_powered/vuv_v2_powered_105.v1.jsonl",
@@ -139,6 +139,14 @@ pub const REL_V118_POWERED_SUITES: [(&str, &str); 17] = [
     (
         "humaneval_vox_control_ts",
         "mens/data/v118_powered/humaneval_vox_control_ts.v1.jsonl",
+    ),
+    (
+        "oratio_powered_105",
+        "mens/data/v118_powered/oratio_powered_105.v1.jsonl",
+    ),
+    (
+        "oratio_sealed_confirm",
+        "mens/data/v118_powered/oratio_sealed_confirm.v1.jsonl",
     ),
 ];
 
@@ -2655,7 +2663,7 @@ pub fn accumulate_filtered(values: &[i32]) -> i32 {
 
     #[test]
     fn v118_powered_loader_enforces_training_eligible_false_and_indexes_fields() {
-        assert_eq!(REL_V118_POWERED_SUITES.len(), 17);
+        assert_eq!(REL_V118_POWERED_SUITES.len(), 19);
         let tmp = tempfile::tempdir().unwrap();
         let bad_path = tmp.path().join("bad.jsonl");
         std::fs::write(

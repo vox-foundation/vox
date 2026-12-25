@@ -133,6 +133,14 @@ impl ModelRegistry {
         let mut intent = super::select::SelectionIntent::for_task(category);
         intent.complexity = complexity;
         intent.prefer_local = prefer_local;
+        intent.caller_hint = match spoke {
+            vox_corpus::training::contract::OrganicSpokeKind::VoxLang => Some("vox-lang"),
+            vox_corpus::training::contract::OrganicSpokeKind::RustWorkspace => Some("rust"),
+            vox_corpus::training::contract::OrganicSpokeKind::McpToolChain
+            | vox_corpus::training::contract::OrganicSpokeKind::AgentHarness => Some("harness"),
+            vox_corpus::training::contract::OrganicSpokeKind::SpeechToCode => Some("oratio"),
+            _ => None,
+        };
         intent.allow_free_in_performance_mode =
             prefer_local || matches!(clutch, crate::mode::ClutchProfile::Free);
         if clutch.resolve().force_free_pool {
