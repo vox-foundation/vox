@@ -27,3 +27,29 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
 | 10 | `CI-01` | Watch `ledger.v1.json` (`7.1 MB`) specifically, not `docs-freshness/**`; keep `docs-freshness.mjs` & `llms.spec.ts:104-166` aligned; fix `docs-freshness.mjs`'s false `verified` fallback; add `persist-credentials: false` to `docs-self-heal.yml`; document `SSOT_AUTOREGEN_TOKEN` vs `GITHUB_TOKEN` push behavior. | Yes | **Valid + actionable** | Folded all 5 details into `CI-01` and `CI-02`. |
 | 11 | `CI-02` / `ORG-02` | `ci_workflow_contract.rs` also locks `docs_drift_refresh_opens_draft_pr_only`; `docs-system-ssot.md:151` prose calls `docs-self-heal.yml` read-only; `llms.spec.ts:172-180` fails if `llms.txt`-linked pages become `internals`/`noindex`. | Yes | **Valid + actionable** | Added `docs_drift_refresh_opens_draft_pr_only`, `docs-system-ssot.md:151`, and `llms.txt` demotion guard. |
 | 12 | `ROADMAP` / `HEAL-04` | Phase 721 shouldn't hard-block `CI-01/03/04` on human sign-off in Phase 718; `vox-orchestrator-mcp` has pre-existing `max_loc` debt (`140,839` vs `40_000`); `is_auto_paused()` returns `false` while `accepted + rejected < 5` (cold-start trade-off); `fetch-depth: 0` is already set in both scheduled workflows. | Yes | **Valid + actionable / Valid trade-off** | Decoupled Phase 721 (`CI-01/03/04`) from Phase 718 (only live `CI-02` waits on `718`), noted `max_loc` debt in `HEAL-01`/`DDD-03`, documented `is_auto_paused()` `< 5` cold-start trade-off in `HEAL-04`, and dropped shallow-clone hypothesis from Phase 719. |
+
+## Cycle 2 — Cross-Model Spec Review (OpenAI Codex CLI `gpt-6-luna`, `--sandbox read-only --ephemeral`)
+
+**Output file:** `scratch/doubt-spec-codex-out.md` (17 findings, `43,791` tokens, zero `CLAIM` or Cycle 1 notes supplied).
+
+| # | Area | Finding | Classification | Action Taken |
+|---|------|---------|----------------|--------------|
+| C1 | `CI-02` | Clavis credential bridge from GitHub Actions secrets to `vox_secrets` unspecified | **Valid + actionable** | Specified `VOX_SECRETS_BACKEND=env_only` with repo Actions secrets passed into the workflow step env and resolved solely via `vox_secrets` + `vox_actor_runtime::llm`. |
+| C2 | `HEAL-01` | Trait/impl ownership direction ambiguous (`vox-doc-pipeline` vs `vox-orchestrator-mcp` vs `vox-cli-research`) | **Contract misread / clarification** | Explicitly documented pure traits in `vox-doc-pipeline`, concrete impls in `vox-orchestrator-mcp` (cycle-free; `vox-cli-research` depends on `vox-orchestrator-mcp`). |
+| C3 | `HEAL-04`/`CI-01` | Concurrent writers to `bot-metrics.v1.json` | **Valid + actionable** | Designated `docs-self-heal.yml` as the single writer of `bot-metrics.v1.json`. |
+| C4 | `HEAL-03`/`CI-02` | Racy 3-PR cap across two separate workflows | **Valid + actionable** | Designated `docs-self-heal.yml` as the single Draft-PR writer under one concurrency group; `docs-drift-refresh.yml` manages only `bot/docs-drift-refresh`. |
+| C5 | `HEAL-02` | `EvidenceSpan` mapping, repo-jail, and fail-closed rules unspecified | **Valid + actionable** | Added exact `[rel:Lstart-Lend]` path-jail + bounds check + self-citation rejection + fail-closed contract. |
+| C6 | `HEAL-02` | Unsafe caller-supplied `line_end` in `repo_catalog_tools.rs:720` and fragile diff heuristic | **Valid + actionable** | Added `1 <= line_start <= line_end <= orig_lines.len()` bounds check and derive `SectionRewriteTarget` directly from enclosing `ProseSectionSlice`. |
+| C7 | `BENCH-02` | Stamp not bound to reviewed case content | **Valid + actionable** | Added `case_sha256` over `(doc_path, stale_line, fixed_line, label)` so edits invalidate stamps. |
+| C8 | `CI-01` | Missing-entry fallback & `llms.spec.ts` honesty contract | **Valid + actionable** | Explicitly required missing ledger entries to return `state: 'unanchored'` with a unit test. |
+| C9 | `CI-02` | Token deploy trigger on `docs-self-heal.yml` | **Valid + actionable** | Clarified Draft PRs merge by human → normal `push: main` triggers `docs-deploy.yml`. |
+| C10 | `WIKI-01/02` | Deletion & malformed-marker contract for `openwiki:auto` regions | **Valid + actionable** | Added fail-loud on duplicate/unclosed/mismatched tags + full inner replacement removing stale items cleanly. |
+| C11 | `WIKI-03` | First-run, empty, unreachable/force-pushed SHA handling | **Valid + actionable** | Added `git cat-file -e` validation, empty-range no-op, and explicit warning/skip fallback unless `--strict`. |
+| C12 | `ORG-02` | Protected `llms.txt` links vs demotion | **Valid + actionable** | Clarified `status: "research"` keeps URLs reachable (`noindex` + `Internals`) and direct `llms.txt` hits are reported for manual review. |
+| C13 | `ORG-03` | Ratchet burn-down could hide unresolved deficits behind exclusions | **Valid + actionable** | Required before/after per-category reporting distinguishing fixed vs. demoted/excluded deficits. |
+| C14 | `ORG-04` | Daemon HEAD-change refresh bounds undefined | **Valid + actionable** | Specified single-slot coalesced worker (`cap = 1`, `2s` debounce, backoff `<= 5m`, shutdown cancellation). |
+| C15 | `ORG-01` | Duplicate canonical-selection rule unspecified | **Valid + actionable** | Added explicit ranking rule (`.generated.md` > `*-ssot*.md` > active `current` > shorter path) + high-similarity threshold. |
+| C16 | `DDD-02/03` | Temp-repo test cannot prove real GitHub PRs/concurrency | **Valid + actionable** | Split deterministic local mutation proof from live GitHub workflow receipts. |
+| C17 | `ROADMAP` | Phase 722 omitted deps on 717/719/720; Phase 721 text polluted `dep_phases` | **Valid + actionable** | Fixed both `Depends on:` lines in `ROADMAP.md`. |
+
+**Cycle 2 Stop Condition:** Spec fully hardened across both single-model fresh-context review (12 findings) and cross-model Codex review (17 findings). Proceeding to autonomous Phase 717–722 execution (`Carbon` planning → `Neon`/`Helium` execution).

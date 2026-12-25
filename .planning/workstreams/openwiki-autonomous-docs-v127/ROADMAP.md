@@ -84,8 +84,8 @@ Fix every concrete wiring defect, mock implementation, dropped diff, empty evide
 
 ### Phase 721: Conflict-Free Scheduled CI, Clavis-Backed Draft PRs & `voxlang.org` Deploy Loop
 
-**Goal:** Remove the `7.1 MB` `ledger.v1.json` merge-conflict stall, wire Clavis/GitHub Actions LLM secrets into scheduled Tier-2 self-healing Draft PRs, and ensure `docs-deploy.yml` automatically updates `voxlang.org` freshness state and living regions (only `CI-02` live bot promotion waits on Phase 718; `CI-01`, `CI-03`, and `CI-04` proceed immediately after Phase 720).  
-**Depends on:** Phases 719, 720 *(and Phase 718 for live `CI-02` Draft-PR activation)*  
+**Goal:** Remove the `7.1 MB` `ledger.v1.json` merge-conflict stall, wire Clavis/GitHub Actions LLM secrets into scheduled Tier-2 self-healing Draft PRs, and ensure `docs-deploy.yml` automatically updates `voxlang.org` freshness state and living regions (only live Draft-PR activation waits on Phase 718).  
+**Depends on:** Phases 719, 720  
 **Requirements:** `CI-01`, `CI-02`, `CI-03`, `CI-04`  
 **Doubt Hypotheses:**
 - Watching `contracts/reports/docs-freshness/**` in `docs-deploy.yml` would cause wasteful full deploys on `findings.v1.json`/`prune-report.v1.json` changes; watch `contracts/reports/docs-freshness/ledger.v1.json` specifically.
@@ -101,7 +101,7 @@ Fix every concrete wiring defect, mock implementation, dropped diff, empty evide
 ### Phase 722: Doubt-Driven Reconciliation & Adversarial Live Mutation Closed-Loop Proof
 
 **Goal:** Prove every single component of the autonomous OpenWiki system works together for real — not by stubs or mocks — under adversarial mutation testing and Doubt-Driven Development.  
-**Depends on:** Phases 718, 721  
+**Depends on:** Phases 717, 718, 719, 720, 721  
 **Requirements:** `DDD-01`, `DDD-02`, `DDD-03`, `DDD-04`  
 **Doubt Hypotheses:**
 - Passing isolated unit tests does not prove the pipeline fires end-to-end when real code drifts; only an un-mocked mutation fixture exercising commit range → AST anchor shift (`#L` and `[path:Lstart-Lend]`) → retired symbol → contradicted prose with real evidence spans → 4-gate section rewrite → Draft PR spec → `status: "research"` demotion → loop-free `_redirects` → Starlight build proves the loop is alive.
