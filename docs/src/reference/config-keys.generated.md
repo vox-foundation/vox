@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 166
+**Total knobs:** 180
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
@@ -38,6 +38,9 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `browser_profiles_dir` | `VOX_BROWSER_PROFILES_DIR` | `vox-config` | active | — | Directory for named Chromium profiles and consents.json; default <data_dir>/browser-profiles. |
 | `build_number` | `VOX_BUILD_NUMBER` | `vox-build-meta` | active | — | Explicit build number stamped by vox-build-meta (release builds from shallow clones); unset derives from git. |
 | `cache_dir` | `VOX_CACHE_DIR` | `vox-config` | active | — | Override for the Vox cache directory; default is the platform cache dir. |
+| `camel_quarantine` | `VOX_CAMEL_QUARANTINE` | `vox-orchestrator-mcp` | active | — | Quarantine untrusted tool output: 0 opts out, 1 widens to every untrusted-input tool. |
+| `camel_reader_model` | `VOX_CAMEL_READER_MODEL` | `vox-orchestrator-mcp` | active | — | Model name sent to the quarantined reader endpoint. |
+| `camel_reader_url` | `VOX_CAMEL_READER_URL` | `vox-orchestrator-mcp` | active | — | Loopback http URL of the quarantined reader model; unset uses the extractive reader. |
 | `capability_profile` | `VOX_PROFILE` | `vox-mcp-registry` | active | `dev` | Comma-separated capability profile ids scoping MCP/HTTP tools and daemon boot; unset or empty means dev. |
 | `circuit_breaker_contract` | `VOX_CIRCUIT_BREAKER_CONTRACT` | `vox-orchestrator` | active | — | Override path for the circuit-breaker contract YAML (falls back to compiled-in default). |
 | `cost_daily_budget_usd` | `VOX_COST_DAILY_BUDGET_USD` | `vox-scaling-policy` | declared | `25.0` | Daily LLM cost budget in USD. No live consumer yet — wired when vox-scaling-policy gains a consumer. |
@@ -66,10 +69,12 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `mens_default_model` | `VOX_MENS_DEFAULT_MODEL` | `vox-populi` | active | `Qwen/Qwen2.5-Coder-7B-Instruct` | Default base model id for MENS training/inference. |
 | `mens_demo_run_dir` | `VOX_MENS_DEMO_RUN_DIR` | `vox-plugin-mens-candle-metal` | declared | — | Test-only. MENS run directory for the ignored live-Metal inference gates. |
 | `mens_device` | `VOX_MENS_DEVICE` | `vox-cli` | active | `cuda` | Override training device for full-pipeline.vox (e.g. metal for a Mac run). |
+| `mens_endpoint_reasoning_effort` | `VOX_MENS_ENDPOINT_REASONING_EFFORT` | `vox-ml-cli` | active | — | Reasoning effort sent to the local OpenAI-compatible inference endpoint. |
 | `mens_force_train` | `VOX_MENS_FORCE_TRAIN` | `vox-ml-cli` | active | `0` | MENS GPU training proceeds even when the VRAM sizing check says the run will not fit ("1"/"true"). |
 | `mens_hf_stage_dir` | `VOX_MENS_HF_STAGE_DIR` | `vox-populi` | active | — | Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory. |
 | `mens_no_prefix_cache` | `VOX_MENS_NO_PREFIX_CACHE` | `vox-plugin-mens-candle-metal` | active | `0` | Set to "1" to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request. |
 | `mens_no_weight_cache` | `VOX_MENS_NO_WEIGHT_CACHE` | `vox-plugin-mens-candle-metal` | active | — | Candle/Metal QLoRA training does not cache dequantized base weights when set (lower memory, slower steps). |
+| `mens_prefix_cache` | `VOX_MENS_PREFIX_CACHE` | `vox-populi` | active | — | MENS inference prefix cache; 0\|false\|no disables it. |
 | `mens_preset` | `VOX_MENS_PRESET` | `vox-cli` | active | `qwen_4080_16g` | Override training preset for full-pipeline.vox. |
 | `mesh_mailbox_test_admission_pause_ms` | `MAILBOX_TEST_ADMISSION_PAUSE_MS` | `vox-mesh-transport` | declared | — | Test-only (cfg(test)). Pause inside mailbox admission to widen the race window in capacity tests. |
 | `mesh_mailbox_test_capacity_child` | `MAILBOX_TEST_CAPACITY_CHILD` | `vox-mesh-transport` | declared | — | Test-only. Marks a child process in the mailbox capacity multi-process test. |
@@ -169,12 +174,16 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `orchestrator_trust_provisional_threshold` | `VOX_ORCHESTRATOR_TRUST_PROVISIONAL_THRESHOLD` | `vox-orchestrator` | active | `5` | Minimum completed tasks before an agent leaves provisional trust status. |
 | `orchestrator_trust_trusted_threshold` | `VOX_ORCHESTRATOR_TRUST_TRUSTED_THRESHOLD` | `vox-orchestrator` | active | `20` | Completed-task count at which an agent reaches fully-trusted status. |
 | `orchestrator_urgent_rebalance_threshold` | `VOX_ORCHESTRATOR_URGENT_REBALANCE_THRESHOLD` | `vox-orchestrator` | active | `3` | Queue depth at which an immediate (non-cooldown) rebalance is triggered. |
+| `plugins_dir` | `VOX_PLUGINS_DIR` | `vox-plugin-host` | active | — | Override the plugin install root. |
+| `populi_offline` | `VOX_POPULI_OFFLINE` | `vox-populi` | active | — | Strict offline mode (set by --offline): model dispatch may reach loopback only. |
 | `pre_push_refs` | `VOX_PRE_PUSH_REFS` | `vox-cli` | active | — | Set by the lefthook pre-push hook so vox ci pre-push reads git's pushed refs from stdin. |
+| `prose_compress` | `VOX_PROSE_COMPRESS` | `vox-orchestrator-mcp` | active | `1` | Session prose compression of XML-fenced text; 0 disables it. |
 | `rag_chunk_chars` | `VOX_RAG_CHUNK_CHARS` | `vox-search` | declared | `4096` | Maximum character count per RAG markdown chunk. |
 | `real_model_dir` | `VOX_REAL_MODEL_DIR` | `vox-populi` | declared | — | Test-only. Quantized Qwen3 checkpoint directory for the ignored candle CPU real-checkpoint test. |
 | `sandbox_cpus` | — | `vox-container-types` | active | `2` | Default CPU quota for sandboxed container runs (RunOpts::sandboxed()). |
 | `sandbox_memory` | — | `vox-container-types` | active | `2g` | Default memory cap for sandboxed container runs. |
 | `sandbox_pids_limit` | — | `vox-container-types` | active | `512` | Default process cap for sandboxed container runs. |
+| `schemashield_enforce` | `VOX_SCHEMASHIELD_ENFORCE` | `vox-orchestrator-mcp` | active | `1` | SchemaShield tool-argument validation; 0 opts out (debug only). |
 | `search_arxiv_url` | `VOX_SEARCH_ARXIV_URL` | `vox-search` | active | — | Override base URL for the arXiv research lane API. |
 | `search_candidate_depth` | `VOX_SEARCH_CANDIDATE_DEPTH` | `vox-search` | active | `10` | Number of retrieval candidates per lane before fusion (minimum 1). |
 | `search_deep_timeout_ms` | `VOX_SEARCH_DEEP_TIMEOUT_MS` | `vox-search` | active | `4000` | Per-request timeout for the deep research lane, in milliseconds. |
@@ -189,7 +198,12 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `secrets_keyring` | `VOX_SECRETS_KEYRING` | `vox-secrets` | active | — | Set to `off` to skip the OS keychain and use only ~/.vox/.vox-master-key (dev machines where unsigned builds re-prompt the macOS keychain). |
 | `secrets_vault_keyring_service` | `VOX_SECRETS_VAULT_KEYRING_SERVICE` | `vox-secrets` | active | `vox-secrets-vault` | OS keychain service name holding the vault master key; tests override it to avoid the real entry. |
 | `speech_test_force_backend_fail` | `VOX_TEST_FORCE_BACKEND_FAIL` | `vox-speech` | declared | — | Test-only (cfg(test)). Forces ASR backend creation to fail to exercise the fallback path. |
+| `swe_target_dir` | `VOX_SWE_TARGET_DIR` | `vox-corpus` | active | — | Shared cargo target directory across SWE evaluation tasks. |
+| `tier1_embed_model` | `VOX_TIER1_EMBED_MODEL` | `vox-orchestrator` | active | — | Model name sent to the Tier-1 embedding endpoint. |
+| `tier1_embed_url` | `VOX_TIER1_EMBED_URL` | `vox-orchestrator` | active | — | Embedding endpoint for the Tier-1 router; unset keeps the non-embedding encoder. |
+| `tier2_edge_url` | `VOX_TIER2_EDGE_URL` | `vox-orchestrator` | active | — | Base URL of the local llama.cpp Tier-2 edge server. |
 | `training_capture` | `VOX_TRAINING_CAPTURE` | `vox-orchestrator-mcp` | active | `0` | Enable local training-trace capture of MCP chat turns (1/true/yes); OR'd with the training_trace_capture_enabled config flag. |
+| `vllm_version` | `VOX_VLLM_VERSION` | `vox-ml-cli` | active | `0.35.0` | vLLM version used for serving-hub engine pins. |
 | `voxup_shortcut_gui_path` | `VOX_GUI_PATH` | `voxup` | active | — | Internal, not an operator setting (see VOX_GUI_BIN). voxup passes the shortcut's target binary to its PowerShell child process. |
 | `voxup_shortcut_lnk_path` | `VOX_LNK_PATH` | `voxup` | active | — | Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process. |
 | `voxup_shortcut_work_dir` | `VOX_WORK_DIR` | `voxup` | active | — | Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process. |

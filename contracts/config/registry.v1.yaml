@@ -1279,3 +1279,90 @@ knobs:
     owner_crate: voxup
     status: active
     since: "2026-12-12"
+  - name: camel_quarantine
+    env_var: VOX_CAMEL_QUARANTINE
+    description: "Quarantine untrusted tool output: 0 opts out, 1 widens to every untrusted-input tool."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2026-12-24"
+  - name: camel_reader_url
+    env_var: VOX_CAMEL_READER_URL
+    description: "Loopback http URL of the quarantined reader model; unset uses the extractive reader."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2026-12-24"
+  - name: camel_reader_model
+    env_var: VOX_CAMEL_READER_MODEL
+    description: "Model name sent to the quarantined reader endpoint."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2026-12-24"
+  - name: mens_endpoint_reasoning_effort
+    env_var: VOX_MENS_ENDPOINT_REASONING_EFFORT
+    description: "Reasoning effort sent to the local OpenAI-compatible inference endpoint."
+    owner_crate: vox-ml-cli
+    status: active
+    since: "2026-12-24"
+  - name: mens_prefix_cache
+    env_var: VOX_MENS_PREFIX_CACHE
+    description: "MENS inference prefix cache; 0|false|no disables it."
+    owner_crate: vox-populi
+    status: active
+    since: "2026-12-24"
+  - name: plugins_dir
+    env_var: VOX_PLUGINS_DIR
+    description: "Override the plugin install root."
+    owner_crate: vox-plugin-host
+    status: active
+    since: "2026-12-24"
+  - name: populi_offline
+    env_var: VOX_POPULI_OFFLINE
+    description: "Strict offline mode (set by --offline): model dispatch may reach loopback only."
+    owner_crate: vox-populi
+    status: active
+    since: "2026-12-24"
+  - name: prose_compress
+    env_var: VOX_PROSE_COMPRESS
+    description: "Session prose compression of XML-fenced text; 0 disables it."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    default_value: "1"
+    since: "2026-12-24"
+  - name: schemashield_enforce
+    env_var: VOX_SCHEMASHIELD_ENFORCE
+    description: "SchemaShield tool-argument validation; 0 opts out (debug only)."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    default_value: "1"
+    since: "2026-12-24"
+  - name: swe_target_dir
+    env_var: VOX_SWE_TARGET_DIR
+    description: "Shared cargo target directory across SWE evaluation tasks."
+    owner_crate: vox-corpus
+    status: active
+    since: "2026-12-24"
+  - name: tier1_embed_url
+    env_var: VOX_TIER1_EMBED_URL
+    description: "Embedding endpoint for the Tier-1 router; unset keeps the non-embedding encoder."
+    owner_crate: vox-orchestrator
+    status: active
+    since: "2026-12-24"
+  - name: tier1_embed_model
+    env_var: VOX_TIER1_EMBED_MODEL
+    description: "Model name sent to the Tier-1 embedding endpoint."
+    owner_crate: vox-orchestrator
+    status: active
+    since: "2026-12-24"
+  - name: tier2_edge_url
+    env_var: VOX_TIER2_EDGE_URL
+    description: "Base URL of the local llama.cpp Tier-2 edge server."
+    owner_crate: vox-orchestrator
+    status: active
+    since: "2026-12-24"
+  - name: vllm_version
+    env_var: VOX_VLLM_VERSION
+    description: "vLLM version used for serving-hub engine pins."
+    owner_crate: vox-ml-cli
+    status: active
+    default_value: "0.35.0"
+    since: "2026-12-24"
