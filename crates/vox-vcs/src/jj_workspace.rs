@@ -294,6 +294,7 @@ impl JjBackend {
         key: &WorkspaceKey,
         target_dir: &Path,
     ) -> Result<JjRevisionMeta, VcsError> {
+        key.validate()?;
         let mut st = self.state.lock().await;
         let ws_name: WorkspaceNameBuf = WorkspaceName::new(&key.jj_workspace_name()).to_owned();
         let op_ws = st.workspace.workspace_name().to_owned();
@@ -336,10 +337,22 @@ impl JjBackend {
                 .commit(format!("add workspace {}", ws_name.as_symbol()))
                 .await
                 .map_err(|e| VcsError::Unavailable(format!("jj add_workspace commit: {e}")))?;
-            new_ws
+            if let Err(e) = new_ws
                 .check_out(committed_repo.op_id().clone(), None, &wc_commit)
                 .await
-                .map_err(|e| VcsError::Unavailable(format!("jj add_workspace check_out: {e}")))?;
+            {
+                let mut cleanup = committed_repo.start_transaction();
+                if cleanup.repo_mut().remove_workspace(&ws_name).await.is_ok()
+                    && let Ok(cleaned) = cleanup
+                        .commit(format!("rollback workspace {}", ws_name.as_symbol()))
+                        .await
+                {
+                    st.repo = cleaned;
+                }
+                return Err(VcsError::Unavailable(format!(
+                    "jj add_workspace check_out: {e}"
+                )));
+            }
             (committed_repo, wc_commit)
         } else {
             let commit_id = new_repo
@@ -380,6 +393,7 @@ impl JjBackend {
 
     /// Forget a keyed workspace from the repository view (`JJ-05`).
     pub async fn forget_workspace(&mut self, key: &WorkspaceKey) -> Result<(), VcsError> {
+        key.validate()?;
         let mut st = self.state.lock().await;
         let ws_name = st.workspace.workspace_name().to_owned();
         st.repo = st

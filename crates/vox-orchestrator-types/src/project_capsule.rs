@@ -23,7 +23,16 @@ pub fn validate_project_slug(slug: &str) -> Result<(), String> {
 
 /// Stable identifier for a logical Project Tab spanning `1..N` repositories.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String")]
 pub struct ProjectId(pub String);
+
+impl TryFrom<String> for ProjectId {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
 
 impl ProjectId {
     /// Validate and construct a [`ProjectId`].
@@ -169,5 +178,15 @@ mod tests {
         let json = serde_json::to_string(&capsule).unwrap();
         let back: ProjectCapsuleV1 = serde_json::from_str(&json).unwrap();
         assert_eq!(back, capsule);
+    }
+
+    #[test]
+    fn project_id_deserialize_enforces_validation() {
+        assert!(serde_json::from_str::<ProjectId>(r#""../escape""#).is_err());
+        assert!(serde_json::from_str::<ProjectId>(r#""Upper""#).is_err());
+        assert_eq!(
+            serde_json::from_str::<ProjectId>(r#""proj-alpha""#).unwrap(),
+            ProjectId::new("proj-alpha").unwrap()
+        );
     }
 }
