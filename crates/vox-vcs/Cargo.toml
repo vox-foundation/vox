@@ -7,7 +7,8 @@ license.workspace = true
 
 [features]
 default = ["jj"]
-jj = ["dep:jj-lib", "dep:tokio", "dep:futures"]
+jj = ["dep:jj-lib", "dep:gix-hash", "dep:tokio", "dep:futures"]
+watchman = ["jj", "jj-lib/watchman"]
 
 [dependencies]
 serde = { workspace = true }
@@ -16,6 +17,7 @@ async-trait = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 vox-config = { workspace = true }
 jj-lib = { workspace = true, features = ["git"], optional = true }
+gix-hash = { version = "0.28.1", optional = true }
 tokio = { workspace = true, features = ["sync", "rt", "rt-multi-thread", "time"], optional = true }
 futures = { workspace = true, optional = true }
 

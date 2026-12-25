@@ -5,8 +5,11 @@
 //! layer model.
 
 pub mod affinity;
+pub mod dedup_bus;
+pub mod intent_registry;
 pub mod locks;
 pub mod oplog;
+pub mod pity_queue;
 pub mod projection;
 pub mod projections;
 pub mod sync_lock;

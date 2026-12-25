@@ -4,12 +4,14 @@
 mod agent_scope;
 mod capabilities;
 mod discover;
+pub mod ephemeral_env;
 mod error;
 mod git_root;
 pub mod gpu_inventory;
 mod id;
 mod path_safety;
 pub mod populi_toml;
+pub mod project_capsule_store;
 mod repo_catalog;
 mod repo_query_trace;
 mod repo_workspace_status;
@@ -25,6 +27,7 @@ pub use capabilities::{
     RepoCapabilities, TaskCapabilityHints, merge_agent_capabilities, probe_host_capabilities,
 };
 pub use discover::{discover_repository, discover_repository_or_fallback};
+pub use ephemeral_env::{EphemeralEnvAllocator, EphemeralSlotKey, SlotLease};
 pub use error::RepositoryError;
 pub use git_root::find_git_work_tree;
 pub use gpu_inventory::{GpuInventorySnapshot, probe_nvidia_gpu_inventory_best_effort};
@@ -35,6 +38,10 @@ pub use path_safety::{
 };
 pub use populi_toml::{
     MeshToml, MeshTomlError, VoxMeshToml, VoxMeshTomlError, read_vox_populi_toml,
+};
+pub use project_capsule_store::{
+    CapsuleManifestRecord, ProjectCapsuleStore, RepoBindingRecord, RepoContextAssets,
+    discover_repo_context_files,
 };
 pub use repo_catalog::{
     ActiveRepoContext, ContractDrift, ContractFileDigest, CrossRepoParityReport,
