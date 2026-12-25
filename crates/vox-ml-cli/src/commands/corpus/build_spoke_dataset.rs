@@ -1527,18 +1527,18 @@ fn synthesize_oratio_asr_pair(idx: usize, dom: &str, keep: bool) -> (String, Str
     let n = (idx % 9) + 1;
     let (raw, fixed, conf) = match idx % 10 {
         0 => (
-            format!("uh cargo build dash p vox {dom} dash dash release dash dash locked"),
-            format!("cargo build -p vox-{dom} --release --locked"),
+            format!("uh cargo build dash p vox {dom} {idx} dash dash release dash dash locked"),
+            format!("cargo build -p vox-{dom}-{idx} --release --locked"),
             0.61f32,
         ),
         1 => (
-            format!("um cargo fmt dash p vox {dom} dash dash check"),
-            format!("cargo fmt -p vox-{dom} --check"),
+            format!("um cargo fmt dash p vox {dom} {idx} dash dash check"),
+            format!("cargo fmt -p vox-{dom}-{idx} --check"),
             0.57f32,
         ),
         2 => (
-            format!("cargo doc dash p vox {dom} dash dash no deps dash dash open"),
-            format!("cargo doc -p vox-{dom} --no-deps --open"),
+            format!("cargo doc dash p vox {dom} {idx} dash dash no deps dash dash open"),
+            format!("cargo doc -p vox-{dom}-{idx} --no-deps --open"),
             0.63f32,
         ),
         3 => (
@@ -1550,14 +1550,16 @@ fn synthesize_oratio_asr_pair(idx: usize, dom: &str, keep: bool) -> (String, Str
         ),
         4 => (
             format!(
-                "um git log dash n {n} dash dash oneline crates slash vox {dom} slash src slash lib dot rs"
+                "um git log dash n {n} dash dash oneline crates slash vox {dom} slash src slash mod_{idx} dot rs"
             ),
-            format!("git log -n {n} --oneline crates/vox-{dom}/src/lib.rs"),
+            format!("git log -n {n} --oneline crates/vox-{dom}/src/mod_{idx}.rs"),
             0.59f32,
         ),
         5 => (
-            format!("git show dash dash name only HEAD tilde {n} dash dash crates slash vox {dom}"),
-            format!("git show --name-only HEAD~{n} -- crates/vox-{dom}"),
+            format!(
+                "git show dash dash name only HEAD tilde {n} dash dash crates slash vox {dom} slash src slash part_{idx} dot rs"
+            ),
+            format!("git show --name-only HEAD~{n} -- crates/vox-{dom}/src/part_{idx}.rs"),
             0.58f32,
         ),
         6 => (
@@ -1578,8 +1580,8 @@ fn synthesize_oratio_asr_pair(idx: usize, dom: &str, keep: bool) -> (String, Str
             0.62f32,
         ),
         _ => (
-            format!("cargo tree dash p vox {dom} dash dash edges normal dash dash depth 2"),
-            format!("cargo tree -p vox-{dom} --edges normal --depth 2"),
+            format!("cargo tree dash p vox {dom} {idx} dash dash edges normal dash dash depth {n}"),
+            format!("cargo tree -p vox-{dom}-{idx} --edges normal --depth {n}"),
             0.60f32,
         ),
     };
@@ -1777,7 +1779,7 @@ fn synthesize_edge_repair_rows(
                 (prompt, response)
             }
             SpokeTarget::VoxArch | SpokeTarget::Rust => {
-                let (prompt, response) = match i % 5 {
+                let (prompt, response) = match idx % 5 {
                     0 => {
                         let sig = format!(
                             "pub fn vox_fix_clavis_id_{idx}(raw: &str) -> Result<String, &'static str>"
@@ -2057,7 +2059,7 @@ fn synthesize_core_fill_rows(
             for i in 0..missing {
                 let idx = offset + i + ((seed as usize) % 9);
                 let sub = SUBSYS[idx % SUBSYS.len()];
-                let (prompt, response) = match i % 8 {
+                let (prompt, response) = match idx % 8 {
                     0 => {
                         let sig = format!(
                             "pub fn vox_arch_{sub}_clavis_norm_{idx}(raw: &str) -> Result<String, &'static str>"
@@ -2991,7 +2993,7 @@ pub fn build_spoke_dataset(args: &BuildSpokeDatasetArgs) -> Result<SpokeDatasetR
                 MixBucket::RefusalOrClarification => cur_refusal += 1,
             }
         }
-        let offset = round * 100_000;
+        let offset = round * 100_003;
         let mut synth: Vec<V7CorpusRow> = Vec::new();
         let min_df_rows = if matches!(args.spoke, SpokeTarget::VoxArch | SpokeTarget::Harness)
             && args.diff_focus_weight > 1.0
