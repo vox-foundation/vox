@@ -231,4 +231,13 @@ describe('ProjectCommandCenter', () => {
       }
     }
   });
+
+  it('hides ProjectTabsBar when no project capsules exist and onNewProject is omitted', () => {
+    const { container } = render(
+      <ProjectTabProvider initialProjects={[]}>
+        <ProjectTabsBar />
+      </ProjectTabProvider>,
+    );
+    expect(container.querySelector('[data-slot="project-tabs-bar"]')).toBeNull();
+  });
 });

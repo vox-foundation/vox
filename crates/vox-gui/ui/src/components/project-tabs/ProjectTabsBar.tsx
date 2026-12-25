@@ -36,6 +36,10 @@ export function ProjectTabsBar({
 }: ProjectTabsBarProps) {
   const { projects, activeProjectId, setActiveProjectId } = useProjectTabs();
 
+  if (projects.length === 0 && !onNewProject) {
+    return null;
+  }
+
   return (
     <div
       data-slot="project-tabs-bar"
