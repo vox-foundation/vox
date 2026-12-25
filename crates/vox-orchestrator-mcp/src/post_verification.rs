@@ -151,6 +151,485 @@ pub fn verifiable_skill_md_path(name: &str, args: &serde_json::Value) -> Option<
     is_skill_md.then(|| path.to_string())
 }
 
+/// Returns the workspace-relative `.py` path to verify, iff `name` is a
+/// file-mutating tool that touched a Python file (`HARNESS-04`). Pure; performs no I/O.
+pub fn verifiable_python_path(name: &str, args: &serde_json::Value) -> Option<String> {
+    if !crate::scope_guard::WRITE_TOOLS.contains(&name) {
+        return None;
+    }
+    let path = crate::scope_guard::PATH_ARG_KEYS
+        .iter()
+        .find_map(|key| args.get(*key).and_then(|v| v.as_str()))?;
+    let is_py = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("py"));
+    is_py.then(|| path.to_string())
+}
+
+/// Returns the workspace-relative TypeScript/JavaScript/Svelte path to verify, iff `name` is a
+/// file-mutating tool that touched a `.ts`/`.tsx`/`.js`/`.jsx`/`.svelte` file (`HARNESS-04`). Pure; no I/O.
+pub fn verifiable_typescript_path(name: &str, args: &serde_json::Value) -> Option<String> {
+    if !crate::scope_guard::WRITE_TOOLS.contains(&name) {
+        return None;
+    }
+    let path = crate::scope_guard::PATH_ARG_KEYS
+        .iter()
+        .find_map(|key| args.get(*key).and_then(|v| v.as_str()))?;
+    let is_ts = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            matches!(
+                e.to_ascii_lowercase().as_str(),
+                "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" | "svelte"
+            )
+        });
+    is_ts.then(|| path.to_string())
+}
+
+/// Returns the workspace-relative `.go` path to verify, iff `name` is a
+/// file-mutating tool that touched a Go source file (`HARNESS-04`). Pure; performs no I/O.
+pub fn verifiable_go_path(name: &str, args: &serde_json::Value) -> Option<String> {
+    if !crate::scope_guard::WRITE_TOOLS.contains(&name) {
+        return None;
+    }
+    let path = crate::scope_guard::PATH_ARG_KEYS
+        .iter()
+        .find_map(|key| args.get(*key).and_then(|v| v.as_str()))?;
+    let is_go = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("go"));
+    is_go.then(|| path.to_string())
+}
+
+fn run_command_bounded(
+    cmd: &mut std::process::Command,
+    timeout: std::time::Duration,
+) -> Option<std::process::Output> {
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = cmd.spawn().ok()?;
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return child.wait_with_output().ok(),
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
+/// Bounded in-memory Python syntax check via `python3 -B -c "import ast, sys; ..."` (`HARNESS-04`).
+/// Leaves zero `__pycache__` artifacts in the repository and skips cleanly (`Ok(())`) when
+/// `python3` is not installed or times out after 5s.
+pub fn verify_python_file_syntax(resolved_path: &std::path::Path) -> Result<(), String> {
+    let Ok(python_bin) = which::which("python3").or_else(|_| which::which("python")) else {
+        return Ok(());
+    };
+    let mut cmd = std::process::Command::new(python_bin);
+    // -I: ignore cwd, user site-packages and PYTHON* so a workspace `ast.py` cannot run.
+    cmd.arg("-I")
+        .arg("-B")
+        .arg("-c")
+        .arg("import ast, sys; ast.parse(open(sys.argv[1], 'rb').read(), filename=sys.argv[1])")
+        .arg(resolved_path);
+    let Some(out) = run_command_bounded(&mut cmd, std::time::Duration::from_secs(5)) else {
+        return Ok(());
+    };
+    if out.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let first = stderr
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("Python syntax error")
+        .trim();
+    Err(first.to_string())
+}
+
+fn preceding_ident_is_js_keyword(bytes: &[u8], quote_idx: usize) -> bool {
+    let mut start = quote_idx;
+    while start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_') {
+        start -= 1;
+    }
+    matches!(
+        &bytes[start..quote_idx],
+        b"return"
+            | b"case"
+            | b"typeof"
+            | b"throw"
+            | b"yield"
+            | b"await"
+            | b"in"
+            | b"of"
+            | b"else"
+            | b"delete"
+            | b"void"
+            | b"new"
+    )
+}
+
+/// Fast `<1ms` lexical delimiter-balance check for TypeScript/JavaScript edits (`HARNESS-04`).
+/// Respects single/double/template strings (`${...}` expressions) and `//` + `/* */` comments.
+pub fn verify_balanced_js_ts_delimiters(source: &str) -> Result<(), String> {
+    verify_balanced_js_ts_delimiters_with_jsx(source, true)
+}
+
+/// Variant allowing callers to disable JSX-text apostrophe tolerance on non-JSX `.ts`/`.js` files.
+pub fn verify_balanced_js_ts_delimiters_with_jsx(
+    source: &str,
+    allow_jsx_apostrophes: bool,
+) -> Result<(), String> {
+    let bytes = source.as_bytes();
+    let mut i = 0usize;
+    let mut stack: Vec<(u8, usize)> = Vec::new();
+    let mut line = 1usize;
+    let mut template_expr_depths: Vec<usize> = Vec::new();
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\n' {
+            line += 1;
+            i += 1;
+            continue;
+        }
+        // Line comment
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        // Block comment
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                if bytes[i] == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        // Single or double quoted string (JS/TS strings cannot span unescaped newlines;
+        // ignore English apostrophe contractions inside JSX text like `Don't` on `.tsx`/`.jsx`
+        // files when not preceded by a JS keyword like `return'x'`).
+        if b == b'\'' || b == b'"' {
+            if allow_jsx_apostrophes
+                && b == b'\''
+                && i > 0
+                && i + 1 < bytes.len()
+                && bytes[i - 1].is_ascii_alphabetic()
+                && bytes[i + 1].is_ascii_alphabetic()
+                && !preceding_ident_is_js_keyword(bytes, i)
+            {
+                i += 1;
+                continue;
+            }
+            let quote = b;
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    if i + 1 < bytes.len() && bytes[i + 1] == b'\n' {
+                        line += 1;
+                    }
+                    i = (i + 2).min(bytes.len());
+                    continue;
+                }
+                if bytes[i] == b'\n' {
+                    // Unescaped newline terminates malformed/JSX-text quote so it cannot
+                    // swallow subsequent closing braces in the file.
+                    line += 1;
+                    i += 1;
+                    break;
+                }
+                if bytes[i] == quote {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        // Template literal
+        if b == b'`' {
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                    continue;
+                }
+                if bytes[i] == b'\n' {
+                    line += 1;
+                }
+                if bytes[i] == b'$' && i + 1 < bytes.len() && bytes[i + 1] == b'{' {
+                    template_expr_depths.push(stack.len());
+                    stack.push((b'{', line));
+                    i += 2;
+                    break;
+                }
+                if bytes[i] == b'`' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        match b {
+            b'(' | b'[' | b'{' => stack.push((b, line)),
+            b')' | b']' | b'}' => {
+                let expected = match b {
+                    b')' => b'(',
+                    b']' => b'[',
+                    _ => b'{',
+                };
+                match stack.pop() {
+                    Some((open, _)) if open == expected => {
+                        if b == b'}' && template_expr_depths.last() == Some(&stack.len()) {
+                            template_expr_depths.pop();
+                            i += 1;
+                            // Resume scanning the enclosing template literal until next `${` or `` ` ``.
+                            while i < bytes.len() {
+                                if bytes[i] == b'\\' {
+                                    i = (i + 2).min(bytes.len());
+                                    continue;
+                                }
+                                if bytes[i] == b'\n' {
+                                    line += 1;
+                                }
+                                if bytes[i] == b'$' && i + 1 < bytes.len() && bytes[i + 1] == b'{' {
+                                    template_expr_depths.push(stack.len());
+                                    stack.push((b'{', line));
+                                    i += 2;
+                                    break;
+                                }
+                                if bytes[i] == b'`' {
+                                    i += 1;
+                                    break;
+                                }
+                                i += 1;
+                            }
+                            continue;
+                        }
+                    }
+                    Some((open, open_line)) => {
+                        return Err(format!(
+                            "mismatched delimiter `{}` at line {line} (expected close for `{}` opened at line {open_line})",
+                            b as char, open as char
+                        ));
+                    }
+                    None => {
+                        return Err(format!(
+                            "unexpected closing delimiter `{}` at line {line}",
+                            b as char
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    if let Some((open, open_line)) = stack.last() {
+        return Err(format!(
+            "unclosed delimiter `{}` opened at line {open_line}",
+            *open as char
+        ));
+    }
+    Ok(())
+}
+
+/// Extracts `<script ...>...</script>` blocks from a `.svelte` file (skipping `<!-- ... -->`
+/// HTML comments and enforcing tag-name boundaries) and verifies JS/TS delimiter balance inside
+/// each script block so HTML markup contractions never false-positive.
+pub fn verify_svelte_script_delimiters(source: &str) -> Result<(), String> {
+    let lower = source.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let mut cursor = 0usize;
+    while cursor < bytes.len() {
+        // Operate strictly on byte slices so multibyte UTF-8 characters (e.g. `café`)
+        // before `<script>` can never cause a UTF-8 char-boundary panic.
+        if bytes[cursor..].starts_with(b"<!--") {
+            if let Some(rel_end) = bytes[cursor + 4..].windows(3).position(|w| w == b"-->") {
+                cursor = cursor + 4 + rel_end + 3;
+                continue;
+            }
+            break;
+        }
+        if bytes[cursor..].starts_with(b"<script") {
+            let after_tag = bytes.get(cursor + 7).copied();
+            if matches!(after_tag, Some(b'>' | b' ' | b'\t' | b'\r' | b'\n')) {
+                let Some(rel_gt) = bytes[cursor..].iter().position(|&b| b == b'>') else {
+                    return Err("unclosed `<script` tag in Svelte file".to_string());
+                };
+                let body_start = cursor + rel_gt + 1;
+                let Some(rel_close) = bytes[body_start..]
+                    .windows(9)
+                    .position(|w| w == b"</script>")
+                else {
+                    return Err("missing `</script>` closing tag in Svelte file".to_string());
+                };
+                let body_end = body_start + rel_close;
+                verify_balanced_js_ts_delimiters_with_jsx(&source[body_start..body_end], false)?;
+                cursor = body_end + 9;
+                continue;
+            }
+        }
+        cursor += 1;
+    }
+    Ok(())
+}
+
+/// Fast `<1ms` lexical delimiter-balance check for Go edits (`HARNESS-04`).
+/// Respects Go raw strings (`` `...` `` with NO backslash escapes or `${}` interpolation),
+/// double-quoted strings, rune literals (`'x'`, `'\''`), and `//` + `/* */` comments.
+pub fn verify_balanced_go_delimiters(source: &str) -> Result<(), String> {
+    let bytes = source.as_bytes();
+    let mut i = 0usize;
+    let mut stack: Vec<(u8, usize)> = Vec::new();
+    let mut line = 1usize;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'\n' {
+            line += 1;
+            i += 1;
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                if bytes[i] == b'\n' {
+                    line += 1;
+                }
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        if b == b'"' || b == b'\'' {
+            let quote = b;
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                    continue;
+                }
+                if bytes[i] == b'\n' {
+                    line += 1;
+                    i += 1;
+                    break;
+                }
+                if bytes[i] == quote {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        // Go raw string literal: backtick-to-backtick, NO backslash escapes.
+        if b == b'`' {
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\n' {
+                    line += 1;
+                }
+                if bytes[i] == b'`' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        match b {
+            b'(' | b'[' | b'{' => stack.push((b, line)),
+            b')' | b']' | b'}' => {
+                let expected = match b {
+                    b')' => b'(',
+                    b']' => b'[',
+                    _ => b'{',
+                };
+                match stack.pop() {
+                    Some((open, _)) if open == expected => {}
+                    Some((open, open_line)) => {
+                        return Err(format!(
+                            "mismatched delimiter `{}` at line {line} (expected close for `{}` opened at line {open_line})",
+                            b as char, open as char
+                        ));
+                    }
+                    None => {
+                        return Err(format!(
+                            "unexpected closing delimiter `{}` at line {line}",
+                            b as char
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    if let Some((open, open_line)) = stack.last() {
+        return Err(format!(
+            "unclosed delimiter `{}` opened at line {open_line}",
+            *open as char
+        ));
+    }
+    Ok(())
+}
+
+/// Bounded non-blocking Go syntax check via `gofmt -e` (5s timeout) when installed, falling back to
+/// `verify_balanced_go_delimiters` when `gofmt` is unavailable or times out (`HARNESS-04`).
+pub fn verify_go_file_syntax(resolved_path: &std::path::Path, text: &str) -> Result<(), String> {
+    if let Ok(gofmt_bin) = which::which("gofmt") {
+        let mut cmd = std::process::Command::new(gofmt_bin);
+        cmd.arg("-e").arg(resolved_path);
+        if let Some(out) = run_command_bounded(&mut cmd, std::time::Duration::from_secs(5)) {
+            if out.status.success() {
+                return Ok(());
+            }
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let first = stderr
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("Go syntax error")
+                .trim();
+            return Err(first.to_string());
+        }
+    }
+    verify_balanced_go_delimiters(text)
+}
+
 /// Phase 156 (`SOTA-RS-STRUCT-01..03`): Structural AST/module integrity check for `.rs` edits
 /// (including non-standalone files that import `crate::`/`super::`):
 /// 1. Flags duplicate un-gated top-level `fn`, `struct`, `enum`, `trait`, or `type` definitions
@@ -167,7 +646,8 @@ pub fn verify_rust_module_structural_integrity(
 
 /// Run auto-verification for a just-succeeded mutating tool, returning the (already
 /// attached) payload. No-op (returns `payload` unchanged) when disabled, when the tool
-/// didn't touch a `.vox`, `.rs`, `SKILL.md`, or `.md`/`.mdx` file, or when the file checks clean.
+/// didn't touch a `.vox`, `.rs`, `.py`, `.ts`/`.tsx`/`.js`/`.jsx`, `SKILL.md`, or `.md`/`.mdx`
+/// file, or when the file checks clean.
 pub async fn verify_and_attach(
     state: &ServerState,
     name: &str,
@@ -203,32 +683,39 @@ pub async fn verify_and_attach(
         }
         return payload;
     }
-    // SOTA-VERIFY-02: Inline Rust (`syn` + policy detectors + standalone `rustc --emit=metadata` borrow/type check)
+    // SOTA-VERIFY-02 + HARNESS-04: Inline Rust verification.
+    // Vox-monorepo policy checks (`verify_rust_workspace_roundtrip`) run ONLY when the active
+    // repository is the Vox monorepo; external Rust repos still get full `syn` syntax/structural
+    // integrity checks and standalone `rustc --emit=metadata` borrow/type checking without
+    // false rejections from Vox-internal Clavis/crypto rules.
     if let Some(rs_rel) = verifiable_rust_path(name, args)
         && let Ok(resolved) =
             crate::workspace_path::resolve_existing_path_in_repository(state, &rs_rel)
         && let Ok(text) = tokio::fs::read_to_string(&resolved).await
     {
-        let rt = vox_corpus::training::spoke_roundtrip::verify_rust_workspace_roundtrip(
-            "post_verify_rs",
-            "inline rust post-write check",
-            &text,
-        );
-        if !rt.oracle_receipt.passed {
-            let first = rt
-                .oracle_receipt
-                .diagnostics
-                .first()
-                .map(String::as_str)
-                .unwrap_or("Rust syntax or policy violation");
-            let advisory = format!(
-                "AUTO_VERIFICATION_FAILED: your Rust edit to `{rs_rel}` failed syntax/policy verification ({first}). Fix the file before continuing."
+        let is_vox_monorepo = state.repository.workspace_fingerprint().is_vox_monorepo;
+        if is_vox_monorepo {
+            let rt = vox_corpus::training::spoke_roundtrip::verify_rust_workspace_roundtrip(
+                "post_verify_rs",
+                "inline rust post-write check",
+                &text,
             );
-            return attach_advisory(payload, advisory);
+            if !rt.oracle_receipt.passed {
+                let first = rt
+                    .oracle_receipt
+                    .diagnostics
+                    .first()
+                    .map(String::as_str)
+                    .unwrap_or("Rust syntax or policy violation");
+                let advisory = format!(
+                    "AUTO_VERIFICATION_FAILED: your Rust edit to `{rs_rel}` failed syntax/policy verification ({first}). Fix the file before continuing."
+                );
+                return attach_advisory(payload, advisory);
+            }
         }
         if let Err(struct_err) = verify_rust_module_structural_integrity(&resolved, &text) {
             let advisory = format!(
-                "AUTO_VERIFICATION_FAILED: your Rust edit to `{rs_rel}` failed module/symbol structural verification ({struct_err}). Fix the error before continuing."
+                "AUTO_VERIFICATION_FAILED: your Rust edit to `{rs_rel}` failed syntax/structural verification ({struct_err}). Fix the error before continuing."
             );
             return attach_advisory(payload, advisory);
         }
@@ -247,7 +734,51 @@ pub async fn verify_and_attach(
         }
         return payload;
     }
-    // SOTA-VERIFY-03: Inline SKILL.md agentskills.io frontmatter + embedded .vox doctest verification
+    // HARNESS-04: Bounded non-blocking Python syntax check (`python3 -B -m py_compile` if present).
+    if let Some(py_rel) = verifiable_python_path(name, args)
+        && let Ok(resolved) =
+            crate::workspace_path::resolve_existing_path_in_repository(state, &py_rel)
+        && let Err(py_err) = verify_python_file_syntax(&resolved)
+    {
+        let advisory = format!(
+            "AUTO_VERIFICATION_FAILED: your Python edit to `{py_rel}` failed `py_compile` syntax verification ({py_err}). Fix the file before continuing."
+        );
+        return attach_advisory(payload, advisory);
+    }
+    // HARNESS-04: Fast lexical delimiter-balance check for TypeScript/JavaScript/Svelte edits.
+    if let Some(ts_rel) = verifiable_typescript_path(name, args)
+        && let Ok(resolved) =
+            crate::workspace_path::resolve_existing_path_in_repository(state, &ts_rel)
+        && let Ok(text) = tokio::fs::read_to_string(&resolved).await
+    {
+        let ext = resolved
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase());
+        let check = match ext.as_deref() {
+            Some("svelte") => verify_svelte_script_delimiters(&text),
+            Some("tsx" | "jsx") => verify_balanced_js_ts_delimiters_with_jsx(&text, true),
+            _ => verify_balanced_js_ts_delimiters_with_jsx(&text, false),
+        };
+        if let Err(ts_err) = check {
+            let advisory = format!(
+                "AUTO_VERIFICATION_FAILED: your TypeScript/JavaScript edit to `{ts_rel}` failed delimiter-balance verification ({ts_err}). Fix the file before continuing."
+            );
+            return attach_advisory(payload, advisory);
+        }
+    }
+    // HARNESS-04: Bounded Go syntax check (`gofmt -e` when present, else Go delimiter balance).
+    if let Some(go_rel) = verifiable_go_path(name, args)
+        && let Ok(resolved) =
+            crate::workspace_path::resolve_existing_path_in_repository(state, &go_rel)
+        && let Ok(text) = tokio::fs::read_to_string(&resolved).await
+        && let Err(go_err) = verify_go_file_syntax(&resolved, &text)
+    {
+        let advisory = format!(
+            "AUTO_VERIFICATION_FAILED: your Go edit to `{go_rel}` failed syntax verification ({go_err}). Fix the file before continuing."
+        );
+        return attach_advisory(payload, advisory);
+    }
     if let Some(skill_rel) = verifiable_skill_md_path(name, args)
         && let Ok(resolved) =
             crate::workspace_path::resolve_existing_path_in_repository(state, &skill_rel)
@@ -293,7 +824,6 @@ pub async fn verify_and_attach(
     }
     payload
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,6 +1207,199 @@ pub mod sub {
         assert!(
             mod_err
                 .contains("unresolved out-of-line `mod __definitely_missing_unconditional_sub__;`")
+        );
+    }
+
+    #[test]
+    fn python_and_typescript_verifiable_path_and_syntax_helpers_work() {
+        let py_args = json!({ "file_path": "services/worker.py" });
+        assert_eq!(
+            verifiable_python_path("vox_apply_structured_edit", &py_args),
+            Some("services/worker.py".to_string())
+        );
+        assert_eq!(verifiable_python_path("vox_git_status", &py_args), None);
+
+        let ts_args = json!({ "path": "src/App.tsx" });
+        assert_eq!(
+            verifiable_typescript_path("vox_apply_structured_edit", &ts_args),
+            Some("src/App.tsx".to_string())
+        );
+        let svelte_args = json!({ "path": "src/Widget.svelte" });
+        assert_eq!(
+            verifiable_typescript_path("vox_apply_structured_edit", &svelte_args),
+            Some("src/Widget.svelte".to_string())
+        );
+        assert_eq!(
+            verifiable_typescript_path("vox_apply_structured_edit", &py_args),
+            None
+        );
+
+        let go_args = json!({ "file_path": "cmd/server/main.go" });
+        assert_eq!(
+            verifiable_go_path("vox_apply_structured_edit", &go_args),
+            Some("cmd/server/main.go".to_string())
+        );
+        assert_eq!(verifiable_go_path("vox_git_status", &go_args), None);
+        assert_eq!(
+            verifiable_go_path("vox_apply_structured_edit", &ts_args),
+            None
+        );
+
+        // Balanced TS/JSX including strings, comments, template expressions, and JSX apostrophes
+        let ok_ts = r#"
+// unmatched brace in comment: {
+export function greet(name: string): string {
+  const msg = `hello ${name.trim()} {not a block}`;
+  return <p>Don't panic {msg + "}"}</p>;
+}
+"#;
+        assert!(verify_balanced_js_ts_delimiters(ok_ts).is_ok());
+
+        // Broken TS with unclosed brace
+        let bad_ts = "export function broken(x: number) { return (x + 1; }\n";
+        let err = verify_balanced_js_ts_delimiters(bad_ts).expect_err("unbalanced paren must fail");
+        assert!(err.contains("mismatched") || err.contains("unclosed"));
+
+        // Pure TS (allow_jsx_apostrophes = false): keyword-adjacent string and string concat pass
+        assert!(
+            verify_balanced_js_ts_delimiters_with_jsx(
+                "export function f() { const s = 'don' + 't'; return'{' + s; }\n",
+                false
+            )
+            .is_ok()
+        );
+
+        // Svelte: multibyte UTF-8 (`café`), HTML markup apostrophes, and commented `<script` pass
+        let ok_svelte = "<!-- café ignore <script without close -->\n<p>café</p>\n<script lang=\"ts\">\nexport let ready = true;\nfunction f() { return ready ? 'yes' : 'no'; }\n</script>\n<p>Users' settings — don't worry {ready}</p>\n";
+        assert!(verify_svelte_script_delimiters(ok_svelte).is_ok());
+        let bad_svelte =
+            "<script lang=\"ts\">\nfunction f() { return (1 + 2; }\n</script>\n<p>hi</p>\n";
+        assert!(verify_svelte_script_delimiters(bad_svelte).is_err());
+
+        // Go: raw backtick strings with trailing backslash and `${` must NOT false-positive
+        let ok_go = "package main\nfunc main() {\n\traw := `C:\\foo\\`\n\ttpl := `hello ${unclosed`\n\t_ = raw + tpl\n}\n";
+        assert!(verify_balanced_go_delimiters(ok_go).is_ok());
+        let bad_go = "package main\nfunc main() { return (1 + 2 }\n";
+        assert!(verify_balanced_go_delimiters(bad_go).is_err());
+
+        // Python & Go syntax checks on temp files
+        let dir = tempfile::tempdir().expect("tempdir");
+        let good_go = dir.path().join("main.go");
+        std::fs::write(&good_go, ok_go).unwrap();
+        assert!(verify_go_file_syntax(&good_go, ok_go).is_ok());
+        let bad_go_path = dir.path().join("bad.go");
+        std::fs::write(&bad_go_path, bad_go).unwrap();
+        assert!(verify_go_file_syntax(&bad_go_path, bad_go).is_err());
+
+        let good_py = dir.path().join("good.py");
+        std::fs::write(
+            &good_py,
+            "def add(a: int, b: int) -> int:\n    return a + b\n",
+        )
+        .unwrap();
+        assert!(verify_python_file_syntax(&good_py).is_ok());
+        // In-memory `ast.parse` MUST leave zero `__pycache__` artifacts in the user's repo.
+        assert!(
+            !dir.path().join("__pycache__").exists(),
+            "Python syntax verification must not create __pycache__"
+        );
+
+        if which::which("python3").is_ok() {
+            let bad_py = dir.path().join("bad.py");
+            std::fs::write(&bad_py, "def broken(:\n    pass\n").unwrap();
+            assert!(verify_python_file_syntax(&bad_py).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn external_rust_repo_skips_vox_monorepo_policy_but_still_catches_syntax_errors() {
+        use std::sync::Arc;
+        use tokio::sync::Mutex;
+        use vox_orchestrator::{
+            AffinityGroupRegistry, Orchestrator, OrchestratorConfig, SessionConfig, SessionManager,
+        };
+        use vox_repository::{RepoCapabilities, RepositoryContext};
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            tmp.path().join("Cargo.toml"),
+            "[package]\nname = \"ext-crypto-tool\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        let cfg = OrchestratorConfig::for_testing();
+        let orch = Arc::new(Orchestrator::with_groups(
+            cfg.clone(),
+            AffinityGroupRegistry::new(vec![]),
+        ));
+        let sm = SessionManager::new(SessionConfig {
+            persist: false,
+            sessions_dir: tmp.path().join("sessions"),
+            ..SessionConfig::default()
+        })
+        .expect("session manager");
+        let repo = RepositoryContext {
+            root: tmp.path().to_path_buf(),
+            git_root: None,
+            repository_id: "ext-rust-test".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: true,
+                node_workspace: false,
+                python_project: false,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        let mut state = crate::server_state::ServerState::hermetic_stub(
+            cfg,
+            repo,
+            orch,
+            Arc::new(Mutex::new(sm)),
+            vox_skills::new_registry_arc(),
+        );
+        state.workspace_root = Some(tmp.path().to_path_buf());
+        let ok_payload =
+            serde_json::json!({ "success": true, "data": { "written": true } }).to_string();
+
+        // External Rust using `std::env::var` and `crate::` must NOT fail Vox-monorepo Clavis/crypto rules
+        let ext_ok = tmp.path().join("ext_ok.rs");
+        std::fs::write(
+            &ext_ok,
+            "use crate::foo;\npub fn read_cfg() -> Option<String> { std::env::var(\"APP_TOKEN\").ok() }\n",
+        )
+        .unwrap();
+        let out_ok = verify_and_attach(
+            &state,
+            "vox_apply_structured_edit",
+            &serde_json::json!({ "path": "ext_ok.rs" }),
+            ok_payload.clone(),
+        )
+        .await;
+        let v_ok: serde_json::Value = serde_json::from_str(&out_ok).expect("json");
+        assert!(
+            v_ok.get("auto_verification_failed").is_none(),
+            "external Rust repo must not fail Vox-monorepo env/crypto policies: {out_ok}"
+        );
+
+        // Broken Rust syntax in an external repo MUST still fail verification
+        let ext_bad = tmp.path().join("ext_bad.rs");
+        std::fs::write(&ext_bad, "pub fn broken( { let x = ; }\n").unwrap();
+        let out_bad = verify_and_attach(
+            &state,
+            "vox_apply_structured_edit",
+            &serde_json::json!({ "path": "ext_bad.rs" }),
+            ok_payload,
+        )
+        .await;
+        let v_bad: serde_json::Value = serde_json::from_str(&out_bad).expect("json");
+        assert_eq!(
+            v_bad["auto_verification_failed"],
+            serde_json::json!(true),
+            "broken syntax in external Rust repo must still fail verification: {out_bad}"
         );
     }
 }

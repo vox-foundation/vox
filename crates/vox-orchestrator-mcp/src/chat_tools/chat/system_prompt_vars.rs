@@ -22,6 +22,14 @@ pub struct SystemPromptRuntimeVars {
     pub model_id: String,
     #[serde(default)]
     pub cognitive_profile: String,
+    #[serde(default)]
+    pub workspace_target: String,
+    #[serde(default)]
+    pub code_language: String,
+    #[serde(default)]
+    pub detection_reason: String,
+    #[serde(default)]
+    pub spoke_policy: String,
 }
 
 impl Default for SystemPromptRuntimeVars {
@@ -39,6 +47,10 @@ impl Default for SystemPromptRuntimeVars {
             active_file: String::new(),
             model_id: "auto".to_string(),
             cognitive_profile: "standard".to_string(),
+            workspace_target: String::new(),
+            code_language: String::new(),
+            detection_reason: String::new(),
+            spoke_policy: String::new(),
         }
     }
 }
@@ -96,6 +108,18 @@ pub(crate) fn build_volatile_turn_system_rider(
     }
     if !vars.active_spoke.is_empty() {
         out.push_str(&format!("Active Spoke: {}\n", vars.active_spoke));
+    }
+    if !vars.workspace_target.is_empty() {
+        out.push_str(&format!("Workspace Target: {}\n", vars.workspace_target));
+    }
+    if !vars.code_language.is_empty() {
+        out.push_str(&format!("Code Language: {}\n", vars.code_language));
+    }
+    if !vars.spoke_policy.is_empty() {
+        out.push_str(&format!("Spoke Policy: {}\n", vars.spoke_policy));
+    }
+    if !vars.detection_reason.is_empty() {
+        out.push_str(&format!("Detection Reason: {}\n", vars.detection_reason));
     }
     if !vars.model_id.is_empty() {
         out.push_str(&format!("Model ID: {}\n", vars.model_id));
@@ -202,14 +226,18 @@ pub fn build_live_runtime_vars(
         active_file: active_file.unwrap_or_default().to_string(),
         model_id: "auto".to_string(),
         cognitive_profile: "standard".to_string(),
+        workspace_target: String::new(),
+        code_language: String::new(),
+        detection_reason: String::new(),
+        spoke_policy: String::new(),
     }
 }
 
 /// Interpolates only day-stable placeholders (`user_timezone`, `user_locale`, `user_language`,
 /// `user_platform`, `workspace_root`, `git_branch`, `active_spoke`, and day-level `date_str`)
 /// while neutralizing per-turn volatile tokens (`active_file`, `session_id`, `model_id`,
-/// `cognitive_profile`, `current_datetime`) so the static system prefix remains `>= 0.99`
-/// byte-stable across turns (`CONT-04`).
+/// `cognitive_profile`, `current_datetime`, `workspace_target`, `code_language`) so the static
+/// system prefix remains `>= 0.99` byte-stable across turns (`CONT-04`).
 #[must_use]
 pub fn interpolate_static_system_prompt_variables(
     template: &str,
@@ -246,10 +274,19 @@ pub fn interpolate_static_system_prompt_variables(
         .replace("{{model_id}}", "auto")
         .replace("$cognitive_profile", "standard")
         .replace("{{cognitive_profile}}", "standard")
+        .replace("$workspace_target", "")
+        .replace("{{workspace_target}}", "")
+        .replace("$code_language", "")
+        .replace("{{code_language}}", "")
+        .replace("$spoke_policy", "")
+        .replace("{{spoke_policy}}", "")
+        .replace("$detection_reason", "")
+        .replace("{{detection_reason}}", "")
 }
 
 /// Interpolates volatile per-turn tokens (`active_file`, `session_id`, `model_id`,
-/// `cognitive_profile`, `current_datetime`, `active_spoke`) in a volatile turn rider template.
+/// `cognitive_profile`, `current_datetime`, `active_spoke`, `workspace_target`,
+/// `code_language`, `spoke_policy`, `detection_reason`) in a volatile turn rider template.
 #[must_use]
 pub fn interpolate_volatile_tokens(template: &str, vars: &SystemPromptRuntimeVars) -> String {
     template
@@ -265,11 +302,20 @@ pub fn interpolate_volatile_tokens(template: &str, vars: &SystemPromptRuntimeVar
         .replace("{{model_id}}", &vars.model_id)
         .replace("$cognitive_profile", &vars.cognitive_profile)
         .replace("{{cognitive_profile}}", &vars.cognitive_profile)
+        .replace("$workspace_target", &vars.workspace_target)
+        .replace("{{workspace_target}}", &vars.workspace_target)
+        .replace("$code_language", &vars.code_language)
+        .replace("{{code_language}}", &vars.code_language)
+        .replace("$spoke_policy", &vars.spoke_policy)
+        .replace("{{spoke_policy}}", &vars.spoke_policy)
+        .replace("$detection_reason", &vars.detection_reason)
+        .replace("{{detection_reason}}", &vars.detection_reason)
 }
 
 /// Replaces `$current_datetime`, `$user_timezone`, `$user_locale`, `$user_language`,
 /// `$user_platform`, `$workspace_root`, `$git_branch`, `$active_spoke`, `$session_id`,
-/// `$active_file`, `$model_id`, and `$cognitive_profile` in `template` (`T3-RULES-SEARCH-02`, `T3-PROMPT-LOOP-01`).
+/// `$active_file`, `$model_id`, `$cognitive_profile`, `$workspace_target`, `$code_language`,
+/// `$spoke_policy`, and `$detection_reason` in `template` (`T3-RULES-SEARCH-02`, `T3-PROMPT-LOOP-01`).
 #[must_use]
 pub fn interpolate_system_prompt_variables(
     template: &str,
@@ -288,8 +334,11 @@ pub fn interpolate_system_prompt_variables(
         .replace("$active_file", &vars.active_file)
         .replace("$model_id", &vars.model_id)
         .replace("$cognitive_profile", &vars.cognitive_profile)
+        .replace("$workspace_target", &vars.workspace_target)
+        .replace("$code_language", &vars.code_language)
+        .replace("$spoke_policy", &vars.spoke_policy)
+        .replace("$detection_reason", &vars.detection_reason)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,6 +358,7 @@ mod tests {
             active_file: "crates/vox-orchestrator/src/lib.rs".into(),
             model_id: "claude-sonnet-4-6".into(),
             cognitive_profile: "reasoning".into(),
+            ..SystemPromptRuntimeVars::default()
         };
         let rendered = interpolate_system_prompt_variables(
             "Now=$current_datetime TZ=$user_timezone Loc=$user_locale Lang=$user_language OS=$user_platform Root=$workspace_root Branch=$git_branch Spoke=$active_spoke Sess=$session_id File=$active_file Model=$model_id Profile=$cognitive_profile",
@@ -397,5 +447,28 @@ mod tests {
         assert_eq!(static_prefix, reinterpolated);
         assert!(!static_prefix.contains("crates/vox-scientia/src/lib.rs"));
         assert!(!reinterpolated.contains("crates/vox-gui/ui/src/App.tsx"));
+    }
+
+    #[test]
+    fn volatile_rider_surfaces_workspace_target_and_language_without_polluting_static_prefix() {
+        let vars = SystemPromptRuntimeVars {
+            workspace_target: "python".into(),
+            code_language: "python".into(),
+            spoke_policy: "base_plus_harness".into(),
+            detection_reason: "turn signal: active_file=.py".into(),
+            active_file: "services/worker.py".into(),
+            ..SystemPromptRuntimeVars::default()
+        };
+        let rider = build_volatile_turn_system_rider("Normal", None, &vars);
+        assert!(rider.contains("Workspace Target: python"));
+        assert!(rider.contains("Code Language: python"));
+        assert!(rider.contains("Spoke Policy: base_plus_harness"));
+        assert!(rider.contains("Detection Reason: turn signal: active_file=.py"));
+
+        let static_out = interpolate_static_system_prompt_variables(
+            "Target=$workspace_target Lang={{code_language}}",
+            &vars,
+        );
+        assert_eq!(static_out, "Target= Lang=");
     }
 }

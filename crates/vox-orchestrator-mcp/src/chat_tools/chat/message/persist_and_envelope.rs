@@ -31,8 +31,8 @@ pub(super) async fn persist_and_build_chat_envelope(
     llm_started: std::time::Instant,
     intent: &super::super::research_intent::ResearchIntent,
     mut research_trace: super::super::research_turn::ResearchTrace,
+    workspace_ctx: &vox_orchestrator::mode::ResolvedWorkspaceContext,
 ) -> Value {
-    // 4. Persist to session-scoped history.
     //
     // The history key is derived from `params.session_id` (defaulting to `"default"`).
     // Each distinct value yields an independent key, preventing context bleeding
@@ -533,6 +533,12 @@ pub(super) async fn persist_and_build_chat_envelope(
         "ttft_ms": turn_ttft_ms,
         "tpot_ms": turn_tpot_ms,
         "classified_spoke": turn_classified_spoke,
+        "workspace_target": workspace_ctx.target.as_str(),
+        "code_language": workspace_ctx.language.as_str(),
+        "spoke_policy": workspace_ctx.spoke_policy.to_label(),
+        "detection_tier": workspace_ctx.detection_tier.as_str(),
+        "detection_reason": workspace_ctx.reason,
+        "excluded_mens_spokes": workspace_ctx.excluded_mens_spokes,
         "turn_tool_ledger_count": turn_tool_ledger.len(),
         "quality_score": quality_metrics.quality_score,
         "quality_bucket": quality_metrics.bucket,

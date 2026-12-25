@@ -2232,4 +2232,121 @@ mod phase636_single_funnel_tests {
             decide(&genius_req, &reg).expect("genius clutch also skips regressed latest");
         assert_eq!(genius_dec.selected_model, "google/gemini-3.1-pro");
     }
+
+    #[test]
+    fn workspace_context_excludes_vox_lang_and_vox_arch_adapters_on_foreign_python_turns_across_all_clutches()
+     {
+        use crate::mode::{
+            ClutchProfile, RepoContextHints, SpokeRoutingPolicy, TurnContextInput,
+            resolve_workspace_turn_context,
+        };
+        use crate::models::spec::PricingSource;
+        use crate::models::{ModelCapabilities, ModelTier, StrengthTag};
+
+        let mut reg = ModelRegistry::default();
+        let make_local = |id: &str, writes_vox: bool| ModelSpec {
+            id: id.into(),
+            canonical_slug: id.into(),
+            provider: "vox-local".into(),
+            provider_type: ProviderType::VoxLocal,
+            max_tokens: 32_768,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            observed_cost_per_1k: None,
+            strengths: vec![StrengthTag::Codegen, StrengthTag::Debugging],
+            capabilities: ModelCapabilities {
+                max_context: 32_768,
+                writes_vox,
+                tier: ModelTier::Pro,
+                param_count_b: Some(9.0),
+                ..Default::default()
+            },
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::Bootstrap,
+            supported_parameters: vec![],
+        };
+        // Register two Vox-domain LoRAs + one neutral local base/harness model (all zero-cost local, no cloud keys needed).
+        reg.register(make_local("mens/qwen3.5-9b-vox-lang", true));
+        reg.register(make_local("mens/qwen3.5-9b-vox-arch", false));
+        reg.register(make_local("mens/qwen3.5-9b-harness", false));
+
+        // 1. Foreign Python workspace: all 4 clutches MUST exclude vox-lang and vox-arch adapters!
+        let py_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add pytest fixture for fastapi endpoint",
+            active_file: Some("tests/test_api.py"),
+            repo_hints: RepoContextHints {
+                python_project: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        for clutch in [
+            ClutchProfile::Free,
+            ClutchProfile::Efficiency,
+            ClutchProfile::Balanced,
+            ClutchProfile::Genius,
+        ] {
+            let mut intent = SelectionIntent::for_task(TaskCategory::CodeGen);
+            intent.prefer_local = true;
+            intent.workspace_context = Some(py_ctx.clone());
+            let mut req = ModelSelectionRequest::from_intent(intent);
+            req.clutch = Some(clutch);
+            req.candidate_scope = CandidateScope::LocalOnly;
+            let dec = decide(&req, &reg).expect("neutral harness model selected");
+            assert_eq!(
+                dec.selected_model, "mens/qwen3.5-9b-harness",
+                "clutch {clutch:?} on Python repo must exclude vox-lang/vox-arch adapters, got {}",
+                dec.selected_model
+            );
+            assert!(
+                dec.rejection_reasons
+                    .iter()
+                    .any(|r| r.contains("vox-lang") && r.contains("excluded")),
+                "rejection_reasons must document vox-lang exclusion: {:?}",
+                dec.rejection_reasons
+            );
+        }
+
+        // 2. Vox app workspace: prefers vox-lang adapter cleanly!
+        let vox_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add an actor handler",
+            active_file: Some("src/main.vox"),
+            repo_hints: RepoContextHints {
+                vox_project: true,
+                has_vox_sources: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let mut vox_intent = SelectionIntent::for_task(TaskCategory::CodeGen);
+        vox_intent.prefer_local = true;
+        vox_intent.workspace_context = Some(vox_ctx);
+        let mut vox_req = ModelSelectionRequest::from_intent(vox_intent);
+        vox_req.candidate_scope = CandidateScope::LocalOnly;
+        let vox_dec = decide(&vox_req, &reg).expect("vox-lang selected");
+        assert_eq!(vox_dec.selected_model, "mens/qwen3.5-9b-vox-lang");
+
+        // 3. Explicit pin:vox-arch override selects vox-arch adapter!
+        let pin_policy = SpokeRoutingPolicy::PinSpoke("vox-arch".into());
+        let pinned_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "inspect architecture",
+            spoke_policy: Some(&pin_policy),
+            repo_hints: RepoContextHints {
+                python_project: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let mut pin_intent = SelectionIntent::for_task(TaskCategory::CodeGen);
+        pin_intent.prefer_local = true;
+        pin_intent.workspace_context = Some(pinned_ctx);
+        let mut pin_req = ModelSelectionRequest::from_intent(pin_intent);
+        pin_req.candidate_scope = CandidateScope::LocalOnly;
+        let pin_dec = decide(&pin_req, &reg).expect("pinned vox-arch selected");
+        assert_eq!(pin_dec.selected_model, "mens/qwen3.5-9b-vox-arch");
+    }
 }

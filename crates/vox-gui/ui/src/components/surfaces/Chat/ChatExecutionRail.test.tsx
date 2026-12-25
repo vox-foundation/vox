@@ -714,6 +714,38 @@ describe('countCompletedTurns', () => {
     expect(screen.getByText('rust_workspace · mens/vox-arch-9b')).toBeInTheDocument();
     expect(screen.queryByText(/Qwen3-8B/)).toBeNull();
   });
+
+  it('displays workspace_target (base) instead of fake vox_lang when classified_spoke is null on Python workspaces (GUI-CFG-04)', () => {
+    render(
+      <LanguageProvider>
+        <ChatExecutionRail
+          tasks={[]}
+          kpis={sampleKpis}
+          routing={{
+            model: 'qwen3-coder-30b',
+            state: 'confirmed',
+            alternatives: [],
+            isAuto: true,
+            isFallback: false,
+          }}
+          postureAudit={{
+            classified_spoke: null,
+            workspace_target: 'python',
+            spoke_policy: 'base_plus_harness',
+            detection_reason: 'active_file:app/orders.py',
+            clutch: 'efficiency',
+            risk: 'moderate',
+            kb_scope: 'auto',
+          } as any}
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText('python (base) · qwen3-coder-30b')).toBeInTheDocument();
+    expect(screen.queryByText(/vox_lang/)).toBeNull();
+    const receipt = screen.getByTestId('chat-turn-receipt-badge');
+    expect(receipt).toHaveTextContent('python');
+    expect(receipt).toHaveTextContent('base_plus_harness');
+  });
 });
 
 

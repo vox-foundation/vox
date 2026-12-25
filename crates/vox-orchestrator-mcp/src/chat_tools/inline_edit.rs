@@ -19,7 +19,29 @@ const REM_LLM_COMPLETION: &str = "Check inference logs, rate limits, and backend
 /// Perform an inline edit on a range in a file.
 /// The editor sends the current text; Rust queries the LLM and returns the replacement.
 pub async fn inline_edit(state: &ServerState, params: InlineEditParams) -> String {
-    let language = params.language.as_deref().unwrap_or("text");
+    let repo_hints = super::repo_context_hints_from_repository(&state.repository);
+    let ws_ctx = vox_orchestrator::mode::resolve_workspace_turn_context(
+        &vox_orchestrator::mode::TurnContextInput {
+            prompt: &params.prompt,
+            active_file: Some(params.file.as_str()),
+            repo_hints,
+            ..Default::default()
+        },
+    );
+    let inferred_lang = params
+        .language
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            if ws_ctx.language != vox_orchestrator::mode::CodeLanguage::General {
+                ws_ctx.language.as_str().to_string()
+            } else {
+                "text".to_string()
+            }
+        });
+    let language = inferred_lang.as_str();
     let context_before = params.context_before.as_deref().unwrap_or("");
     let context_after = params.context_after.as_deref().unwrap_or("");
 
@@ -65,6 +87,7 @@ OUTPUT RULES:
 
     let resolution_template = McpChatModelResolution {
         allow_cheapest_fallback: true,
+        workspace_context: Some(ws_ctx),
         ..Default::default()
     };
     let (model, free_only) = match resolve_chat_llm_model(

@@ -976,6 +976,10 @@ export function ChatExecutionRail({
                   const activeModelLabel = routing?.model ?? 'Auto';
                   const spoke = postureAudit?.classified_spoke?.trim();
                   if (spoke) return `${spoke} · ${activeModelLabel}`;
+                  const wsTarget = postureAudit?.workspace_target?.trim();
+                  if (wsTarget && wsTarget !== 'auto') {
+                    return `${wsTarget} (base) · ${activeModelLabel}`;
+                  }
                   const runningTitle = (
                     tasks.find((t) => t.status === 'running' || t.status === 'in_progress')?.title ??
                     tasks[0]?.title ??
@@ -987,7 +991,7 @@ export function ChatExecutionRail({
                   if (runningTitle.includes('voice') || runningTitle.includes('speech')) return `speech_to_code · ${activeModelLabel}`;
                   if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return `populi_mesh · ${activeModelLabel}`;
                   if (runningTitle.includes('skill')) return `skill_creation · ${activeModelLabel}`;
-                  return `vox_lang · ${activeModelLabel}`;
+                  return `auto · ${activeModelLabel}`;
                 })()}
               </span>
             </button>
@@ -1077,10 +1081,13 @@ export function ChatExecutionRail({
           const effClutch = postureAudit?.clutch ?? sessionPosture?.clutch ?? 'efficiency';
           const effRisk = postureAudit?.risk ?? sessionPosture?.risk ?? 'moderate';
           const effKb = postureAudit?.kb_scope ?? sessionPosture?.kb_scope ?? 'auto';
+          const effTarget = postureAudit?.workspace_target ?? sessionPosture?.target_profile ?? null;
+          const effSpokePolicy = postureAudit?.spoke_policy ?? sessionPosture?.spoke_policy ?? null;
           return (
             <div
               data-testid="chat-turn-receipt-badge"
               aria-label="Turn compaction and posture receipt"
+              title={postureAudit?.detection_reason ?? undefined}
               className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-border-subtle bg-overlay-subtle/80 px-2 py-1 font-mono text-[11px] text-text-muted"
             >
               <span className="truncate text-text-secondary">
@@ -1089,11 +1096,12 @@ export function ChatExecutionRail({
               </span>
               <span className="shrink-0 font-medium text-text-primary">
                 {effClutch}/{effRisk} · @{effKb}
+                {effTarget ? ` · ${effTarget}` : ''}
+                {effSpokePolicy && effSpokePolicy !== 'auto' ? ` (${effSpokePolicy})` : ''}
               </span>
             </div>
           );
         })()}
-
         {effectiveCvReceipt && (
           <div className="flex flex-col gap-1">
             <ChatCvFlywheelReceipt

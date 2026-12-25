@@ -40,24 +40,94 @@ fn code_confusion_map() -> HashMap<&'static str, &'static str> {
     ])
 }
 
-/// Replace multi-word `code_confusion_map` phrases (e.g. "box dine",
-/// "let mute") with their canonical form BEFORE the single-token loop below
-/// runs. `code_confusion_map()`'s keys are phrases, but a whitespace-split
-/// single-token lookup can never equal a multi-word key — without this pass,
-/// every phrase entry in the map is permanently dead code (confirmed by
-/// direct testing; see the audit finding above this task).
+fn vox_confusion_map() -> HashMap<&'static str, &'static str> {
+    HashMap::from([
+        ("state machine", "state_machine"),
+        ("at pure", "@pure"),
+        ("at uses", "@uses"),
+        ("at test", "@test"),
+        ("at durable", "@durable"),
+        ("at scheduled", "@scheduled"),
+        ("at auth", "@auth"),
+        ("at require", "@require"),
+        ("option of", "Option["),
+        ("result of", "Result["),
+        ("a sync", "async"),
+    ])
+}
+
+fn typescript_confusion_map() -> HashMap<&'static str, &'static str> {
+    HashMap::from([
+        ("a sync function", "async function"),
+        ("a sync", "async"),
+        ("dollar state", "$state"),
+        ("dollar derived", "$derived"),
+        ("dollar effect", "$effect"),
+        ("use effect", "useEffect"),
+        ("use state", "useState"),
+        ("interface props", "interface Props"),
+        ("to string", "toString"),
+    ])
+}
+
+fn python_confusion_map() -> HashMap<&'static str, &'static str> {
+    HashMap::from([
+        ("a sync def", "async def"),
+        ("a sync", "async"),
+        ("else if", "elif"),
+        ("is instance", "isinstance"),
+        ("pi test", "pytest"),
+        ("pie test", "pytest"),
+        ("pie project", "pyproject"),
+        ("fast api", "FastAPI"),
+        ("def init", "def __init__"),
+    ])
+}
+
+fn go_confusion_map() -> HashMap<&'static str, &'static str> {
+    HashMap::from([
+        ("err not nil", "err != nil"),
+        ("error not nil", "err != nil"),
+        ("make chan", "make(chan "),
+        ("fmt print", "fmt.Println"),
+        ("go routine", "goroutine"),
+    ])
+}
+
+fn shell_confusion_map() -> HashMap<&'static str, &'static str> {
+    HashMap::from([
+        ("cargo next test", "cargo nextest"),
+        ("pipe grep", "| grep"),
+        ("dash dash", "--"),
+    ])
+}
+
+fn confusion_map_for_domain(
+    domain: crate::refine::DomainMode,
+) -> Option<HashMap<&'static str, &'static str>> {
+    use crate::refine::DomainMode;
+    match domain {
+        DomainMode::General | DomainMode::Auto => None,
+        DomainMode::Code | DomainMode::Rust | DomainMode::VoxArch => Some(code_confusion_map()),
+        DomainMode::Vox => Some(vox_confusion_map()),
+        DomainMode::TypeScript => Some(typescript_confusion_map()),
+        DomainMode::Python => Some(python_confusion_map()),
+        DomainMode::Go => Some(go_confusion_map()),
+        DomainMode::Shell => Some(shell_confusion_map()),
+    }
+}
+
+/// Replace multi-word confusion phrases (e.g. "box dine", "a sync def") with their canonical form
+/// BEFORE the single-token loop below runs.
 fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
 /// Find the byte range of the next word-boundary-respecting, ASCII
 /// case-insensitive occurrence of `phrase` in `haystack` starting at or after
-/// byte offset `from`. All of `code_confusion_map`'s keys are plain ASCII, so
-/// scoping this to `eq_ignore_ascii_case` byte comparisons keeps the search
-/// performed directly over `haystack`'s own bytes — no separately
-/// materialized lowercased copy whose byte offsets could desync from the
-/// original string on non-ASCII input (e.g. `to_lowercase()` changing the
-/// byte length of characters like `İ`).
+/// byte offset `from`. All confusion-map keys are plain ASCII, so scoping this
+/// to `eq_ignore_ascii_case` byte comparisons keeps the search performed
+/// directly over `haystack`'s own bytes.
 fn find_boundary_match(haystack: &[u8], phrase: &[u8], from: usize) -> Option<usize> {
     if phrase.is_empty() || from > haystack.len() || phrase.len() > haystack.len() {
         return None;
@@ -77,8 +147,12 @@ fn find_boundary_match(haystack: &[u8], phrase: &[u8], from: usize) -> Option<us
     None
 }
 
-fn apply_phrase_confusions(text: &str) -> String {
-    let mut phrases: Vec<(&'static str, &'static str)> = code_confusion_map().into_iter().collect();
+fn apply_phrase_confusions_with_map(
+    text: &str,
+    map: &HashMap<&'static str, &'static str>,
+) -> String {
+    let mut phrases: Vec<(&'static str, &'static str)> =
+        map.iter().map(|(&k, &v)| (k, v)).collect();
     // Longest phrases first, so a 3-word key can't be shadowed by a 2-word
     // key that happens to be one of its prefixes. Ties broken on phrase text
     // for full determinism, since HashMap iteration order is randomized
@@ -100,15 +174,6 @@ fn apply_phrase_confusions(text: &str) -> String {
             }
         }
     }
-    // Collapse whitespace introduced by replacement VALUES that themselves end
-    // in a space (e.g. "let mute" -> "let mut "): splicing that directly
-    // before existing text (which already had its own leading space, e.g.
-    // "...mute count..." -> "...mute" + " count") produces a double space.
-    // `light_trim` already ran once before this function, at the top of
-    // `refine_transcript` — this is a second, narrower pass, not a redundant
-    // one, since it's specifically cleaning up an artifact this function can
-    // introduce that light_trim (which ran on the pre-substitution text)
-    // couldn't have caught.
     light_trim(&result)
 }
 
@@ -167,16 +232,18 @@ pub fn refine_transcript(raw: &str, ctx: &CorrectionContext) -> RefineOutput {
     }
 
     let mut confusion = default_confusion_map();
-    if ctx.domain == crate::refine::DomainMode::Code {
-        confusion.extend(code_confusion_map());
-
-        let phrased = apply_phrase_confusions(&current);
+    if let Some(domain_map) = confusion_map_for_domain(ctx.domain) {
+        let phrased = apply_phrase_confusions_with_map(&current, &domain_map);
+        confusion.extend(domain_map);
         if phrased != current {
             trace.push(CorrectionTrace {
                 rule: "phrase_confusion_map".to_string(),
                 before: current.clone(),
                 after: phrased.clone(),
-                reason: "Matched multi-word code confusion phrase".to_string(),
+                reason: format!(
+                    "Matched multi-word {} confusion phrase",
+                    ctx.domain.as_str()
+                ),
             });
             current = phrased;
         }
@@ -430,5 +497,61 @@ mod tests {
         };
         let out = refine_transcript("hash map then another hash map", &ctx);
         assert_eq!(out.text, "HashMap then another HashMap");
+    }
+
+    #[test]
+    fn language_scoped_confusion_maps_do_not_bleed_across_domains() {
+        let py_ctx = CorrectionContext {
+            domain: crate::refine::DomainMode::Python,
+            ..Default::default()
+        };
+        let py_out = refine_transcript("a sync def handle else if is instance box dine", &py_ctx);
+        assert!(py_out.text.contains("async def"), "got: {}", py_out.text);
+        assert!(py_out.text.contains("elif"), "got: {}", py_out.text);
+        assert!(py_out.text.contains("isinstance"), "got: {}", py_out.text);
+        assert!(
+            !py_out.text.contains("Box<dyn"),
+            "Rust box dine confusion must not fire in Python domain: {}",
+            py_out.text
+        );
+
+        let ts_ctx = CorrectionContext {
+            domain: crate::refine::DomainMode::TypeScript,
+            ..Default::default()
+        };
+        let ts_out = refine_transcript(
+            "a sync function render dollar state to string pub fun",
+            &ts_ctx,
+        );
+        assert!(
+            ts_out.text.contains("async function"),
+            "got: {}",
+            ts_out.text
+        );
+        assert!(ts_out.text.contains("$state"), "got: {}", ts_out.text);
+        assert!(ts_out.text.contains("toString"), "got: {}", ts_out.text);
+        assert!(
+            !ts_out.text.contains("pub fn"),
+            "Rust pub fn confusion must not fire in TypeScript domain: {}",
+            ts_out.text
+        );
+
+        let vox_ctx = CorrectionContext {
+            domain: crate::refine::DomainMode::Vox,
+            ..Default::default()
+        };
+        let vox_out = refine_transcript("at pure state machine option of box dine", &vox_ctx);
+        assert!(vox_out.text.contains("@pure"), "got: {}", vox_out.text);
+        assert!(
+            vox_out.text.contains("state_machine"),
+            "got: {}",
+            vox_out.text
+        );
+        assert!(vox_out.text.contains("Option["), "got: {}", vox_out.text);
+        assert!(
+            !vox_out.text.contains("Box<dyn"),
+            "Rust box dine confusion must not fire in Vox domain: {}",
+            vox_out.text
+        );
     }
 }

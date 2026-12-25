@@ -16,6 +16,7 @@ pub mod socrates_policy;
 pub mod task_priority;
 pub mod trust;
 pub mod vcs_capability;
+pub mod workspace_context;
 
 pub use clutch::{BudgetAggressiveness, ClutchProfile, QualityLevel, ResolvedClutch};
 pub use concilium::{
@@ -38,6 +39,11 @@ pub use task_priority::TaskPriority;
 pub use vcs_capability::{
     BranchCreate, BranchName, BranchNameError, RemoteId, WorkingTreeWrite, WorkspaceId,
 };
+pub use workspace_context::{
+    CodeLanguage, ContextDetectionTier, RepoContextHints, ResolvedWorkspaceContext,
+    SpokeRoutingPolicy, TurnContextInput, WorkspaceTargetProfile, detect_prompt_language_cue,
+    resolve_repo_baseline_profile, resolve_workspace_turn_context,
+};
 
 pub use agent_types::{
     AccessKind, AgentId, AgentIdGenerator, BatchId, ChangeId, CorrelationId,
@@ -46,7 +52,6 @@ pub use agent_types::{
 };
 pub use merge_outcome::{DaemonId, MergeOutcome};
 pub use trust::{ContextTrustTier, FindingTier, tier_for_curated, tier_for_knowledge_node_type};
-
 include!(concat!(env!("OUT_DIR"), "/generated_providers.rs"));
 
 /// Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL.

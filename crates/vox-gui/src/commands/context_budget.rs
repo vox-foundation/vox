@@ -61,8 +61,11 @@ pub struct SessionChatPostureDto {
     pub cv_mode: Option<String>,
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
 }
-
 pub(crate) fn pins_pref_key(session_id: Option<&str>) -> String {
     match session_id.map(str::trim).filter(|s| !s.is_empty()) {
         Some(sid) => format!("gui.session_context_pins.{sid}"),

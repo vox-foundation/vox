@@ -165,8 +165,13 @@ pub struct ChatMessageParams {
     /// Chat In-Place CV Flywheel pass budget (`0..=5`).
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    /// Explicit workspace target profile (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`).
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    /// Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
 }
-
 fn default_chat_history_session_id() -> String {
     "default".to_string()
 }

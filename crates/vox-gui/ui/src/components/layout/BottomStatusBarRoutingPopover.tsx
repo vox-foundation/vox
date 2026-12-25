@@ -12,6 +12,8 @@ import { VoxSelect } from '../ui/Select';
 import { Switch } from '../ui/Switch';
 import { FreePoolRiskStrip } from './FreePoolRiskStrip';
 
+import { SPOKE_POLICY_OPTIONS } from '../../lib/driveConsole';
+
 export interface BottomStatusBarRoutingPopoverProps {
   panelRef: React.RefObject<HTMLDivElement | null>;
   routingSummary: RoutingSummary | null;
@@ -38,6 +40,7 @@ export function BottomStatusBarRoutingPopover({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [posture, setPosture] = useState<string>('');
+  const [spokePolicy, setSpokePolicy] = useState<string>('auto');
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -46,7 +49,8 @@ export function BottomStatusBarRoutingPopover({
     void Promise.allSettled([
       localModelStatus(),
       voxTransport.getGuiPreference('routing.posture_override'),
-    ]).then(([statusRes, prefRes]) => {
+      voxTransport.getGuiPreference('routing.spoke_policy'),
+    ]).then(([statusRes, prefRes, spokeRes]) => {
       if (cancelled || !mountedRef.current) return;
       if (statusRes.status === 'fulfilled') {
         setLocalStatus(statusRes.value);
@@ -59,6 +63,9 @@ export function BottomStatusBarRoutingPopover({
       }
       if (prefRes.status === 'fulfilled' && typeof prefRes.value === 'string') {
         setPosture(prefRes.value);
+      }
+      if (spokeRes.status === 'fulfilled' && typeof spokeRes.value === 'string' && spokeRes.value.trim()) {
+        setSpokePolicy(spokeRes.value.trim());
       }
     });
     return () => {
@@ -102,6 +109,20 @@ export function BottomStatusBarRoutingPopover({
     } catch (err) {
       if (!mountedRef.current) return;
       setErrorMsg(err instanceof Error ? err.message : 'Failed to update routing preference');
+    }
+  };
+
+  const handleSpokePolicyChange = async (value: string) => {
+    setSpokePolicy(value);
+    setErrorMsg(null);
+    try {
+      await voxTransport.setGuiPreference('routing.spoke_policy', value);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vox:spoke-policy-change', { detail: { spokePolicy: value } }));
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to update spoke policy');
     }
   };
 
@@ -161,6 +182,21 @@ export function BottomStatusBarRoutingPopover({
           value={posture}
           onValueChange={(v) => void handlePostureChange(v)}
           options={ROUTE_TIER_OPTIONS}
+        />
+      </div>
+
+      <div className="mt-2 flex flex-col gap-1">
+        <label htmlFor="statusbar-spoke-policy" className="text-[10px] uppercase tracking-wider text-text-muted">
+          Spoke policy
+        </label>
+        <VoxSelect
+          id="statusbar-spoke-policy"
+          size="xs"
+          aria-label="MENS spoke routing policy"
+          data-testid="statusbar-spoke-policy-select"
+          value={spokePolicy}
+          onValueChange={(v) => void handleSpokePolicyChange(v)}
+          options={SPOKE_POLICY_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
         />
       </div>
 

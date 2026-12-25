@@ -14,7 +14,7 @@ export const CHAT_TURN_KEYS = [
   'grounding_check_enabled', 'priority', 'dry_run', 'allow_duplicate',
   'mode', 'oversight_level', 'kb_scope', 'chat_session_id', 'force_research',
   'research_mode', 'research_scope', 'domain_mode', 'site_scope', 'waves',
-  'cv_mode', 'cv_max_passes',
+  'cv_mode', 'cv_max_passes', 'target_profile', 'spoke_policy',
   'trace_id', 'turn_id',
 ] as const;
 
@@ -72,15 +72,17 @@ export interface ChatTurnSource {
   waves?: number | null;
   cv_mode?: string | null;
   cv_max_passes?: number | null;
+  target_profile?: string | null;
+  spoke_policy?: string | null;
   /** Pre-minted correlation ids (Drive send); App must prefer these. */
   turn_id?: string | null;
   trace_id?: string | null;
 }
 
 export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): ChatTurnInput {
-  // D4: the daemon's research classifier owns routing (it parses `/research`,
-  // `/deepresearch` itself), so slash commands keep their raw text and the sync
-  // path — the reply then carries its `research_trace` event (events[0]).
+  // D4: the daemon's research classifier owns routing now — slash commands stay
+  // on the sync chat path with their raw text, so the turn carries its own
+  // research_trace event (events[0]).
   // Only the domain/site hints are still lifted from the slash flags.
   const researchSlash = parseResearchSlashCommand(payload.description);
   const content = payload.description;
@@ -126,6 +128,8 @@ export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): C
       typeof payload.cv_max_passes === 'number' && Number.isFinite(payload.cv_max_passes)
         ? Math.max(0, Math.min(5, Math.round(payload.cv_max_passes)))
         : null,
+    target_profile: payload.target_profile ?? null,
+    spoke_policy: payload.spoke_policy ?? null,
     trace_id: traceId,
     turn_id: turnId,
   };

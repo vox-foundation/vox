@@ -88,6 +88,84 @@ pub(crate) fn parse_route_mode(args: &Value) -> vox_speech::RouteMode {
     }
 }
 
+/// Infer the default Oratio dictation domain from the active repository's structural fingerprint (`ORATIO-03`).
+#[must_use]
+pub fn workspace_default_oratio_domain(state: &ServerState) -> vox_speech::refine::DomainMode {
+    use vox_speech::refine::DomainMode;
+    let fp = state.repository.workspace_fingerprint();
+    if fp.is_vox_monorepo {
+        DomainMode::VoxArch
+    } else if fp.vox_project || fp.has_vox_sources {
+        DomainMode::Vox
+    } else if fp.cargo_workspace || fp.cargo_package {
+        DomainMode::Rust
+    } else if fp.typescript_project || fp.svelte_project || fp.node_workspace {
+        DomainMode::TypeScript
+    } else if fp.python_project {
+        DomainMode::Python
+    } else if fp.go_module {
+        DomainMode::Go
+    } else {
+        DomainMode::General
+    }
+}
+#[must_use]
+pub fn resolve_oratio_domain_and_ide_context(
+    state: &ServerState,
+    args: &Value,
+    rtc: &vox_speech::OratioRuntimeConfig,
+) -> (
+    vox_speech::refine::DomainMode,
+    vox_speech::routing::IdeContext,
+) {
+    let active_file = args
+        .get("active_file")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let cursor_line = args
+        .get("cursor_line")
+        .and_then(|v| v.as_u64())
+        .and_then(|n| usize::try_from(n).ok());
+    let recent_errors: Vec<String> = args
+        .get("recent_errors")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let symbol_stack: Vec<String> = args
+        .get("symbol_stack")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let ide_ctx = vox_speech::routing::IdeContext {
+        active_file,
+        cursor_line,
+        recent_errors,
+        symbol_stack,
+    };
+
+    let requested_domain = args
+        .get("domain_mode")
+        .and_then(|v| v.as_str())
+        .and_then(vox_speech::refine::DomainMode::from_label)
+        .unwrap_or(rtc.asr.domain_mode);
+    let resolved_domain = requested_domain.resolve_with_ide_context(
+        ide_ctx.active_file.as_deref(),
+        Some(workspace_default_oratio_domain(state)),
+    );
+    (resolved_domain, ide_ctx)
+}
+
 /// `vox_oratio_transcribe`: thin STT + deterministic refine only (no session envelope, no routing).
 pub fn transcribe(state: &ServerState, args: Value) -> anyhow::Result<String> {
     let path = args
@@ -104,7 +182,9 @@ pub fn transcribe(state: &ServerState, args: Value) -> anyhow::Result<String> {
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     let profile = parse_profile(&args);
-    let rtc = vox_speech::OratioRuntimeConfig::resolve();
+    let mut rtc = vox_speech::OratioRuntimeConfig::resolve();
+    let (resolved_domain, _ide_ctx) = resolve_oratio_domain_and_ide_context(state, &args, &rtc);
+    rtc.asr.domain_mode = resolved_domain;
     let ctx =
         vox_speech::refine::CorrectionContext::from_runtime(&rtc, profile, debug_parser_payload);
     let detail = transcribe_path_via_plugin(&full, &ctx, language_hint.as_deref())?;
@@ -112,6 +192,7 @@ pub fn transcribe(state: &ServerState, args: Value) -> anyhow::Result<String> {
     let mut out = json!({
         "path": full,
         "correlation_id": correlation_id,
+        "domain_mode": resolved_domain.as_str(),
         "raw_text": detail.raw_text,
         "refined_text": detail.refined_text,
         "text": detail.refined_text,
@@ -131,10 +212,12 @@ pub fn transcribe(state: &ServerState, args: Value) -> anyhow::Result<String> {
     Ok(serde_json::to_string(&out)?)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn maybe_llm_polish(
     state: &ServerState,
     session: &vox_speech::OratioSessionResult,
     route_mode: vox_speech::RouteMode,
+    domain: vox_speech::refine::DomainMode,
     llm_refinement: bool,
     llm_min_det_confidence: f32,
     llm_max_output_tokens: u64,
@@ -162,11 +245,13 @@ async fn maybe_llm_polish(
         });
     }
 
-    let user_prompt = vox_speech::refine::llm_correction_prompt::build_llm_correction_prompt(
-        &session.raw_text,
-        &session.text,
-        session.confidence,
-    );
+    let user_prompt =
+        vox_speech::refine::llm_correction_prompt::build_llm_correction_prompt_for_domain(
+            &session.raw_text,
+            &session.text,
+            session.confidence,
+            domain,
+        );
     let system_prompt = vox_speech::refine::llm_correction_prompt::llm_system_prompt();
 
     let resolution_template = crate::llm_bridge::McpChatModelResolution {
@@ -223,7 +308,7 @@ async fn maybe_llm_polish(
                 return json!({
                     "applied": false,
                     "reason": "model_resolve_failed",
-                    "error": format!("{e}"),
+                    "error": e,
                 });
             }
         }
@@ -260,7 +345,7 @@ async fn maybe_llm_polish(
             return json!({
                 "applied": false,
                 "reason": "infer_failed",
-                "error": format!("{e}"),
+                "error": e,
             });
         }
     };
@@ -395,6 +480,9 @@ pub async fn listen(state: &ServerState, args: Value) -> anyhow::Result<String> 
             .and_then(|v| v.as_str())
             .map(ToOwned::to_owned),
     };
+    let mut rtc = rtc;
+    let (resolved_domain, ide_ctx) = resolve_oratio_domain_and_ide_context(state, &args, &rtc);
+    rtc.asr.domain_mode = resolved_domain;
 
     let full_for_block = full.clone();
     let rtc_block = rtc.clone();
@@ -408,6 +496,7 @@ pub async fn listen(state: &ServerState, args: Value) -> anyhow::Result<String> 
         state,
         &session,
         route_mode,
+        resolved_domain,
         llm_refinement,
         llm_min_det_confidence,
         llm_max_output_tokens,
@@ -437,7 +526,7 @@ pub async fn listen(state: &ServerState, args: Value) -> anyhow::Result<String> 
         &session.text,
         session.confidence,
         &rtc,
-        &vox_speech::routing::IdeContext::default(),
+        &ide_ctx,
     );
     if let Some(asr_path) = args.get("emit_asr_refine_path").and_then(|v| v.as_str()) {
         let out = resolve_audio_path(state, asr_path);
@@ -459,30 +548,33 @@ pub async fn listen(state: &ServerState, args: Value) -> anyhow::Result<String> 
     }
 
     let correlation_id = vox_speech::trace::new_correlation_id();
-    let intent_envelope =
-        if matches!(route.mode, vox_speech::RouteMode::Tool) && route.action != "none" {
-            let intent_confidence = route
-                .payload
-                .get("intent_confidence")
-                .and_then(|v| v.as_f64())
-                .map(|x| x as f32)
-                .unwrap_or(0.0);
-            let env = vox_speech::build_intent_envelope(
-                &route.action,
-                &session.text,
-                intent_confidence,
-                session.confidence,
-                None,
-            );
-            let gaps = vox_speech::missing_slot_ids(&env);
-            let slot_hint = vox_speech::clarification_prompt_for_slots(&env).map(str::to_string);
-            Some((env, slot_hint, gaps))
-        } else {
-            None
-        };
+    let intent_envelope = if matches!(route.mode, vox_speech::RouteMode::Tool)
+        && route.action != "none"
+    {
+        let intent_confidence = route
+            .payload
+            .get("intent_confidence")
+            .and_then(|v| v.as_f64())
+            .map(|x| x as f32)
+            .unwrap_or(0.0);
+        let env = vox_speech::build_intent_envelope(
+            &route.action,
+            &session.text,
+            intent_confidence,
+            session.confidence,
+            Some(&ide_ctx),
+        );
+        let gaps = vox_speech::missing_slot_ids(&env);
+        let slot_hint = vox_speech::clarification_prompt_for_slots_in_domain(&env, resolved_domain)
+            .map(str::to_string);
+        Some((env, slot_hint, gaps))
+    } else {
+        None
+    };
 
     let mut response = json!({
         "correlation_id": correlation_id,
+        "domain_mode": resolved_domain.as_str(),
         "session": session,
         "route": route,
         "clarification_recommended": vox_speech::clarification_recommended(
@@ -540,4 +632,90 @@ pub fn status() -> String {
         }
     }))
     .unwrap_or_else(|_| "{\"error\":\"serialize\"}".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
+    use vox_orchestrator::{
+        AffinityGroupRegistry, Orchestrator, OrchestratorConfig, SessionConfig, SessionManager,
+    };
+    use vox_repository::{RepoCapabilities, RepositoryContext};
+
+    #[test]
+    fn resolve_oratio_domain_and_ide_context_honors_args_active_file_and_repo() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            tmp.path().join("pyproject.toml"),
+            "[project]\nname=\"demo\"\n",
+        )
+        .unwrap();
+        let cfg = OrchestratorConfig::for_testing();
+        let orch = Arc::new(Orchestrator::with_groups(
+            cfg.clone(),
+            AffinityGroupRegistry::new(vec![]),
+        ));
+        let sm = SessionManager::new(SessionConfig {
+            persist: false,
+            sessions_dir: tmp.path().join("sessions"),
+            ..SessionConfig::default()
+        })
+        .expect("sm");
+        let repo = RepositoryContext {
+            root: tmp.path().to_path_buf(),
+            git_root: None,
+            repository_id: "oratio-py-test".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: false,
+                node_workspace: false,
+                python_project: true,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        let state = ServerState::hermetic_stub(
+            cfg,
+            repo,
+            orch,
+            Arc::new(Mutex::new(sm)),
+            vox_skills::new_registry_arc(),
+        );
+        assert_eq!(
+            workspace_default_oratio_domain(&state),
+            vox_speech::refine::DomainMode::Python
+        );
+
+        // Default OratioRuntimeConfig (without manual Auto override) MUST auto-infer workspace domain!
+        let rtc = vox_speech::OratioRuntimeConfig::default();
+        assert_eq!(rtc.asr.domain_mode, vox_speech::refine::DomainMode::Auto);
+
+        // Auto resolves from repo baseline when no active_file or domain_mode passed
+        let (dom_repo, _) = resolve_oratio_domain_and_ide_context(&state, &json!({}), &rtc);
+        assert_eq!(dom_repo, vox_speech::refine::DomainMode::Python);
+
+        // Active file overrides repo baseline under Auto
+        let (dom_file, ide_ctx) = resolve_oratio_domain_and_ide_context(
+            &state,
+            &json!({ "active_file": "ui/App.tsx", "cursor_line": 42 }),
+            &rtc,
+        );
+        assert_eq!(dom_file, vox_speech::refine::DomainMode::TypeScript);
+        assert_eq!(ide_ctx.active_file.as_deref(), Some("ui/App.tsx"));
+        assert_eq!(ide_ctx.cursor_line, Some(42));
+
+        // Explicit domain_mode overrides both active_file and repo baseline
+        let (dom_explicit, _) = resolve_oratio_domain_and_ide_context(
+            &state,
+            &json!({ "active_file": "ui/App.tsx", "domain_mode": "vox" }),
+            &rtc,
+        );
+        assert_eq!(dom_explicit, vox_speech::refine::DomainMode::Vox);
+    }
 }
