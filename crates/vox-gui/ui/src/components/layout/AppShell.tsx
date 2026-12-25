@@ -6,6 +6,8 @@ import { normalizeSidebarMode } from '../../lib/sidebarMode';
 import { SurfaceScrollHost } from './SurfaceScrollHost';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { BottomStatusBar } from './BottomStatusBar';
+import { ProjectTabProvider } from '../project-tabs/ProjectTabContext';
+import { ProjectTabsBar } from '../project-tabs/ProjectTabsBar';
 import { surfaceDomainForView } from '../../lib/navigation';
 import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
 import { SurfaceErrorBoundary } from '../ui/ErrorBoundary';
@@ -77,6 +79,7 @@ export interface AppShellProps {
   onToggleArchivedSessions?: () => void;
   onTaskBadgeClick?: (sessionId: string) => void;
   activeRepoSummary?: ActiveRepoBadgeSummary | null;
+  projectTabsBar?: React.ReactNode;
 }
 
 export function AppShell({
@@ -129,6 +132,7 @@ export function AppShell({
   onToggleArchivedSessions,
   onTaskBadgeClick,
   activeRepoSummary = null,
+  projectTabsBar,
 }: AppShellProps) {
   // Below 960px (e.g. 900x600 compact desktop/split-screen) collapse to the 64px icon rail while keeping stored mode.
   const narrow = useNarrowViewport(960);
@@ -136,6 +140,7 @@ export function AppShell({
 
   return (
     <TooltipProvider delayDuration={150}>
+      <ProjectTabProvider>
       <div className="flex flex-1 min-h-0 h-dvh w-full max-w-full flex-col bg-bg-base text-text-muted font-sans selection:bg-brass/30 selection:text-text-primary overflow-hidden">
         <Backdrop />
 
@@ -176,6 +181,9 @@ export function AppShell({
         <main className="flex-1 flex flex-col min-w-0 relative" data-testid="active-surface" data-view={activeView} data-surface-domain={surfaceDomainForView(activeView)}>
           {/* The page's one h1 (axe page-has-heading-one): surfaces carry section headings only, so a surface docked inside another cannot add a second. */}
           <h1 className="sr-only">{surfaceLabel}</h1>
+          <div className="shrink-0">
+            {projectTabsBar ?? <ProjectTabsBar />}
+          </div>
           <div className="px-3 pt-1 pb-0 shrink-0">
             <BreadcrumbBar viewKey={activeView} onNavigate={onNavigate} gamifyEnabled={gamifyEnabled} />
           </div>
@@ -219,6 +227,7 @@ export function AppShell({
         activeRepoSummary={activeRepoSummary}
       />
       </div>
+      </ProjectTabProvider>
     </TooltipProvider>
   );
 }

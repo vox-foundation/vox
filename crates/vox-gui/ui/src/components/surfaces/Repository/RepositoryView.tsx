@@ -3,6 +3,9 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { invokeCmd } from '../../../transport';
 import { IsolationPanel } from './IsolationPanel';
 import { RepositoryCatalogPanel } from './RepositoryCatalogPanel';
+import { RepositoryProbeGrid, type ProbeFilter, type ScriptTier } from './RepositoryProbeGrid';
+import { ProjectCommandCenterPanel } from '../../project-tabs/ProjectCommandCenterPanel';
+import { useProjectTabs } from '../../project-tabs/ProjectTabContext';
 import {
   ISOLATION_STRATEGIES,
   conflictRows,
@@ -15,7 +18,6 @@ import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { useLabel } from '../../../hooks/useLanguage';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { VoxSelect } from '../../ui/Select';
 import { Icon } from '../../ui/Icons';
 import type { Toast } from '../../../types/tauri';
 
@@ -39,6 +41,7 @@ async function run(path: string[], argv: string[] = []): Promise<ExecuteOutput> 
 }
 
 export function RepositoryView({ pushToast, gamifyEnabled, condensed }: RepositoryViewProps) {
+  const { activeProjectId } = useProjectTabs();
   const [output, setOutput] = useState('Ready — select a workspace probe above to stream CLI output.');
   const [busy, setBusy] = useState(false);
 
@@ -47,9 +50,9 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
   const [isolation, setIsolation] = useState<IsolationStatus | null>(null);
   const [isolationBusy, setIsolationBusy] = useState(false);
   const [isolationError, setIsolationError] = useState<string | null>(null);
-  const [probeFilter, setProbeFilter] = useState<'all' | 'vcs' | 'check' | 'scripts' | 'ops'>('all');
+  const [probeFilter, setProbeFilter] = useState<ProbeFilter>('all');
   const [selectedScript, setSelectedScript] = useState('scripts/setup.vox');
-  const [scriptTier, setScriptTier] = useState<'interp' | 'standard' | 'native'>('interp');
+  const [scriptTier, setScriptTier] = useState<ScriptTier>('interp');
 
   const refetchIsolation = useCallback(async () => {
     try {
@@ -200,6 +203,10 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
         icon={<GitIcon className="size-5 text-text-primary" />}
         gauges={repoGauges}
       />
+      <ProjectCommandCenterPanel
+        activeProjectId={activeProjectId}
+        pushToast={pushToast}
+      />
       <RepositoryCatalogPanel
         pushToast={pushToast}
         onRepositoryChanged={() => void refetchIsolation()}
@@ -221,222 +228,17 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Workspace probe lanes">
-            {(
-              [
-                ['all', 'All'],
-                ['check', 'Health & Check'],
-                ['vcs', 'VCS & Diff'],
-                ['scripts', '.vox Scripts'],
-                ['ops', 'Packages & Deploy'],
-              ] as const
-            ).map(([laneId, laneLabel]) => (
-              <button
-                key={laneId}
-                type="button"
-                data-roman-plaque="true"
-                aria-pressed={probeFilter === laneId}
-                onClick={() => setProbeFilter(laneId)}
-                className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] tracking-wider uppercase"
-              >
-                {laneLabel}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 @lg/surface:grid-cols-2">
-            {(probeFilter === 'all' || probeFilter === 'vcs') && (
-              <button
-                type="button"
-                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                disabled={busy}
-                onClick={() => runAction('Workspace status', ['status'])}
-              >
-                <span>Workspace status</span>
-                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox status</span>
-              </button>
-            )}
-            {(probeFilter === 'all' || probeFilter === 'check') && (
-              <button
-                type="button"
-                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                disabled={busy}
-                onClick={() => runAction('Repository health', ['check', 'workspace'])}
-              >
-                <span>Repo health check</span>
-                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox check workspace</span>
-              </button>
-            )}
-            {(probeFilter === 'all' || probeFilter === 'check') && (
-              <button
-                type="button"
-                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                disabled={busy}
-                onClick={() => runAction('Vox check', ['check'])}
-              >
-                <span>Run Vox Check</span>
-                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">typecheck + lint</span>
-              </button>
-            )}
-            {(probeFilter === 'all' || probeFilter === 'vcs') && (
-              <button
-                type="button"
-                aria-label="Inspect Git Diff (vox diff)"
-                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                disabled={busy}
-                onClick={() => runAction('List changed files', ['diff'])}
-              >
-                <span>Inspect Git Diff</span>
-                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">working tree</span>
-              </button>
-            )}
-            {(probeFilter === 'all' || probeFilter === 'ops') && (
-              <>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Lockfile audit', ['lock'], ['--locked'])}
-                >
-                  <span>Lockfile Audit</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox lock --locked</span>
-                </button>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Workspace sync', ['sync'])}
-                >
-                  <span>Workspace Sync</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox sync</span>
-                </button>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Python environment', ['py', 'doctor'])}
-                >
-                  <span>Python Environment</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox py doctor</span>
-                </button>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Deploy preview', ['deploy'], ['--dry-run'])}
-                >
-                  <span>Deploy Readiness</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox deploy --dry-run</span>
-                </button>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Contract drift', ['ci', 'ssot-drift'])}
-                >
-                  <span>Contract Drift</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox ci ssot-drift</span>
-                </button>
-                <button
-                  type="button"
-                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                  disabled={busy}
-                  onClick={() => runAction('Architecture check', ['audit', 'arch'])}
-                >
-                  <span>Architecture Check</span>
-                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox audit arch</span>
-                </button>
-              </>
-            )}
-            {(probeFilter === 'all' || probeFilter === 'check') && (
-              <button
-                type="button"
-                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-                disabled={busy}
-                onClick={() => runAction('Workspace Doctor', ['doctor'])}
-              >
-                <span>Workspace Doctor</span>
-                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox doctor</span>
-              </button>
-            )}
-          </div>
-
-          {(probeFilter === 'all' || probeFilter === 'scripts') && (
-            <div className="vox-recessed-tablet space-y-2.5 rounded-[12px] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="vox-roman-accent font-display text-xs font-bold tracking-wider uppercase">
-                  Fabrica .vox Script Runner
-                </span>
-                <span className="font-sans text-[11px] text-text-muted">VoxLang-first automation without memorizing flags</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <VoxSelect
-                  id="fabrica-script-select"
-                  aria-label="Fabrica automation script"
-                  value={selectedScript}
-                  onValueChange={setSelectedScript}
-                  options={[
-                    { value: 'scripts/setup.vox', label: 'scripts/setup.vox (Hooks & Binaries)' },
-                    { value: 'scripts/sync-superpowers-skills.vox', label: 'scripts/sync-superpowers-skills.vox (Skill Sync)' },
-                    { value: 'scripts/ci-proximity-drift.vox', label: 'scripts/ci-proximity-drift.vox (CI Proximity Check)' },
-                  ]}
-                  className="h-8 min-w-[240px] flex-1 rounded-lg border border-border-strong bg-bg-surface px-2.5 font-sans text-xs text-text-primary"
-                />
-                <div className="flex items-center gap-1" role="group" aria-label="Script execution tier">
-                  {(
-                    [
-                      ['interp', 'Fast (--interp)'],
-                      ['standard', 'Standard'],
-                      ['native', 'Native (--mode script)'],
-                    ] as const
-                  ).map(([tierId, tierLabel]) => (
-                    <button
-                      key={tierId}
-                      type="button"
-                      data-roman-plaque="true"
-                      aria-pressed={scriptTier === tierId}
-                      onClick={() => setScriptTier(tierId)}
-                      className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-2.5 font-display text-[11px]"
-                    >
-                      {tierLabel}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  data-roman-plaque="true"
-                  disabled={busy}
-                  onClick={() => {
-                    const tierArgs =
-                      scriptTier === 'interp'
-                        ? ['--interp']
-                        : scriptTier === 'native'
-                          ? ['--mode', 'script']
-                          : [];
-                    void runAction(`Script ${selectedScript}`, ['run'], [...tierArgs, selectedScript]);
-                  }}
-                  className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3.5 font-display text-[11px] font-bold tracking-wider uppercase disabled:opacity-50"
-                >
-                  Run Script
-                </button>
-              </div>
-            </div>
-          )}
-          <BentoScrollRegion
-            ariaLabel="Workspace probe stream"
-            data-terminal-well="true"
-            data-terminal-mono="true"
-            className="vox-terminal-well max-h-[380px]"
-          >
-            <pre
-              aria-label="Command output"
-              aria-live="polite"
-              aria-busy={busy}
-              className="p-3 text-xs whitespace-pre-wrap break-words"
-            >
-              {output}
-            </pre>
-          </BentoScrollRegion>
+          <RepositoryProbeGrid
+            probeFilter={probeFilter}
+            setProbeFilter={setProbeFilter}
+            selectedScript={selectedScript}
+            setSelectedScript={setSelectedScript}
+            scriptTier={scriptTier}
+            setScriptTier={setScriptTier}
+            busy={busy}
+            output={output}
+            runAction={runAction}
+          />
         </BentoCard>
 
         <BentoCard span="hero-rail" className="vox-recessed-console-frame gap-2 rounded-[14px]">
