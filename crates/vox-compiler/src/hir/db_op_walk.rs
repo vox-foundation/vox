@@ -104,7 +104,7 @@ pub fn for_each_hir_expr_in_module_mut(module: &mut HirModule, f: &mut impl FnMu
     }
 }
 
-fn walk_stmts(stmts: &[HirStmt], f: &mut impl FnMut(&HirExpr)) {
+pub(crate) fn walk_stmts(stmts: &[HirStmt], f: &mut impl FnMut(&HirExpr)) {
     for s in stmts {
         walk_stmt(s, f);
     }
@@ -131,7 +131,7 @@ fn walk_stmt(stmt: &HirStmt, f: &mut impl FnMut(&HirExpr)) {
     }
 }
 
-fn walk_expr(expr: &HirExpr, f: &mut impl FnMut(&HirExpr)) {
+pub(crate) fn walk_expr(expr: &HirExpr, f: &mut impl FnMut(&HirExpr)) {
     f(expr);
     match expr {
         HirExpr::ObjectLit(fields, _) => {

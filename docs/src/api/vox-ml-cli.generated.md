@@ -41,7 +41,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | `default` | mens-base |
 | `execution-api` | dep:axum, dep:futures-util |
 | `extras-ludus` | — |
-| `gpu` | mens-base, dep:vox-populi, vox-populi/mens, vox-populi/mens-train, vox-populi/mens-hf-hub, dep:vox-tensor, dep:vox-plugin-host, quantize |
+| `gpu` | mens-base, dep:vox-populi, vox-populi/mens, vox-populi/mens-train, vox-populi/mens-hf-hub, dep:vox-tensor, dep:vox-plugin-host, dep:vox-plugin-mens-candle-core, quantize |
 | `hw-probe-live-test` | — |
 | `mens` | — |
 | `mens-base` | dep:vox-populi, vox-populi/mens-train, vox-bounded-fs/async, database, execution-api |
@@ -63,6 +63,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
+| [`vox-codegen`](./vox-codegen.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-constrained-gen`](./vox-constrained-gen.generated.md) | Normal |
@@ -78,6 +79,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | [`vox-mesh-types`](./vox-mesh-types.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
+| [`vox-plugin-mens-candle-core`](./vox-plugin-mens-candle-core.generated.md) | Normal |
 | [`vox-populi`](./vox-populi.generated.md) | Normal |
 | [`vox-quantize`](./vox-quantize.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
@@ -114,6 +116,8 @@ graph {
     vox_ml_cli -> vox_bounded_fs
     node vox_cli_core: "vox-cli-core"
     vox_ml_cli -> vox_cli_core
+    node vox_codegen: "vox-codegen"
+    vox_ml_cli -> vox_codegen
     node vox_compiler: "vox-compiler"
     vox_ml_cli -> vox_compiler
     node vox_config: "vox-config"
@@ -130,8 +134,6 @@ graph {
     vox_ml_cli -> vox_eval
     node vox_foundation: "vox-foundation"
     vox_ml_cli -> vox_foundation
-    node vox_git: "vox-git"
-    vox_ml_cli -> vox_git
     node vox_gui: "vox-gui"
     vox_gui -> vox_ml_cli
 }

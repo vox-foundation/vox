@@ -114,7 +114,7 @@ fn prompt_decorator_parses_and_lowers_prompt_fixture() {
 #[test]
 fn subagent_decorator_parses_and_lowers_subagent_fixture() {
     let src = r#"
-        @subagent(policy = parallel, max_depth = 2, budget_usd = 0.5, description = "fanout")
+        @subagent(policy = parallel, max_depth = 1, budget_usd = 0.5, description = "fanout")
         @uses(net, spawn)
         fn fanout_summaries(spec: str) to str {
             return spec
@@ -125,7 +125,7 @@ fn subagent_decorator_parses_and_lowers_subagent_fixture() {
         panic!("expected function");
     };
     assert_eq!(f.subagent_policy.as_deref(), Some("parallel"));
-    assert_eq!(f.subagent_max_depth, Some(2));
+    assert_eq!(f.subagent_max_depth, Some(1));
     assert_eq!(f.subagent_budget_usd, Some(0.5));
     assert_eq!(f.subagent_description.as_deref(), Some("fanout"));
 
@@ -138,7 +138,7 @@ fn subagent_decorator_parses_and_lowers_subagent_fixture() {
     match &f.ai_fixture {
         Some(vox_compiler::hir::nodes::boilerplate_grafts::HirAiFixture::Subagent(v)) => {
             assert_eq!(v.policy, "parallel");
-            assert_eq!(v.max_depth, 2);
+            assert_eq!(v.max_depth, 1);
             assert_eq!(v.budget_usd, Some(0.5));
             assert_eq!(v.description.as_deref(), Some("fanout"));
         }

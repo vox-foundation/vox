@@ -1,0 +1,42 @@
+# Size-calibrated harness eval gate for Qwen3.5-4B (v9.9 Harness v2).
+# Frozen base harness_combined: 116/200 (0.5800).
+# Relative form (GATE-10..12): paired challenger-vs-base on the digest-verified n>=105 powered
+# suite, sealed confirmation split as non-inferiority guard. min_usable_floor is at or above the
+# base rate recorded in the frozen v9.9 receipts; lint_gate_policy re-checks it per run against
+# the base's measured rate on the powered suite, so re-register a higher floor before a run if needed.
+supervised_ratio:
+  min_pct: 2.0
+  block: true
+
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.60
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18  # keeps n>=105 at >=80% exact McNemar power for +12 pp
+    committed_before_receipt: true
+  suites:
+    harness_powered_105:
+      role: primary
+      min_powered_n: 105
+    harness_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15
+    # Multi-turn MCP-Bench / tau-bench style episodes on a scripted workspace (real MCP tool
+    # schemas, final-state scoring). Guards only: the harness spoke must not regress on them.
+    harness_mcpbench_105:
+      role: guard_non_inferiority
+      margin: 0.10
+    harness_mcpbench_sealed:
+      role: guard_non_inferiority
+      margin: 0.15
+    harness_taubench_105:
+      role: guard_non_inferiority
+      margin: 0.10
+    harness_taubench_sealed:
+      role: guard_non_inferiority
+      margin: 0.15

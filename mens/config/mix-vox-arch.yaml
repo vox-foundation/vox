@@ -1,0 +1,10 @@
+# Mix configuration for canonical `vox-arch` spoke (Vox workspace Rust idioms & DAG boundaries).
+output: mens/data/train_mixed_vox_arch.jsonl
+include_lanes:
+  - vox_arch_rust
+dedup: true
+seed: 42
+sources:
+  - path: mens/data/mix_sources/vox_arch_clean.jsonl
+    weight: 1.0
+    optional: true

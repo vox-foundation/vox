@@ -29,7 +29,7 @@ pub fn mcp_agent_fleet_env_enabled() -> bool {
 }
 
 pub fn load_config() -> OrchestratorConfig {
-    vox_orchestrator_driver::build_embedded_orchestrator_config()
+    vox_cli_core::orchestrator_driver::build_embedded_orchestrator_config()
 }
 
 pub async fn run_stdio_server_blocking() -> anyhow::Result<()> {

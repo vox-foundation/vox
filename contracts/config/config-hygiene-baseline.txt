@@ -199,7 +199,7 @@ env-var-not-in-registry|crates/vox-populi/src/mens/tensor/size_select.rs|CUDA_DE
 env-var-not-in-registry|crates/vox-populi/src/mens/tensor/size_select.rs|CUDA_VISIBLE_DEVICES
 env-var-not-in-registry|crates/vox-publisher/src/scientia_semantic.rs|VOX_SCIENTIA_REQUIRE_EMBEDDER
 env-var-not-in-registry|crates/vox-python-bridge/src/frame.rs|VOX_BRIDGE_FRAME_DEBUG
-env-var-not-in-registry|crates/vox-rename-registry/src/renames.rs|VOX_RENAMES_PATH
+env-var-not-in-registry|crates/vox-arch-check/tests/rename_registry/renames.rs|VOX_RENAMES_PATH
 env-var-not-in-registry|crates/vox-repository/src/capabilities.rs|VOX_MESH_ADVERTISE_NPU
 env-var-not-in-registry|crates/vox-repository/src/capabilities.rs|VOX_MESH_ADVERTISE_VULKAN
 env-var-not-in-registry|crates/vox-repository/src/capabilities.rs|VOX_MESH_ADVERTISE_WEBGPU
@@ -294,5 +294,5 @@ no-cwd-relative-contract-path|crates/vox-scaling-policy/src/lib.rs
 no-cwd-relative-contract-path|crates/vox-scientia/src/class_routing/defaults.rs
 no-cwd-relative-contract-path|crates/vox-scientia/src/critic_gate/catalog.rs
 no-cwd-relative-contract-path|crates/vox-search/src/searxng_defaults.rs
-no-cwd-relative-contract-path|crates/vox-tauri-codegen/src/lib.rs
+no-cwd-relative-contract-path|crates/vox-codegen/src/tauri_codegen.rs
 no-cwd-relative-contract-path|crates/vox-test-harness/src/workspace_paths.rs

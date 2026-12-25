@@ -375,6 +375,7 @@ pub(crate) fn index_row(
         adapter_evidence: evidence,
         hub: HubCell::NotPublished,
         peak_mb: None,
+        serving_vram_mib: None,
         heldout: rate.map(|r| HeldOut {
             total: 100,
             base_passed: Some(10),

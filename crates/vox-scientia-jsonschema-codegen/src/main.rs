@@ -1,7 +1,7 @@
 //! Regenerate `crates/vox-research-events/src/schema_types.generated.rs` from SCIENTIA JSON Schemas.
 //!
 //! Run from repo root after schema edits:
-//! `cargo run -p vox-scientia-jsonschema-codegen`
+//! `cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml`
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,7 +35,7 @@ fn main() -> Result<()> {
 
     let mut out = String::new();
     out.push_str("// @generated — source: contracts/scientia/*.schema.json\n");
-    out.push_str("// Regenerate: cargo run -p vox-scientia-jsonschema-codegen\n\n");
+    out.push_str("// Regenerate: cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml\n\n");
 
     let mut paths: Vec<PathBuf> = WalkDir::new(&scientia)
         .into_iter()

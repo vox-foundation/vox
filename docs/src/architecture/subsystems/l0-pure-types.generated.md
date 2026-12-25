@@ -38,10 +38,6 @@ graph {
     l0_pure_types -> vox_mesh_types
     node vox_orchestrator_types: "vox-orchestrator-types (library)"
     l0_pure_types -> vox_orchestrator_types
-    node vox_rename_registry: "vox-rename-registry (library)"
-    l0_pure_types -> vox_rename_registry
-    node vox_shell_stdlib_types: "vox-shell-stdlib-types (library)"
-    l0_pure_types -> vox_shell_stdlib_types
 }
 ```
 
@@ -59,5 +55,3 @@ graph {
 | [`vox-llm-config`](../../api/vox-llm-config.generated.md) | `library` | — | — |
 | [`vox-mesh-types`](../../api/vox-mesh-types.generated.md) | `library` | — | — |
 | [`vox-orchestrator-types`](../../api/vox-orchestrator-types.generated.md) | `library` | — | — |
-| [`vox-rename-registry`](../../api/vox-rename-registry.generated.md) | `library` | — | — |
-| [`vox-shell-stdlib-types`](../../api/vox-shell-stdlib-types.generated.md) | `library` | — | — |

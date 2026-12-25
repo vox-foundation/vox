@@ -148,10 +148,10 @@ impl RateLimitCooldownTracker {
             Duration::from_secs(secs.clamp(1, 900))
         } else {
             match streak {
-                1 => Duration::from_secs(15),
-                2 => Duration::from_secs(60),
-                3 => Duration::from_secs(300),
-                _ => Duration::from_secs(900),
+                1 => vox_config::timeouts::D_15S,
+                2 => vox_config::timeouts::D_60S,
+                3 => vox_config::timeouts::D_300S,
+                _ => vox_config::timeouts::D_900S,
             }
         };
 

@@ -29,12 +29,6 @@ Exports the Vox grammar artifact for downstream tooling.
 Grammar export schema + manifest types (TextMate, tree-sitter, EBNF targets).
 
 
-## Workspace Dependencies
-
-| Dependency | Kind |
-|---|---|
-| [`vox-language-surface`](./vox-language-surface.generated.md) | Normal |
-
 ## Public API Surface
 
 ### Modules
@@ -46,7 +40,9 @@ Grammar export schema + manifest types (TextMate, tree-sitter, EBNF targets).
 | `gbnf` | — |
 | `grammar_ir` | — |
 | `json_schema` | — |
+| `language_surface` | — |
 | `lark` | — |
+| `schema_compile` | — |
 | `ssot_markdown` | — |
 | `versioning` | — |
 | `x_grammar_2` | — |
@@ -69,6 +65,7 @@ Grammar export schema + manifest types (TextMate, tree-sitter, EBNF targets).
 | Function | Description |
 |---|---|
 | `as_str` | Human-readable lowercase format name. |
+| `validate_cve_safe_grammar_engine` | Validate that an engine version pin is patched against CVE-2026-2069 (GBNF ReDoS) and safe for constrained grammar execution. |
 | `export` | Dispatch grammar export to the appropriate emitter based on `config.format`. |
 | `grammar_version_matches_compiler` | Check that the grammar crate version matches the compiler crate version. |
 
@@ -78,8 +75,6 @@ Grammar export schema + manifest types (TextMate, tree-sitter, EBNF targets).
 graph {
     direction: right
     node vox_grammar_export: "vox-grammar-export"
-    node vox_language_surface: "vox-language-surface"
-    vox_grammar_export -> vox_language_surface
     node vox_cli: "vox-cli"
     vox_cli -> vox_grammar_export
     node vox_cli_ci: "vox-cli-ci"
@@ -112,23 +107,28 @@ graph {
 |---|---|---|---|---|
 | `enum` | `GrammarFormat` | `pub enum GrammarFormat` | [`crates/vox-grammar-export/src/lib.rs#L9-L24`](../../../crates/vox-grammar-export/src/lib.rs#L9-L24) | Supported grammar export formats. |
 | `fn` | `as_str` | `pub fn as_str(&self) -> &'static str` | [`crates/vox-grammar-export/src/lib.rs#L28-L38`](../../../crates/vox-grammar-export/src/lib.rs#L28-L38) | Human-readable lowercase format name. |
-| `struct` | `GrammarExportConfig` | `pub struct GrammarExportConfig` | [`crates/vox-grammar-export/src/lib.rs#L43-L52`](../../../crates/vox-grammar-export/src/lib.rs#L43-L52) | Configuration for a grammar export run. |
-| `struct` | `GrammarExportResult` | `pub struct GrammarExportResult` | [`crates/vox-grammar-export/src/lib.rs#L67-L78`](../../../crates/vox-grammar-export/src/lib.rs#L67-L78) | Result of a grammar export operation. |
-| `fn` | `export` | `pub fn export(config: &GrammarExportConfig) -> anyhow::Result<GrammarExportResult>` | [`crates/vox-grammar-export/src/lib.rs#L91-L121`](../../../crates/vox-grammar-export/src/lib.rs#L91-L121) | Dispatch grammar export to the appropriate emitter based on `config.format`. |
-| `fn` | `grammar_version_matches_compiler` | `pub fn grammar_version_matches_compiler(version: &Version) -> bool` | [`crates/vox-grammar-export/src/lib.rs#L124-L130`](../../../crates/vox-grammar-export/src/lib.rs#L124-L130) | Check that the grammar crate version matches the compiler crate version. |
+| `struct` | `GrammarExportConfig` | `pub struct GrammarExportConfig` | [`crates/vox-grammar-export/src/lib.rs#L43-L58`](../../../crates/vox-grammar-export/src/lib.rs#L43-L58) | Configuration for a grammar export run. |
+| `struct` | `GrammarExportResult` | `pub struct GrammarExportResult` | [`crates/vox-grammar-export/src/lib.rs#L75-L86`](../../../crates/vox-grammar-export/src/lib.rs#L75-L86) | Result of a grammar export operation. |
+| `fn` | `validate_cve_safe_grammar_engine` | `pub fn validate_cve_safe_grammar_engine(engine_version_pin: Option<&str>) -> bool` | [`crates/vox-grammar-export/src/lib.rs#L103-L142`](../../../crates/vox-grammar-export/src/lib.rs#L103-L142) | Validate that an engine version pin is patched against CVE-2026-2069 (GBNF ReDoS) and safe for constrained grammar execution. |
+| `fn` | `export` | `pub fn export(config: &GrammarExportConfig) -> anyhow::Result<GrammarExportResult>` | [`crates/vox-grammar-export/src/lib.rs#L210-L246`](../../../crates/vox-grammar-export/src/lib.rs#L210-L246) | Dispatch grammar export to the appropriate emitter based on `config.format`. |
+| `fn` | `grammar_version_matches_compiler` | `pub fn grammar_version_matches_compiler(version: &Version) -> bool` | [`crates/vox-grammar-export/src/lib.rs#L249-L255`](../../../crates/vox-grammar-export/src/lib.rs#L249-L255) | Check that the grammar crate version matches the compiler crate version. |
 | `fn` | `compact_prompt::emit_compact_llm_prompt` | `pub fn emit_compact_llm_prompt() -> String` | [`crates/vox-grammar-export/src/compact_prompt.rs#L19`](../../../crates/vox-grammar-export/src/compact_prompt.rs#L19) | Emit a compact, LLM-optimised Vox 0.4 grammar cheatsheet.  The output covers all 57 production rules from the authoritative EBNF (`ebnf::emit_ebnf`) but uses readable pseudo-syntax instead of raw EBNF notation. Categories mirror the EBNF groupings. |
 | `fn` | `ebnf::emit_ebnf` | `pub fn emit_ebnf() -> String` | [`crates/vox-grammar-export/src/ebnf.rs#L13`](../../../crates/vox-grammar-export/src/ebnf.rs#L13) | Emit the complete EBNF grammar for the current Vox version.  Rules are grouped by category and annotated with the parser function they derive from. The grammar covers all 57 production rules extracted from `parser/descent/`. |
-| `fn` | `gbnf::emit_gbnf` | `pub fn emit_gbnf() -> String` | [`crates/vox-grammar-export/src/gbnf.rs#L1-L33`](../../../crates/vox-grammar-export/src/gbnf.rs#L1-L33) | — |
+| `fn` | `gbnf::emit_gbnf` | `pub fn emit_gbnf() -> String` | [`crates/vox-grammar-export/src/gbnf.rs#L8`](../../../crates/vox-grammar-export/src/gbnf.rs#L8) | Emit a complete, left-recursion-free GBNF grammar for Vox modules and scripts. |
 | `struct` | `grammar_ir::Production` | `pub struct Production` | [`crates/vox-grammar-export/src/grammar_ir.rs#L11-L14`](../../../crates/vox-grammar-export/src/grammar_ir.rs#L11-L14) | A single production rule: `name = symbols ;` |
 | `enum` | `grammar_ir::Symbol` | `pub enum Symbol` | [`crates/vox-grammar-export/src/grammar_ir.rs#L18-L27`](../../../crates/vox-grammar-export/src/grammar_ir.rs#L18-L27) | A symbol in a production RHS. |
 | `struct` | `grammar_ir::Grammar` | `pub struct Grammar` | [`crates/vox-grammar-export/src/grammar_ir.rs#L31-L37`](../../../crates/vox-grammar-export/src/grammar_ir.rs#L31-L37) | Parsed grammar ready for Earley/PDA recognition. |
 | `fn` | `grammar_ir::from_ebnf` | `pub fn from_ebnf(ebnf: &str) -> Result<Self, String>` | [`crates/vox-grammar-export/src/grammar_ir.rs#L45-L92`](../../../crates/vox-grammar-export/src/grammar_ir.rs#L45-L92) | Build a [`Grammar`] from the Vox EBNF string.  This is a lightweight parser for the EBNF subset used by `emit_ebnf()`. It extracts production names and their RHS symbols, converting EBNF notation into flat production lists. |
-| `fn` | `json_schema::emit_json_schema` | `pub fn emit_json_schema() -> String` | [`crates/vox-grammar-export/src/json_schema.rs#L12-L15`](../../../crates/vox-grammar-export/src/json_schema.rs#L12-L15) | Emit the Vox AST as a JSON Schema (draft-2020-12) document.  Returns a fully self-contained schema string. All `$defs` are in-lined under `"$defs"` so callers can reference them via `"$ref": "#/$defs/<NodeName>"`. |
+| `fn` | `json_schema::emit_json_schema` | `pub fn emit_json_schema() -> String` | [`crates/vox-grammar-export/src/json_schema.rs#L14-L17`](../../../crates/vox-grammar-export/src/json_schema.rs#L14-L17) | Emit the Vox AST as a JSON Schema (draft-2020-12) document.  Returns a fully self-contained schema string. All `$defs` are in-lined under `"$defs"` so callers can reference them via `"$ref": "#/$defs/<NodeName>"`. Discriminator `"kind"` is placed first in every `properties` and `required` block with `": "` BPE-aligned key-value spacing. |
+| `fn` | `json_schema::canonicalize_discriminator_first_schema` | `pub fn canonicalize_discriminator_first_schema(schema: &Value) -> String` | [`crates/vox-grammar-export/src/json_schema.rs#L24-L28`](../../../crates/vox-grammar-export/src/json_schema.rs#L24-L28) | Canonicalize a JSON Schema so discriminator keys (`"type"`, `"kind"`) appear first in every `"properties"` map and `"required"` array, followed by `"reasoning"` / `"thought"` before `"verified"` / `"answer"`, serialized with `": "` spacing for BPE alignment. |
 | `fn` | `lark::emit_lark` | `pub fn emit_lark() -> String` | [`crates/vox-grammar-export/src/lark.rs#L10`](../../../crates/vox-grammar-export/src/lark.rs#L10) | Emit a Lark grammar definition for the Vox language surface.  Lark uses `?rule: alt` for inline rules, terminals in uppercase, and allows full Python regex in terminal definitions. |
+| `fn` | `schema_compile::compile_json_schema_to_lark` | `pub fn compile_json_schema_to_lark(schema: &Value) -> Result<String, String>` | [`crates/vox-grammar-export/src/schema_compile.rs#L32-L46`](../../../crates/vox-grammar-export/src/schema_compile.rs#L32-L46) | Compile `schema` into a self-contained Lark grammar whose `start` accepts exactly its documents. |
 | `fn` | `ssot_markdown::emit_ssot_markdown` | `pub fn emit_ssot_markdown() -> String` | [`crates/vox-grammar-export/src/ssot_markdown.rs#L11-L46`](../../../crates/vox-grammar-export/src/ssot_markdown.rs#L11-L46) | — |
 | `fn` | `versioning::get_version` | `pub fn get_version() -> semver::Version` | [`crates/vox-grammar-export/src/versioning.rs#L1-L4`](../../../crates/vox-grammar-export/src/versioning.rs#L1-L4) | — |
 | `fn` | `versioning::get_compiler_version` | `pub fn get_compiler_version() -> semver::Version` | [`crates/vox-grammar-export/src/versioning.rs#L6-L11`](../../../crates/vox-grammar-export/src/versioning.rs#L6-L11) | — |
 | `fn` | `versioning::compute_ebnf_hash` | `pub fn compute_ebnf_hash() -> String` | [`crates/vox-grammar-export/src/versioning.rs#L14-L19`](../../../crates/vox-grammar-export/src/versioning.rs#L14-L19) | Compute a SHA256 hex hash for the grammar based on EBNF production rules. |
 | `fn` | `versioning::verify_grammar_alignment` | `pub fn verify_grammar_alignment() -> Result<(), String>` | [`crates/vox-grammar-export/src/versioning.rs#L26-L38`](../../../crates/vox-grammar-export/src/versioning.rs#L26-L38) | — |
-| `fn` | `x_grammar_2::emit_x_grammar_2` | `pub fn emit_x_grammar_2() -> String` | [`crates/vox-grammar-export/src/x_grammar_2.rs#L9-L20`](../../../crates/vox-grammar-export/src/x_grammar_2.rs#L9-L20) | Emit an XGrammar-2 compatible JSON specification of the Vox grammar. |
+| `enum` | `x_grammar_2::ConstrainedBackendChoice` | `pub enum ConstrainedBackendChoice` | [`crates/vox-grammar-export/src/x_grammar_2.rs#L16-L21`](../../../crates/vox-grammar-export/src/x_grammar_2.rs#L16-L21) | Selected constrained-decoding backend for a schema or grammar target. |
+| `fn` | `x_grammar_2::emit_x_grammar_2` | `pub fn emit_x_grammar_2() -> String` | [`crates/vox-grammar-export/src/x_grammar_2.rs#L25-L36`](../../../crates/vox-grammar-export/src/x_grammar_2.rs#L25-L36) | Emit an XGrammar-2 compatible JSON specification of the Vox grammar. |
+| `fn` | `x_grammar_2::select_constrained_grammar_backend` | `pub fn select_constrained_grammar_backend(json_schema: Option<&Value>) -> ConstrainedBackendChoice` | [`crates/vox-grammar-export/src/x_grammar_2.rs#L43-L62`](../../../crates/vox-grammar-export/src/x_grammar_2.rs#L43-L62) | Choose between XGrammar-2 and `llguidance` Lark fallback for a JSON Schema.  Detects recursive `$ref` cycles (direct or mutual) and positive `minItems` / `maxItems` array bounds, falling back cleanly to `llguidance` Lark. |
 

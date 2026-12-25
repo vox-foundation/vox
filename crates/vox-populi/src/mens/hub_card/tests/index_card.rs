@@ -119,6 +119,7 @@ fn index_available_models_lists_only_gate_passed_models() {
             "Held-out pass@1",
             "Weights",
             "Peak memory",
+            "Serving VRAM",
             "Hub",
             "Repo",
             "Live Demo"
@@ -127,9 +128,9 @@ fn index_available_models_lists_only_gate_passed_models() {
     // In ladder_entries, only 4B (`SIZES[2]`) has GateState::Passed; unpassed/untrained rungs never leak.
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0][0], "**Vox Mens 4B**");
-    assert_eq!(rows[0][4], "published `v2`");
+    assert_eq!(rows[0][5], "published `v2`");
     assert_eq!(
-        rows[0][5],
+        rows[0][6],
         "[ns/vox-mens-qwen3.5-4b](https://huggingface.co/ns/vox-mens-qwen3.5-4b)"
     );
     for forbidden in [

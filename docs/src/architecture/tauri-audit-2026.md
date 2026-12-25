@@ -21,7 +21,7 @@ Tauri was previously a **manifest-hint layer**, not a full build/runtime depende
 
 ### 2.1 Tauri in Rust deps: absent from generated runtime
 
-- `vox-tauri-codegen` itself is serialization + file emission (`anyhow`, `serde*`, `vox-compiler`), with no Tauri runtime crates (`crates/vox-tauri-codegen/Cargo.toml:9-14`).
+- `vox-codegen` itself is serialization + file emission (`anyhow`, `serde*`, `vox-compiler`), with no Tauri runtime crates (`crates/vox-codegen/Cargo.toml:9-14`).
 - Generated backend `Cargo.toml` includes Axum/Tokio/rust-embed and Vox crates, but no `tauri` or `tauri-build` (`crates/vox-codegen/src/codegen_rust/emit/mod.rs:153-173`).
 
 ### 2.2 `vox compile` behavior by target
@@ -36,11 +36,11 @@ Tauri was previously a **manifest-hint layer**, not a full build/runtime depende
 - Generated runtime binds Axum on `127.0.0.1` and serves embedded/static content (`crates/vox-codegen/src/codegen_rust/emit/http.rs:304-410`).
 - `vox build` mobile path currently calls Capacitor sync (`npx cap sync`) when target is ios/android (`crates/vox-cli/src/commands/build.rs:345-360`).
 
-### 2.4 What `vox-tauri-codegen` emits
+### 2.4 What `vox-codegen` emits
 
-- Emits `tauri-packaging/tauri.conf.json` + `README.md`; optionally emits `runtime-capabilities.projection.json` when capability SSOT exists (`crates/vox-tauri-codegen/src/lib.rs:195-219`, `221-246`).
-- Uses `find_contracts_repo_root` to walk upward for `contracts/capability/runtime-capabilities.v1.yaml` (`crates/vox-tauri-codegen/src/lib.rs:55-68`).
-- README explicitly states consumers still run `cargo tauri build` in their own Tauri workspace (`crates/vox-tauri-codegen/src/lib.rs:233-237`).
+- Emits `tauri-packaging/tauri.conf.json` + `README.md`; optionally emits `runtime-capabilities.projection.json` when capability SSOT exists (`crates/vox-codegen/src/lib.rs:195-219`, `221-246`).
+- Uses `find_contracts_repo_root` to walk upward for `contracts/capability/runtime-capabilities.v1.yaml` (`crates/vox-codegen/src/lib.rs:55-68`).
+- README explicitly states consumers still run `cargo tauri build` in their own Tauri workspace (`crates/vox-codegen/src/lib.rs:233-237`).
 
 ### 2.5 CI behavior (compile and mobile)
 

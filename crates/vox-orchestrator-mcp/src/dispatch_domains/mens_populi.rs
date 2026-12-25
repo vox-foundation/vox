@@ -281,4 +281,19 @@ mod tests {
         assert!(handles("vox_plugin_list"));
         assert!(!handles("vox_chat_message"));
     }
+
+    /// The refresh handler's diagnostics. Through `handle_tool_call` this tool is refused by the
+    /// Meta Rule of Two (it is all three axes on its own and not floored), so the handler is
+    /// exercised directly here, below the gate.
+    #[tokio::test]
+    async fn workspace_mcp_refresh_returns_diagnostics() {
+        let state = ServerState::new_full(vox_orchestrator::OrchestratorConfig::default());
+        let resp = dispatch(&state, "vox_workspace_mcp_refresh", serde_json::json!({}))
+            .await
+            .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(v["success"], true, "refresh failed: {resp}");
+        assert!(v["data"]["tool_count"].as_u64().unwrap_or(0) > 0);
+        assert!(v["data"]["errors"].as_array().unwrap().is_empty());
+    }
 }

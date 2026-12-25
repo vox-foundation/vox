@@ -219,6 +219,10 @@ pub enum Token {
     AtV0,
     #[token("@ai")]
     AtAi,
+    /// Retired spelling of `@ai`. The parser reports it with a machine-applicable
+    /// `@llm -> @ai` replacement and then parses it as `@ai` (see `Parser::new`).
+    #[token("@llm")]
+    AtLlm,
     #[token("@prompt")]
     AtPrompt,
     #[token("@subagent")]
@@ -632,6 +636,7 @@ impl std::fmt::Display for Token {
             Token::AtDeprecated => write!(f, "@deprecated"),
             Token::AtV0 => write!(f, "@v0"),
             Token::AtAi => write!(f, "@ai"),
+            Token::AtLlm => write!(f, "@llm"),
             Token::AtPrompt => write!(f, "@prompt"),
             Token::AtSubagent => write!(f, "@subagent"),
             Token::AtSearch => write!(f, "@search"),

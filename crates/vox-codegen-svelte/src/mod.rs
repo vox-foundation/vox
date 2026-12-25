@@ -7,6 +7,11 @@ pub mod component;
 pub mod routes;
 pub mod scaffold;
 pub mod stores;
+pub mod svelte5_audit;
+
+pub use svelte5_audit::{
+    Svelte4Violation, SvelteScaffoldConfig, audit_no_svelte4_syntax, emit_svelte5_ambient_dts,
+};
 
 use std::collections::{HashMap, HashSet};
 

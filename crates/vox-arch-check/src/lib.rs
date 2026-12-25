@@ -5,4 +5,5 @@
 //! by the binary AND exercised directly by integration tests — currently the
 //! CR-META criteria-format lint.
 
+pub mod crate_freeze;
 pub mod criteria_format;

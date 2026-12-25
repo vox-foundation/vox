@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "format": "vox_eval_heldout_digests_v2",
+  "hash_algorithm": "xxh3_128",
+  "frozen_at": "2026-12-17",
+  "suites": {
+    "vuv_v2_powered_105": {
+      "path": "mens/data/v118_powered/vuv_v2_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:67d8b769cef0ff149cd80b1e8d296528",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "vuv_v2_sealed_confirm": {
+      "path": "mens/data/v118_powered/vuv_v2_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:fe624b62e45bb86470ee9ea87d9d4e7d",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "vox_arch_powered_105": {
+      "path": "mens/data/v118_powered/vox_arch_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:4dc7552a71f60f52fe833c5439871329",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "vox_arch_sealed_confirm": {
+      "path": "mens/data/v118_powered/vox_arch_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:2487442bd49864cae45b2e322f3fe8cb",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "polyglot_interop_powered_105": {
+      "path": "mens/data/v118_powered/polyglot_interop_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:5b3f3271dec2f072dc444ff0eb8327e7",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "polyglot_interop_sealed_confirm": {
+      "path": "mens/data/v118_powered/polyglot_interop_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:b988c78933f6efe7608efea9db3a74d3",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "harness_powered_105": {
+      "path": "mens/data/v118_powered/harness_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:5f90f058b67a67f469913428f767fec3",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "harness_sealed_confirm": {
+      "path": "mens/data/v118_powered/harness_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:6bdef9ab024c161afe8af75467eeb657",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "rust_powered_105": {
+      "path": "mens/data/v118_powered/rust_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:78b03273f50814be758d1b07df814a38",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "rust_sealed_confirm": {
+      "path": "mens/data/v118_powered/rust_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:370a2abeb7e0e0407ac6459f6137936a",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "humaneval_vox_control": {
+      "path": "mens/data/v118_powered/humaneval_vox_control.v1.jsonl",
+      "items": 48,
+      "digest": "xxh3_128:f6ba242ebdef61eb7d044231eb0caaf4",
+      "split_role": "cross_benchmark_control",
+      "training_eligible": false
+    },
+    "harness_mcpbench_105": {
+      "path": "mens/data/v118_powered/harness_mcpbench_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:676fc436955c33d5561e43b2caf9816e",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "harness_mcpbench_sealed": {
+      "path": "mens/data/v118_powered/harness_mcpbench_sealed.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:67f3c8609584079401199d5153165c75",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "harness_taubench_105": {
+      "path": "mens/data/v118_powered/harness_taubench_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:874f06dd74f8c939891f2ed14f3f53ac",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "harness_taubench_sealed": {
+      "path": "mens/data/v118_powered/harness_taubench_sealed.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:625a217753f1e6f3db801cfb0bc96801",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    },
+    "humaneval_vox_control_py": {
+      "path": "mens/data/v118_powered/humaneval_vox_control_py.v1.jsonl",
+      "items": 48,
+      "digest": "xxh3_128:8323efef88306ec195c68295d8ea4522",
+      "split_role": "cross_benchmark_control",
+      "training_eligible": false
+    },
+    "humaneval_vox_control_ts": {
+      "path": "mens/data/v118_powered/humaneval_vox_control_ts.v1.jsonl",
+      "items": 48,
+      "digest": "xxh3_128:15aa8e41a416ac7ac8471f24d1d55906",
+      "split_role": "cross_benchmark_control",
+      "training_eligible": false
+    },
+    "oratio_powered_105": {
+      "path": "mens/data/v118_powered/oratio_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:39d870e769e7a594ca6e3baaa1eb0914",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "oratio_sealed_confirm": {
+      "path": "mens/data/v118_powered/oratio_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:f2781f919b10af7f20209b5ce10a2535",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
+    }
+  }
+}

@@ -53,7 +53,7 @@ The conclusion ADR-037 reached was directionally correct for desktop and incorre
 
 ## Decision
 
-1. **Tauri 2 remains canonical for Vox on desktop** (Windows, macOS, Linux). No change to `crates/vox-gui`, `crates/vox-tauri-codegen`, or the Tauri-flavored mobile-primitive emit on the desktop path.
+1. **Tauri 2 remains canonical for Vox on desktop** (Windows, macOS, Linux). No change to `crates/vox-gui`, `crates/vox-codegen`, or the Tauri-flavored mobile-primitive emit on the desktop path.
 2. **Mobile target becomes React Native + Expo (managed workflow) for the GUI layer**, with [uniffi-bindgen-react-native](https://github.com/jhugman/uniffi-bindgen-react-native) bridging Vox's existing Rust runtime crates onto the device. The migration architecture is specified in [mobile-rn-expo-architecture-and-migration-2026.md](mobile-rn-expo-architecture-and-migration-2026.md).
 3. **Tauri-mobile is retired** as a Vox target. Future Tauri-mobile maturity may justify revisiting; the kill-criteria for re-evaluation are in §Reconsideration triggers.
 4. **Capacitor is retired** as a Vox target. The current `vox-mental-tracker` Capacitor scaffolding migrates to Expo (managed workflow) in Phase 1 of the RN+Expo migration plan.
@@ -107,7 +107,7 @@ A quarterly tracking note should be maintained at `docs/src/architecture/rn-taur
 | Crate / file | Action |
 |---|---|
 | `crates/vox-gui` | Unchanged. Continues as Tauri 2 desktop shell. |
-| `crates/vox-tauri-codegen` | Scope narrowed to desktop config emission. Any mobile config-emit code (if present) retires in Phase 3. |
+| `crates/vox-codegen` | Scope narrowed to desktop config emission. Any mobile config-emit code (if present) retires in Phase 3. |
 | `crates/vox-codegen-ts/src/mobile_emit.rs` | Refactored in Phase 1 to emit to a `@vox/runtime` adapter contract rather than `@tauri-apps/api/event` directly. Two implementations (Tauri-flavored for desktop, Expo-flavored for mobile) fulfill the contract. |
 | `crates/vox-tauri-stt/src/plugin.rs` | Retired in Phase 2. The native Kotlin/Swift code is removed in the same PR. |
 | `apps/vox-mental-tracker` | Migrates from Capacitor to Expo in Phase 1 of [mobile-rn-expo-architecture-and-migration-2026.md](mobile-rn-expo-architecture-and-migration-2026.md). Capacitor refs deleted. |

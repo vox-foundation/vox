@@ -15,14 +15,15 @@ pub fn emit_lark() -> String {
     g.push_str("start: module\n\n");
 
     // ── Module & Declarations
-    g.push_str("module: decl*\n");
+    g.push_str("module: (decl | script_stmt)*\n");
+    g.push_str("script_stmt: stmt\n");
     g.push_str("decl: fn_decl | type_def | import | actor | workflow | activity\n");
     g.push_str("    | http_route | table | index | test | forall\n");
     g.push_str("    | server_fn | query_fn | mutation_fn\n");
-    g.push_str("    | mcp_tool | mcp_resource\n");
+    g.push_str("    | mcp_tool | tool_decl | mcp_resource | resource_decl\n");
+    g.push_str("    | state_machine\n");
     g.push_str("    | component | reactive_component | v0_component\n");
-    g.push_str("    | routes | loading | agent | environment\n");
-    g.push_str("    ;\n\n");
+    g.push_str("    | routes | loading | agent | environment\n\n");
 
     // ── Functions
     g.push_str("fn_decl: [\"pub\"] [\"async\"] \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n");
@@ -52,42 +53,58 @@ pub fn emit_lark() -> String {
     g.push_str("activity: \"activity\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n\n");
 
     // ── HTTP Routes
-    g.push_str("http_route: \"http\" HTTP_METHOD STRING_LIT \"(\" params? \")\" [\"to\" type_expr] block\n");
-    g.push_str("HTTP_METHOD: \"get\" | \"post\" | \"put\" | \"delete\"\n\n");
+    g.push_str("http_route: \"http\" http_method STRING_LIT \"(\" params? \")\" [\"to\" type_expr] block\n");
+    g.push_str("http_method: \"get\" | \"post\" | \"put\" | \"delete\"\n\n");
 
     // ── Tables & Indexes
-    g.push_str("table: decorator* \"@table\" [\"type\"] IDENT \"{\" field_def* \"}\"\n");
-    g.push_str("index: \"@index\" IDENT \".\" IDENT \"on\" \"(\" IDENT (\",\" IDENT)* \")\"\n\n");
+    g.push_str(
+        "table: decorator* (\"@table\" | \"table\") [\"type\"] IDENT \"{\" field_def* \"}\"\n",
+    );
+    g.push_str("index: (\"@index\" | \"index\") IDENT \".\" IDENT \"on\" \"(\" IDENT (\",\" IDENT)* \")\"\n\n");
 
     // ── Server / Query / Mutation
     g.push_str(
-        "server_fn: \"@server\" \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n",
+        "server_fn: (\"@server\" \"fn\" | \"server\") IDENT \"(\" params? \")\" [\"to\" type_expr] block\n",
     );
-    g.push_str("query_fn: \"@query\" \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n");
     g.push_str(
-        "mutation_fn: \"@mutation\" \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n\n",
+        "query_fn: (\"@query\" \"fn\" | \"query\") IDENT \"(\" params? \")\" [\"to\" type_expr] block\n",
+    );
+    g.push_str(
+        "mutation_fn: (\"@mutation\" \"fn\" | \"mutation\") IDENT \"(\" params? \")\" [\"to\" type_expr] block\n\n",
     );
 
     // ── Tests & PBT
     g.push_str("test: \"@test\" \"fn\" IDENT \"(\" \")\" [\"to\" type_expr] block\n");
     g.push_str("forall: \"@forall\" \"fn\" IDENT \"(\" params \")\" [\"to\" type_expr] block\n\n");
 
-    // ── MCP Tools & Resources
+    // ── MCP Tools & Resources & Bare-Keyword Tool/Resource
     g.push_str("mcp_tool: \"@mcp.tool\" [STRING_LIT] \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n");
-    g.push_str("mcp_resource: \"@mcp.resource\" [STRING_LIT] \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n\n");
+    g.push_str("tool_decl: \"tool\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n");
+    g.push_str("mcp_resource: \"@mcp.resource\" [STRING_LIT] \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n");
+    g.push_str(
+        "resource_decl: \"resource\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n\n",
+    );
 
-    // ── Components
+    // ── State Machines
+    g.push_str("state_machine: [\"partial\"] \"state_machine\" IDENT \"{\" (sm_state | sm_transition)* \"}\"\n");
+    g.push_str("sm_state: [\"terminal\"] \"state\" IDENT [\"(\" field_list \")\"]\n");
+    g.push_str("sm_transition: \"on\" IDENT [\"(\" IDENT (\",\" IDENT)* \")\"] \"from\" (IDENT | \"_\") \"->\" IDENT\n\n");
+
+    // ── Components (including VUV v2 view: blocks)
     g.push_str(
         "component: \"@component\" \"fn\" IDENT \"(\" params? \")\" [\"to\" type_expr] block\n",
     );
     g.push_str("reactive_component: \"component\" IDENT \"(\" params? \")\" reactive_block\n");
-    g.push_str("reactive_block: \"{\" reactive_member* [\"view:\" expr] \"}\"\n");
+    g.push_str("reactive_block: \"{\" reactive_member* [\"view:\" view_expr] \"}\"\n");
     g.push_str("reactive_member: state_decl | derived_decl | effect_block | mount_block | cleanup_block | stmt\n");
     g.push_str("state_decl: \"state\" IDENT [\":\" type_expr] \"=\" expr\n");
     g.push_str("derived_decl: \"derived\" IDENT [\":\" type_expr] \"=\" expr\n");
     g.push_str("effect_block: \"effect\" block\n");
     g.push_str("mount_block: \"mount\" block\n");
     g.push_str("cleanup_block: \"cleanup\" block\n");
+    g.push_str("view_expr: vuv_view_call | expr\n");
+    g.push_str("vuv_view_call: vuv_tag \"(\" view_args? \")\" [\"{\" view_expr* \"}\"]\n");
+    g.push_str("vuv_tag: \"app_shell\" | \"dock_shell\" | \"split_pane\" | \"scroll_area\" | \"bento_grid\" | \"bento_card\" | \"surface_header\" | \"toolbar\" | \"status_bar\" | \"route_outlet\" | \"stat_kpi\" | \"sparkline\" | \"area_chart\" | \"data_table\" | \"terminal_well\" | \"empty_state\" | \"skeleton\" | \"combobox\" | \"dialog\" | \"sheet\" | \"popover\" | \"dropdown_menu\" | \"command_palette\" | \"tabs\" | \"tab\" | \"switch\" | \"slider\" | \"rotary_knob\" | \"icon\" | \"badge\" | \"avatar\"\n");
     g.push_str("v0_component: \"@v0\" STRING_LIT \"fn\" IDENT \"(\" \")\" \"to\" type_expr\n\n");
 
     // ── Routes & Loading
@@ -122,13 +139,18 @@ pub fn emit_lark() -> String {
     g.push_str("expr_stmt: expr\n");
     g.push_str("block: \"{\" stmt* expr? \"}\"\n\n");
 
-    // ── Expressions
-    g.push_str("?expr: primary (BIN_OP primary)* | pipe_expr\n");
-    g.push_str("pipe_expr: expr \"|>\" expr\n");
-    g.push_str("?primary: literal | IDENT | call_expr | field_access | method_call\n");
-    g.push_str("        | match_expr | if_expr | for_expr | lambda | spawn_expr | with_expr\n");
+    // ── Expressions (stratified & iterative — zero left-recursion)
+    g.push_str("?expr: pipe_expr\n");
+    g.push_str("pipe_expr: bin_expr (\"|>\" bin_expr)*\n");
+    g.push_str("?bin_expr: unary_expr (BIN_OP unary_expr)*\n");
+    g.push_str("?unary_expr: UNARY_OP unary_expr | postfix_expr\n");
+    g.push_str("?postfix_expr: atom postfix_op*\n");
+    g.push_str("?postfix_op: call_expr | method_call | field_access | index_access\n");
     g.push_str(
-        "        | object_lit | list_lit | tuple_lit | jsx_expr | block | \"(\" expr \")\"\n\n",
+        "?atom: literal | match_expr | if_expr | for_expr | lambda | spawn_expr | with_expr\n",
+    );
+    g.push_str(
+        "     | object_lit | list_lit | tuple_lit | jsx_expr | block | \"(\" expr \")\" | IDENT\n\n",
     );
 
     g.push_str("match_expr: \"match\" expr \"{\" match_arm* \"}\"\n");
@@ -139,15 +161,16 @@ pub fn emit_lark() -> String {
     g.push_str("lambda: \"fn\" \"(\" params? \")\" (block | expr)\n");
     g.push_str("spawn_expr: \"spawn\" expr\n");
     g.push_str("with_expr: \"with\" expr object_lit\n");
-    g.push_str("call_expr: expr \"(\" args? \")\"\n");
+    g.push_str("call_expr: \"(\" args? \")\"\n");
     g.push_str("args: expr (\",\" expr)*\n");
-    g.push_str("field_access: expr \".\" IDENT\n");
-    g.push_str("method_call: expr \".\" IDENT \"(\" args? \")\"\n\n");
+    g.push_str("field_access: \".\" IDENT\n");
+    g.push_str("method_call: \".\" IDENT \"(\" args? \")\"\n");
+    g.push_str("index_access: \"[\" expr \"]\"\n\n");
 
     // ── Literals
     g.push_str("?literal: INT_LIT | FLOAT_LIT | STRING_LIT | BOOL_LIT | \"Unit\"\n");
-    g.push_str("INT_LIT: [\"-\"] /[0-9]+/\n");
-    g.push_str("FLOAT_LIT: [\"-\"] /[0-9]+\\.[0-9]+/\n");
+    g.push_str("INT_LIT: /[0-9]+/\n");
+    g.push_str("FLOAT_LIT: /[0-9]+\\.[0-9]+/\n");
     g.push_str("STRING_LIT: /\"[^\"\\\\]*(\\\\.[^\"\\\\]*)*\"/\n");
     g.push_str("BOOL_LIT: \"true\" | \"false\"\n");
     g.push_str("object_lit: \"{\" (field_init (\",\" field_init)*)? \"}\"\n");
@@ -177,12 +200,183 @@ pub fn emit_lark() -> String {
 
     // ── Terminals
     g.push_str("IDENT: /[a-zA-Z_][a-zA-Z0-9_]*/\n");
-    g.push_str("field_list: field_def (\",\" field_def)*\n");
-    g.push_str("TEXT: /[^<{}]+/\n\n");
+    g.push_str("field_list: field_def (\",\" field_def)*\n\n");
 
     // ── Whitespace / Comments
     g.push_str("%ignore /\\s+/\n");
     g.push_str("%ignore /\\/\\/[^\\n]*/\n");
 
     g
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lark_covers_bare_keywords_state_machine_script_stmt_and_vuv_v2() {
+        let lark = emit_lark();
+        for token in [
+            "module: (decl | script_stmt)*",
+            "script_stmt: stmt",
+            "\"table\"",
+            "\"index\"",
+            "\"query\"",
+            "\"mutation\"",
+            "\"server\"",
+            "tool_decl: \"tool\"",
+            "resource_decl: \"resource\"",
+            "state_machine:",
+            "\"view:\" view_expr",
+            "app_shell",
+            "dock_shell",
+            "split_pane",
+            "scroll_area",
+            "bento_grid",
+            "http_method:",
+            "vuv_tag:",
+            "unary_expr:",
+        ] {
+            assert!(lark.contains(token), "Lark missing `{token}`");
+        }
+    }
+
+    #[test]
+    fn lark_has_no_stray_semicolon_hijacking_terminals_or_left_recursion() {
+        use std::collections::{HashMap, HashSet};
+
+        let lark = emit_lark();
+        assert!(!lark.contains("\n    ;\n"), "stray semicolon on decl");
+        assert!(
+            !lark.contains("TEXT:"),
+            "unused TEXT terminal must be removed"
+        );
+        assert!(
+            !lark.contains("HTTP_METHOD:"),
+            "http_method must be lowercase rule, not uppercase terminal"
+        );
+        assert!(
+            !lark.contains("VUV_TAG:"),
+            "vuv_tag must be lowercase rule, not uppercase terminal"
+        );
+        assert!(
+            !lark.contains("INT_LIT: [\"-\"]") && !lark.contains("FLOAT_LIT: [\"-\"]"),
+            "INT_LIT/FLOAT_LIT must not consume unary minus"
+        );
+        assert!(
+            lark.contains("?unary_expr: UNARY_OP unary_expr | postfix_expr"),
+            "UNARY_OP must be wired into unary_expr"
+        );
+
+        // Parse rule definitions and verify zero direct/indirect left-recursion via leading symbols.
+        let mut rules: HashMap<String, String> = HashMap::new();
+        let mut current: Option<String> = None;
+        for line in lark.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with("//") || trimmed.starts_with('%') {
+                continue;
+            }
+            if let Some((lhs, rhs)) = trimmed.split_once(':') {
+                let lhs_clean = lhs.trim().trim_start_matches('?').to_string();
+                if lhs_clean
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    rules.insert(lhs_clean.clone(), rhs.trim().to_string());
+                    current = Some(lhs_clean);
+                    continue;
+                }
+            }
+            if let Some(lhs) = &current {
+                rules.entry(lhs.clone()).and_modify(|s| {
+                    s.push(' ');
+                    s.push_str(trimmed);
+                });
+            }
+        }
+
+        fn leading_non_terminals(rhs: &str) -> Vec<String> {
+            let mut out = Vec::new();
+            let mut depth = 0i32;
+            let mut in_quote = false;
+            let mut in_regex = false;
+            let mut alts = Vec::new();
+            let mut last = 0usize;
+            let bytes = rhs.as_bytes();
+            let mut i = 0;
+            while i < bytes.len() {
+                let b = bytes[i];
+                if in_quote {
+                    if b == b'\\' {
+                        i += 2;
+                        continue;
+                    } else if b == b'"' {
+                        in_quote = false;
+                    }
+                } else if in_regex {
+                    if b == b'\\' {
+                        i += 2;
+                        continue;
+                    } else if b == b'/' {
+                        in_regex = false;
+                    }
+                } else {
+                    match b {
+                        b'"' => in_quote = true,
+                        b'/' => in_regex = true,
+                        b'(' | b'[' | b'{' => depth += 1,
+                        b')' | b']' | b'}' => depth -= 1,
+                        b'|' if depth == 0 => {
+                            alts.push(&rhs[last..i]);
+                            last = i + 1;
+                        }
+                        _ => {}
+                    }
+                }
+                i += 1;
+            }
+            alts.push(&rhs[last..]);
+
+            for alt in alts {
+                let t = alt.trim().trim_start_matches(['(', '[']);
+                let first: String = t
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !first.is_empty() && first.chars().next().unwrap().is_ascii_lowercase() {
+                    out.push(first);
+                }
+            }
+            out
+        }
+
+        fn has_left_cycle(
+            node: &str,
+            rules: &HashMap<String, String>,
+            visiting: &mut HashSet<String>,
+        ) -> bool {
+            if !visiting.insert(node.to_string()) {
+                return true;
+            }
+            if let Some(rhs) = rules.get(node) {
+                for next in leading_non_terminals(rhs) {
+                    if rules.contains_key(&next) && has_left_cycle(&next, rules, visiting) {
+                        return true;
+                    }
+                }
+            }
+            visiting.remove(node);
+            false
+        }
+
+        for rule_name in rules.keys() {
+            if rule_name.chars().next().unwrap().is_ascii_lowercase() {
+                let mut visiting = HashSet::new();
+                assert!(
+                    !has_left_cycle(rule_name, &rules, &mut visiting),
+                    "left-recursion cycle detected starting at `{rule_name}`"
+                );
+            }
+        }
+    }
 }

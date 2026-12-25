@@ -91,6 +91,20 @@ fn subagent_chain_depth_error() {
 }
 
 #[test]
+fn subagent_chain_depth_default_is_one() {
+    let at = r#"
+        @subagent(policy = parallel, max_depth = 1)
+        @uses(net, spawn)
+        fn x() to str { return "" }
+    "#;
+    assert_missing_code(at, "vox/subagent/chain-depth-exceeded");
+    assert_contains_code(
+        &at.replace("max_depth = 1", "max_depth = 2"),
+        "vox/subagent/chain-depth-exceeded",
+    );
+}
+
+#[test]
 fn distributed_policy_warns() {
     let src = r#"
         @subagent(policy = distributed, max_depth = 1)

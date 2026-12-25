@@ -1,0 +1,26 @@
+# Polyglot-interop spoke eval gate (relative form, GATE-10..12).
+# No base receipt on polyglot_interop_powered_105 is checked in yet, so the floor is a conservative
+# placeholder. lint_gate_policy re-checks it against the measured base rate on every run. Operator
+# step: run the base on the powered suite, then raise min_usable_floor to >= that rate and commit.
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.50
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18  # keeps n>=105 at >=80% exact McNemar power for +12 pp
+    committed_before_receipt: true
+  suites:
+    polyglot_interop_powered_105:
+      role: primary
+      min_powered_n: 105
+    polyglot_interop_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15

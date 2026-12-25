@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 use vox_mcp_registry::McpToolRegistryEntry;
 use vox_skills::SkillRegistry;
 
-use crate::llm_bridge::tool_selection::{TurnContext, select_tools_for_turn_ranked};
+use crate::llm_bridge::tool_selection::{
+    SessionMonotonicToolShortlist, TurnContext, select_tools_for_turn_kv_monotonic,
+    select_tools_for_turn_ranked,
+};
 
 /// Versioned chat-model id shapes (a family name followed by a version digit) that must not be
 /// pinned in GUI TypeScript; unversioned `~vendor/family-latest` aliases do not match.
@@ -130,6 +133,59 @@ pub fn select_prefix_locked_tools_for_turn(
         classified_spoke,
         deferred_catalog_hint,
     }
+}
+
+/// Session-held monotonic shortlists keyed by chat session id (`TRIAGE-04`).
+// ponytail: process-global, cleared wholesale past 512 sessions; move onto ServerState if eviction churn matters.
+static SESSION_TOOL_SHORTLISTS: std::sync::LazyLock<
+    parking_lot::Mutex<std::collections::HashMap<String, SessionMonotonicToolShortlist>>,
+> = std::sync::LazyLock::new(Default::default);
+
+/// Like [`select_prefix_locked_tools_for_turn`], but the tools after the frozen core prefix come from
+/// the session's [`SessionMonotonicToolShortlist`], so the `tools` array only ever grows by appending
+/// across turns of one session (`TRIAGE-04`). Empty `session_key` falls back to per-turn ranking.
+#[must_use]
+pub fn select_prefix_locked_tools_for_session(
+    session_key: &str,
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+) -> PrefixLockedToolSelection {
+    let mut sel = select_prefix_locked_tools_for_turn(
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+    );
+    if session_key.is_empty() {
+        return sel;
+    }
+    let tail = {
+        let mut map = SESSION_TOOL_SHORTLISTS.lock();
+        if map.len() > 512 && !map.contains_key(session_key) {
+            map.clear();
+        }
+        let shortlist = map.entry(session_key.to_string()).or_default();
+        select_tools_for_turn_kv_monotonic(
+            shortlist,
+            registry,
+            skill_registry,
+            ctx,
+            user_prompt,
+            prior_spoke,
+        )
+        .0
+    };
+    sel.selected.truncate(sel.frozen_prefix_count);
+    for entry in tail {
+        if !sel.selected.iter().any(|e| e.name == entry.name) {
+            sel.selected.push(entry);
+        }
+    }
+    sel
 }
 
 /// Extracted AST symbol slice with top-of-file imports and exact line span (`AST-SLICE-01`).
@@ -518,5 +574,43 @@ use sha2::Sha256;
             ts_report.versioned_model_literals,
             vec!["claude-sonnet-4.6".to_string()]
         );
+    }
+}
+
+#[cfg(test)]
+mod session_monotonic_tests {
+    use super::*;
+    use vox_mcp_registry::TOOL_REGISTRY;
+    use vox_skills::new_registry_arc;
+
+    /// `TRIAGE-04`: through the production session selector, each later turn's `tools` array starts
+    /// with the previous turn's array, whatever the new prompt ranks first.
+    #[test]
+    fn tool_array_prefix_stays_stable_across_turns_of_one_session() {
+        let skill_reg = new_registry_arc();
+        let ctx = TurnContext::default();
+        let prompts = [
+            "fix rust borrow checker error in vox-orchestrator",
+            "search documentation kb and validate mermaid diagram",
+            "transcribe audio and publish a social post",
+        ];
+        let mut prev: Vec<&str> = Vec::new();
+        for p in prompts {
+            let sel = select_prefix_locked_tools_for_session(
+                "triage04-session-a",
+                TOOL_REGISTRY,
+                &skill_reg,
+                &ctx,
+                p,
+                None,
+            );
+            let names: Vec<&str> = sel.selected.iter().map(|e| e.name).collect();
+            assert!(
+                names.starts_with(&prev),
+                "turn tools must extend previous turn's array: {prev:?} vs {names:?}"
+            );
+            prev = names;
+        }
+        assert!(!prev.is_empty());
     }
 }

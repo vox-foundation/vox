@@ -413,18 +413,18 @@ fn generate_tauri_workspace(
     }
 
     let display = package_name.replace('_', " ");
-    let tauri_params = vox_tauri_codegen::TauriEmitParams {
+    let tauri_params = crate::tauri_codegen::TauriEmitParams {
         identifier: "com.vox.generated",
         display_name: &display,
         frontend_dist_relative: "../public",
     };
-    let tauri_conf = vox_tauri_codegen::serialize_tauri_desktop_config(&tauri_params)
+    let tauri_conf = crate::tauri_codegen::serialize_tauri_desktop_config(&tauri_params)
         .map_err(|e| miette::miette!("{:#}", e))?;
     files.insert("src-tauri/tauri.conf.json".to_string(), tauri_conf);
 
     files.insert(
         "src-tauri/capabilities/default.json".to_string(),
-        vox_tauri_codegen::serialize_tauri_default_capability_json(cap_ids),
+        crate::tauri_codegen::serialize_tauri_default_capability_json(cap_ids),
     );
 
     if !module.mcp_tools.is_empty() || !module.mcp_resources.is_empty() {

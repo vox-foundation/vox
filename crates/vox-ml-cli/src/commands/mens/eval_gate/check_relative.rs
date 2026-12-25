@@ -9,7 +9,7 @@ use anyhow::{Context, Result, anyhow};
 use serde_json::{Value, json};
 use vox_eval::gate_state::{RECEIPT_SCHEMA, canonical_json, spoke_gates_json};
 use vox_eval::paired_ni::NiVerdict;
-use vox_eval::relative_gate::{
+use vox_eval::relative_gate_v2::{
     self, PairTags, RELATIVE_RULE, RelativePolicy, RelativeVerdict, SuiteObservation, SuiteResult,
     SuiteRole, Verdict,
 };
@@ -169,7 +169,7 @@ fn relative_receipt(
         .cloned()
         .collect();
 
-    let mut verdict = relative_gate::judge(&policy, &observations);
+    let mut verdict = relative_gate_v2::judge(&policy, &observations);
     let mut leakage_rows = Vec::new();
     leakage(run_dir, &mut leakage_rows);
     let targets = run_declared_training_targets(run_dir, root);

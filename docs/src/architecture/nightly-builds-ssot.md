@@ -24,8 +24,11 @@ safety header for the full invariant list.
 only to repo collaborators with write access; it never fires `release:
 published`, so `bundle-release.yml` cannot fan out from it, and — because a
 draft release does not create the underlying git tag ref until published —
-no tag-push event fires either. Nothing in the workflow calls `gh release
-edit`/`publish`, deletes a release, or pushes a tag.
+no tag-push event fires either. Nothing in the nightly workflow calls `gh
+release edit`/`publish`, deletes a release, or pushes a tag. Deliberate
+promotion of a *versioned* draft (`vX.Y.Z` / `vX.Y.Z-rc.N`) is
+`release-promote.yml` (workflow_dispatch only, completeness-gated) — never
+the nightly path.
 
 ## Three-Tier CI/CD & Scheduled Nightly Architecture
 

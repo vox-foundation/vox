@@ -83,7 +83,13 @@ pub(super) fn emit_llm_function_body(out: &mut String, func: &HirFn) {
     }
     if let Some(ret) = &func.return_type {
         let ret_ty = emit_type(ret);
-        out.push_str(&format!("    let it = serde_json::from_str::<{}> (content.trim_matches('`').trim_start_matches(\"json\").trim()).expect(\"Failed to parse LLM response\");\n", ret_ty));
+        if ret_ty == "String" {
+            // A `str` result is the reply text itself; accept a JSON string too.
+            out.push_str("    let __reply = content.trim_matches('`').trim_start_matches(\"json\").trim();\n");
+            out.push_str("    let it: String = serde_json::from_str::<String>(__reply).unwrap_or_else(|_| __reply.to_string());\n");
+        } else {
+            out.push_str(&format!("    let it = serde_json::from_str::<{}> (content.trim_matches('`').trim_start_matches(\"json\").trim()).expect(\"Failed to parse LLM response\");\n", ret_ty));
+        }
 
         // Check postconditions for @ai functions
         for pc in &func.postconditions {

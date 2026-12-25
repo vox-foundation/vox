@@ -816,7 +816,7 @@ async fn run_svelte_ts_inner(
             write_generated_file(&path, &normalized)?;
             crate::vox_note!(json, "  wrote {}", path.display());
         }
-        vox_tauri_codegen::seed_placeholder_icon(&out_dir.join("src-tauri"))
+        vox_codegen::tauri_codegen::seed_placeholder_icon(&out_dir.join("src-tauri"))
             .context("seed placeholder Tauri icon")?;
     }
 

@@ -25,8 +25,8 @@ pub enum DiagramCmd {
     Check(InputArgs),
     /// Print the canonical form of a diagram, or verify (--check) or rewrite (--write) the file
     Fmt(FmtArgs),
-    /// Render a diagram as deterministic SVG to stdout or -o FILE
-    Render(OutputArgs),
+    /// Render a diagram as deterministic SVG (default) or PNG to stdout or -o FILE
+    Render(RenderArgs),
     /// Export a diagram as Mermaid to stdout or -o FILE
     Export(OutputArgs),
     /// Convert a Mermaid block to canonical VoxDiagram and list unsupported lines (exit 1)
@@ -61,6 +61,27 @@ pub struct OutputArgs {
     /// Write the result to FILE instead of stdout.
     #[arg(short = 'o', long, value_name = "FILE")]
     pub output: Option<PathBuf>,
+}
+
+/// Output format of `vox diagram render`.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RenderFormat {
+    #[default]
+    Svg,
+    Png,
+}
+
+/// Arguments of `vox diagram render`.
+#[derive(clap::Args, Debug, Clone)]
+pub struct RenderArgs {
+    #[command(flatten)]
+    pub out: OutputArgs,
+    /// Output format.
+    #[arg(long, value_enum, default_value = "svg")]
+    pub format: RenderFormat,
+    /// PNG pixel scale (1.0 = one pixel per SVG unit); only with `--format png`.
+    #[arg(long, default_value_t = 1.0)]
+    pub scale: f32,
 }
 
 /// Run `vox diagram`; exits the process with the command's exit code when it is non-zero.
@@ -104,7 +125,12 @@ fn go(
     let (input, opts, dest, fmt) = match cmd {
         DiagramCmd::Check(a) => (&a.input, ValidateOpts::default(), None, None),
         DiagramCmd::Fmt(f) => (&f.input.input, ValidateOpts::default(), None, Some(f)),
-        DiagramCmd::Render(o) => (&o.input.input, emit(Emit::Svg), o.output.as_deref(), None),
+        DiagramCmd::Render(r) => (
+            &r.out.input.input,
+            emit(Emit::Svg),
+            r.out.output.as_deref(),
+            None,
+        ),
         DiagramCmd::Export(o) => (
             &o.input.input,
             emit(Emit::Mermaid),
@@ -122,6 +148,9 @@ fn go(
         ),
     };
     let (check, write) = fmt.map_or((false, false), |f| (f.check, f.write));
+    if json && matches!(cmd, DiagramCmd::Render(r) if r.format == RenderFormat::Png) {
+        bail!("--json prints the SVG envelope; it cannot be combined with --format png");
+    }
     if json && (dest.is_some() || check || write) {
         bail!("--json prints the envelope only; it cannot be combined with -o, --write or --check");
     }
@@ -167,9 +196,16 @@ fn go(
         }
         return Ok(0);
     }
+    let bytes = match cmd {
+        DiagramCmd::Render(r) if r.format == RenderFormat::Png => {
+            vox_doc_pipeline::diagram::png::render_png(payload, r.scale)
+                .map_err(|e| anyhow::anyhow!("{label}: png render failed: {e}"))?
+        }
+        _ => payload.as_bytes().to_vec(),
+    };
     match dest {
-        Some(path) => write_atomic(path, payload)?,
-        None => out.write_all(payload.as_bytes())?,
+        Some(path) => write_atomic(path, &bytes)?,
+        None => out.write_all(&bytes)?,
     }
     Ok(0)
 }
@@ -249,10 +285,59 @@ mod tests {
     }
 
     fn render(output: Option<&str>) -> DiagramCmd {
-        DiagramCmd::Render(OutputArgs {
-            input: InputArgs { input: "-".into() },
-            output: output.map(PathBuf::from),
+        render_as(output, RenderFormat::Svg, 1.0)
+    }
+
+    fn render_as(output: Option<&str>, format: RenderFormat, scale: f32) -> DiagramCmd {
+        DiagramCmd::Render(RenderArgs {
+            out: OutputArgs {
+                input: InputArgs { input: "-".into() },
+                output: output.map(PathBuf::from),
+            },
+            format,
+            scale,
         })
+    }
+
+    #[test]
+    fn render_png_writes_png_bytes_to_stdout_and_scale_is_honored() {
+        let src = "graph {\n    node a: \"A\"\n    node b: \"B\"\n    a -> b\n}\n";
+        let png = |scale| {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let cmd = render_as(None, RenderFormat::Png, scale);
+            let code = execute(&cmd, false, &mut src.as_bytes(), &mut out, &mut err);
+            assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+            out
+        };
+        let (one, two) = (png(1.0), png(2.0));
+        assert_eq!(&one[..8], b"\x89PNG\r\n\x1a\n");
+        // IHDR width is the big-endian u32 at bytes 16..20.
+        let w = |b: &[u8]| u32::from_be_bytes(b[16..20].try_into().unwrap());
+        assert!(w(&two).abs_diff(w(&one) * 2) <= 1);
+    }
+
+    #[test]
+    fn render_png_with_json_is_refused() {
+        let cmd = render_as(None, RenderFormat::Png, 1.0);
+        let r = go(
+            &cmd,
+            true,
+            &mut "graph {\n    node a: \"A\"\n}\n".as_bytes(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+        );
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn render_png_rejects_bad_scale_with_exit_2() {
+        let (code, out, err) = run_cmd(
+            &render_as(None, RenderFormat::Png, 0.0),
+            false,
+            "graph {\n    node a: \"A\"\n}\n",
+        );
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains("png render failed"), "{err}");
     }
 
     #[test]

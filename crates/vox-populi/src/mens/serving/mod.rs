@@ -3,6 +3,7 @@
 //! Provides a vLLM multi-LoRA client ([`vllm_lora`]) with provenance enforcement,
 //! LRU slot management, and schema-guided-decoding request construction.
 
+pub mod launch;
 #[cfg(feature = "mens-hf-hub")]
 pub mod spoke_route;
 pub mod vllm_lora;

@@ -301,6 +301,8 @@ jobs:
         env:
           # crate names validated by `vox ci affected-crates`; one balanced group per shard
           SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          # A.13 / v11.8: every examples/*.vox must parse strictly on PRs too, not only nightly.
+          VOX_EXAMPLES_STRICT_PARSE: "1"
           CARGO_NET_OFFLINE: "true"
           UV_OFFLINE: "1"
           HTTPS_PROXY: "http://127.0.0.1:9"
@@ -309,6 +311,19 @@ jobs:
         # $SHARD_P_ARGS is deliberately unquoted so it splits into `-p <crate>` words.
         # ci-gate = ci + a quarantine of tests red on main (issue #569); nightly runs them all.
         run: cargo nextest run $SHARD_P_ARGS --profile ci-gate --locked --no-tests=pass
+
+      # CTRL-06 (v11.8): the InjecAgent/WASP red-team suite is behind the `transport`
+      # feature, which the affected run above does not enable.
+      - name: Red-team prompt-injection regression (vox-populi shards)
+        shell: bash
+        env:
+          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+        run: |
+          if [[ " $SHARD_P_ARGS " != *" vox-populi "* ]]; then
+            echo "shard does not test vox-populi; skipping"
+            exit 0
+          fi
+          cargo nextest run -p vox-populi --features transport --test redteam_injecagent_wasp --locked
 
       - name: Warn when the leg nears its 30-min cap
         if: always()

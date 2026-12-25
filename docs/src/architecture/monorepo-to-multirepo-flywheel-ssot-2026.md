@@ -46,6 +46,6 @@ This document records the canonical architecture and measured before/after metri
 All 33 crates pass `vox ci publish-dry-run` with zero path escapes and zero `workspace-hack` dependencies:
 
 1. **Wave 1 (19 Zero-Internal-Dep Leaves):** `vox-crypto`, `vox-mesh-types`, `vox-kb-facets`, `vox-arch-check`, `vox-plugin-types`, `voxup`, `vox-rule-pack`, `vox-diagram`, `vox-similarity`, `vox-ast`, `vox-redact`, `vox-jsonschema-util`, `vox-http-client`, `vox-db-types`, `vox-orchestrator-types`, `vox-foundation`, `vox-telemetry`, `vox-quantize`, `vox-openai`.
-2. **Wave 2 (6 First-Order Dependents):** `vox-identity`, `vox-scaling-policy`, `vox-mesh-policy`, `vox-plugin-api`, `vox-oauth-pkce`, `vox-llm-egress`.
+2. **Wave 2 (6 First-Order Dependents):** `vox-identity`, `vox-scaling-policy`, `vox-mesh-types`, `vox-plugin-api`, `vox-oauth-pkce`, `vox-llm-egress`.
 3. **Wave 3 (2 Second-Order Dependents):** `vox-bounded-fs`, `vox-plugin-sdk`.
 4. **Wave 4 (6 Composite Libraries & CLI Binaries):** `vox-secrets` (Clavis), `vox-git`, `vox-hf-layout`, `vox-code-audit` (`toestub`), `vox-test-harness`, `vox-drift-check`.

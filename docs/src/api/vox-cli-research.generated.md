@@ -54,7 +54,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-capability-registry`](./vox-capability-registry.generated.md) | Normal |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Normal |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-codegen`](./vox-codegen.generated.md) | Normal |
@@ -82,7 +81,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-oauth-pkce`](./vox-oauth-pkce.generated.md) | Normal |
 | [`vox-openclaw-runtime`](./vox-openclaw-runtime.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | Normal |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Normal |
 | [`vox-package`](./vox-package.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
@@ -215,8 +213,6 @@ graph {
     vox_cli_research -> vox_capability_registry
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_research -> vox_cli_ci
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli_research -> vox_cli_contracts
     node vox_cli_core: "vox-cli-core"
     vox_cli_research -> vox_cli_core
     node vox_code_audit: "vox-code-audit"
@@ -229,6 +225,8 @@ graph {
     vox_cli_research -> vox_config
     node vox_container: "vox-container"
     vox_cli_research -> vox_container
+    node vox_corpus: "vox-corpus"
+    vox_cli_research -> vox_corpus
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_research
 }
@@ -270,7 +268,7 @@ graph {
 | `struct` | `audit::AuditArgs` | `pub struct AuditArgs` | [`crates/vox-cli-research/src/audit.rs#L205-L277`](../../../crates/vox-cli-research/src/audit.rs#L205-L277) | Run quality-gate checks defined in `contracts/ci/check-targets.v1.yaml`, OR run a CR-L gate from the `vox-audit` umbrella registry.  Two dispatch modes, mutually exclusive: • Default — iterates `check-targets.v1.yaml` and runs each entry. • `--gate <NAME>` / `--list-gates` — dispatches to `vox_audit::registry()` for the v1.0 LLM-target CR-L gates (CR-L0..L8). |
 | `fn` | `audit::run` | `pub fn run(args: &AuditArgs) -> Result<()>` | [`crates/vox-cli-research/src/audit.rs#L284-L324`](../../../crates/vox-cli-research/src/audit.rs#L284-L324) | Entry point called from the CLI dispatch (flag-based path; no nested subcommand). |
 | `fn` | `audit::run_audit_subcommand` | `pub fn run_audit_subcommand(cmd: &AuditSubcommand) -> Result<()>` | [`crates/vox-cli-research/src/audit.rs#L331-L374`](../../../crates/vox-cli-research/src/audit.rs#L331-L374) | Run a single core gate or the full trio (`vox audit core` / `--gate core`). |
-| `fn` | `audit::write_json_if_changed` | `pub fn write_json_if_changed<T: serde::Serialize>(` | [`crates/vox-cli-research/src/audit.rs#L1523`](../../../crates/vox-cli-research/src/audit.rs#L1523) | Write pretty-printed JSON to `path` only if its bytes differ from any existing file. |
+| `fn` | `audit::write_json_if_changed` | `pub fn write_json_if_changed<T: serde::Serialize>(` | [`crates/vox-cli-research/src/audit.rs#L1519`](../../../crates/vox-cli-research/src/audit.rs#L1519) | Write pretty-printed JSON to `path` only if its bytes differ from any existing file. |
 | `struct` | `audit_claim_judge::LlmEntailmentJudge` | `pub struct LlmEntailmentJudge` | [`crates/vox-cli-research/src/audit_claim_judge.rs#L14-L16`](../../../crates/vox-cli-research/src/audit_claim_judge.rs#L14-L16) | Judge backed by one configured model. Any failure (no key, rate limit, bad reply) yields `None`, so the deterministic verdict stands. |
 | `fn` | `audit_claim_judge::new` | `pub fn new(config: LlmConfig) -> Self` | [`crates/vox-cli-research/src/audit_claim_judge.rs#L20-L22`](../../../crates/vox-cli-research/src/audit_claim_judge.rs#L20-L22) | — |
 | `fn` | `audit_claim_judge::from_default_model` | `pub fn from_default_model() -> Self` | [`crates/vox-cli-research/src/audit_claim_judge.rs#L29-L33`](../../../crates/vox-cli-research/src/audit_claim_judge.rs#L29-L33) | Default judge: the model the registry selects for the NLI-classifier task class (`SelectionIntent::nli_classifier`), exactly as the research verifier picks its judge. Only when the registry offers nothing does it fall back to the workspace classifier default. |

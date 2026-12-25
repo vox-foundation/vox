@@ -143,7 +143,7 @@ pub(crate) mod tests {
             let _ = crate::dispatch::handle_tool_call(&state, tool, draft_like_args(EXEMPT_CANARY))
                 .await;
         }
-        let control_args = json!({"session_id": "canary-sess", "note": CONTROL_CANARY});
+        let control_args = json!({"session_id": CONTROL_CANARY});
         let _ =
             crate::dispatch::handle_tool_call(&state, "vox_chat_stream_cancel", control_args).await;
         wait_for_operation(&state, "vox_chat_stream_cancel").await;
@@ -334,7 +334,7 @@ pub(crate) mod tests {
             out.contains("refused"),
             "production hooks are closed, so the result is a refusal: {out}"
         );
-        let control_args = json!({"session_id": "canary-sess", "note": CONTROL_CANARY});
+        let control_args = json!({"session_id": CONTROL_CANARY});
         let _ =
             crate::dispatch::handle_tool_call(&state, "vox_chat_stream_cancel", control_args).await;
         wait_for_operation(&state, "vox_chat_stream_cancel").await;

@@ -3,8 +3,8 @@ gsd_state_version: "1.0"
 milestone: v11.6
 milestone_name: First Public Release — Vox v0.7.0 Distribution
 status: in_progress
-last_updated: "2026-12-16T22:20:00.000Z"
-last_activity: 2026-12-16
+last_updated: "2026-12-21T19:00:00.000Z"
+last_activity: 2026-12-21
 progress:
   total_phases: 12
   completed_phases: 6
@@ -21,14 +21,14 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Workstream: `public-release-v116` (`.planning/workstreams/public-release-v116/`)
 
 **Core value:** Anyone can install a published, verifiable Vox build (any tier/ML variant, any version) from GitHub, cargo, or voxlang.org, proven by a live install and never by a workflow that merely exists.
-**Current focus:** Release pipeline, RC tags (`v0.7.0-rc.1`..`v0.7.0-rc.4`), and distribution channel workflows (Phases `651–656`, `658` workflows) landed on `main`; remaining work is Phase `650` nightly triage, Phase `657` site release-trigger verification, Phase `659` signing (account-gated), Phase `660` NVIDIA GPU smoke, and Phase `661` stable `v0.7.0` cut.
+**Current focus:** Unblock a *complete* RC draft (core CLI archives + checksums), promote via `release-promote.yml`, then Phase `661` stable cut. Signing (659) and GPU smoke (660) remain optional/unsigned-first per 2026-12-11 decision.
 
 ## Current Position
 
 Phase: 657 / 659–661 of 650-661
 Plan: Infrastructure PRs #789, #800, #804, #805, #806, #807, #808, #810, #813, #815 merged on `main`
-Status: In progress (`Cargo.toml` at `0.7.0`; tags `v0.7.0-rc.1`, `v0.7.0-rc.2`, `v0.7.0-rc.4` cut; signing/GPU-smoke/stable cut pending)
-Last activity: 2026-12-16 — Reconciled `v11.6` state and roadmap against landed release workflows and RC tags (`v0.7.0-rc.4`, PR #815)
+Status: In progress (`Cargo.toml` at `0.7.0`; tags through `v0.7.0-rc.5` exist but **no RC draft ever received core `vox`/`voxup` archives** — release-binaries publish skipped when macOS matrix jobs starved/cancelled; GUI/installers attached junk assets). Pipeline fix branch addresses max-parallel, deferred plugins, installer staging, nightly DMG, and `release-promote.yml`.
+Last activity: 2026-12-21 — Diagnosed incomplete RCs; fixed release concurrency + promote path
 
 Progress: [█████░░░░░] 50%
 
@@ -67,11 +67,12 @@ None yet.
 
 ### Blockers/Concerns
 
-- Parallel session is fixing the failing nightlies (#750, #747, #737, #732, #731, #585, #583); Phase 650 verifies and closes them.
-- User-only, long lead time: Apple Developer enrollment, Azure Artifact Signing identity validation (individual validation is US/Canada only), crates.io owner team and token, tap/bucket repos and tokens, winget fork and PAT, NVIDIA machine for GPU smoke.
-- Open decisions: Intel macOS scope (before Phase 653), plugin-compat policy (before Phase 652), Homebrew formula name `vox` vs `voxlang`, immutable-releases setting (before Phase 655).
-- `gpu-smoke.vox` was not found under `scripts/`; Phase 660 must locate or author it.
-- `../voxlang.org` sync mechanism not found in this repo; Phase 657 research.
+- **Critical (fixed in flight):** release-binaries macOS runner starvation cancelled required matrix legs → publish skipped → RCs only have GUI/installer debris. Fix: `max-parallel: 6` + plugins `needs: build`.
+- **Critical (fixed in flight):** release-installers attached cargo-deb internals / linuxdeploy helpers; now stages only `*.msi`/`*.deb`/brew tarball.
+- **Critical (fixed in flight):** nightly-artifacts GUI DMG `hdiutil Resource busy` failed the run; nightly now skips DMG and publish no longer requires GUI success.
+- Phase 650 nightlies still red on several scheduled suites (#583 Nightly, #585 Mutation, #731 GUI cross, #819 Artifacts historically); release path no longer waits on full green if owner documents blockers.
+- User-only: Apple/Azure signing accounts, crates.io token, tap/bucket/winget tokens, NVIDIA GPU smoke, human `release-promote` click after complete draft.
+- `gpu-smoke.vox` missing under `scripts/`; Phase 660.
 
 ## Deferred Items
 

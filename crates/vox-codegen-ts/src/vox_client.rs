@@ -693,7 +693,14 @@ fn compute_local_exec_names(hir: &HirModule) -> HashSet<String> {
         .iter()
         .filter(|e| e.kind != HirEndpointKind::Server)
         .map(|e| e.name.clone())
-        .chain(hir.functions.iter().map(|f| f.name.clone()))
+        // `@ai` fns dispatch to a model on the server; their source body is a
+        // placeholder, so they (and every endpoint calling them) never run on-device.
+        .chain(
+            hir.functions
+                .iter()
+                .filter(|f| !f.is_llm)
+                .map(|f| f.name.clone()),
+        )
         .collect();
     loop {
         let mut changed = false;

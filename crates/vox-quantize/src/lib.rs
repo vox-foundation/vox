@@ -11,6 +11,8 @@ pub mod engine;
 #[cfg(feature = "engine")]
 pub mod error;
 #[cfg(feature = "engine")]
+pub mod imatrix;
+#[cfg(feature = "engine")]
 pub mod policy;
 #[cfg(feature = "engine")]
 pub mod read;
@@ -25,11 +27,16 @@ pub mod write;
 #[cfg(feature = "engine")]
 pub use device::DevicePref;
 #[cfg(feature = "engine")]
-pub use engine::{QuantizeRequest, quantize};
+pub use engine::{QuantizeRequest, quantize, quantize_calibrated, quantize_two_step};
 #[cfg(feature = "engine")]
 pub use error::QuantizeError;
 #[cfg(feature = "engine")]
-pub use policy::{QuantMixture, QuantizePlan, TensorRole, plan_quantize};
+pub use imatrix::Imatrix;
+#[cfg(feature = "engine")]
+pub use policy::{
+    QuantMixture, QuantizePlan, TensorRole, TwoStepExportSpec, plan_quantize,
+    validate_quant_tier_allowed, validate_two_step_quant_export,
+};
 #[cfg(feature = "engine")]
 pub use verify::{QuantReport, TensorQuantStat};
 

@@ -35,6 +35,11 @@ async fn llm_stream_with_cost(
     ),
     String,
 > {
+    if config.provider == "populi_mesh" {
+        let stream = super::mesh_quic::mesh_quic_stream(&messages, &config).await?;
+        return Ok((stream, Some(0.0)));
+    }
+
     // Resolve once (single-source) and stream via the sanctioned egress core.
     let input = vox_config::resolve_egress::EgressResolveInput {
         provider: config.provider.clone(),
@@ -191,7 +196,55 @@ pub async fn llm_stream_measured(
         tool_choice: None,
     };
     let stream_start = std::time::Instant::now();
-    let stream_res = vox_llm_egress::stream_measured_once(&ereq, &wire_msgs, &params).await;
+    let is_loopback_http = ereq.base_url.starts_with("http://127.0.0.1")
+        || ereq.base_url.starts_with("http://localhost")
+        || ereq.base_url.starts_with("http://[::1]");
+    let stream_res = if is_loopback_http {
+        match vox_llm_egress::stream_events_once(&ereq, &wire_msgs, &params).await {
+            Ok((mut inner, cost_usd)) => {
+                let mut out = vox_llm_egress::MeasuredCompletion {
+                    cost_usd,
+                    ..Default::default()
+                };
+                let mut stream_err = None;
+                while let Some(item) = inner.next().await {
+                    match item {
+                        Ok(ev) => {
+                            let elapsed = stream_start.elapsed().as_millis() as u64;
+                            if let Some(c) = ev.content.as_deref().filter(|s| !s.is_empty()) {
+                                if out.first_token_ms.is_none() {
+                                    out.first_token_ms = Some(elapsed);
+                                }
+                                if out.ttft_ms.is_none() {
+                                    out.ttft_ms = Some(elapsed);
+                                }
+                                out.content.push_str(c);
+                            }
+                            if let Some(pt) = ev.prompt_tokens {
+                                out.prompt_tokens = pt;
+                            }
+                            if let Some(ct) = ev.completion_tokens {
+                                out.completion_tokens = ct;
+                            }
+                        }
+                        Err(e) => {
+                            stream_err = Some(e);
+                            break;
+                        }
+                    }
+                }
+                if let Some(e) = stream_err {
+                    Err(e)
+                } else {
+                    out.latency_ms = stream_start.elapsed().as_millis() as u64;
+                    Ok(out)
+                }
+            }
+            Err(e) => Err(e),
+        }
+    } else {
+        vox_llm_egress::stream_measured_once(&ereq, &wire_msgs, &params).await
+    };
 
     if !config.telemetry_skip_interaction {
         let trace_ctx = vox_telemetry::current_trace_ctx();
@@ -455,6 +508,10 @@ pub async fn llm_stream_events(
     Pin<Box<dyn Stream<Item = Result<vox_openai::sse::SseDeltaEvent, String>> + Send>>,
     String,
 > {
+    if config.provider == "populi_mesh" {
+        return super::mesh_quic::mesh_quic_stream_events(&messages, &config).await;
+    }
+
     let input = vox_config::resolve_egress::EgressResolveInput {
         provider: config.provider.clone(),
         model: config.model.clone(),
@@ -619,7 +676,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let config = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        let config = test_config(
+            "test_stream_retry_ok",
+            format!("{}/chat/completions", server.uri()),
+        );
         let options = ActivityOptions::new().with_retries(1);
         let result = llm_stream_activity(&options, vec![], config).await;
 
@@ -652,7 +712,10 @@ mod tests {
             .mount(&server)
             .await;
 
-        let config = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        let config = test_config(
+            "test_stream_retry_exhaust",
+            format!("{}/chat/completions", server.uri()),
+        );
         let options = ActivityOptions::new(); // no retries
         let result = llm_stream_activity(&options, vec![], config).await;
 
@@ -691,7 +754,10 @@ mod tests {
                 .respond_with(ResponseTemplate::new(status).set_body_string(body))
                 .mount(&server)
                 .await;
-            let cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+            let cfg = test_config(
+                "test_stream_error_prefixes",
+                format!("{}/chat/completions", server.uri()),
+            );
 
             let err_stream = match llm_stream(vec![], cfg.clone()).await {
                 Err(e) => e,
@@ -719,6 +785,11 @@ mod tests {
                 "llm_stream_events expected prefix {expected_prefix:?}, got {err_events:?}"
             );
         }
+        // Restore process-global AIMD concurrency window after synthetic 429 test cases
+        // so parallel tests sharing the "openrouter" throttle key do not starve on 1 permit.
+        for _ in 0..64 {
+            vox_llm_egress::throttle::on_success("openrouter");
+        }
     }
 
     #[tokio::test]
@@ -745,7 +816,10 @@ mod tests {
             .await;
 
         let trace_emit = "trace-stream-activity-emit";
-        let mut cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        let mut cfg = test_config(
+            "test_stream_telemetry",
+            format!("{}/chat/completions", server.uri()),
+        );
         cfg.telemetry_skip_interaction = false;
         cfg.telemetry_trace_id = Some(trace_emit.to_string());
 
@@ -754,6 +828,7 @@ mod tests {
             .with_initial_backoff(vox_config::timeouts::D_1MS);
         let res = llm_stream_activity(&options, vec![], cfg).await;
         assert!(matches!(res, ActivityResult::Ok(_)));
+        drop(res);
 
         let calls = rec.model_calls_for_trace(trace_emit);
         assert_eq!(
@@ -766,7 +841,10 @@ mod tests {
 
         // When `telemetry_skip_interaction = true`, zero ModelCall events are emitted.
         let trace_skip = "trace-stream-activity-skip";
-        let mut skip_cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        let mut skip_cfg = test_config(
+            "test_stream_telemetry",
+            format!("{}/chat/completions", server.uri()),
+        );
         skip_cfg.telemetry_skip_interaction = true;
         skip_cfg.telemetry_trace_id = Some(trace_skip.to_string());
         let skip_res = llm_stream_activity(&options, vec![], skip_cfg).await;

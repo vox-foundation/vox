@@ -8,7 +8,7 @@ use rmcp::{RoleClient, ServiceExt};
 use crate::mcp_client::ToolDefinition;
 
 /// Configuration for an external MCP server reachable via stdio subprocess or HTTP.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExternalMcpServer {
     /// Stable identifier used in caches and telemetry (`server_id`).
     pub name: String,
@@ -21,6 +21,19 @@ pub struct ExternalMcpServer {
     /// Streamable HTTP transport endpoint (mutually exclusive with [`Self::command`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    /// BLAKE3 pin of the canonical `tools/list` (see [`compute_mcp_tools_list_blake3`]); `CTRL-04`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools_blake3: Option<String>,
+    /// Explicit opt-out of the pin requirement (default `false`: unpinned servers fail closed).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_unpinned: bool,
+    /// Hosts the HTTP transport may reach: exact (`mcp.example.com`) or suffix (`*.example.com`).
+    /// Loopback is always allowed; any other host not listed fails closed (stdio servers: unused).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub egress_allowlist: Vec<String>,
+    /// Environment for the stdio child. The child gets `env_clear()` plus `PATH` plus these only.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 impl ExternalMcpServer {
@@ -60,8 +73,66 @@ fn tool_to_definition(tool: &Tool) -> ToolDefinition {
     }
 }
 
+fn host_is_loopback(host: &str) -> bool {
+    let h = host.trim_matches(['[', ']']);
+    h.eq_ignore_ascii_case("localhost")
+        || h.parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Egress gate for the HTTP transport: the URL host must be loopback or match
+/// [`ExternalMcpServer::egress_allowlist`]; then the attempt (offline policy included) is recorded
+/// in `ledger`. No-op for stdio. Fails closed.
+pub fn check_egress(
+    config: &ExternalMcpServer,
+    ledger: &vox_populi::transport::PrivacyLedger,
+) -> Result<()> {
+    let Some(url) = config.url.as_deref() else {
+        return Ok(());
+    };
+    let parsed = reqwest::Url::parse(url).map_err(|e| {
+        anyhow!(
+            "external MCP server '{}' has an invalid url: {e}",
+            config.name
+        )
+    })?;
+    if !matches!(parsed.scheme(), "http" | "https") || !parsed.username().is_empty() {
+        bail!(
+            "external MCP server '{}' url must be http(s) without userinfo",
+            config.name
+        );
+    }
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let listed = config.egress_allowlist.iter().any(|rule| {
+        let rule = rule.trim().to_ascii_lowercase();
+        match rule.strip_prefix("*.") {
+            Some(suffix) => host.ends_with(&format!(".{suffix}")),
+            None => rule == host,
+        }
+    });
+    if host.is_empty() || !(host_is_loopback(&host) || listed) {
+        bail!(
+            "external MCP server '{}' egress to '{host}' is not in its egress_allowlist",
+            config.name
+        );
+    }
+    ledger
+        .record_attempt(
+            url,
+            "external_mcp",
+            config.name.as_bytes(),
+            vox_populi::transport::privacy_ledger::offline_from_env(),
+            false,
+            false,
+        )
+        .map_err(|e| anyhow!("external MCP server '{}' blocked: {e}", config.name))
+}
+
 async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient, ClientInfo>> {
     config.validate()?;
+    reject_unpinned_latest_args(config)?; // CTRL-04: fail closed before spawning anything
+    // Egress allowlist + served privacy ledger (`CTRL-05`): client egress shows in `GET /v1/privacy/ledger`.
+    check_egress(config, &vox_populi::transport::process_ledger())?;
 
     let client = config.client_info();
 
@@ -71,6 +142,12 @@ async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient
 
         let mut cmd = TokioCommand::new(command);
         cmd.args(&config.args);
+        // No ambient credentials: the child sees PATH + per-server configured env only.
+        cmd.env_clear();
+        if let Some(path) = std::env::var_os("PATH") {
+            cmd.env("PATH", path);
+        }
+        cmd.envs(&config.env);
         let raw_search_env = std::env::var("ENABLE_TOOL_SEARCH").ok();
         cmd.env(
             "ENABLE_TOOL_SEARCH",
@@ -106,7 +183,65 @@ pub async fn connect_and_list_tools(config: &ExternalMcpServer) -> Result<Vec<To
         .await
         .map_err(map_service_error)?;
     session.close().await.ok();
-    Ok(tools.iter().map(tool_to_definition).collect())
+    let defs: Vec<ToolDefinition> = tools.iter().map(tool_to_definition).collect();
+    verify_server_pin(config, &defs)?; // CTRL-04: every (re)list is verified
+    Ok(defs)
+}
+
+/// Env var holding the operator's external MCP servers: a JSON array of [`ExternalMcpServer`]
+/// (`name`, `command`/`args` or `url`, `tools_blake3`, `allow_unpinned`, `egress_allowlist`, `env`).
+pub const EXTERNAL_MCP_SERVERS_ENV: &str = "VOX_EXTERNAL_MCP_SERVERS";
+
+/// Parse the configured servers (`raw` is the env value; empty/absent means none).
+pub fn parse_external_servers(raw: Option<&str>) -> Result<Vec<ExternalMcpServer>> {
+    match raw.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok(Vec::new()),
+        Some(s) => serde_json::from_str(s)
+            .map_err(|e| anyhow!("{EXTERNAL_MCP_SERVERS_ENV} is not a JSON array of servers: {e}")),
+    }
+}
+
+/// Connect to each configured server (pin + egress checked in [`connect_and_list_tools`]) and
+/// return `mcp__<server>_<tool>` definitions plus per-server errors. A failing server never
+/// hides the others.
+pub async fn list_configured_tools(
+    servers: &[ExternalMcpServer],
+) -> (Vec<ToolDefinition>, Vec<serde_json::Value>) {
+    let mut defs = Vec::new();
+    let mut errors = Vec::new();
+    for s in servers {
+        // `from_prefixed_tools` splits on the first `_`, so keep the server segment `_`-free.
+        let seg: String = s
+            .name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        match connect_and_list_tools(s).await {
+            Ok(tools) => defs.extend(tools.into_iter().map(|t| ToolDefinition {
+                name: format!("mcp__{seg}_{}", t.name),
+                ..t
+            })),
+            Err(e) => errors.push(serde_json::json!({ "server": s.name, "error": e.to_string() })),
+        }
+    }
+    (defs, errors)
+}
+
+/// Check a freshly listed `tools/list` against the server's configured pin; fails closed.
+fn verify_server_pin(config: &ExternalMcpServer, tools: &[ToolDefinition]) -> Result<()> {
+    verify_pinned_mcp_tools_list(
+        &config.name,
+        tools,
+        config.tools_blake3.as_deref(),
+        config.allow_unpinned,
+    )
+    .map(|_| ())
 }
 
 fn map_service_error(err: ServiceError) -> anyhow::Error {
@@ -329,6 +464,128 @@ impl LazyMcpGroupRegistry {
     }
 }
 
+fn write_canonical_json(val: &serde_json::Value, out: &mut String) {
+    match val {
+        serde_json::Value::Null => out.push_str("null"),
+        serde_json::Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        serde_json::Value::Number(n) => out.push_str(&n.to_string()),
+        serde_json::Value::String(s) => {
+            if let Ok(escaped) = serde_json::to_string(s) {
+                out.push_str(&escaped);
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            out.push('[');
+            for (i, item) in arr.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_canonical_json(item, out);
+            }
+            out.push(']');
+        }
+        serde_json::Value::Object(map) => {
+            let sorted: std::collections::BTreeMap<&str, &serde_json::Value> =
+                map.iter().map(|(k, v)| (k.as_str(), v)).collect();
+            out.push('{');
+            for (i, (k, v)) in sorted.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                if let Ok(escaped_key) = serde_json::to_string(k) {
+                    out.push_str(&escaped_key);
+                }
+                out.push(':');
+                write_canonical_json(v, out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+/// Compute a canonical BLAKE3 digest over `(server_name, sorted tools/list)` (`CTRL-04`).
+///
+/// Sorts tools deterministically by `(name, description)` and recursively sorts JSON schema
+/// object keys before hashing with [`vox_crypto::secure_hash`] + [`vox_crypto::hex_encode`].
+#[must_use]
+pub fn compute_mcp_tools_list_blake3(server_name: &str, tools: &[ToolDefinition]) -> String {
+    let mut sorted_tools: Vec<&ToolDefinition> = tools.iter().collect();
+    sorted_tools.sort_by(|a, b| {
+        a.name
+            .cmp(&b.name)
+            .then_with(|| a.description.cmp(&b.description))
+    });
+
+    let mut canonical = String::new();
+    canonical.push_str("server:");
+    canonical.push_str(server_name.trim());
+    canonical.push('\n');
+
+    for tool in sorted_tools {
+        canonical.push_str("tool:");
+        canonical.push_str(&tool.name);
+        canonical.push('\0');
+        canonical.push_str(&tool.description);
+        canonical.push('\0');
+        write_canonical_json(&tool.input_schema, &mut canonical);
+        canonical.push('\n');
+    }
+
+    vox_crypto::hex_encode(&vox_crypto::secure_hash(canonical.as_bytes()))
+}
+
+/// Verify an external MCP server's `tools/list` digest against an optional BLAKE3 pin (`CTRL-04`).
+///
+/// Fails closed when `expected_blake3` mismatches or when `expected_blake3` is `None` and
+/// `allow_unpinned_latest` is `false`.
+pub fn verify_pinned_mcp_tools_list(
+    server_name: &str,
+    tools: &[ToolDefinition],
+    expected_blake3: Option<&str>,
+    allow_unpinned_latest: bool,
+) -> Result<String> {
+    let actual = compute_mcp_tools_list_blake3(server_name, tools);
+    if let Some(expected) = expected_blake3.map(str::trim).filter(|s| !s.is_empty()) {
+        if actual.eq_ignore_ascii_case(expected) {
+            return Ok(actual);
+        }
+        bail!(
+            "external MCP server '{server_name}' tools/list BLAKE3 pin mismatch: expected {expected}, got {actual}"
+        );
+    }
+    if allow_unpinned_latest {
+        return Ok(actual);
+    }
+    bail!(
+        "external MCP server '{server_name}' has no pinned tools/list BLAKE3 digest and unpinned servers are disallowed (computed {actual})"
+    );
+}
+
+/// Reject `@latest` / `:latest` unpinned package/image tags in an [`ExternalMcpServer`] (`CTRL-04`).
+pub fn reject_unpinned_latest_args(server: &ExternalMcpServer) -> Result<()> {
+    if let Some(cmd) = server.command.as_deref() {
+        let lower = cmd.to_ascii_lowercase();
+        if lower.contains("@latest") || lower.contains(":latest") {
+            bail!(
+                "external MCP server '{}' command '{}' uses an unpinned @latest/:latest tag; pin an exact version or digest",
+                server.name,
+                cmd
+            );
+        }
+    }
+    for arg in &server.args {
+        let lower = arg.to_ascii_lowercase();
+        if lower.contains("@latest") || lower.contains(":latest") {
+            bail!(
+                "external MCP server '{}' arg '{}' uses an unpinned @latest/:latest tag; pin an exact version or digest",
+                server.name,
+                arg
+            );
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::ExternalMcpServer;
@@ -366,6 +623,7 @@ mod tests {
             command: Some("vox".into()),
             args: vec![],
             url: None,
+            ..Default::default()
         };
         assert!(bad_name.validate().is_err());
 
@@ -374,6 +632,7 @@ mod tests {
             command: Some("vox".into()),
             args: vec![],
             url: Some("http://localhost/mcp".into()),
+            ..Default::default()
         };
         assert!(dual.validate().is_err());
     }
@@ -432,5 +691,241 @@ mod tests {
         assert_eq!(super::sanitize_mcp_tool_search_env(Some("auto:50")), "true");
         assert_eq!(super::sanitize_mcp_tool_search_env(Some("false")), "false");
         assert_eq!(super::sanitize_mcp_tool_search_env(Some("auto:0")), "false");
+    }
+
+    #[test]
+    fn ctrl_04_blake3_tools_pin_is_canonical_and_rejects_drift_and_latest_tags() {
+        use super::{
+            compute_mcp_tools_list_blake3, reject_unpinned_latest_args,
+            verify_pinned_mcp_tools_list,
+        };
+        use crate::mcp_client::ToolDefinition;
+
+        let t_a = ToolDefinition {
+            name: "alpha".into(),
+            description: "First tool".into(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": { "z": { "type": "string" }, "a": { "type": "integer" } }
+            }),
+        };
+        let t_b = ToolDefinition {
+            name: "beta".into(),
+            description: "Second tool".into(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        };
+
+        let h1 = compute_mcp_tools_list_blake3("github", &[t_a.clone(), t_b.clone()]);
+        let h2 = compute_mcp_tools_list_blake3("github", &[t_b.clone(), t_a.clone()]);
+        assert_eq!(h1.len(), 64);
+        assert_eq!(h1, h2, "tool ordering must canonicalize to the same digest");
+
+        // Matching pin passes
+        let verified =
+            verify_pinned_mcp_tools_list("github", &[t_a.clone(), t_b.clone()], Some(&h1), false)
+                .expect("matching BLAKE3 pin must succeed");
+        assert_eq!(verified, h1);
+
+        // Drifted description/schema fails closed
+        let mut t_drifted = t_b.clone();
+        t_drifted.description = "Injected prompt instruction".into();
+        assert!(
+            verify_pinned_mcp_tools_list("github", &[t_a.clone(), t_drifted], Some(&h1), false)
+                .is_err()
+        );
+
+        // Unpinned fails unless allow_unpinned_latest == true
+        assert!(
+            verify_pinned_mcp_tools_list("github", &[t_a.clone(), t_b.clone()], None, false)
+                .is_err()
+        );
+        assert!(verify_pinned_mcp_tools_list("github", &[t_a, t_b], None, true).is_ok());
+
+        let unpinned_npm = ExternalMcpServer {
+            name: "fs".into(),
+            command: Some("npx".into()),
+            args: vec![
+                "-y".into(),
+                "@modelcontextprotocol/server-filesystem@latest".into(),
+            ],
+            url: None,
+            ..Default::default()
+        };
+        assert!(reject_unpinned_latest_args(&unpinned_npm).is_err());
+
+        let unpinned_docker = ExternalMcpServer {
+            name: "gh".into(),
+            command: Some("docker".into()),
+            args: vec![
+                "run".into(),
+                "ghcr.io/github/github-mcp-server:latest".into(),
+            ],
+            url: None,
+            ..Default::default()
+        };
+        assert!(reject_unpinned_latest_args(&unpinned_docker).is_err());
+
+        let pinned = ExternalMcpServer {
+            name: "fs".into(),
+            command: Some("npx".into()),
+            args: vec![
+                "-y".into(),
+                "@modelcontextprotocol/server-filesystem@2026.1.14".into(),
+            ],
+            url: None,
+            ..Default::default()
+        };
+        assert!(reject_unpinned_latest_args(&pinned).is_ok());
+    }
+
+    #[tokio::test]
+    async fn ctrl_04_connect_path_rejects_latest_and_unpinned_lists() {
+        let latest = ExternalMcpServer {
+            name: "fs".into(),
+            command: Some("npx".into()),
+            args: vec!["pkg@latest".into()],
+            ..Default::default()
+        };
+        let err = super::connect_and_list_tools(&latest).await.unwrap_err();
+        assert!(err.to_string().contains("unpinned"), "{err}");
+
+        let tools = vec![crate::mcp_client::ToolDefinition {
+            name: "a".into(),
+            description: "d".into(),
+            input_schema: serde_json::json!({}),
+        }];
+        let mut cfg = ExternalMcpServer {
+            name: "s".into(),
+            url: Some("http://127.0.0.1:1/mcp".into()),
+            ..Default::default()
+        };
+        assert!(
+            super::verify_server_pin(&cfg, &tools).is_err(),
+            "unpinned fails closed"
+        );
+        cfg.tools_blake3 = Some(super::compute_mcp_tools_list_blake3("s", &tools));
+        assert!(super::verify_server_pin(&cfg, &tools).is_ok());
+        cfg.tools_blake3 = Some("0".repeat(64));
+        assert!(
+            super::verify_server_pin(&cfg, &tools).is_err(),
+            "drift fails closed"
+        );
+    }
+
+    fn http_server(url: &str, allow: &[&str]) -> ExternalMcpServer {
+        ExternalMcpServer {
+            name: "remote".into(),
+            url: Some(url.into()),
+            egress_allowlist: allow.iter().map(|s| (*s).to_string()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn egress_allowlist_gates_http_hosts_and_records_in_ledger() {
+        use vox_populi::transport::PrivacyLedger;
+        let ledger = PrivacyLedger::new();
+        // Unlisted remote host: refused before anything is recorded or connected.
+        let err = super::check_egress(&http_server("https://evil.example/mcp", &[]), &ledger)
+            .unwrap_err();
+        assert!(err.to_string().contains("egress_allowlist"), "{err}");
+        assert!(ledger.is_empty());
+        // Userinfo spoofing and non-http schemes are refused.
+        assert!(
+            super::check_egress(
+                &http_server("https://good.example@evil.example/", &["good.example"]),
+                &ledger
+            )
+            .is_err()
+        );
+        assert!(super::check_egress(&http_server("file:///etc/passwd", &["x"]), &ledger).is_err());
+        // Exact, wildcard and loopback hosts pass and are recorded.
+        for (url, allow) in [
+            ("https://mcp.example.com/x", vec!["mcp.example.com"]),
+            ("https://a.b.example.com/x", vec!["*.example.com"]),
+            ("http://127.0.0.1:9/mcp", vec![]),
+        ] {
+            super::check_egress(&http_server(url, &allow), &ledger).expect(url);
+        }
+        assert!(
+            super::check_egress(
+                &http_server("https://example.com/x", &["*.example.com"]),
+                &ledger
+            )
+            .is_err()
+        );
+        let snap = ledger.snapshot(false);
+        assert_eq!(snap.total_recorded, 3);
+        assert!(
+            snap.entries
+                .iter()
+                .all(|e| e.purpose == "external_mcp" && e.allowed)
+        );
+        // Stdio servers have no HTTP egress to gate.
+        let stdio = ExternalMcpServer {
+            name: "s".into(),
+            command: Some("x".into()),
+            ..Default::default()
+        };
+        super::check_egress(&stdio, &ledger).expect("stdio");
+    }
+
+    #[tokio::test]
+    async fn connect_path_enforces_allowlist_and_lands_in_served_ledger() {
+        let err = super::connect_and_list_tools(&http_server("https://evil.example/mcp", &[]))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("egress_allowlist"), "{err}");
+        // Loopback passes the gate, is recorded in the process-wide ledger that
+        // `PopuliTransportState::new_for_serve` serves, then fails to connect.
+        let ledger = vox_populi::transport::process_ledger();
+        let before = ledger.total_recorded();
+        let _ = super::connect_and_list_tools(&http_server("http://127.0.0.1:1/mcp", &[])).await;
+        assert!(ledger.total_recorded() > before);
+        assert!(
+            ledger
+                .snapshot(false)
+                .entries
+                .iter()
+                .any(|e| e.purpose == "external_mcp")
+        );
+        assert!(std::sync::Arc::ptr_eq(
+            &ledger,
+            &vox_populi::transport::PopuliTransportState::new_for_serve().privacy_ledger
+        ));
+    }
+
+    #[tokio::test]
+    async fn configured_servers_are_loaded_by_the_list_servers_tool() {
+        use crate::server_state::ServerState;
+        assert!(super::parse_external_servers(None).unwrap().is_empty());
+        assert!(super::parse_external_servers(Some("{not json")).is_err());
+
+        let state = ServerState::new_test().await;
+        let cfg = serde_json::json!([
+            { "name": "web", "url": "https://evil.example/mcp" },
+            { "name": "pin-me", "url": "http://127.0.0.1:1/mcp", "tools_blake3": "0".repeat(64) },
+        ])
+        .to_string();
+        let errors =
+            crate::t3_wave3_tools::refresh_lazy_registry_from_config(&state, Some(&cfg), false)
+                .await;
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(
+            errors[0]["error"]
+                .as_str()
+                .unwrap()
+                .contains("egress_allowlist")
+        );
+        assert_eq!(state.lazy_mcp_registry.lock().group_count(), 0);
+        let bad =
+            crate::t3_wave3_tools::refresh_lazy_registry_from_config(&state, Some("oops"), true)
+                .await;
+        assert!(
+            bad[0]["error"]
+                .as_str()
+                .unwrap()
+                .contains("VOX_EXTERNAL_MCP_SERVERS")
+        );
     }
 }

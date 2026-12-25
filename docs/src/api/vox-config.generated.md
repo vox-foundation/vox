@@ -123,8 +123,6 @@ graph {
     vox_cli -> vox_config
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_ci -> vox_config
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli_contracts -> vox_config
     node vox_cli_core: "vox-cli-core"
     vox_cli_core -> vox_config
     node vox_cli_research: "vox-cli-research"
@@ -137,6 +135,8 @@ graph {
     vox_db -> vox_config
     node vox_deploy_codegen: "vox-deploy-codegen"
     vox_deploy_codegen -> vox_config
+    node vox_effort_audit: "vox-effort-audit"
+    vox_effort_audit -> vox_config
 }
 ```
 
@@ -149,7 +149,6 @@ graph {
 | [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Direct workspace dependent |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |

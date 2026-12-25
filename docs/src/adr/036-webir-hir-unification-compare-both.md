@@ -62,13 +62,13 @@ Adopt **Option B** as the plan-of-record. Track **Option A** only as a hypotheti
 
 1. **Documentation:** Lowering explainer + packaging SSOT link this ADR and the [split-brain inventory](../architecture/webir-hir-split-brain-inventory-2026.md).
 2. **Implementation:** Continue **WebIR as canonical reactive view**; `hir_emit` JSX remains compat for non-reactive paths until fully retired.
-3. **Platform:** Emit **machine-readable capability projection** beside Tauri hints from [`runtime-capabilities.v1.yaml`](../../../contracts/capability/runtime-capabilities.v1.yaml) (wired in `vox-tauri-codegen`); future work merges module `@uses` into that projection.
+3. **Platform:** Emit **machine-readable capability projection** beside Tauri hints from [`runtime-capabilities.v1.yaml`](../../../contracts/capability/runtime-capabilities.v1.yaml) (wired in `vox-codegen`); future work merges module `@uses` into that projection.
 4. **Non-goals (this ADR):** Changing public `.vox` syntax; deleting `HirModule` mobile fields without a lowering target in WebIR or a sibling `ShellIr` projection (separate ADR if needed).
 
 ## Verification
 
 - `cargo test -p vox-compiler --test projection_parity_test` (bundle + per-projection determinism, **`@back_button`**, and bundle fixture `capability_ids` + distinct hashes)
-- `cargo test -p vox-tauri-codegen`
+- `cargo test -p vox-codegen`
 - `cargo test -p vox-compiler --test web_ir_environment_gates_test` (or full `web_ir_lower_emit_test` subset in CI as already configured)
 - `cargo run -p vox-arch-check` (includes **`projection-bundle-*-emit-boundary`** forbidden patterns in `layers.toml`)
 

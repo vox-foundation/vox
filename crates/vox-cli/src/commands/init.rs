@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-/// README written by `vox_tauri_codegen::emit_tauri_packaging_hints` next to `tauri.conf.json`
+/// README written by `vox_codegen::tauri_codegen::emit_tauri_packaging_hints` next to `tauri.conf.json`
 /// (project root — not under `target/`).
 pub const TAURI_PACKAGING_HINT_README_REL: &str = "tauri-packaging/README.md";
 
@@ -39,13 +39,13 @@ pub async fn run_with_options(
 
     if matches!(template, Some("mobile-pwa") | Some("tauri-mobile")) {
         let slug = project_name.to_lowercase().replace('-', "");
-        let params = vox_tauri_codegen::TauriEmitParams {
+        let params = vox_codegen::tauri_codegen::TauriEmitParams {
             identifier: &format!("com.vox.{slug}"),
             display_name: project_name,
             frontend_dist_relative: "dist",
         };
-        let contracts_repo = vox_tauri_codegen::find_contracts_repo_root(&scaffold_path);
-        vox_tauri_codegen::emit_tauri_packaging_hints(
+        let contracts_repo = vox_codegen::tauri_codegen::find_contracts_repo_root(&scaffold_path);
+        vox_codegen::tauri_codegen::emit_tauri_packaging_hints(
             &scaffold_path,
             &params,
             contracts_repo.as_deref(),

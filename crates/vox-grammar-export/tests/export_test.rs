@@ -106,10 +106,9 @@ fn test_ebnf_known_valid_constructs() {
 #[test]
 fn test_gbnf_export() {
     let gbnf = emit_gbnf();
-    assert!(gbnf.contains("root ::= expr"));
-    assert!(
-        gbnf.contains("expr ::= literal | record_lit | tuple_lit | ident | call_expr | math_expr")
-    );
+    assert!(gbnf.contains("root ::= module"));
+    assert!(gbnf.contains("script_stmt ::="));
+    assert!(gbnf.contains("scroll_area"));
 }
 
 #[test]

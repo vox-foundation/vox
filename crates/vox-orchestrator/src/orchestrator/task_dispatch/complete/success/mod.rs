@@ -110,6 +110,18 @@ impl Orchestrator {
             .get(&task_id)
             .copied()
             .ok_or(OrchestratorError::TaskNotFound(task_id))?;
+        // CTRL-02: delegated leaf workers must report a structured receipt, not a transcript.
+        let is_leaf = crate::sync_lock::rw_read(&*self.agent_delegations).contains_key(&agent_id);
+        if let (true, Some(summary)) = (
+            is_leaf,
+            completion_attestation
+                .as_ref()
+                .and_then(|a| a.completion_summary.as_deref())
+                .filter(|s| !s.trim().is_empty()),
+        ) {
+            crate::subagent_dispatch::LeafWorkerReceiptV1::parse(summary)
+                .map_err(OrchestratorError::TaskValidationFailed)?;
+        }
         let held_lock = self.task_resource_lock(agent_id, task_id);
 
         self.record_activity();

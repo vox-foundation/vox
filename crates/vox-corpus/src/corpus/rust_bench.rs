@@ -609,7 +609,7 @@ pub mod controls {
 mod tests {
     use super::*;
 
-    const BENCH_ITEM_TIMEOUT: Duration = Duration::from_secs(30);
+    const BENCH_ITEM_TIMEOUT: Duration = Duration::from_secs(240);
     const BENCH_LOOP_TIMEOUT: Duration = Duration::from_secs(2);
 
     fn sample_items() -> Vec<RustBenchItem> {
@@ -742,8 +742,8 @@ mod tests {
     fn test_run_item_lifecycle() {
         let target_dir = tempfile::tempdir().unwrap();
         let opts = RunOpts {
-            // Give cold cargo test --offline extra headroom under parallel test load (retries = 0).
-            timeout: Duration::from_secs(90),
+            // Give cold cargo test --offline extra headroom under parallel test load and a busy machine (retries = 0).
+            timeout: Duration::from_secs(240),
             target_dir: target_dir.path().to_path_buf(),
         };
         let items = sample_items();

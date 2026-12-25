@@ -1,0 +1,13 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v12.0",
+  "status": "archived",
+  "phases": ["678", "679", "680", "681", "682", "683"],
+  "next": {
+    "command": "gh pr create",
+    "label": "Open PR to main",
+    "reason": "Milestone v12.0 Waves A-D complete and archived to .planning/milestones/v12.0-*.md"
+  },
+  "updated_at": "2026-12-24T07:40:00.000Z"
+}

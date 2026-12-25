@@ -27,7 +27,7 @@ pub(super) fn ensure_not_input(output: &Path, input: &str) -> anyhow::Result<()>
 
 /// Write `data` to `path` via an exclusively created sibling temp file and a rename, so a failed
 /// write never truncates the target. A symlink is written through; a read-only file is refused.
-pub(super) fn write_atomic(path: &Path, data: &str) -> anyhow::Result<()> {
+pub(super) fn write_atomic(path: &Path, data: impl AsRef<[u8]>) -> anyhow::Result<()> {
     let real = match std::fs::canonicalize(path) {
         Ok(p) => p,
         // Not there yet: create it. A dangling symlink is an error, not something to replace.
@@ -59,7 +59,7 @@ pub(super) fn write_atomic(path: &Path, data: &str) -> anyhow::Result<()> {
     }
     let mut f = opts.open(&tmp).with_context(|| tmp.display().to_string())?;
     let wrote = (|| {
-        f.write_all(data.as_bytes())?;
+        f.write_all(data.as_ref())?;
         f.sync_all()?;
         match perms {
             Some(p) => f.set_permissions(p),

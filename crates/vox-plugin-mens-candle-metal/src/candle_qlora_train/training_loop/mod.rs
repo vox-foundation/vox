@@ -324,6 +324,7 @@ pub fn run_training_loop(
     let mut prompt_trimmed_rows: u64 = 0;
     let mut rows_encoded: u64 = 0;
     let mut skip_token_id_oob: u64 = 0;
+    let mut skipped_syntax_spans: u64 = 0;
     let mut token_oob_warned = false;
     let mut trajectory_weighted_pairs: u64 = 0;
     let mut trajectory_clamped_pairs: u64 = 0;
@@ -486,6 +487,7 @@ pub fn run_training_loop(
                 };
 
                 total_tokens += enc.raw_token_len;
+                skipped_syntax_spans += enc.skipped_syntax_spans as u64;
                 let trunc =
                     encoding::truncation_flags(enc.raw_token_len, enc.trunc_offset, config.seq_len);
                 rows_encoded += 1;
@@ -1225,6 +1227,7 @@ pub fn run_training_loop(
             skip_short_seq,
             skip_curriculum,
             skip_token_id_oob,
+            skip_syntax_spans: skipped_syntax_spans,
             truncated_rows,
             prompt_trimmed_rows,
             rows_encoded,

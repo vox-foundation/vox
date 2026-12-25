@@ -219,6 +219,141 @@ pub fn resolve_dtype(target: GgmlDType, last_dim: usize) -> GgmlDType {
     }
 }
 
+/// Normalize a quantization tier string for policy comparisons.
+fn normalize_quant_tier(tier: &str) -> String {
+    tier.trim().to_ascii_lowercase().replace('-', "_")
+}
+
+/// Validate that a quantization tier is permitted under the workspace precision policy.
+///
+/// Hard-blocks sub-4-bit GGUF tiers (`q3_*`, `q2_*`, `q1_*`, `iq3_*`, `iq2_*`,
+/// `iq1_*`), `mxfp4`, and unmerged `nf4_on_bf16`. Permits `q8_0`, `q6k`/`q6_k`,
+/// `q5_k_m`, `q4_k_m`, `mlx_4bit_affine`, `mlx_8bit_affine`, `fp8`, `bf16`, `fp16`
+/// (with hyphen/underscore and ASCII case normalization).
+pub fn validate_quant_tier_allowed(tier: &str) -> Result<(), String> {
+    let norm = normalize_quant_tier(tier);
+    if norm.is_empty() {
+        return Err("quantization tier cannot be empty".to_string());
+    }
+
+    if norm == "q3"
+        || norm.starts_with("q3_")
+        || norm == "q2"
+        || norm.starts_with("q2_")
+        || norm == "q1"
+        || norm.starts_with("q1_")
+        || norm == "iq3"
+        || norm.starts_with("iq3_")
+        || norm == "iq2"
+        || norm.starts_with("iq2_")
+        || norm == "iq1"
+        || norm.starts_with("iq1_")
+    {
+        return Err(format!(
+            "quantization tier '{tier}' is hard-blocked: sub-4-bit GGUF tiers (Q1/Q2/Q3/IQ1/IQ2/IQ3) cause severe quality/refusal collapse"
+        ));
+    }
+
+    if norm == "mxfp4" || norm.starts_with("mxfp4_") || norm.contains("mxfp4") {
+        return Err(format!(
+            "quantization tier '{tier}' is hard-blocked: mxfp4 erodes fine-tuned reasoning"
+        ));
+    }
+
+    if norm == "nf4_on_bf16" || norm == "unmerged_nf4_on_bf16" {
+        return Err(format!(
+            "quantization tier '{tier}' is hard-blocked: unmerged NF4 adapter on BF16 base is forbidden"
+        ));
+    }
+
+    let allowed = matches!(
+        norm.as_str(),
+        "q8_0"
+            | "q6k"
+            | "q6_k"
+            | "q5_k_m"
+            | "q4_k_m"
+            | "mlx_4bit_affine"
+            | "mlx_8bit_affine"
+            | "fp8"
+            | "bf16"
+            | "fp16"
+            | "nf4"
+    );
+    if !allowed {
+        return Err(format!(
+            "quantization tier '{tier}' is not in the permitted export tier allowlist"
+        ));
+    }
+
+    Ok(())
+}
+
+/// Specification for validating two-step FP16 merge-before-quantize exports and
+/// adapter-to-base serving precision pairings.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TwoStepExportSpec {
+    pub dequantized_to_fp16: bool,
+    pub fused_in_fp16: bool,
+    pub target_tier: String,
+    pub mlx_q_group_size: Option<u16>,
+    pub training_base_precision: String,
+    pub serving_base_precision: String,
+    pub unmerged_adapter: bool,
+}
+
+/// Validate a [`TwoStepExportSpec`] against the two-step FP16 fusion, MLX group-size,
+/// and adapter-base precision compatibility rules.
+pub fn validate_two_step_quant_export(spec: &TwoStepExportSpec) -> Result<(), String> {
+    validate_quant_tier_allowed(&spec.target_tier)?;
+
+    let tier_norm = normalize_quant_tier(&spec.target_tier);
+    let train_norm = normalize_quant_tier(&spec.training_base_precision);
+    let serve_norm = normalize_quant_tier(&spec.serving_base_precision);
+
+    if spec.unmerged_adapter {
+        if train_norm == "nf4" && serve_norm != "nf4" {
+            return Err(format!(
+                "unmerged NF4-trained adapter cannot be served on '{}' base; fuse via FP16 or serve on NF4 base",
+                spec.serving_base_precision
+            ));
+        }
+        let is_quantized_export_tier = matches!(
+            tier_norm.as_str(),
+            "q8_0" | "q6k" | "q6_k" | "q5_k_m" | "q4_k_m"
+        ) || tier_norm.starts_with("mlx_");
+        if is_quantized_export_tier && tier_norm != serve_norm {
+            return Err(format!(
+                "quantized export tier '{}' differs from serving base '{}'; requires merged (unmerged_adapter=false) two-step FP16 fusion",
+                spec.target_tier, spec.serving_base_precision
+            ));
+        }
+    } else if !(spec.dequantized_to_fp16 && spec.fused_in_fp16) {
+        return Err(
+            "standalone merged export requires two-step FP16 dequantize and fuse \
+             (dequantized_to_fp16=true and fused_in_fp16=true) before quantization"
+                .to_string(),
+        );
+    }
+
+    if tier_norm.starts_with("mlx_") {
+        if tier_norm.contains("mxfp4") {
+            return Err(format!(
+                "MLX target tier '{}' is hard-blocked: mxfp4 is forbidden",
+                spec.target_tier
+            ));
+        }
+        if spec.mlx_q_group_size != Some(64) {
+            return Err(format!(
+                "MLX target tier '{}' requires mlx_q_group_size == Some(64), got {:?}",
+                spec.target_tier, spec.mlx_q_group_size
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,5 +589,195 @@ mod semcov_wave5_tests {
             TensorRole::from_key("model.layers.0.post_attention_layernorm.weight"),
             TensorRole::KeepF32
         );
+    }
+}
+
+#[cfg(test)]
+mod hubs_policy_tests {
+    use super::*;
+    use candle_core::quantized::GgmlDType;
+
+    #[test]
+    fn sub4_mxfp4_and_unmerged_nf4_on_bf16_are_hard_blocked() {
+        for blocked in [
+            "Q3_K_M",
+            "q3-k-m",
+            "Q2_K",
+            "q1_0",
+            "IQ3_XS",
+            "iq2_xxs",
+            "iq1_m",
+            "mxfp4",
+            "MXFP4",
+            "nf4_on_bf16",
+            "nf4-on-bf16",
+        ] {
+            let res = validate_quant_tier_allowed(blocked);
+            assert!(res.is_err(), "expected tier '{blocked}' to be blocked");
+        }
+
+        for allowed in [
+            "q8_0",
+            "Q8-0",
+            "q6k",
+            "q6_k",
+            "Q5_K_M",
+            "Q4_K_M",
+            "mlx_4bit_affine",
+            "mlx-8bit-affine",
+            "fp8",
+            "bf16",
+            "fp16",
+        ] {
+            let res = validate_quant_tier_allowed(allowed);
+            assert!(
+                res.is_ok(),
+                "expected tier '{allowed}' to pass, got: {res:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unmerged_nf4_on_bf16_blocked_while_nf4_on_nf4_and_bf16_pass() {
+        let blocked_bf16 = TwoStepExportSpec {
+            dequantized_to_fp16: false,
+            fused_in_fp16: false,
+            target_tier: "bf16".to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: "nf4".to_string(),
+            serving_base_precision: "bf16".to_string(),
+            unmerged_adapter: true,
+        };
+        assert!(validate_two_step_quant_export(&blocked_bf16).is_err());
+
+        let blocked_fp16 = TwoStepExportSpec {
+            serving_base_precision: "fp16".to_string(),
+            ..blocked_bf16.clone()
+        };
+        assert!(validate_two_step_quant_export(&blocked_fp16).is_err());
+
+        let nf4_on_nf4 = TwoStepExportSpec {
+            dequantized_to_fp16: false,
+            fused_in_fp16: false,
+            target_tier: "bf16".to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: "nf4".to_string(),
+            serving_base_precision: "nf4".to_string(),
+            unmerged_adapter: true,
+        };
+        assert!(validate_two_step_quant_export(&nf4_on_nf4).is_ok());
+
+        let bf16_on_bf16 = TwoStepExportSpec {
+            dequantized_to_fp16: false,
+            fused_in_fp16: false,
+            target_tier: "bf16".to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: "bf16".to_string(),
+            serving_base_precision: "bf16".to_string(),
+            unmerged_adapter: true,
+        };
+        assert!(validate_two_step_quant_export(&bf16_on_bf16).is_ok());
+
+        let bf16_on_fp8 = TwoStepExportSpec {
+            target_tier: "fp8".to_string(),
+            serving_base_precision: "fp8".to_string(),
+            ..bf16_on_bf16
+        };
+        assert!(validate_two_step_quant_export(&bf16_on_fp8).is_ok());
+
+        for bad_serve in ["fp8", "q4_k_m", "f32", ""] {
+            let bad = TwoStepExportSpec {
+                serving_base_precision: bad_serve.to_string(),
+                ..nf4_on_nf4.clone()
+            };
+            assert!(
+                validate_two_step_quant_export(&bad).is_err(),
+                "unmerged nf4 served on '{bad_serve}' must be rejected"
+            );
+        }
+
+        for (target_tier, group_size) in [
+            ("q4_k_m", None),
+            ("q8_0", None),
+            ("mlx_4bit_affine", Some(64)),
+        ] {
+            let unmerged_quant_mismatch = TwoStepExportSpec {
+                dequantized_to_fp16: false,
+                fused_in_fp16: false,
+                target_tier: target_tier.to_string(),
+                mlx_q_group_size: group_size,
+                training_base_precision: "bf16".to_string(),
+                serving_base_precision: "bf16".to_string(),
+                unmerged_adapter: true,
+            };
+            assert!(
+                validate_two_step_quant_export(&unmerged_quant_mismatch).is_err(),
+                "unmerged quantized export tier '{target_tier}' differing from serve_norm must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn direct_4bit_merge_rejected_while_two_step_fp16_fuse_passes() {
+        let direct_4bit_no_dequant = TwoStepExportSpec {
+            dequantized_to_fp16: false,
+            fused_in_fp16: false,
+            target_tier: "Q4_K_M".to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: "nf4".to_string(),
+            serving_base_precision: "Q4_K_M".to_string(),
+            unmerged_adapter: false,
+        };
+        assert!(validate_two_step_quant_export(&direct_4bit_no_dequant).is_err());
+
+        let dequant_without_fuse = TwoStepExportSpec {
+            dequantized_to_fp16: true,
+            fused_in_fp16: false,
+            ..direct_4bit_no_dequant.clone()
+        };
+        assert!(validate_two_step_quant_export(&dequant_without_fuse).is_err());
+
+        let two_step_q4km = TwoStepExportSpec {
+            dequantized_to_fp16: true,
+            fused_in_fp16: true,
+            target_tier: "Q4_K_M".to_string(),
+            mlx_q_group_size: None,
+            training_base_precision: "nf4".to_string(),
+            serving_base_precision: "Q4_K_M".to_string(),
+            unmerged_adapter: false,
+        };
+        assert!(validate_two_step_quant_export(&two_step_q4km).is_ok());
+
+        let two_step_q8_0 = TwoStepExportSpec {
+            target_tier: "Q8_0".to_string(),
+            serving_base_precision: "Q8_0".to_string(),
+            ..two_step_q4km.clone()
+        };
+        assert!(validate_two_step_quant_export(&two_step_q8_0).is_ok());
+
+        let two_step_mlx_ok = TwoStepExportSpec {
+            target_tier: "mlx_4bit_affine".to_string(),
+            mlx_q_group_size: Some(64),
+            serving_base_precision: "mlx_4bit_affine".to_string(),
+            ..two_step_q4km.clone()
+        };
+        assert!(validate_two_step_quant_export(&two_step_mlx_ok).is_ok());
+
+        let two_step_mlx_bad_group = TwoStepExportSpec {
+            mlx_q_group_size: Some(128),
+            ..two_step_mlx_ok
+        };
+        assert!(validate_two_step_quant_export(&two_step_mlx_bad_group).is_err());
+    }
+
+    #[test]
+    fn q4km_keeps_f32_none_and_promotes_sensitive_roles_to_q6k() {
+        let m = QuantMixture::Q4KM;
+        assert_eq!(m.target_for(TensorRole::KeepF32), None);
+        assert_eq!(m.target_for(TensorRole::DownProj), Some(GgmlDType::Q6K));
+        assert_eq!(m.target_for(TensorRole::VProj), Some(GgmlDType::Q6K));
+        assert_eq!(m.target_for(TensorRole::Embedding), Some(GgmlDType::Q6K));
+        assert_eq!(m.target_for(TensorRole::Output), Some(GgmlDType::Q6K));
+        assert_eq!(m.target_for(TensorRole::Matrix), Some(GgmlDType::Q4K));
     }
 }

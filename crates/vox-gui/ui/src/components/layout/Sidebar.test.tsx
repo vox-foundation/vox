@@ -309,6 +309,8 @@ describe('Sidebar chat sessions section (Task 9)', () => {
       mode: 'full',
       chatSessions: [chatSession()],
       activeSessionId: 's1',
+      onSessionChange: vi.fn(),
+      onCreateSession: vi.fn(),
     });
     // SessionSidebarSection's own "+ New session" control is the reliable
     // marker that the real section rendered, not the generic per-parent
@@ -330,6 +332,7 @@ describe('Sidebar chat sessions section (Task 9)', () => {
       chatSessions: [chatSession({ session_id: 's1', title: 'First chat' })],
       activeSessionId: null,
       onSessionChange,
+      onCreateSession: vi.fn(),
     });
     fireEvent.click(screen.getByText('First chat'));
     expect(onSessionChange).toHaveBeenCalledWith('s1');
@@ -485,6 +488,49 @@ describe('Sidebar Gigme toggle, never-hidden, and drag/keyboard separator', () =
       </LanguageProvider>,
     );
     expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+  });
+});
+
+describe('Sidebar pinned account menu (SIDE-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installDefaultAccountInvokeMock();
+    Element.prototype.scrollIntoView = vi.fn();
+    window.localStorage.clear();
+  });
+
+  it('opens account menu, switches accounts, routes to Settings -> Accounts, and signs out', async () => {
+    const onOpenTab = vi.fn();
+    const pushToast = vi.fn();
+    renderSidebar({ mode: 'full', onOpenTab, pushToast });
+
+    await waitFor(() => {
+      expect(screen.getByText('Local Operator')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    expect(screen.getByTestId('sidebar-account-menu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('sidebar-account-item-acc_work'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('switch_account', { target: 'acc_work' });
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-add'));
+    expect(onOpenTab).toHaveBeenCalledWith('settings');
+    expect(JSON.parse(window.localStorage.getItem('vox_settings_seed') ?? '{}')).toEqual({
+      section: 'accounts',
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-signout'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('sign_out_account', {
+        accountId: 'acc_work',
+        all: false,
+      });
+    });
   });
 });
 

@@ -196,7 +196,7 @@ The mesh's collapse condition today: **any peer with `VOX_MESH_TOKEN` is fully t
 | Adversary | Capability today | Component impacted |
 |---|---|---|
 | Malicious worker | Forge results; steal in-flight prompts; sell donated time; lie about hardware (operator labels override probes); tasks run in-process → full RCE on submitter side if exfil | `vox-orchestrator/src/a2a/dispatch/mesh.rs`, `executor`, no sandbox |
-| Malicious submitter | Send malware-shaped TaskKinds; exhaust GPU memory; ship VoxLang with exfil; spam expensive jobs (no per-key quota) | `vox-orchestrator/src/a2a/inbox`, `vox-skills`, `vox-wasm-engine` |
+| Malicious submitter | Send malware-shaped TaskKinds; exhaust GPU memory; ship VoxLang with exfil; spam expensive jobs (no per-key quota) | `vox-orchestrator/src/a2a/inbox`, `vox-skills`, `vox-plugin-runtime-wasm` |
 | Malicious mesh peer | Replay old A2A envelopes; forge HS256-signed messages (symmetric secret); squat lease IDs | `vox-populi/src/transport/handlers.rs`, JWT auth |
 | Sybil attacker | Spin up N fake nodes; vote-stuff redundancy checks; harvest credit/reputation; flood inbox | `vox-mesh-types::NodeRecord`, future trust ledger |
 | Network attacker | Bare HTTP → passive read of prompts/results/headers; active MITM swaps results | All of `vox-populi::transport`, no TLS |
@@ -231,7 +231,7 @@ The mesh's collapse condition today: **any peer with `VOX_MESH_TOKEN` is fully t
 
 ### 3.4 Sandbox escalation ladder
 
-Vox already has three executors at increasing strength (in-process Rust → WASM via [`vox-wasm-engine`](../../../crates/vox-wasm-engine/) → containers via [`vox-container`](../../../crates/vox-container/)). Add a fourth tier (micro-VM via firecracker/kata) for the "stranger" scenario.
+Vox already has three executors at increasing strength (in-process Rust → WASM via [`vox-plugin-runtime-wasm`](../../../crates/vox-plugin-runtime-wasm/) → containers via [`vox-container`](../../../crates/vox-container/)). Add a fourth tier (micro-VM via firecracker/kata) for the "stranger" scenario.
 
 | TaskKind | Tier | Reason |
 |---|---|---|

@@ -171,6 +171,7 @@ async fn maybe_llm_polish(
 
     let resolution_template = crate::llm_bridge::McpChatModelResolution {
         complexity: 1,
+        task_category: vox_orchestrator::types::TaskCategory::TypeChecking,
         ..Default::default()
     };
     let pref = match crate::sync_poison::poison_rw_read(
@@ -187,22 +188,44 @@ async fn maybe_llm_polish(
             });
         }
     };
-    let (model, free_only) = match crate::chat_model_resolve::resolve_chat_llm_model(
-        state,
-        &user_prompt,
-        resolution_template.clone(),
-        Some(session.session_id.as_str()),
-    )
-    .await
-    {
-        Ok(p) => p,
-        Err(e) => {
-            tracing::warn!(target: "vox_mcp_oratio", stage = "llm_pass", "llm model resolve: {e}");
-            return json!({
-                "applied": false,
-                "reason": "model_resolve_failed",
-                "error": format!("{e}"),
-            });
+    let local_oratio_spec = {
+        let handle = state.orchestrator.models_handle();
+        let reg = vox_orchestrator::sync_lock::rw_read(&*handle);
+        let mut intent = vox_orchestrator::models::SelectionIntent::for_task(
+            vox_orchestrator::types::TaskCategory::TypeChecking,
+        );
+        intent.caller_hint = Some("oratio");
+        intent.prefer_local = true;
+        intent.complexity = 1;
+        vox_orchestrator::models::select(&intent, &reg).and_then(|outcome| {
+            outcome
+                .model_spec
+                .supported_parameters
+                .iter()
+                .any(|p| p == "mens_spoke:oratio" || p == "oratio_asr_refine")
+                .then_some(outcome.model_spec)
+        })
+    };
+    let (model, free_only) = if let Some(oratio_model) = local_oratio_spec {
+        (oratio_model, true)
+    } else {
+        match crate::chat_model_resolve::resolve_chat_llm_model(
+            state,
+            &user_prompt,
+            resolution_template.clone(),
+            Some(session.session_id.as_str()),
+        )
+        .await
+        {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(target: "vox_mcp_oratio", stage = "llm_pass", "llm model resolve: {e}");
+                return json!({
+                    "applied": false,
+                    "reason": "model_resolve_failed",
+                    "error": format!("{e}"),
+                });
+            }
         }
     };
 

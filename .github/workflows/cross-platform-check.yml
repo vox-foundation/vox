@@ -1,4 +1,10 @@
 name: Cross-Platform Check (Windows + macOS + Ubuntu)
+# SUSPENDED 2026-12-21 (not deleted): disabled via `gh workflow disable` because
+# the weekly Win/macOS/Ubuntu matrix is expensive and has not surfaced issues that
+# PR/main gates missed. Re-enable when needed:
+#   gh workflow enable "Cross-Platform Check (Windows + macOS + Ubuntu)"
+# File and jobs stay so history and manual workflow_dispatch remain available once
+# re-enabled; do not remove this workflow to "save" cost.
 on:
   # Not on pull_request/merge_group: the full Win/macOS/Ubuntu matrix (cross-check
   # 90m, standalone-installables 60m) exceeds the fast-lane (PR/merge_group)

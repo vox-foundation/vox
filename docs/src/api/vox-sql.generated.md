@@ -136,8 +136,6 @@ graph {
     vox_cli_research -> vox_sql
     node vox_codegen: "vox-codegen"
     vox_codegen -> vox_sql
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_codegen_ts -> vox_sql
 }
 ```
 
@@ -147,7 +145,6 @@ graph {
 |---|---|
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

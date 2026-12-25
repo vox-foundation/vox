@@ -296,7 +296,7 @@ Every `.vox` UI module runs five blocking compile-time WebIR passes before emitt
 
 ## Capability-Scoped Desktop IPC & Svelte 5 Runes Projection (`v11.4`)
 
-A single VUV v2 `.vox` module compiles to either **React 19 + Axum** (`vox build app.vox -o dist/web`) or **Svelte 5 runes + Tauri 2 native desktop IPC** (`vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/desktop`). Static `@uses(...)` declarations on server/storage helpers project directly into least-privilege Tauri 2 `capabilities/default.json` ACLs (`vox-tauri-codegen`), while `state`, `derived`, `@live` `Stream[T]` queries, and `mutation(invalidates: [...])` lower to Svelte 5 `$state`, `$derived`, `$props`, and typed Tauri `Channel<T>` bindings (`vox-codegen-svelte`):
+A single VUV v2 `.vox` module compiles to either **React 19 + Axum** (`vox build app.vox -o dist/web`) or **Svelte 5 runes + Tauri 2 native desktop IPC** (`vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/desktop`). Static `@uses(...)` declarations on server/storage helpers project directly into least-privilege Tauri 2 `capabilities/default.json` ACLs (`vox-codegen`), while `state`, `derived`, `@live` `Stream[T]` queries, and `mutation(invalidates: [...])` lower to Svelte 5 `$state`, `$derived`, `$props`, and typed Tauri `Channel<T>` bindings (`vox-codegen`):
 
 ```vox
 @uses(fs)

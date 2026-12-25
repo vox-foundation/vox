@@ -1,6 +1,6 @@
 //! Wasmtime-based WASI sandbox runtime for skill execution.
 //!
-//! Implements [`SkillRuntime`] by delegating to [`vox_wasm_engine::WasmHost`] — the
+//! Implements [`SkillRuntime`] by delegating to [`crate::wasm_engine::WasmHost`] — the
 //! single-source-of-truth Wasmtime engine + WASI wiring shared with `vox run --backend wasi`.
 //!
 //! # Capabilities
@@ -10,9 +10,9 @@
 //! - Subprocess exec: ❌ (not in WASI — use runtime-container)
 //! - GPU access: ❌ (not addressable in WASM — use runtime-container)
 
+use crate::wasm_engine::{Preopen, PreopenMode, WasmExecOpts, WasmHost};
 use anyhow::Result;
 use vox_skill_runtime::{BuildOpts, RunOpts, RunOutcome, SkillRuntime};
-use vox_wasm_engine::{Preopen, PreopenMode, WasmExecOpts, WasmHost};
 use wasmtime::Module;
 
 /// Default WASM skill fuel: ~1B instructions (~seconds of compute). SSOT for the
@@ -29,7 +29,7 @@ pub(crate) fn resolve_fuel(raw: Option<&str>) -> u64 {
 /// Wasmtime-based WASI sandbox runtime.
 ///
 /// Delegates all Wasmtime engine construction, WASI context wiring, and
-/// module execution to [`vox_wasm_engine::WasmHost`].
+/// module execution to [`crate::wasm_engine::WasmHost`].
 pub struct WasmRuntime {
     host: WasmHost,
 }

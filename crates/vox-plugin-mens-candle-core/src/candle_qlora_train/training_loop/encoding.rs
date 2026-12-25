@@ -135,6 +135,11 @@ pub fn try_encode_training_step(
         }
         _ => None,
     };
+    let skipped_syntax_spans = pair
+        .syntax_spans
+        .as_ref()
+        .map_or(0, Vec::len)
+        .saturating_sub(rebased_spans.as_ref().map_or(0, Vec::len));
     let prefix_len = crate::candle_qlora_train::ce_mask_align::aligned_prefix_token_len(
         tokenizer,
         prefix_text.as_str(),
@@ -170,6 +175,7 @@ pub fn try_encode_training_step(
         sample_weight,
         token_weights,
         rejected,
+        skipped_syntax_spans,
     }))
 }
 
@@ -253,8 +259,35 @@ mod tests {
         let TryEncodeOutcome::Encoded(step) = outcome else {
             panic!("expected Encoded outcome");
         };
+        assert_eq!(step.skipped_syntax_spans, 0, "a valid span is not skipped");
         let tw = step.token_weights.expect("token_weights present");
         assert_eq!(tw.len(), step.ids.len());
+
+        // A span running past the response is dropped by the rebase and counted as skipped;
+        // the valid one is kept.
+        let mixed = TrainingPair {
+            syntax_spans: Some(vec![
+                SyntaxSpan {
+                    start: 7,
+                    end: 9,
+                    weight: 3.5,
+                    kind: "diff_focus".to_string(),
+                },
+                SyntaxSpan {
+                    start: 8,
+                    end: 999,
+                    weight: 2.0,
+                    kind: "diff_focus".to_string(),
+                },
+            ]),
+            ..pair.clone()
+        };
+        let TryEncodeOutcome::Encoded(mixed_step) =
+            try_encode_training_step(&mixed, "sys", &tok, &cfg, 10).expect("encode")
+        else {
+            panic!("expected Encoded outcome");
+        };
+        assert_eq!(mixed_step.skipped_syntax_spans, 1);
 
         // Locate the assistant's "sq" token id (11) after prefix_len and verify ONLY that
         // token carries weight 3.5 while prompt occurrences of "sq" remain 1.0.

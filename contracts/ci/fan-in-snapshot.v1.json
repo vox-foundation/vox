@@ -2,7 +2,7 @@
   "schema_version": 1,
   "_comment": "Committed fan-in snapshot. vox ci fan-in-budget fails when any crate GAINS dependents beyond this count. Reducing counts (shrinking fan-in) does NOT fail the gate. To add a legitimate new dep: bump the crate's count here (PR + review).",
   "snapshot": {
-    "vox-ast":                      4,
+    "vox-ast":                      5,
     "vox-bounded-fs":               24,
     "vox-compiler":                 20,
     "vox-config":                   41,
@@ -11,7 +11,6 @@
     "vox-http-client":              26,
     "vox-llm-egress":               4,
     "vox-orchestrator":             12,
-    "vox-orchestrator-test-helpers":0,
     "vox-repository":               13,
     "vox-runtime":                  3,
     "vox-secrets":                  36,

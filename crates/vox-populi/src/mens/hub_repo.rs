@@ -109,6 +109,19 @@ pub fn repo_slug_for_model(size_or_pin: &str) -> Result<String> {
     Ok(format!("vox-mens-{family}-{}", size.to_ascii_lowercase()))
 }
 
+/// Size slug used in size-calibrated policy filenames (`mens/config/eval-gates-*-v99-<slug>.yaml`).
+#[must_use]
+pub fn size_policy_slug(size_or_pin: &str) -> Option<&'static str> {
+    match size_of_pin(size_or_pin).as_deref() {
+        Some("0.8B") => Some("0_8b"),
+        Some("2B") => Some("2b"),
+        Some("4B") => Some("4b"),
+        Some("9B") => Some("9b"),
+        Some("27B") => Some("27b"),
+        _ => None,
+    }
+}
+
 /// Canonical local training run directory, e.g. `mens/runs/qwen3.5-4b`, `mens/runs/qwen3.8-27b`,
 /// or `mens/runs/qwen3-4b` when `"Qwen3-4B"` is given.
 pub fn local_run_dir_for_size(size_or_pin: &str) -> Result<String> {
@@ -309,6 +322,8 @@ mod tests {
             local_run_dir_for_size("Qwen3-4B").unwrap(),
             "mens/runs/qwen3-4b"
         );
+        assert_eq!(size_policy_slug("0.8B"), Some("0_8b"));
+        assert_eq!(size_policy_slug("Qwen/Qwen3.8-27B@abc"), Some("27b"));
         assert_eq!(
             local_run_dir_for_size_and_spoke("4B", None).unwrap(),
             "mens/runs/qwen3.5-4b"

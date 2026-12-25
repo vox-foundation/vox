@@ -2,7 +2,7 @@
 //! by `GET /api/v2/models/routing-explain` (moved from `vox-gui/src/commands/routing_explain.rs`, plan 07).
 //! Nothing here recomputes a score.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use vox_orchestrator::mode::ClutchProfile;
 use vox_orchestrator::models::ranking::{Exclusion, Ranking};
 use vox_orchestrator::models::spec::QualitySource;
@@ -53,6 +53,127 @@ pub struct ExclusionGroupDto {
     pub reason: String,
     pub count: usize,
     pub examples: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FreePoolBudgetItemDto {
+    pub provider: String,
+    pub model: String,
+    pub label: String,
+    /// `free` | `local` | `cloud`.
+    pub tier: String,
+    pub calls_used: u32,
+    pub daily_limit: u32,
+    pub remaining: u32,
+    pub unlimited: bool,
+    pub cost_today: f64,
+    pub rate_limited: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FreePoolBudgetsDto {
+    pub pools: Vec<FreePoolBudgetItemDto>,
+    /// `usage_tracker` | `provider_limits`.
+    pub source: String,
+    pub free_only_refuses_paid: bool,
+}
+
+fn classify_pool_tier(provider: &str, model: &str) -> &'static str {
+    let p = provider.trim().to_ascii_lowercase();
+    let m = model.trim().to_ascii_lowercase();
+    if p == "ollama" || p == "mens" || p == "voxlocal" {
+        "local"
+    } else if m == ":free" || m.ends_with(":free") || p == "openrouter" && m.contains("free") {
+        "free"
+    } else {
+        "cloud"
+    }
+}
+
+fn format_pool_label(provider: &str, model: &str) -> String {
+    let p = provider.trim().to_ascii_lowercase();
+    if p == "ollama" || p == "mens" {
+        return "Local/MENS".to_string();
+    }
+    if p == "openrouter" && model == ":free" {
+        return "OpenRouter :free".to_string();
+    }
+    if model == "*" {
+        provider.to_string()
+    } else {
+        format!("{provider} {model}")
+    }
+}
+
+/// Convert `UsageTracker::remaining_all()` rows into UI DTOs with an ensured local entry.
+#[must_use]
+pub fn free_pool_budgets_from_remaining(
+    rows: Vec<vox_orchestrator::usage::RemainingBudget>,
+    source: &str,
+) -> FreePoolBudgetsDto {
+    let mut pools: Vec<FreePoolBudgetItemDto> = rows
+        .into_iter()
+        .map(|r| {
+            let tier = classify_pool_tier(&r.provider, &r.model);
+            let unlimited = tier == "local" || r.daily_limit == u32::MAX;
+            let remaining = if r.rate_limited { 0 } else { r.remaining };
+            FreePoolBudgetItemDto {
+                label: format_pool_label(&r.provider, &r.model),
+                provider: r.provider,
+                model: r.model,
+                tier: tier.to_string(),
+                calls_used: r.calls_used,
+                daily_limit: r.daily_limit,
+                remaining,
+                unlimited,
+                cost_today: r.cost_today,
+                rate_limited: r.rate_limited,
+            }
+        })
+        .collect();
+
+    if !pools.iter().any(|p| p.tier == "local") {
+        pools.push(FreePoolBudgetItemDto {
+            provider: "local".to_string(),
+            model: "mens".to_string(),
+            label: "Local/MENS".to_string(),
+            tier: "local".to_string(),
+            calls_used: 0,
+            daily_limit: u32::MAX,
+            remaining: u32::MAX,
+            unlimited: true,
+            cost_today: 0.0,
+            rate_limited: false,
+        });
+    }
+
+    FreePoolBudgetsDto {
+        pools,
+        source: source.to_string(),
+        free_only_refuses_paid: true,
+    }
+}
+
+/// Fallback DTO builder when no DB is attached or `UsageTracker` fails.
+#[must_use]
+pub fn free_pool_budgets_from_limits(
+    limits: Vec<vox_orchestrator::usage_policy::ProviderLimitOwned>,
+) -> FreePoolBudgetsDto {
+    let rows = limits
+        .into_iter()
+        .map(|l| vox_orchestrator::usage::RemainingBudget {
+            provider: l.provider,
+            model: l.model,
+            calls_used: 0,
+            daily_limit: l.daily_limit,
+            remaining: l.daily_limit,
+            cost_today: 0.0,
+            rate_limited: false,
+        })
+        .collect();
+    free_pool_budgets_from_remaining(rows, "provider_limits")
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -481,5 +602,36 @@ mod tests {
             Some(TaskCategory::General)
         );
         assert_eq!(task_category_from_label("nope"), None);
+    }
+
+    #[test]
+    fn free_pool_budgets_dto_round_trips_camel_case_and_clamps_rate_limited() {
+        let dto = free_pool_budgets_from_remaining(
+            vec![vox_orchestrator::usage::RemainingBudget {
+                provider: "openrouter".into(),
+                model: ":free".into(),
+                calls_used: 12,
+                daily_limit: 50,
+                remaining: 38,
+                cost_today: 0.0,
+                rate_limited: true,
+            }],
+            "usage_tracker",
+        );
+        assert_eq!(dto.source, "usage_tracker");
+        assert!(dto.free_only_refuses_paid);
+        assert_eq!(dto.pools[0].label, "OpenRouter :free");
+        assert_eq!(dto.pools[0].tier, "free");
+        assert_eq!(dto.pools[0].remaining, 0, "rate-limited pool clamps to 0");
+        assert!(dto.pools.iter().any(|p| p.tier == "local" && p.unlimited));
+
+        let j = serde_json::to_string(&dto).expect("serialize");
+        assert!(j.contains("\"callsUsed\":12"), "{j}");
+        assert!(j.contains("\"dailyLimit\":50"), "{j}");
+        assert!(j.contains("\"freeOnlyRefusesPaid\":true"), "{j}");
+        assert_eq!(
+            serde_json::from_str::<FreePoolBudgetsDto>(&j).expect("deserialize"),
+            dto
+        );
     }
 }

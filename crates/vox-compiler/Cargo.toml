@@ -14,7 +14,6 @@ vox-bounded-fs = { workspace = true }
 vox-ast = { workspace = true }
 vox-eval = { workspace = true }
 vox-grammar-export = { workspace = true }
-vox-language-surface = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 strsim = { workspace = true }
@@ -45,8 +44,10 @@ serde_yaml = { workspace = true }
 rayon = { workspace = true }
 tracing = { workspace = true }
 vox-telemetry = { workspace = true }
-vox-shell-stdlib-types = { workspace = true }
 rand = { workspace = true }
+# signature_view: Rust signature-only view (already in the workspace lockfile).
+syn = { workspace = true, features = ["full"] }
+prettyplease = { workspace = true }
 
 [build-dependencies]
 serde = { workspace = true, features = ["derive"] }
@@ -56,8 +57,6 @@ serde_yaml = { workspace = true }
 serde_yaml = { workspace = true }
 jsonschema = { workspace = true }
 serial_test = { workspace = true }
-vox-jsonschema-util = { workspace = true }
-vox-test-harness = { workspace = true }
 insta = { workspace = true }
 criterion = { workspace = true }
 proptest = { workspace = true }

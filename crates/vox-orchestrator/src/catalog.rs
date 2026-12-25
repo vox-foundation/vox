@@ -427,7 +427,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_huggingface_catalog_known_models_modern() {
-        let cat = HuggingFaceCatalog::new();
+        // Hermetic: unreachable URL forces the curated fallback instead of the live HF router list.
+        let cat = HuggingFaceCatalog::new().with_models_url("http://127.0.0.1:9/v1/models");
         let specs = cat.refresh().await.expect("refresh should succeed");
         assert!(
             !specs.iter().any(|s| s.id.contains("Qwen2.5")),
@@ -1614,6 +1615,57 @@ impl MensCatalog {
         None
     }
 
+    fn read_spokes_from_dir(dir: &std::path::Path) -> Vec<String> {
+        let mut spokes: Vec<String> = Vec::new();
+        if let Ok(raw) = std::fs::read_to_string(dir.join("adapter_card.json"))
+            && let Ok(card) = serde_json::from_str::<serde_json::Value>(&raw)
+            && let Some(arr) = card.get("spokes").and_then(|v| v.as_array())
+        {
+            for s in arr.iter().filter_map(|v| v.as_str()) {
+                let norm = s.trim().to_ascii_lowercase().replace('_', "-");
+                if !norm.is_empty() && !spokes.contains(&norm) {
+                    spokes.push(norm);
+                }
+            }
+        }
+        if spokes.is_empty()
+            && let Ok(raw) = std::fs::read_to_string(dir.join("training_manifest.json"))
+            && let Ok(m) = serde_json::from_str::<serde_json::Value>(&raw)
+            && let Some(s) = m
+                .get("spoke")
+                .or_else(|| m.get("domain_profile"))
+                .and_then(|v| v.as_str())
+        {
+            let norm = s.trim().to_ascii_lowercase().replace('_', "-");
+            if !norm.is_empty() {
+                spokes.push(norm);
+            }
+        }
+        if spokes.is_empty()
+            && let Ok(raw) = std::fs::read_to_string(dir.join("canary_receipt.json"))
+            && let Ok(r) = serde_json::from_str::<serde_json::Value>(&raw)
+            && let Some(suite_id) = r.pointer("/primary/suite_id").and_then(|v| v.as_str())
+        {
+            let inferred = if suite_id.starts_with("vuv_v2_") {
+                Some("vox-lang")
+            } else if suite_id.starts_with("vox_arch_") {
+                Some("vox-arch")
+            } else if suite_id.starts_with("harness_") {
+                Some("harness")
+            } else if suite_id.starts_with("oratio_") {
+                Some("oratio")
+            } else if suite_id.starts_with("rust_") {
+                Some("rust")
+            } else {
+                None
+            };
+            if let Some(s) = inferred {
+                spokes.push(s.to_string());
+            }
+        }
+        spokes
+    }
+
     fn read_intelligence_index_from_dir(dir: &std::path::Path) -> Option<f32> {
         let scorecard_pass1 = std::fs::read_to_string(dir.join("mens_spoke_scorecard.json"))
             .ok()
@@ -1626,6 +1678,34 @@ impl MensCatalog {
         let (gates_passed, _) = mens_run_gate_status(dir);
         if !gates_passed || !mens_run_collateral_not_failed(dir) {
             return None;
+        }
+
+        if let Ok(raw) = std::fs::read_to_string(dir.join("canary_receipt.json"))
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+            && v.get("verdict").and_then(|x| x.as_str()) == Some("pass")
+            && let Some(primary) = v.get("primary")
+        {
+            let bp = primary
+                .get("both_pass")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0);
+            let bo = primary
+                .get("base_only_pass")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0);
+            let co = primary
+                .get("challenger_only_pass")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0);
+            let bf = primary
+                .get("both_fail")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0);
+            let total = bp + bo + co + bf;
+            if total > 0 {
+                let rate = ((bp + co) as f64 / total as f64).clamp(0.0, 1.0);
+                return Some((rate * 100.0) as f32);
+            }
         }
 
         let passk_candidates = [
@@ -1896,6 +1976,75 @@ impl ModelCatalog for MensCatalog {
                     },
                 }
             });
+            let spokes = status
+                .run_dir
+                .as_deref()
+                .map(Self::read_spokes_from_dir)
+                .unwrap_or_default();
+            let (strengths, supported_parameters, writes_vox) = if spokes.is_empty() {
+                (
+                    vec![
+                        StrengthTag::Generalist,
+                        StrengthTag::Codegen,
+                        StrengthTag::UiCodegen,
+                        StrengthTag::Parsing,
+                        StrengthTag::Debugging,
+                        StrengthTag::Review,
+                        StrengthTag::Security,
+                        StrengthTag::Logic,
+                        StrengthTag::InterAgent,
+                        StrengthTag::Planning,
+                    ],
+                    vec![],
+                    true,
+                )
+            } else {
+                let mut st = vec![StrengthTag::Generalist];
+                let mut params = Vec::new();
+                let mut wv = false;
+                for s in &spokes {
+                    params.push(format!("mens_spoke:{s}"));
+                    match s.as_str() {
+                        "vox-lang" | "ui-interop" => {
+                            st.push(StrengthTag::Codegen);
+                            st.push(StrengthTag::UiCodegen);
+                            wv = true;
+                        }
+                        "oratio" | "speech-to-code" => {
+                            st.push(StrengthTag::Parsing);
+                            st.push(StrengthTag::Codegen);
+                            st.push(StrengthTag::Logic);
+                            params.push("oratio_asr_refine".to_string());
+                            wv = true;
+                        }
+                        "vox-arch" => {
+                            st.push(StrengthTag::Debugging);
+                            st.push(StrengthTag::Review);
+                            st.push(StrengthTag::Security);
+                            st.push(StrengthTag::Logic);
+                            params.push("vox_arch_idioms".to_string());
+                        }
+                        "rust" | "rust-workspace" => {
+                            st.push(StrengthTag::Debugging);
+                            st.push(StrengthTag::Review);
+                            st.push(StrengthTag::Security);
+                        }
+                        "harness" | "agent-harness" => {
+                            st.push(StrengthTag::Planning);
+                            st.push(StrengthTag::LongContext);
+                            st.push(StrengthTag::InterAgent);
+                            st.push(StrengthTag::Logic);
+                            params.push("context_condense".to_string());
+                        }
+                        _ => {
+                            st.push(StrengthTag::Codegen);
+                        }
+                    }
+                }
+                st.dedup();
+                params.dedup();
+                (st, params, wv)
+            };
             specs.push(ModelSpec {
                 id: status.model_id.clone(),
                 canonical_slug: status.model_id,
@@ -1906,18 +2055,7 @@ impl ModelCatalog for MensCatalog {
                 cost_per_1k_input: 0.0,
                 cost_per_1k_output: 0.0,
                 is_free: true,
-                strengths: vec![
-                    StrengthTag::Generalist,
-                    StrengthTag::Codegen,
-                    StrengthTag::UiCodegen,
-                    StrengthTag::Parsing,
-                    StrengthTag::Debugging,
-                    StrengthTag::Review,
-                    StrengthTag::Security,
-                    StrengthTag::Logic,
-                    StrengthTag::InterAgent,
-                    StrengthTag::Planning,
-                ],
+                strengths,
                 capabilities: ModelCapabilities {
                     tier: crate::models::ModelTier::Local,
                     supports_json: true,
@@ -1925,7 +2063,7 @@ impl ModelCatalog for MensCatalog {
                     supports_tool_use: true,
                     supports_native_tools: true,
                     supports_reasoning: true,
-                    writes_vox: true,
+                    writes_vox,
                     max_context: status.max_context,
                     latency_p50_ms: Some(140),
                     intelligence_index: status.intelligence_index,
@@ -1933,7 +2071,7 @@ impl ModelCatalog for MensCatalog {
                     param_count_b: status.param_count_b,
                     ..Default::default()
                 },
-                supported_parameters: vec![],
+                supported_parameters,
                 observed_cost_per_1k: None,
                 cache_creation_cost_per_1k: 0.0,
                 cache_read_cost_per_1k: 0.0,

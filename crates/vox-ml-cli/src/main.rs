@@ -40,6 +40,9 @@ pub enum MensSubcommand {
     #[cfg(feature = "populi")]
     #[command(name = "populi")]
     Populi {
+        /// Strict offline mode (loopback-only, no proxies); same as `VOX_POPULI_OFFLINE=1`.
+        #[arg(long, global = true)]
+        offline: bool,
         #[command(subcommand)]
         cmd: Box<vox_ml_cli::commands::populi_cli::PopuliCli>,
     },
@@ -71,7 +74,9 @@ async fn main() -> anyhow::Result<()> {
             vox_ml_cli::commands::mesh_cli::run(*cmd, root.global.json).await
         }
         #[cfg(feature = "populi")]
-        MensSubcommand::Populi { cmd } => {
+        MensSubcommand::Populi { cmd, offline } => {
+            // Before any PopuliHttpClient / PopuliTransportState is built.
+            vox_ml_cli::commands::populi_cli::apply_offline_flag(offline);
             vox_ml_cli::commands::populi_cli::run(*cmd, root.global.json).await
         }
         #[cfg(feature = "quantize")]

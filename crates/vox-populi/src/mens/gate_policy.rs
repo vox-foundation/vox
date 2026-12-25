@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::Value;
 use vox_eval::gate_state::{CurrentGate, GateState, SpokeGateRow, gate_state_bound};
-use vox_eval::relative_gate::RELATIVE_RULE;
+use vox_eval::relative_gate_v2::RELATIVE_RULE;
 
 use crate::mens::frozen_baselines;
 

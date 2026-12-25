@@ -43,7 +43,6 @@ eval-gate = ["dep:wiremock"]
 web-scrape = ["vox-search/web-scrape"]
 
 [dependencies]
-vox-orchestrator-driver = { workspace = true }
 vox-orchestrator = { path = "../vox-orchestrator", default-features = false, features = ["runtime"] }
 vox-research-shim = { workspace = true, features = ["runtime", "gamify"] }
 # T2.2: shared daemon-ensure helper (spawn/ping/auth `vox-orchestrator-d`) so
@@ -68,7 +67,6 @@ tower = { workspace = true, features = ["util"] }
 # Workspace deps the moved code references
 vox-compiler.workspace = true
 vox-codegen.workspace = true
-vox-codegen-ts.workspace = true
 vox-grammar-export.workspace = true
 vox-diagram.workspace = true
 vox-doc-pipeline = { workspace = true }
@@ -105,7 +103,8 @@ vox-crypto.workspace = true
 vox-actor-runtime.workspace = true
 vox-code-audit.workspace = true
 vox-lsp.workspace = true
-vox-populi = { workspace = true }
+# `transport` is always on: external MCP egress records into the served privacy ledger (`CTRL-05`).
+vox-populi = { workspace = true, features = ["transport"] }
 tower-lsp-server = { workspace = true }
 vox-http-client.workspace = true
 vox-publisher = { workspace = true, optional = true, default-features = false }

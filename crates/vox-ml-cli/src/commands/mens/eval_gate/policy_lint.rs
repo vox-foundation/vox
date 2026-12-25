@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
-use vox_eval::relative_gate::{RELATIVE_RULE, RelativePolicy};
+use vox_eval::relative_gate_v2::{RELATIVE_RULE, RelativePolicy};
 use vox_populi::mens::frozen_baselines;
 
 /// Every problem with `policy`; empty when it is sound. `base_rates` maps a suite name to the

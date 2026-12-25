@@ -515,25 +515,42 @@ fn model_spec_to_llm_config_maps_openrouter() {
 /// agent loop tool execution.
 #[test]
 fn model_spec_to_llm_config_maps_google_direct_and_anthropic() {
-    let spec_g = model_spec(ProviderType::GoogleDirect, "google/gemini-2.0-flash");
-    let cfg_g = model_spec_to_llm_config(&spec_g).expect("google direct must map");
-    assert_eq!(cfg_g.provider, "openrouter");
-    assert_eq!(cfg_g.model, "google/gemini-2.0-flash");
+    // Pin key availability per thread so host env vars cannot flip the wire mid-test.
+    use vox_orchestrator::models::key_guard::set_test_key_availability;
+    set_test_key_availability(Some(vec![
+        ProviderType::GoogleDirect,
+        ProviderType::Anthropic,
+    ]));
+    let cfg = model_spec_to_llm_config(&model_spec(ProviderType::GoogleDirect, "gemini-2.0-flash"))
+        .expect("google direct must map");
+    assert_eq!(cfg.provider, "gemini");
+    let cfg = model_spec_to_llm_config(&model_spec(ProviderType::Anthropic, "claude-3-5-sonnet"))
+        .expect("anthropic must map");
+    assert_eq!(cfg.provider, "anthropic");
 
-    let spec_a = model_spec(ProviderType::Anthropic, "anthropic/claude-3-5-sonnet");
-    let cfg_a = model_spec_to_llm_config(&spec_a).expect("anthropic must map");
-    assert_eq!(cfg_a.provider, "openrouter");
-    assert_eq!(cfg_a.model, "anthropic/claude-3-5-sonnet");
+    set_test_key_availability(Some(vec![ProviderType::OpenRouter]));
+    {
+        let spec_g = model_spec(ProviderType::GoogleDirect, "google/gemini-2.0-flash");
+        let cfg_g = model_spec_to_llm_config(&spec_g).expect("google direct must map");
+        assert_eq!(cfg_g.provider, "openrouter");
+        assert_eq!(cfg_g.model, "google/gemini-2.0-flash");
 
-    let spec_g_unslugged = model_spec(ProviderType::GoogleDirect, "gemini-2.0-flash");
-    let cfg_g_unslugged =
-        model_spec_to_llm_config(&spec_g_unslugged).expect("google direct unslugged must map");
-    assert_eq!(cfg_g_unslugged.model, "google/gemini-2.0-flash");
+        let spec_a = model_spec(ProviderType::Anthropic, "anthropic/claude-3-5-sonnet");
+        let cfg_a = model_spec_to_llm_config(&spec_a).expect("anthropic must map");
+        assert_eq!(cfg_a.provider, "openrouter");
+        assert_eq!(cfg_a.model, "anthropic/claude-3-5-sonnet");
 
-    let spec_a_unslugged = model_spec(ProviderType::Anthropic, "claude-3-5-sonnet");
-    let cfg_a_unslugged =
-        model_spec_to_llm_config(&spec_a_unslugged).expect("anthropic unslugged must map");
-    assert_eq!(cfg_a_unslugged.model, "anthropic/claude-3-5-sonnet");
+        let spec_g_unslugged = model_spec(ProviderType::GoogleDirect, "gemini-2.0-flash");
+        let cfg_g_unslugged =
+            model_spec_to_llm_config(&spec_g_unslugged).expect("google direct unslugged must map");
+        assert_eq!(cfg_g_unslugged.model, "google/gemini-2.0-flash");
+
+        let spec_a_unslugged = model_spec(ProviderType::Anthropic, "claude-3-5-sonnet");
+        let cfg_a_unslugged =
+            model_spec_to_llm_config(&spec_a_unslugged).expect("anthropic unslugged must map");
+        assert_eq!(cfg_a_unslugged.model, "anthropic/claude-3-5-sonnet");
+    }
+    set_test_key_availability(None);
 
     let spec_mistral = model_spec(ProviderType::Mistral, "mistral/mistral-large");
     let cfg_mistral =
@@ -1155,8 +1172,8 @@ async fn agent_loop_cannot_approve_floored_park() {
     let mut call = tokio::spawn(async move {
         crate::dispatch::handle_tool_call_with_mode(
             &s,
-            "vox_skill_install",
-            serde_json::json!({}),
+            "vox_mesh_dispatch",
+            serde_json::json!({"source": "fn main() {}"}),
             Some("accept_all"),
         )
         .await
@@ -1167,14 +1184,14 @@ async fn agent_loop_cannot_approve_floored_park() {
     let mut approval_id = None;
     while tokio::time::Instant::now() < deadline {
         let list = state.pending_approvals.list();
-        if let Some(entry) = list.iter().find(|e| e.tool == "vox_skill_install") {
+        if let Some(entry) = list.iter().find(|e| e.tool == "vox_mesh_dispatch") {
             approval_id = Some(entry.approval_id.clone());
             break;
         }
         // drift-allow(timeout-literal,duplicate-numeric-literal): local test approval poll interval
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
-    let aid = approval_id.expect("vox_skill_install should park");
+    let aid = approval_id.expect("vox_mesh_dispatch should park");
 
     let resolve_tool_body = serde_json::json!({
         "id": "chatcmpl-test",

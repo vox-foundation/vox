@@ -3,6 +3,10 @@
   "edges": [
     [
       "vox-actor-runtime",
+      "vox-ast"
+    ],
+    [
+      "vox-actor-runtime",
       "vox-bounded-fs"
     ],
     [
@@ -40,10 +44,6 @@
     [
       "vox-actor-runtime",
       "vox-secrets"
-    ],
-    [
-      "vox-actor-runtime",
-      "vox-shell-stdlib-types"
     ],
     [
       "vox-actor-runtime",
@@ -104,10 +104,6 @@
     [
       "vox-cli",
       "vox-cli-ci"
-    ],
-    [
-      "vox-cli",
-      "vox-cli-contracts"
     ],
     [
       "vox-cli",
@@ -263,10 +259,6 @@
     ],
     [
       "vox-cli",
-      "vox-tauri-codegen"
-    ],
-    [
-      "vox-cli",
       "vox-telemetry"
     ],
     [
@@ -280,14 +272,6 @@
     [
       "vox-cli-ci",
       "vox-bounded-fs"
-    ],
-    [
-      "vox-cli-ci",
-      "vox-capability-registry"
-    ],
-    [
-      "vox-cli-ci",
-      "vox-cli-contracts"
     ],
     [
       "vox-cli-ci",
@@ -311,10 +295,6 @@
     ],
     [
       "vox-cli-ci",
-      "vox-doc-inventory"
-    ],
-    [
-      "vox-cli-ci",
       "vox-git"
     ],
     [
@@ -332,10 +312,6 @@
     [
       "vox-cli-ci",
       "vox-jsonschema-util"
-    ],
-    [
-      "vox-cli-ci",
-      "vox-mcp-registry"
     ],
     [
       "vox-cli-ci",
@@ -382,18 +358,6 @@
       "vox-telemetry"
     ],
     [
-      "vox-cli-contracts",
-      "vox-bounded-fs"
-    ],
-    [
-      "vox-cli-contracts",
-      "vox-config"
-    ],
-    [
-      "vox-cli-contracts",
-      "vox-jsonschema-util"
-    ],
-    [
       "vox-cli-core",
       "vox-config"
     ],
@@ -428,10 +392,6 @@
     [
       "vox-cli-research",
       "vox-cli-ci"
-    ],
-    [
-      "vox-cli-research",
-      "vox-cli-contracts"
     ],
     [
       "vox-cli-research",
@@ -540,10 +500,6 @@
     [
       "vox-cli-research",
       "vox-orchestrator"
-    ],
-    [
-      "vox-cli-research",
-      "vox-orchestrator-driver"
     ],
     [
       "vox-cli-research",
@@ -698,26 +654,6 @@
       "vox-secrets"
     ],
     [
-      "vox-codegen-ts",
-      "vox-codegen"
-    ],
-    [
-      "vox-codegen-ts",
-      "vox-compiler"
-    ],
-    [
-      "vox-codegen-ts",
-      "vox-deploy-codegen"
-    ],
-    [
-      "vox-codegen-ts",
-      "vox-secrets"
-    ],
-    [
-      "vox-codegen-ts",
-      "vox-sql"
-    ],
-    [
       "vox-compiler",
       "vox-ast"
     ],
@@ -747,19 +683,11 @@
     ],
     [
       "vox-compiler",
-      "vox-language-surface"
-    ],
-    [
-      "vox-compiler",
       "vox-python-bridge"
     ],
     [
       "vox-compiler",
       "vox-secrets"
-    ],
-    [
-      "vox-compiler",
-      "vox-shell-stdlib-types"
     ],
     [
       "vox-compiler",
@@ -954,10 +882,6 @@
       "vox-bounded-fs"
     ],
     [
-      "vox-grammar-export",
-      "vox-language-surface"
-    ],
-    [
       "vox-gui",
       "vox-actor-runtime"
     ],
@@ -1102,10 +1026,6 @@
       "vox-secrets"
     ],
     [
-      "vox-mesh-policy",
-      "vox-mesh-types"
-    ],
-    [
       "vox-mesh-transport",
       "vox-mesh-types"
     ],
@@ -1120,6 +1040,10 @@
     [
       "vox-ml-cli",
       "vox-cli-core"
+    ],
+    [
+      "vox-ml-cli",
+      "vox-codegen"
     ],
     [
       "vox-ml-cli",
@@ -1267,10 +1191,6 @@
     ],
     [
       "vox-orchestrator",
-      "vox-mesh-policy"
-    ],
-    [
-      "vox-orchestrator",
       "vox-mesh-transport"
     ],
     [
@@ -1300,6 +1220,10 @@
     [
       "vox-orchestrator",
       "vox-research-events"
+    ],
+    [
+      "vox-orchestrator",
+      "vox-scaling-policy"
     ],
     [
       "vox-orchestrator",
@@ -1350,10 +1274,6 @@
       "vox-skills"
     ],
     [
-      "vox-orchestrator-driver",
-      "vox-orchestrator"
-    ],
-    [
       "vox-orchestrator-mcp",
       "vox-actor-runtime"
     ],
@@ -1376,10 +1296,6 @@
     [
       "vox-orchestrator-mcp",
       "vox-codegen"
-    ],
-    [
-      "vox-orchestrator-mcp",
-      "vox-codegen-ts"
     ],
     [
       "vox-orchestrator-mcp",
@@ -1444,10 +1360,6 @@
     [
       "vox-orchestrator-mcp",
       "vox-orchestrator"
-    ],
-    [
-      "vox-orchestrator-mcp",
-      "vox-orchestrator-driver"
     ],
     [
       "vox-orchestrator-mcp",
@@ -1567,14 +1479,6 @@
     ],
     [
       "vox-orchestrator-queue",
-      "vox-orchestrator-types"
-    ],
-    [
-      "vox-orchestrator-test-helpers",
-      "vox-orchestrator"
-    ],
-    [
-      "vox-orchestrator-test-helpers",
       "vox-orchestrator-types"
     ],
     [
@@ -1800,10 +1704,6 @@
     [
       "vox-plugin-runtime-wasm",
       "vox-skill-runtime"
-    ],
-    [
-      "vox-plugin-runtime-wasm",
-      "vox-wasm-engine"
     ],
     [
       "vox-plugin-sdk",
@@ -2166,8 +2066,8 @@
       "vox-secrets"
     ],
     [
-      "vox-tauri-codegen",
-      "vox-compiler"
+      "vox-telemetry-otlp",
+      "vox-crypto"
     ],
     [
       "vox-telemetry-otlp",
@@ -2244,6 +2144,14 @@
     [
       "vox-workflow-runtime",
       "vox-runtime"
+    ],
+    [
+      "vox-populi",
+      "vox-constrained-gen"
+    ],
+    [
+      "vox-ml-cli",
+      "vox-plugin-mens-candle-core"
     ]
   ],
   "exceptions": [
@@ -2374,13 +2282,6 @@
       "authorized_by": "brbrainerd (bootstrap grandfather, plan-approved)"
     },
     {
-      "from": "vox-cli-core",
-      "to": "vox-orchestrator-driver",
-      "reason": "grandfathered at 2026-07-03 bootstrap (pre-existing upward edge; Phase 2 decoupling target)",
-      "date": "2026-07-03",
-      "authorized_by": "brbrainerd (bootstrap grandfather, plan-approved)"
-    },
-    {
       "from": "vox-codegen",
       "to": "vox-deploy-codegen",
       "reason": "grandfathered at 2026-07-03 bootstrap (pre-existing upward edge; Phase 2 decoupling target)",
@@ -2390,13 +2291,6 @@
     {
       "from": "vox-codegen",
       "to": "vox-sql",
-      "reason": "grandfathered at 2026-07-03 bootstrap (pre-existing upward edge; Phase 2 decoupling target)",
-      "date": "2026-07-03",
-      "authorized_by": "brbrainerd (bootstrap grandfather, plan-approved)"
-    },
-    {
-      "from": "vox-codegen",
-      "to": "vox-tauri-codegen",
       "reason": "grandfathered at 2026-07-03 bootstrap (pre-existing upward edge; Phase 2 decoupling target)",
       "date": "2026-07-03",
       "authorized_by": "brbrainerd (bootstrap grandfather, plan-approved)"
@@ -2570,6 +2464,20 @@
       "authorized_by": "user (explicit chat approval, 2026-10-08: \"then start approved edge\")"
     },
     {
+      "from": "vox-actor-runtime",
+      "to": "vox-ast",
+      "reason": "v11.8 workspace consolidation: vox-shell-stdlib-types (L0, serde-only) folded into vox_ast::shell_stdlib; builtins re-export VoxFileRecord. vox-ast was already in the actor-runtime graph via vox-db, so no new compile work.",
+      "date": "2026-12-17",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-17: v11.8 crate consolidation"
+    },
+    {
+      "from": "vox-orchestrator",
+      "to": "vox-scaling-policy",
+      "reason": "v11.8 workspace consolidation: deleted vox-mesh-policy, a stale duplicate of vox_scaling_policy::donations_vox (byte-identical parser apart from tests); scoring.rs now calls vox_scaling_policy::mesh_policy::load_policy. vox-scaling-policy was already in the orchestrator graph transitively.",
+      "date": "2026-12-17",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-17: v11.8 crate consolidation"
+    },
+    {
       "from": "vox-account",
       "to": "vox-config",
       "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
@@ -2652,6 +2560,20 @@
       "reason": "MCP docs tools reuse vox-doc-pipeline (same layer, L3) instead of duplicating it",
       "date": "2026-12-11",
       "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-populi",
+      "to": "vox-constrained-gen",
+      "reason": "v11.8 constrained decoding: populi serving plans grammar-constrained decode through vox-constrained-gen (plan_serving_decode)",
+      "date": "2026-12-18",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-18: crate-edge exceptions for the v11.8 merge"
+    },
+    {
+      "from": "vox-ml-cli",
+      "to": "vox-plugin-mens-candle-core",
+      "reason": "v11.8: vox-ml-cli drives the merged Candle plugin (quantize, QDoRA/OSFT, imatrix) directly; layer exception L3 to L4",
+      "date": "2026-12-18",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-18: crate-edge exceptions for the v11.8 merge"
     }
   ]
 }

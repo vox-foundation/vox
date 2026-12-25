@@ -99,7 +99,7 @@ test.describe('Vox Settings — budget warn threshold', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /settings/i, level: 2 })).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('button', { name: /runtime/i }).click();
+    await page.getByTestId('settings-nav-runtime').click();
 
     await expect(page.getByText('Budget warn threshold')).toBeVisible({ timeout: 15_000 });
   });

@@ -271,14 +271,14 @@ fn emit_tauri_and_assets(
     let generated =
         crate::fs_utils::run_target_dir_for_workspace(Some(manifest_dir)).join("generated");
     let (id, title) = bundle_identifier_display(proj, manifest_dir);
-    let params = vox_tauri_codegen::TauriEmitParams {
+    let params = vox_codegen::tauri_codegen::TauriEmitParams {
         identifier: id,
         display_name: title,
         frontend_dist_relative: "../public",
     };
-    let contracts_repo = vox_tauri_codegen::find_contracts_repo_root(manifest_dir);
+    let contracts_repo = vox_codegen::tauri_codegen::find_contracts_repo_root(manifest_dir);
     let required = required_capabilities_for_packaging(vox_file)?;
-    vox_tauri_codegen::emit_tauri_packaging_hints(
+    vox_codegen::tauri_codegen::emit_tauri_packaging_hints(
         &generated,
         &params,
         contracts_repo.as_deref(),
@@ -287,7 +287,7 @@ fn emit_tauri_and_assets(
     .context("emit Tauri packaging hints")?;
 
     let src_tauri_conf = generated.join("src-tauri").join("tauri.conf.json");
-    vox_tauri_codegen::write_tauri_desktop_config(&src_tauri_conf, &params)
+    vox_codegen::tauri_codegen::write_tauri_desktop_config(&src_tauri_conf, &params)
         .with_context(|| format!("write generated Tauri config {}", src_tauri_conf.display()))?;
 
     if let Some(ref b) = proj.bundle {

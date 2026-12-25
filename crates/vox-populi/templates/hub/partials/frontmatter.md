@@ -33,7 +33,6 @@ tags:
 - code
 - conversational
 {%- if f.inference_provider_ready %}
-- text-generation-inference
 - vllm
 {%- endif %}
 {%- if f.trained %}

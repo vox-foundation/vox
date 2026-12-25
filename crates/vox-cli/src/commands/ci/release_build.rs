@@ -339,13 +339,38 @@ mod tests {
             .join("../../.github/workflows/release-binaries.yml");
         let yml = read_utf8_path_capped(&wf).expect("read release-binaries.yml");
 
+        // Collect triples from both forms used across wave1 (linux/windows include
+        // maps) and wave2 (apple plain list under `target:`):
+        //   - target: x86_64-unknown-linux-gnu
+        //   - x86_64-apple-darwin
         let mut from_workflow = BTreeSet::new();
+        let mut in_target_list = false;
         for line in yml.lines() {
             let trimmed = line.trim_start();
-            let Some(rest) = trimmed.strip_prefix("- target:") else {
+            if trimmed.starts_with("target:") {
+                // `target:` map key starts a plain list of triples (wave 2).
+                in_target_list = trimmed == "target:" || trimmed.ends_with(':');
                 continue;
-            };
-            from_workflow.insert(rest.trim().to_string());
+            }
+            if let Some(rest) = trimmed.strip_prefix("- target:") {
+                from_workflow.insert(rest.trim().to_string());
+                in_target_list = false;
+                continue;
+            }
+            if in_target_list {
+                if let Some(rest) = trimmed.strip_prefix("- ") {
+                    let triple = rest.trim();
+                    // Skip non-triple list entries (packages, comments, etc.).
+                    if triple.contains('-') && !triple.contains(' ') && !triple.contains(':') {
+                        from_workflow.insert(triple.to_string());
+                        continue;
+                    }
+                }
+                // Left the target list (next key / steps / etc.).
+                if !trimmed.is_empty() && !trimmed.starts_with('#') && !trimmed.starts_with('-') {
+                    in_target_list = false;
+                }
+            }
         }
 
         let mut from_ssot = BTreeSet::new();

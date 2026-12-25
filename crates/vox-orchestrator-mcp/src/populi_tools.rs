@@ -63,7 +63,9 @@ fn resolve_control_url(state: &ServerState) -> Option<String> {
 /// Build a bearer-authenticated control-plane client for `base`.
 #[cfg(feature = "populi-transport")]
 fn control_client(base: &str) -> vox_populi::http_client::PopuliHttpClient {
-    vox_populi::http_client::PopuliHttpClient::new(base).with_env_token()
+    vox_populi::http_client::PopuliHttpClient::new(base)
+        .with_env_token()
+        .with_privacy_ledger(vox_populi::transport::process_ledger())
 }
 
 /// Condense a [`vox_populi::NodeRecord`] into a compact, GUI-friendly JSON row.

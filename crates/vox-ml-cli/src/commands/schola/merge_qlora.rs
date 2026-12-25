@@ -51,6 +51,42 @@ pub struct PopuliAdapterManifestV3 {
     pub provenance: Option<serde_json::Value>,
 }
 
+/// True when the adapter manifest at `meta` records a DoRA run (`use_dora`, top level or under
+/// `adapter_method`-flattened fields).
+fn manifest_is_dora(raw: &str) -> anyhow::Result<bool> {
+    let v: serde_json::Value = serde_json::from_str(raw).context("parse adapter manifest")?;
+    Ok(v.get("use_dora").and_then(|b| b.as_bool()).unwrap_or(false))
+}
+
+/// `vox mens merge-dora`: refuse non-DoRA adapters, then run the same merge as `merge-qlora`
+/// (whose consolidation applies the DoRA magnitude). Output is what serving needs in place of
+/// the unmerged DoRA adapter it refuses.
+pub fn run_merge_dora(
+    base_shards: Vec<PathBuf>,
+    adapter: PathBuf,
+    meta: PathBuf,
+    output: PathBuf,
+) -> anyhow::Result<()> {
+    let raw = read_utf8_path_capped(&meta).with_context(|| format!("read {}", meta.display()))?;
+    if !manifest_is_dora(&raw)? {
+        anyhow::bail!(
+            "{} is not a DoRA adapter (use_dora is not set); use `vox mens merge-qlora` instead",
+            meta.display()
+        );
+    }
+    run_merge_qlora(
+        base_shards,
+        adapter,
+        meta,
+        output,
+        None,
+        false,
+        None,
+        None,
+        None,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn run_merge_qlora(
     base_shards: Vec<PathBuf>,
@@ -278,13 +314,17 @@ pub(crate) fn run_merge_qlora_using(
             let q_out = out_parent.join("quantized");
             // Clear any stale quantized dir from a prior run before reuse.
             let _ = std::fs::remove_dir_all(&q_out);
-            let report = vox_quantize::quantize(&vox_quantize::QuantizeRequest {
-                input_dir: recombined.clone(),
-                output_dir: q_out.clone(),
-                mixture,
-                verify: true,
-                device: vox_quantize::DevicePref::Auto, // GPU when available
-            })
+            let report = crate::commands::quantize::quantize_checked(
+                &vox_quantize::QuantizeRequest {
+                    input_dir: recombined.clone(),
+                    output_dir: q_out.clone(),
+                    mixture,
+                    verify: true,
+                    device: vox_quantize::DevicePref::Auto, // GPU when available
+                },
+                mixture_str,
+                None,
+            )
             .with_context(|| "quantize recombined model")?;
             println!(
                 "Quantized merged model -> {} ({:.2}x)",
@@ -762,5 +802,27 @@ mod ollama_publish_tests {
         assert!(should_strip_language_model_prefix(&d1));
         assert!(should_strip_language_model_prefix(&d2));
         assert!(!should_strip_language_model_prefix(&d3));
+    }
+}
+
+#[cfg(test)]
+mod merge_dora_tests {
+    use super::*;
+
+    #[test]
+    fn merge_dora_refuses_a_plain_lora_manifest_and_reads_the_dora_flag() {
+        assert!(manifest_is_dora(r#"{"use_dora":true}"#).unwrap());
+        assert!(!manifest_is_dora(r#"{"format":"x"}"#).unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        let meta = dir.path().join("adapter_manifest.json");
+        std::fs::write(&meta, r#"{"use_dora":false}"#).unwrap();
+        let err = run_merge_dora(
+            vec![],
+            dir.path().join("a.safetensors"),
+            meta,
+            dir.path().join("o"),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("not a DoRA adapter"), "{err}");
     }
 }

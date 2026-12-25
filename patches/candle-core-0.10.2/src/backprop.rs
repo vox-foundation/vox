@@ -50,6 +50,12 @@ pub fn with_no_grad<F: FnOnce() -> R, R>(f: F) -> R {
     f()
 }
 
+/// `true` inside [`with_no_grad`] (no autograd graph is being built).
+#[must_use]
+pub fn is_no_grad_mode() -> bool {
+    is_no_grad()
+}
+
 #[inline]
 pub(crate) fn is_no_grad() -> bool {
     CANDLE_NO_GRAD.with(|c| c.get())

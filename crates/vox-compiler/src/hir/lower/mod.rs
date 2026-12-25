@@ -692,6 +692,10 @@ impl LowerCtx {
             }
         }
 
+        // `@ai` fns lower to async dispatch: await their call sites first so the
+        // async analysis below also marks their callers.
+        crate::hir::llm_dispatch::await_llm_calls(&mut hir);
+
         // Analyze async logic
         for f in &mut hir.functions {
             if async_flags::has_async_stmts(&f.body) {

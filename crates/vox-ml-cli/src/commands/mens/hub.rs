@@ -163,6 +163,68 @@ fn resolve_cli_namespace(namespace: Option<&str>) -> Result<String> {
     resolve_cli_namespace_with_env(namespace, env_ns.as_deref())
 }
 
+fn is_release_tag(r: &str) -> bool {
+    let Some(rest) = r.strip_prefix('v') else {
+        return false;
+    };
+    if rest.is_empty()
+        || rest.contains("..")
+        || rest.contains('/')
+        || rest.contains('\\')
+        || rest.contains('?')
+        || rest.contains('#')
+    {
+        return false;
+    }
+    let (core, prerelease) = match rest.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (rest, None),
+    };
+    if core
+        .split('.')
+        .any(|seg| seg.is_empty() || !seg.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    if let Some(pre) = prerelease {
+        if pre.is_empty()
+            || pre.starts_with('.')
+            || pre.ends_with('.')
+            || !pre
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        {
+            return false;
+        }
+        if pre
+            .split(['.', '-'])
+            .any(|seg| matches!(seg.to_ascii_lowercase().as_str(), "latest" | "main" | "dev"))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Validate `--revision` on `vox mens hub pull` (`HUBS-06`).
+///
+/// Allows `None` (resolved to the latest immutable `v<N>` release tag), 40-character
+/// hex git SHAs, or release tags of the form `v<digits>(.<digits>)*(-[0-9A-Za-z.]+)?`.
+/// Rejects mutable refs such as `main`, `master`, `HEAD`, `latest`, path traversals, or empty strings.
+pub fn validate_pull_revision_flag(revision: Option<&str>) -> Result<Option<String>> {
+    let Some(raw) = revision else {
+        return Ok(None);
+    };
+    let r = raw.trim();
+    let is_sha40 = r.len() == 40 && r.bytes().all(|b| b.is_ascii_hexdigit());
+    if is_sha40 || is_release_tag(r) {
+        return Ok(Some(r.to_string()));
+    }
+    anyhow::bail!(
+        "mutable or invalid --revision `{r}` is not allowed; use immutable --revision <vN|git-sha>"
+    )
+}
+
 /// `--cards-only` never downloads and never publishes ungated weights.
 #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
 fn check_cards_only_flags(pull: bool, force_ungated: bool) -> Result<()> {
@@ -342,6 +404,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
             allow_ungated,
             spoke,
         } => {
+            let validated_revision = validate_pull_revision_flag(revision.as_deref())?;
             if let Some(sp) = spoke.as_deref() {
                 vox_populi::mens::hub_repo::spoke_rel_dir(sp)?;
             }
@@ -352,7 +415,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 workspace_root.as_deref(),
                 Some(ns.as_str()),
                 !allow_ungated,
-                revision.as_deref(),
+                validated_revision.as_deref(),
                 spoke.as_deref(),
             )
             .await?;
@@ -425,6 +488,13 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 )
                 .await?
             } else {
+                if push {
+                    vox_populi::mens::hub_sync::set_publish_preflight(|run_dir, passed| {
+                        super::eval_gate::live_promotion::require_live_endpoint_gate_for_publish(
+                            run_dir, passed,
+                        )
+                    });
+                }
                 vox_populi::mens::hub_sync::sync_all_sizes_with_spoke(
                     workspace_root.as_deref(),
                     Some(ns.as_str()),
@@ -839,5 +909,60 @@ mod tests {
             "CURRENT_ADAPTER_SERVING (vox-populi hub_card/facts.rs) drifted from ADAPTER_SERVING \
              (vox-ml-cli commands/mens/item_checkpoint.rs)"
         );
+    }
+
+    #[test]
+    fn validate_pull_revision_flag_accepts_tags_and_shas_and_rejects_mutable_refs() {
+        assert_eq!(validate_pull_revision_flag(None).unwrap(), None);
+        assert_eq!(
+            validate_pull_revision_flag(Some("v2")).unwrap().as_deref(),
+            Some("v2")
+        );
+        assert_eq!(
+            validate_pull_revision_flag(Some(" v12.3 "))
+                .unwrap()
+                .as_deref(),
+            Some("v12.3")
+        );
+        assert_eq!(
+            validate_pull_revision_flag(Some("v1.2.3-rc.1"))
+                .unwrap()
+                .as_deref(),
+            Some("v1.2.3-rc.1")
+        );
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(
+            validate_pull_revision_flag(Some(sha)).unwrap().as_deref(),
+            Some(sha)
+        );
+
+        for bad in [
+            "main",
+            "master",
+            "HEAD",
+            "latest",
+            "",
+            "   ",
+            "0123456",
+            "v_bad",
+            "v1..2",
+            "v1/main",
+            "v1\\main",
+            "v1?ref=main",
+            "v1#frag",
+            "v1-latest",
+            "v1-main",
+            "v1-dev",
+            "v1.",
+            "v1-",
+        ] {
+            let err = validate_pull_revision_flag(Some(bad))
+                .expect_err("mutable or empty revision must be rejected")
+                .to_string();
+            assert!(
+                err.contains("use immutable --revision <vN|git-sha>"),
+                "unexpected error for `{bad}`: {err}"
+            );
+        }
     }
 }

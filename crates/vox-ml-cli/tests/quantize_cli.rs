@@ -30,7 +30,35 @@ fn quantize_cli_produces_artifact() {
         device: "cpu".into(),
         json: true,
         target_vram_gib: None,
+        imatrix: None,
     };
     vox_ml_cli::commands::quantize::run(args).unwrap();
     assert!(outdir.path().join("quant-metadata.json").exists());
+}
+
+#[test]
+fn quantize_checked_with_imatrix_takes_calibrated_path() {
+    use candle_core::{Device, Tensor};
+    use std::collections::HashMap;
+    let indir = tempfile::tempdir().unwrap();
+    let outdir = tempfile::tempdir().unwrap();
+    let name = "model.layers.0.mlp.gate_proj.weight";
+    let mut t: HashMap<String, Tensor> = HashMap::new();
+    t.insert(
+        name.into(),
+        Tensor::randn(0f32, 1f32, (256, 256), &Device::Cpu).unwrap(),
+    );
+    candle_core::safetensors::save(&t, indir.path().join("model.safetensors")).unwrap();
+    std::fs::write(indir.path().join("config.json"), r#"{"hidden_size":256}"#).unwrap();
+    let mut im = vox_quantize::Imatrix::new();
+    im.insert(name, vec![1.0; 256]);
+    let req = vox_quantize::QuantizeRequest {
+        input_dir: indir.path().to_path_buf(),
+        output_dir: outdir.path().to_path_buf(),
+        mixture: vox_quantize::QuantMixture::Q4KM,
+        verify: false,
+        device: vox_quantize::DevicePref::Cpu,
+    };
+    let r = vox_ml_cli::commands::quantize::quantize_checked(&req, "q4_k_m", Some(&im)).unwrap();
+    assert_eq!(r.tensors.len(), 1);
 }

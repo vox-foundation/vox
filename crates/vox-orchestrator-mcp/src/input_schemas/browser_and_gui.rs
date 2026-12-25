@@ -89,22 +89,22 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
 
         // ── T3 Wave 3 tools (Phase 255: T3-MCP-RPC-WIRE-01..03) ──
         "vox_consensus_run" => parse_obj(
-            r#"{"type":"object","properties":{"prompt":{"type":"string","minLength":1},"model_ids":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4},"candidate_responses":{"type":"array","items":{"type":"string"}}},"required":["prompt"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"prompt":{"type":"string"},"live_infer":{"type":"boolean"},"models":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":4},"legs":{"type":"array","items":{"type":"object"}},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_context_handoff" => parse_obj(
-            r#"{"type":"object","properties":{"source_thread_id":{"type":"string","minLength":1},"source_model_id":{"type":"string","minLength":1},"target_model_id":{"type":"string","minLength":1},"mode":{"type":"string","enum":["full_history","summarized","custom"]},"custom_instructions":{"type":"string"},"messages":{"type":"array","items":{"type":"string"}}},"required":["source_thread_id","source_model_id","target_model_id"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"source_thread_id":{"type":"string","minLength":1},"target_thread_id":{"type":"string"},"source_provider":{"type":"string"},"target_provider":{"type":"string"},"strategy":{"type":"string"},"turns":{"type":"array","items":{"type":"object"}},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_checkpoint_capture" => parse_obj(
-            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"turn_count":{"type":"integer","minimum":1}},"required":["thread_id"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"turn_count":{"type":"integer","minimum":1},"restore_label":{"type":"string"},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_checkpoint_list" => parse_obj(
             r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1}},"required":["thread_id"],"additionalProperties":false}"#,
         ),
         "vox_checkpoint_restore" => parse_obj(
-            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"target_turn":{"type":"integer","minimum":1}},"required":["thread_id","target_turn"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"target_turn":{"type":"integer","minimum":1},"max_known_turn":{"type":"integer","minimum":0},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_muse_pool_spawn" => parse_obj(
-            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"variant_count":{"type":"integer","minimum":2,"maximum":4}},"required":["session_id"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"run_id":{"type":"string"},"model_ids":{"type":"array","items":{"type":"string"}},"variant_count":{"type":"integer","minimum":2,"maximum":4},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_muse_pool_adopt" => parse_obj(
             r#"{"type":"object","properties":{"run_id":{"type":"string","minLength":1},"session_id":{"type":"string","minLength":1},"winning_variant_id":{"type":"string","minLength":1},"variant_index":{"type":"integer","minimum":1,"maximum":4},"winning_slot_index":{"type":"integer","minimum":0,"maximum":3},"model_ids":{"type":"array","items":{"type":"string","minLength":1}}},"additionalProperties":false}"#,
@@ -113,19 +113,19 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"thread_id":{"type":"string","minLength":1}},"additionalProperties":false}"#,
         ),
         "vox_guest_share_mint" => parse_obj(
-            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"session_id":{"type":"string","minLength":1},"invite_id":{"type":"string","minLength":1},"owner_id":{"type":"string","minLength":1},"permission":{"type":"string","enum":["read_only","suggest_prompt"]},"scope":{"type":"string","minLength":1},"policy":{"type":"string","enum":["view_only","comment_with_approval","interactive_fork"]},"ttl_ms":{"type":"integer","minimum":1},"now_ms":{"type":"integer","minimum":0}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"thread_id":{"type":"string","minLength":1},"session_id":{"type":"string","minLength":1},"invite_id":{"type":"string","minLength":1},"owner_id":{"type":"string","minLength":1},"permission":{"type":"string"},"scope":{"type":"string","minLength":1},"policy":{"type":"string"},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"},"ttl_ms":{"type":"integer","minimum":1},"now_ms":{"type":"integer","minimum":0}},"additionalProperties":false}"#,
         ),
         "vox_guest_share_moderate" => parse_obj(
-            r#"{"type":"object","properties":{"token_id":{"type":"string","minLength":1},"thread_id":{"type":"string","minLength":1},"session_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"submission_id":{"type":"string","minLength":1},"action":{"type":"string","enum":["approve","dismiss"]},"approve":{"type":"boolean"},"guest_author":{"type":"string"},"guest_name":{"type":"string"},"prompt":{"type":"string"}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"thread_id":{"type":"string"},"session_id":{"type":"string"},"message_id":{"type":"string"},"submission_id":{"type":"string"},"action":{"type":"string","enum":["approve","dismiss"]},"approve":{"type":"boolean"},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_session_import_external" => parse_obj(
-            r#"{"type":"object","properties":{"source_harness":{"type":"string","enum":["claude","codex","cursor"]},"external_session_id":{"type":"string","minLength":1},"raw_jsonl":{"type":"string","minLength":1}},"required":["source_harness","external_session_id","raw_jsonl"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"source_harness":{"type":"string","enum":["claude","codex","cursor"]},"external_session_id":{"type":"string","minLength":1},"raw_jsonl":{"type":"string","minLength":1},"raw_payload":{"type":"string"},"file_path":{"type":"string"},"target_session_id":{"type":"string"},"cursor_root_blob_hex":{"type":"string"},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_session_export_bundle" => parse_obj(
-            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"title":{"type":"string","minLength":1},"messages":{"type":"array","items":{"type":"object","properties":{"role":{"type":"string"},"content":{"type":"string"},"timestamp_ms":{"type":"integer"}},"required":["role","content"]}}},"required":["session_id","title","messages"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"title":{"type":"string"},"messages":{"type":"array","items":{"type":"object"}},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_session_import_bundle" => parse_obj(
-            r#"{"type":"object","properties":{"bundle_json":{"type":"string","minLength":2}},"required":["bundle_json"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"bundle_json":{"type":"string"},"bundle":{"type":"object"},"runtime_mode":{},"interaction_mode":{},"granted_capabilities":{"type":"array","items":{"type":"string"}},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_quarantine_set" => parse_obj(
             r#"{"type":"object","properties":{"path_prefix":{"type":"string","minLength":1},"quarantined":{"type":"boolean"}},"required":["path_prefix"],"additionalProperties":false}"#,
@@ -164,7 +164,7 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"thread_id":{"type":"string","minLength":1},"entry_id":{"type":"string","minLength":1},"prompt":{"type":"string"},"promote_to_steer":{"type":"boolean"}},"additionalProperties":false}"#,
         ),
         "vox_list_mcp_servers" => parse_obj(
-            r#"{"type":"object","properties":{"prefixed_tools":{"type":"array","items":{"type":"object"}}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"prefixed_tools":{"type":"array","items":{"type":"object"}},"refresh":{"type":"boolean"}},"additionalProperties":false}"#,
         ),
         "vox_list_mcp_tools" => parse_obj(
             r#"{"type":"object","properties":{"mcp_name":{"type":"string","minLength":1},"server":{"type":"string","minLength":1}},"additionalProperties":false}"#,

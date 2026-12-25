@@ -3,17 +3,7 @@
 //! Submodules map HIR/AST constructs to TS/JSX; this crate re-exports [`emitter::generate`].
 #![allow(clippy::collapsible_if)]
 
-/// Parent crate modules when built standalone (`vox-codegen-ts`) vs embedded (`vox-codegen` via `#[path]`).
-#[cfg(feature = "standalone")]
-mod parent {
-    pub use vox_codegen::{emission_profile, projection_bundle, web_ir, web_migration_env};
-}
-#[cfg(not(feature = "standalone"))]
-mod parent {
-    pub use crate::{emission_profile, projection_bundle, web_ir, web_migration_env};
-}
-
-pub(crate) use parent::{emission_profile, projection_bundle, web_ir, web_migration_env};
+pub(crate) use crate::{emission_profile, projection_bundle, web_ir, web_migration_env};
 
 /// Naked-objects admin list/detail/edit views codegen.
 pub mod admin_emit;

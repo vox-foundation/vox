@@ -1,0 +1,121 @@
+# Promote a draft GitHub Release to published (human-gated).
+#
+# SAFETY
+# ------
+# This is the ONLY workflow allowed to flip draft off. release-binaries /
+# release-gui / release-installers / nightly-artifacts always create drafts
+# (enforced by `vox ci release-draft-guard`). Auto-publish from a schedule or
+# tag push is forbidden; a human must dispatch this workflow after verifying
+# the draft assets.
+#
+# What it checks before promoting:
+#   1. The release exists and is currently a draft.
+#   2. Core CLI archives for every supported triple are attached
+#      (vox, vox-ml-cli, vox-langtool, vox-lsp, voxup).
+#   3. checksums.txt is present.
+#
+# It never creates tags, never rebuilds, never touches a non-draft release.
+name: release-promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft release tag to promote (e.g. v0.7.0-rc.6 or v0.7.0)"
+        required: true
+        type: string
+      confirm:
+        description: "Type the exact tag again to confirm promotion"
+        required: true
+        type: string
+
+concurrency:
+  group: release-promote-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    name: Promote draft ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Confirm intentional promote
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [[ "$TAG" != "$CONFIRM" ]]; then
+            echo "::error::confirm '$CONFIRM' does not match tag '$TAG'"
+            exit 1
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' is not a release tag (expected vX.Y.Z or vX.Y.Z-rc.N)"
+            exit 1
+          fi
+
+      - name: Require draft with complete core assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets \
+            --jq '{draft:.isDraft, prerelease:.isPrerelease, tag:.tagName, assets:[.assets[].name]}' \
+            > /tmp/release.json; then
+            echo "::error::release $TAG not found"
+            exit 1
+          fi
+          cat /tmp/release.json
+          draft="$(jq -r '.draft' /tmp/release.json)"
+          if [[ "$draft" != "true" ]]; then
+            echo "::error::$TAG is not a draft (already published or missing). Refusing to re-promote."
+            exit 1
+          fi
+
+          missing=0
+          assets="$(jq -r '.assets[]' /tmp/release.json)"
+          require() {
+            local name="$1"
+            if ! grep -Fxq "$name" <<<"$assets"; then
+              echo "::error::missing required asset: $name"
+              missing=1
+            fi
+          }
+
+          require "checksums.txt"
+          for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc x86_64-apple-darwin aarch64-apple-darwin; do
+            ext=tar.gz
+            [[ "$t" == *windows* ]] && ext=zip
+            for p in vox vox-ml-cli vox-langtool vox-lsp voxup; do
+              require "$p-$TAG-$t.$ext"
+            done
+          done
+
+          if [[ "$missing" -ne 0 ]]; then
+            echo "::error::refusing to promote incomplete draft $TAG"
+            exit 1
+          fi
+          echo "Core asset set complete for $TAG."
+
+      - name: Publish the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Hyphenated tags stay prerelease and never become latest.
+          if [[ "$TAG" == *-* ]]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$TAG" --draft=false --prerelease=false --latest=true
+          fi
+          gh release view "$TAG" --json isDraft,isPrerelease,isLatest,url \
+            --jq '{draft:.isDraft, prerelease:.isPrerelease, latest:.isLatest, url:.url}'

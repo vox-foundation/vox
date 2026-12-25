@@ -212,7 +212,7 @@ pub fn generate_with_options(
     if has_ai_fixture {
         let diag = super::web_ir::WebIrDiagnostic {
             code: "vox/codegen/missing-ts-ai-lowering".to_string(),
-            message: "TypeScript target does not yet lower AI fixtures; see docs/src/architecture/ai-fixtures-ts-lowering-follow-on-2026.md".to_string(),
+            message: "AI fixtures dispatch on the native server (Clavis-held credentials never reach the bundle); TypeScript calls them only through a query/mutation/server endpoint. See docs/src/reference/ref-decorators.md (`@ai`)".to_string(),
             span: None,
             category: Some("codegen".to_string()),
         };

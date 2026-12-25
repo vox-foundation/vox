@@ -362,7 +362,7 @@ async fn stdio_forwarded_resolve_cannot_approve_floored_park() {
         serde_json::json!({
             "approval_id": approval_id,
             "outcome": "modify",
-            "modified_args": {}
+            "modified_command": "echo floor-test"
         }),
     )
     .await

@@ -676,6 +676,8 @@ fn checkpoint_inputs(
 
 /// Generate and verify every bench item through `infer` and build the report.
 /// Writes nothing; the report depends only on the responses `infer` returns.
+/// Test-only convenience over `eval_local_report_with_options` (production passes the options).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn eval_local_report(
     model: &std::path::Path,

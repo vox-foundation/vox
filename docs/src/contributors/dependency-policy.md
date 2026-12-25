@@ -30,7 +30,7 @@ schema_type: "TechArticle"
 
 1. `cargo check --workspace`
 2. `cargo hakari generate --diff` (must be clean — matches CI)
-3. If you changed contracts/schemas consumed by codegen binaries, rerun the documented generator (e.g. `cargo run -p vox-scientia-jsonschema-codegen`)
+3. If you changed contracts/schemas consumed by codegen binaries, rerun the documented generator (e.g. `cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml`)
 
 ## Evidence for removals and upgrades
 

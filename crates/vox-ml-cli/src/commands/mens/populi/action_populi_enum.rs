@@ -279,6 +279,24 @@ pub enum PopuliAction {
         /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (requires `--orpo-lambda > 0`).
         #[arg(long)]
         dpo_beta: Option<f64>,
+        /// QDoRA: trainable per-output magnitude over the LoRA direction (needs `--lora-dropout` 0.05..=0.10; Candle QLoRA only).
+        #[arg(long, default_value_t = false)]
+        use_dora: bool,
+        /// Dropout on the LoRA branch input (default off; incompatible with gradient checkpointing).
+        #[arg(long)]
+        lora_dropout: Option<f64>,
+        /// OSFT consolidation: trainable share of each weight's rank, applied when the adapter is merged (exclusive with `--use-dora`).
+        #[arg(long)]
+        osft_unfreeze_rank_ratio: Option<f64>,
+        /// Three CANARY-03 challenger pass rates in percentage points; a spread above 7.7 pp switches the run to QDoRA.
+        #[arg(long, value_delimiter = ',', num_args = 3)]
+        qdora_seed_pass_rates: Option<Vec<f64>>,
+        /// RLVR reward hook (e.g. `cargo_build`); refused unless `--sft-receipt` points at a passing SFT canary receipt.
+        #[arg(long)]
+        reward_hook: Option<String>,
+        /// `canary_receipt.json` of the finished SFT run (`vox mens canary receipt`); required with `--reward-hook`.
+        #[arg(long)]
+        sft_receipt: Option<PathBuf>,
     },
 
     #[cfg(not(feature = "gpu"))]
@@ -372,6 +390,49 @@ pub enum PopuliAction {
         /// Transition cloud deployments to long-lived mesh nodes.
         #[arg(long, default_value_t = false)]
         persistent: bool,
+        /// External engine to launch instead of the built-in server: `vllm` or `omlx`.
+        /// `--model-hf` names the model; hub policy (LoRA slots/rank, oMLX Metal gate) is enforced first.
+        #[arg(long)]
+        engine: Option<String>,
+        /// vLLM only: opt in to fp8 KV cache (enable only after the eval gate passes on this model).
+        #[arg(long, default_value_t = false)]
+        kv_cache_fp8: bool,
+        /// oMLX only: Metal training is running; refuses to start (single Metal GPU mutex).
+        #[arg(long, default_value_t = false)]
+        training_active: bool,
+        /// With `--engine vllm`: constrain decoding. `none` (default) or `vox` (full-module GBNF).
+        #[arg(long, default_value = "none")]
+        grammar: String,
+        /// With `--engine vllm`: JSON Schema file to constrain output to (overrides `--grammar`).
+        #[arg(long)]
+        grammar_schema: Option<std::path::PathBuf>,
+        /// Grammar engine pin, e.g. `llama.cpp>55abc39` (default: `vllm>=<VOX_VLLM_VERSION>`); must be CVE-2026-2069 safe.
+        #[arg(long)]
+        grammar_engine_pin: Option<String>,
+        /// With `--engine vllm`: JSON `AloraLatePromptConfig` enabling aLoRA KV prefix sharing
+        /// (needs vLLM >= 0.35.0, >= 2 promoted spokes, rank >= 16). Validated before launch.
+        #[arg(long)]
+        alora_config: Option<std::path::PathBuf>,
+    },
+
+    /// Send one aLoRA late-prompted request per spoke to a running vLLM, sharing the prefix KV cache.
+    #[cfg(feature = "gpu")]
+    AloraDispatch {
+        /// vLLM base URL.
+        #[arg(long, default_value = "http://127.0.0.1:8000")]
+        base_url: String,
+        /// JSON `AloraLatePromptConfig` (same file as `serve --alora-config`).
+        #[arg(long)]
+        alora_config: std::path::PathBuf,
+        /// Shared system prompt (the prefix whose KV blocks are shared).
+        #[arg(long)]
+        system: String,
+        /// Invocation trigger appended after the shared prefix.
+        #[arg(long)]
+        trigger: String,
+        /// Spoke adapter names, comma separated.
+        #[arg(long, value_delimiter = ',', required = true)]
+        spokes: Vec<String>,
     },
 
     #[cfg(not(feature = "gpu"))]
@@ -454,6 +515,56 @@ pub enum PopuliAction {
     #[cfg(feature = "gpu")]
     /// List all trained models in the local registry
     Models,
+
+    /// Two-step MLX export: dequantize+fuse to fp16, then 4-bit (group 64) convert. Refuses mxfp4/Q3.
+    #[cfg(feature = "quantize")]
+    #[command(name = "export-mlx")]
+    ExportMlx(crate::commands::mens::export_mlx::ExportMlxArgs),
+
+    /// Merge a DoRA adapter into base weights (same output as `merge-qlora`; refuses non-DoRA adapters).
+    /// Serving refuses unmerged DoRA adapters; run this first and serve the merged weights.
+    #[cfg(feature = "gpu")]
+    #[command(name = "merge-dora")]
+    MergeDora {
+        /// Base model safetensors shard path (repeat `--base-shard` for each file).
+        #[arg(long = "base-shard", required = true)]
+        base_shard: Vec<PathBuf>,
+        /// `candle_qlora_adapter.safetensors` from a `--use-dora` training run.
+        #[arg(long, required = true)]
+        adapter: PathBuf,
+        /// `adapter_manifest.json` of that run.
+        #[arg(long, required = true)]
+        meta: PathBuf,
+        /// Output safetensors path (merged keys only).
+        #[arg(long, required = true)]
+        output: PathBuf,
+    },
+
+    /// Dense OSFT consolidation of one linear weight: trains `--tensor` on `x`/`y` data while
+    /// the top singular directions stay frozen.
+    #[cfg(feature = "gpu")]
+    #[command(name = "osft-consolidate")]
+    OsftConsolidate {
+        /// Safetensors file holding the weight (`[out, in]`).
+        #[arg(long, required = true)]
+        weights: PathBuf,
+        /// Tensor name inside `--weights`.
+        #[arg(long, required = true)]
+        tensor: String,
+        /// Safetensors file with `x` (`[n, in]`) and `y` (`[n, out]`).
+        #[arg(long, required = true)]
+        data: PathBuf,
+        /// Trainable share of the weight's rank, in (0, 1].
+        #[arg(long, default_value_t = 0.25)]
+        unfreeze_rank_ratio: f64,
+        #[arg(long, default_value_t = 200)]
+        steps: usize,
+        #[arg(long, default_value_t = 0.01)]
+        lr: f64,
+        /// Output safetensors path (all tensors, consolidated one replaced).
+        #[arg(long, required = true)]
+        output: PathBuf,
+    },
 
     /// Merge Candle QLoRA adapter v2 (`candle_qlora_adapter*.safetensors`) into base f32 weights (writes merged keys only).
     /// Canonical: `merge-qlora`. Alias: `merge-adapter` (same flags).

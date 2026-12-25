@@ -19,11 +19,16 @@ pub mod auth_ed25519;
 pub mod envelope;
 mod handlers;
 mod mesh_replay;
+pub mod privacy_ledger;
 mod result_attestation;
 mod router;
 pub mod store;
 
 pub use auth::{AuthScheme, PopuliAuthContext, PopuliBearerRole, PopuliMeshAuthRuntime};
+pub use privacy_ledger::{
+    OfflineViolation, PrivacyLedger, PrivacyLedgerEntry, PrivacyLedgerResponse, process_ledger,
+    validate_outbound_endpoint,
+};
 pub use router::{
     PopuliHttpAuth, populi_http_app, populi_http_app_with_auth, router, serve, serve_with_listener,
 };
@@ -414,6 +419,10 @@ pub struct PopuliTransportState {
     pub db: Option<vox_db::VoxDb>,
     /// Federated mesh networks to announce ourselves to on startup.
     pub bootstrap_peers: Vec<String>,
+    /// When true, outbound non-loopback network endpoints are rejected by the offline guard.
+    pub offline_mode: Arc<AtomicBool>,
+    /// Bounded in-memory audit ledger of outbound transmission attempts.
+    pub privacy_ledger: Arc<privacy_ledger::PrivacyLedger>,
 }
 
 impl Default for PopuliTransportState {
@@ -447,6 +456,14 @@ impl PopuliTransportState {
     #[must_use]
     pub fn with_mesh_store(mut self, store: Arc<dyn store::MeshStore>) -> Self {
         self.mesh_store = Some(store);
+        self
+    }
+
+    /// Enable or disable strict offline mode (loopback-only outbound guard).
+    #[must_use]
+    pub fn with_offline_mode(self, offline: bool) -> Self {
+        self.offline_mode
+            .store(offline, std::sync::atomic::Ordering::SeqCst);
         self
     }
 
@@ -523,6 +540,8 @@ impl PopuliTransportState {
             node_trust_verifier: None,
             db: None,
             bootstrap_peers: Vec::new(),
+            offline_mode: Arc::new(AtomicBool::new(privacy_ledger::offline_from_env())),
+            privacy_ledger: Arc::new(privacy_ledger::PrivacyLedger::new()),
         }
     }
 
@@ -583,6 +602,7 @@ impl PopuliTransportState {
                 .expose()
                 .and_then(|v| v.trim().parse::<u64>().ok())
                 .filter(|ms| *ms > crate::now_ms());
+        s.privacy_ledger = privacy_ledger::process_ledger();
         s
     }
 
@@ -668,6 +688,8 @@ impl PopuliTransportState {
             db: None,
             bootstrap_peers: Vec::new(),
             mesh_store: None,
+            offline_mode: Arc::new(AtomicBool::new(privacy_ledger::offline_from_env())),
+            privacy_ledger: privacy_ledger::process_ledger(),
         })
     }
 
@@ -764,9 +786,28 @@ impl PopuliTransportState {
                     }
                 }
 
+                let announce_payload = serde_json::to_vec(&announce).unwrap_or_default();
+                let offline = state.offline_mode.load(std::sync::atomic::Ordering::SeqCst);
+
                 for peer_url in targets {
                     // Don't announce to ourselves
                     if peer_url == control_url {
+                        continue;
+                    }
+
+                    if let Err(err) = state.privacy_ledger.record_attempt(
+                        &peer_url,
+                        "federation_announce",
+                        &announce_payload,
+                        offline,
+                        false,
+                        false,
+                    ) {
+                        tracing::warn!(
+                            peer_url = %peer_url,
+                            error = %err,
+                            "federation_announce blocked by offline privacy guard"
+                        );
                         continue;
                     }
 

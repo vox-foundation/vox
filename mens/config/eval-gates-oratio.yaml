@@ -1,0 +1,45 @@
+# Per-spoke eval gate for the `oratio` spoke (speech-to-Vox ASR normalization).
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+
+suites:
+  speech_to_code:
+    report_file: suite_report.speech_to_code.json
+    min_problem_count: 10
+    min_pass_rate: 0.20
+    max_mcnemar_p: 0.05
+    block: false
+    require_report: false
+
+# Tri-state relative promotion gate (GATE-10..12, CORP-06, ORATIO-02).
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17"
+    allowed_base_pins:
+      - "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17"
+      - "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc"
+      - "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+      - "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+      - "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.45
+    min_usable_floor_by_pin:
+      "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17": 0.45
+      "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc": 0.55
+      "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a": 0.65
+      "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a": 0.70
+      "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0": 0.75
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18
+    committed_before_receipt: true
+  suites:
+    oratio_powered_105:
+      role: primary
+      min_powered_n: 105
+    oratio_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15

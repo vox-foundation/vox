@@ -104,6 +104,10 @@ impl<S: ConstrainedSampler> ConstrainedSampler for DeadlockWatchdog<S> {
     fn name(&self) -> &'static str {
         "deadlock-watchdog"
     }
+
+    fn observe_token(&self, token_text: &str) {
+        self.inner.observe_token(token_text);
+    }
 }
 
 /// Execute `mask_logits` with automatic retry on deadlock/timeout.

@@ -7,7 +7,7 @@ use anyhow::{Context, Result, anyhow};
 use serde_json::{Value, json};
 use vox_eval::gate_state::canonical_json;
 use vox_eval::paired_ni::NiVerdict;
-use vox_eval::relative_gate::{
+use vox_eval::relative_gate_v2::{
     PairTags, RelativeVerdict, SuiteObservation, SuiteResult, SuiteRole, Verdict,
 };
 use vox_eval::suite_report::SuiteReport;

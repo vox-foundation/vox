@@ -33,10 +33,10 @@ tags:
 {% if f.passed_rows().is_empty() -%}
 No Vox Mens checkpoint has completed release verification in `{{ f.namespace }}` yet.
 {% else -%}
-| Model | Held-out pass@1 | Weights | Peak memory | Hub | Repo | Live Demo |
-|---|---|---|---|---|---|---|
+| Model | Held-out pass@1 | Weights | Peak memory | Serving VRAM | Hub | Repo | Live Demo |
+|---|---|---|---|---|---|---|---|
 {%- for r in f.passed_rows() %}
-| **Vox Mens {{ r.size }}** | **{{ r.adapter_cell() }}** | {% if r.merged %}Standalone Safetensors + PEFT{% else %}PEFT + Candle Adapter{% endif %} | {{ r.peak_text() }} | {% match r.hub %}{%- when HubCell::Published { version } %}{% if let Some(v) = version %}published `{{ v }}`{% else %}published{% endif %}{%- when HubCell::Diverged { version } %}{% if let Some(v) = version %}published `{{ v }}`{% else %}published{% endif %}{%- when HubCell::HubOnly { version } %}published{% if let Some(v) = version %} `{{ v }}`{% endif %}{%- when HubCell::NotPublished %}verified{%- when HubCell::NoWeights %}verified{%- endmatch %} | [{{ r.repo_id }}](https://huggingface.co/{{ r.repo_id }}) | [Open {{ r.size }}](https://huggingface.co/spaces/{{ f.playground_space_id }}?model={{ r.repo_id }}) |
+| **Vox Mens {{ r.size }}** | **{{ r.adapter_cell() }}** | {% if r.merged %}Standalone Safetensors + PEFT{% else %}PEFT + Candle Adapter{% endif %} | {{ r.peak_text() }} | {{ r.serving_vram_text() }} | {% match r.hub %}{%- when HubCell::Published { version } %}{% if let Some(v) = version %}published `{{ v }}`{% else %}published{% endif %}{%- when HubCell::Diverged { version } %}{% if let Some(v) = version %}published `{{ v }}`{% else %}published{% endif %}{%- when HubCell::HubOnly { version } %}published{% if let Some(v) = version %} `{{ v }}`{% endif %}{%- when HubCell::NotPublished %}verified{%- when HubCell::NoWeights %}verified{%- endmatch %} | [{{ r.repo_id }}](https://huggingface.co/{{ r.repo_id }}) | [Open {{ r.size }}](https://huggingface.co/spaces/{{ f.playground_space_id }}?model={{ r.repo_id }}) |
 {%- endfor %}
 
 {{ f.spoke_source.as_deref().unwrap_or("") }}

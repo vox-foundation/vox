@@ -59,7 +59,7 @@ fn mesh_auth_runtime_for(auth: &PopuliHttpAuth) -> PopuliMeshAuthRuntime {
 
 fn stamp_populi_feature_header<B>(res: &mut Response<B>) {
     let v = HeaderValue::from_static(
-        "mesh-auth-v1,a2a-observe-v1,quarantine-v1,maintenance-v1,maintenance-deadline-v1,lease-renew-v1,exec-lease-v1,exec-lease-admin-revoke-v1,exec-lease-persist-v1,a2a-inbox-limit-v1,jwt-bearer-v1,result-attest-v1,detached-results-v1",
+        "mesh-auth-v1,a2a-observe-v1,quarantine-v1,maintenance-v1,maintenance-deadline-v1,lease-renew-v1,exec-lease-v1,exec-lease-admin-revoke-v1,exec-lease-persist-v1,a2a-inbox-limit-v1,jwt-bearer-v1,result-attest-v1,detached-results-v1,privacy-ledger-v1",
     );
     res.headers_mut()
         .insert(HeaderName::from_static("x-populi-feature"), v);
@@ -99,6 +99,10 @@ pub fn router(state: PopuliTransportState) -> Router {
         )
         .route("/v1/populi/federation/directory", get(federation_directory))
         .route("/v1/populi/federation/announce", post(federation_announce))
+        .route(
+            "/v1/privacy/ledger",
+            get(super::privacy_ledger::privacy_ledger_handler),
+        )
         .with_state(state)
 }
 
@@ -149,7 +153,11 @@ pub fn populi_http_app_with_auth(state: PopuliTransportState, auth: PopuliHttpAu
                     let nonce = req.headers().get("X-Vox-Node-Nonce").and_then(|h| h.to_str().ok()).map(|s| s.to_string());
                     let timestamp = req.headers().get("X-Vox-Node-Timestamp").and_then(|h| h.to_str().ok()).map(|s| s.to_string());
 
-                    if let (Some(pk), Some(sg), Some(nc), Some(ts)) = (pubkey, sig, nonce, timestamp) {
+                    if let (Some(pk), Some(sg), Some(nc), Some(ts)) = (pubkey, sig, nonce, timestamp)
+                        && !pk.trim().is_empty()
+                        && !sg.trim().is_empty()
+                        && !nc.trim().is_empty()
+                    {
                         // Note: To be fully secure, the signature should cover path+body, but for now we verify the nonce+timestamp
                         // Verify timestamp is within 5 minutes
                         if let Ok(ts_u64) = ts.parse::<u64>() {
@@ -159,14 +167,42 @@ pub fn populi_http_app_with_auth(state: PopuliTransportState, auth: PopuliHttpAu
                                 if vox_crypto::facades::verify_signature_hex(&pk, payload.as_bytes(), &sg).unwrap_or(false) {
                                     let node_id = hex::encode(&vox_crypto::secure_hash(&hex::decode(&pk).unwrap_or_default())[0..16]);
 
-                                    // Optional strict DB trust enforcement
-                                    if let Some(verifier) = &trust_verifier
-                                        && !verifier(node_id.clone()).await {
-                                            warn!(path = %path, node_id = %node_id, "node signature valid but node is untrusted");
-                                            let mut res = (StatusCode::FORBIDDEN, "untrusted node").into_response();
+                                    // Fail closed unless a node trust verifier is configured and accepts the node.
+                                    let Some(verifier) = &trust_verifier else {
+                                        warn!(path = %path, node_id = %node_id, "node signature rejected: no trust verifier configured");
+                                        let mut res = (StatusCode::FORBIDDEN, "node trust verifier required").into_response();
+                                        stamp_populi_feature_header(&mut res);
+                                        return res;
+                                    };
+                                    if !verifier(node_id.clone()).await {
+                                        warn!(path = %path, node_id = %node_id, "node signature valid but node is untrusted");
+                                        let mut res = (StatusCode::FORBIDDEN, "untrusted node").into_response();
+                                        stamp_populi_feature_header(&mut res);
+                                        return res;
+                                    }
+
+                                    let replay_key = format!(
+                                        "__node_sig__:{}:{}",
+                                        pk.trim().to_ascii_lowercase(),
+                                        nc.trim()
+                                    );
+                                    {
+                                        let mut maps = mesh_replay.maps().write().await;
+                                        maps.jwt_jti.retain(|_, exp| *exp > now);
+                                        if maps.jwt_jti.contains_key(&replay_key) {
+                                            warn!(path = %path, node_id = %node_id, "replayed node signature nonce rejected");
+                                            let mut res = (StatusCode::UNAUTHORIZED, "replayed node nonce").into_response();
                                             stamp_populi_feature_header(&mut res);
                                             return res;
                                         }
+                                        const MAX_REPLAY_ENTRIES: usize = 50_000;
+                                        if maps.jwt_jti.len() >= MAX_REPLAY_ENTRIES {
+                                            maps.jwt_jti.clear();
+                                            warn!("populi mesh replay table exceeded {MAX_REPLAY_ENTRIES}; cleared");
+                                        }
+                                        maps.jwt_jti.insert(replay_key, ts_u64.saturating_add(300));
+                                    }
+                                    mesh_replay.persist_if_configured().await;
 
                                     req.extensions_mut().insert(PopuliAuthContext::NodeSignature {
                                         node_id,
@@ -414,5 +450,122 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
 
         server.abort();
+    }
+
+    #[tokio::test]
+    async fn node_signature_fails_closed_without_trust_verifier_and_enforces_replay() {
+        let (sk, vk) = vox_crypto::facades::generate_signing_keypair();
+        let pk_hex = hex::encode(vox_crypto::facades::verifying_key_to_bytes(&vk));
+        let expected_node_id =
+            hex::encode(&vox_crypto::secure_hash(&hex::decode(&pk_hex).unwrap())[0..16]);
+
+        let sign_headers = |path: &str, nonce: &str| -> (String, String) {
+            let ts = (crate::now_ms() / 1000).to_string();
+            let payload = format!("{path}.{ts}.{nonce}");
+            let sig = hex::encode(vox_crypto::facades::sign(&sk, payload.as_bytes()));
+            (ts, sig)
+        };
+
+        // 1. No trust verifier -> 403 Forbidden (fail closed).
+        let app_no_verifier = populi_http_app_with_auth(
+            PopuliTransportState::new(),
+            PopuliHttpAuth::Bearer("mesh-secret".into()),
+        );
+        let listener1 = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .expect("bind");
+        let addr1 = listener1.local_addr().expect("addr1");
+        let s1 = tokio::spawn(async move {
+            axum::serve(
+                listener1,
+                app_no_verifier.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .expect("serve");
+        });
+
+        let client = vox_http_client::client();
+        let (ts1, sg1) = sign_headers("/v1/populi/nodes", "nonce-1");
+        let r1 = client
+            .get(format!("http://{addr1}/v1/populi/nodes"))
+            .header("X-Vox-Node-Pubkey", &pk_hex)
+            .header("X-Vox-Node-Signature", &sg1)
+            .header("X-Vox-Node-Nonce", "nonce-1")
+            .header("X-Vox-Node-Timestamp", &ts1)
+            .send()
+            .await
+            .expect("request 1");
+        assert_eq!(r1.status(), StatusCode::FORBIDDEN);
+        s1.abort();
+
+        // 2. With trust verifier: trusted node succeeds once, replay is rejected, untrusted node is 403.
+        let (untrusted_sk, untrusted_vk) = vox_crypto::facades::generate_signing_keypair();
+        let untrusted_pk_hex =
+            hex::encode(vox_crypto::facades::verifying_key_to_bytes(&untrusted_vk));
+
+        let mut state = PopuliTransportState::new();
+        let allowed_id = expected_node_id.clone();
+        state.node_trust_verifier = Some(Arc::new(move |id| {
+            let ok = id == allowed_id;
+            Box::pin(async move { ok })
+        }));
+        let app_verified =
+            populi_http_app_with_auth(state, PopuliHttpAuth::Bearer("mesh-secret".into()));
+        let listener2 = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .expect("bind");
+        let addr2 = listener2.local_addr().expect("addr2");
+        let s2 = tokio::spawn(async move {
+            axum::serve(
+                listener2,
+                app_verified.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .expect("serve");
+        });
+
+        let (ts2, sg2) = sign_headers("/v1/populi/nodes", "nonce-2");
+        let ok_resp = client
+            .get(format!("http://{addr2}/v1/populi/nodes"))
+            .header("X-Vox-Node-Pubkey", &pk_hex)
+            .header("X-Vox-Node-Signature", &sg2)
+            .header("X-Vox-Node-Nonce", "nonce-2")
+            .header("X-Vox-Node-Timestamp", &ts2)
+            .send()
+            .await
+            .expect("trusted request");
+        assert_eq!(ok_resp.status(), StatusCode::OK);
+
+        // Replay exact same (pk, nonce, ts, sig) -> rejected.
+        let replay_resp = client
+            .get(format!("http://{addr2}/v1/populi/nodes"))
+            .header("X-Vox-Node-Pubkey", &pk_hex)
+            .header("X-Vox-Node-Signature", &sg2)
+            .header("X-Vox-Node-Nonce", "nonce-2")
+            .header("X-Vox-Node-Timestamp", &ts2)
+            .send()
+            .await
+            .expect("replayed request");
+        assert_eq!(replay_resp.status(), StatusCode::UNAUTHORIZED);
+
+        // Untrusted key -> 403 Forbidden.
+        let untrusted_ts = (crate::now_ms() / 1000).to_string();
+        let untrusted_payload = format!("/v1/populi/nodes.{untrusted_ts}.nonce-3");
+        let untrusted_sig = hex::encode(vox_crypto::facades::sign(
+            &untrusted_sk,
+            untrusted_payload.as_bytes(),
+        ));
+        let untrusted_resp = client
+            .get(format!("http://{addr2}/v1/populi/nodes"))
+            .header("X-Vox-Node-Pubkey", &untrusted_pk_hex)
+            .header("X-Vox-Node-Signature", &untrusted_sig)
+            .header("X-Vox-Node-Nonce", "nonce-3")
+            .header("X-Vox-Node-Timestamp", &untrusted_ts)
+            .send()
+            .await
+            .expect("untrusted request");
+        assert_eq!(untrusted_resp.status(), StatusCode::FORBIDDEN);
+
+        s2.abort();
     }
 }

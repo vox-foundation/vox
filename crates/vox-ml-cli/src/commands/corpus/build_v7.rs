@@ -448,6 +448,62 @@ mod tests {
     use crate::commands::mens::eval_gate::leakage::assert_no_multi_suite_leakage;
 
     #[test]
+    fn rebalance_keeps_think_plus_math_replay_share_at_22_to_26_percent() {
+        let mk = |cat: &str, think: bool, n: usize| V7CorpusRow {
+            id: format!("{cat}-{think}-{n}"),
+            category: cat.to_string(),
+            origin: "human".to_string(),
+            response_mode: if think {
+                "reasoning_trace"
+            } else {
+                "code_only"
+            }
+            .to_string(),
+            lane: "l".to_string(),
+            task_family: cat.to_string(),
+            source: "s".to_string(),
+            prompt: "p".to_string(),
+            response: "r".to_string(),
+            think_tokens_est: 10,
+            construct_tags: vec![],
+            rating: 5,
+            difficulty: None,
+            mix_weight: 1.0,
+            test_harness: None,
+            training_eligible: true,
+        };
+        // Oversupply every bucket so the quotas, not supply, decide the mix.
+        let rows: Vec<V7CorpusRow> = V7_CATEGORY_QUOTAS
+            .iter()
+            .flat_map(|(cat, _, _)| {
+                (0..400).flat_map(move |n| [false, true].map(move |t| (*cat, t, n)))
+            })
+            .map(|(cat, t, n)| mk(cat, t, n))
+            .collect();
+        let out = rebalance_to_quotas(rows);
+        let think = out
+            .iter()
+            .filter(|r| r.response_mode == "reasoning_trace")
+            .count();
+        let share = think as f64 / out.len() as f64;
+        assert!(
+            (0.22..=0.26).contains(&share),
+            "think+replay share {share:.3} of {}",
+            out.len()
+        );
+        let replay = out
+            .iter()
+            .filter(|r| {
+                matches!(
+                    r.category.as_str(),
+                    "vox_reasoning_trace" | "math_symbolic_replay"
+                )
+            })
+            .count();
+        assert_eq!(replay, 300);
+    }
+
+    #[test]
     fn dogfood_v7_and_provenance_satisfy_all_v96_phase_566_contracts() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()

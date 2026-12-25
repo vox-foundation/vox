@@ -62,11 +62,180 @@ pub fn assess_corpus_readiness(rows: &[serde_json::Value], min: &MinReadiness) -
     }
 }
 
+fn strip_line_comment_preserving_urls(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut in_double = false;
+    let mut in_single = false;
+    let mut escaped = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if escaped {
+            escaped = false;
+            i += 1;
+            continue;
+        }
+        if (in_double || in_single) && b == b'\\' {
+            escaped = true;
+            i += 1;
+            continue;
+        }
+        if !in_single && b == b'"' {
+            in_double = !in_double;
+            i += 1;
+            continue;
+        }
+        if !in_double && b == b'\'' {
+            in_single = !in_single;
+            i += 1;
+            continue;
+        }
+        if !in_double
+            && !in_single
+            && b == b'/'
+            && i + 1 < bytes.len()
+            && bytes[i + 1] == b'/'
+            && (i == 0 || bytes[i - 1] != b':')
+        {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
+}
+
+/// Strip comments and replace string-literal interiors with spaces so structural scans
+/// never trigger on comments or literal strings (preserving brace balance).
+fn strip_comments_and_strings(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    for line in source.lines() {
+        let code = strip_line_comment_preserving_urls(line);
+        let bytes = code.as_bytes();
+        let mut in_double = false;
+        let mut in_single = false;
+        let mut escaped = false;
+        let mut i = 0usize;
+        while i < bytes.len() {
+            let b = bytes[i];
+            if escaped {
+                escaped = false;
+                out.push(' ');
+                i += 1;
+                continue;
+            }
+            if (in_double || in_single) && b == b'\\' {
+                escaped = true;
+                out.push(' ');
+                i += 1;
+                continue;
+            }
+            if !in_single && b == b'"' {
+                in_double = !in_double;
+                out.push('"');
+                i += 1;
+                continue;
+            }
+            if !in_double && b == b'\'' {
+                in_single = !in_single;
+                out.push('\'');
+                i += 1;
+                continue;
+            }
+            if in_double || in_single {
+                out.push(' ');
+                i += 1;
+                continue;
+            }
+            if b.is_ascii() {
+                out.push(b as char);
+                i += 1;
+            } else if let Some(ch) = code[i..].chars().next() {
+                out.push(ch);
+                i += ch.len_utf8();
+            } else {
+                break;
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+fn extract_brace_bodies_after_keyword(
+    code: &str,
+    keyword: &str,
+    require_word_boundary: bool,
+) -> Vec<String> {
+    let mut bodies = Vec::new();
+    let bytes = code.as_bytes();
+    let mut search_from = 0usize;
+    while let Some(rel) = code[search_from..].find(keyword) {
+        let start = search_from + rel;
+        let prev_ok = !require_word_boundary
+            || start == 0
+            || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
+        let after_idx = start + keyword.len();
+        let next_ok = !require_word_boundary
+            || after_idx >= bytes.len()
+            || !(bytes[after_idx].is_ascii_alphanumeric() || bytes[after_idx] == b'_');
+        search_from = after_idx;
+        if !prev_ok || !next_ok {
+            continue;
+        }
+        if let Some(open_rel) = code[after_idx..].find('{') {
+            let body_start = after_idx + open_rel;
+            let mut depth = 0usize;
+            let mut body_end = None;
+            for (offset, ch) in code[body_start..].char_indices() {
+                if ch == '{' {
+                    depth += 1;
+                } else if ch == '}' {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        body_end = Some(body_start + offset + 1);
+                        break;
+                    }
+                }
+            }
+            if let Some(end) = body_end {
+                bodies.push(code[body_start..end].to_string());
+                search_from = end;
+            }
+        }
+    }
+    bodies
+}
+
+fn contains_retired_syntax(haystack: &str, retired: &str) -> bool {
+    let starts_with_word = retired
+        .as_bytes()
+        .first()
+        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_');
+    if !starts_with_word {
+        return haystack.contains(retired);
+    }
+    let bytes = haystack.as_bytes();
+    let mut offset = 0usize;
+    while let Some(pos) = haystack[offset..].find(retired) {
+        let start = offset + pos;
+        let prev_ok = start == 0
+            || !(bytes[start - 1] == b'@'
+                || bytes[start - 1].is_ascii_alphanumeric()
+                || bytes[start - 1] == b'_');
+        if prev_ok {
+            return true;
+        }
+        offset = start + retired.len();
+    }
+    false
+}
+
 /// Deterministic check for retired Vox decorators, deprecated keywords (`LEXER_DEPRECATED_DECORATORS`,
 /// `LEXER_DEPRECATED_KEYWORDS`), bare-keyword Grammar Unification rules, and VoxLang sandbox invariants.
 #[must_use]
 pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
     let trimmed = source.trim();
+    let sanitized = strip_comments_and_strings(trimmed);
     let mut violations = Vec::new();
 
     for (retired, canonical) in [
@@ -102,7 +271,7 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
         ("pure fn ", "@pure fn"),
         ("scheduled fn ", "@scheduled fn"),
     ] {
-        if trimmed.contains(retired) {
+        if contains_retired_syntax(&sanitized, retired) {
             violations.push(format!(
                 "Retired syntax `{retired}` is forbidden; use `{canonical}` instead"
             ));
@@ -110,7 +279,7 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
     }
 
     for line in trimmed.lines() {
-        let code_line = line.split("//").next().unwrap_or("").trim();
+        let code_line = strip_line_comment_preserving_urls(line).trim();
         if code_line == "ret"
             || code_line.starts_with("ret ")
             || code_line.contains(" ret ")
@@ -122,9 +291,9 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
             );
             break;
         }
-        if code_line.starts_with("environment ") || code_line.contains(" isnt ") {
+        if code_line.starts_with("environment ") {
             violations.push(
-                "Retired keyword (`environment` / `isnt`) is forbidden (`LEXER_DEPRECATED_KEYWORDS`)"
+                "Retired keyword `environment` is forbidden (`LEXER_DEPRECATED_KEYWORDS`)"
                     .to_string(),
             );
             break;
@@ -156,7 +325,7 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
         }
     }
 
-    if trimmed.contains("@pure") {
+    for pure_body in extract_brace_bodies_after_keyword(&sanitized, "@pure", false) {
         for forbidden_effect in [
             "http.",
             "net.",
@@ -166,7 +335,7 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
             "time.now(",
             "std.process.",
         ] {
-            if trimmed.contains(forbidden_effect) {
+            if pure_body.contains(forbidden_effect) {
                 violations.push(format!(
                     "Effect violation: `@pure fn` must not call side-effectful `{forbidden_effect}`"
                 ));
@@ -174,9 +343,9 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
         }
     }
 
-    if trimmed.contains("workflow ") {
+    for wf_body in extract_brace_bodies_after_keyword(&sanitized, "workflow", true) {
         for nondet in ["time.now()", "random(", "uuid()", "crypto.random_bytes()"] {
-            if trimmed.contains(nondet) {
+            if wf_body.contains(nondet) {
                 violations.push(format!(
                     "Determinism violation: `workflow` body must not call non-deterministic `{nondet}`; move to an `activity`"
                 ));
@@ -194,28 +363,46 @@ pub fn check_vox_retired_and_enforcement_rules(source: &str) -> Vec<String> {
 /// and runs an in-process `Interpreter::run_module` smoke check on the lowered HIR.
 #[must_use]
 pub fn verify_vox_admission(source: &str) -> crate::training::OracleReceipt {
+    match verify_vox_admission_hir(source) {
+        Ok(_) => crate::training::OracleReceipt {
+            spoke: crate::training::SpokeKind::VoxLang,
+            passed: true,
+            stage: "lex+parse+hir+typeck+interp".to_string(),
+            diagnostics: Vec::new(),
+            exit_code: Some(0),
+        },
+        Err(receipt) => receipt,
+    }
+}
+
+/// Same gate as [`verify_vox_admission`] (the `vox check` frontend: lex, parse, HIR, typeck, plus
+/// the interpreter smoke), returning the lowered HIR so callers can run further static passes
+/// (`CORP-03` WebIR / VUV v2 validators) without re-parsing.
+pub fn verify_vox_admission_hir(
+    source: &str,
+) -> Result<vox_compiler::hir::HirModule, crate::training::OracleReceipt> {
     use crate::training::{OracleReceipt, SpokeKind};
 
     let trimmed = source.trim();
     if trimmed.is_empty() {
-        return OracleReceipt {
+        return Err(OracleReceipt {
             spoke: SpokeKind::VoxLang,
             passed: false,
             stage: "empty_check".to_string(),
             diagnostics: vec!["Empty .vox snippet rejected".to_string()],
             exit_code: Some(1),
-        };
+        });
     }
 
     let rule_violations = check_vox_retired_and_enforcement_rules(trimmed);
     if !rule_violations.is_empty() {
-        return OracleReceipt {
+        return Err(OracleReceipt {
             spoke: SpokeKind::VoxLang,
             passed: false,
             stage: "grammar_unification_gate".to_string(),
             diagnostics: rule_violations,
             exit_code: Some(1),
-        };
+        });
     }
 
     match vox_compiler::pipeline::run_frontend_str(trimmed, "<corpus_admission.vox>") {
@@ -227,41 +414,35 @@ pub fn verify_vox_admission(source: &str) -> crate::training::OracleReceipt {
                 .map(|d| d.message.clone())
                 .collect();
             if !errors.is_empty() {
-                return OracleReceipt {
+                return Err(OracleReceipt {
                     spoke: SpokeKind::VoxLang,
                     passed: false,
                     stage: "typeck".to_string(),
                     diagnostics: errors,
                     exit_code: Some(1),
-                };
+                });
             }
 
             let mut interp = vox_compiler::eval::Interpreter::new(10_000);
             if let Err(e) = interp.run_module(&res.hir) {
-                return OracleReceipt {
+                return Err(OracleReceipt {
                     spoke: SpokeKind::VoxLang,
                     passed: false,
                     stage: "interp_smoke".to_string(),
                     diagnostics: vec![format!("Interpreter module registration failed: {e:?}")],
                     exit_code: Some(1),
-                };
+                });
             }
 
-            OracleReceipt {
-                spoke: SpokeKind::VoxLang,
-                passed: true,
-                stage: "lex+parse+hir+typeck+interp".to_string(),
-                diagnostics: Vec::new(),
-                exit_code: Some(0),
-            }
+            Ok(res.hir)
         }
-        Err(err) => OracleReceipt {
+        Err(err) => Err(OracleReceipt {
             spoke: SpokeKind::VoxLang,
             passed: false,
             stage: "parse".to_string(),
             diagnostics: vec![err.to_string()],
             exit_code: Some(1),
-        },
+        }),
     }
 }
 
@@ -293,6 +474,199 @@ pub fn admit_vox_record(
         receipt,
         provenance,
     ))
+}
+
+/// Canonical VUV v2 underscore primitive tag names from `vox_compiler::lowering_shared::primitive_tags::all_primitives()`,
+/// filtering out dashed legacy aliases (`list-item`, `route-outlet`).
+#[must_use]
+pub fn canonical_vuv_v2_primitives() -> Vec<&'static str> {
+    vox_compiler::lowering_shared::primitive_tags::all_primitives()
+        .iter()
+        .copied()
+        .filter(|tag| !matches!(*tag, "list-item" | "route-outlet"))
+        .collect()
+}
+
+fn contains_ident_followed_by(source: &str, ident: &str, openers: &[char]) -> bool {
+    let bytes = source.as_bytes();
+    let mut offset = 0usize;
+    while let Some(pos) = source[offset..].find(ident) {
+        let start = offset + pos;
+        let prev_ok =
+            start == 0 || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
+        if prev_ok {
+            let after = source[start + ident.len()..].trim_start();
+            if after.chars().next().is_some_and(|c| openers.contains(&c)) {
+                return true;
+            }
+        }
+        offset = start + ident.len();
+    }
+    false
+}
+
+fn contains_html_tag(source: &str, tag_prefix: &str) -> bool {
+    let mut offset = 0usize;
+    while let Some(pos) = source[offset..].find(tag_prefix) {
+        let after_idx = offset + pos + tag_prefix.len();
+        if source[after_idx..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_whitespace() || c == '>' || c == '/')
+        {
+            return true;
+        }
+        offset = after_idx;
+    }
+    false
+}
+
+/// Reject React/JSX/Tailwind leaks and hallucinated VUV tags in `.vox` output (`CORP-04`).
+#[must_use]
+pub fn check_vox_react_jsx_contamination(source: &str) -> Vec<String> {
+    let mut violations = Vec::new();
+    for (pattern, reason) in [
+        ("import react.", "React module import"),
+        ("from \"react\"", "React JS import"),
+        ("from 'react'", "React JS import"),
+        ("use_state", "React-style use_state hook leak"),
+    ] {
+        if source.contains(pattern) {
+            violations.push(format!("React/JSX/VUV violation (`{pattern}`): {reason}"));
+        }
+    }
+
+    for (ident, openers, label, reason) in [
+        (
+            "useState",
+            &['('][..],
+            "useState(",
+            "React useState hook leak",
+        ),
+        (
+            "useEffect",
+            &['('][..],
+            "useEffect(",
+            "React useEffect hook leak",
+        ),
+        (
+            "className",
+            &['='][..],
+            "className=",
+            "JSX className attribute leak",
+        ),
+        (
+            "raw_class",
+            &['='][..],
+            "raw_class=",
+            "raw Tailwind escape attribute leak",
+        ),
+        (
+            "onClick",
+            &['='][..],
+            "onClick=",
+            "JSX camelCase onClick attribute leak",
+        ),
+        (
+            "onChange",
+            &['='][..],
+            "onChange=",
+            "JSX camelCase onChange attribute leak",
+        ),
+        (
+            "onSubmit",
+            &['='][..],
+            "onSubmit=",
+            "JSX camelCase onSubmit attribute leak",
+        ),
+        (
+            "scroll_region",
+            &['(', '{'][..],
+            "scroll_region(",
+            "hallucinated VUV tag `scroll_region(` (use canonical `scroll_area(`)",
+        ),
+        (
+            "list_view",
+            &['(', '{'][..],
+            "list_view(",
+            "hallucinated VUV tag `list_view(` (use canonical `list(`)",
+        ),
+        (
+            "tree_view",
+            &['(', '{'][..],
+            "tree_view(",
+            "hallucinated VUV tag `tree_view(`",
+        ),
+    ] {
+        if contains_ident_followed_by(source, ident, openers) {
+            violations.push(format!("React/JSX/VUV violation (`{label}`): {reason}"));
+        }
+    }
+
+    for (tag, label, reason) in [
+        ("<div", "<div", "HTML <div> element leak"),
+        ("<span", "<span", "HTML <span> element leak"),
+        ("<button", "<button", "HTML <button> element leak"),
+    ] {
+        if contains_html_tag(source, tag) {
+            violations.push(format!("React/JSX/VUV violation (`{label}`): {reason}"));
+        }
+    }
+
+    violations
+}
+
+/// Reject ToS-restricted proprietary teacher distillation origins/sources while allowing
+/// permissive open-weight teachers, human/repo sources, and synthetic Vox data (`CORP-05`).
+pub fn check_permissive_origin_license(origin: &str, source: &str) -> Result<(), String> {
+    const RESTRICTED_TOKENS: &[&str] = &[
+        "gpt-4",
+        "gpt4",
+        "gpt-3.5",
+        "claude-",
+        "anthropic",
+        "openai",
+        "gemini-1",
+        "gemini-2",
+        "gemini-pro",
+        "proprietary",
+    ];
+    const PERMISSIVE_TOKENS: &[&str] = &[
+        "mit_teacher",
+        "apache2_teacher",
+        "qwen",
+        "deepseek",
+        "human",
+        "repo_source_pool",
+        "vox.",
+        "v11",
+        "synthetic",
+    ];
+
+    let origin_lc = origin.trim().to_ascii_lowercase();
+    let source_lc = source.trim().to_ascii_lowercase();
+
+    let origin_is_permissive = PERMISSIVE_TOKENS.iter().any(|p| origin_lc.contains(p));
+    let source_is_permissive = PERMISSIVE_TOKENS.iter().any(|p| source_lc.contains(p));
+
+    if let Some(tok) = RESTRICTED_TOKENS.iter().find(|t| origin_lc.contains(*t))
+        && !origin_is_permissive
+    {
+        return Err(format!(
+            "Disallowed proprietary/ToS-restricted origin `{origin}` matched `{tok}`"
+        ));
+    }
+
+    if let Some(tok) = RESTRICTED_TOKENS.iter().find(|t| source_lc.contains(*t))
+        && !origin_is_permissive
+        && !source_is_permissive
+    {
+        return Err(format!(
+            "Disallowed proprietary/ToS-restricted source `{source}` matched `{tok}`"
+        ));
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -422,5 +796,163 @@ mod tests {
         let broken_receipt = verify_vox_admission(broken);
         assert!(!broken_receipt.passed);
         assert!(admit_vox_record("broken", broken, "synthetic", "broken.vox", "vox_fn").is_none());
+    }
+
+    #[test]
+    fn canonical_vuv_v2_primitives_returns_51_clean_underscore_tags() {
+        let prims = canonical_vuv_v2_primitives();
+        assert_eq!(prims.len(), 51, "expected 51 canonical VUV v2 primitives");
+        for expected in [
+            "scroll_area",
+            "app_shell",
+            "dock_shell",
+            "split_pane",
+            "status_bar",
+            "rotary_knob",
+            "list_item",
+            "route_outlet",
+        ] {
+            assert!(
+                prims.contains(&expected),
+                "missing canonical primitive {expected}"
+            );
+        }
+        assert!(!prims.contains(&"list-item"));
+        assert!(!prims.contains(&"route-outlet"));
+        assert!(!prims.contains(&"scroll_region"));
+    }
+
+    #[test]
+    fn react_jsx_contamination_rejects_leaks_and_accepts_scroll_area() {
+        let leaks = [
+            "import react.useState\ncomponent Bad() { view: text() { \"x\" } }",
+            "import { useState } from \"react\"",
+            "import { useEffect } from 'react'",
+            "let [x, setX] = use_state(0)",
+            "let [x, setX] = useState(0)",
+            "useEffect(fn() {})",
+            "component Bad() { view: panel(className=\"p-4\") { text() { \"x\" } } }",
+            "component Bad() { view: panel(raw_class=\"absolute\") { text() { \"x\" } } }",
+            "component Bad() { view: button(onClick={fn() {}}) { \"Go\" } }",
+            "component Bad() { view: input(onChange={fn() {}}) }",
+            "component Bad() { view: form(onSubmit={fn() {}}) {} }",
+            "component Bad() { view: <div class=\"x\">\"hi\"</div> }",
+            "component Bad() { view: <span id=\"y\">\"hi\"</span> }",
+            "component Bad() { view: <button type=\"button\">\"hi\"</button> }",
+            "component Bad() { view: scroll_region(max_h=\"200px\") { text() { \"hi\" } } }",
+            "component Bad() { view: list_view() { text() { \"hi\" } } }",
+            "component Bad() { view: tree_view() { text() { \"hi\" } } }",
+        ];
+        for sample in leaks {
+            let hits = check_vox_react_jsx_contamination(sample);
+            assert!(
+                !hits.is_empty(),
+                "expected contamination rejection for sample: {sample}"
+            );
+        }
+
+        let clean = "component TelemetryLog(rows: list[str]) {\n    view: app_shell(surface=\"slate\") {\n        scroll_area(max_h=\"280px\") {\n            list() {\n                for item in rows key=item { list_item() { text() { item } } }\n            }\n        }\n    }\n}";
+        let clean_hits = check_vox_react_jsx_contamination(clean);
+        assert!(
+            clean_hits.is_empty(),
+            "clean VUV v2 scroll_area snippet must pass: {clean_hits:?}"
+        );
+
+        for boundary_leak in [
+            "component Bad() { view: <div>\"hi\"</div> }",
+            "component Bad() { view: <span>\"hi\"</span> }",
+            "component Bad() { view: <button>\"hi\"</button> }",
+            "component Bad() { view: panel(className = \"p-4\") { text() { \"x\" } } }",
+            "let [x, setX] = useState (0)",
+            "component Bad() { view: scroll_region { text() { \"hi\" } } }",
+            "component Bad() { view: scroll_region (max_h=\"100px\") { text() { \"hi\" } } }",
+        ] {
+            let hits = check_vox_react_jsx_contamination(boundary_leak);
+            assert!(
+                !hits.is_empty(),
+                "expected whitespace/boundary contamination hit for: {boundary_leak}"
+            );
+        }
+    }
+
+    #[test]
+    fn canonical_isnt_urls_and_scoped_pure_workflow_do_not_false_positive() {
+        let valid_with_isnt_and_url = r#"
+fn check_endpoint(url: str) to bool {
+    let base: str = "https://example.com/api" // trailing ret comment should be stripped
+    return url isnt ""
+}
+@pure fn pure_add(a: int, b: int) to int {
+    return a + b
+}
+fn impure_helper() to str {
+    return db.query("select 1")
+}
+"#;
+        let hits = check_vox_retired_and_enforcement_rules(valid_with_isnt_and_url);
+        assert!(
+            hits.is_empty(),
+            "canonical isnt, URL literal, and separate impure fn must not false-positive: {hits:?}"
+        );
+
+        let pure_violation = "@pure fn bad_pure() to str { return db.query(\"x\") }";
+        assert!(
+            !check_vox_retired_and_enforcement_rules(pure_violation).is_empty(),
+            "actual @pure effect violation must still be flagged"
+        );
+    }
+
+    #[test]
+    fn permissive_origin_license_filters_proprietary_teachers() {
+        for (origin, source) in [
+            ("gpt-4", "distill.jsonl"),
+            ("gpt4_turbo", "synth.jsonl"),
+            ("gpt-3.5-turbo", "chat.jsonl"),
+            ("claude-3-5-sonnet", "distill.jsonl"),
+            ("anthropic_teacher", "data.jsonl"),
+            ("openai", "responses.jsonl"),
+            ("gemini-1.5-pro", "traces.jsonl"),
+            ("gemini-2.0-flash", "traces.jsonl"),
+            ("gemini-pro", "traces.jsonl"),
+            ("proprietary_vendor", "dump.jsonl"),
+            ("distilled", "mens/data/openai_teacher.jsonl"),
+        ] {
+            assert!(
+                check_permissive_origin_license(origin, source).is_err(),
+                "expected rejection for origin={origin} source={source}"
+            );
+        }
+
+        for (origin, source) in [
+            (
+                "mit_teacher_rft_v94",
+                "mens/data/mix_sources/mit_teacher_rft_v94.jsonl",
+            ),
+            ("apache2_teacher", "mens/data/qwen_traces.jsonl"),
+            ("qwen", "qwen3_distill.jsonl"),
+            ("deepseek", "deepseek_v3.jsonl"),
+            (
+                "human",
+                "docs/src/contributors/claude-code-sonnet-handoff-limitations.md",
+            ),
+            (
+                "repo_source_pool",
+                "crates/vox-openai/src/chat_completion.rs",
+            ),
+            (
+                "vox.repair_trace",
+                "mens/data/mix_sources/v7_teacher_repairs.jsonl",
+            ),
+            (
+                "v11_verified_synth",
+                "crates/vox-corpus/v11_sft/v11_sft_01.vox",
+            ),
+            ("synthetic", "target/dogfood/synthetic.jsonl"),
+        ] {
+            assert!(
+                check_permissive_origin_license(origin, source).is_ok(),
+                "expected acceptance for origin={origin} source={source}"
+            );
+        }
     }
 }

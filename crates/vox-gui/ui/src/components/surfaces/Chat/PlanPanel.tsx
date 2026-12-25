@@ -223,7 +223,9 @@ export function PlanPanel({ planSessionId, planVersion, nodes, onDiscard }: Plan
     const nodeId = `n-${crypto.randomUUID()}`;
     setLocalAdded(prev => [...prev, { node_id: nodeId, description: trimmed, status: 'pending' }]);
     recordTaskLedgerOp({ kind: 'add', taskId: nodeId, title: trimmed, status: 'pending', actor: 'human' });
-    void hopperSubmit(trimmed, []).catch(() => {});
+    void hopperSubmit(trimmed, []).catch((err) => {
+      console.debug('[PlanPanel] hopperSubmit failed:', err);
+    });
     if (planSessionId && planVersion != null) {
       void insertPlanNode(planSessionId, planVersion, nodeId, trimmed, []);
     }
@@ -323,7 +325,9 @@ export function PlanPanel({ planSessionId, planVersion, nodes, onDiscard }: Plan
               setStatusOverrides(prev => ({ ...prev, [id]: nextStatus }));
               recordTaskLedgerOp({ kind: 'status', taskId: id, status: nextStatus, actor: 'human' });
               if (nextStatus === 'completed') {
-                void hopperMarkDone(id).catch(() => {});
+                void hopperMarkDone(id).catch((err) => {
+                  console.debug('[PlanPanel] hopperMarkDone failed:', err);
+                });
               }
             }}
             onRemoveNode={id => {
@@ -333,7 +337,9 @@ export function PlanPanel({ planSessionId, planVersion, nodes, onDiscard }: Plan
                 return next;
               });
               recordTaskLedgerOp({ kind: 'remove', taskId: id, actor: 'human' });
-              void hopperCancel(id).catch(() => {});
+              void hopperCancel(id).catch((err) => {
+                console.debug('[PlanPanel] hopperCancel failed:', err);
+              });
             }}
           />
         ))

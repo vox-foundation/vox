@@ -14,8 +14,13 @@ path = "src/lib.rs"
 name = "vox-doc-pipeline"
 path = "src/main.rs"
 
+[features]
+# Forwards vox-diagram/png so vox-cli-research needs no direct vox-diagram edge.
+png = ["vox-diagram/png"]
+
 [dependencies]
 anyhow = { workspace = true }
+aho-corasick = { workspace = true }
 vox-bounded-fs = { workspace = true }
 vox-kb-facets = { workspace = true }
 vox-diagram = { workspace = true }

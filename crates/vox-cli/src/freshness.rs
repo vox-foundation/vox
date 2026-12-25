@@ -147,6 +147,9 @@ pub enum Freshness {
     Fresh,
     /// Binary predates the working tree — its guard logic may be outdated.
     Stale { embedded: u64, live: u64 },
+    /// Binary predates the tree, but no commit since its build touched any of
+    /// its inputs (crate sources, embedded files, build files) — safe.
+    Behind { embedded: u64, live: u64 },
     /// Could not determine (dev build, detached/no-git tree, parse failure).
     Unknown(&'static str),
 }
@@ -197,11 +200,206 @@ fn live_build_number(repo_root: &Path) -> Option<u64> {
 }
 
 /// Evaluate this binary's freshness against `repo_root`.
+///
+/// Commit count alone over-reports: a docs- or asset-only commit makes every
+/// installed binary "stale" and blocks all `vox ci` guards (phase 647). When the
+/// count says stale we narrow it: only commits that touched an input of *this*
+/// binary count. Anything we cannot prove irrelevant stays [`Freshness::Stale`].
 pub fn evaluate(repo_root: &Path) -> Freshness {
-    classify(
+    let verdict = classify(
         parse_build_number(EMBEDDED_BUILD_NUMBER),
         live_build_number(repo_root),
+    );
+    let Freshness::Stale { embedded, live } = verdict else {
+        return verdict;
+    };
+    match (
+        changed_paths_since(repo_root, EMBEDDED_GIT_HASH),
+        binary_inputs(repo_root, BINARY_CRATE_DIR),
+    ) {
+        (Some(changed), Some(inputs)) if !touches_inputs(&changed, &inputs) => {
+            Freshness::Behind { embedded, live }
+        }
+        _ => verdict,
+    }
+}
+
+/// Repo-relative directory of the crate that builds this binary.
+const BINARY_CRATE_DIR: &str = "crates/vox-cli";
+
+/// Workspace files whose change rebuilds every crate.
+const WORKSPACE_BUILD_INPUTS: &[&str] = &[
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "rust-toolchain",
+    ".cargo/config.toml",
+];
+
+/// Repo-relative paths changed between `since` and `HEAD`, or `None` when the
+/// embedded commit is unknown locally (shallow clone, foreign build).
+fn changed_paths_since(repo_root: &Path, since: &str) -> Option<Vec<String>> {
+    if since.is_empty() || since == "dev" || since == "unknown" {
+        return None;
+    }
+    // vox-arch-check: allow git-exec
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(repo_root)
+        .args(["diff", "--name-only", since, "HEAD", "--"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(
+        String::from_utf8(out.stdout)
+            .ok()?
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(str::to_owned)
+            .collect(),
     )
+}
+
+/// Pure: does any changed path equal or sit under one of `inputs`?
+fn touches_inputs(changed: &[String], inputs: &[String]) -> bool {
+    changed.iter().any(|c| {
+        inputs
+            .iter()
+            .any(|i| c == i || c.starts_with(&format!("{}/", i.trim_end_matches('/'))))
+    })
+}
+
+/// Every repo-relative input that can change this binary: the crate and its
+/// transitive non-dev workspace path dependencies, files they embed via
+/// `include_str!`/`include_bytes!`, `rerun-if-changed` paths in their build
+/// scripts, and workspace build files. `None` when the manifests cannot be read.
+pub(crate) fn binary_inputs(repo_root: &Path, crate_dir: &str) -> Option<Vec<String>> {
+    let root_manifest: toml::Value =
+        toml::from_str(&std::fs::read_to_string(repo_root.join("Cargo.toml")).ok()?).ok()?;
+    let ws_deps = root_manifest
+        .get("workspace")
+        .and_then(|w| w.get("dependencies"))
+        .and_then(toml::Value::as_table);
+
+    let mut crates: Vec<String> = Vec::new();
+    let mut queue = vec![crate_dir.to_owned()];
+    while let Some(dir) = queue.pop() {
+        if crates.contains(&dir) {
+            continue;
+        }
+        let manifest: toml::Value =
+            toml::from_str(&std::fs::read_to_string(repo_root.join(&dir).join("Cargo.toml")).ok()?)
+                .ok()?;
+        for (name, spec) in normal_and_build_deps(&manifest) {
+            let path = match spec.get("path").and_then(toml::Value::as_str) {
+                Some(p) => Some(normalize(&format!("{dir}/{p}"))),
+                None if spec.get("workspace").and_then(toml::Value::as_bool) == Some(true) => {
+                    ws_deps
+                        .and_then(|t| t.get(&name))
+                        .and_then(|s| s.get("path"))
+                        .and_then(toml::Value::as_str)
+                        .map(normalize)
+                }
+                None => None,
+            };
+            if let Some(p) = path {
+                queue.push(p);
+            }
+        }
+        crates.push(dir);
+    }
+
+    let mut inputs: Vec<String> = WORKSPACE_BUILD_INPUTS
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    for dir in &crates {
+        inputs.extend(embedded_paths(repo_root, dir));
+        inputs.push(dir.clone());
+    }
+    inputs.sort();
+    inputs.dedup();
+    Some(inputs)
+}
+
+/// `(name, spec)` for `[dependencies]`, `[build-dependencies]` and their
+/// `[target.*]` variants. Dev-dependencies never reach the binary.
+fn normal_and_build_deps(manifest: &toml::Value) -> Vec<(String, toml::Value)> {
+    let mut tables = vec![manifest];
+    if let Some(targets) = manifest.get("target").and_then(toml::Value::as_table) {
+        tables.extend(targets.values());
+    }
+    let mut out = Vec::new();
+    for t in tables {
+        for key in ["dependencies", "build-dependencies"] {
+            if let Some(deps) = t.get(key).and_then(toml::Value::as_table) {
+                out.extend(deps.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+        }
+    }
+    out
+}
+
+/// Repo-relative files embedded by `crate_dir`'s sources or watched by its build
+/// script that live outside the crate directory itself.
+fn embedded_paths(repo_root: &Path, crate_dir: &str) -> Vec<String> {
+    let include = regex::Regex::new(
+        r#"include_(?:str|bytes)!\(\s*(concat!\(\s*env!\(\s*"CARGO_MANIFEST_DIR"\s*\)\s*,\s*)?"([^"]+)""#,
+    )
+    .expect("static regex");
+    let rerun = regex::Regex::new(r#"rerun-if-changed=([^"\s}]+)"#).expect("static regex");
+    let mut out = Vec::new();
+    for entry in walkdir::WalkDir::new(repo_root.join(crate_dir))
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "rs"))
+    {
+        let Ok(src) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(rel_file) = entry.path().strip_prefix(repo_root) else {
+            continue;
+        };
+        let file_dir = rel_file
+            .parent()
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_default();
+        for cap in include.captures_iter(&src) {
+            let lit = &cap[2];
+            let joined = if cap.get(1).is_some() {
+                format!("{crate_dir}/{}", lit.trim_start_matches('/'))
+            } else {
+                format!("{file_dir}/{lit}")
+            };
+            out.push(normalize(&joined));
+        }
+        if entry.file_name() == "build.rs" {
+            for cap in rerun.captures_iter(&src) {
+                out.push(normalize(&format!("{crate_dir}/{}", &cap[1])));
+            }
+        }
+    }
+    out.retain(|p| !p.starts_with(&format!("{crate_dir}/")) && !p.starts_with(".."));
+    out
+}
+
+/// Lexically resolve `.`/`..` in a `/`-separated repo-relative path.
+fn normalize(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in path.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if parts.pop().is_none() {
+                    parts.push("..");
+                }
+            }
+            s => parts.push(s),
+        }
+    }
+    parts.join("/")
 }
 
 /// Whether the operator asked to skip the freshness gate.
@@ -220,7 +418,7 @@ fn staleness_message(freshness: &Freshness) -> Option<String> {
                  may be outdated. Refresh: {guidance}."
             ))
         }
-        Freshness::Fresh | Freshness::Unknown(_) => None,
+        Freshness::Fresh | Freshness::Behind { .. } | Freshness::Unknown(_) => None,
     }
 }
 
@@ -309,6 +507,126 @@ mod tests {
     fn gate_allows_fresh_and_unknown() {
         assert!(gate(&Freshness::Fresh, false).is_ok());
         assert!(gate(&Freshness::Unknown("dev"), false).is_ok());
+        assert!(
+            gate(
+                &Freshness::Behind {
+                    embedded: 1,
+                    live: 9
+                },
+                false
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn normalize_resolves_dot_segments() {
+        assert_eq!(
+            normalize("crates/a/src/../../../contracts/x.json"),
+            "contracts/x.json"
+        );
+        assert_eq!(normalize("./crates//a/"), "crates/a");
+    }
+
+    #[test]
+    fn touches_inputs_matches_files_and_dirs_not_prefixes() {
+        let inputs = vec!["crates/a".to_owned(), "contracts/x.json".to_owned()];
+        assert!(touches_inputs(&["crates/a/src/lib.rs".into()], &inputs));
+        assert!(touches_inputs(&["contracts/x.json".into()], &inputs));
+        assert!(!touches_inputs(&["crates/ab/src/lib.rs".into()], &inputs));
+        assert!(!touches_inputs(
+            &["docs/src/assets/axis/hd/a.webp".into()],
+            &inputs
+        ));
+    }
+
+    /// Phase 647 before/after: the old count-only check called the binary stale
+    /// for any commit; the input-aware check only for commits that touch what the
+    /// binary compiles or embeds.
+    #[test]
+    fn binary_inputs_follow_deps_embeds_and_skip_dev_deps() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        let w = |p: &str, s: &str| {
+            let f = r.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, s).unwrap();
+        };
+        w(
+            "Cargo.toml",
+            "[workspace]\nmembers=[\"crates/*\"]\n[workspace.dependencies]\na={path=\"crates/a\"}\n",
+        );
+        w(
+            "crates/bin/Cargo.toml",
+            "[package]\nname=\"bin\"\n[dependencies]\na={workspace=true}\n\
+             [target.'cfg(unix)'.dependencies]\nu={path=\"../u\"}\n\
+             [dev-dependencies]\nt={path=\"../t\"}\n",
+        );
+        w(
+            "crates/bin/build.rs",
+            "fn main(){println!(\"cargo:rerun-if-changed=../../templates/t.txt\");}",
+        );
+        w("crates/a/Cargo.toml", "[package]\nname=\"a\"\n");
+        w(
+            "crates/a/src/lib.rs",
+            "const X:&str=include_str!(\"../../../contracts/x.json\");\n\
+             const Y:&str=include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"),\"/../../examples/e.vox\"));",
+        );
+        w("crates/u/Cargo.toml", "[package]\nname=\"u\"\n");
+        w("crates/t/Cargo.toml", "[package]\nname=\"t\"\n");
+
+        let inputs = binary_inputs(r, "crates/bin").expect("manifests readable");
+        for want in [
+            "crates/bin",
+            "crates/a",
+            "crates/u",
+            "contracts/x.json",
+            "examples/e.vox",
+            "templates/t.txt",
+            "Cargo.lock",
+        ] {
+            assert!(
+                inputs.iter().any(|i| i == want),
+                "missing {want} in {inputs:?}"
+            );
+        }
+        assert!(
+            !inputs.iter().any(|i| i == "crates/t"),
+            "dev-dep leaked: {inputs:?}"
+        );
+
+        let docs_only = vec!["docs/src/assets/axis/hd/research-light-1280.webp".to_owned()];
+        assert!(
+            !touches_inputs(&docs_only, &inputs),
+            "after: docs-only change no longer blocks"
+        );
+        for relevant in [
+            "contracts/x.json",
+            "crates/a/src/lib.rs",
+            "Cargo.lock",
+            "crates/u/x.rs",
+        ] {
+            assert!(
+                touches_inputs(&[relevant.to_owned()], &inputs),
+                "{relevant} must still block"
+            );
+        }
+        assert!(!touches_inputs(
+            &["crates/t/src/lib.rs".to_owned()],
+            &inputs
+        ));
+    }
+
+    #[test]
+    fn real_vox_cli_inputs_include_embedded_contracts() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let inputs = binary_inputs(&root, BINARY_CRATE_DIR).expect("workspace manifests");
+        assert!(inputs.iter().any(|i| i == "crates/vox-cli"));
+        assert!(
+            inputs.iter().any(|i| i.starts_with("contracts/")),
+            "{inputs:?}"
+        );
+        assert!(!inputs.iter().any(|i| i.starts_with("docs/src/assets")));
     }
 
     #[test]

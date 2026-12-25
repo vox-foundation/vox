@@ -684,24 +684,59 @@ mod prune_tests {
         let server = tokio::spawn(async move {
             for _ in 0..4 {
                 let (mut stream, _) = listener.accept().await.unwrap();
-                let mut buf = vec![0u8; 32768];
-                let n = stream.read(&mut buf).await.unwrap();
-                let req_str = String::from_utf8_lossy(&buf[..n]);
-                let resp = if req_str.contains("vox.poison_pill") {
-                    b"HTTP/1.1 400 Bad Request\r\nContent-Length: 19\r\n\r\n{\"error\":\"invalid\"}"
+                let mut buf = Vec::with_capacity(4096);
+                let mut chunk = [0u8; 4096];
+                let headers_end = loop {
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break pos + 4;
+                    }
+                    let n = stream.read(&mut chunk).await.unwrap();
+                    assert!(n > 0, "unexpected EOF while reading HTTP headers");
+                    buf.extend_from_slice(&chunk[..n]);
+                };
+                let headers_str = String::from_utf8_lossy(&buf[..headers_end]);
+                let content_len = headers_str
+                    .lines()
+                    .find_map(|line| {
+                        let (k, v) = line.split_once(':')?;
+                        if k.trim().eq_ignore_ascii_case("content-length") {
+                            v.trim().parse::<usize>().ok()
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(0);
+                while buf.len() < headers_end + content_len {
+                    let n = stream.read(&mut chunk).await.unwrap();
+                    assert!(n > 0, "unexpected EOF while reading HTTP body");
+                    buf.extend_from_slice(&chunk[..n]);
+                }
+                let body_str =
+                    String::from_utf8_lossy(&buf[headers_end..headers_end + content_len]);
+                let resp = if body_str.contains("vox.poison_pill") {
+                    b"HTTP/1.1 400 Bad Request\r\nContent-Length: 19\r\nConnection: close\r\n\r\n{\"error\":\"invalid\"}"
                         .as_slice()
                 } else {
-                    b"HTTP/1.1 202 Accepted\r\nContent-Length: 2\r\n\r\n{}".as_slice()
+                    b"HTTP/1.1 202 Accepted\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+                        .as_slice()
                 };
                 stream.write_all(resp).await.unwrap();
+                let _ = stream.shutdown().await;
             }
         });
 
         let endpoint = format!("http://{addr}/v1/logs");
-        let (ok, fail) = upload_pending_with_account(root, &endpoint, Some("tok"), None, false)
+        let (ok, fail) = tokio::time::timeout(
+            vox_config::timeouts::D_15S,
+            upload_pending_with_account(root, &endpoint, Some("tok"), None, false),
+        )
+        .await
+        .expect("upload_pending_with_account timed out")
+        .unwrap();
+        tokio::time::timeout(vox_config::timeouts::D_15S, server)
             .await
+            .expect("mock server task timed out")
             .unwrap();
-        server.await.unwrap();
 
         assert_eq!(ok, 2);
         assert_eq!(fail, 1);

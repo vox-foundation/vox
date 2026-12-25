@@ -26,6 +26,7 @@ use vox_plugin_api::host::VoxHost_TO;
 use vox_skill_runtime::{RunOpts as SkillRunOpts, SkillRuntime};
 
 pub mod runtime;
+pub mod wasm_engine;
 
 #[export_root_module]
 fn root_module() -> VoxPluginRootRef {

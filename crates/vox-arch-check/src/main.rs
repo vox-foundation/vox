@@ -417,6 +417,13 @@ fn run(warn_only_flag: bool) -> Result<Report> {
         }
     }
 
+    // Rule 21: workspace freeze (crates/_frozen.md).
+    {
+        let names: HashSet<String> = layers.crates.keys().cloned().collect();
+        report.crate_freeze_errors =
+            vox_arch_check::crate_freeze::check_crate_freeze(&workspace_root, &names);
+    }
+
     // Rule 2: fan-in budget
     for (name, entry) in &layers.crates {
         if let Some(budget) = entry.max_dependents {

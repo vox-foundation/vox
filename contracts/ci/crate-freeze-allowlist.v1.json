@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "policy": "crates/_frozen.md",
+  "note": "A crates/<name>/ directory with a Cargo.toml must be a [crates] row in docs/src/architecture/layers.toml or an entry here. Each entry needs an accepted ADR (repo-relative path under docs/src/adr/). Checked by vox-arch-check Rule 21. Entries are added by the owner only.",
+  "crates": []
+}

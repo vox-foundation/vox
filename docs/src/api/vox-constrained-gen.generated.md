@@ -56,6 +56,7 @@ XGrammar-2/llguidance PDA backends achieve <40µs/token with native recursion su
 | `earley` | — |
 | `pda` | — |
 | `revision` | — |
+| `think_fence` | — |
 
 ## Dependency Topology
 
@@ -67,6 +68,8 @@ graph {
     vox_constrained_gen -> vox_grammar_export
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_constrained_gen
+    node vox_populi: "vox-populi"
+    vox_populi -> vox_constrained_gen
 }
 ```
 
@@ -75,6 +78,7 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
+| [`vox-populi`](./vox-populi.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 
@@ -83,7 +87,7 @@ graph {
 | `struct` | `deadlock::WatchdogConfig` | `pub struct WatchdogConfig` | [`crates/vox-constrained-gen/src/deadlock.rs#L20-L27`](../../../crates/vox-constrained-gen/src/deadlock.rs#L20-L27) | Watchdog configuration. |
 | `struct` | `deadlock::DeadlockWatchdog` | `pub struct DeadlockWatchdog<S: ConstrainedSampler>` | [`crates/vox-constrained-gen/src/deadlock.rs#L40-L43`](../../../crates/vox-constrained-gen/src/deadlock.rs#L40-L43) | Wraps a [`ConstrainedSampler`] with timeout enforcement. |
 | `fn` | `deadlock::new` | `pub fn new(inner: S, config: WatchdogConfig) -> Self` | [`crates/vox-constrained-gen/src/deadlock.rs#L46-L48`](../../../crates/vox-constrained-gen/src/deadlock.rs#L46-L48) | — |
-| `fn` | `deadlock::mask_logits_with_retry` | `pub fn mask_logits_with_retry(` | [`crates/vox-constrained-gen/src/deadlock.rs#L114`](../../../crates/vox-constrained-gen/src/deadlock.rs#L114) | Execute `mask_logits` with automatic retry on deadlock/timeout.  On each failure the function waits `config.backoff_base_ms * 2^attempt` ms (capped at `config.max_retries`). If all retries are exhausted, the last error is returned. |
+| `fn` | `deadlock::mask_logits_with_retry` | `pub fn mask_logits_with_retry(` | [`crates/vox-constrained-gen/src/deadlock.rs#L118`](../../../crates/vox-constrained-gen/src/deadlock.rs#L118) | Execute `mask_logits` with automatic retry on deadlock/timeout.  On each failure the function waits `config.backoff_base_ms * 2^attempt` ms (capped at `config.max_retries`). If all retries are exhausted, the last error is returned. |
 | `struct` | `earley::EarleyState` | `pub struct EarleyState` | [`crates/vox-constrained-gen/src/earley.rs#L42-L49`](../../../crates/vox-constrained-gen/src/earley.rs#L42-L49) | Incremental Earley chart state persisted between generation steps. |
 | `struct` | `earley::EarleySampler` | `pub struct EarleySampler` | [`crates/vox-constrained-gen/src/earley.rs#L177-L179`](../../../crates/vox-constrained-gen/src/earley.rs#L177-L179) | Earley parser-backed constrained sampler. |
 | `fn` | `earley::from_ebnf` | `pub fn from_ebnf(ebnf: &str) -> Result<Self>` | [`crates/vox-constrained-gen/src/earley.rs#L183-L192`](../../../crates/vox-constrained-gen/src/earley.rs#L183-L192) | Build from an explicit EBNF string. |
@@ -97,4 +101,18 @@ graph {
 | `fn` | `revision::new` | `pub fn new(inner: S) -> Self` | [`crates/vox-constrained-gen/src/revision.rs#L43-L48`](../../../crates/vox-constrained-gen/src/revision.rs#L43-L48) | — |
 | `fn` | `revision::with_config` | `pub fn with_config(inner: S, config: RevisionConfig) -> Self` | [`crates/vox-constrained-gen/src/revision.rs#L50-L55`](../../../crates/vox-constrained-gen/src/revision.rs#L50-L55) | — |
 | `fn` | `revision::is_backtrack_token` | `pub fn is_backtrack_token(token_strings: &[String], chosen_idx: usize) -> bool` | [`crates/vox-constrained-gen/src/revision.rs#L122-L127`](../../../crates/vox-constrained-gen/src/revision.rs#L122-L127) | Check whether a chosen token index corresponds to the backtrack sentinel. |
+| `enum` | `think_fence::ThinkFencePhase` | `pub enum ThinkFencePhase` | [`crates/vox-constrained-gen/src/think_fence.rs#L18-L25`](../../../crates/vox-constrained-gen/src/think_fence.rs#L18-L25) | Current state of the `<think>...</think>` fence tracker. |
+| `fn` | `think_fence::extract_post_think` | `pub fn extract_post_think(stream: &str, assumed_open_think: bool) -> (ThinkFencePhase, &str)` | [`crates/vox-constrained-gen/src/think_fence.rs#L141-L144`](../../../crates/vox-constrained-gen/src/think_fence.rs#L141-L144) | Inspect `stream` and determine the active [`ThinkFencePhase`] plus the trimmed post-think slice (empty while [`ThinkFencePhase::InsideThink`]). |
+| `struct` | `think_fence::ThinkAwareConstrainedSampler` | `pub struct ThinkAwareConstrainedSampler<S: ConstrainedSampler>` | [`crates/vox-constrained-gen/src/think_fence.rs#L280-L283`](../../../crates/vox-constrained-gen/src/think_fence.rs#L280-L283) | Wraps any [`ConstrainedSampler`] with `<think>...</think>` fence awareness. |
+| `fn` | `think_fence::new` | `pub fn new(inner: S) -> Self` | [`crates/vox-constrained-gen/src/think_fence.rs#L288-L304`](../../../crates/vox-constrained-gen/src/think_fence.rs#L288-L304) | Wrap `inner` assuming `<think>` has not yet been opened in the prompt. |
+| `fn` | `think_fence::inside_think` | `pub fn inside_think(inner: S) -> Self` | [`crates/vox-constrained-gen/src/think_fence.rs#L308-L324`](../../../crates/vox-constrained-gen/src/think_fence.rs#L308-L324) | Wrap `inner` for prompts that end with an already-open `<think>` tag. |
+| `fn` | `think_fence::require_code_fence` | `pub fn require_code_fence(self) -> Self` | [`crates/vox-constrained-gen/src/think_fence.rs#L329-L335`](../../../crates/vox-constrained-gen/src/think_fence.rs#L329-L335) | Keep logits unconstrained (outside `<think>` too) until a Markdown code fence (```` ``` ````) opens; only text after the fence-open line reaches the inner grammar. |
+| `fn` | `think_fence::observe_token` | `pub fn observe_token(&self, token_text: &str)` | [`crates/vox-constrained-gen/src/think_fence.rs#L338-L342`](../../../crates/vox-constrained-gen/src/think_fence.rs#L338-L342) | Append a sampled token string to the tracked stream and update the fence phase. |
+| `fn` | `think_fence::observe_stream` | `pub fn observe_stream(&self, full_stream: &str)` | [`crates/vox-constrained-gen/src/think_fence.rs#L345-L350`](../../../crates/vox-constrained-gen/src/think_fence.rs#L345-L350) | Replace the tracked stream snapshot with `full_stream` and recompute the fence phase. |
+| `fn` | `think_fence::reset` | `pub fn reset(&self)` | [`crates/vox-constrained-gen/src/think_fence.rs#L353-L367`](../../../crates/vox-constrained-gen/src/think_fence.rs#L353-L367) | Reset tracked stream state back to its initial fence phase. |
+| `fn` | `think_fence::phase` | `pub fn phase(&self) -> ThinkFencePhase` | [`crates/vox-constrained-gen/src/think_fence.rs#L371-L373`](../../../crates/vox-constrained-gen/src/think_fence.rs#L371-L373) | Return the current [`ThinkFencePhase`]. |
+| `fn` | `think_fence::is_unconstrained` | `pub fn is_unconstrained(&self) -> bool` | [`crates/vox-constrained-gen/src/think_fence.rs#L377-L379`](../../../crates/vox-constrained-gen/src/think_fence.rs#L377-L379) | Return `true` when logits are currently passed unconstrained (`InsideThink`). |
+| `fn` | `think_fence::post_think_text` | `pub fn post_think_text(&self) -> String` | [`crates/vox-constrained-gen/src/think_fence.rs#L383-L389`](../../../crates/vox-constrained-gen/src/think_fence.rs#L383-L389) | Return the trimmed post-think stream payload accumulated so far. |
+| `struct` | `think_fence::OllamaDgpuGrammarPolicy` | `pub struct OllamaDgpuGrammarPolicy` | [`crates/vox-constrained-gen/src/think_fence.rs#L556`](../../../crates/vox-constrained-gen/src/think_fence.rs#L556) | Hardware/runtime policy for disabling CPU-side grammar masking on Ollama dGPU hosts. |
+| `fn` | `think_fence::should_disable_cpu_grammar` | `pub fn should_disable_cpu_grammar(is_ollama: bool, has_discrete_gpu: bool) -> bool` | [`crates/vox-constrained-gen/src/think_fence.rs#L562-L564`](../../../crates/vox-constrained-gen/src/think_fence.rs#L562-L564) | Returns `true` when running on Ollama with a discrete GPU where CPU-bound grammar masking causes host-device sync stalls and should be disabled. |
 
