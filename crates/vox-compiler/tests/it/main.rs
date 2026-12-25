@@ -12,6 +12,7 @@ mod at_public_parse_test;
 mod audit_rule_collision;
 mod auth_decorator_test;
 mod caps_enforcement_test;
+mod checker_expr_mutation_kills;
 mod const_lowering_test;
 mod db_query_safety_test;
 mod decl_lowering_test;

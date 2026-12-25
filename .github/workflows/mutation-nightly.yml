@@ -3,6 +3,11 @@ name: Mutation (nightly, vox-compiler)
 
 on:
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "Sweep all 128 shards to (re)build .cargo/mutants-known-misses.txt (about 64 runner-hours)"
+        type: boolean
+        default: false
   schedule:
     # Moved off 05:17 UTC (measured: 24/29 runs cancelled, ALL-CANCELLED per
     # wf-health-measured.tsv) — 05:17 sat inside a dense cron cluster (gitleaks
@@ -22,9 +27,31 @@ permissions:
   contents: read
 
 jobs:
-  cargo-mutants:
-    name: cargo-mutants (vox-compiler)
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          if [ "$SEED" = "true" ]; then
+            echo "shards=[$(seq -s, 0 127)]" >> "$GITHUB_OUTPUT"
+          else
+            echo "shards=[$(( 10#$(date -u +%j) % 128 ))]" >> "$GITHUB_OUTPUT"
+          fi
+
+  cargo-mutants:
+    name: cargo-mutants (vox-compiler, shard ${{ matrix.shard }})
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     # Without this, a hang defaults to GitHub's 360-min job timeout, burning
     # hosted-runner minutes for up to 6h (2026-07-27 audit finding — this and
     # the Qwen3.5 job were the only two nightlies missing an explicit timeout).
@@ -55,6 +82,9 @@ jobs:
           cargo build -p vox-cli --locked
 
       - name: Run mutants (package vox-compiler)
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SEED: ${{ inputs.seed }}
         # Full-crate mutation testing (4453 mutants as of 2026-07-28) does not
         # fit in a single 120m nightly run at observed throughput (~40
         # mutants/120m at --jobs 4; confirmed --jobs 12 is WORSE -- 25/4453 --
@@ -87,8 +117,7 @@ jobs:
         # the live log without needing to do that again.
         run: |
           SHARD_TOTAL=128
-          SHARD_INDEX=$(( 10#$(date -u +%j) % SHARD_TOTAL ))
-          echo "Mutation shard: ${SHARD_INDEX}/${SHARD_TOTAL} (day-of-year $(date -u +%j))" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Mutation shard: ${SHARD_INDEX}/${SHARD_TOTAL}" | tee -a "$GITHUB_STEP_SUMMARY"
 
           LOG=mutants-run.log
           # Each job is a full vox-compiler build: half the runner's cores, at least 1
@@ -116,4 +145,38 @@ jobs:
           EXIT=0
           wait "$MUTANTS_PID" || EXIT=$?
           cat "$LOG"
-          exit "$EXIT"
+
+          # 0 = all caught, 2 = misses, 3 = timeouts (a mutant that hangs the tests
+          # was noticed). Anything else (broken baseline, crash) is a failure.
+          case "$EXIT" in 0|2|3) ;; *) exit "$EXIT" ;; esac
+
+          # Only misses absent from the known list fail the job. Keys drop
+          # line:column so unrelated edits don't churn them; duplicates count.
+          export LC_ALL=C
+          KNOWN=.cargo/mutants-known-misses.txt
+          keys() { sed -E 's/:[0-9]+:[0-9]+:/:/' "$1" | { grep -v '^#' || true; } | sort; }
+          keys mutants.out/missed.txt > missed.keys
+          keys mutants.out/caught.txt > caught.keys
+          keys "$KNOWN" > known.keys
+          comm -23 missed.keys known.keys > new.keys
+          # Listed, caught now and not also missed: the line should be deleted.
+          comm -12 <(sort -u caught.keys) <(sort -u known.keys) | comm -23 - <(sort -u missed.keys) > stale.keys
+
+          {
+            echo "### Timeouts"; cat mutants.out/timeout.txt
+            echo "### Stale known misses (delete from $KNOWN)"; cat stale.keys
+            echo "### New misses"; cat new.keys
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ -s new.keys ] && [ "$SEED" != "true" ]; then
+            echo "::error::$(wc -l < new.keys) new missed mutant(s): add a test, or add the line(s) to $KNOWN in a reviewed PR"
+            exit 1
+          fi
+
+      - name: Upload misses (to extend the known list)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutants-missed-${{ matrix.shard }}
+          path: missed.keys
+          if-no-files-found: ignore
