@@ -3,7 +3,9 @@
   "flavor": "core",
   "workstream": "project-tabs-jj-pity-mesh-v124",
   "milestone": "v12.4 — Multi-Repo Project-Tab Harness, Jujutsu Workspace Engine, Cross-Tab Coordinator & Pity-Timer Mesh Scheduler",
-  "status": "complete",
+  "status": "shipped",
+  "pr_number": 907,
+  "pr_url": "https://github.com/vox-foundation/vox/pull/907",
   "phases": [
     { "number": 701, "name": "Research Briefs, Pitfall Matrix, Dependabot & Architecture SSOT", "status": "complete" },
     { "number": 702, "name": "Colocated jj-lib 0.48 Workspace Engine & Bookmark Firewall", "status": "complete" },
@@ -13,8 +15,8 @@
   ],
   "next": {
     "command": "/gsd-complete-milestone --ws project-tabs-jj-pity-mesh-v124",
-    "label": "Milestone v12.4 complete",
-    "reason": "All 5 phases, 11 plans, and DDD Scenarios A-D verified green; Architecture SSOT promoted to status: current"
+    "label": "Milestone v12.4 shipped — PR #907",
+    "reason": "All 5 phases, 11 plans, 24/24 code review fixes, verification/security gates, and PR #907 complete"
   },
-  "updated_at": "2026-12-25T11:28:00Z"
+  "updated_at": "2026-12-25T12:56:00Z"
 }
