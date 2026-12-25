@@ -32,7 +32,7 @@ edition = "2024"
 license = "Apache-2.0"
 authors = ["Bert Brainerd"]
 repository = "https://github.com/vox-foundation/vox.git"
-rust-version = "1.96"
+rust-version = "1.97.1"
 keywords = ["vox", "language", "compilers"]
 categories = ["development-tools", "compilers"]
 
@@ -338,7 +338,7 @@ futures            = "0.3"
 chacha20poly1305   = "0.10"
 aead               = { version = "0.5", features = ["std"] }
 gix                = { version = "0.84", default-features = false }
-jj-lib             = { version = "0.42", default-features = false }
+jj-lib             = { version = "0.48", default-features = false }
 wasmtime           = "49.0.2"
 wasmtime-wasi      = "49.0.2"
 
