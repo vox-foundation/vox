@@ -1,5 +1,38 @@
 # Project Retrospective
 
+## Milestone: v12.4 (`project-tabs-jj-pity-mesh-v124`) — Multi-Repo Project-Tab Harness, Jujutsu Workspace Engine, Cross-Tab Coordinator & Pity-Timer Mesh Scheduler
+
+**Shipped:** 2026-12-25 | **Phases:** `5` (`Phases 701–705`) | **Plans:** `11/11` | **Requirements:** `36/36` (`100%`) | **PR:** #907 (`6cca8882d7211271c7377ad7e574d21f32a274d1`, 116 files, +13,696 / -965)
+**Workstream:** `.planning/workstreams/project-tabs-jj-pity-mesh-v124/`
+
+### What Was Built
+- **Phase 701 (`RES-01..04`):** Three research briefs (Anthropic Projects UX, `jj-lib 0.48` patterns, 12-pitfall→invariant matrix), Dependabot `jujutsu` Cargo group (`major`/`minor`/`patch`, `open-pull-requests-limit: 15`), and Architecture SSOT promoted to `status: "current"`.
+- **Phase 702 (`JJ-01..08`):** Upgraded `jj-lib` `0.42 -> 0.48` (`rust-version = "1.97.1"`), three-part `(JjChangeId, JjCommitId, JjOperationId)` identity, bounded ignore-chain `SnapshotOptions`, lock-free `RepoLoader::load_at_head`, collision-free keyed workspaces, segment-aware `BookmarkFirewall`, non-interactive curation + committed `op restore`, colocated raw-Git import, and `vcs_bridge` (`vox-vcs` `61/61`).
+- **Phase 703 (`CAPSULE-01..04`, `COORD-01..05`):** `ProjectCapsuleV1`, atomic `ProjectCapsuleStore`, scoped KB shard sync, `CrossRepoChangeStack` two-phase rollback, source-scoped `CrossTabIntentRegistry`, `EphemeralEnvAllocator`, length-prefixed `vox_crypto::secure_hash` `SingleFlightDedupBus`, auto-rebase + `update_stale`, and algebraic `ConflictResolutionTask` spawning (`vox-orchestrator-queue` `102/102`).
+- **Phase 704 (`SCHED-01..06`):** Unified multi-source agent registration, pure L2 `PityFairQueue` (`<= 75%` monopoly cap, ceiling override), VRAM affinity batching with `LocalGpu`/`LanMeshPeer`/`CloudBurst` dispatch and non-colliding `LocalOnly` privacy, and 5 MCP tools synced in `catalog.v1.yaml` and `permission-modes.v2.yaml` (`risk_classes_yaml_matches_rust_table` `1/1`).
+- **Phase 705 (`GUI-01..05`, `DDD-01..04`):** `ProjectTabsBar` (hidden when empty for `<= 44px` VUV header budget), calm 4-zone `ProjectCommandCenterView` with What & Why tooltips, zero emoji slop, `reqSeqRef` stale-switch guard, inline restore error reporting, live Scenarios A–C (`project_tabs_jj_pity_chaos` `3/3`), and Scenario D (Playwright Light & Dark CV captures `2/2`, Vitest `10/10`).
+
+### What Worked
+- **Cross-Model Doubt-Driven Audits (OpenAI Codex `gpt-6-luna`):** Caught 8 concrete plan/architecture flaws (`CDX-01..08`) before execution, including two-phase bookmark rollback, zero-new-edge chaos test placement, `permission-modes.v2.yaml` parity, and `ProjectTabContext` wiring.
+- **5-Axis `/gsd-code-review --fix` + Retroactive STRIDE (`17/17` threats closed):** Remediated `24/24` findings (`CR-01..08`, `WR-01..16`) plus `IN-01..03`, catching `op_restore` transaction persistence, `WorkspaceKey` delimiter collision, `SingleFlightDedupBus` lost wakeups, and `LocalOnly` privacy map overwrites.
+- **Isolated PR Worktree & Cache Seeding:** Cherry-picking onto clean `origin/main` worktrees isolated `v12.4` from 45+ unrelated sibling dirty files; dispatching `cache-seed.yml` on `main` unblocked cold-cache 30-min timeouts on `CI / Linux` and Merge Queue shards.
+
+### What Was Inefficient
+- **GitHub Actions 10 GB LRU Cache Eviction & Runner Hangs:** `nightly.yml` evicted `v0-rust-workspace-Linux-x64-*`, causing a cold-build 30-min timeout on PR CI; additionally, Merge Queue run `51841847720` timed out on `actions/checkout@v7` (`git fetch`) in `shard 3` (`eastus2` runner hang) before passing cleanly on retry `51849164799`.
+- **Two `origin/main` Merges During PR Flight:** PR #903 (`cargo-audit` bumps) and PR #905 (`v12.1`) merged while PR #907 was in flight, requiring clean merges (`c18575bee` keeping `jj-lib = "0.48"` + PR #903 pins, and `20d422504` regenerating 2 API docs via `vox ci crate-api-sync --write`).
+- **Pre-push Clippy Scope:** `dedup_bus.rs` (`await-holding-lock`), `pity_types.rs` (`field-reassign-with-default`), and `cross_repo_stack.rs` (`useless-conversion`) slipped past unit tests and required a 6-crate `cargo clippy --all-targets -- -D warnings` pass (`14be48340`).
+
+### Patterns Established
+- Always run `cargo clippy --locked --all-targets -p <touched crates> -- -D warnings` before pushing PR branches that touch multiple crates.
+- When `Swatinem/rust-cache@v2` reports `No cache found` on PR `CI`, dispatch `cache-seed.yml --ref main` before rerunning failed legs.
+- Check `git diff --name-only` for `Cargo.toml`/`Cargo.lock` when merging `origin/main`; keep `Cargo.lock` from `origin/main` (`--theirs`) and run a minimal targeted `cargo check -p <crate>` to avoid reverting upstream security bumps.
+
+### Key Lessons
+- Guard header-adjacent UI bars (like `ProjectTabsBar`) so empty states render `null` and never blow the `<= 44px` VUV header budget tested by unrelated Playwright specs.
+- Avoid citing unwired/unshipped CLI subcommands (`vox project`, `vox vcs`) in `docs/src/` SSOT prose — `vox audit docs --check-drift` catches them immediately.
+
+---
+
 ## Milestone: v12.1 (`workspace-context-spokes-v121`) — Workspace-Aware Polyglot Context, Honest Spoke Routing & Multi-Language Oratio (+ Build-Broker Hardening)
 
 **Shipped:** 2026-12-25 | **Phases:** `6` (`Phases 684–689`) | **Requirements:** `24/24` (`100%`) | **PR:** #905 (`8cd57a0d2856d5728706d2e10f854403db802bb2`, 90 files, +7,902 / -360)
