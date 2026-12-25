@@ -1,0 +1,20 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "workstream": "project-tabs-jj-pity-mesh-v124",
+  "milestone": "v12.4 — Multi-Repo Project-Tab Harness, Jujutsu Workspace Engine, Cross-Tab Coordinator & Pity-Timer Mesh Scheduler",
+  "status": "planned",
+  "phases": [
+    { "number": 701, "name": "Research Briefs, Pitfall Matrix, Dependabot & Architecture SSOT", "status": "complete" },
+    { "number": 702, "name": "Colocated jj-lib 0.48 Workspace Engine & Bookmark Firewall", "status": "planned" },
+    { "number": 703, "name": "Multi-Repo Project Capsule, Cross-Tab Bus & Conflict Workflow", "status": "planned" },
+    { "number": 704, "name": "Pity-Timer + Model-Affinity Mesh & Cloud Scheduler", "status": "planned" },
+    { "number": 705, "name": "Command Center GUI, 4-Scenario Chaos Suite & CV Gate", "status": "planned" }
+  ],
+  "next": {
+    "command": "/gsd-execute-phase 702 --ws project-tabs-jj-pity-mesh-v124",
+    "label": "Execute Phase 702 Wave 1 (702-01)",
+    "reason": "All 10 plans authored and 8/8 Codex DDD findings reconciled in DOUBT-RECONCILIATION.md; ready for Wave 1 execution"
+  },
+  "updated_at": "2026-12-25T07:00:00Z"
+}
