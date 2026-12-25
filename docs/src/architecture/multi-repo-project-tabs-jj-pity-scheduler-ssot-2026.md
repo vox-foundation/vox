@@ -50,7 +50,7 @@ All additions conform strictly to existing layer ordering with zero new inversio
 | **L0** | `vox-orchestrator-types`, `vox-mesh-types` | Pure data contracts: `ProjectId`, `ProjectCapsuleSpec`, `ProjectRepoBinding`, `AgentSourceKind`, `IntentLeaseSpec`, `WorkDedupKey`, `PitySchedulePolicy`, `PityScoreBreakdown`, `JjChangeId`, `JjCommitId`, `JjOperationId`. |
 | **L2** | `vox-repository`, `vox-orchestrator-queue` | Multi-repo project manifest persistence, `EphemeralEnvAllocator` (port ranges, DB path, `target/ws-slot-<k>`), `CrossTabIntentRegistry`, `SingleFlightDedupBus`, and pure `PityFairQueue` state machine. |
 | **L3** | `vox-vcs`, `vox-orchestrator`, `vox-orchestrator-mcp`, `vox-populi` | `jj-lib 0.48` engine (`jj_backend.rs` sole `jj_lib::` boundary), multi-workspace `JjActorPool`, `BookmarkFirewall`, non-interactive `split`/`squash`/`absorb`/`abandon`, `op restore` checkpoints, `ConflictResolutionTask` orchestration, pity-timer mesh/cloud dispatch, and MCP tools (`vox_project_*`, `vox_jj_*`, `vox_scheduler_*`). |
-| **L5** | `vox-cli`, `vox-gui` | In-process `vox project` / `vox vcs` CLI commands (retiring raw `Command::new("jj")` subprocess calls) and the calm 4-zone Project Command Center GUI (`ProjectTabsBar`, `ProjectCommandCenterView`, `JjChangeGraphPanel`, `WorkspaceMatrixCard`, `PitySchedulerTelemetryStrip`). |
+| **L5** | `vox-cli`, `vox-gui` | In-process `vox-vcs` integration (retiring raw `Command::new("jj")` subprocess calls; `commands/vcs.rs` remains unwired until CLI surface exposure is promoted) and the calm 4-zone Project Command Center GUI (`ProjectTabsBar`, `ProjectCommandCenterView`, `JjChangeGraphPanel`, `WorkspaceMatrixCard`, `PitySchedulerTelemetryStrip`). |
 
 ## 2. Core Data Contracts
 
