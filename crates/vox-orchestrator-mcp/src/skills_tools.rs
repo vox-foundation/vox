@@ -433,6 +433,17 @@ pub async fn skill_run(state: &ServerState, params: SkillRunParams) -> String {
     }
 }
 
+/// Record an empirical skill outcome into `VoxDb` `reliability_scores` (`entity_type = 'skill'`).
+/// Returns `true` when persisted to the connected DB, `false` when DB is absent or write fails.
+pub async fn record_skill_outcome(state: &ServerState, skill_id: &str, success: bool) -> bool {
+    let Some(db) = state.db.as_ref() else {
+        return false;
+    };
+    db.record_skill_reliability_observation(skill_id, success)
+        .await
+        .is_ok()
+}
+
 #[cfg(test)]
 mod provenance_tests {
     use std::path::Path;
@@ -447,5 +458,24 @@ mod provenance_tests {
         assert!(is_removable(dir));
         // license_hint returns "" for a path with no LICENSE file.
         assert_eq!(license_hint(dir), "");
+    }
+
+    #[tokio::test]
+    async fn record_skill_outcome_persists_to_reliability_scores_when_db_present() {
+        let state = crate::server_state::ServerState::new_test().await;
+        let wrote = super::record_skill_outcome(&state, "gsd-plan-phase", true).await;
+        if let Some(db) = state.db.as_ref() {
+            assert!(wrote, "expected DB write to succeed when state.db is Some");
+            let score = db
+                .get_skill_reliability("gsd-plan-phase")
+                .await
+                .expect("read reliability");
+            assert!(
+                score.is_some_and(|v| v > 0.5),
+                "Laplace-smoothed success score should exceed 0.5, got {score:?}"
+            );
+        } else {
+            assert!(!wrote, "expected false when state.db is None");
+        }
     }
 }

@@ -1,9 +1,11 @@
 import React from 'react';
 
-export type ContextSliceKey = 'system' | 'kb' | 'ast' | 'history';
+export type ContextSliceKey = 'system' | 'skills' | 'mcp' | 'kb' | 'ast' | 'history';
 
 export interface ContextSliceBreakdown {
   systemTokens: number;
+  skillsTokens?: number;
+  mcpTokens?: number;
   kbTokens: number;
   astTokens: number;
   historyTokens: number;
@@ -30,6 +32,8 @@ export interface ContextWindowMeterProps {
   cacheHitPct?: number;
   /** Empirical per-segment BPE token breakdown when available from the harness. */
   sliceBreakdown?: ContextSliceBreakdown;
+  /** Active VoxMens LoRA spoke currently resident in unified memory, if any. */
+  activeSpoke?: string | null;
   /** Controlled active slice filter for inspecting a specific context segment. */
   activeSliceFilter?: ContextSliceKey | null;
   /** Callback invoked when the operator clicks a context slice pill. */
@@ -68,6 +72,7 @@ export function ContextWindowMeter({
   cacheReadTokens,
   cacheHitPct,
   sliceBreakdown,
+  activeSpoke,
   activeSliceFilter,
   onSliceSelect,
 }: ContextWindowMeterProps) {
@@ -106,13 +111,22 @@ export function ContextWindowMeter({
   })();
 
   // Empirical or threshold/reclaim-bounded slice breakdown
-  const { sysSliceTokens, kbSliceTokens, astSliceTokens, histSliceTokens } = (() => {
+  const { sysSliceTokens, skillsSliceTokens, mcpSliceTokens, kbSliceTokens, astSliceTokens, histSliceTokens } = (() => {
     if (safeUsed === 0) {
-      return { sysSliceTokens: 0, kbSliceTokens: 0, astSliceTokens: 0, histSliceTokens: 0 };
+      return {
+        sysSliceTokens: 0,
+        skillsSliceTokens: 0,
+        mcpSliceTokens: 0,
+        kbSliceTokens: 0,
+        astSliceTokens: 0,
+        histSliceTokens: 0,
+      };
     }
     if (sliceBreakdown) {
       return {
         sysSliceTokens: Math.max(0, Math.round(sliceBreakdown.systemTokens)),
+        skillsSliceTokens: Math.max(0, Math.round(sliceBreakdown.skillsTokens ?? 0)),
+        mcpSliceTokens: Math.max(0, Math.round(sliceBreakdown.mcpTokens ?? 0)),
         kbSliceTokens: Math.max(0, Math.round(sliceBreakdown.kbTokens)),
         astSliceTokens: Math.max(0, Math.round(sliceBreakdown.astTokens)),
         histSliceTokens: Math.max(0, Math.round(sliceBreakdown.historyTokens)),
@@ -128,7 +142,7 @@ export function ContextWindowMeter({
     const afterKb = Math.max(0, afterSys - kb);
     const ast = Math.min(afterKb, Math.max(0, Math.round(reclaimedToolTokens ?? 0)));
     const hist = Math.max(0, afterKb - ast);
-    return { sysSliceTokens: sys, kbSliceTokens: kb, astSliceTokens: ast, histSliceTokens: hist };
+    return { sysSliceTokens: sys, skillsSliceTokens: 0, mcpSliceTokens: 0, kbSliceTokens: kb, astSliceTokens: ast, histSliceTokens: hist };
   })();
 
   const sliceSpecs: Array<{
@@ -137,12 +151,16 @@ export function ContextWindowMeter({
     fullLabel: string;
     tokens: number;
     fill: string;
+    showWhenZero: boolean;
   }> = [
-    { key: 'system', shortLabel: 'Sys', fullLabel: 'Instructions & Reserve', tokens: sysSliceTokens, fill: 'var(--color-accent-secondary)' },
-    { key: 'kb', shortLabel: 'KB', fullLabel: 'Pinned Files & Cache', tokens: kbSliceTokens, fill: 'rgb(var(--brass))' },
-    { key: 'ast', shortLabel: 'AST', fullLabel: 'Code & Tool AST', tokens: astSliceTokens, fill: 'var(--color-status-pass)' },
-    { key: 'history', shortLabel: 'Hist', fullLabel: 'Turn History', tokens: histSliceTokens, fill: 'var(--color-status-info)' },
+    { key: 'system', shortLabel: 'Sys', fullLabel: 'System Instructions & Reserve', tokens: sysSliceTokens, fill: 'var(--color-accent-secondary)', showWhenZero: true },
+    { key: 'skills', shortLabel: 'Skills', fullLabel: 'Active Skills', tokens: skillsSliceTokens, fill: 'var(--color-accent-default)', showWhenZero: Boolean(sliceBreakdown?.skillsTokens !== undefined) },
+    { key: 'mcp', shortLabel: 'MCP', fullLabel: 'MCP Tool Schemas', tokens: mcpSliceTokens, fill: 'var(--color-status-warn)', showWhenZero: Boolean(sliceBreakdown?.mcpTokens !== undefined) },
+    { key: 'kb', shortLabel: 'KB', fullLabel: 'Pinned Files & Cache', tokens: kbSliceTokens, fill: 'rgb(var(--brass))', showWhenZero: true },
+    { key: 'ast', shortLabel: 'AST', fullLabel: 'Code & Tool AST', tokens: astSliceTokens, fill: 'var(--color-status-pass)', showWhenZero: true },
+    { key: 'history', shortLabel: 'Hist', fullLabel: 'Conversation History', tokens: histSliceTokens, fill: 'var(--color-status-info)', showWhenZero: true },
   ];
+  const visibleSliceSpecs = sliceSpecs.filter((s) => s.showWhenZero || s.tokens > 0);
   const totalSliceTokens = sliceSpecs.reduce((acc, s) => acc + s.tokens, 0);
   const activeSpec = selectedSlice ? sliceSpecs.find((s) => s.key === selectedSlice) ?? null : null;
 
@@ -257,7 +275,7 @@ export function ContextWindowMeter({
 
       {/* Interactive slice filter pills (sibling of role="meter" so axe nested-interactive stays 0) */}
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Context token slices">
-        {sliceSpecs.map((s) => {
+        {visibleSliceSpecs.map((s) => {
           const isSelected = selectedSlice === s.key;
           return (
             <button
@@ -338,6 +356,17 @@ export function ContextWindowMeter({
           </span>
         </div>
       </div>
+
+      {activeSpoke !== undefined && (
+        <div
+          data-testid="context-meter-active-spoke"
+          title="What it is: Currently loaded local specialist adapter. Why it exists: Shows which domain adapter occupies GPU memory right now."
+          className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-overlay-subtle px-2 py-0.5 text-[11px]"
+        >
+          <span className="text-text-muted">Active Adapter</span>
+          <span className="font-mono text-text-primary">{activeSpoke || 'Base model'}</span>
+        </div>
+      )}
     </div>
   );
 }

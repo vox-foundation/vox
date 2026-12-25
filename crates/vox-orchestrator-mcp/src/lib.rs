@@ -67,8 +67,12 @@ pub mod benchmark_tools;
 /// Chromium CDP browser automation (`vox_browser_*`).
 #[cfg(feature = "heavy-browser")]
 pub mod browser_tools;
+/// Bidirectional `brPrompts` <-> `agentskills.io` `SKILL.md` sync and overlay adapter (`v12.6`).
+pub mod brprompts_sync;
 /// Trusted caller role for browser control-lock authorization.
 pub mod caller_role;
+/// 3-tier context-width governance, GSD-primary precedence, `BrainstormHandoff`, and leased lifecycle (`v12.6`).
+pub mod capability_lifecycle;
 /// `vox_capability_explain` / `vox_capability_features`: answers from the embedded capability index.
 pub mod capability_tools;
 pub mod capture_exempt;
@@ -159,6 +163,8 @@ pub mod session_identity;
 /// Speech → codegen orchestration (`vox_speech_to_code`).
 #[cfg(feature = "oratio-rerank")]
 pub mod speech_pipeline_tools;
+/// `VoxMens` spoke hot-swap coordinator, skill telemetry, A/B eval, and tweak proposals (`v12.6`).
+pub mod spoke_telemetry_coordinator;
 pub mod sync_poison;
 /// Orchestrator task submit/status/cancel/drain tools.
 pub mod task_tools;

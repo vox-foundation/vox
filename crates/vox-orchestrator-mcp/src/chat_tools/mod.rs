@@ -335,7 +335,9 @@ pub async fn build_system_prompt_with_skill(
             reliability: reliability.get(&m.name).copied(),
         })
         .collect();
-    prompt.push_str(&skill_catalog::render_skill_catalog(&skill_entries, 24));
+    prompt.push_str(&crate::capability_lifecycle::render_tier0_compact_manifest(
+        &skill_entries,
+    ));
 
     // Pinned-skill ("tier-pinned") disclosure: inject the full SKILL.md body
     // for an explicitly selected skill. Matched by id or name; works on the

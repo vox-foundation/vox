@@ -459,6 +459,7 @@ pub fn apply_chatarc_choice_to_turn(
 /// text (less after `format!` overhead is amortized); no other documented
 /// system-prompt token budget in this codebase caps this section tighter, so
 /// this raise is not currently in conflict with anything else found.
+#[cfg(test)]
 const DESC_CAP: usize = 1024;
 /// Max bytes of a pinned skill body injected directly.
 const PINNED_BODY_CAP: usize = 32 * 1024;
@@ -472,6 +473,7 @@ const PINNED_BODY_CAP: usize = 32 * 1024;
 /// When `entries.len() > max`, the dropped names are logged via
 /// `tracing::info!` — the cap silently dropping a late-ranked skill was the
 /// original bug (Task 3.1 / finding F6a); it is no longer silent.
+#[cfg(test)]
 pub(crate) fn render_skill_catalog(entries: &[CatalogEntry], max: usize) -> String {
     if entries.is_empty() || max == 0 {
         return String::new();

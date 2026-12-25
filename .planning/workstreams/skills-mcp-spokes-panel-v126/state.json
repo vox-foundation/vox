@@ -1,0 +1,12 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v12.6",
+  "phases": ["712", "713", "714", "715", "716"],
+  "next": {
+    "command": "git push",
+    "label": "Push scoped v12.6 commit",
+    "reason": "All 5 slices, vox skill sync/eval, 5-axis review fixes (716-REVIEW.md), and tests (14/14 Rust, 39/39 Vitest, 2/2 Playwright) complete and committed locally."
+  },
+  "updated_at": "2026-12-25T21:41:00.000Z"
+}

@@ -2,10 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Glass } from '../../ui/Glass';
 import { Icon, PlanStepGlyph } from '../../ui/Icons';
 import { ContextWindowMeter } from './ContextWindowMeter';
+import {
+  CapabilitiesPanel,
+  type CapabilityMcpItem,
+  type CapabilityPrecedence,
+  type CapabilitySkillItem,
+  type CapabilitySpokeItem,
+  type CapabilityTriggerMode,
+} from './CapabilitiesPanel';
 import { useLabel } from '../../../hooks/useLanguage';
 import { useMetricSeries, type MetricPoint } from '../../../hooks/useMetricSeries';
 import {
   getContextBudget,
+  invokeCmd,
   setContextBudgetStrategy,
   clearSessionToolResults,
   getSessionContextPins,
@@ -284,7 +293,111 @@ export function ChatExecutionRail({
   const [gitCheckpoints, setGitCheckpoints] = useState<VcsCheckpointRecordDto[]>([]);
   const [restoredRefBanner, setRestoredRefBanner] = useState<string | null>(null);
   const [sessionInteropOpen, setSessionInteropOpen] = useState(false);
+  const [capSkills, setCapSkills] = useState<CapabilitySkillItem[]>([]);
+  const [capMcpServers, setCapMcpServers] = useState<CapabilityMcpItem[]>([]);
+  const [capSpokes, setCapSpokes] = useState<CapabilitySpokeItem[]>([]);
   const activeRouteStatus = useMemo(() => getActiveTransportRouteStatus(), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const callMcp = (tool: string, args: Record<string, unknown> = {}) => {
+      if (typeof invokeCmd !== 'function') {
+        return Promise.resolve(null);
+      }
+      return invokeCmd<{ result?: unknown }>('invoke_mcp_tool', { tool, args })
+        .then((res) => {
+          const inner = res?.result;
+          if (inner && typeof inner === 'object' && 'data' in inner) {
+            return (inner as { data?: unknown }).data ?? null;
+          }
+          return inner ?? null;
+        })
+        .catch(() => null);
+    };
+
+    const classifyPrecedence = (id: string): CapabilityPrecedence => {
+      const norm = id.trim().replace(/^superpowers:/i, '').toLowerCase();
+      if (norm.startsWith('gsd-')) return 'gsd_primary';
+      if (norm === 'brainstorming') return 'brainstorm_upstream';
+      if (
+        [
+          'writing-plans',
+          'executing-plans',
+          'subagent-driven-development',
+          'dispatching-parallel-agents',
+          'verification-before-completion',
+          'requesting-code-review',
+          'finishing-a-development-branch',
+        ].includes(norm)
+      ) {
+        return 'shadowed_by_gsd';
+      }
+      return 'standard';
+    };
+
+    void Promise.all([
+      callMcp('vox_skill_list'),
+      callMcp('vox_list_mcp_servers'),
+      callMcp('vox_local_model_status'),
+    ]).then(([skillRaw, mcpRaw, spokeRaw]) => {
+      if (cancelled) return;
+      if (Array.isArray(skillRaw)) {
+        const mappedSkills: CapabilitySkillItem[] = skillRaw
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => {
+            const id = String(item.id ?? item.name ?? '');
+            const name = String(item.name ?? id);
+            const desc = String(item.description ?? '');
+            return {
+              id,
+              name,
+              precedence: classifyPrecedence(id),
+              triggerMode: 'auto_trigger',
+              syncState: 'local_only',
+              active: false,
+              estimatedTokens: Math.max(16, Math.ceil(desc.length / 4)),
+              passRateLiftPct: null,
+              suggestedTweak: null,
+              instructions: desc,
+            };
+          });
+        setCapSkills(mappedSkills);
+      }
+      if (mcpRaw && typeof mcpRaw === 'object' && Array.isArray((mcpRaw as { mcps?: unknown }).mcps)) {
+        const mcps = (mcpRaw as { mcps: Array<Record<string, unknown>> }).mcps;
+        setCapMcpServers(
+          mcps.map((m) => {
+            const name = String(m.mcp_name ?? m.alias ?? 'mcp');
+            const toolCount = Number(m.tool_count ?? 0);
+            return {
+              id: name,
+              name,
+              toolCount,
+              estimatedTokens: toolCount * 120,
+              active: toolCount > 0,
+            };
+          }),
+        );
+      }
+      if (spokeRaw && typeof spokeRaw === 'object') {
+        const s = spokeRaw as Record<string, unknown>;
+        const activeModel = typeof s.active_model === 'string' && s.active_model.trim() ? s.active_model.trim() : null;
+        if (activeModel) {
+          setCapSpokes([
+            {
+              id: activeModel,
+              vramMb: Number(s.vram_mb ?? 0),
+              active: Boolean(s.running ?? true),
+            },
+          ]);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     const tid = sessionId ?? 'default-session';
@@ -1012,6 +1125,7 @@ export function ChatExecutionRail({
             maxTokens={budget.max_context_tokens}
             thresholdTokens={budget.threshold_tokens}
             strategy={budget.strategy}
+            activeSpoke={postureAudit?.spoke_policy ?? sessionPosture?.spoke_policy ?? null}
             reclaimedToolTokens={reclaimedToolTokens || compactionAudit?.reclaimed_tool_tokens}
             onClearToolOutputs={
               sessionId
@@ -1044,6 +1158,50 @@ export function ChatExecutionRail({
             }}
           />
         )}
+
+        <CapabilitiesPanel
+          skills={capSkills}
+          mcpServers={capMcpServers}
+          spokes={capSpokes}
+          onUnloadSkill={(id) => {
+            setCapSkills((prev) => prev.map((s) => (s.id === id ? { ...s, active: false } : s)));
+          }}
+          onTriggerModeChange={(id: string, mode: CapabilityTriggerMode) => {
+            setCapSkills((prev) => prev.map((s) => (s.id === id ? { ...s, triggerMode: mode } : s)));
+            if (typeof invokeCmd === 'function') {
+              void invokeCmd('invoke_mcp_tool', {
+                tool: 'vox_gui_preference_set',
+                args: { key: `gui.skill_trigger.${id}`, value: mode },
+              }).catch(() => {});
+            }
+          }}
+          onSaveOverlay={(id, instructions, scopeFilter) => {
+            setCapSkills((prev) =>
+              prev.map((s) => (s.id === id ? { ...s, instructions, scopeFilter } : s)),
+            );
+            if (typeof invokeCmd === 'function') {
+              void invokeCmd('invoke_mcp_tool', {
+                tool: 'vox_gui_preference_set',
+                args: {
+                  key: `gui.skill_overlay.${id}`,
+                  value: JSON.stringify({ instructions, scopeFilter }),
+                },
+              }).catch(() => {});
+            }
+          }}
+          onUnloadMcp={(id) => {
+            setCapMcpServers((prev) => prev.map((m) => (m.id === id ? { ...m, active: false } : m)));
+          }}
+          onEvictSpoke={(id) => {
+            setCapSpokes((prev) => prev.filter((sp) => sp.id !== id));
+            if (typeof invokeCmd === 'function') {
+              void invokeCmd('invoke_mcp_tool', {
+                tool: 'vox_local_model_down',
+                args: { model: id },
+              }).catch(() => {});
+            }
+          }}
+        />
 
         {(budget || compactionAudit || postureAudit || sessionPosture) && (() => {
           const effStrategy = compactionAudit?.strategy ?? budget?.strategy ?? sessionPosture?.compaction_strategy ?? 'balanced';
