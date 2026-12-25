@@ -234,6 +234,15 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         | "vox_vcs_status" => parse_obj(
             r#"{"type":"object","additionalProperties":true,"description":"Tool-specific JSON; see vcs_tools handlers."}"#,
         ),
+        "vox_project_capsule_list" | "vox_jj_workspace_status" | "vox_scheduler_queue_status" => {
+            parse_obj(r#"{"type":"object","additionalProperties":false}"#)
+        }
+        "vox_project_capsule_upsert" => parse_obj(
+            r#"{"type":"object","properties":{"project_id":{"type":"string"},"slug":{"type":"string","pattern":"^[a-z0-9_-]{1,64}$"},"display_name":{"type":"string"},"priority_tier":{"type":"string","enum":["foreground_interactive","active_background","scheduled_batch"]},"repo_bindings":{"type":"array"},"scoped_instructions":{"type":"string"},"pinned_kb_shards":{"type":"array","items":{"type":"string"}},"protected_bookmarks":{"type":"array","items":{"type":"string"}},"created_at_ms":{"type":"integer","minimum":0}},"required":["project_id","slug","display_name","priority_tier","repo_bindings","scoped_instructions","pinned_kb_shards","protected_bookmarks","created_at_ms"],"additionalProperties":false}"#,
+        ),
+        "vox_jj_op_restore" => parse_obj(
+            r#"{"type":"object","properties":{"op_id":{"type":"string","pattern":"^[0-9a-fA-F]{1,128}$"}},"required":["op_id"],"additionalProperties":false}"#,
+        ),
 
         // ── DB digest tools ──────────────────────────────────────────────────
         "vox_db_schema" | "vox_db_relationships" | "vox_db_data_flow" => {

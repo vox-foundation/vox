@@ -24456,6 +24456,48 @@ operations:
     requires:
     - llm_facade
   cli: null
+- id: jj.op_restore
+  title: JJ Operation Restore
+  description: Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: repository
+  reversible: false
+  requires_repo: true
+  preferred_for_models: false
+  human_takeover_friendly: true
+  mens_planner_visible: false
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_jj_op_restore
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: jj.workspace_status
+  title: JJ Workspace Status
+  description: Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_jj_workspace_status
+    http_read_role_eligible: true
+    exposure: public
+    requires: []
+  cli: null
 - id: journey.canonical.steps
   title: Journey Canonical Steps
   description: List ordered canonical developer-journey steps from Codex (SSOT `developer_journey_steps`).
@@ -30295,6 +30337,48 @@ operations:
     requires:
     - memory
   cli: null
+- id: project.capsule_list
+  title: Project Capsule List
+  description: List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_project_capsule_list
+    http_read_role_eligible: true
+    exposure: public
+    requires: []
+  cli: null
+- id: project.capsule_upsert
+  title: Project Capsule Upsert
+  description: Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  preferred_for_models: false
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_project_capsule_upsert
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
 - id: project.init
   title: Project Init
   description: Scaffold `Vox.toml`, `src/main.vox`, `.vox_modules/`, or a skill markdown file — parity with `vox init` under the bound repo root (optional `target_subdir`).
@@ -32719,6 +32803,27 @@ operations:
     exposure: operator
     requires:
     - compiler
+  cli: null
+- id: scheduler.queue_status
+  title: Scheduler Queue Status
+  description: Return read-only pity-timer scheduler policy and active queue score breakdowns.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: false
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_scheduler_queue_status
+    http_read_role_eligible: true
+    exposure: public
+    requires: []
   cli: null
 - id: schola.submit
   title: Schola Submit
