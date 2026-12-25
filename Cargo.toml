@@ -398,7 +398,7 @@ which              = "8"
 ctrlc              = "3.4"
 proptest           = { version = "1", default-features = false, features = ["std"] }
 # File watching
-notify             = "8"
+notify             = "9"
 # Audio
 cpal               = "0.15"
 # Binary / stream utilities
