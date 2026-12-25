@@ -374,7 +374,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("bomb.bin", opts).expect("start file");
             w.write_all(&payload).expect("write");
             w.finish().expect("finish");
@@ -392,7 +392,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("vox.exe", opts).expect("start file");
             w.write_all(b"binary").expect("write");
             w.finish().expect("finish");

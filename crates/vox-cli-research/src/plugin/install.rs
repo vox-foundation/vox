@@ -888,7 +888,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("../escaped.txt", opts).expect("start file");
             w.write_all(b"pwned").expect("write");
             w.finish().expect("finish");
@@ -916,7 +916,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("bomb.bin", opts).expect("start file");
             w.write_all(&payload).expect("write");
             w.finish().expect("finish");
@@ -969,7 +969,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("Plugin.toml", opts).expect("start file");
             w.write_all(b"[plugin]\n").expect("write");
             w.finish().expect("finish");

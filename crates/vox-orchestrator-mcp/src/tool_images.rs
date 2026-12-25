@@ -1,7 +1,7 @@
 //! Strip `image_base64` from MCP tool JSON and optionally keep the decoded PNG.
 
 use base64::Engine;
-use rmcp::model::Content;
+use rmcp::model::ContentBlock;
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -179,19 +179,19 @@ pub fn mcp_contents_for_tool_json(
     tool_name: &str,
     result_json: &str,
     cache_root: &Path,
-) -> Vec<Content> {
+) -> Vec<ContentBlock> {
     if !FRAME_IMAGE_TOOL_NAMES.contains(&tool_name) {
-        return vec![Content::text(result_json.to_string())];
+        return vec![ContentBlock::text(result_json.to_string())];
     }
     let mut promoted = promote_tool_image(result_json);
     if promoted.json.get("success") != Some(&serde_json::Value::Bool(true)) {
-        return vec![Content::text(json_text(&promoted))];
+        return vec![ContentBlock::text(json_text(&promoted))];
     }
     attach_image_from_cached_path(cache_root, &mut promoted);
-    let mut out = vec![Content::text(json_text(&promoted))];
+    let mut out = vec![ContentBlock::text(json_text(&promoted))];
     if let Some(img) = promoted.image {
         let b64 = base64::engine::general_purpose::STANDARD.encode(&img.bytes);
-        out.push(Content::image(b64, img.mime));
+        out.push(ContentBlock::image(b64, img.mime));
     }
     out
 }
