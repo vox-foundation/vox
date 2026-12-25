@@ -1,0 +1,12 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v12.1",
+  "phases": ["684", "685", "686", "687", "688", "689"],
+  "next": {
+    "command": "/gsd-ship",
+    "label": "Ship Milestone v12.1",
+    "reason": "Phases 684-689 verified, reviewed (status: clean), and security-audited (threats_open: 0)"
+  },
+  "updated_at": "2026-12-25T11:38:00.000Z"
+}

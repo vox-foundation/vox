@@ -5251,3 +5251,29 @@ variables:
     required: false
     introduced_in: "0.7.0"
     description: "Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process."
+  - name: "VOX_BROKER_RUN_TIMEOUT_SECS"
+    owner_crate: "vox-cargo-shim"
+    kind: "int"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Post-queue active execution timeout in seconds for vox-cargo-shim (defaults: 900s fast lane, 1800s heavy lane; 0 disables)."
+  - name: "VOX_BROKER_HEARTBEAT_SECS"
+    owner_crate: "vox-cargo-shim"
+    kind: "int"
+    required: false
+    introduced_in: "0.7.0"
+    default: "30"
+    description: "Stderr wait-heartbeat interval in seconds while queued in vox-cargo-shim (0 disables periodic heartbeats)."
+  - name: "VOX_BROKER_LANE"
+    owner_crate: "vox-build-queue"
+    kind: "string"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Optional explicit scheduling lane override for vox-cargo-shim (fast or heavy)."
+  - name: "VOX_BROKER_FAST_LANE"
+    owner_crate: "vox-build-queue"
+    kind: "bool"
+    required: false
+    introduced_in: "0.7.0"
+    default: "1"
+    description: "Set to 0/false/no/off to disable the dedicated fast-lane slot (slot_fast) in vox-build-queue."

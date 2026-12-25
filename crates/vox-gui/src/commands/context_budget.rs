@@ -61,8 +61,11 @@ pub struct SessionChatPostureDto {
     pub cv_mode: Option<String>,
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
 }
-
 pub(crate) fn pins_pref_key(session_id: Option<&str>) -> String {
     match session_id.map(str::trim).filter(|s| !s.is_empty()) {
         Some(sid) => format!("gui.session_context_pins.{sid}"),
@@ -450,6 +453,8 @@ mod tests {
             compaction_strategy: Some("conservative".into()),
             cv_mode: Some("auto".into()),
             cv_max_passes: Some(2),
+            target_profile: Some("python".into()),
+            spoke_policy: Some("base_plus_harness".into()),
         };
         let raw_json = serde_json::to_string(&posture).unwrap();
         let b = FakeBackend::new()

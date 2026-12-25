@@ -344,6 +344,19 @@ const CORE_DAILY_DRIVER_TOOLS: &[&str] = &[
     "vox_verify_task_claims",
 ];
 
+/// Neutral polyglot core priority tools surfaced when a turn targets a foreign-language or
+/// general workspace with no specific Vox spoke match (`HARNESS-03`).
+pub const POLYGLOT_CORE_PRIORITY_TOOLS: &[&str] = &[
+    "vox_apply_structured_edit",
+    "vox_repo_query_file",
+    "vox_repo_query_text",
+    "vox_run_tests",
+    "vox_terminal_exec",
+    "vox_terminal_read",
+    "vox_git_status",
+    "vox_repo_status",
+];
+
 /// Score a candidate [`McpToolRegistryEntry`] for a user turn using spoke priority, explicit pins,
 /// exact identifier mention, and lexical BM25-style token overlap (`SOTA-TOOLS-01`, `SOTA-WRITE-PRIORITY-01..02`).
 #[must_use]
@@ -353,11 +366,28 @@ pub fn score_tool_relevance_for_turn(
     spoke: vox_corpus::training::contract::OrganicSpokeKind,
     is_pinned: bool,
 ) -> i32 {
+    score_tool_relevance_for_turn_with_context(entry, user_prompt, Some(spoke), is_pinned)
+}
+
+/// Workspace-context-aware tool relevance scorer (`HARNESS-03`).
+///
+/// When `spoke` is `None` (foreign-language or general neutral turn), prioritizes
+/// [`POLYGLOT_CORE_PRIORITY_TOOLS`] instead of `.vox`-compiler tools.
+#[must_use]
+pub fn score_tool_relevance_for_turn_with_context(
+    entry: &McpToolRegistryEntry,
+    user_prompt: &str,
+    spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    is_pinned: bool,
+) -> i32 {
     let mut score = 0i32;
     if is_pinned {
         score += 1_000;
     }
-    if spoke_priority_tools(spoke).contains(&entry.name) {
+    let priority_set = spoke
+        .map(spoke_priority_tools)
+        .unwrap_or(POLYGLOT_CORE_PRIORITY_TOOLS);
+    if priority_set.contains(&entry.name) {
         score += 220;
     }
     if CORE_DAILY_DRIVER_TOOLS.contains(&entry.name) {
@@ -411,7 +441,18 @@ pub fn score_tool_relevance_for_turn(
             "vox_apply_structured_edit" | "vox_generate_code" | "vox_repo_query_file"
         )
     {
-        score += 120;
+        // Only boost `vox_generate_code` (.vox generator) when the turn is explicitly VoxLang/SpeechToCode.
+        if entry.name != "vox_generate_code"
+            || matches!(
+                spoke,
+                Some(
+                    vox_corpus::training::contract::OrganicSpokeKind::VoxLang
+                        | vox_corpus::training::contract::OrganicSpokeKind::SpeechToCode
+                )
+            )
+        {
+            score += 120;
+        }
     }
 
     score
@@ -435,12 +476,58 @@ pub fn select_tools_for_turn_ranked(
     vox_corpus::training::contract::OrganicSpokeKind,
     vox_orchestrator::models::ConversationalTurnMode,
 ) {
-    let (classified_spoke, _score, _runner_up, _ru_score, _signals, turn_mode, _used_ctx) =
-        vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
-            user_prompt,
-            prior_spoke,
-        );
-    let priority_set = spoke_priority_tools(classified_spoke);
+    let (selected, classified_opt, turn_mode) = select_tools_for_turn_ranked_with_context(
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+        None,
+    );
+    (
+        selected,
+        classified_opt.unwrap_or(vox_corpus::training::contract::OrganicSpokeKind::VoxLang),
+        turn_mode,
+    )
+}
+
+/// Workspace-context-aware spoke-conditioned tool selector (`HARNESS-03`).
+///
+/// When `workspace_ctx` is `Some`, routes turn classification through
+/// [`vox_orchestrator::models::ModelRegistry::score_conversational_turn_with_context`] so foreign
+/// or general workspaces never default to `VoxLang` or prioritize `.vox`-only compiler tools.
+#[must_use]
+pub fn select_tools_for_turn_ranked_with_context(
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    workspace_ctx: Option<&vox_orchestrator::mode::ResolvedWorkspaceContext>,
+) -> (
+    Vec<&'static McpToolRegistryEntry>,
+    Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    vox_orchestrator::models::ConversationalTurnMode,
+) {
+    let (classified_spoke, turn_mode) = if let Some(ws_ctx) = workspace_ctx {
+        let (spoke_opt, _score, _runner_up, _ru_score, _signals, mode, _used_ctx) =
+            vox_orchestrator::models::ModelRegistry::score_conversational_turn_with_context(
+                user_prompt,
+                prior_spoke,
+                ws_ctx,
+            );
+        (spoke_opt, mode)
+    } else {
+        let (spoke, _score, _runner_up, _ru_score, _signals, mode, _used_ctx) =
+            vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
+                user_prompt,
+                prior_spoke,
+            );
+        (Some(spoke), mode)
+    };
+    let priority_set = classified_spoke
+        .map(spoke_priority_tools)
+        .unwrap_or(POLYGLOT_CORE_PRIORITY_TOOLS);
 
     let mut scored: Vec<(i32, usize, &'static McpToolRegistryEntry)> = registry
         .iter()
@@ -455,8 +542,12 @@ pub fn select_tools_for_turn_ranked(
         })
         .map(|(idx, entry)| {
             let is_pinned = ctx.pin_names.contains(&entry.name);
-            let rel =
-                score_tool_relevance_for_turn(entry, user_prompt, classified_spoke, is_pinned);
+            let rel = score_tool_relevance_for_turn_with_context(
+                entry,
+                user_prompt,
+                classified_spoke,
+                is_pinned,
+            );
             (rel, idx, entry)
         })
         .collect();
@@ -471,7 +562,6 @@ pub fn select_tools_for_turn_ranked(
 
     (selected, classified_spoke, turn_mode)
 }
-
 /// Maximum number of immutable core tools locked on turn 1 (`TRIAGE-04`).
 pub const KV_MONOTONIC_CORE_CAP: usize = 6;
 
@@ -541,8 +631,45 @@ pub fn select_tools_for_turn_kv_monotonic(
     vox_corpus::training::contract::OrganicSpokeKind,
     vox_orchestrator::models::ConversationalTurnMode,
 ) {
-    let (ranked, classified_spoke, turn_mode) =
-        select_tools_for_turn_ranked(registry, skill_registry, ctx, user_prompt, prior_spoke);
+    let (active, classified_opt, turn_mode) = select_tools_for_turn_kv_monotonic_with_context(
+        shortlist,
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+        None,
+    );
+    (
+        active,
+        classified_opt.unwrap_or(vox_corpus::training::contract::OrganicSpokeKind::VoxLang),
+        turn_mode,
+    )
+}
+
+/// Workspace-context-aware monotonic KV-prefix tool selector (`HARNESS-03`, `TRIAGE-04`).
+#[must_use]
+pub fn select_tools_for_turn_kv_monotonic_with_context(
+    shortlist: &mut SessionMonotonicToolShortlist,
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    workspace_ctx: Option<&vox_orchestrator::mode::ResolvedWorkspaceContext>,
+) -> (
+    Vec<&'static McpToolRegistryEntry>,
+    Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    vox_orchestrator::models::ConversationalTurnMode,
+) {
+    let (ranked, classified_spoke, turn_mode) = select_tools_for_turn_ranked_with_context(
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+        workspace_ctx,
+    );
 
     let lanes_changed = shortlist.last_lanes.as_ref() != Some(&ctx.lanes);
     let keep_existing = |entry: &&'static McpToolRegistryEntry| -> bool {
@@ -1416,5 +1543,58 @@ mod tests {
                 .any(|e| e.name == "vox_apply_structured_edit"),
             "non-ReadOnly CORE_DAILY_DRIVER_TOOLS must not leak off-lane"
         );
+    }
+
+    #[test]
+    fn context_aware_tool_selection_uses_polyglot_core_on_foreign_python_repo() {
+        use vox_orchestrator::mode::{
+            RepoContextHints, TurnContextInput, WorkspaceTargetProfile,
+            resolve_workspace_turn_context,
+        };
+        let reg = new_registry_arc();
+        let ctx = TurnContext::default();
+        let ws_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add a table query helper for users",
+            active_file: Some("app/users.py"),
+            repo_hints: RepoContextHints {
+                python_project: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        assert_eq!(ws_ctx.target, WorkspaceTargetProfile::Python);
+        let (selected, classified, _mode) = select_tools_for_turn_ranked_with_context(
+            TOOL_REGISTRY,
+            &reg,
+            &ctx,
+            "add a table query helper for users",
+            None,
+            Some(&ws_ctx),
+        );
+        assert!(
+            classified.is_none(),
+            "generic words like table/query on a Python repo must not classify as VoxLang: {classified:?}"
+        );
+        let names: Vec<&str> = selected.iter().map(|e| e.name).collect();
+        assert!(
+            names.contains(&"vox_apply_structured_edit"),
+            "polyglot core edit tool must be surfaced: {names:?}"
+        );
+        assert!(
+            names.contains(&"vox_run_tests") || names.contains(&"vox_terminal_exec"),
+            "polyglot verification/shell tool must be surfaced: {names:?}"
+        );
+        let mut shortlist = SessionMonotonicToolShortlist::new();
+        let (mono_tools, mono_spoke, _) = select_tools_for_turn_kv_monotonic_with_context(
+            &mut shortlist,
+            TOOL_REGISTRY,
+            &reg,
+            &ctx,
+            "add a table query helper for users",
+            None,
+            Some(&ws_ctx),
+        );
+        assert!(mono_spoke.is_none());
+        assert!(!mono_tools.is_empty());
     }
 }

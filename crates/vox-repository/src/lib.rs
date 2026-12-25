@@ -24,7 +24,8 @@ pub use agent_scope::{
     agents_dir, agents_glob_repo_relative, load_agent_scopes, normalize_task_path,
 };
 pub use capabilities::{
-    RepoCapabilities, TaskCapabilityHints, merge_agent_capabilities, probe_host_capabilities,
+    RepoCapabilities, TaskCapabilityHints, WorkspaceFingerprint, merge_agent_capabilities,
+    probe_host_capabilities, probe_workspace_fingerprint,
 };
 pub use discover::{discover_repository, discover_repository_or_fallback};
 pub use ephemeral_env::{EphemeralEnvAllocator, EphemeralSlotKey, SlotLease};
@@ -168,6 +169,14 @@ pub struct RepositoryContext {
     pub vox_toml: Option<PathBuf>,
 }
 
+impl RepositoryContext {
+    /// Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`).
+    #[must_use]
+    pub fn workspace_fingerprint(&self) -> WorkspaceFingerprint {
+        probe_workspace_fingerprint(&self.root, self.capabilities)
+    }
+}
+
 /// Lightweight leaf discovery, root-resolution, and capability primitives (`STRUCT-DAG-SPEED-01`).
 ///
 /// Downstream crates that only need workspace root discovery or capability hints can import
@@ -175,8 +184,8 @@ pub struct RepositoryContext {
 pub mod core {
     pub use crate::RepositoryContext;
     pub use crate::capabilities::{
-        RepoCapabilities, TaskCapabilityHints, merge_agent_capabilities, probe_capabilities,
-        probe_host_capabilities,
+        RepoCapabilities, TaskCapabilityHints, WorkspaceFingerprint, merge_agent_capabilities,
+        probe_capabilities, probe_host_capabilities, probe_workspace_fingerprint,
     };
     pub use crate::discover::{discover_repository, discover_repository_or_fallback};
     pub use crate::error::RepositoryError;

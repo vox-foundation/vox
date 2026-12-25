@@ -51,6 +51,7 @@ here instead of pulling in the full orchestrator.
 | `task_priority` | — |
 | `trust` | — |
 | `vcs_capability` | — |
+| `workspace_context` | — |
 
 ### Structs
 
@@ -112,12 +113,12 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `HuggingFaceDedicatedEndpoint` | `pub struct HuggingFaceDedicatedEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L61-L65`](../../../crates/vox-orchestrator-types/src/lib.rs#L61-L65) | Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL. |
-| `struct` | `HuggingFaceRouterEndpoint` | `pub struct HuggingFaceRouterEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L69-L73`](../../../crates/vox-orchestrator-types/src/lib.rs#L69-L73) | Resolved router endpoint for chat; bearer token is optional for some public models but usually required. |
-| `enum` | `ChatRouteBackend` | `pub enum ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L78-L92`](../../../crates/vox-orchestrator-types/src/lib.rs#L78-L92) | Normalized HTTP/backend lane for chat route telemetry. |
-| `enum` | `ChatProviderRouteKind` | `pub enum ChatProviderRouteKind` | [`crates/vox-orchestrator-types/src/lib.rs#L97-L114`](../../../crates/vox-orchestrator-types/src/lib.rs#L97-L114) | Resolved high-level route before HTTP client configuration. |
-| `fn` | `route_backend_for_chat_route` | `pub fn route_backend_for_chat_route(route: &ChatProviderRouteKind) -> ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L117-L135`](../../../crates/vox-orchestrator-types/src/lib.rs#L117-L135) | — |
-| `fn` | `backend_telemetry_labels` | `pub fn backend_telemetry_labels(backend: ChatRouteBackend) -> (&'static str, &'static str)` | [`crates/vox-orchestrator-types/src/lib.rs#L138-L148`](../../../crates/vox-orchestrator-types/src/lib.rs#L138-L148) | — |
+| `struct` | `HuggingFaceDedicatedEndpoint` | `pub struct HuggingFaceDedicatedEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L66-L70`](../../../crates/vox-orchestrator-types/src/lib.rs#L66-L70) | Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL. |
+| `struct` | `HuggingFaceRouterEndpoint` | `pub struct HuggingFaceRouterEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L74-L78`](../../../crates/vox-orchestrator-types/src/lib.rs#L74-L78) | Resolved router endpoint for chat; bearer token is optional for some public models but usually required. |
+| `enum` | `ChatRouteBackend` | `pub enum ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L83-L97`](../../../crates/vox-orchestrator-types/src/lib.rs#L83-L97) | Normalized HTTP/backend lane for chat route telemetry. |
+| `enum` | `ChatProviderRouteKind` | `pub enum ChatProviderRouteKind` | [`crates/vox-orchestrator-types/src/lib.rs#L102-L119`](../../../crates/vox-orchestrator-types/src/lib.rs#L102-L119) | Resolved high-level route before HTTP client configuration. |
+| `fn` | `route_backend_for_chat_route` | `pub fn route_backend_for_chat_route(route: &ChatProviderRouteKind) -> ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L122-L140`](../../../crates/vox-orchestrator-types/src/lib.rs#L122-L140) | — |
+| `fn` | `backend_telemetry_labels` | `pub fn backend_telemetry_labels(backend: ChatRouteBackend) -> (&'static str, &'static str)` | [`crates/vox-orchestrator-types/src/lib.rs#L143-L153`](../../../crates/vox-orchestrator-types/src/lib.rs#L143-L153) | — |
 | `enum` | `clutch::QualityLevel` | `pub enum QualityLevel` | [`crates/vox-orchestrator-types/src/clutch.rs#L6-L11`](../../../crates/vox-orchestrator-types/src/clutch.rs#L6-L11) | — |
 | `fn` | `clutch::to_cost_preference` | `pub fn to_cost_preference(self) -> CostPreference` | [`crates/vox-orchestrator-types/src/clutch.rs#L20-L26`](../../../crates/vox-orchestrator-types/src/clutch.rs#L20-L26) | Map quality level to a cost preference for model selection.  - `Flash` resolves to [`CostPreference::Economy`]. - `Balanced` resolves to [`CostPreference::Balanced`] (`MODE-02`). - `Premium` resolves to [`CostPreference::Performance`]. |
 | `enum` | `clutch::BudgetAggressiveness` | `pub enum BudgetAggressiveness` | [`crates/vox-orchestrator-types/src/clutch.rs#L31-L35`](../../../crates/vox-orchestrator-types/src/clutch.rs#L31-L35) | Budget-gate aggressiveness selected by the clutch. |

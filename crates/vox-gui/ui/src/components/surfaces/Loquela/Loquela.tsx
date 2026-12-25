@@ -52,7 +52,24 @@ import { ComposerPredictionBar } from './prediction/ComposerPredictionBar';
 import { PredictionControls } from './prediction/PredictionControls';
 import { useComposerPrediction } from './prediction/useComposerPrediction';
 import type { RuleChipMessage } from './prediction/ruleChips';
-import { CLUTCH_DETENTS, CV_MODES, CV_MODE_OPTIONS, defaultControl, publishControlState, publishModelOverride, type ClutchId, type ControlState, type CvModeId, type RiskId } from '../../../lib/driveConsole';
+import {
+  CLUTCH_DETENTS,
+  CV_MODES,
+  CV_MODE_OPTIONS,
+  SPOKE_POLICIES,
+  SPOKE_POLICY_OPTIONS,
+  TARGET_PROFILES,
+  TARGET_PROFILE_OPTIONS,
+  defaultControl,
+  publishControlState,
+  publishModelOverride,
+  type ClutchId,
+  type ControlState,
+  type CvModeId,
+  type RiskId,
+  type SpokePolicyId,
+  type TargetProfileId,
+} from '../../../lib/driveConsole';
 import { PromptHistoryController } from '../../../lib/chat/promptHistory';
 import { registerLoquelaDriveApi } from '../../../lib/useDriveBus';
 import type { DriveExecution } from '../../../lib/axisDrive';
@@ -237,6 +254,8 @@ export function Loquela({
   const [kbScope, setKbScope] = useState<KbScopeMode>('auto');
   const [cvMode, setCvMode] = useState<CvModeId>('auto');
   const [cvMaxPasses, setCvMaxPasses] = useState<number | null>(null);
+  const [targetProfile, setTargetProfile] = useState<TargetProfileId>('auto');
+  const [spokePolicy, setSpokePolicy] = useState<SpokePolicyId>('auto');
   const [control, setControl] = useState<ControlState>(defaultControl);
   useEffect(() => {
     publishControlState(control);
@@ -356,6 +375,8 @@ export function Loquela({
     kb_scope: KbScopeMode;
     cv_mode: CvModeId;
     cv_max_passes: number | null;
+    target_profile: TargetProfileId;
+    spoke_policy: SpokePolicyId;
   }>) => {
     const nextPosture = {
       clutch: overrides.clutch ?? control.clutch,
@@ -367,6 +388,8 @@ export function Loquela({
       kb_scope: overrides.kb_scope ?? kbScope,
       cv_mode: overrides.cv_mode ?? cvMode,
       cv_max_passes: overrides.cv_max_passes !== undefined ? overrides.cv_max_passes : cvMaxPasses,
+      target_profile: overrides.target_profile ?? targetProfile,
+      spoke_policy: overrides.spoke_policy ?? spokePolicy,
     };
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
@@ -387,6 +410,17 @@ export function Loquela({
   };
 
   useEffect(() => {
+    const onSpokePolicyChange = (ev: Event) => {
+      const next = (ev as CustomEvent<{ spokePolicy?: string }>).detail?.spokePolicy;
+      if (next && SPOKE_POLICIES.includes(next as SpokePolicyId)) {
+        setSpokePolicy(next as SpokePolicyId);
+      }
+    };
+    window.addEventListener('vox:spoke-policy-change', onSpokePolicyChange);
+    return () => window.removeEventListener('vox:spoke-policy-change', onSpokePolicyChange);
+  }, []);
+
+  useEffect(() => {
     void Promise.resolve(
       invokeCmd<{
         clutch?: ClutchId | null;
@@ -398,6 +432,8 @@ export function Loquela({
         kb_scope?: KbScopeMode | null;
         cv_mode?: CvModeId | null;
         cv_max_passes?: number | null;
+        target_profile?: TargetProfileId | null;
+        spoke_policy?: SpokePolicyId | null;
       }>('get_session_chat_posture', { sessionId: null }),
     )
       .then((saved) => {
@@ -431,6 +467,12 @@ export function Loquela({
         }
         if (typeof saved.cv_max_passes === 'number' && Number.isFinite(saved.cv_max_passes)) {
           setCvMaxPasses(Math.max(0, Math.min(5, Math.round(saved.cv_max_passes))));
+        }
+        if (saved.target_profile && TARGET_PROFILES.includes(saved.target_profile)) {
+          setTargetProfile(saved.target_profile);
+        }
+        if (saved.spoke_policy && SPOKE_POLICIES.includes(saved.spoke_policy)) {
+          setSpokePolicy(saved.spoke_policy);
         }
       })
       .catch(() => {});
@@ -1042,6 +1084,8 @@ export function Loquela({
       kb_scope: kbScope,
       cv_mode: cvMode,
       cv_max_passes: cvMaxPasses,
+      target_profile: targetProfile,
+      spoke_policy: spokePolicy,
       context: [...chips.map(c => ({ kind: c.kind, ref: c.label })), ...extraContext],
       execution_mode: executionMode,
     } as ChatPayload & { context: Array<{ kind: string; ref: string }> };
@@ -1148,6 +1192,14 @@ export function Loquela({
           KB_SCOPE_CYCLE[(KB_SCOPE_CYCLE.indexOf(kbScope) + 1) % KB_SCOPE_CYCLE.length];
         setKbScope(nextKb);
         syncSessionPosture({ kb_scope: nextKb });
+        return;
+      }
+      if (k === 'l') {
+        e.preventDefault();
+        const nextTarget =
+          TARGET_PROFILES[(TARGET_PROFILES.indexOf(targetProfile) + 1) % TARGET_PROFILES.length];
+        setTargetProfile(nextTarget);
+        syncSessionPosture({ target_profile: nextTarget });
         return;
       }
       if (k === '/' || k === '?') {
@@ -2024,6 +2076,42 @@ export function Loquela({
                   </button>
                 )}
               </div>
+            </div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
+              Target & Spoke
+            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <VoxSelect
+                size="xs"
+                aria-label="Workspace target profile"
+                title="Target workspace language/profile (Alt+L cycles)"
+                data-testid="loquela-target-profile-select"
+                value={targetProfile}
+                onValueChange={(v) => {
+                  const next = v as TargetProfileId;
+                  setTargetProfile(next);
+                  syncSessionPosture({ target_profile: next });
+                }}
+                options={TARGET_PROFILE_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+                className="h-7 w-auto shrink-0 font-mono text-[11px]"
+              />
+              <VoxSelect
+                size="xs"
+                aria-label="MENS spoke routing policy"
+                title="Control MENS LoRA adapter routing (auto excludes mismatched domain LoRAs on foreign languages)"
+                data-testid="loquela-spoke-policy-select"
+                value={spokePolicy}
+                onValueChange={(v) => {
+                  const next = v as SpokePolicyId;
+                  setSpokePolicy(next);
+                  syncSessionPosture({ spoke_policy: next });
+                  void Promise.resolve(
+                    voxTransport.setGuiPreference?.('routing.spoke_policy', next),
+                  ).catch(() => {});
+                }}
+                options={SPOKE_POLICY_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+                className="h-7 w-auto shrink-0 font-mono text-[11px]"
+              />
             </div>
 
             <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">

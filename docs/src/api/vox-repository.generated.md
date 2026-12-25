@@ -62,6 +62,12 @@ Discover the logical repository root (Git work tree or fallback), compute a stab
 |---|---|
 | `RepositoryContext` | Fully resolved repository context for tooling (MCP, sessions, affinity). |
 
+### Functions
+
+| Function | Description |
+|---|---|
+| `workspace_fingerprint` | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
+
 ## Dependency Topology
 
 ```vox-diagram
@@ -122,7 +128,8 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L154-L169`](../../../crates/vox-repository/src/lib.rs#L154-L169) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L155-L170`](../../../crates/vox-repository/src/lib.rs#L155-L170) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `fn` | `workspace_fingerprint` | `pub fn workspace_fingerprint(&self) -> WorkspaceFingerprint` | [`crates/vox-repository/src/lib.rs#L175-L177`](../../../crates/vox-repository/src/lib.rs#L175-L177) | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
 | `struct` | `ephemeral_env::EphemeralSlotKey` | `pub struct EphemeralSlotKey` | [`crates/vox-repository/src/ephemeral_env.rs#L9-L13`](../../../crates/vox-repository/src/ephemeral_env.rs#L9-L13) | Key identifying one workspace slot owned by a Project Tab agent. |
 | `struct` | `ephemeral_env::SlotLease` | `pub struct SlotLease` | [`crates/vox-repository/src/ephemeral_env.rs#L17-L24`](../../../crates/vox-repository/src/ephemeral_env.rs#L17-L24) | Disjoint resource lease returned by [`EphemeralEnvAllocator`]. |
 | `struct` | `ephemeral_env::EphemeralEnvAllocator` | `pub struct EphemeralEnvAllocator` | [`crates/vox-repository/src/ephemeral_env.rs#L29-L37`](../../../crates/vox-repository/src/ephemeral_env.rs#L29-L37) | Bounded allocator preventing port, SQLite DB, and `target/` thrashing across concurrent multi-repo Project Tabs. |

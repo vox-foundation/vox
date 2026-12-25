@@ -12,7 +12,10 @@ pub struct Modalities {
 }
 
 pub use vox_orchestrator_types::{
-    BudgetAggressiveness, ClutchProfile, PricingSource, QualityLevel, ResolvedClutch, TaskPriority,
+    BudgetAggressiveness, ClutchProfile, CodeLanguage, ContextDetectionTier, PricingSource,
+    QualityLevel, RepoContextHints, ResolvedClutch, ResolvedWorkspaceContext, SpokeRoutingPolicy,
+    TaskPriority, TurnContextInput, WorkspaceTargetProfile, detect_prompt_language_cue,
+    resolve_repo_baseline_profile, resolve_workspace_turn_context,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

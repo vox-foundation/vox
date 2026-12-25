@@ -28,13 +28,46 @@ pub(crate) fn ghost_grounding_score(params: &GhostTextParams) -> f64 {
     (0.50 + 0.12 * f64::from(n.min(3))).min(0.88)
 }
 
+/// Resolve ghost-text language & workspace context from explicit language, file path, and repo fingerprint.
+pub(crate) fn resolve_ghost_text_language_and_context(
+    state: &ServerState,
+    explicit_language: Option<&str>,
+    file_path: Option<&str>,
+) -> (String, vox_orchestrator::mode::ResolvedWorkspaceContext) {
+    let repo_hints = super::repo_context_hints_from_repository(&state.repository);
+    let ws_ctx = vox_orchestrator::mode::resolve_workspace_turn_context(
+        &vox_orchestrator::mode::TurnContextInput {
+            prompt: "",
+            active_file: file_path,
+            repo_hints,
+            ..Default::default()
+        },
+    );
+    let lang = explicit_language
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            if ws_ctx.language != vox_orchestrator::mode::CodeLanguage::General {
+                ws_ctx.language.as_str().to_string()
+            } else {
+                "text".to_string()
+            }
+        });
+    (lang, ws_ctx)
+}
+
 /// Handle the `vox_ghost_text` tool call.
 ///
 /// Builds a fill-in-the-middle (FIM) prompt optimised for single-line editor
 /// completions and routes it to the fastest available LLM. Targets p95 < 50 ms
 /// time-to-first-token when using a local Ollama / Mens inference server.
 pub async fn ghost_text(state: &ServerState, params: GhostTextParams) -> String {
-    let language = params.language.as_deref().unwrap_or("vox");
+    let (language, ws_ctx) = resolve_ghost_text_language_and_context(
+        state,
+        params.language.as_deref(),
+        params.file_path.as_deref(),
+    );
     let file_hint = params
         .file_path
         .as_deref()
@@ -66,6 +99,7 @@ pub async fn ghost_text(state: &ServerState, params: GhostTextParams) -> String 
         free_tier_fill_in_middle: true,
         allow_cheapest_fallback: true,
         enforce_free_tier_only: true,
+        workspace_context: Some(ws_ctx),
         ..Default::default()
     };
     let (model, free_only) = match resolve_chat_llm_model(
@@ -203,4 +237,42 @@ pub async fn ghost_text(state: &ServerState, params: GhostTextParams) -> String 
         obj.insert("socrates".to_string(), soc);
     }
     ToolResult::ok(v).to_json()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vox_orchestrator::mode::{CodeLanguage, WorkspaceTargetProfile};
+
+    #[tokio::test]
+    async fn resolve_ghost_text_language_and_context_uses_file_extension_instead_of_hardcoded_vox()
+    {
+        let state = ServerState::new_test().await;
+
+        let (py_lang, py_ctx) =
+            resolve_ghost_text_language_and_context(&state, None, Some("services/worker.py"));
+        assert_eq!(py_lang, "python");
+        assert_eq!(py_ctx.target, WorkspaceTargetProfile::Python);
+        assert_eq!(py_ctx.language, CodeLanguage::Python);
+        assert!(py_ctx.preferred_mens_spoke.is_none());
+        assert!(py_ctx.excluded_mens_spokes.iter().any(|s| s == "vox-lang"));
+        assert!(py_ctx.excluded_mens_spokes.iter().any(|s| s == "vox-arch"));
+
+        let (go_lang, go_ctx) =
+            resolve_ghost_text_language_and_context(&state, None, Some("cmd/server/main.go"));
+        assert_eq!(go_lang, "go");
+        assert_eq!(go_ctx.target, WorkspaceTargetProfile::Go);
+        assert!(go_ctx.preferred_mens_spoke.is_none());
+
+        let (vox_lang, vox_ctx) =
+            resolve_ghost_text_language_and_context(&state, None, Some("src/app.vox"));
+        assert_eq!(vox_lang, "vox");
+        assert_eq!(vox_ctx.target, WorkspaceTargetProfile::VoxApp);
+        assert_eq!(vox_ctx.preferred_mens_spoke.as_deref(), Some("vox-lang"));
+
+        // Explicit language argument always wins
+        let (explicit_lang, _) =
+            resolve_ghost_text_language_and_context(&state, Some("svelte"), Some("src/app.vox"));
+        assert_eq!(explicit_lang, "svelte");
+    }
 }
