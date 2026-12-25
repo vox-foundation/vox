@@ -1697,10 +1697,10 @@ fn synthesize_edge_repair_rows(
         while out.len() < needed && attempts < max_attempts {
             let idx = offset + attempts + ((seed as usize) % 13);
             let dom = DOMAINS[idx % DOMAINS.len()];
-            let is_asr = attempts % 2 == 0;
+            let is_asr = attempts.is_multiple_of(2);
             attempts += 1;
             let (task_family, prompt, response) = if is_asr {
-                let keep = attempts % 6 == 0;
+                let keep = attempts.is_multiple_of(6);
                 let (p, r) = synthesize_oratio_asr_pair(idx, dom, keep);
                 ("asr_cli_json_refine", p, r)
             } else {
@@ -2011,10 +2011,10 @@ fn synthesize_core_fill_rows(
             while out.len() < missing && attempts < max_attempts {
                 let idx = offset + attempts + ((seed as usize) % 11);
                 let dom = DOMAINS[idx % DOMAINS.len()];
-                let is_asr = attempts % 2 == 0;
+                let is_asr = attempts.is_multiple_of(2);
                 attempts += 1;
                 let (category, prompt, response) = if is_asr {
-                    let keep = attempts % 6 == 0;
+                    let keep = attempts.is_multiple_of(6);
                     let (p, r) = synthesize_oratio_asr_pair(idx, dom, keep);
                     ("asr_cli_json_refine", p, r)
                 } else {
