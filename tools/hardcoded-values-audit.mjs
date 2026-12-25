@@ -99,13 +99,9 @@ function hardcodedUrlSignalBoost(m) {
 }
 
 function unescapeRustishStringInner(inner) {
-  return inner
-    .replace(/\\n/g, "\n")
-    .replace(/\\r/g, "\r")
-    .replace(/\\t/g, "\t")
-    .replace(/\\\\/g, "\\")
-    .replace(/\\"/g, '"')
-    .replace(/\\'/g, "'");
+  // One pass, so an escaped backslash followed by "n" is not read as a newline.
+  const map = { n: "\n", r: "\r", t: "\t" };
+  return inner.replace(/\\([nrt\\"'])/g, (_, c) => map[c] ?? c);
 }
 
 /** First double-quoted Rust/TS string inside `.contains("…")` / `.starts_with(…)` / TS `includes`. */
@@ -918,7 +914,8 @@ function writeMarkdown(cat, findingsChunk) {
     md += `**Why it matters**: ${f.why_it_matters}\n\n`;
     md += `**Fix** (${f.suggested_fix.kind}): ${f.suggested_fix.replacement_snippet}\n\n`;
     if (f.related_ssot) md += `**SSOT**: \`${f.related_ssot}\`\n\n`;
-    md += `**Verify**: \`${f.verification_command.replace(/`/g, "\\`")}\`\n\n`;
+    // Backslashes do not escape inside a code span; a double-backtick fence does.
+    md += `**Verify**: \`\` ${f.verification_command} \`\`\n\n`;
     md += `**Confidence**: ${f.confidence}\n\n---\n\n`;
   }
   const fn = path.join(OUT_DIR, `${String(cat.index).padStart(2, "0")}-${cat.slug}.md`);
