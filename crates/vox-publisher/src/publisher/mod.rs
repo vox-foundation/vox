@@ -246,9 +246,8 @@ impl Publisher {
                         external_id: Some(url),
                     }
                 } else {
-                    ChannelOutcome::Success {
-                        external_id: Some(url),
-                    }
+                    // Nothing is posted: a human has to open the submit link.
+                    ChannelOutcome::HandedOff { handoff_id: url }
                 };
             }
         }
