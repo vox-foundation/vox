@@ -888,7 +888,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("../escaped.txt", opts).expect("start file");
             w.write_all(b"pwned").expect("write");
             w.finish().expect("finish");
@@ -916,7 +916,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("bomb.bin", opts).expect("start file");
             w.write_all(&payload).expect("write");
             w.finish().expect("finish");
@@ -958,9 +958,12 @@ mod tests {
         );
 
         let dir = tempfile::tempdir().expect("tempdir");
-        let err = extract_plugin_zip_capped(&buf, dir.path(), 1_000)
+        // The zip crate may refuse the forged size before our cap trips, so
+        // assert the property (rejected, output bounded), not the message.
+        extract_plugin_zip_capped(&buf, dir.path(), 1_000)
             .expect_err("must reject an entry that decompresses past the cap");
-        assert!(err.to_string().contains("expands beyond"), "got: {err}");
+        let written = std::fs::metadata(dir.path().join("bomb.bin")).map_or(0, |m| m.len());
+        assert!(written <= 1_001, "wrote {written} bytes past the cap");
     }
 
     #[test]
@@ -969,7 +972,7 @@ mod tests {
         let mut buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
-            let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+            let opts: zip::write::FileOptions<'_, '_, ()> = zip::write::FileOptions::default();
             w.start_file("Plugin.toml", opts).expect("start file");
             w.write_all(b"[plugin]\n").expect("write");
             w.finish().expect("finish");

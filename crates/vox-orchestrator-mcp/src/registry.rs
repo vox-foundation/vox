@@ -2,7 +2,7 @@
 
 use super::TOOL_REGISTRY;
 use super::input_schemas;
-use rmcp::model::Meta;
+use rmcp::model::MetaObject;
 use serde_json::Value;
 
 /// True when `name`'s dispatch arm is compiled in under the current feature set.
@@ -91,7 +91,7 @@ pub fn tool_registry() -> Vec<rmcp::model::Tool> {
                 )),
                 std::sync::Arc::new(input_schemas::tool_input_schema(n)),
             )
-            .with_meta(Meta(meta_map))
+            .with_meta(MetaObject(meta_map))
         })
         .collect()
 }
@@ -134,7 +134,7 @@ pub fn merged_tool_registry(state: &crate::server_state::ServerState) -> Vec<rmc
                 Some(std::borrow::Cow::Owned(entry.description.clone())),
                 std::sync::Arc::new(schema),
             )
-            .with_meta(Meta(meta_map)),
+            .with_meta(MetaObject(meta_map)),
         );
     }
     tool_list

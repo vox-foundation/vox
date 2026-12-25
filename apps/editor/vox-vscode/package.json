@@ -110,7 +110,7 @@
         "vox.vcs.showSnapshotBar": {
           "type": "boolean",
           "default": true,
-          "description": "Show the Snapshots tree under the Vox sidebar. VCS commands (undo/redo, snapshot list, \u2026) stay available when this is off."
+          "description": "Show the Snapshots tree under the Vox sidebar. VCS commands (undo/redo, snapshot list, …) stay available when this is off."
         },
         "vox.gamify.showHud": {
           "type": "boolean",
@@ -275,7 +275,7 @@
       },
       {
         "command": "vox.plan",
-        "title": "Vox: Planning Mode \u2014 Generate PLAN.md"
+        "title": "Vox: Planning Mode — Generate PLAN.md"
       },
       {
         "command": "vox.journey.canonicalChecklist",
@@ -297,22 +297,22 @@
       },
       {
         "command": "vox.oratio.transcribeFile",
-        "title": "Vox: Oratio \u2014 Transcribe audio file",
+        "title": "Vox: Oratio — Transcribe audio file",
         "category": "Vox"
       },
       {
         "command": "vox.oratio.speechToCodeFile",
-        "title": "Vox: Oratio \u2014 Speech to code (audio file)",
+        "title": "Vox: Oratio — Speech to code (audio file)",
         "category": "Vox"
       },
       {
         "command": "vox.oratio.voiceCaptureTranscribe",
-        "title": "Vox: Oratio \u2014 Voice capture \u2192 transcribe",
+        "title": "Vox: Oratio — Voice capture → transcribe",
         "category": "Vox"
       },
       {
         "command": "vox.oratio.voiceCaptureSpeechToCode",
-        "title": "Vox: Oratio \u2014 Voice capture \u2192 speech to code",
+        "title": "Vox: Oratio — Voice capture → speech to code",
         "category": "Vox"
       },
       {
@@ -408,14 +408,14 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "@types/vscode": "^1.150.0",
-    "@vscode/vsce": "^3.9.2",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^4.1.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "vscode-languageclient": "^9.0.1"
   }
 }

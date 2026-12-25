@@ -193,6 +193,17 @@ pub const SPECS_PLATFORM: &[SecretSpec] = &[
         scope_description: "",
     },
     SecretSpec {
+        id: SecretId::VoxContextEnvelopeSigningSecret,
+        canonical_env: "VOX_CONTEXT_ENVELOPE_SIGNING_SECRET",
+        aliases: &[],
+        deprecated_aliases: &[],
+        backend_key: None,
+        auth_registry: None,
+        policy: SecretPolicy::optional_skip(),
+        remediation: "Run `vox secrets set VOX_CONTEXT_ENVELOPE_SIGNING_SECRET --stdin`; use the same value on every node that must accept another node's envelope tokens.",
+        scope_description: "",
+    },
+    SecretSpec {
         id: SecretId::TavilyApiKey,
         canonical_env: "TAVILY_API_KEY",
         aliases: &["VOX_TAVILY_API_KEY"],
