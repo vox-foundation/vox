@@ -63,7 +63,7 @@ pub fn offline_from_env() -> bool {
         .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
-/// Validate an outbound URL or host[:port] endpoint against strict offline policy.
+/// Validate an outbound URL or `host[:port]` endpoint against strict offline policy.
 ///
 /// When `offline == false`, returns `Ok(())`.
 /// When `offline == true`, allows **only** loopback targets (`127.0.0.0/8`, `::1`, `localhost`),
