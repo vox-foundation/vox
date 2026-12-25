@@ -1,11 +1,11 @@
 //! RMCP [`ServerHandler`] for tool listing and `call_tool` dispatch.
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResult, GetPromptRequestParams, GetPromptResult, Implementation,
-    InitializeRequestParams, InitializeResult, ListPromptsResult, ListResourceTemplatesResult,
-    ListResourcesResult, ListToolsResult, PaginatedRequestParams, Prompt, PromptMessage,
-    PromptMessageRole, RawResource, ReadResourceRequestParams, ReadResourceResult, Resource,
-    ResourceContents, ServerCapabilities,
+    CallToolRequestParams, CallToolResponse, CallToolResult, GetPromptRequestParams,
+    GetPromptResponse, GetPromptResult, Implementation, InitializeRequestParams, InitializeResult,
+    ListPromptsResult, ListResourceTemplatesResult, ListResourcesResult, ListToolsResult,
+    PaginatedRequestParams, Prompt, PromptMessage, ReadResourceRequestParams, ReadResourceResponse,
+    ReadResourceResult, Resource, ResourceContents, Role, ServerCapabilities,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -27,20 +27,14 @@ const PROMPT_LLMS_DISCOVERY: &str = "llms-discovery";
 
 fn static_vox_resources() -> Vec<Resource> {
     vec![
-        Resource::new(
-            RawResource::new(RESOURCE_LLMS_TXT_URI, "llms.txt")
-                .with_title("Vox LLM discovery index")
-                .with_description("Agent discovery index for the Vox repository")
-                .with_mime_type("text/plain"),
-            None,
-        ),
-        Resource::new(
-            RawResource::new(RESOURCE_AGENTS_MD_URI, "agents.md")
-                .with_title("AGENTS.md")
-                .with_description("Cross-tool agent policy surface for the Vox repository")
-                .with_mime_type("text/markdown"),
-            None,
-        ),
+        Resource::new(RESOURCE_LLMS_TXT_URI, "llms.txt")
+            .with_title("Vox LLM discovery index")
+            .with_description("Agent discovery index for the Vox repository")
+            .with_mime_type("text/plain"),
+        Resource::new(RESOURCE_AGENTS_MD_URI, "agents.md")
+            .with_title("AGENTS.md")
+            .with_description("Cross-tool agent policy surface for the Vox repository")
+            .with_mime_type("text/markdown"),
     ]
 }
 
@@ -105,12 +99,12 @@ fn get_vox_prompt(repo_root: &std::path::Path, name: &str) -> Result<GetPromptRe
                 ErrorData::internal_error(format!("failed to read {}: {e}", path.display()), None)
             })?;
             Ok(GetPromptResult::new(vec![PromptMessage::new_text(
-                PromptMessageRole::User,
+                Role::User,
                 format!("Follow this repository agent policy:\n\n{text}"),
             )]))
         }
         PROMPT_VOX_CHECK => Ok(GetPromptResult::new(vec![PromptMessage::new_text(
-            PromptMessageRole::User,
+            Role::User,
             "Before committing .vox changes, call the `vox_check` MCP tool \
              (or `vox check --output-format json`) and fix all reported errors.",
         )])),
@@ -120,7 +114,7 @@ fn get_vox_prompt(repo_root: &std::path::Path, name: &str) -> Result<GetPromptRe
                 ErrorData::internal_error(format!("failed to read {}: {e}", path.display()), None)
             })?;
             Ok(GetPromptResult::new(vec![PromptMessage::new_text(
-                PromptMessageRole::User,
+                Role::User,
                 format!("Use this discovery index:\n\n{text}"),
             )]))
         }
@@ -172,8 +166,128 @@ pub fn profile_denial_result(state: &ServerState, name: &str) -> Option<CallTool
         .map(|denial| {
             let json =
                 crate::profiles::denial_error_json(canonical, &denial, &state.active_profile);
-            CallToolResult::error(vec![rmcp::model::Content::text(json.to_string())])
+            CallToolResult::error(vec![rmcp::model::ContentBlock::text(json.to_string())])
         })
+}
+
+impl VoxMcpServer {
+    async fn read_resource_result(
+        &self,
+        params: ReadResourceRequestParams,
+    ) -> Result<ReadResourceResult, ErrorData> {
+        if params.uri.starts_with("skill://") {
+            match crate::skills_resources::read_skill_resource(
+                &self.state.skill_registry,
+                &params.uri,
+            ) {
+                Ok((mime, text)) => {
+                    return Ok(ReadResourceResult::new(vec![
+                        ResourceContents::TextResourceContents {
+                            uri: params.uri.clone(),
+                            mime_type: Some(mime),
+                            text,
+                            meta: None,
+                        },
+                    ]));
+                }
+                Err(e) => {
+                    return Err(ErrorData::invalid_params(e, None));
+                }
+            }
+        }
+        if params.uri.starts_with("kb://") {
+            if let Err(e) = crate::kb_resources::parse_kb_uri(&params.uri) {
+                return Err(ErrorData::invalid_params(e, None));
+            }
+            return match crate::kb_resources::read_kb_resource(&self.daemon, &params.uri).await {
+                Ok((mime, text)) => Ok(ReadResourceResult::new(vec![
+                    ResourceContents::TextResourceContents {
+                        uri: params.uri.clone(),
+                        mime_type: Some(mime),
+                        text,
+                        meta: None,
+                    },
+                ])),
+                Err(e) => Err(ErrorData::internal_error(e, None)),
+            };
+        }
+        if let Some(entry) = self.state.workspace_mcp.read().resource_by_uri(&params.uri) {
+            let root = self
+                .state
+                .workspace_root
+                .clone()
+                .unwrap_or_else(|| self.state.repository.root.clone());
+            match crate::workspace_mcp::dispatch_workspace_resource(
+                &self.state.workspace_mcp.read(),
+                &entry.uri,
+                &root,
+            ) {
+                Ok(text) => {
+                    return Ok(ReadResourceResult::new(vec![
+                        ResourceContents::TextResourceContents {
+                            uri: params.uri.clone(),
+                            mime_type: Some("text/plain".into()),
+                            text,
+                            meta: None,
+                        },
+                    ]));
+                }
+                Err(e) => {
+                    return Err(ErrorData::internal_error(e, None));
+                }
+            }
+        }
+        read_vox_resource(&self.state.repository.root, &params.uri)
+    }
+
+    async fn get_prompt_result(
+        &self,
+        params: GetPromptRequestParams,
+    ) -> Result<GetPromptResult, ErrorData> {
+        get_vox_prompt(&self.state.repository.root, &params.name)
+    }
+
+    async fn call_tool_result(
+        &self,
+        params: CallToolRequestParams,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.state.orchestrator.record_activity();
+        let args = params
+            .arguments
+            .map(serde_json::Value::Object)
+            .unwrap_or_else(|| serde_json::Value::Object(Default::default()));
+        let name_str = params.name.to_string();
+        if let Some(denied) = profile_denial_result(&self.state, &name_str) {
+            return Ok(denied);
+        }
+        let (result_json, is_error): (String, bool) =
+            match crate::daemon_route::call_tool_via_daemon(&self.daemon, &name_str, args).await {
+                Ok(json) => {
+                    let is_err = tool_json_envelope_is_error(&json);
+                    (json, is_err)
+                }
+                Err(e) => {
+                    let msg = format!("{e}");
+                    (
+                        ToolResult::<serde_json::Value>::err_with_remediation(
+                            msg,
+                            REM_DAEMON_UNREACHABLE,
+                        )
+                        .to_json(),
+                        true,
+                    )
+                }
+            };
+
+        let frames = vox_config::paths::browser_frames_cache_dir();
+        let content =
+            crate::tool_images::mcp_contents_for_tool_json(&name_str, &result_json, &frames);
+        Ok(if is_error {
+            CallToolResult::error(content)
+        } else {
+            CallToolResult::success(content)
+        })
+    }
 }
 
 impl ServerHandler for VoxMcpServer {
@@ -260,17 +374,13 @@ impl ServerHandler for VoxMcpServer {
                             ))),
                             std::sync::Arc::new(serde_json::Map::new()),
                         )
-                        .with_meta(rmcp::model::Meta(meta_map)),
+                        .with_meta(rmcp::model::MetaObject(meta_map)),
                     );
                 }
             }
         }
 
-        Ok(ListToolsResult {
-            meta: None,
-            tools: tool_list,
-            next_cursor: None,
-        })
+        Ok(ListToolsResult::with_all_items(tool_list))
     }
 
     async fn list_resources(
@@ -287,34 +397,27 @@ impl ServerHandler for VoxMcpServer {
             } else {
                 "text/markdown"
             };
-            resources.push(Resource::new(
-                RawResource::new(uri.clone(), uri.clone())
+            resources.push(
+                Resource::new(uri.clone(), uri.clone())
                     .with_description(description)
                     .with_mime_type(mime_type),
-                None,
-            ));
+            );
         }
         for (uri, name) in crate::kb_resources::list_kb_doc_resources(&self.state.repository.root) {
-            resources.push(Resource::new(
-                RawResource::new(uri, name)
+            resources.push(
+                Resource::new(uri, name)
                     .with_description("Curated KB Library document")
                     .with_mime_type("text/markdown"),
-                None,
-            ));
+            );
         }
         for entry in &self.state.workspace_mcp.read().resources {
-            resources.push(Resource::new(
-                RawResource::new(entry.uri.clone(), entry.uri.clone())
+            resources.push(
+                Resource::new(entry.uri.clone(), entry.uri.clone())
                     .with_description(entry.description.clone())
                     .with_mime_type("text/plain"),
-                None,
-            ));
+            );
         }
-        Ok(ListResourcesResult {
-            meta: None,
-            resources,
-            next_cursor: None,
-        })
+        Ok(ListResourcesResult::with_all_items(resources))
     }
 
     async fn list_resource_templates(
@@ -322,81 +425,17 @@ impl ServerHandler for VoxMcpServer {
         _params: Option<PaginatedRequestParams>,
         _ctx: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        Ok(ListResourceTemplatesResult {
-            meta: None,
-            resource_templates: crate::kb_resources::kb_resource_templates(),
-            next_cursor: None,
-        })
+        Ok(ListResourceTemplatesResult::with_all_items(
+            crate::kb_resources::kb_resource_templates(),
+        ))
     }
 
     async fn read_resource(
         &self,
         params: ReadResourceRequestParams,
         _ctx: RequestContext<RoleServer>,
-    ) -> Result<ReadResourceResult, ErrorData> {
-        if params.uri.starts_with("skill://") {
-            match crate::skills_resources::read_skill_resource(
-                &self.state.skill_registry,
-                &params.uri,
-            ) {
-                Ok((mime, text)) => {
-                    return Ok(ReadResourceResult::new(vec![
-                        ResourceContents::TextResourceContents {
-                            uri: params.uri.clone(),
-                            mime_type: Some(mime),
-                            text,
-                            meta: None,
-                        },
-                    ]));
-                }
-                Err(e) => {
-                    return Err(ErrorData::invalid_params(e, None));
-                }
-            }
-        }
-        if params.uri.starts_with("kb://") {
-            if let Err(e) = crate::kb_resources::parse_kb_uri(&params.uri) {
-                return Err(ErrorData::invalid_params(e, None));
-            }
-            return match crate::kb_resources::read_kb_resource(&self.daemon, &params.uri).await {
-                Ok((mime, text)) => Ok(ReadResourceResult::new(vec![
-                    ResourceContents::TextResourceContents {
-                        uri: params.uri.clone(),
-                        mime_type: Some(mime),
-                        text,
-                        meta: None,
-                    },
-                ])),
-                Err(e) => Err(ErrorData::internal_error(e, None)),
-            };
-        }
-        if let Some(entry) = self.state.workspace_mcp.read().resource_by_uri(&params.uri) {
-            let root = self
-                .state
-                .workspace_root
-                .clone()
-                .unwrap_or_else(|| self.state.repository.root.clone());
-            match crate::workspace_mcp::dispatch_workspace_resource(
-                &self.state.workspace_mcp.read(),
-                &entry.uri,
-                &root,
-            ) {
-                Ok(text) => {
-                    return Ok(ReadResourceResult::new(vec![
-                        ResourceContents::TextResourceContents {
-                            uri: params.uri.clone(),
-                            mime_type: Some("text/plain".into()),
-                            text,
-                            meta: None,
-                        },
-                    ]));
-                }
-                Err(e) => {
-                    return Err(ErrorData::internal_error(e, None));
-                }
-            }
-        }
-        read_vox_resource(&self.state.repository.root, &params.uri)
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        self.read_resource_result(params).await.map(Into::into)
     }
 
     async fn list_prompts(
@@ -404,62 +443,23 @@ impl ServerHandler for VoxMcpServer {
         _params: Option<PaginatedRequestParams>,
         _ctx: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
-        Ok(ListPromptsResult {
-            meta: None,
-            prompts: static_vox_prompts(),
-            next_cursor: None,
-        })
+        Ok(ListPromptsResult::with_all_items(static_vox_prompts()))
     }
 
     async fn get_prompt(
         &self,
         params: GetPromptRequestParams,
         _ctx: RequestContext<RoleServer>,
-    ) -> Result<GetPromptResult, ErrorData> {
-        get_vox_prompt(&self.state.repository.root, &params.name)
+    ) -> Result<GetPromptResponse, ErrorData> {
+        self.get_prompt_result(params).await.map(Into::into)
     }
 
     async fn call_tool(
         &self,
         params: CallToolRequestParams,
         _ctx: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, ErrorData> {
-        self.state.orchestrator.record_activity();
-        let args = params
-            .arguments
-            .map(serde_json::Value::Object)
-            .unwrap_or_else(|| serde_json::Value::Object(Default::default()));
-        let name_str = params.name.to_string();
-        if let Some(denied) = profile_denial_result(&self.state, &name_str) {
-            return Ok(denied);
-        }
-        let (result_json, is_error): (String, bool) =
-            match crate::daemon_route::call_tool_via_daemon(&self.daemon, &name_str, args).await {
-                Ok(json) => {
-                    let is_err = tool_json_envelope_is_error(&json);
-                    (json, is_err)
-                }
-                Err(e) => {
-                    let msg = format!("{e}");
-                    (
-                        ToolResult::<serde_json::Value>::err_with_remediation(
-                            msg,
-                            REM_DAEMON_UNREACHABLE,
-                        )
-                        .to_json(),
-                        true,
-                    )
-                }
-            };
-
-        let frames = vox_config::paths::browser_frames_cache_dir();
-        let content =
-            crate::tool_images::mcp_contents_for_tool_json(&name_str, &result_json, &frames);
-        Ok(if is_error {
-            CallToolResult::error(content)
-        } else {
-            CallToolResult::success(content)
-        })
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.call_tool_result(params).await.map(Into::into)
     }
 }
 
@@ -613,7 +613,7 @@ mod list_filter_tests {
     use std::borrow::Cow;
     use std::sync::Arc;
 
-    use rmcp::model::{Meta, Tool};
+    use rmcp::model::{MetaObject, Tool};
 
     use super::{WorkspaceToolsOptIn, retain_advertised_tools, workspace_tools_opt_in};
 
@@ -627,7 +627,7 @@ mod list_filter_tests {
             Some(Cow::Borrowed("test tool")),
             Arc::new(serde_json::Map::new()),
         )
-        .with_meta(Meta(meta))
+        .with_meta(MetaObject(meta))
     }
 
     fn sample() -> Vec<Tool> {

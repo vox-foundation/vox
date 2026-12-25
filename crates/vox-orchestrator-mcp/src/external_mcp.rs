@@ -1,7 +1,7 @@
 //! RMCP client wiring for outbound connections to third-party MCP servers.
 
 use anyhow::{Context, Result, anyhow, bail};
-use rmcp::model::{ClientCapabilities, ClientInfo, Implementation, Tool};
+use rmcp::model::{ClientCapabilities, ClientConfig, Implementation, Tool};
 use rmcp::service::{RunningService, ServiceError};
 use rmcp::{RoleClient, ServiceExt};
 
@@ -56,8 +56,8 @@ impl ExternalMcpServer {
         }
     }
 
-    fn client_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn client_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::default(),
             Implementation::new("vox-external-mcp-client", env!("CARGO_PKG_VERSION"))
                 .with_title(format!("vox external MCP client ({})", self.name)),
@@ -128,7 +128,7 @@ pub fn check_egress(
         .map_err(|e| anyhow!("external MCP server '{}' blocked: {e}", config.name))
 }
 
-async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient, ClientInfo>> {
+async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient, ClientConfig>> {
     config.validate()?;
     reject_unpinned_latest_args(config)?; // CTRL-04: fail closed before spawning anything
     // Egress allowlist + served privacy ledger (`CTRL-05`): client egress shows in `GET /v1/privacy/ledger`.
