@@ -16,7 +16,8 @@ fn merge_socrates_aggregate(
     agg: &SocratesAggregateSnapshot,
     h: &crate::scientia_heuristics::ScientiaHeuristics,
 ) {
-    if agg.parsed_metadata_rows == 0 && agg.sample_size == 0 {
+    // Sampled rows with no parsed metadata carry all-zero means, not a clean signal.
+    if agg.parsed_metadata_rows == 0 {
         penalize_missing_socrates(inputs);
         return;
     }

@@ -21,7 +21,7 @@ pub struct ExternalMcpServer {
     /// Streamable HTTP transport endpoint (mutually exclusive with [`Self::command`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// BLAKE3 pin of the canonical `tools/list` (see [`compute_mcp_tools_list_blake3`]); `CTRL-04`.
+    /// BLAKE3 pin of the canonical `tools/list` (see `compute_mcp_tools_list_blake3`); `CTRL-04`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools_blake3: Option<String>,
     /// Explicit opt-out of the pin requirement (default `false`: unpinned servers fail closed).

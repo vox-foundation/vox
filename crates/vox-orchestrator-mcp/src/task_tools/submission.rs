@@ -640,14 +640,17 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             explicit_retrieval.map(|retrieval| retrieval.to_context_envelope(repo_id, Some(sid)))
         };
         if let Some(mut base) = base {
-            if base.agentos.is_none() {
-                base = base.with_agentos_intent_hints(&description, 4);
+            // A token covers the envelope as received, so a signed one is not enriched.
+            if base.obo_token.is_none() {
+                if base.agentos.is_none() {
+                    base = base.with_agentos_intent_hints(&description, 4);
+                }
+                apply_mcp_trace_to_context_envelope(
+                    &mut base,
+                    params.trace_id.as_deref(),
+                    params.correlation_id.as_deref(),
+                );
             }
-            apply_mcp_trace_to_context_envelope(
-                &mut base,
-                params.trace_id.as_deref(),
-                params.correlation_id.as_deref(),
-            );
             let ingest_expectations =
                 vox_orchestrator::context_lifecycle::ContextIngestExpectations {
                     repository_id: repo_id,
@@ -679,6 +682,11 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
                         None
                     }
                 };
+            let existing_json = vox_orchestrator::context_lifecycle::trusted_prior_envelope(
+                &state.orchestrator_config,
+                existing_json,
+                ingest_expectations,
+            );
             let mut merged =
                 match vox_orchestrator::context_lifecycle::merge_context_envelope_for_session_store(
                     existing_json.as_deref(),

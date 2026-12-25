@@ -1629,7 +1629,8 @@ export function ResearchView({
                               .replace(/^-+|-+$/g, '')
                               .slice(0, 48);
                             const docPath = `docs/src/architecture/${rawSlug || `research-session-${detail.session.id}`}-findings-2026.md`;
-                            const escapedTitle = detail.session.query_text.replace(/"/g, '\\"');
+                            // A JSON string is a valid YAML double-quoted scalar (quotes, backslashes, newlines).
+                            const yamlTitle = JSON.stringify(detail.session.query_text);
                             const reportBody =
                               detail.report_markdown ??
                               detail.artifact_json ??
@@ -1640,7 +1641,7 @@ export function ResearchView({
                                 : '';
                             const seeded = [
                               '---',
-                              `title: "${escapedTitle}"`,
+                              `title: ${yamlTitle}`,
                               `description: "Verified Vox Deep Research synthesis for session #${detail.session.id}."`,
                               'category: "Architecture SSOTs"',
                               'status: "research"',

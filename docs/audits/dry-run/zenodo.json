@@ -1,0 +1,28 @@
+{
+  "channel": "zenodo",
+  "produced_by": "zenodo_metadata::zenodo_deposition_create_body",
+  "payload": {
+    "metadata": {
+      "title": "Deterministic Novelty Scoring Under Partial Retrieval",
+      "upload_type": "publication",
+      "publication_type": "article",
+      "description": "We evaluate deterministic lexical and semantic prior-art gating across federated scholarly sources with offline reproducibility checks.",
+      "creators": [
+        {
+          "name": "Ada Lovelace"
+        }
+      ],
+      "access_right": "open",
+      "license": "notspecified",
+      "publication_date": "2026-12-25",
+      "keywords": [
+        "deterministic",
+        "novelty",
+        "scoring",
+        "under",
+        "partial",
+        "retrieval"
+      ]
+    }
+  }
+}

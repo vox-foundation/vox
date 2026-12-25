@@ -253,8 +253,8 @@ fn read_json_field_str(path: &Path, key: &str) -> Option<String> {
 }
 
 /// True when the root gate receipt failed, which hides a run from auto-select. A receipt judged
-/// by a retired harness policy on `suite.*` rows alone does not: that run is served with the gate
-/// badge as its warning.
+/// by a retired harness policy on `suite.*` rows alone, for a run whose own spoke gate passed,
+/// does not: that run is served with the gate badge as its warning.
 fn root_receipt_blocks(path: &Path) -> bool {
     let receipt = std::fs::read_to_string(path)
         .ok()
@@ -757,20 +757,13 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_root_receipt_hides_a_run_unless_a_retired_harness_policy_judged_it() {
+    fn a_failed_root_receipt_hides_a_run_unless_retired_and_the_spoke_gate_passed() {
+        use vox_orchestrator::catalog::gate_test_support::{real_root, stage_run, write_receipt};
         let tmp = tempfile::TempDir::new().expect("tempdir");
         let repo = tmp.path();
-        let run = repo.join("mens").join("runs").join("v99-harness-v2-27b");
-        std::fs::create_dir_all(&run).unwrap();
-        for name in [
-            "candle_qlora_adapter.safetensors",
-            "adapter_manifest.json",
-            "tokenizer.json",
-        ] {
-            std::fs::write(run.join(name), b"{}").unwrap();
-        }
-        let tracked = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../contracts/reports/mens/v99-regate/qwen38_27b/v99_root_gate_receipt.json");
+        let run = stage_run(repo, "v99-harness-v2-27b");
+        let tracked = real_root()
+            .join("contracts/reports/mens/v99-regate/qwen38_27b/v99_root_gate_receipt.json");
         let mut receipt: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(tracked).unwrap()).unwrap();
         let pick = |receipt: &serde_json::Value| {
@@ -778,10 +771,16 @@ mod tests {
             discover_best_local_model_dir_with_hf_cache(repo, None)
         };
 
+        assert_eq!(pick(&receipt), None, "no spoke verdict, no waiver");
+        for verdict in ["fail", "inconclusive"] {
+            write_receipt(&run, &real_root(), verdict);
+            assert_eq!(pick(&receipt), None, "spoke {verdict}");
+        }
+        write_receipt(&run, &real_root(), "pass");
         assert_eq!(
             pick(&receipt),
             Some(run.clone()),
-            "retired policy: warn, keep"
+            "retired policy, spoke passed: warn, keep"
         );
         receipt["policy"] = "mens/config/eval-gates-rust.v2.yaml".into();
         assert_eq!(pick(&receipt), None, "rust policy still blocks");

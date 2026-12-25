@@ -4,7 +4,7 @@
 //! Markdown code fences inside those regions, and everything outside them, pass
 //! through byte-for-byte: code is never compressed. The default backend is a
 //! deterministic extractive scorer; an LLMLingua-2-class model can be dropped in via
-//! [`set_prose_backend`]. Because a model backend may not be deterministic, every
+//! `set_prose_backend`. Because a model backend may not be deterministic, every
 //! result is memoised per `(session, input)` so identical input within a session
 //! always yields byte-identical output (prefix-cache stable).
 
