@@ -70,7 +70,7 @@ export function WorkspaceMatrixCard({
             return (
               <div
                 key={`${ws.repository_id}:${ws.agent_slot}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated/40 p-2.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated/40 p-2.5 text-xs sm:flex-nowrap"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">

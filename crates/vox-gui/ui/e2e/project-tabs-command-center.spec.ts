@@ -172,7 +172,7 @@ test.describe('Project Tabs Command Center', () => {
 
     await page.getByRole('tab', { name: /Beta Shared/i }).click();
     await expect(page.getByText('Beta instructions for shared library.')).toBeVisible();
-    await expect(page.getByText('yzwxuvts')).toBeVisible();
+    await expect(page.getByText('yzwxuvts', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /Restore Checkpoint/i }).click();
     await expect(page.getByRole('alertdialog', { name: /Confirm restore checkpoint/i })).toBeVisible();
