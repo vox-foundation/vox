@@ -1060,6 +1060,8 @@ mod tests {
                             turn_id: Some(format!("turn-{tested}")),
                             cv_mode: Some("auto".into()),
                             cv_max_passes: Some(2),
+                            target_profile: Some("python".into()),
+                            spoke_policy: Some("base_plus_harness".into()),
                         };
 
                         let sync_args = sync_tool_args(&input);
@@ -1076,6 +1078,8 @@ mod tests {
                         assert_eq!(sync_args["waves"], 3);
                         assert_eq!(sync_args["cv_mode"], "auto");
                         assert_eq!(sync_args["cv_max_passes"], 2);
+                        assert_eq!(sync_args["target_profile"], "python");
+                        assert_eq!(sync_args["spoke_policy"], "base_plus_harness");
 
                         let bg = background_input(&input);
                         assert_eq!(bg.tier.as_deref(), Some(tier));
