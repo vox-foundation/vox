@@ -3,11 +3,11 @@ title: "CLI ↔ GUI Two-Way Parity, Execution Profile & Drift-Prevention SSOT (2
 description: "Architecture SSOT capturing the 5-pass CLI↔GUI parity audit, retired/broken surface ledger, reverse CLI closure, systemic drift root causes, and five permanent CI/doctor/agent prevention gates."
 category: "Architecture SSOTs"
 status: "current"
-topic: "architecture"
+topic: "cli-surface"
 domain: "platform"
 authorship: "llm-generated"
 authorship_model: "Gemini"
-training_eligible: true
+training_eligible: false
 training_rationale: "Verified 5-pass architectural audit and drift-prevention specification for Vox milestone v12.5."
 ---
 

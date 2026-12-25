@@ -17,7 +17,46 @@ pub fn explain_output(index: &CapabilityIndex, query: &str, json: bool) -> Resul
         bail!("{}", render_resolution(index, query, &r).trim_end());
     }
     if json {
-        return Ok(serde_json::to_string_pretty(&explain_rows(&r))?);
+        let mut rows = serde_json::to_value(explain_rows(&r))?;
+        if let Some(arr) = rows.as_array_mut() {
+            for item in arr {
+                if let Some(obj) = item.as_object_mut() {
+                    let parts: Vec<String> = if let Some(arr) = obj
+                        .get("cli")
+                        .and_then(|c| c.get("path"))
+                        .and_then(|p| p.as_array())
+                    {
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    } else if let Some(s) = obj
+                        .get("cli")
+                        .and_then(|c| c.as_str())
+                        .map(|s| s.strip_prefix("vox ").unwrap_or(s))
+                    {
+                        s.split_whitespace().map(str::to_string).collect()
+                    } else {
+                        Vec::new()
+                    };
+                    if !parts.is_empty() {
+                        let profile = crate::command_catalog::classify_execution_profile(&parts);
+                        obj.insert(
+                            "execution_profile".to_string(),
+                            serde_json::to_value(profile)?,
+                        );
+                        if profile != crate::command_catalog::ExecutionProfile::Oneshot {
+                            obj.insert(
+                                "parity_warnings".to_string(),
+                                serde_json::json!([
+                                    "not safe for oneshot execute_command; use Scriptorium Console or supervised service panel"
+                                ]),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        return Ok(serde_json::to_string_pretty(&rows)?);
     }
     let mut rendered = render_resolution(index, query, &r);
     if let Some(account_id) = vox_config::active_account_id() {
@@ -61,7 +100,15 @@ mod tests {
         let r = resolve(bundled_index(), "check").unwrap();
         let want = serde_json::to_value(explain_rows(&r)).unwrap();
         assert!(got.is_array() && !got.as_array().unwrap().is_empty());
-        assert_eq!(got, want);
+        assert_eq!(
+            got.as_array().unwrap().len(),
+            want.as_array().unwrap().len()
+        );
+        let first = &got.as_array().unwrap()[0];
+        assert_eq!(
+            first.get("execution_profile"),
+            Some(&serde_json::json!("oneshot"))
+        );
     }
 
     /// Success criterion 3: `vox explain mesh` prints layer, GUI view, MCP tool and docs.

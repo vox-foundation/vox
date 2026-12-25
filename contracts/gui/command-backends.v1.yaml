@@ -3,6 +3,7 @@
 #        db     = opens the workspace DB directly (local-only until plan 07 migrates it)
 #        host   = local filesystem / processes / VCS / CLI sidecar / OS (local by nature)
 #        shell  = Axis-local, same meaning in both modes (never gated)
+# parity_disposition (optional, v12.5): cli_paired | host_shell_only | internal_plumbing | waived_with_rationale
 # surfaces: view_keys from contracts/gui/surface-registry.v1.yaml whose UI calls this module.
 # Enforced by `vox ci gui-catalog-parity` (gui_command_backends check).
 x-vox-version: 1
@@ -19,7 +20,6 @@ commands:
 - { module: chat, class: daemon, surfaces: [chat], notes: "GET /api/v2/chat/* + vox_chat_session_*; secretary_confirm_task = POST /api/v2/orchestrator/tasks/submit" }
 - { module: chat_arena_branch, class: daemon, surfaces: [chat], notes: "vox_chat_message + vox_chat_session_append + vox_gui_preference_get/set (arena ledger, fork, jj checkpoint rewind)" }
 - { module: chat_turn, class: daemon, surfaces: [chat], notes: "vox_chat_message / vox_plan + vox_chat_session_append; background = POST /api/v2/orchestrator/tasks/submit" }
-- { module: coderabbit, class: host, surfaces: [coderabbit] }
 - { module: console_a2a, class: daemon, surfaces: [console], notes: "vox_a2a_send route=db as the reserved console operator (sender 0); console itself stays host-only remotely (pty)" }
 - { module: context_budget, class: daemon, surfaces: [chat], notes: "GET /api/v2/orchestrator/context-budget" }
 - { module: control_plane, class: daemon, surfaces: [chat, dashboard, tasks], notes: "POST /api/v2/orchestrator/tasks/submit" }
@@ -49,7 +49,6 @@ commands:
 - { module: mens_cell_scorecard, class: host, surfaces: [mens], notes: "spoke x size scorecard read from the tracked attempt ledger and gate receipts (Phase 663)" }
 - { module: mens_run_reports, class: host, surfaces: [mens] }
 - { module: mens_serve, class: host, surfaces: [mens] }
-- { module: mercatus, class: host, surfaces: [mercatus] }
 - { module: mesh, class: host, surfaces: [settings] }
 - { module: mic, class: host, surfaces: [chat] }
 - { module: mission_control, class: daemon, surfaces: [sub-agents], notes: "GET /api/v2/orchestrator/{subagent-tree,approvals} + POST /api/v2/orchestrator/mesh-policy" }

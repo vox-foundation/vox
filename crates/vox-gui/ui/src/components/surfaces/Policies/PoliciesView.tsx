@@ -5,6 +5,7 @@ import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import { PoliciesVuvDeck } from '../../../generated/vuv/PoliciesVuvDeck';
+import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { buildGroupTree, needsAttention, overallWorst, statusForRow } from './policyTree';
@@ -139,11 +140,12 @@ export function PoliciesView({
   return (
     <div className="@container/surface flex h-full min-h-0 min-w-0 flex-col gap-3 p-3 @2xl/surface:p-4">
       <PoliciesVuvDeck
-        domain_tag="REVIEW · POLICIES"
-        title="Governance Policy Ledger & Architectural Rules"
-        subtitle="Audit compliance rules, structural invariants, and automated gate enforcement across branches."
+        domain_tag={vuvText('vuv_policies_domain_tag', 'REVIEW · POLICIES')}
+        title={vuvText('vuv_policies_title', 'Governance Policy Ledger & Architectural Rules')}
+        subtitle={vuvText('vuv_policies_subtitle', 'Audit compliance rules, structural invariants, and automated gate enforcement across branches.')}
         wax_seal={worst === 'fail' ? 'POLICY VIOLATIONS' : worst === 'warn' ? 'POLICY WARNINGS' : 'POLICY COMPLIANT'}
-        attention_label="ATTENTION"
+        attention_label={vuvText('vuv_policies_attention_label', 'ATTENTION')}
+        attention_purpose={vuvText('vuv_policies_attention_purpose', 'Governance rules currently failing or unverified')}
         attention_value={`${attention.length}`}
         attention_ratio={rows.length > 0 ? attention.length / rows.length : 0}
         attention_tone={attention.length > 0 ? 'crimson' : 'emerald'}
@@ -153,6 +155,8 @@ export function PoliciesView({
             : 'Click to filter policy tree to rules needing attention'
         }
         attention_active={ruleFilter === 'attention'}
+        status_label={vuvText('vuv_policies_status_label', 'STATUS')}
+        status_purpose={vuvText('vuv_policies_status_purpose', 'Overall governance policy evaluation status and CI-blocking share')}
         status_value={worst.toUpperCase()}
         status_ratio={
           rows.length === 0
@@ -168,7 +172,8 @@ export function PoliciesView({
             : 'Click to filter policy tree to CI-blocking rules'
         }
         blocking_active={ruleFilter === 'blocking'}
-        cli_command={`$ vox audit code${selectedId ? ` --rule ${selectedId}` : ''}`}
+        cli_aria_label={vuvText('vuv_policies_cli_aria_label', 'Policy audit CLI command')}
+        cli_command={selectedId ? `$ vox policy show ${selectedId}` : '$ vox policy status'}
         on_toggle_attention={() => {
           setRailCollapsed(false);
           setRuleFilter((f) => (f === 'attention' ? 'all' : 'attention'));

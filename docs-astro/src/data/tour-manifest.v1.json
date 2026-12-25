@@ -421,8 +421,8 @@
     },
     {
       "id": "mercatus",
-      "view": "mercatus",
-      "state": "default",
+      "view": "models",
+      "state": "retired-mercatus",
       "themes": [
         "light"
       ],
@@ -505,8 +505,8 @@
     },
     {
       "id": "coderabbit",
-      "view": "coderabbit",
-      "state": "default",
+      "view": "policies",
+      "state": "retired-coderabbit",
       "themes": [
         "light"
       ],

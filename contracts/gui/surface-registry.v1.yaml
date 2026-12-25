@@ -1,14 +1,6 @@
 x_vox_version: 2
 schema_version: 1
 surfaces:
-- view_key: null
-  cli_group: null
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
-  parent_surface: null
-  notes: null
 - view_key: activity
   cli_group: null
   representation_tier: live_backend
@@ -25,30 +17,6 @@ surfaces:
   nav_group: develop
   parent_surface: workspace
   notes: embedded app preview + agent CDP live view
-- view_key: chat
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Chat
-  nav_icon: send
-  nav_group: operate
-  parent_surface: null
-  notes: Primary chat surface
-- view_key: coderabbit
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: CodeRabbit
-  nav_icon: check
-  nav_group: develop
-  parent_surface: workspace
-  notes: date-scoped importance sweep + slice review
-- view_key: console
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Console
-  nav_icon: command
-  nav_group: develop
-  parent_surface: null
-  notes: null
 - view_key: dashboard
   cli_group: null
   representation_tier: live_backend
@@ -57,30 +25,6 @@ surfaces:
   nav_group: operate
   parent_surface: agents
   notes: orchestrator status
-- view_key: flow
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Flow
-  nav_icon: flow
-  nav_group: operate
-  parent_surface: agents
-  notes: agent flow graph
-- view_key: harness
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Harness
-  nav_icon: command
-  nav_group: develop
-  parent_surface: workspace
-  notes: null
-- view_key: mercatus
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Market
-  nav_icon: scale
-  nav_group: operate
-  parent_surface: null
-  notes: Price-watch surface; IPC-backed coverage matrix over price-watch.config.json
 - view_key: mesh
   cli_group: null
   representation_tier: live_backend
@@ -97,14 +41,6 @@ surfaces:
   nav_group: operate
   parent_surface: runs
   notes: Unified soft-HITL feedback inbox (clarifications + doubts)
-- view_key: policies
-  cli_group: null
-  representation_tier: live_backend
-  nav_label: Policies
-  nav_icon: scale
-  nav_group: operate
-  parent_surface: runs
-  notes: unified policy registry catalog + per-branch status (read-only Phase 1)
 - view_key: publications
   cli_group: null
   representation_tier: curated_decorator
@@ -217,14 +153,14 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: null
-- view_key: null
+- view_key: chat
   cli_group: chat
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
+  representation_tier: live_backend
+  nav_label: Chat
+  nav_icon: send
+  nav_group: operate
   parent_surface: null
-  notes: null
+  notes: Primary chat surface
 - view_key: null
   cli_group: check
   representation_tier: none
@@ -457,13 +393,13 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: null
-- view_key: null
+- view_key: harness
   cli_group: harness
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
-  parent_surface: null
+  representation_tier: live_backend
+  nav_label: Harness
+  nav_icon: command
+  nav_group: develop
+  parent_surface: workspace
   notes: null
 - view_key: null
   cli_group: import-types
@@ -497,6 +433,14 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: CLI-only until the Library GUI (kb workstream Phase 6)
+- view_key: null
+  cli_group: l10n
+  representation_tier: none
+  nav_label: null
+  nav_icon: null
+  nav_group: null
+  parent_surface: null
+  notes: null
 - view_key: null
   cli_group: learner
   representation_tier: none
@@ -641,14 +585,14 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: null
-- view_key: null
+- view_key: policies
   cli_group: policy
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
-  parent_surface: null
-  notes: null
+  representation_tier: live_backend
+  nav_label: Policies
+  nav_icon: scale
+  nav_group: operate
+  parent_surface: runs
+  notes: unified policy registry catalog + per-branch status (read-only Phase 1)
 - view_key: populi
   cli_group: populi
   representation_tier: curated_decorator
@@ -857,12 +801,12 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: null
-- view_key: null
+- view_key: console
   cli_group: term
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
+  representation_tier: live_backend
+  nav_label: Console
+  nav_icon: command
+  nav_group: develop
   parent_surface: null
   notes: null
 - view_key: null
@@ -905,11 +849,11 @@ surfaces:
   nav_group: null
   parent_surface: null
   notes: dei-gated engine; CLI-only by design pending GUI panel — see A3
-- view_key: null
+- view_key: flow
   cli_group: workflow
-  representation_tier: none
-  nav_label: null
-  nav_icon: null
-  nav_group: null
-  parent_surface: null
-  notes: null
+  representation_tier: live_backend
+  nav_label: Flow
+  nav_icon: flow
+  nav_group: operate
+  parent_surface: agents
+  notes: agent flow graph / durable workflows

@@ -376,11 +376,11 @@ export function TerminalTab({
           </pre>
         ) : (
           <div className="space-y-1">
-            <div className="text-(--terminal-well-fg)">~/workspace/vox $ vox status --json</div>
+            <div className="text-(--terminal-well-fg)">~/workspace/vox $ vox repo status --json</div>
             <div className="text-(--terminal-well-muted)">
               {'  branch: main - commit: 98ea5d2 - working_tree: clean - clavis: verified'}
             </div>
-            <div className="pt-1 text-(--terminal-well-fg)">~/workspace/vox $ vox run</div>
+            <div className="pt-1 text-(--terminal-well-fg)">~/workspace/vox $ vox doctor</div>
             <div className="font-semibold text-(--terminal-well-cursor)">
               [OK] Ready - SessionHost attached to local orchestrator daemon.
             </div>

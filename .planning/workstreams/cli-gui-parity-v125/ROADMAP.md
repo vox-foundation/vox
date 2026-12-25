@@ -10,12 +10,12 @@ Eliminate two-way drift between `vox-cli` / `vox-ml-cli` and Vox Axis (`vox-gui`
 
 ## Phases
 
-- [ ] **Phase 706: Two-Way Parity SSOT, `vox-ml-cli` Deep Schema Export & `gui-cli-claims` Gate** — `SSOT-01`, `GATE-01..04`
-- [ ] **Phase 707: GUI Surface Curation, Broken `execute_command` Remediation & Zero-Hallucination Sweep** — `CURATE-01..03`, `FIX-01..02`
-- [ ] **Phase 708: Reverse Parity Closure: GUI/MCP-Only Operator Workflows Exposed in `vox-cli`** — `REV-01..05`
-- [ ] **Phase 709: Missing Capability Representation in Vox Axis GUI** — `SURF-01..05`
-- [ ] **Phase 710: Multi-Channel Drift Warnings & Parity Intelligence for Agents and Humans** — `WARN-01..04`
-- [ ] **Phase 711: End-to-End Mutation Verification, Vitest/Playwright Gate & Documentation Sync** — `VER-01..03`
+- [x] **Phase 706: Two-Way Parity SSOT, `vox-ml-cli` Deep Schema Export & `gui-cli-claims` Gate** — `SSOT-01`, `GATE-01..04`
+- [x] **Phase 707: GUI Surface Curation, Broken `execute_command` Remediation & Zero-Hallucination Sweep** — `CURATE-01..03`, `FIX-01..02`
+- [x] **Phase 708: Reverse Parity Closure: GUI/MCP-Only Operator Workflows Exposed in `vox-cli`** — `REV-01..05`
+- [x] **Phase 709: Missing Capability Representation in Vox Axis GUI** — `SURF-01..05`
+- [x] **Phase 710: Multi-Channel Drift Warnings & Parity Intelligence for Agents and Humans** — `WARN-01..04`
+- [x] **Phase 711: End-to-End Mutation Verification, Vitest/Playwright Gate & Documentation Sync** — `VER-01..03`
 
 ## Phase Details
 
@@ -107,12 +107,12 @@ Eliminate two-way drift between `vox-cli` / `vox-ml-cli` and Vox Axis (`vox-gui`
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 706. Two-Way Parity SSOT, `vox-ml-cli` Schema & `gui-cli-claims` Gate | 0/1 | Planned | — |
-| 707. GUI Surface Curation & Broken Command Remediation | 0/1 | Planned | — |
-| 708. Reverse CLI Twins for GUI & MCP Workflows | 0/1 | Planned | — |
-| 709. Missing Capability Representation in Vox Axis GUI | 0/1 | Planned | — |
-| 710. Multi-Channel Drift Warnings & Parity Intelligence | 0/1 | Planned | — |
-| 711. Mutation Proofs, Playwright E2E & Documentation Sync | 0/1 | Planned | — |
+| 706. Two-Way Parity SSOT, `vox-ml-cli` Schema & `gui-cli-claims` Gate | 1/1 | Complete | 2026-12-25 |
+| 707. GUI Surface Curation & Broken Command Remediation | 1/1 | Complete | 2026-12-25 |
+| 708. Reverse CLI Twins for GUI & MCP Workflows | 1/1 | Complete | 2026-12-25 |
+| 709. Missing Capability Representation in Vox Axis GUI | 1/1 | Complete | 2026-12-25 |
+| 710. Multi-Channel Drift Warnings & Parity Intelligence | 1/1 | Complete | 2026-12-25 |
+| 711. Mutation Proofs, Playwright E2E & Documentation Sync | 1/1 | Complete* | 2026-12-25 |
 
 **Coverage:** `27/27` requirements mapped (`100%`).
 

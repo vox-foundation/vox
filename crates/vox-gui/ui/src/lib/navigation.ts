@@ -31,7 +31,6 @@ export const PARENT_CHILD_MAP: Record<string, { parent: string; child?: string }
   browser: { parent: 'workspace', child: 'browser' },
   harness: { parent: 'workspace', child: 'harness' },
   'harness-health': { parent: 'workspace', child: 'harness-health' },
-  coderabbit: { parent: 'workspace', child: 'coderabbit' },
   // Commands.
   catalog: { parent: 'commands', child: 'catalog' },
   skills: { parent: 'commands', child: 'skills' },
@@ -57,6 +56,8 @@ export const LEGACY_VIEW_ALIASES: Record<string, string> = {
   claims: 'scientia',
   review: 'scientia',
   matrix: 'chat',
+  coderabbit: 'policies',
+  mercatus: 'models',
   'discovery-inbox': 'activity',
   'discovery-review': 'activity',
   'archive-panel': 'activity',
@@ -91,7 +92,6 @@ export const DEFAULT_CHILD_BY_PARENT: Record<string, string> = {
   workspace: 'console',
   commands: 'catalog',
   compute: 'models',
-  mercatus: 'mercatus',
   settings: 'settings',
   explorer: 'explorer',
 };
@@ -104,7 +104,6 @@ export const TOP_LEVEL_VIEWS = [
   'workspace',
   'commands',
   'compute',
-  'mercatus',
   'settings',
 ] as const;
 
@@ -118,7 +117,7 @@ export const WORKBENCH_DOMAINS = [
   { id: 'agents', label: 'Agents & Runs', parents: ['agents', 'runs'] as const },
   { id: 'knowledge', label: 'Knowledge & Research', parents: ['knowledge'] as const },
   { id: 'workspace', label: 'Workspace & Code', parents: ['workspace', 'commands'] as const },
-  { id: 'compute', label: 'Compute & Models', parents: ['compute', 'mercatus'] as const },
+  { id: 'compute', label: 'Compute & Models', parents: ['compute'] as const },
 ] as const;
 
 export type TopLevelView = typeof TOP_LEVEL_VIEWS[number];
@@ -134,7 +133,7 @@ export function surfaceDomainForView(viewKey: string): ArchitecturalDomain {
   if (parent === 'commands' || parent === 'explorer') return 'scriptorium';
   if (parent === 'workspace') return 'foundry';
   if (parent === 'knowledge') return 'library';
-  if (parent === 'compute' || parent === 'mercatus' || parent === 'settings') return 'observatory';
+  if (parent === 'compute' || parent === 'settings') return 'observatory';
   return 'forum';
 }
 
@@ -143,7 +142,7 @@ export const CHILD_ORDER_BY_PARENT: Record<string, string[]> = {
   runs: ['approvals', 'needs-you', 'runs', 'policies'],
   agents: ['dashboard', 'gsd', 'flow', 'tasks', 'mesh', 'sub-agents'],
   knowledge: ['memory', 'scientia', 'research', 'activity', 'publications', 'vox-search'],
-  workspace: ['console', 'repository', 'browser', 'harness', 'harness-health', 'coderabbit'],
+  workspace: ['console', 'repository', 'browser', 'harness', 'harness-health'],
   commands: ['catalog', 'skills'],
   compute: ['models', 'mens', 'populi', 'oratio'],
   settings: ['settings', 'gamify'],

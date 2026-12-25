@@ -6,6 +6,7 @@ import { StatusPill } from '../../ui/StatusPill';
 import type { StatusToneKind } from '../../../styles/tokens';
 import { EmptyState } from '../../ui/EmptyState';
 import { GsdStudioVuvDeck } from '../../../generated/vuv/GsdStudioVuvDeck';
+import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 import { GsdDocumentsPane, type GsdDocumentHeader } from './GsdDocumentsPane';
@@ -323,22 +324,32 @@ export function GsdStudioView({
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4" data-testid="gsd-studio-view">
       <GsdStudioVuvDeck
-        domain_tag="AGENTS · GSD"
-        title="GSD Milestone & Phase Studio"
+        domain_tag={vuvText('vuv_gsd_studio_domain_tag', 'AGENTS · GSD')}
+        title={vuvText('vuv_gsd_studio_title', 'GSD Milestone & Phase Studio')}
         subtitle={
           activeMs
             ? `${activeMs.milestone_id} · ${activeMs.title} (Phases ${activeMs.start_phase}–${activeMs.end_phase})`
             : 'No active .planning milestone found'
         }
         wax_seal={healthy ? 'HEALTH OK' : 'HEALTH DRIFT'}
+        milestone_label={vuvText('vuv_gsd_studio_milestone_label', 'Milestone')}
+        milestone_purpose={vuvText('vuv_gsd_studio_milestone_purpose', 'Active GSD planning milestone')}
+        milestone_hint={vuvText('vuv_gsd_studio_milestone_hint', 'Show all phases in milestone')}
         milestone_value={activeMs ? activeMs.milestone_id : 'NONE'}
+        completed_label={vuvText('vuv_gsd_studio_completed_label', 'Completed')}
+        completed_purpose={vuvText('vuv_gsd_studio_completed_purpose', 'Completed vs total milestone phases')}
+        completed_hint={vuvText('vuv_gsd_studio_completed_hint', 'Toggle filter to completed phases')}
         phases_value={`${completedCount}/${phases.length}`}
         phases_ratio={phases.length > 0 ? completedCount / phases.length : 0}
+        open_label={vuvText('vuv_gsd_studio_open_label', 'Open')}
+        open_purpose={vuvText('vuv_gsd_studio_open_purpose', 'Filter to planned, executing, or verifying phases')}
+        open_hint={vuvText('vuv_gsd_studio_open_hint', 'Toggle filter to pending phases')}
         open_value={`${openCount}`}
         open_ratio={phases.length > 0 ? openCount / phases.length : 0}
         pending_active={phaseFilter === 'pending'}
         completed_active={phaseFilter === 'completed'}
-        cli_command={`$ vox gsd status${activeMs ? ` --milestone ${activeMs.milestone_id}` : ''}`}
+        cli_aria_label={vuvText('vuv_gsd_studio_cli_aria_label', 'GSD studio CLI command')}
+        cli_command={`$ vox plan status --json`}
         on_filter_all={() => setPhaseFilter('all')}
         on_filter_completed={() => setPhaseFilter((f) => (f === 'completed' ? 'all' : 'completed'))}
         on_filter_pending={() => setPhaseFilter((f) => (f === 'pending' ? 'all' : 'pending'))}

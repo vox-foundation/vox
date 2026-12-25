@@ -6273,9 +6273,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35163,9 +35163,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35211,9 +35211,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35260,9 +35260,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35308,9 +35308,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35356,9 +35356,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35404,9 +35404,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42392,9 +42392,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42440,9 +42440,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42488,9 +42488,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42536,9 +42536,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42584,9 +42584,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42632,9 +42632,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -51997,9 +51997,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "console",
+        "nav_label": "Console",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52332,9 +52332,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52380,9 +52380,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52428,9 +52428,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52476,9 +52476,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52524,9 +52524,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -70719,6 +70719,7 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "cli.chat",
         "mcp.vox_chat_compact_up_to",
         "mcp.vox_chat_edit_message_in_place",
         "mcp.vox_chat_history",
@@ -70740,54 +70741,13 @@
       }
     },
     {
-      "id": "surface.coderabbit",
-      "kind": "surface",
-      "title": "CodeRabbit",
-      "summary": "date-scoped importance sweep + slice review",
-      "op_id": null,
-      "status": null,
-      "domain": "gui",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": {
-        "view_key": "coderabbit",
-        "nav_label": "CodeRabbit",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
-      "owner": {
-        "crate": "vox-gui",
-        "layer": 5,
-        "rule": "surface_crate"
-      },
-      "source_path": "crates/vox-gui/",
-      "docs": [
-        {
-          "path": "docs/src/reference/gui-navigation.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": {
-        "kind": null,
-        "basis": "none",
-        "ambiguous": false,
-        "reason": "UI entry point has no callers by design"
-      }
-    },
-    {
       "id": "surface.console",
       "kind": "surface",
       "title": "Console",
       "summary": null,
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "runtime",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -70813,7 +70773,9 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.term"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",
@@ -70909,10 +70871,10 @@
       "id": "surface.flow",
       "kind": "surface",
       "title": "Flow",
-      "summary": "agent flow graph",
+      "summary": "agent flow graph / durable workflows",
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "runtime",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -70938,7 +70900,13 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.workflow",
+        "cli.workflow.drain",
+        "cli.workflow.ls",
+        "cli.workflow.preview",
+        "cli.workflow.signal"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",
@@ -71133,7 +71101,7 @@
       "summary": null,
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "orchestrator",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -71160,6 +71128,12 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "cli.harness",
+        "cli.harness.eval",
+        "cli.harness.eval.compaction",
+        "cli.harness.history",
+        "cli.harness.publish",
+        "cli.harness.report",
         "mcp.vox_harness_corpus_scan",
         "mcp.vox_harness_fix_propose",
         "mcp.vox_harness_fix_resolve",
@@ -71340,47 +71314,6 @@
         "cli.mens.workflow.list",
         "cli.mens.workflow.run"
       ],
-      "coverage": {
-        "kind": null,
-        "basis": "none",
-        "ambiguous": false,
-        "reason": "UI entry point has no callers by design"
-      }
-    },
-    {
-      "id": "surface.mercatus",
-      "kind": "surface",
-      "title": "Market",
-      "summary": "Price-watch surface; IPC-backed coverage matrix over price-watch.config.json",
-      "op_id": null,
-      "status": null,
-      "domain": "gui",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": {
-        "view_key": "mercatus",
-        "nav_label": "Market",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
-      "owner": {
-        "crate": "vox-gui",
-        "layer": 5,
-        "rule": "surface_crate"
-      },
-      "source_path": "crates/vox-gui/",
-      "docs": [
-        {
-          "path": "docs/src/reference/gui-navigation.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
       "coverage": {
         "kind": null,
         "basis": "none",
@@ -71604,7 +71537,7 @@
       "summary": "unified policy registry catalog + per-branch status (read-only Phase 1)",
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "ci",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -71630,7 +71563,14 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.policy",
+        "cli.policy.domains",
+        "cli.policy.groups",
+        "cli.policy.list",
+        "cli.policy.show",
+        "cli.policy.status"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",

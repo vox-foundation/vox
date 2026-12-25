@@ -89,7 +89,7 @@
         "label": "Orchestrator & agents",
         "cli": 38,
         "mcp": 82,
-        "surfaces": 3
+        "surfaces": 4
       },
       {
         "id": "mesh",
@@ -124,7 +124,7 @@
         "label": "GUI",
         "cli": 16,
         "mcp": 9,
-        "surfaces": 13
+        "surfaces": 7
       },
       {
         "id": "data",
@@ -138,7 +138,7 @@
         "label": "CI & governance",
         "cli": 241,
         "mcp": 0,
-        "surfaces": 1
+        "surfaces": 2
       },
       {
         "id": "skills",
@@ -159,7 +159,7 @@
         "label": "Runtime & scripts",
         "cli": 15,
         "mcp": 2,
-        "surfaces": 0
+        "surfaces": 2
       },
       {
         "id": "speech",
