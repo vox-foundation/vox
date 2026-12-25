@@ -135,6 +135,25 @@ risk_classes:
       auto-approves under any mode (including accept_all) or the allowlist;
       it always parks for a human decision.
 
+  - tool: vox_project_capsule_upsert
+    class: mutating
+    reversible: true
+    always_requires_approval: false
+    floor: null
+    rationale: >
+      Bounded metadata write strictly confined to `.vox/projects/<slug>.json`
+      under `[a-z0-9_-]` slug validation (v12.4 CDX-03). Reversible via VCS.
+
+  - tool: vox_jj_op_restore
+    class: destructive
+    reversible: false
+    always_requires_approval: true
+    floor: null
+    rationale: >
+      Restores a Jujutsu operation checkpoint across the repository working
+      copy and operation view (v12.4 CDX-03). Always parks for human approval
+      even under accept_all or persisted allowlist.
+
 # Any tool absent from `risk_classes` is treated as `unknown` and is NEVER
 # auto-approved by permission_mode or the allowlist — this preserves today's
 # always-park behavior as the safe default for anything not explicitly

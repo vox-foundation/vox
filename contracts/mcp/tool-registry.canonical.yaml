@@ -1532,6 +1532,20 @@ tools:
   side_effect_class: writes_files
   requires:
   - llm_facade
+- name: vox_jj_op_restore
+  description: Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires: []
+- name: vox_jj_workspace_status
+  description: Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.
+  product_lane: ai
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires: []
 - name: vox_journey_canonical_steps
   description: List ordered canonical developer-journey steps from Codex (SSOT `developer_journey_steps`).
   product_lane: ai
@@ -2203,6 +2217,20 @@ tools:
   side_effect_class: writes_files
   requires:
   - memory
+- name: vox_project_capsule_list
+  description: List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.
+  product_lane: ai
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires: []
+- name: vox_project_capsule_upsert
+  description: Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires: []
 - name: vox_project_init
   description: Scaffold `Vox.toml`, `src/main.vox`, `.vox_modules/`, or a skill markdown file — parity with `vox init` under the bound repo root (optional `target_subdir`).
   product_lane: platform
@@ -2491,6 +2519,13 @@ tools:
   side_effect_class: spawns_process
   requires:
   - compiler
+- name: vox_scheduler_queue_status
+  description: Return read-only pity-timer scheduler policy and active queue score breakdowns.
+  product_lane: ai
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires: []
 - name: vox_schola_submit
   description: Enqueue a background orchestrator task for Mens training intent; canonical execution remains `vox mens train`.
   product_lane: ai

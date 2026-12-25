@@ -177,6 +177,11 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_search_rebuild" => {}
         "vox_search_set_ttl" => {}
         "vox_project_init" => {}
+        "vox_project_capsule_list" => {}
+        "vox_project_capsule_upsert" => {}
+        "vox_jj_workspace_status" => {}
+        "vox_jj_op_restore" => {}
+        "vox_scheduler_queue_status" => {}
         "vox_repo_catalog_list" => {}
         "vox_repo_catalog_refresh" => {}
         "vox_repo_query_text" => {}

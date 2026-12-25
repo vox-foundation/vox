@@ -1,145 +1,136 @@
 //! `vox vcs` — Jujutsu colocated version control bridge.
 //!
-//! All subcommands invoke the local `jj` binary via `std::process::Command`.
-//! No dependency on `vox-dei` is required — the bridge is intentionally thin
-//! so it can live inside the lean CLI binary without pulling in the full agent
-//! orchestration stack.
+//! Routes VCS operations through `vox_orchestrator::vcs_bridge` (which wraps
+//! the in-process `vox-vcs` `jj-lib` actor when the `jj` feature is enabled),
+//! avoiding raw `jj` subprocess calls and adding zero direct `vox-vcs` Cargo
+//! dependency in `vox-cli`.
+//!
+//! Note: this module remains unwired in `commands/mod.rs` (no `VcsAction` enum
+//! exists yet in `cli_actions.rs`).
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
+use std::path::Path;
 
 use crate::cli_actions::VcsAction;
 
-/// Run a `jj` subprocess and return its combined stdout/stderr output.
-async fn jj(args: &[&str]) -> Result<String> {
-    let out = tokio::process::Command::new("jj")
-        .args(args)
-        .output()
-        .await
-        .with_context(|| format!("failed to execute `jj {}`", args.join(" ")))?;
-
-    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
-
-    if out.status.success() {
-        Ok(stdout)
-    } else {
-        bail!(
-            "`jj {}` exited {:?}\nstdout: {}\nstderr: {}",
-            args.join(" "),
-            out.status,
-            stdout.trim(),
-            stderr.trim()
-        )
-    }
-}
-
-/// Dispatch a [`VcsAction`] subcommand.
+/// Dispatch a [`VcsAction`] subcommand via `vox_orchestrator::vcs_bridge`.
 pub async fn run(action: VcsAction) -> Result<()> {
+    let cwd = std::env::current_dir()?;
     let json_mode = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxJsonOutput)
         .expose()
         .is_some_and(|v| v == "1");
 
     match action {
         VcsAction::Init => {
-            // Use forward slashes for the repo root on Windows to avoid jj path issues.
-            let cwd = std::env::current_dir()?;
-            let cwd_str = cwd.to_string_lossy().replace('\\', "/");
-            let out = jj(&["git", "init", "--colocated", &cwd_str])
+            let reconciled = vox_orchestrator::vcs_bridge::reconcile_colocated_git(&cwd)
                 .await
-                .context("vox vcs init: `jj git init --colocated` failed")?;
-            println!("{}", out.trim());
+                .context("vox vcs init: colocated jj reconciliation failed")?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "root": path_str(&cwd),
+                    "reconciled": reconciled,
+                })
+            );
         }
 
         VcsAction::Status => {
-            let out = jj(&["status"]).await?;
-            println!("{}", out.trim());
+            let rev = vox_orchestrator::vcs_bridge::current_revision(&cwd)
+                .await
+                .context("vox vcs status failed")?;
+            let conflicts = vox_orchestrator::vcs_bridge::readonly_conflicts(&cwd)
+                .await
+                .context("vox vcs status conflicts failed")?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "change_id": rev.change_id.0,
+                    "commit_id": rev.commit_id.0,
+                    "op_id": rev.op_id.0,
+                    "conflict_count": conflicts.len(),
+                })
+            );
         }
 
         VcsAction::Diff { stat, file } => {
-            let out = match (stat, file) {
-                (true, Some(path)) => {
-                    let p = path_str(&path);
-                    jj(&["diff", "--stat", &p]).await?
+            let diff = vox_orchestrator::vcs_bridge::diff(&cwd)
+                .await
+                .context("vox vcs diff failed")?;
+            let filtered: Vec<String> = diff
+                .changed_paths
+                .into_iter()
+                .map(|p| path_str(&p))
+                .filter(|p| file.as_ref().map(|f| p == &path_str(f)).unwrap_or(true))
+                .collect();
+            if stat || json_mode {
+                println!(
+                    "{}",
+                    serde_json::json!({ "changed_count": filtered.len(), "paths": filtered })
+                );
+            } else {
+                for p in filtered {
+                    println!("{p}");
                 }
-                (true, None) => jj(&["diff", "--stat"]).await?,
-                (false, Some(path)) => {
-                    let p = path_str(&path);
-                    jj(&["diff", &p]).await?
-                }
-                (false, None) => jj(&["diff"]).await?,
-            };
-            println!("{}", out.trim());
+            }
         }
 
         VcsAction::Log { n } => {
-            let n_str = n.to_string();
-            let out = jj(&["log", "-n", &n_str]).await?;
-            println!("{}", out.trim());
+            let changes = vox_orchestrator::vcs_bridge::readonly_changes(&cwd)
+                .await
+                .context("vox vcs log failed")?;
+            for ch in changes.into_iter().take(n) {
+                println!("{} {}", ch.id, ch.label.unwrap_or_default());
+            }
         }
 
         VcsAction::Annotate { file, json } => {
-            let p = path_str(&file);
-            let out = jj(&["file", "annotate", &p]).await?;
+            let rows = vox_orchestrator::vcs_bridge::annotate_file(&cwd, &file)
+                .await
+                .context("vox vcs annotate failed")?;
             if json {
-                // Parse into structured lines: change_id, author, line_no, content
-                let lines: Vec<serde_json::Value> = out
-                    .lines()
-                    .enumerate()
-                    .map(|(i, line)| {
-                        // Format: "<change_id> <author>: <content>"
-                        let (meta, content) =
-                            line.split_once(": ").unwrap_or(("unknown unknown", line));
-                        let parts: Vec<&str> = meta.splitn(2, ' ').collect();
-                        serde_json::json!({
-                            "line": i + 1,
-                            "change_id": parts.first().copied().unwrap_or(""),
-                            "author": parts.get(1).copied().unwrap_or(""),
-                            "content": content,
-                        })
-                    })
-                    .collect();
-                println!("{}", serde_json::to_string_pretty(&lines)?);
+                println!("{}", serde_json::to_string_pretty(&rows)?);
             } else {
-                println!("{}", out.trim());
+                for row in rows {
+                    println!("{} {}: {}", row.change_id, row.author, row.content);
+                }
             }
         }
 
         VcsAction::Heatmap { file, json } => {
-            let p = path_str(&file);
-            let out = jj(&["file", "annotate", &p]).await?;
-            let hot_regions = compute_heatmap(&out);
+            let rows = vox_orchestrator::vcs_bridge::annotate_file(&cwd, &file)
+                .await
+                .context("vox vcs heatmap failed")?;
+            let hot_regions = compute_heatmap(&rows);
             if json {
                 println!("{}", serde_json::to_string_pretty(&hot_regions)?);
+            } else if hot_regions.is_empty() {
+                println!("No hot regions detected.");
             } else {
-                if hot_regions.is_empty() {
-                    println!("No hot regions detected.");
-                } else {
-                    println!("Hot regions in {}:", file.display());
-                    for r in &hot_regions {
-                        println!(
-                            "  lines {}-{} ({} changes)",
-                            r.start, r.end, r.change_count
-                        );
-                    }
+                println!("Hot regions in {}:", file.display());
+                for r in &hot_regions {
+                    println!("  lines {}-{} ({} changes)", r.start, r.end, r.change_count);
                 }
             }
         }
 
         VcsAction::Merge { rev, push } => {
-            let out =
-                jj(&["rebase", "--destination", "@-", "--destination", &rev])
+            let current = vox_orchestrator::vcs_bridge::current_revision(&cwd)
+                .await
+                .context("vox vcs merge: failed to read current revision")?;
+            let report =
+                vox_orchestrator::vcs_bridge::rebase_onto(&cwd, &current.commit_id.0, &rev)
                     .await
-                    .with_context(|| format!("vox vcs merge: failed to merge rev `{rev}`"))?;
-            println!("{}", out.trim());
-
-            if push && !json_mode {
-                println!("Pushing to remote…");
-            }
+                    .with_context(|| format!("vox vcs merge: failed to rebase onto `{rev}`"))?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "new_change_id": report.new_revision.change_id.0,
+                    "new_commit_id": report.new_revision.commit_id.0,
+                    "rebased_descendants": report.rebased_descendants,
+                })
+            );
             if push {
-                let push_out = jj(&["git", "push"])
-                    .await
-                    .context("vox vcs merge: post-merge_push failed")?;
-                println!("{}", push_out.trim());
+                bail!("vox vcs merge --push: push must pass BookmarkFirewall gates first");
             }
         }
     }
@@ -147,26 +138,26 @@ pub async fn run(action: VcsAction) -> Result<()> {
     Ok(())
 }
 
-/// Convert a PathBuf to a forward-slash string (cross-platform jj compat).
-fn path_str(p: &std::path::Path) -> String {
+/// Convert a Path to a forward-slash string (cross-platform jj compat).
+fn path_str(p: &Path) -> String {
     p.to_string_lossy().replace('\\', "/")
 }
 
 /// Heatmap: find line spans touched by the same change ID.
 /// Returns up to 5 regions (min/max line range) sorted by descending change count.
-fn compute_heatmap(annotate_output: &str) -> Vec<HotRegion> {
+fn compute_heatmap(rows: &[vox_orchestrator::vcs_bridge::AnnotateLine]) -> Vec<HotRegion> {
     use std::collections::HashMap;
 
-    // Count how many lines belong to each change_id.
     let mut change_lines: HashMap<&str, Vec<usize>> = HashMap::new();
-    for (i, line) in annotate_output.lines().enumerate() {
-        let change_id = line.split(' ').next().unwrap_or("");
-        if !change_id.is_empty() {
-            change_lines.entry(change_id).or_default().push(i + 1);
+    for row in rows {
+        if !row.change_id.is_empty() {
+            change_lines
+                .entry(row.change_id.as_str())
+                .or_default()
+                .push(row.line);
         }
     }
 
-    // Build HotRegion for each change_id that touches > 1 line.
     let mut regions: Vec<HotRegion> = change_lines
         .values()
         .filter(|lines| lines.len() > 1)
@@ -187,13 +178,9 @@ fn compute_heatmap(annotate_output: &str) -> Vec<HotRegion> {
 }
 
 /// The line span (min to max) touched by a specific change ID.
-/// Note: regions may be sparse (non-contiguous) but are reported as a single range.
 #[derive(Debug, serde::Serialize)]
 struct HotRegion {
-    /// First line number of the region (1-indexed).
     start: usize,
-    /// Last line number of the region (1-indexed).
     end: usize,
-    /// Number of change-annotated lines that land in this region.
     change_count: usize,
 }

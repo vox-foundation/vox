@@ -9,9 +9,10 @@ use crate::visus_tools;
 use crate::{
     agent_tools, benchmark_tools, chat_tools, code_validator, codex_tools, compiler_tools,
     db_tools, exec_time_tools, feedback_tools, git_tools, grammar_tools, introspection_tools,
-    openclaw_tools, persistence_tools, populi_tools, project_init_tools, questioning_tools,
-    rag_tools, receipt_tools, repo_catalog_tools, repo_index, secrets_tools, task_tools,
-    toestub_tools, tool_aliases, training_tools, trust_tools, vcs_tools,
+    openclaw_tools, persistence_tools, populi_tools, project_init_tools,
+    project_jj_scheduler_tools, questioning_tools, rag_tools, receipt_tools, repo_catalog_tools,
+    repo_index, secrets_tools, task_tools, toestub_tools, tool_aliases, training_tools,
+    trust_tools, vcs_tools,
 };
 #[cfg(feature = "news-publish")]
 use crate::{news_tools, scientia_tools};
@@ -49,6 +50,11 @@ pub fn handles(name: &str) -> bool {
         "vox_change_create" => true,
         "vox_change_log" => true,
         "vox_vcs_status" => true,
+        "vox_project_capsule_list" => true,
+        "vox_project_capsule_upsert" => true,
+        "vox_jj_workspace_status" => true,
+        "vox_jj_op_restore" => true,
+        "vox_scheduler_queue_status" => true,
         "vox_my_files" => true,
         "vox_claim_file" => true,
         "vox_transfer_file" => true,
@@ -112,6 +118,19 @@ pub async fn dispatch(
         "vox_change_create" => Ok(vcs_tools::change_create(state, args).await),
         "vox_change_log" => Ok(vcs_tools::change_log(state, args).await),
         "vox_vcs_status" => Ok(crate::dei_tools::vcs_status(state).await),
+        "vox_project_capsule_list" => {
+            Ok(project_jj_scheduler_tools::project_capsule_list(state).await)
+        }
+        "vox_project_capsule_upsert" => {
+            Ok(project_jj_scheduler_tools::project_capsule_upsert(state, args).await)
+        }
+        "vox_jj_workspace_status" => {
+            Ok(project_jj_scheduler_tools::jj_workspace_status(state, args).await)
+        }
+        "vox_jj_op_restore" => Ok(project_jj_scheduler_tools::jj_op_restore(state, args).await),
+        "vox_scheduler_queue_status" => {
+            Ok(project_jj_scheduler_tools::scheduler_queue_status(state, args).await)
+        }
 
         // Delegate others to existing modules
         "vox_my_files" => Ok(crate::affinity::my_files(state, serde_json::from_value(args)?).await),
@@ -133,6 +152,11 @@ mod tests {
     fn handles_recognizes_vcs_jj_tools() {
         assert!(handles("vox_git_log"));
         assert!(handles("vox_vcs_status"));
+        assert!(handles("vox_project_capsule_list"));
+        assert!(handles("vox_project_capsule_upsert"));
+        assert!(handles("vox_jj_workspace_status"));
+        assert!(handles("vox_jj_op_restore"));
+        assert!(handles("vox_scheduler_queue_status"));
         assert!(!handles("vox_chat_message"));
     }
 }

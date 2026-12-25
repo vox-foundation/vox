@@ -52,6 +52,8 @@ pub mod mcp_tool_access;
 /// T0.3: registry-driven risk classification + `PermissionMode` auto-approve
 /// matrix (tier 2 of the dangerous-tool gate's precedence order).
 pub mod permission_modes;
+/// Typed MCP tools for multi-repo Project Capsules, jj workspace status/op restore, and pity telemetry.
+pub mod project_jj_scheduler_tools;
 /// Live MCP tool handlers for T3 Wave 2/3 subsystems (`T3-MCP-RPC-WIRE-01..03`).
 pub mod t3_wave3_tools;
 
