@@ -2,6 +2,9 @@ use super::*;
 use crate::mens::frozen_baselines::{file_blake3, load_index};
 use std::path::{Path, PathBuf};
 
+/// The tier budgets plan 06 reads, relative to the workspace root.
+pub(crate) const TIERS_REL: &str = "contracts/mens/predict-latency-tiers.v1.yaml";
+
 #[test]
 fn summarize_is_nearest_rank_on_one_to_twenty() {
     let samples: Vec<u64> = (1..=20).collect();

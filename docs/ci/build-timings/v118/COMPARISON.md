@@ -1,6 +1,6 @@
 # v11.8 build-graph before/after
 
-Single run each, produced by `scripts/bench-build.sh` (before: 2026-12-18T01:59Z, after: 2026-12-18T03:54Z).
+Single run each, produced by a one-off `bench-build.sh` script (since removed; see git history) (before: 2026-12-18T01:59Z, after: 2026-12-18T03:54Z).
 
 | Metric | Before | After | Delta |
 |---|---|---|---|
