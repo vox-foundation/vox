@@ -100,28 +100,41 @@ mod tests {
 
     #[test]
     fn rejects_nan_inf_bad_cap_and_inverted_windows() {
-        let mut p = PitySchedulePolicy::default();
-        p.aging_alpha = f64::NAN;
+        let p = PitySchedulePolicy {
+            aging_alpha: f64::NAN,
+            ..Default::default()
+        };
         assert!(p.validate().is_err());
 
-        let mut p = PitySchedulePolicy::default();
-        p.aging_gamma = f64::INFINITY;
+        let p = PitySchedulePolicy {
+            aging_gamma: f64::INFINITY,
+            ..Default::default()
+        };
         assert!(p.validate().is_err());
 
-        let mut p = PitySchedulePolicy::default();
-        p.model_affinity_bonus = -1.0;
+        let p = PitySchedulePolicy {
+            model_affinity_bonus: -1.0,
+            ..Default::default()
+        };
         assert!(p.validate().is_err());
 
-        let mut p = PitySchedulePolicy::default();
-        p.foreground_monopoly_cap = 1.5;
+        let p = PitySchedulePolicy {
+            foreground_monopoly_cap: 1.5,
+            ..Default::default()
+        };
         assert!(p.validate().is_err());
 
-        let mut p = PitySchedulePolicy::default();
-        p.foreground_monopoly_cap = 0.0;
+        let p = PitySchedulePolicy {
+            foreground_monopoly_cap: 0.0,
+            ..Default::default()
+        };
         assert!(p.validate().is_err());
 
-        let mut p = PitySchedulePolicy::default();
-        p.grace_window_ms = p.starvation_ceiling_ms;
+        let default = PitySchedulePolicy::default();
+        let p = PitySchedulePolicy {
+            grace_window_ms: default.starvation_ceiling_ms,
+            ..default
+        };
         assert!(p.validate().is_err());
     }
 }

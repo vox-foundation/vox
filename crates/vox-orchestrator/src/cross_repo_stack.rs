@@ -199,7 +199,7 @@ impl CrossRepoChangeStack {
         let mut promoted_repos = Vec::with_capacity(self.entries.len());
         let mut op_ids = Vec::with_capacity(self.entries.len());
 
-        for (entry, proof) in self.entries.iter().zip(proofs.into_iter()) {
+        for (entry, proof) in self.entries.iter().zip(proofs) {
             if inject_promote_failure_repo == Some(entry.repository_id.as_str()) {
                 return Err(self
                     .rollback_all(

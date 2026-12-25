@@ -90,61 +90,69 @@ impl SingleFlightDedupBus {
         F: FnOnce() -> Fut,
         Fut: Future<Output = Result<Vec<u8>, String>>,
     {
+        enum SlotAction {
+            Cached(Vec<u8>),
+            Wait(std::pin::Pin<Box<tokio::sync::futures::OwnedNotified>>),
+            Lead(Arc<Notify>),
+        }
+
         loop {
-            let waiter = {
+            let action = {
                 let mut map = self.entries.lock();
                 match map.get(&key) {
                     Some(DedupEntry::Completed {
                         expires_at_ms,
                         payload,
-                    }) if *expires_at_ms > now_ms => {
-                        return Ok(payload.clone());
-                    }
+                    }) if *expires_at_ms > now_ms => SlotAction::Cached(payload.clone()),
                     Some(DedupEntry::InFlight(notify)) => {
                         let mut notified = Box::pin(notify.clone().notified_owned());
                         notified.as_mut().enable();
-                        Some(notified)
+                        SlotAction::Wait(notified)
                     }
                     _ => {
                         // Prune expired completed entries on insert to bound memory.
                         map.retain(|_, v| !matches!(v, DedupEntry::Completed { expires_at_ms, .. } if *expires_at_ms <= now_ms));
                         let notify = Arc::new(Notify::new());
                         map.insert(key.clone(), DedupEntry::InFlight(notify.clone()));
-                        drop(map);
-                        let mut guard = InFlightGuard {
-                            map: &self.entries,
-                            key: key.clone(),
-                            notify: notify.clone(),
-                            finished: false,
-                        };
-                        let result = work().await;
-                        match result {
-                            Ok(payload) => {
-                                let mut map = self.entries.lock();
-                                map.insert(
-                                    key.clone(),
-                                    DedupEntry::Completed {
-                                        expires_at_ms: now_ms.saturating_add(ttl_ms),
-                                        payload: payload.clone(),
-                                    },
-                                );
-                                guard.finished = true;
-                                notify.notify_waiters();
-                                return Ok(payload);
-                            }
-                            Err(err) => {
-                                self.entries.lock().remove(&key);
-                                guard.finished = true;
-                                notify.notify_waiters();
-                                return Err(err);
-                            }
-                        }
+                        SlotAction::Lead(notify)
                     }
                 }
             };
 
-            if let Some(notified) = waiter {
-                notified.await;
+            match action {
+                SlotAction::Cached(payload) => return Ok(payload),
+                SlotAction::Wait(notified) => notified.await,
+                SlotAction::Lead(notify) => {
+                    let mut guard = InFlightGuard {
+                        map: &self.entries,
+                        key: key.clone(),
+                        notify: notify.clone(),
+                        finished: false,
+                    };
+                    let result = work().await;
+                    match result {
+                        Ok(payload) => {
+                            let mut map = self.entries.lock();
+                            map.insert(
+                                key.clone(),
+                                DedupEntry::Completed {
+                                    expires_at_ms: now_ms.saturating_add(ttl_ms),
+                                    payload: payload.clone(),
+                                },
+                            );
+                            drop(map);
+                            guard.finished = true;
+                            notify.notify_waiters();
+                            return Ok(payload);
+                        }
+                        Err(err) => {
+                            self.entries.lock().remove(&key);
+                            guard.finished = true;
+                            notify.notify_waiters();
+                            return Err(err);
+                        }
+                    }
+                }
             }
         }
     }
