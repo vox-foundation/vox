@@ -1,0 +1,216 @@
+---
+title: "대화형 풀스택 단계별 가이드: 하나의 .vox 파일에서 SQL, Rust 및 React까지"
+description: "단일 .vox 모듈이 Turso SQL DDL, Rust Axum 핸들러, React TSX 컴포넌트 및 MCP 에이전트 도구로 컴파일되는 과정을 보여주는 단계별 Starlight MDX 가이드."
+category: "Tutorials"
+status: "current"
+sort_order: 7
+topic: "language-grammar"
+domain: "language"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox full-stack tutorial", "Vox SQL Rust React codegen", "Starlight MDX interactive tutorial", "MCP tool declaration"]
+code_anchors:
+  - "examples/golden/getting_started.vox"
+  - "crates/vox-compiler/src/lib.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# 대화형 풀스택 둘러보기: 하나의 .vox 파일로 SQL, Rust 및 React까지
+
+{/* kb:summary */}
+이 대화형 튜토리얼에서는 단일 `.vox` 파일로 완전한 풀스택 모듈을 구축하고, 연동되어 동시에 생성되는 네 가지 컴파일러 출력을 검사하는 과정을 안내합니다: Turso/SQLite 스키마 정의, `Result[T]` 오류 전파를 갖춘 타입이 지정된 Rust Axum 라우트 핸들러, 반응형 TypeScript/React 컴포넌트, 그리고 JSON-Schema Model Context Protocol (MCP) 에이전트 도구.
+{/* /kb:summary */}
+
+<Aside type="tip" title="Single-Source Schema Projection">
+하나의 `table` 선언이 수동으로 유지 관리하는 DTO 사본 없이 SQL DDL, Rust 구조체, HTTP 핸들러, TypeScript 클라이언트로 바로 컴파일됩니다.
+</Aside>
+
+## 단계별 빌드 경로
+
+<Steps>
+
+1. **타입이 지정된 스키마 선언 (`table`)**
+
+모든 `table` 블록은 기본 키(`Id[Ticket]`)를 자동으로 프로비저닝하고 필드를 SQLite/Turso 컬럼 어피니티와 Rust/TypeScript 타입 모두에 매핑합니다:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+   ```
+
+2. **읽기 쿼리 및 쓰기 뮤테이션 추가 (`query` / `mutation` / `server`)**
+
+쿼리는 읽기 전용이며, 뮤테이션과 서버 함수는 `Result[T]`를 반환하므로 데이터베이스 또는 유효성 검사 오류는 `?` 또는 `match`로 명시적으로 처리해야 합니다:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   query open_ticket_count() to int {
+       return len(db.Ticket.all())
+   }
+
+   server create_ticket(title: str, priority: int) to Result[str] {
+       if priority < 1 {
+           return Error("Priority must be at least 1")
+       }
+       let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+       return Ok("Created ticket: " + title)
+   }
+   ```
+
+3. **AI 에이전트 도구(`tool`) 및 반응형 UI(`component`) 노출하기**
+
+`tool` 키워드는 HMAC 영수증 검증을 포함한 MCP 도구 스키마를 생성하며, `component`는 반응형 `.tsx` 뷰를 출력합니다:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   tool "Resolve a support ticket by ID" resolve_ticket(id: Id[Ticket]) to Result[str] {
+       db.Ticket.delete(id)?
+       return Ok("resolved")
+   }
+
+   component TicketHeader() {
+       view: column(raw_class="ticket-header") {
+           heading(level=2) { "Support Queue" }
+           text() { "Typed across SQL, Axum, React, and MCP" }
+       }
+   }
+   ```
+
+</Steps>
+
+---
+
+## 컴파일러 출력 나란히 비교 (`vox build`)
+
+아래 탭을 전환하여 단일 `.vox` 소스 모듈을 생성된 SQLite/Turso DDL, Rust Axum 핸들러 및 React TSX 컴포넌트와 비교하세요:
+
+<Tabs>
+  <TabItem label="1. Source (.vox)">
+```vox
+table Ticket {
+    title: str
+    priority: int
+    resolved: bool
+}
+
+query open_ticket_count() to int {
+    return len(db.Ticket.all())
+}
+
+server create_ticket(title: str, priority: int) to Result[str] {
+    let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+    return Ok("Created: " + title)
+}
+
+component TicketHeader() {
+    view: column(raw_class="ticket-header") {
+        heading(level=2) { "Support Queue" }
+        text() { "Synchronized schema and UI" }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="2. Turso / SQLite DDL">
+```sql
+CREATE TABLE IF NOT EXISTS ticket (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    resolved BOOLEAN NOT NULL DEFAULT 0
+);
+```
+  </TabItem>
+  <TabItem label="3. Rust Axum Handler">
+```rust
+pub async fn create_ticket(
+    State(db): State<VoxDb>,
+    Json(req): Json<CreateTicketReq>,
+) -> Result<Json<String>, AppError> {
+    let _id = db.insert_ticket(&req.title, req.priority, false).await?;
+    Ok(Json(format!("Created: {}", req.title)))
+}
+```
+  </TabItem>
+  <TabItem label="4. React / TypeScript (.tsx)">
+```tsx
+export function TicketHeader(): JSX.Element {
+  return (
+    <div className="vox-column ticket-header">
+      <h2>Support Queue</h2>
+      <span>Synchronized schema and UI</span>
+    </div>
+  );
+}
+```
+  </TabItem>
+</Tabs>
+
+---
+
+## 실시간 대화형 샌드박스
+
+아래 `.vox` 프로그램을 편집하고 실행하여 스키마 변경 사항을 테스트하고 생성된 대상을 실시간으로 확인하세요:
+
+<VoxPlayground initialCode={`table Ticket {
+title: str
+priority: int
+resolved: bool
+}
+
+query open_ticket_count() to int {
+return len(db.Ticket.all())
+}
+
+tool "Resolve ticket" resolve_ticket(id: Id[Ticket]) to Result[str] {
+db.Ticket.delete(id)?
+return Ok("resolved")
+}
+
+fn main() to Result[str] {
+let id = db.Ticket.insert({ title: "KB를 Starlight MDX로 업그레이드", priority: 1, resolved: false })?
+print("열린 티켓: " + str(open_ticket_count()))
+let status = resolve_ticket(id)?
+print("해결 후: " + str(open_ticket_count()))
+return Ok(status)
+}`} />
+
+---
+
+## OpenWiki로 코드 &amp; 문서 동기화 유지
+
+풀스택 `.vox` 앱이 단일 모듈 규모를 넘어서면 `vox ci wiki-sync --polyglot --write`를 실행해 `table Ticket` 스키마, `server` 핸들러, React `component` 인터페이스, `tool` MCP 엔드포인트를 저장소의 문서 루트(`docs/openwiki/`, `docs/src/`가 있는 경우 `docs/src/openwiki/`) 내의 5계층 OpenWiki로 투영하세요. 자동 생성된 인터페이스 테이블은 `<!-- openwiki:auto:start -->` 펜스 안에 유지되므로 리팩터링을 거쳐도 서술형 설계 문서가 보존되며, Tier-1 자가 치유(`--heal`)는 모든 `#Lstart-Lend` 줄 앵커를 정확하게 유지합니다.
+
+---
+
+## 다음으로 살펴볼 내용
+
+<CardGrid>
+  <Card title="Knowledgebases &amp; OpenWiki" icon="open-book">
+[Knowledgebases &amp; OpenWiki](tut-knowledgebase-and-openwiki.mdx)에서 5계층 OpenWiki 허브를 동기화하고 문서를 나란히 작성하세요.
+  </Card>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+[Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx)에서 Prior-Art Preflight를 실행하고, 웨이브를 조정하며, `arXiv.org` 번들을 스테이징하세요.
+  </Card>
+  <Card title="Task-List App Tutorial" icon="rocket">
+[첫 번째 풀스택 앱](tut-first-app.md)에서 뮤테이션과 라우트를 단계별로 구축하거나 [시작하기](tut-getting-started.md)를 다시 살펴보세요.
+  </Card>
+  <Card title="Durable Workflows" icon="setting">
+[내구성 워크플로](tut-workflow-durability.md) 및 [구문 참조](../reference/ref-syntax.md)에서 액티비티 서수, 시그널, 타이머를 깔끔하게 저널링하세요.
+  </Card>
+</CardGrid>
