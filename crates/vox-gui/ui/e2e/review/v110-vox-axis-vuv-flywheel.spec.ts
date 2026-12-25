@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
-import { dirname, extname, join, relative } from 'node:path';
+import { dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installTauriMock } from '../lib/tauriMock';
 import { addMockInitScript } from '../lib/tauriMockShared';
@@ -578,7 +578,7 @@ test('v11.0 AXIS-04 dual-theme multi-viewport CV flywheel across 7 VoxAxis views
     const clean = (req.url || '/').split('?')[0];
     const rel = clean === '/' ? 'index.html' : clean.replace(/^\/+/, '');
     const target = join(distDir, rel);
-    if (!existsSync(target) || statSync(target).isDirectory()) {
+    if (!target.startsWith(join(distDir, sep)) || !existsSync(target) || statSync(target).isDirectory()) {
       res.writeHead(404);
       res.end('Not found');
       return;
