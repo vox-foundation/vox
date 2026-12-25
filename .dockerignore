@@ -8,7 +8,11 @@ target/
 # gitignored anyway. Do NOT exclude all of `mens/`: `mens/config/templates.yaml`
 # is include_str!'d by crates/vox-corpus (root Dockerfile's cargo build needs it).
 mens/runs/
-mens/data/
+mens/data/*
+# vox-corpus compiles this file in (include_str!), so the image build needs it.
+!mens/data/agent_episodes
+mens/data/agent_episodes/*
+!mens/data/agent_episodes/tool-catalog.v1.json
 .git/
 node_modules/
 dist/
