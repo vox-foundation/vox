@@ -420,19 +420,31 @@ pub mod secretary;
 pub mod command_output_hub;
 /// Deterministic zero-token Rust watchdog for Vox Concilium (`CONC-04`).
 pub mod concilium_watchdog;
+/// Sibling workspace auto-rebase, stale recovery, and two-tab conflict tasks (`COORD-04..05`).
+pub mod conflict_workflow;
 /// Reasoning tag parser (`<think>`, `<thinking>`, `<reason>`, `<reasoning>`), `<WebSearch>` compactor & prompt-token sanitizer.
 pub mod context_sanitizer;
+/// Atomic multi-repo Bookmark Firewall promotion & coordinated `op restore` (`CAPSULE-04`, `DDD-P9`).
+pub mod cross_repo_stack;
 /// Host-moderated Live Guest Share (`GuestShareService` & `GuestShareDecider`).
 pub mod guest_share;
 /// Deterministic Entity ID Allocator (`VoxIdAllocatorV2` — `{ allocate, derive }`).
 pub mod id_allocator;
+/// Unified multi-source Pity-Timer + VRAM model-affinity scheduler dispatcher (`SCHED-01..06`).
+pub mod pity_dispatcher;
+/// Multi-repo Project Capsule coordinator & manifest conversion boundary (`CAPSULE-03`, `CDX-04`).
+pub mod project_coordinator;
 /// Per-thread run queue, mid-turn `promote_to_steer`, `LimitRecoveryState` & `awaited: bool` settlement.
 pub mod thread_run_queue;
+/// Thin VCS facade wrapping `vox_vcs` without leaking a direct crate edge into `vox-cli`.
+pub mod vcs_bridge;
 /// Forward-compatible discriminated union envelope (`ForwardCompatibleEnvelope<T>`).
 pub mod wire_compat;
 /// Wire Snapshot & Event Stream Compression (`WireIdTableInterner`, `LiveBodyDeduper`, and `omit_idle_subagents`).
 pub mod wire_compression;
 pub use vox_orchestrator_types::concilium::*;
+#[cfg(feature = "jj")]
+pub use vox_vcs;
 
 #[cfg(test)]
 mod tests {

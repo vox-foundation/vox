@@ -568,10 +568,10 @@ impl JjBackend {
 
     pub async fn resolve(
         &mut self,
-        _path: &Path,
-        _strategy: ResolveStrategy,
+        path: &Path,
+        strategy: ResolveStrategy,
     ) -> Result<(), VcsError> {
-        Err(VcsError::Unavailable("jj resolve: P2 Task 3".into()))
+        self.resolve_conflict_path(path, strategy).await
     }
 
     // P2 Task 5 finding: `jj_lib::git::add_remote` (git.rs:2315) forces a
