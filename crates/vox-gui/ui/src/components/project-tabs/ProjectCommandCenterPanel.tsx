@@ -168,6 +168,7 @@ export function ProjectCommandCenterPanel({
         <WorkspaceMatrixCard
           workspaces={workspaces}
           onRestoreCheckpoint={handleRestoreCheckpoint}
+          className="col-span-full"
         />
 
         <BentoCard span="full" className="border-none bg-transparent p-0 shadow-none">

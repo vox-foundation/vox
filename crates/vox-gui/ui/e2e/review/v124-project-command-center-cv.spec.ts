@@ -131,7 +131,7 @@ test.describe('v12.4 Scenario D — Project Command Center CV Capture', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/');
     await page.waitForSelector('[data-slot="project-tabs-bar"]', { timeout: 15_000 });
-    await expect(page.getByText('kqxmtpvz')).toBeVisible();
+    await expect(page.getByText('kqxmtpvz', { exact: true })).toBeVisible();
     const overflowLight = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
@@ -141,7 +141,10 @@ test.describe('v12.4 Scenario D — Project Command Center CV Capture', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await page.waitForSelector('[data-slot="project-tabs-bar"]', { timeout: 15_000 });
-    await expect(page.getByText('kqxmtpvz')).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'void');
+    });
+    await expect(page.getByText('kqxmtpvz', { exact: true })).toBeVisible();
     const overflowDark = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );

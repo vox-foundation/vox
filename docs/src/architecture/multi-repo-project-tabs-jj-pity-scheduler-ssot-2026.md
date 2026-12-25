@@ -2,7 +2,7 @@
 title: "Multi-Repo Project-Tab Harness, Jujutsu Workspace Engine & Pity-Timer Mesh Scheduler (2026)"
 description: "Architecture SSOT defining One-Tab-Per-Project multi-repo capsules, colocated jj-lib 0.48 anonymous workspaces with Bookmark Firewalls, cross-tab intent/dedup coordination, and pity-timer mesh scheduling."
 category: "Architecture SSOTs"
-status: "roadmap"
+status: "current"
 topic: "version-control"
 domain: "platform"
 authorship: "llm-generated"
