@@ -10,10 +10,180 @@
 
 use anyhow::Result;
 use fs2::FileExt;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::metrics::now_ms;
+use crate::queue::FairQueue;
+use crate::resolve::BuildLane;
+
+static SLOT_META_NONCE: AtomicU64 = AtomicU64::new(0);
+
+/// Coarse host memory pressure level used to gate additional concurrent builds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryPressure {
+    Normal,
+    Warn,
+    Critical,
+}
+
+/// Cumulative CPU tick counters used to compute real idle percentage across poll intervals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CpuTicks {
+    pub active: u64,
+    pub idle: u64,
+}
+
+/// Compute CPU idle percentage (`0.0..=100.0`) from two cumulative [`CpuTicks`] snapshots.
+pub fn cpu_idle_percent(before: CpuTicks, after: CpuTicks) -> Option<f64> {
+    let active_d = after.active.saturating_sub(before.active);
+    let idle_d = after.idle.saturating_sub(before.idle);
+    let total = active_d.saturating_add(idle_d);
+    if total == 0 {
+        return None;
+    }
+    Some((idle_d as f64 / total as f64) * 100.0)
+}
+
+/// Parse Linux `/proc/meminfo` text into [`MemoryPressure`].
+pub fn parse_linux_meminfo_pressure(meminfo: &str) -> MemoryPressure {
+    let mut total_kb: u64 = 0;
+    let mut avail_kb: u64 = 0;
+    for line in meminfo.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+        }
+    }
+    if total_kb == 0 || avail_kb == 0 {
+        return MemoryPressure::Normal;
+    }
+    let pct = avail_kb.saturating_mul(100) / total_kb;
+    if pct < 8 {
+        MemoryPressure::Critical
+    } else if pct < 15 {
+        MemoryPressure::Warn
+    } else {
+        MemoryPressure::Normal
+    }
+}
+
+/// Parse the aggregate `cpu ` line from Linux `/proc/stat` into [`CpuTicks`].
+pub fn parse_linux_proc_stat_cpu(stat: &str) -> Option<CpuTicks> {
+    let first = stat.lines().next()?.strip_prefix("cpu ")?;
+    let cols: Vec<u64> = first
+        .split_whitespace()
+        .filter_map(|s| s.parse::<u64>().ok())
+        .collect();
+    if cols.len() < 4 {
+        return None;
+    }
+    // user, nice, system, idle, iowait, irq, softirq, steal
+    let idle = cols[3].saturating_add(*cols.get(4).unwrap_or(&0));
+    let active = cols[0]
+        .saturating_add(cols[1])
+        .saturating_add(cols[2])
+        .saturating_add(*cols.get(5).unwrap_or(&0))
+        .saturating_add(*cols.get(6).unwrap_or(&0))
+        .saturating_add(*cols.get(7).unwrap_or(&0));
+    Some(CpuTicks { active, idle })
+}
+
+/// Sample host memory pressure without spawning subprocesses.
+#[allow(unsafe_code)]
+pub fn sample_memory_pressure() -> MemoryPressure {
+    #[cfg(target_os = "macos")]
+    {
+        let mut level: libc::c_int = 1;
+        let mut size = std::mem::size_of::<libc::c_int>();
+        // SAFETY: `kern.memorystatus_vm_pressure_level` writes a single `c_int` into `level`.
+        let rc = unsafe {
+            libc::sysctlbyname(
+                c"kern.memorystatus_vm_pressure_level".as_ptr(),
+                (&mut level as *mut libc::c_int).cast(),
+                &mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        if rc != 0 {
+            return MemoryPressure::Normal;
+        }
+        if level >= 4 {
+            MemoryPressure::Critical
+        } else if level >= 2 {
+            MemoryPressure::Warn
+        } else {
+            MemoryPressure::Normal
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_to_string("/proc/meminfo")
+            .map(|s| parse_linux_meminfo_pressure(&s))
+            .unwrap_or(MemoryPressure::Normal)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        MemoryPressure::Normal
+    }
+}
+
+/// Sample cumulative host CPU ticks via Mach `host_statistics` (macOS) or `/proc/stat` (Linux).
+#[allow(unsafe_code)]
+pub fn sample_cpu_ticks() -> Option<CpuTicks> {
+    #[cfg(target_os = "macos")]
+    #[allow(deprecated)]
+    // Avoid adding a `mach2` crate dependency for one host_statistics call.
+    {
+        static HOST_PORT: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+        // SAFETY: `mach_host_self` returns the host Mach port once per process (no port leak).
+        let host = *HOST_PORT.get_or_init(|| unsafe { libc::mach_host_self() });
+        let mut info: libc::host_cpu_load_info = unsafe { std::mem::zeroed() };
+        let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
+        // SAFETY: `info` has size `HOST_CPU_LOAD_INFO_COUNT` natural_t words as required by Mach.
+        let kr = unsafe {
+            libc::host_statistics(
+                host,
+                libc::HOST_CPU_LOAD_INFO,
+                (&mut info as *mut libc::host_cpu_load_info).cast(),
+                &mut count,
+            )
+        };
+        if kr != 0 {
+            return None;
+        }
+        let user = info.cpu_ticks[libc::CPU_STATE_USER as usize] as u64;
+        let sys = info.cpu_ticks[libc::CPU_STATE_SYSTEM as usize] as u64;
+        let nice = info.cpu_ticks[libc::CPU_STATE_NICE as usize] as u64;
+        let idle = info.cpu_ticks[libc::CPU_STATE_IDLE as usize] as u64;
+        Some(CpuTicks {
+            active: user.saturating_add(sys).saturating_add(nice),
+            idle,
+        })
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::read_to_string("/proc/stat")
+            .ok()
+            .and_then(|s| parse_linux_proc_stat_cpu(&s))
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    {
+        None
+    }
+}
 
 /// Root dir for global broker state. Outside any repo → survives git clean/checkout.
 /// Overridable with `VOX_BROKER_HOME` (used by tests).
@@ -63,6 +233,23 @@ pub fn adaptive_build_jobs(parallelism: usize, load_1m: Option<f64>) -> usize {
         }
         None => ceil,
     }
+}
+
+/// Compute `CARGO_BUILD_JOBS` from host parallelism, active broker slot count, and memory
+/// pressure — avoiding macOS Metal/IO load-average false throttling while preventing N-way CPU
+/// oversubscription across concurrent brokered builds.
+pub fn slot_aware_build_jobs(
+    parallelism: usize,
+    active_slots: usize,
+    mem: MemoryPressure,
+) -> usize {
+    let ceil = parallelism.max(1);
+    let floor = ceil.clamp(1, 4);
+    let mut per_slot = ceil / active_slots.max(1);
+    if mem != MemoryPressure::Normal {
+        per_slot /= 2;
+    }
+    per_slot.clamp(floor, ceil)
 }
 
 /// Slots reserved for a build domain the filesystem semaphore cannot see (a
@@ -122,31 +309,156 @@ pub fn should_admit(load_1m: Option<f64>, parallelism: usize, held: usize, cap: 
     }
 }
 
-/// A held global slot; dropping it (closing the file handle) frees the slot.
+/// Pressure-aware admission for slots `2..=cap`. Uses real CPU idle percentage and memory
+/// pressure instead of raw macOS 1-minute load average (which spikes under Metal/GPU and
+/// uninterruptible I/O even when CPU cores are idle). Falls back to `load_1m < parallelism`
+/// on tick 0 before a CPU delta is sampled or on platforms without CPU tick counters.
+pub fn should_admit_pressure(
+    cpu_idle_pct: Option<f64>,
+    mem: MemoryPressure,
+    load_1m: Option<f64>,
+    parallelism: usize,
+    held: usize,
+    cap: usize,
+) -> bool {
+    if held == 0 {
+        return true;
+    }
+    if held >= cap || mem == MemoryPressure::Critical {
+        return false;
+    }
+    if mem == MemoryPressure::Warn && held >= 2 {
+        return false;
+    }
+    if let Some(idle) = cpu_idle_pct {
+        return idle >= 15.0;
+    }
+    match load_1m {
+        Some(load) => load < parallelism as f64,
+        None => false,
+    }
+}
+
+/// Metadata written atomically to an unlocked `slot_<name>.meta` sibling while `slot_<name>`
+/// is exclusively locked (0-byte lock file + unlocked `.meta` stays Windows-safe).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SlotMeta {
+    pub slot_name: String,
+    pub pid: u32,
+    pub lane: String,
+    pub subcmd: String,
+    pub worktree: String,
+    pub started_ms: u128,
+}
+
+/// A held global slot; dropping it frees the lock and removes its sibling `.meta` file.
 pub struct Slot {
     _f: std::fs::File,
+    slot_name: String,
+    meta_path: Option<PathBuf>,
+}
+
+impl Slot {
+    /// Name of the acquired slot (e.g. `"slot_0"`, `"slot_fast"`).
+    pub fn name(&self) -> &str {
+        &self.slot_name
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if let Some(p) = self.meta_path.take() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+fn write_slot_meta(slots_dir: &Path, slot_name: &str, base: &SlotMeta) -> Option<PathBuf> {
+    let mut meta = base.clone();
+    meta.slot_name = slot_name.to_string();
+    if meta.started_ms == 0 {
+        meta.started_ms = now_ms();
+    }
+    let dest = slots_dir.join(format!("{slot_name}.meta"));
+    let nonce = SLOT_META_NONCE.fetch_add(1, Ordering::Relaxed);
+    let tmp = slots_dir.join(format!(
+        ".{slot_name}.meta.tmp.{}.{nonce}",
+        std::process::id()
+    ));
+    let bytes = serde_json::to_vec(&meta).ok()?;
+    if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, &dest).is_ok() {
+        Some(dest)
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+        None
+    }
+}
+
+fn try_acquire_named_slot(
+    root: &Path,
+    slot_name: &str,
+    meta: Option<&SlotMeta>,
+) -> Result<Option<Slot>> {
+    let slots_dir = root.join("slots");
+    std::fs::create_dir_all(&slots_dir)?;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(slots_dir.join(slot_name))?;
+    match f.try_lock_exclusive() {
+        Ok(()) => {
+            let meta_path = meta.and_then(|m| write_slot_meta(&slots_dir, slot_name, m));
+            Ok(Some(Slot {
+                _f: f,
+                slot_name: slot_name.to_string(),
+                meta_path,
+            }))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+fn try_acquire_slot_with_meta(
+    root: &Path,
+    n: usize,
+    meta: Option<&SlotMeta>,
+) -> Result<Option<(Slot, usize)>> {
+    let slots_dir = root.join("slots");
+    std::fs::create_dir_all(&slots_dir)?;
+    let mut busy = 0;
+    for i in 0..n.max(1) {
+        let slot_name = format!("slot_{i}");
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(slots_dir.join(&slot_name))?;
+        match f.try_lock_exclusive() {
+            Ok(()) => {
+                let meta_path = meta.and_then(|m| write_slot_meta(&slots_dir, &slot_name, m));
+                return Ok(Some((
+                    Slot {
+                        _f: f,
+                        slot_name,
+                        meta_path,
+                    },
+                    busy,
+                )));
+            }
+            Err(_) => busy += 1,
+        }
+    }
+    Ok(None)
 }
 
 /// Try to grab one free slot without blocking. Returns `(slot, busy_count)` where
 /// `busy_count` is how many of the N slots were already taken, or `None` if all
 /// N are busy.
 pub fn try_acquire_slot(root: &Path, n: usize) -> Result<Option<(Slot, usize)>> {
-    let slots_dir = root.join("slots");
-    std::fs::create_dir_all(&slots_dir)?;
-    let mut busy = 0;
-    for i in 0..n.max(1) {
-        let f = std::fs::OpenOptions::new()
-            .create(true)
-            .read(true)
-            .write(true)
-            .truncate(false)
-            .open(slots_dir.join(format!("slot_{i}")))?;
-        match f.try_lock_exclusive() {
-            Ok(()) => return Ok(Some((Slot { _f: f }, busy))),
-            Err(_) => busy += 1,
-        }
-    }
-    Ok(None)
+    try_acquire_slot_with_meta(root, n, None)
 }
 
 /// Acquire one of N slots, polling until one frees. Returns the held slot, the
@@ -159,6 +471,219 @@ pub fn acquire_slot(root: &Path, n: usize) -> Result<(Slot, u64, usize)> {
             return Ok((slot, waited, busy));
         }
         std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+/// Strictly read-only probe of whether the dedicated fast-lane slot (`slots/slot_fast`) is held.
+pub fn probe_fast_slot_busy(root: &Path) -> bool {
+    let path = root.join("slots").join("slot_fast");
+    if !path.is_file() {
+        return false;
+    }
+    let Ok(f) = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+    else {
+        return false;
+    };
+    match f.try_lock_exclusive() {
+        Ok(()) => {
+            let _ = f.unlock();
+            false
+        }
+        Err(_) => true,
+    }
+}
+
+/// Strictly read-only inspection of currently locked global slots (`slot_0..slot_{cap-1}` plus
+/// `slot_fast`) and their sibling `.meta` holder records. Never creates files or directories.
+pub fn inspect_active_slots(root: &Path, cap: usize) -> Vec<SlotMeta> {
+    let slots_dir = root.join("slots");
+    if !slots_dir.is_dir() {
+        return Vec::new();
+    }
+    let mut names: Vec<String> = (0..cap.max(1)).map(|i| format!("slot_{i}")).collect();
+    names.push("slot_fast".to_string());
+    let mut out = Vec::new();
+    for name in names {
+        let path = slots_dir.join(&name);
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(f) = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+        else {
+            continue;
+        };
+        match f.try_lock_exclusive() {
+            Ok(()) => {
+                let _ = f.unlock();
+            }
+            Err(_) => {
+                let meta_path = slots_dir.join(format!("{name}.meta"));
+                let parsed = std::fs::read_to_string(&meta_path)
+                    .ok()
+                    .and_then(|s| serde_json::from_str::<SlotMeta>(&s).ok())
+                    .unwrap_or(SlotMeta {
+                        slot_name: name.clone(),
+                        pid: 0,
+                        lane: "unknown".into(),
+                        subcmd: "cargo".into(),
+                        worktree: String::new(),
+                        started_ms: 0,
+                    });
+                out.push(parsed);
+            }
+        }
+    }
+    out
+}
+
+/// Compact one-line summary of active slot holders for stderr wait messages and `vox-broker status`.
+pub fn format_active_slots_brief(slots: &[SlotMeta], now: u128) -> String {
+    if slots.is_empty() {
+        return "none".to_string();
+    }
+    slots
+        .iter()
+        .map(|s| {
+            let wt = Path::new(&s.worktree)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&s.worktree);
+            let age_s = if s.started_ms > 0 {
+                now.saturating_sub(s.started_ms) / 1000
+            } else {
+                0
+            };
+            format!(
+                "{}:pid={}({},{},{}s)",
+                s.slot_name, s.pid, s.subcmd, wt, age_s
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn fast_lane_enabled_from_env() -> bool {
+    !std::env::var("VOX_BROKER_FAST_LANE").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "no" | "off"
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_claim_lane_slot(
+    root: &Path,
+    cap: usize,
+    lane: BuildLane,
+    fast_lane_enabled: bool,
+    meta: &SlotMeta,
+    cpu_idle_pct: Option<f64>,
+    mem: MemoryPressure,
+    load_1m: Option<f64>,
+    parallelism: usize,
+) -> Result<Option<(Slot, usize)>> {
+    if lane == BuildLane::Fast
+        && fast_lane_enabled
+        && mem != MemoryPressure::Critical
+        && let Some(slot) = try_acquire_named_slot(root, "slot_fast", Some(meta))?
+    {
+        let busy = probe_busy_slots(root, cap)?;
+        return Ok(Some((slot, busy)));
+    }
+    let held = probe_busy_slots(root, cap)?;
+    if should_admit_pressure(cpu_idle_pct, mem, load_1m, parallelism, held, cap)
+        && let Some((slot, busy)) = try_acquire_slot_with_meta(root, cap, Some(meta))?
+    {
+        return Ok(Some((slot, busy)));
+    }
+    Ok(None)
+}
+
+/// Global FIFO, pressure-aware, fast/heavy-lane slot acquisition with pre-wait progress callbacks
+/// and termination-signal cancellation (`Ok(None)` when interrupted by SIGINT/SIGTERM/SIGHUP).
+pub fn acquire_slot_for_lane(
+    root: &Path,
+    cap: usize,
+    lane: BuildLane,
+    meta: SlotMeta,
+    heartbeat: Duration,
+    mut on_wait: impl FnMut(usize, usize, &[SlotMeta], Duration),
+) -> Result<Option<(Slot, u64, usize)>> {
+    let start = Instant::now();
+    let fast_lane_enabled = fast_lane_enabled_from_env();
+    let parallelism = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+
+    // Zero-wait fast path for Fast lane when slot_fast is open and memory is not critical.
+    if lane == BuildLane::Fast && fast_lane_enabled {
+        let mem = sample_memory_pressure();
+        if mem != MemoryPressure::Critical
+            && let Some(slot) = try_acquire_named_slot(root, "slot_fast", Some(&meta))?
+        {
+            let busy = probe_busy_slots(root, cap)?;
+            return Ok(Some((slot, start.elapsed().as_millis() as u64, busy)));
+        }
+    }
+
+    // Enter lane-scoped global FIFO queue so waiters never starve in polling races.
+    let gq = FairQueue::new(&root.join("global-queue"), lane.as_str())?;
+    let seq = gq.take_ticket(&meta.subcmd)?;
+    let mut logged_wait = false;
+    let Some(turn_ticket) = gq.acquire_with_progress(seq, heartbeat, |pos, el| {
+        logged_wait = true;
+        let active = inspect_active_slots(root, cap);
+        let busy = probe_busy_slots(root, cap).unwrap_or(0);
+        on_wait(pos, busy, &active, el);
+    })?
+    else {
+        return Ok(None);
+    };
+
+    // Head-of-line: poll until admitted + slot claimed, sampling real CPU idle delta across ticks.
+    let mut last_log = Instant::now();
+    let mut prev_ticks = sample_cpu_ticks();
+    let mut cpu_idle_pct: Option<f64> = None;
+    loop {
+        if crate::resolve::received_termination_signal().is_some() {
+            drop(turn_ticket);
+            return Ok(None);
+        }
+        let mem = sample_memory_pressure();
+        let load_1m = load_average_1m();
+        if let Some((slot, busy)) = try_claim_lane_slot(
+            root,
+            cap,
+            lane,
+            fast_lane_enabled,
+            &meta,
+            cpu_idle_pct,
+            mem,
+            load_1m,
+            parallelism,
+        )? {
+            drop(turn_ticket);
+            return Ok(Some((slot, start.elapsed().as_millis() as u64, busy)));
+        }
+        if !logged_wait || (!heartbeat.is_zero() && last_log.elapsed() >= heartbeat) {
+            logged_wait = true;
+            last_log = Instant::now();
+            let active = inspect_active_slots(root, cap);
+            let busy = probe_busy_slots(root, cap).unwrap_or(0);
+            on_wait(0, busy, &active, start.elapsed());
+        }
+        std::thread::sleep(Duration::from_millis(150));
+        if let (Some(before), Some(after)) = (prev_ticks, sample_cpu_ticks()) {
+            cpu_idle_pct = cpu_idle_percent(before, after);
+            prev_ticks = Some(after);
+        }
     }
 }
 
@@ -503,5 +1028,200 @@ mod tests {
 
         assert!(!stale.exists(), "stale unlocked entry should be reaped");
         assert!(live.path.exists(), "locked entry must survive reaping");
+    }
+
+    #[test]
+    fn pressure_admission_uses_cpu_idle_and_memory_instead_of_macos_load_spike() {
+        // First build always runs even under critical memory or massive load.
+        assert!(should_admit_pressure(
+            Some(0.0),
+            MemoryPressure::Critical,
+            Some(200.0),
+            18,
+            0,
+            6
+        ));
+        // High macOS Metal/IO load_1m (144) with real 40% CPU idle & normal RAM MUST admit slot #2!
+        assert!(should_admit_pressure(
+            Some(40.0),
+            MemoryPressure::Normal,
+            Some(144.0),
+            18,
+            1,
+            6
+        ));
+        // Genuinely saturated CPU (< 15% idle) refuses slot #2 even if load_1m is low.
+        assert!(!should_admit_pressure(
+            Some(5.0),
+            MemoryPressure::Normal,
+            Some(4.0),
+            18,
+            1,
+            6
+        ));
+        // Critical memory pressure blocks all additional slots regardless of idle CPU.
+        assert!(!should_admit_pressure(
+            Some(80.0),
+            MemoryPressure::Critical,
+            Some(1.0),
+            18,
+            1,
+            6
+        ));
+        // Warn memory pressure caps at 2 concurrent builds.
+        assert!(should_admit_pressure(
+            Some(80.0),
+            MemoryPressure::Warn,
+            Some(1.0),
+            18,
+            1,
+            6
+        ));
+        assert!(!should_admit_pressure(
+            Some(80.0),
+            MemoryPressure::Warn,
+            Some(1.0),
+            18,
+            2,
+            6
+        ));
+        // Without CPU delta yet, falls back to load < parallelism.
+        assert!(should_admit_pressure(
+            None,
+            MemoryPressure::Normal,
+            Some(6.0),
+            18,
+            1,
+            6
+        ));
+        assert!(!should_admit_pressure(
+            None,
+            MemoryPressure::Normal,
+            Some(90.0),
+            18,
+            1,
+            6
+        ));
+    }
+
+    #[test]
+    fn slot_aware_build_jobs_divides_cores_by_active_slots_and_memory_pressure() {
+        assert_eq!(slot_aware_build_jobs(18, 1, MemoryPressure::Normal), 18);
+        assert_eq!(slot_aware_build_jobs(18, 2, MemoryPressure::Normal), 9);
+        assert_eq!(slot_aware_build_jobs(18, 3, MemoryPressure::Normal), 6);
+        assert_eq!(slot_aware_build_jobs(18, 6, MemoryPressure::Normal), 4);
+        assert_eq!(slot_aware_build_jobs(18, 1, MemoryPressure::Warn), 9);
+        assert_eq!(slot_aware_build_jobs(18, 2, MemoryPressure::Critical), 4);
+        assert_eq!(slot_aware_build_jobs(2, 4, MemoryPressure::Normal), 2);
+    }
+
+    #[test]
+    fn cpu_and_linux_parsers_and_host_samplers_work() {
+        let a = CpuTicks {
+            active: 100,
+            idle: 100,
+        };
+        let b = CpuTicks {
+            active: 130,
+            idle: 170,
+        };
+        assert_eq!(cpu_idle_percent(a, b), Some(70.0));
+        assert_eq!(cpu_idle_percent(a, a), None);
+
+        assert_eq!(
+            parse_linux_meminfo_pressure("MemTotal: 10000 kB\nMemAvailable: 5000 kB\n"),
+            MemoryPressure::Normal
+        );
+        assert_eq!(
+            parse_linux_meminfo_pressure("MemTotal: 10000 kB\nMemAvailable: 1200 kB\n"),
+            MemoryPressure::Warn
+        );
+        assert_eq!(
+            parse_linux_meminfo_pressure("MemTotal: 10000 kB\nMemAvailable: 500 kB\n"),
+            MemoryPressure::Critical
+        );
+
+        let parsed = parse_linux_proc_stat_cpu("cpu  100 20 30 400 50 10 5 0\n").unwrap();
+        assert_eq!(
+            parsed,
+            CpuTicks {
+                active: 165,
+                idle: 450
+            }
+        );
+
+        // Live platform samplers must not panic and on macOS/Linux return valid ticks.
+        let _ = sample_memory_pressure();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert!(sample_cpu_ticks().is_some());
+    }
+
+    #[test]
+    fn fast_lane_bypasses_saturated_heavy_slots_and_inspects_active_meta() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+
+        // Read-only probes on empty root return clean defaults without creating dirs.
+        assert!(!probe_fast_slot_busy(root));
+        assert!(inspect_active_slots(root, 2).is_empty());
+        assert_eq!(format_active_slots_brief(&[], 1000), "none");
+
+        let heavy_meta = SlotMeta {
+            slot_name: String::new(),
+            pid: 1111,
+            lane: "heavy".into(),
+            subcmd: "build".into(),
+            worktree: "/tmp/vox-pr-823".into(),
+            started_ms: 1000,
+        };
+        let (heavy_slot, _, _) = acquire_slot_for_lane(
+            root,
+            1,
+            BuildLane::Heavy,
+            heavy_meta,
+            Duration::from_secs(1),
+            |_, _, _, _| {},
+        )
+        .unwrap()
+        .expect("heavy slot acquired");
+        assert_eq!(heavy_slot.name(), "slot_0");
+
+        let fast_meta = SlotMeta {
+            slot_name: String::new(),
+            pid: 2222,
+            lane: "fast".into(),
+            subcmd: "check".into(),
+            worktree: "/tmp/vox".into(),
+            started_ms: 2000,
+        };
+        let (fast_slot, _, _) = acquire_slot_for_lane(
+            root,
+            1,
+            BuildLane::Fast,
+            fast_meta,
+            Duration::from_secs(1),
+            |_, _, _, _| panic!("fast slot must not wait behind heavy slot_0"),
+        )
+        .unwrap()
+        .expect("fast slot acquired immediately");
+        assert_eq!(fast_slot.name(), "slot_fast");
+        assert!(probe_fast_slot_busy(root));
+
+        let active = inspect_active_slots(root, 1);
+        assert_eq!(active.len(), 2);
+        let brief = format_active_slots_brief(&active, 6000);
+        assert!(
+            brief.contains("slot_0:pid=1111(build,vox-pr-823,5s)"),
+            "{brief}"
+        );
+        assert!(
+            brief.contains("slot_fast:pid=2222(check,vox,4s)"),
+            "{brief}"
+        );
+
+        drop(fast_slot);
+        drop(heavy_slot);
+        assert!(!probe_fast_slot_busy(root));
+        assert!(inspect_active_slots(root, 1).is_empty());
     }
 }

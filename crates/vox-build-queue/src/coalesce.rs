@@ -231,6 +231,9 @@ pub fn try_follow_inflight(
     let t0 = Instant::now();
     let (mut out_off, mut err_off) = (0u64, 0u64);
     loop {
+        if crate::resolve::received_termination_signal().is_some() {
+            return None;
+        }
         let exit_ready = exit_path.is_file();
         let held = is_lock_held(&lock_path);
         let superseded = std::fs::read_to_string(&meta_path)

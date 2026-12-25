@@ -151,6 +151,56 @@ impl FairQueue {
             _lock: lock,
         })
     }
+
+    /// Remove an outstanding ticket marker when a caller exits before acquiring `run.lock`.
+    pub fn release_ticket(&self, seq: u64) {
+        let _ = std::fs::remove_file(self.dir.join(format!("t{seq}")));
+    }
+
+    /// Acquire `run.lock` while firing `on_wait(position, elapsed)` immediately upon contention
+    /// and every `heartbeat` interval thereafter. Returns `Ok(None)` (and removes `t<seq>`) if a
+    /// termination signal arrives while waiting.
+    pub fn acquire_with_progress(
+        &self,
+        seq: u64,
+        heartbeat: std::time::Duration,
+        mut on_wait: impl FnMut(usize, std::time::Duration),
+    ) -> Result<Option<Ticket>> {
+        let lock = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(self.dir.join("run.lock"))?;
+        if lock.try_lock_exclusive().is_ok() {
+            return Ok(Some(Ticket {
+                seq,
+                dir: self.dir.clone(),
+                _lock: lock,
+            }));
+        }
+        let start = std::time::Instant::now();
+        let mut last_log = start;
+        on_wait(self.position(seq), std::time::Duration::ZERO);
+        loop {
+            if crate::resolve::received_termination_signal().is_some() {
+                self.release_ticket(seq);
+                return Ok(None);
+            }
+            if lock.try_lock_exclusive().is_ok() {
+                return Ok(Some(Ticket {
+                    seq,
+                    dir: self.dir.clone(),
+                    _lock: lock,
+                }));
+            }
+            if !heartbeat.is_zero() && last_log.elapsed() >= heartbeat {
+                last_log = std::time::Instant::now();
+                on_wait(self.position(seq), start.elapsed());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
 }
 
 impl Drop for Ticket {
@@ -239,5 +289,48 @@ mod tests {
             .expect("marker timestamp present");
         let after = now_ms();
         assert!(ts >= before && ts <= after);
+    }
+
+    #[test]
+    fn acquire_with_progress_fires_immediately_on_contention_and_release_ticket_cleans_marker() {
+        let tmp = tempfile::tempdir().unwrap();
+        let q = FairQueue::new(tmp.path(), "abc").unwrap();
+
+        let orphan = q.take_ticket("k").unwrap();
+        assert!(tmp.path().join("abc").join(format!("t{orphan}")).exists());
+        q.release_ticket(orphan);
+        assert!(!tmp.path().join("abc").join(format!("t{orphan}")).exists());
+
+        let first = q.take_ticket("k").unwrap();
+        let holder = q
+            .acquire_with_progress(first, std::time::Duration::from_secs(1), |_, _| {
+                panic!("uncontended acquire must not fire on_wait");
+            })
+            .unwrap()
+            .expect("uncontended ticket");
+
+        let dir_root = tmp.path().to_path_buf();
+        let waiter = std::thread::spawn(move || {
+            let q2 = FairQueue::new(&dir_root, "abc").unwrap();
+            let second = q2.take_ticket("k").unwrap();
+            let mut events = Vec::new();
+            let t = q2
+                .acquire_with_progress(second, std::time::Duration::from_millis(80), |pos, el| {
+                    events.push((pos, el));
+                })
+                .unwrap()
+                .expect("acquired after holder drops");
+            drop(t);
+            events
+        });
+
+        std::thread::sleep(std::time::Duration::from_millis(220));
+        drop(holder);
+        let events = waiter.join().unwrap();
+        assert!(
+            events.len() >= 2,
+            "expected immediate + heartbeat wait callbacks, got {events:?}"
+        );
+        assert_eq!(events[0].0, 1);
     }
 }
