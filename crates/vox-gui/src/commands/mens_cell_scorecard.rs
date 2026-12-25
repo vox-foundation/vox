@@ -35,7 +35,18 @@ mod tests {
     #[test]
     fn scorecard_in_serialises_the_library_scorecard() {
         let sc = scorecard_in(&real()).unwrap();
-        assert_eq!(sc.rows.len(), 15);
+        assert_eq!(
+            sc.spokes,
+            [
+                "harness",
+                "oratio",
+                "rust",
+                "ui-interop",
+                "vox-arch",
+                "vox-lang"
+            ]
+        );
+        assert_eq!(sc.rows.len(), 30);
         let v = serde_json::to_value(&sc).unwrap();
         let verdicts = |spoke: &str| -> Vec<String> {
             v["rows"]
@@ -67,7 +78,7 @@ mod tests {
         for size in ["2B", "27B"] {
             assert!(provisional(size).is_null(), "{size}");
         }
-        for spoke in ["rust", "vox-lang"] {
+        for spoke in ["oratio", "rust", "ui-interop", "vox-arch", "vox-lang"] {
             assert_eq!(verdicts(spoke), ["not_trained"; 5], "{spoke}");
         }
     }

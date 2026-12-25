@@ -35,6 +35,7 @@ pub const REMOTE_ROUTED_DAEMON_MODULES: &[&str] = &[
     "model_active",
     "models",
     "plan_panel",
+    "predict",
     "research",
     "routing_explain",
     "runs",
