@@ -77,7 +77,7 @@ export function FreePoolRiskStrip({
     if (decision.ok) {
       setRouteMsg(`${decision.pick.provider}/${decision.pick.model} (${decision.pick.tier})`);
     } else {
-      setRouteMsg(decision.reason);
+      setRouteMsg('reason' in decision ? decision.reason : '');
     }
   }, [cost, candidates]);
 

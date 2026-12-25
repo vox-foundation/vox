@@ -1,0 +1,2539 @@
+{
+  "schema_version": 1,
+  "generated_from": "clap::CommandFactory(VoxMensRoot)",
+  "groups": {
+    "mens": {
+      "path": [
+        "mens"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens alora-dispatch": {
+      "path": [
+        "mens",
+        "alora-dispatch"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "alora-config",
+        "base-url",
+        "spokes",
+        "system",
+        "trigger"
+      ]
+    },
+    "mens attempt": {
+      "path": [
+        "mens",
+        "attempt"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens attempt record": {
+      "path": [
+        "mens",
+        "attempt",
+        "record"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "amend",
+        "cause-field",
+        "diagnosis",
+        "dry-run",
+        "evidence",
+        "observe",
+        "receipt",
+        "run-dir",
+        "size",
+        "spoke",
+        "write-preflight"
+      ]
+    },
+    "mens attempt status": {
+      "path": [
+        "mens",
+        "attempt",
+        "status"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "spoke"
+      ]
+    },
+    "mens baseline": {
+      "path": [
+        "mens",
+        "baseline"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "base-eval-dir",
+        "out",
+        "spoke"
+      ]
+    },
+    "mens baseline-from-compare": {
+      "path": [
+        "mens",
+        "baseline-from-compare"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "compare",
+        "out"
+      ]
+    },
+    "mens bench-completion": {
+      "path": [
+        "mens",
+        "bench-completion"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "url",
+        "warmup"
+      ]
+    },
+    "mens canary": {
+      "path": [
+        "mens",
+        "canary"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens canary check": {
+      "path": [
+        "mens",
+        "canary",
+        "check"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "alpha",
+        "batch-size",
+        "data-dir",
+        "grad-accum",
+        "kl-beta",
+        "ledger-dir",
+        "lr",
+        "rank",
+        "rslora",
+        "rung",
+        "seq-len",
+        "spoke"
+      ]
+    },
+    "mens canary curve": {
+      "path": [
+        "mens",
+        "canary",
+        "curve"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "min-lift-pp",
+        "prev-report",
+        "report",
+        "slice"
+      ]
+    },
+    "mens canary decide": {
+      "path": [
+        "mens",
+        "canary",
+        "decide"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "ledger-dir",
+        "receipt",
+        "rung",
+        "sealed-receipt",
+        "spoke"
+      ]
+    },
+    "mens canary receipt": {
+      "path": [
+        "mens",
+        "canary",
+        "receipt"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "data-dir",
+        "policy",
+        "run-dir"
+      ]
+    },
+    "mens canary record": {
+      "path": [
+        "mens",
+        "canary",
+        "record"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "attempt-id",
+        "diagnosis",
+        "ledger-dir",
+        "manifest-diff-axes",
+        "notes",
+        "passed",
+        "rung",
+        "spoke",
+        "status"
+      ]
+    },
+    "mens canary three-seed": {
+      "path": [
+        "mens",
+        "canary",
+        "three-seed"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "max-spread-pp",
+        "receipt"
+      ]
+    },
+    "mens canary verify-g4": {
+      "path": [
+        "mens",
+        "canary",
+        "verify-g4"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "min-loss-drop",
+        "min-optimizer-steps",
+        "run-dir"
+      ]
+    },
+    "mens corpus": {
+      "path": [
+        "mens",
+        "corpus"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens corpus back-translate": {
+      "path": [
+        "mens",
+        "corpus",
+        "back-translate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "apply",
+        "base-url",
+        "bench",
+        "cache",
+        "input",
+        "max-rows",
+        "max-spend-usd",
+        "model",
+        "output",
+        "provider",
+        "round-trip",
+        "usd-per-1k-tokens"
+      ]
+    },
+    "mens corpus build-harness-v97": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-harness-v97"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "out-dir",
+        "provenance-out",
+        "seed",
+        "target-max-rows"
+      ]
+    },
+    "mens corpus build-harness-v98": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-harness-v98"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "learner-snapshot",
+        "out-dir",
+        "provenance-out",
+        "seed"
+      ]
+    },
+    "mens corpus build-rust-spoke-mix": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-rust-spoke-mix"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "anchor-ckpt",
+        "anchor-weight",
+        "diff-focus-weight",
+        "include-orpo-pairs",
+        "max-anchor-ratio",
+        "output-dir",
+        "rft-ckpt",
+        "seed",
+        "seq-len",
+        "sft-weight",
+        "tokenizer-model"
+      ]
+    },
+    "mens corpus build-rust-v97": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-rust-v97"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "out-dir",
+        "provenance-out",
+        "seed",
+        "target-max-rows"
+      ]
+    },
+    "mens corpus build-rust-v98": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-rust-v98"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "out-dir",
+        "provenance-out",
+        "seed"
+      ]
+    },
+    "mens corpus build-spoke-dataset": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-spoke-dataset"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "allow-mix-shortfall",
+        "cipher-mask-ratio",
+        "diff-focus-weight",
+        "embedder-model",
+        "embedder-url",
+        "input",
+        "judge-model",
+        "judge-url",
+        "max-anchor-ratio",
+        "min-vuv-primitive-count",
+        "out-dir",
+        "quarantine-out",
+        "repo-root",
+        "report-out",
+        "seed",
+        "skip-firewall",
+        "spoke",
+        "target-rows",
+        "val-ratio"
+      ]
+    },
+    "mens corpus build-v7": {
+      "path": [
+        "mens",
+        "corpus",
+        "build-v7"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "audit-only",
+        "mix-config",
+        "output",
+        "provenance-output",
+        "stats-output",
+        "strict"
+      ]
+    },
+    "mens corpus curate-prose": {
+      "path": [
+        "mens",
+        "corpus",
+        "curate-prose"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "min-score",
+        "output",
+        "quarantine"
+      ]
+    },
+    "mens corpus distill-gaps": {
+      "path": [
+        "mens",
+        "corpus",
+        "distill-gaps"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "apply",
+        "base-url",
+        "concurrency",
+        "max-seeds",
+        "max-spend-usd",
+        "mirror-output",
+        "model",
+        "output",
+        "provider",
+        "repairs-output",
+        "temperature",
+        "think-bridge",
+        "usd-per-1k-tokens"
+      ]
+    },
+    "mens corpus distill-rust-rft": {
+      "path": [
+        "mens",
+        "corpus",
+        "distill-rust-rft"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "anchors-only",
+        "attempts",
+        "backfill-rejected-greedy",
+        "bank",
+        "compiler-repair",
+        "concurrency",
+        "dedup-best-per-task",
+        "endpoint",
+        "endpoint-model",
+        "fallback-curated-direct",
+        "limit",
+        "max-keep-tokens",
+        "max-think-chars",
+        "max-tokens",
+        "merge-clean-direct",
+        "no-prefix-cache",
+        "no-resume",
+        "output-dir",
+        "require-thinking",
+        "retry-failed",
+        "seed",
+        "teacher",
+        "temperature",
+        "top-p"
+      ]
+    },
+    "mens corpus diversity-check": {
+      "path": [
+        "mens",
+        "corpus",
+        "diversity-check"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "domain",
+        "input",
+        "min-diversity"
+      ]
+    },
+    "mens corpus dogfood": {
+      "path": [
+        "mens",
+        "corpus",
+        "dogfood"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "limit",
+        "output"
+      ]
+    },
+    "mens corpus dogfood-convert": {
+      "path": [
+        "mens",
+        "corpus",
+        "dogfood-convert"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "output"
+      ]
+    },
+    "mens corpus dpo-dogfood": {
+      "path": [
+        "mens",
+        "corpus",
+        "dpo-dogfood"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "limit",
+        "output"
+      ]
+    },
+    "mens corpus eval": {
+      "path": [
+        "mens",
+        "corpus",
+        "eval"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "output",
+        "print-summary"
+      ]
+    },
+    "mens corpus extract": {
+      "path": [
+        "mens",
+        "corpus",
+        "extract"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 0,
+      "long_flags": [
+        "output",
+        "pool",
+        "report"
+      ]
+    },
+    "mens corpus extract-docs": {
+      "path": [
+        "mens",
+        "corpus",
+        "extract-docs"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 0,
+      "long_flags": [
+        "output"
+      ]
+    },
+    "mens corpus extract-gsd": {
+      "path": [
+        "mens",
+        "corpus",
+        "extract-gsd"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 0,
+      "long_flags": [
+        "output"
+      ]
+    },
+    "mens corpus extract-rs": {
+      "path": [
+        "mens",
+        "corpus",
+        "extract-rs"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 0,
+      "long_flags": [
+        "output"
+      ]
+    },
+    "mens corpus fingerprint": {
+      "path": [
+        "mens",
+        "corpus",
+        "fingerprint"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens corpus generate": {
+      "path": [
+        "mens",
+        "corpus",
+        "generate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "dry-run",
+        "force-regen",
+        "output"
+      ]
+    },
+    "mens corpus heal-to-dpo": {
+      "path": [
+        "mens",
+        "corpus",
+        "heal-to-dpo"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "output"
+      ]
+    },
+    "mens corpus mix": {
+      "path": [
+        "mens",
+        "corpus",
+        "mix"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "allow-missing-sources",
+        "config"
+      ]
+    },
+    "mens corpus mutate": {
+      "path": [
+        "mens",
+        "corpus",
+        "mutate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "output",
+        "source-dir"
+      ]
+    },
+    "mens corpus pairs": {
+      "path": [
+        "mens",
+        "corpus",
+        "pairs"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "docs",
+        "output"
+      ]
+    },
+    "mens corpus prompt": {
+      "path": [
+        "mens",
+        "corpus",
+        "prompt"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "output"
+      ]
+    },
+    "mens corpus readiness": {
+      "path": [
+        "mens",
+        "corpus",
+        "readiness"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "min-diversity",
+        "min-rows",
+        "output",
+        "spoke"
+      ]
+    },
+    "mens corpus replay": {
+      "path": [
+        "mens",
+        "corpus",
+        "replay"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "chatml",
+        "limit",
+        "min-score",
+        "output"
+      ]
+    },
+    "mens corpus research-gen": {
+      "path": [
+        "mens",
+        "corpus",
+        "research-gen"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "output"
+      ]
+    },
+    "mens corpus review-export": {
+      "path": [
+        "mens",
+        "corpus",
+        "review-export"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "limit",
+        "output",
+        "repository-id"
+      ]
+    },
+    "mens corpus review-stats": {
+      "path": [
+        "mens",
+        "corpus",
+        "review-stats"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input"
+      ]
+    },
+    "mens corpus review-to-dpo": {
+      "path": [
+        "mens",
+        "corpus",
+        "review-to-dpo"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "output"
+      ]
+    },
+    "mens corpus review-validate": {
+      "path": [
+        "mens",
+        "corpus",
+        "review-validate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": []
+    },
+    "mens corpus rft": {
+      "path": [
+        "mens",
+        "corpus",
+        "rft"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "apply",
+        "base-url",
+        "bench",
+        "input",
+        "max-per-task",
+        "max-spend-usd",
+        "max-tasks",
+        "model",
+        "output",
+        "provider",
+        "temperature",
+        "usd-per-1k-tokens"
+      ]
+    },
+    "mens corpus rust-mine": {
+      "path": [
+        "mens",
+        "corpus",
+        "rust-mine"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "output",
+        "source-dir"
+      ]
+    },
+    "mens corpus stats": {
+      "path": [
+        "mens",
+        "corpus",
+        "stats"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input"
+      ]
+    },
+    "mens corpus trace-ingest": {
+      "path": [
+        "mens",
+        "corpus",
+        "trace-ingest"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "min-diversity",
+        "output"
+      ]
+    },
+    "mens corpus validate-batch": {
+      "path": [
+        "mens",
+        "corpus",
+        "validate-batch"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "no-recheck",
+        "output",
+        "quarantine",
+        "report",
+        "reward-hook"
+      ]
+    },
+    "mens dogfood": {
+      "path": [
+        "mens",
+        "dogfood"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "checkpoint-every",
+        "force-restart",
+        "output-dir"
+      ]
+    },
+    "mens eval-collateral-damage": {
+      "path": [
+        "mens",
+        "eval-collateral-damage"
+      ],
+      "aliases": [
+        "eval"
+      ],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "fail-fast",
+        "force-restart",
+        "force-restart-base",
+        "no-fail-fast",
+        "post-adapter",
+        "pre-score"
+      ]
+    },
+    "mens eval-gate": {
+      "path": [
+        "mens",
+        "eval-gate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "five-spokes",
+        "no-hf-sync",
+        "policy",
+        "run-dir",
+        "spoke"
+      ]
+    },
+    "mens eval-local": {
+      "path": [
+        "mens",
+        "eval-local"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "base",
+        "bench",
+        "endpoint",
+        "endpoint-model",
+        "force-restart",
+        "k",
+        "max-tokens",
+        "model",
+        "output",
+        "samples",
+        "seed-base",
+        "temperature"
+      ]
+    },
+    "mens eval-reasoning-compare": {
+      "path": [
+        "mens",
+        "eval-reasoning-compare"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter",
+        "base",
+        "bench-root",
+        "force-restart",
+        "force-restart-base",
+        "hub-root",
+        "merge-only",
+        "out",
+        "sequential",
+        "slices"
+      ]
+    },
+    "mens eval-spoke": {
+      "path": [
+        "mens",
+        "eval-spoke"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter",
+        "base-model",
+        "endpoint",
+        "endpoint-model",
+        "limit",
+        "max-tokens",
+        "no-prefix-cache",
+        "out",
+        "resume",
+        "seed",
+        "spoke",
+        "vuv-items"
+      ]
+    },
+    "mens export-gguf": {
+      "path": [
+        "mens",
+        "export-gguf"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "output"
+      ]
+    },
+    "mens export-mlx": {
+      "path": [
+        "mens",
+        "export-mlx"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter-path",
+        "base-model",
+        "dry-run",
+        "fused-dir",
+        "output",
+        "python",
+        "q-group-size",
+        "tier"
+      ]
+    },
+    "mens gate-status": {
+      "path": [
+        "mens",
+        "gate-status"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "markdown",
+        "runs-dir",
+        "spoke",
+        "write"
+      ]
+    },
+    "mens hub": {
+      "path": [
+        "mens",
+        "hub"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens hub cards": {
+      "path": [
+        "mens",
+        "hub",
+        "cards"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "namespace",
+        "private",
+        "push",
+        "size"
+      ]
+    },
+    "mens hub dataset": {
+      "path": [
+        "mens",
+        "hub",
+        "dataset"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "kind",
+        "namespace",
+        "private",
+        "push",
+        "readme-file",
+        "slug",
+        "source",
+        "stage-dir"
+      ]
+    },
+    "mens hub download": {
+      "path": [
+        "mens",
+        "hub",
+        "download"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "cache-only",
+        "output-dir",
+        "repo"
+      ]
+    },
+    "mens hub pull": {
+      "path": [
+        "mens",
+        "hub",
+        "pull"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "allow-ungated",
+        "namespace",
+        "revision",
+        "size",
+        "spoke"
+      ]
+    },
+    "mens hub sync": {
+      "path": [
+        "mens",
+        "hub",
+        "sync"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "cards-only",
+        "force-ungated",
+        "json",
+        "namespace",
+        "private",
+        "pull",
+        "push",
+        "size",
+        "spoke"
+      ]
+    },
+    "mens hub upload": {
+      "path": [
+        "mens",
+        "hub",
+        "upload"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "message",
+        "model-dir",
+        "private",
+        "repo"
+      ]
+    },
+    "mens hub verify": {
+      "path": [
+        "mens",
+        "hub",
+        "verify"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "namespace"
+      ]
+    },
+    "mens merge-dora": {
+      "path": [
+        "mens",
+        "merge-dora"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter",
+        "base-shard",
+        "meta",
+        "output"
+      ]
+    },
+    "mens merge-qlora": {
+      "path": [
+        "mens",
+        "merge-qlora"
+      ],
+      "aliases": [
+        "merge-adapter"
+      ],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter",
+        "base-shard",
+        "gguf-out",
+        "keep-merged",
+        "license-class",
+        "llama-cpp",
+        "meta",
+        "output",
+        "quantize"
+      ]
+    },
+    "mens models": {
+      "path": [
+        "mens",
+        "models"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mens osft-consolidate": {
+      "path": [
+        "mens",
+        "osft-consolidate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "data",
+        "lr",
+        "output",
+        "steps",
+        "tensor",
+        "unfreeze-rank-ratio",
+        "weights"
+      ]
+    },
+    "mens pipeline": {
+      "path": [
+        "mens",
+        "pipeline"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "curriculum",
+        "data-dir",
+        "device",
+        "dry-run",
+        "epochs",
+        "model",
+        "output-dir",
+        "preset",
+        "profile",
+        "skip-train",
+        "stages",
+        "strict-gate"
+      ]
+    },
+    "mens predict-bench": {
+      "path": [
+        "mens",
+        "predict-bench"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "backend",
+        "engine",
+        "engine-more-slots",
+        "model",
+        "model-path",
+        "out",
+        "samples",
+        "warmup"
+      ]
+    },
+    "mens predict-eval": {
+      "path": [
+        "mens",
+        "predict-eval"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "endpoint",
+        "kind",
+        "model-dir",
+        "record",
+        "repo-root",
+        "report-out",
+        "set"
+      ]
+    },
+    "mens probe": {
+      "path": [
+        "mens",
+        "probe"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "detailed",
+        "gradient-checkpointing",
+        "measure",
+        "model",
+        "model-dir",
+        "seq-len",
+        "sweep"
+      ]
+    },
+    "mens serve": {
+      "path": [
+        "mens",
+        "serve"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "alora-config",
+        "cloud",
+        "engine",
+        "grammar",
+        "grammar-engine-pin",
+        "grammar-schema",
+        "host",
+        "kv-cache-fp8",
+        "max-budget",
+        "max-runtime-secs",
+        "max-tokens",
+        "model",
+        "model-hf",
+        "persistent",
+        "port",
+        "temperature",
+        "training-active"
+      ]
+    },
+    "mens status": {
+      "path": [
+        "mens",
+        "status"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "cloud",
+        "config",
+        "db",
+        "quotas",
+        "run-dir"
+      ]
+    },
+    "mens sync-local-plugin": {
+      "path": [
+        "mens",
+        "sync-local-plugin"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "plugin"
+      ]
+    },
+    "mens system-prompt-template": {
+      "path": [
+        "mens",
+        "system-prompt-template"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "format",
+        "output"
+      ]
+    },
+    "mens train": {
+      "path": [
+        "mens",
+        "train"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "adapter-tag",
+        "adapter-upload-hf",
+        "allow-cpu-fallback",
+        "alpha",
+        "attribution-required",
+        "backend",
+        "background",
+        "base-model-family",
+        "batch-size",
+        "checkpoint-every",
+        "cloud",
+        "context-filter",
+        "curriculum",
+        "data-dir",
+        "data-mode",
+        "deployment-target",
+        "device",
+        "domain",
+        "dpo-beta",
+        "epochs",
+        "fast-corpus",
+        "force-restart",
+        "grad-accum",
+        "gradient-checkpointing",
+        "kl-beta",
+        "license-class",
+        "log-dir",
+        "lora-dropout",
+        "lora-exclude-lm-head",
+        "lr",
+        "max-budget",
+        "max-runtime-secs",
+        "min-rating",
+        "model",
+        "no-auto-heal",
+        "no-hf-sync",
+        "optimizer-experiment-mode",
+        "orpo-lambda",
+        "osft-unfreeze-rank-ratio",
+        "output-dir",
+        "persistent",
+        "plan-only",
+        "preset",
+        "process-priority",
+        "qdora-seed-pass-rates",
+        "qlora-allow-partial-proxy-stack",
+        "qlora-ce-last-k",
+        "qlora-lm-head-only",
+        "qlora-max-skip-rate",
+        "qlora-no-double-quant",
+        "qlora-proxy-max-layers",
+        "qlora-require-full-proxy-stack",
+        "rank",
+        "require-gpu",
+        "resume",
+        "reward-hook",
+        "seed",
+        "seq-len",
+        "sequence-packing",
+        "sft-receipt",
+        "token-normalized-grad-accum",
+        "tokenizer",
+        "train-data-hf",
+        "trajectory-failure-category-boost",
+        "trajectory-quality-boost",
+        "trajectory-quality-floor",
+        "trajectory-tool-trace-boost",
+        "trajectory-weighting-enabled",
+        "upstream-model-id",
+        "use-dora",
+        "use-rslora",
+        "validation-split-ratio",
+        "vram-limit-fraction",
+        "warmup"
+      ]
+    },
+    "mens train-uv": {
+      "path": [
+        "mens",
+        "train-uv"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "alpha",
+        "data-dir",
+        "epochs",
+        "model",
+        "output-dir",
+        "rank"
+      ]
+    },
+    "mens watch-telemetry": {
+      "path": [
+        "mens",
+        "watch-telemetry"
+      ],
+      "aliases": [
+        "watch"
+      ],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "err-log",
+        "interval-ms",
+        "telemetry"
+      ]
+    },
+    "mesh": {
+      "path": [
+        "mesh"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mesh id": {
+      "path": [
+        "mesh",
+        "id"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mesh join": {
+      "path": [
+        "mesh",
+        "join"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 0,
+      "long_flags": [
+        "label",
+        "yes"
+      ]
+    },
+    "mesh list": {
+      "path": [
+        "mesh",
+        "list"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "mesh rotate": {
+      "path": [
+        "mesh",
+        "rotate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "yes"
+      ]
+    },
+    "mesh untrust": {
+      "path": [
+        "mesh",
+        "untrust"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": []
+    },
+    "mesh verify-live": {
+      "path": [
+        "mesh",
+        "verify-live"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "probe-cloud"
+      ]
+    },
+    "oratio": {
+      "path": [
+        "oratio"
+      ],
+      "aliases": [
+        "speech"
+      ],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "oratio doctor": {
+      "path": [
+        "oratio",
+        "doctor"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "oratio eval": {
+      "path": [
+        "oratio",
+        "eval"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "limit",
+        "persist"
+      ]
+    },
+    "oratio eval-history": {
+      "path": [
+        "oratio",
+        "eval-history"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "limit"
+      ]
+    },
+    "oratio listen": {
+      "path": [
+        "oratio",
+        "listen"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "confirm-route",
+        "debug-parser-payload",
+        "emit-asr-refine",
+        "inference-deadline-ms",
+        "json",
+        "language",
+        "max-ms",
+        "profile",
+        "route",
+        "timeout-ms"
+      ]
+    },
+    "oratio serve": {
+      "path": [
+        "oratio",
+        "serve"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "port"
+      ]
+    },
+    "oratio status": {
+      "path": [
+        "oratio",
+        "status"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "oratio subtitle": {
+      "path": [
+        "oratio",
+        "subtitle"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "ground-truth-srt",
+        "language",
+        "line-width",
+        "max-lines",
+        "output",
+        "persist"
+      ]
+    },
+    "oratio transcribe": {
+      "path": [
+        "oratio",
+        "transcribe"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "json",
+        "refined"
+      ]
+    },
+    "populi": {
+      "path": [
+        "populi"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "offline"
+      ]
+    },
+    "populi admin": {
+      "path": [
+        "populi",
+        "admin"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "control-url"
+      ]
+    },
+    "populi admin exec-lease-revoke": {
+      "path": [
+        "populi",
+        "admin",
+        "exec-lease-revoke"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "lease-id"
+      ]
+    },
+    "populi admin maintenance": {
+      "path": [
+        "populi",
+        "admin",
+        "maintenance"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "for-minutes",
+        "node",
+        "state",
+        "until-unix-ms"
+      ]
+    },
+    "populi admin quarantine": {
+      "path": [
+        "populi",
+        "admin",
+        "quarantine"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "node",
+        "state"
+      ]
+    },
+    "populi attest": {
+      "path": [
+        "populi",
+        "attest"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi attest fetch": {
+      "path": [
+        "populi",
+        "attest",
+        "fetch"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "node-id",
+        "url"
+      ]
+    },
+    "populi attest publish": {
+      "path": [
+        "populi",
+        "attest",
+        "publish"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "dry-run",
+        "node-id",
+        "target-url",
+        "task-kinds"
+      ]
+    },
+    "populi config": {
+      "path": [
+        "populi",
+        "config"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi config check": {
+      "path": [
+        "populi",
+        "config",
+        "check"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi config show": {
+      "path": [
+        "populi",
+        "config",
+        "show"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi corpus": {
+      "path": [
+        "populi",
+        "corpus"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi corpus benchmark-gen": {
+      "path": [
+        "populi",
+        "corpus",
+        "benchmark-gen"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "input",
+        "output"
+      ]
+    },
+    "populi corpus dpo": {
+      "path": [
+        "populi",
+        "corpus",
+        "dpo"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "limit",
+        "output"
+      ]
+    },
+    "populi corpus extract": {
+      "path": [
+        "populi",
+        "corpus",
+        "extract"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "limit",
+        "output"
+      ]
+    },
+    "populi corpus flywheel-check": {
+      "path": [
+        "populi",
+        "corpus",
+        "flywheel-check"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "corpus",
+        "domain"
+      ]
+    },
+    "populi corpus heal-to-dpo": {
+      "path": [
+        "populi",
+        "corpus",
+        "heal-to-dpo"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "input",
+        "output"
+      ]
+    },
+    "populi corpus ingest-logs": {
+      "path": [
+        "populi",
+        "corpus",
+        "ingest-logs"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "log",
+        "output"
+      ]
+    },
+    "populi corpus ingest-workflows": {
+      "path": [
+        "populi",
+        "corpus",
+        "ingest-workflows"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "output",
+        "repository"
+      ]
+    },
+    "populi corpus mutate": {
+      "path": [
+        "populi",
+        "corpus",
+        "mutate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "factor",
+        "input",
+        "output"
+      ]
+    },
+    "populi corpus research-gen": {
+      "path": [
+        "populi",
+        "corpus",
+        "research-gen"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "output"
+      ]
+    },
+    "populi corpus rust-to-vox": {
+      "path": [
+        "populi",
+        "corpus",
+        "rust-to-vox"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "output"
+      ]
+    },
+    "populi corpus snapshot": {
+      "path": [
+        "populi",
+        "corpus",
+        "snapshot"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "dest",
+        "src"
+      ]
+    },
+    "populi corpus transplant": {
+      "path": [
+        "populi",
+        "corpus",
+        "transplant"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "count",
+        "input",
+        "output"
+      ]
+    },
+    "populi dispatch": {
+      "path": [
+        "populi",
+        "dispatch"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "bundle",
+        "control-url",
+        "detach",
+        "min-vram",
+        "model-id",
+        "node",
+        "priority",
+        "routing-labels",
+        "task-kind",
+        "timeout"
+      ]
+    },
+    "populi down": {
+      "path": [
+        "populi",
+        "down"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi federation": {
+      "path": [
+        "populi",
+        "federation"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi federation list": {
+      "path": [
+        "populi",
+        "federation",
+        "list"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "control-url",
+        "json"
+      ]
+    },
+    "populi identity": {
+      "path": [
+        "populi",
+        "identity"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi identity export": {
+      "path": [
+        "populi",
+        "identity",
+        "export"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi identity prefer-mesh": {
+      "path": [
+        "populi",
+        "identity",
+        "prefer-mesh"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": []
+    },
+    "populi identity reputation": {
+      "path": [
+        "populi",
+        "identity",
+        "reputation"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi identity rotate": {
+      "path": [
+        "populi",
+        "identity",
+        "rotate"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi identity set-policy": {
+      "path": [
+        "populi",
+        "identity",
+        "set-policy"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": []
+    },
+    "populi identity set-visibility": {
+      "path": [
+        "populi",
+        "identity",
+        "set-visibility"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": []
+    },
+    "populi identity show": {
+      "path": [
+        "populi",
+        "identity",
+        "show"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi init": {
+      "path": [
+        "populi",
+        "init"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "force"
+      ]
+    },
+    "populi join": {
+      "path": [
+        "populi",
+        "join"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "dry-run",
+        "insecure-skip-verify"
+      ]
+    },
+    "populi node": {
+      "path": [
+        "populi",
+        "node"
+      ],
+      "aliases": [],
+      "has_subcommands": true,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": []
+    },
+    "populi node join": {
+      "path": [
+        "populi",
+        "node",
+        "join"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "bind",
+        "control-url",
+        "labels"
+      ]
+    },
+    "populi node leave": {
+      "path": [
+        "populi",
+        "node",
+        "leave"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "control-url",
+        "node"
+      ]
+    },
+    "populi node list": {
+      "path": [
+        "populi",
+        "node",
+        "list"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "control-url"
+      ]
+    },
+    "populi pair": {
+      "path": [
+        "populi",
+        "pair"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "bootstrap-token",
+        "control-url"
+      ]
+    },
+    "populi registry-snapshot": {
+      "path": [
+        "populi",
+        "registry-snapshot"
+      ],
+      "aliases": [
+        "local-status"
+      ],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json",
+        "registry"
+      ]
+    },
+    "populi result": {
+      "path": [
+        "populi",
+        "result"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": true,
+      "required_positionals": 1,
+      "long_flags": [
+        "control-url"
+      ]
+    },
+    "populi serve": {
+      "path": [
+        "populi",
+        "serve"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "bind",
+        "bootstrap-peers",
+        "bootstrap-token",
+        "enable",
+        "registry",
+        "yes"
+      ]
+    },
+    "populi stats": {
+      "path": [
+        "populi",
+        "stats"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "control-url",
+        "json"
+      ]
+    },
+    "populi status": {
+      "path": [
+        "populi",
+        "status"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "json"
+      ]
+    },
+    "populi up": {
+      "path": [
+        "populi",
+        "up"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "allow-meshes",
+        "allow-users",
+        "bind",
+        "bootstrap-peers",
+        "deny-users",
+        "donate-kinds",
+        "donate-min-priority",
+        "gpus",
+        "insecure-local",
+        "mode",
+        "overlay-provider",
+        "public-mesh",
+        "scope",
+        "visibility"
+      ]
+    },
+    "quantize": {
+      "path": [
+        "quantize"
+      ],
+      "aliases": [],
+      "has_subcommands": false,
+      "takes_positional": false,
+      "required_positionals": 0,
+      "long_flags": [
+        "device",
+        "imatrix",
+        "input",
+        "json",
+        "no-verify",
+        "output",
+        "target-vram-gib",
+        "to"
+      ]
+    }
+  }
+}

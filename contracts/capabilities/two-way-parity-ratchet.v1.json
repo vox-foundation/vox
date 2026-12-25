@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "max_unresolved": 397,
+  "notes": "Baseline count of MCP-only tools lacking a paired CLI twin (from 2026-12-25 5-pass audit: 397 of 433 MCP tools). Phase 708 lowers this baseline as vox approvals, vox tasks, vox model active/set, and vox chat session subcommands land. Individual names are derived live by `vox ci capability-index`.",
+  "unresolved": []
+}

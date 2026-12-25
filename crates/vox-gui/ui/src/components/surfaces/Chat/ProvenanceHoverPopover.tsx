@@ -177,7 +177,7 @@ export function ProvenanceHoverPopover({
           </div>
           {provenance.mode && (
             <span data-slot="provenance-clutch-mode" data-testid="provenance-clutch-mode" className="shrink-0 rounded-md border border-brass/35 bg-brass/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary">
-              Clutch: {modeLabel(provenance.mode)}
+              Mode: {modeLabel(provenance.mode)}
             </span>
           )}
         </div>
@@ -244,7 +244,7 @@ export function ProvenanceHoverPopover({
 
         {(provenance.fallbackHops.length > 0 || provenance.repairedByModel) && (
           <div data-slot="provenance-hops" data-testid="provenance-fallback-hops" className="mt-2.5 space-y-1 border-t border-border-subtle pt-2">
-            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">Cascade & Escalation</div>
+            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">Fallbacks & Escalation</div>
             {provenance.fallbackHops.map((hop, idx) => (
               <div key={`${hop.from_model}-${hop.to_model}-${idx}`} className="rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[10.5px] text-text-secondary">
                 <div className="flex items-center gap-1 text-text-primary">

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
-import { invokeCmd } from '../../../transport';
+import { invokeCmd, voxTransport } from '../../../transport';
 import { Glass } from '../../ui/Glass';
 import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
@@ -15,6 +15,7 @@ import { priceLabel } from '../../../lib/routingLabels';
 import { BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import { ModelsVuvDeck } from '../../../generated/vuv/ModelsVuvDeck';
+import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
 
@@ -130,24 +131,32 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
   return (
     <div className="@container/surface flex min-w-0 flex-col gap-4">
       <ModelsVuvDeck
-        domain_tag="COMPUTE · MODELS"
-        title="Models & Routing"
-        subtitle="Compare frontier and local models, inspect routing rules, and check provider health."
-        wax_seal="ROUTER LIVE"
+        domain_tag={vuvText('vuv_models_domain_tag', 'COMPUTE · MODELS')}
+        title={vuvText('vuv_models_title', 'Models & Routing')}
+        subtitle={vuvText('vuv_models_subtitle', 'Compare frontier and local models, inspect routing rules, and check provider health.')}
+        wax_seal={vuvText('vuv_models_wax_seal', 'ROUTER LIVE')}
+        hosted_label={vuvText('vuv_models_hosted_label', 'Hosted')}
+        hosted_purpose={vuvText('vuv_models_hosted_purpose', 'Hosted frontier models in catalog')}
         hosted_value={`${hosted.length}/${models.length}`}
         hosted_ratio={models.length > 0 ? Math.max(0, Math.min(1, allHostedCount / models.length)) : 0}
         hosted_hint={tierFilter === 'hosted' ? 'Show all model tiers' : 'Filter to hosted frontier models'}
         hosted_active={tierFilter === 'hosted'}
+        local_label={vuvText('vuv_models_local_label', 'Local MENS')}
+        local_purpose={vuvText('vuv_models_local_purpose', 'Local Ollama, Mesh, and MENS models')}
         local_value={`${local.length} Local`}
         local_ratio={models.length > 0 ? Math.max(0, Math.min(1, allLocalCount / models.length)) : 0}
         local_tone={local.length > 0 ? 'emerald' : 'gold'}
         local_hint={tierFilter === 'local' ? 'Show all model tiers' : 'Filter to local / Mesh / MENS models'}
         local_active={tierFilter === 'local'}
+        free_label={vuvText('vuv_models_free_label', 'Free Tier')}
+        free_purpose={vuvText('vuv_models_free_purpose', 'Zero-cost catalog models eligible for free routing')}
+        free_hint={vuvText('vuv_models_free_hint', 'Toggle free-only model filter')}
         free_value={`${freeModelCount} Free`}
         free_ratio={models.length > 0 ? Math.max(0, Math.min(1, freeModelCount / models.length)) : 0}
         free_tone={freeOnly ? 'emerald' : 'gold'}
         free_active={freeOnly}
-        cli_command={`$ vox models set ${activeModel ?? 'auto-route'}`}
+        cli_aria_label={vuvText('vuv_models_cli_aria_label', 'Active model dispatch CLI command')}
+        cli_command={`$ vox model set ${activeModel ?? 'auto-route'}`}
         on_toggle_hosted={() => setTierFilter(prev => (prev === 'hosted' ? 'all' : 'hosted'))}
         on_toggle_local={() => setTierFilter(prev => (prev === 'local' ? 'all' : 'local'))}
         on_toggle_free={() => setFreeOnly(prev => !prev)}
@@ -189,6 +198,7 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
         <div className="flex min-h-0 min-w-0 flex-col gap-3 @3xl/surface:col-span-5 @5xl/surface:col-span-4">
           <BackendAvailability statuses={providerStatuses} />
           <MensServePanel pushToast={pushToast} />
+          <ModelCostsPricingCard />
         </div>
       </BentoGrid>
       {loading && models.length === 0 ? (
@@ -211,6 +221,56 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
 
 const MODES = ['efficiency', 'balanced', 'genius', 'free'] as const;
 const TASKS = ['codegen', 'research', 'review', 'general'] as const;
+
+function ModelCostsPricingCard() {
+  const [report, setReport] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+
+  const run = async (label: string, path: string[]) => {
+    setBusy(true);
+    try {
+      const res = await voxTransport.executeCommand(path, { __argv: ['--json'] });
+      const text = [res?.stdout, res?.stderr].filter(Boolean).join('\n').trim();
+      setReport(text || `${label} returned no data.`);
+    } catch (err) {
+      setReport(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Glass data-testid="models-costs-pricing-card" className="p-3 flex flex-col gap-2 border-[#D4AF37]/35 bg-bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="font-display text-[11px] tracking-[0.2em] uppercase text-brass">Costs &amp; Pricing</div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run('model costs', ['model', 'costs'])}
+            className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
+          >
+            Costs
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run('model pricing', ['model', 'pricing'])}
+            className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
+          >
+            Pricing
+          </button>
+        </div>
+      </div>
+      <div className="font-mono text-[10.5px] text-text-muted">vox model costs · vox model pricing</div>
+      {report && (
+        <pre className="max-h-40 overflow-auto rounded border border-border-subtle bg-bg-base p-2 font-mono text-[10.5px] text-text-secondary whitespace-pre-wrap">
+          {report}
+        </pre>
+      )}
+    </Glass>
+  );
+}
 
 function RoutingPanel() {
   const [mode, setMode] = useState<string>('efficiency');

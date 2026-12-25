@@ -250,8 +250,12 @@ export function DocReaderHealthPanel({
         </div>
       </div>
       <Button variant="outline" size="sm" data-testid="kb-verify-stale-btn" className="h-8 px-3 text-xs" onClick={onVerifyStale}>
-        Run Mechanical Staleness Check (vox kb verify)
+        Run Mechanical Staleness Check (vox audit docs --check-drift)
       </Button>
+      <div className="flex flex-wrap items-center gap-2 rounded border border-border-subtle bg-bg-elevated p-2.5 text-xs" data-testid="doc-diagram-check-card">
+        <span className="font-display font-semibold uppercase tracking-wider text-text-primary">VoxDiagram Validator</span>
+        <span className="font-mono text-[11px] text-text-muted">vox diagram check</span>
+      </div>
 
       {stalenessQueue.length > 0 && (
         <div data-testid="kb-staleness-queue" className="space-y-2 rounded border border-border-subtle bg-bg-elevated p-3">

@@ -6,6 +6,7 @@ import { BentoCard, BentoGrid, BentoScrollRegion, MasterDetailWorkbench } from '
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icons';
 import { HarnessHealthVuvDeck } from '../../../generated/vuv/HarnessHealthVuvDeck';
+import { vuvText } from '../../../lib/i18n/vuvLabels';
 
 type GateMode = 'eval' | 'audits' | 'learner';
 
@@ -24,6 +25,7 @@ const STATIC_AUDIT_PROBES: ReadonlyArray<{
   { id: 'ci-drift', label: 'Contract Drift Gate', command: 'vox ci ssot-drift', path: ['ci', 'ssot-drift'], hint: 'Contract & generated docs parity' },
   { id: 'ci-sync', label: 'Command Sync Check', command: 'vox ci command-sync', path: ['ci', 'command-sync'], hint: 'CLI command catalog vs docs' },
   { id: 'ci-index', label: 'Capability Index Check', command: 'vox ci capability-index', path: ['ci', 'capability-index'], hint: 'CLI, MCP, and GUI index sync' },
+  { id: 'ci-gui-cli-claims', label: 'GUI ↔ CLI Claims Audit', command: 'vox ci gui-cli-claims', path: ['ci', 'gui-cli-claims'], hint: 'Verify GUI CLI strings, recipes, and execute_command profiles' },
   { id: 'ws-doctor', label: 'Workspace Doctor', command: 'vox doctor', path: ['doctor'], hint: 'Check toolchain, paths, and config' },
   { id: 'secrets-doc', label: 'Secrets Doctor', command: 'vox secrets doctor', path: ['secrets', 'doctor'], hint: 'Keyring & token resolution probe' },
 ];
@@ -314,17 +316,24 @@ export function HarnessHealthView() {
       <section aria-label="Harness Health and Static Audit Gatehouse" className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5 p-3">
         <BentoCard span="full" className="vox-recessed-tablet flex flex-col gap-2 rounded-[12px] p-2.5">
           <HarnessHealthVuvDeck
-            domain_tag="WORKSPACE · QUALITY & AUDITS"
-            title="Quality Checks, Audits & Learning"
-            subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
+            domain_tag={vuvText('vuv_harness_health_domain_tag', 'WORKSPACE · QUALITY & AUDITS')}
+            title={vuvText('vuv_harness_health_title', 'Quality Checks, Audits & Learning')}
+            subtitle={vuvText('vuv_harness_health_subtitle', 'Run automated evaluations, static code audits, CI checks, and session learning.')}
             wax_seal={regCount > 0 ? 'REGRESSIONS' : 'EVAL GATE'}
+            runs_label={vuvText('vuv_harness_health_runs_label', 'Runs')}
+            runs_purpose={vuvText('vuv_harness_health_runs_purpose', 'Recorded evaluation runs')}
+            runs_hint={vuvText('vuv_harness_health_runs_hint', 'Toggle harness evaluation filter')}
             runs_value="0"
             runs_ratio={0}
             runs_active={emptyFocusCard === 'cli'}
+            reg_label={vuvText('vuv_harness_health_reg_label', 'Regressions')}
+            reg_purpose={vuvText('vuv_harness_health_reg_purpose', 'Active commit-range regression flags')}
+            reg_hint={vuvText('vuv_harness_health_reg_hint', 'Inspect regression flags and static audit probes')}
             reg_value={`${regCount}`}
             reg_ratio={regCount > 0 ? 1 : 0}
             reg_tone={regCount > 0 ? 'crimson' : 'emerald'}
             reg_active={emptyFocusCard === 'regressions'}
+            cli_aria_label={vuvText('vuv_harness_health_cli_aria_label', 'Harness evaluation CLI command')}
             cli_command="$ vox harness eval --live"
             on_toggle_runs={() => setEmptyFocusCard((prev) => (prev === 'cli' ? null : 'cli'))}
             on_toggle_regressions={() =>
@@ -590,9 +599,9 @@ export function HarnessHealthView() {
     >
       <BentoCard span="full" className="vox-recessed-tablet flex flex-col gap-2 rounded-[12px] p-2.5">
         <HarnessHealthVuvDeck
-          domain_tag="WORKSPACE · QUALITY & AUDITS"
-          title="Quality Checks, Audits & Learning"
-          subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
+          domain_tag={vuvText('vuv_harness_health_domain_tag', 'WORKSPACE · QUALITY & AUDITS')}
+          title={vuvText('vuv_harness_health_title', 'Quality Checks, Audits & Learning')}
+          subtitle={vuvText('vuv_harness_health_subtitle', 'Run automated evaluations, static code audits, CI checks, and session learning.')}
           wax_seal={
             regCount > 0
               ? 'REGRESSIONS'
@@ -600,18 +609,21 @@ export function HarnessHealthView() {
                 ? 'ALL PASSING'
                 : 'CHECK RUNS'
           }
+          runs_label={vuvText('vuv_harness_health_runs_label', 'Runs')}
+          runs_purpose={vuvText('vuv_harness_health_runs_purpose', 'Recorded evaluation runs')}
+          runs_hint={vuvText('vuv_harness_health_runs_hint', 'Toggle harness evaluation filter')}
           runs_value={`${runs.length}`}
           runs_ratio={totalAssertions > 0 ? totalPass / totalAssertions : 0}
           runs_active={runFilter === 'passing'}
+          reg_label={vuvText('vuv_harness_health_reg_label', 'Regressions')}
+          reg_purpose={vuvText('vuv_harness_health_reg_purpose', 'Active commit-range regression flags')}
+          reg_hint={vuvText('vuv_harness_health_reg_hint', 'Inspect regression flags and static audit probes')}
           reg_value={`${regCount}`}
           reg_ratio={regCount > 0 ? Math.min(1, regCount / Math.max(1, runs.length)) : 0}
           reg_tone={regCount === 0 ? 'emerald' : 'crimson'}
           reg_active={runFilter === 'failing'}
-          cli_command={
-            categoryFilter
-              ? `$ vox harness eval --spoke ${categoryFilter}`
-              : '$ vox harness eval --live'
-          }
+          cli_aria_label={vuvText('vuv_harness_health_cli_aria_label', 'Harness evaluation CLI command')}
+          cli_command="$ vox harness eval --live"
           on_toggle_runs={() => setRunFilter((f) => (f === 'passing' ? 'all' : 'passing'))}
           on_toggle_regressions={() => setRunFilter((f) => (f === 'failing' ? 'all' : 'failing'))}
         />

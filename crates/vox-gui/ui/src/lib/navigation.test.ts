@@ -16,10 +16,12 @@ import {
 import { SURFACE_REGISTRY } from '../generated/surfaceRegistry.generated';
 
 describe('intent-first top-level order', () => {
-  it('orders groups: Direct, Review, Agents, Knowledge, Workspace, Commands, Compute, Mercatus, Settings', () => {
+  it('orders groups: Direct, Review, Agents, Knowledge, Workspace, Commands, Compute, Settings (mercatus retired)', () => {
     expect([...TOP_LEVEL_VIEWS]).toEqual([
-      'chat', 'runs', 'agents', 'knowledge', 'workspace', 'commands', 'compute', 'mercatus', 'settings',
+      'chat', 'runs', 'agents', 'knowledge', 'workspace', 'commands', 'compute', 'settings',
     ]);
+    expect(LEGACY_VIEW_ALIASES.mercatus).toBe('models');
+    expect(LEGACY_VIEW_ALIASES.coderabbit).toBe('policies');
   });
   it('retires the Search group', () => {
     expect(TOP_LEVEL_VIEWS).not.toContain('search');

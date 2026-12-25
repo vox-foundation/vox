@@ -11,6 +11,7 @@ pub(crate) mod docs_system_parity;
 mod eval_matrix;
 mod exec_policy_contract;
 mod gui_catalog_parity;
+pub(crate) mod gui_cli_claims;
 mod gui_command_backends;
 pub(crate) mod gui_coverage_exemptions;
 pub(crate) mod gui_coverage_gate;

@@ -63,10 +63,10 @@ export function RepositoryProbeGrid({
             type="button"
             className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
             disabled={busy}
-            onClick={() => void runAction('Workspace status', ['status'])}
+            onClick={() => void runAction('Workspace status', ['repo', 'status'], ['--json'])}
           >
             <span>Workspace status</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox status</span>
+            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox repo status --json</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'check') && (
@@ -74,10 +74,10 @@ export function RepositoryProbeGrid({
             type="button"
             className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
             disabled={busy}
-            onClick={() => void runAction('Repository health', ['check', 'workspace'])}
+            onClick={() => void runAction('Repository health', ['audit', 'core'])}
           >
             <span>Repo health check</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox check workspace</span>
+            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox audit core</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'check') && (
@@ -85,22 +85,22 @@ export function RepositoryProbeGrid({
             type="button"
             className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
             disabled={busy}
-            onClick={() => void runAction('Vox check', ['check'])}
+            onClick={() => void runAction('Vox check', ['doctor'])}
           >
-            <span>Run Vox Check</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">typecheck + lint</span>
+            <span>Run Workspace Doctor</span>
+            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox doctor</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'vcs') && (
           <button
             type="button"
-            aria-label="Inspect Git Diff (vox diff)"
+            aria-label="Inspect VCS Status (vox vcs status)"
             className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
             disabled={busy}
-            onClick={() => void runAction('List changed files', ['diff'])}
+            onClick={() => void runAction('VCS status', ['vcs', 'status'])}
           >
-            <span>Inspect Git Diff</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">working tree</span>
+            <span>Inspect VCS Status</span>
+            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox vcs status</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'ops') && (

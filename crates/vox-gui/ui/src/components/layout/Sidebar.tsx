@@ -10,6 +10,8 @@ import { STATUS_BADGE_CLASS, STATUS_RAIL_BADGE_CLASS } from '../../styles/tokens
 import { useFreshness } from '../../hooks/useFreshness';
 import { useLang } from '../../hooks/useLanguage';
 import { labelFor, sidebarParentLabel } from '../../lib/lexicon';
+import { useAxisLocale } from '../../lib/i18n/localeController';
+import { getLocalizedSurfaceLabel } from '../../lib/i18n/surfaceLabels';
 import { SessionSidebarSection } from './SessionSidebarSection';
 import type { ChatSession } from '../../lib/useChatSessions';
 import type { Toast } from '../../types/tauri';
@@ -62,10 +64,6 @@ const PARENT_NAV_PURPOSE: Record<string, { purpose: string; action: string }> = 
   compute: {
     purpose: 'MENS local QLoRA model training studio, model router policy, and Populi distributed compute nodes.',
     action: 'Click to configure MENS training & model routing',
-  },
-  mercatus: {
-    purpose: 'Token spend analytics, prompt cache efficiency, provider cost breakdown, and budget thresholds.',
-    action: 'Click to inspect token budgets and cost telemetry',
   },
   settings: {
     purpose: 'Global Vox Axis configuration, Clavis secret keys (Hugging Face, OpenRouter), and policy enforcement.',
@@ -188,7 +186,6 @@ const TOP_NAV_ICON: Record<string, string> = {
   workspace: 'folder',
   commands: 'terminal',
   compute: 'cpu',
-  mercatus: 'scale',
   settings: 'settings',
 };
 
@@ -200,7 +197,8 @@ const SIDEBAR_DOMAIN_HEADER_BEFORE: Record<string, { id: string; label: string }
   compute: { id: 'compute-system', label: 'Compute & System' },
 };
 
-const navLabelFor = (key: string, lang: 'en' | 'la') => sidebarParentLabel(key, lang);
+const navLabelFor = (key: string, lang: 'en' | 'la') =>
+  getLocalizedSurfaceLabel(key, sidebarParentLabel(key, lang));
 
 interface SidebarProps {
   view: string;
@@ -382,6 +380,7 @@ export function Sidebar({
     tone === 'live' ? 'bg-(--color-status-pass)' : tone === 'poll' ? 'bg-brass' : 'bg-text-muted';
 
   const { lang } = useLang();
+  useAxisLocale();
   const { status: backendStatus } = useBackendStatus();
   const activeRef = useRef<HTMLButtonElement>(null);
 
@@ -728,14 +727,14 @@ export function Sidebar({
                 active={activeParent === 'settings'}
                 onClick={() => onOpenTab('settings')}
                 icon={<Icon.settings className="size-3.5" />}
-                label={labelFor('settings', lang)}
+                label={getLocalizedSurfaceLabel('settings', labelFor('settings', lang))}
                 badge={policyBadge && policyBadge.count > 0 ? policyBadge.count : undefined}
                 badgeClass={policyBadge ? STATUS_BADGE_CLASS[policyBadge.status] : undefined}
                 railBadgeClass={policyBadge ? STATUS_RAIL_BADGE_CLASS[policyBadge.status] : undefined}
                 ariaLabel={
                   policyBadge && policyBadge.count > 0
-                    ? `Settings, ${policyBadge.count} policy failures`
-                    : 'Settings'
+                    ? `${getLocalizedSurfaceLabel('settings', labelFor('settings', lang))}, ${policyBadge.count} policy failures`
+                    : getLocalizedSurfaceLabel('settings', labelFor('settings', lang))
                 }
                 tooltipPurpose={PARENT_NAV_PURPOSE.settings.purpose}
                 tooltipAction={PARENT_NAV_PURPOSE.settings.action}
@@ -746,7 +745,7 @@ export function Sidebar({
                   active={view === 'explorer'}
                   onClick={() => onOpenTab('explorer')}
                   icon={<Icon.branch className="size-3.5" />}
-                  label={labelFor('explorer', lang)}
+                  label={getLocalizedSurfaceLabel('explorer', labelFor('explorer', lang))}
                   ariaLabel="Explorer, browse everything Vox can do"
                   tooltipPurpose={PARENT_NAV_PURPOSE.explorer.purpose}
                   tooltipAction={PARENT_NAV_PURPOSE.explorer.action}

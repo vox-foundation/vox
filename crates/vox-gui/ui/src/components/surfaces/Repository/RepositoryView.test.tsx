@@ -93,7 +93,7 @@ describe('RepositoryView', () => {
     await vi.waitFor(() => {
       expect(recordGamifyMock).toHaveBeenCalledWith(
         'isolation_scan_complete',
-        { label: 'Workspace status', path: 'status' },
+        { label: 'Workspace status', path: 'repo/status' },
         { enabled: true },
       );
     });

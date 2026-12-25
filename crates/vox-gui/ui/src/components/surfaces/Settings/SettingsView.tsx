@@ -33,6 +33,7 @@ import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { VoxSelect } from '../../ui/Select';
 import { Slider } from '../../ui/Slider';
 import { WorkbenchPrimitivesPilotCard } from './WorkbenchPrimitivesPilotCard';
+import { LocaleSwitcher } from '../../layout/LocaleSwitcher';
 import { decode } from '@msgpack/msgpack';
 
 const GUI_PREF_KEYS = ['theme', 'telemetry', 'sign', 'checkpointMins'] as const;
@@ -263,7 +264,7 @@ function MeshPeersSection({ pushToast }: { pushToast: (t: Toast) => void }) {
         <div className="mt-4 text-[12px] text-text-muted">Loading peers…</div>
       ) : nodes.length === 0 ? (
         <div className="mt-4 rounded-md border border-border-subtle bg-overlay-subtle p-4 text-[11px] leading-relaxed text-text-muted">
-          No mesh peers. Join one with <code className="font-mono text-text-muted">vox populi join</code>, or configure a control plane via{' '}
+          No mesh peers. Join one with <code className="font-mono text-text-muted">vox mesh join</code>, or configure a control plane via{' '}
           <code className="font-mono text-text-muted">VOX_ORCHESTRATOR_MESH_CONTROL_URL</code>.
         </div>
       ) : (
@@ -1956,6 +1957,17 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
 
         {shownSection === 'display' && (
           <>
+            <Row label="Language" hint="Select display language for Vox Axis">
+              <LocaleSwitcher />
+            </Row>
+            <Row
+              label="Localization coverage"
+              hint="Read-only delta check: run vox l10n status or vox l10n sync --dry-run"
+            >
+              <span data-testid="settings-l10n-cli-hint" className="font-mono text-[11px] text-text-muted">
+                vox l10n status
+              </span>
+            </Row>
             <Row label="Latin labels" hint="Show nav and section names in Latin">
               <Toggle on={lang === 'la'} onClick={() => setLang(lang === 'la' ? 'en' : 'la')} />
             </Row>

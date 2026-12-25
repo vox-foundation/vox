@@ -84,6 +84,16 @@ pub enum CiCmd {
     /// Enforce GUI / CLI synchronization (Taure configuration parity and command descriptions).
     #[command(name = "gui-catalog-parity")]
     GuiCatalogParity,
+    /// Validate CLI strings, FALLBACK_ROWS, and executeCommand call sites in `crates/vox-gui/`.
+    #[command(name = "gui-cli-claims")]
+    GuiCliClaims {
+        /// Print findings without exiting non-zero (baseline discovery mode).
+        #[arg(long)]
+        report_only: bool,
+        /// Emit findings as structured JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Sync or verify GUI/runtime package versions against workspace.package.version.
     #[command(name = "gui-version-sync")]
     GuiVersionSync {
@@ -493,6 +503,9 @@ pub enum CiCmd {
         #[arg(long)]
         write: bool,
     },
+    /// Offline `$0` localization integrity, parity, lockfile freshness, and Tier-A docs check.
+    #[command(name = "l10n-check")]
+    L10nCheck,
     /// Verify or refresh BLAKE3 Merkle provenance for Vox Axis auto-tour WebP captures (`CAPTURE-04`).
     #[command(name = "gui-tour-parity")]
     GuiTourParity {

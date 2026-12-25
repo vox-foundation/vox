@@ -43,10 +43,37 @@ pub(crate) fn compiled_rows_by_group(ops: &[OperationRow]) -> BTreeMap<String, u
     counts
 }
 
+/// Whether a top-level CLI group can safely auto-promote from `None` to `GenericForm`
+/// under oneshot `execute_command`. Interactive TTY and long-lived daemon groups must
+/// either declare a dedicated surface or an explicit coverage exemption.
+#[allow(dead_code)]
+pub(crate) fn is_generic_form_safe(group: &str) -> bool {
+    matches!(
+        crate::command_catalog::classify_execution_profile(&[group.to_string()]),
+        crate::command_catalog::ExecutionProfile::Oneshot
+    )
+}
+
 /// Computes the effective representation tier for a group given its hand tier and compiled verb count.
 pub(crate) fn effective_tier(hand: RepresentationTier, compiled: usize) -> RepresentationTier {
     match hand {
         RepresentationTier::None if compiled > 0 => RepresentationTier::GenericForm,
+        other => other,
+    }
+}
+
+/// Profile-aware variant of [`effective_tier`] used to flag groups whose verbs require
+/// an interactive TTY or long-lived daemon rather than oneshot `execute_command`.
+#[allow(dead_code)]
+pub(crate) fn effective_tier_for_group(
+    group: &str,
+    hand: RepresentationTier,
+    compiled: usize,
+) -> RepresentationTier {
+    match hand {
+        RepresentationTier::None if compiled > 0 && is_generic_form_safe(group) => {
+            RepresentationTier::GenericForm
+        }
         other => other,
     }
 }

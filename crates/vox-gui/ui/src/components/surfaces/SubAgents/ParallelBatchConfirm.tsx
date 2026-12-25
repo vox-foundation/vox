@@ -29,7 +29,7 @@ export function ParallelBatchConfirm({
 
   const launch = () => {
     if (!isolation.ok) {
-      setError(isolation.reason);
+      setError('reason' in isolation ? isolation.reason : 'Worktree isolation check failed');
       return;
     }
     setError(null);
@@ -106,7 +106,7 @@ export function ParallelBatchConfirm({
       ) : null}
       {!isolation.ok ? (
         <p data-testid="parallel-batch-isolation-warn" className="text-[11px] text-(--color-status-warn)">
-          {isolation.reason}
+          {'reason' in isolation ? isolation.reason : 'Worktree isolation check failed'}
         </p>
       ) : null}
       <div className="flex gap-2">

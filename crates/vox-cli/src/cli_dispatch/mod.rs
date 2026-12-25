@@ -58,6 +58,10 @@ fn universal_reward_command_path(cli: &Cli) -> Option<&'static str> {
         Cli::Db { .. } => Some("db"),
         Cli::Mens { .. } => Some("mens"),
         Cli::Populi { .. } => Some("populi"),
+        Cli::Mesh { .. } => Some("mesh"),
+        Cli::Approvals(_) => Some("approvals"),
+        Cli::Tasks(_) => Some("tasks"),
+        Cli::Status { .. } => Some("status"),
         Cli::Research { .. } => Some("research"),
         Cli::Kb { .. } => Some("kb"),
         Cli::Deploy { .. } => Some("deploy"),
@@ -67,6 +71,7 @@ fn universal_reward_command_path(cli: &Cli) -> Option<&'static str> {
         Cli::Term { .. } => Some("term"),
         Cli::ImportUi { .. } => Some("import_ui"),
         Cli::ImportTypes { .. } => Some("import_types"),
+        Cli::L10n { .. } => Some("l10n"),
         _ => Some("command"),
     }
 }
@@ -145,6 +150,10 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::Db { .. } => "db",
         Cli::Mens { .. } => "mens",
         Cli::Populi { .. } => "populi",
+        Cli::Mesh { .. } => "mesh",
+        Cli::Approvals(_) => "approvals",
+        Cli::Tasks(_) => "tasks",
+        Cli::Status { .. } => "status",
         Cli::Research { .. } => "research",
         Cli::Kb { .. } => "kb",
         Cli::Deploy { .. } => "deploy",
@@ -154,6 +163,7 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::Term { .. } => "term",
         Cli::ImportUi { .. } => "import_ui",
         Cli::ImportTypes { .. } => "import_types",
+        Cli::L10n { .. } => "l10n",
         _ => "unknown",
     }
 }
@@ -599,6 +609,9 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Llm { cmd } => {
             crate::commands::llm::run(cmd).await?;
         }
+        Cli::L10n { cmd } => {
+            crate::commands::l10n::run(cmd, global.json).await?;
+        }
         Cli::Generate { args } => {
             crate::commands::generate::run(
                 &args.prompt,
@@ -691,7 +704,16 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Diagram { cmd } => {
             crate::commands::diagram::run(cmd)?;
         }
-        Cli::Mens { .. } | Cli::Populi { .. } | Cli::Oratio { .. } => {
+        Cli::Approvals(args) => {
+            crate::commands::approvals::run(args).await?;
+        }
+        Cli::Tasks(args) => {
+            crate::commands::tasks::run(args).await?;
+        }
+        Cli::Status { json } => {
+            crate::commands::status::run(json).await?;
+        }
+        Cli::Mens { .. } | Cli::Populi { .. } | Cli::Mesh { .. } | Cli::Oratio { .. } => {
             std::unreachable!(
                 "ML/AI commands are intercepted in main.rs and delegated to external binaries"
             )

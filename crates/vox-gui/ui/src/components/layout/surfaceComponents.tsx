@@ -16,7 +16,6 @@ import { HarnessRedirect } from '../surfaces/Harness/HarnessRedirect';
 import { HarnessHealthView } from '../surfaces/HarnessHealth/HarnessHealthView';
 import { BrowserView } from '../surfaces/Browser/BrowserView';
 import { ApprovalsView } from '../surfaces/Approvals/ApprovalsView';
-import { CodeRabbitView } from '../surfaces/CodeRabbit/CodeRabbitView';
 import { DiscoverySurface } from '../surfaces/Discovery/DiscoverySurface';
 import { SkillsPluginsView } from '../surfaces/SkillsPlugins/SkillsPluginsView';
 import { PoliciesView } from '../surfaces/Policies/PoliciesView';
@@ -24,7 +23,6 @@ import { NeedsYouSurface } from '../surfaces/NeedsYou/NeedsYouSurface';
 import { ExplorerView } from '../surfaces/Explorer/ExplorerView';
 import { surfaceDecorators } from '../surfaces/decoratorRegistry';
 import { VoxGraphStatusPanel } from '../surfaces/VoxGraph/VoxGraphStatusPanel';
-import { Mercatus } from '../surfaces/Mercatus';
 import { ChatSurface } from '../surfaces/Chat/ChatSurface';
 import { EmbeddedSurfaceProvider } from '../dashboard/EmbeddedSurfaceContext';
 import type {
@@ -128,8 +126,6 @@ export function childRenderer(props: SurfaceProps, viewKey: string): React.React
     // `graphify` retained as a one-release alias falling through to the same panel.
     case 'graphify':
       return <VoxGraphStatusPanel />;
-    case 'mercatus':
-      return <Mercatus />;
     case 'models':
       return <ModelsView pushToast={props.pushToast} gamifyEnabled={props.gamifyEnabled} />;
     case 'runs':
@@ -194,8 +190,6 @@ export function childRenderer(props: SurfaceProps, viewKey: string): React.React
       );
     case 'approvals':
       return <ApprovalsView pushToast={props.pushToast} gamifyEnabled={props.gamifyEnabled} />;
-    case 'coderabbit':
-      return <CodeRabbitView pushToast={props.pushToast} gamifyEnabled={props.gamifyEnabled} />;
     case 'activity':
       return <DiscoverySurface pushToast={props.pushToast} gamifyEnabled={props.gamifyEnabled} />;
     case 'needs-you':

@@ -13,7 +13,61 @@ pub(crate) struct CompiledNode {
     pub(crate) path: Vec<String>,
     pub(crate) has_subcommands: bool,
     pub(crate) takes_positional: bool,
+    #[allow(dead_code)]
+    pub(crate) required_positionals: usize,
     pub(crate) long_flags: HashSet<String>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct MlSurfaceDoc {
+    groups: HashMap<String, MlSurfaceNode>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+struct MlSurfaceNode {
+    path: Vec<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    has_subcommands: bool,
+    #[serde(default)]
+    takes_positional: bool,
+    #[serde(default)]
+    required_positionals: usize,
+    #[serde(default)]
+    long_flags: Vec<String>,
+}
+
+pub(crate) const ML_SURFACE_REL: &str = "contracts/cli/ml-cli-surface.v1.json";
+
+/// Merge `contracts/cli/ml-cli-surface.v1.json` into `compiled` so delegated ML
+/// groups (`mens`, `populi`, `oratio`, `mesh`) validate subcommands and flags.
+pub(crate) fn merge_ml_surface_from_json(
+    compiled: &mut HashMap<String, CompiledNode>,
+    raw_json: &str,
+) -> Result<usize> {
+    let doc: MlSurfaceDoc =
+        serde_json::from_str(raw_json).context("parse contracts/cli/ml-cli-surface.v1.json")?;
+    let mut added = 0usize;
+    for (key, ml_node) in doc.groups {
+        let node = CompiledNode {
+            path: ml_node.path.clone(),
+            has_subcommands: ml_node.has_subcommands,
+            takes_positional: ml_node.takes_positional,
+            required_positionals: ml_node.required_positionals,
+            long_flags: ml_node.long_flags.into_iter().collect(),
+        };
+        compiled.insert(key, node.clone());
+        added += 1;
+        for alias in &ml_node.aliases {
+            let mut alias_path = ml_node.path.clone();
+            if let Some(last) = alias_path.last_mut() {
+                *last = alias.clone();
+                compiled.insert(alias_path.join(" "), node.clone());
+            }
+        }
+    }
+    Ok(added)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -213,11 +267,19 @@ pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
     }
 
     // Delegated commands that forward trailing arguments/flags to sidecar binaries
+    // are validated whenever their exported clap schema (`ml-cli-surface.v1.json`)
+    // is loaded into `surface.compiled` with nested subcommands.
     let is_delegated = matched_path == "populi"
         || matched_path == "mens"
         || matched_path == "speech"
-        || matched_path == "oratio";
-    if is_delegated {
+        || matched_path == "oratio"
+        || matched_path == "mesh";
+    let has_exported_ml_schema = is_delegated
+        && surface
+            .compiled
+            .keys()
+            .any(|k| k.starts_with(&format!("{matched_path} ")));
+    if is_delegated && !has_exported_ml_schema {
         return CliVerdict::Ok;
     }
 
@@ -424,17 +486,22 @@ pub(crate) fn cli_surface(root: &Path) -> Result<CliSurface> {
         let key = entry.path.join(" ");
         let mut long_flags = HashSet::new();
         let mut takes_positional = false;
+        let mut required_positionals = 0usize;
         for arg in entry.arguments {
             if let Some(long) = arg.long {
                 long_flags.insert(long);
             } else if arg.short.is_none() {
                 takes_positional = true;
+                if arg.required {
+                    required_positionals += 1;
+                }
             }
         }
         let node = CompiledNode {
             path: entry.path.clone(),
             has_subcommands: entry.has_subcommands,
             takes_positional,
+            required_positionals,
             long_flags,
         };
         compiled.insert(key, node.clone());
@@ -445,6 +512,13 @@ pub(crate) fn cli_surface(root: &Path) -> Result<CliSurface> {
                 compiled.insert(alias_path.join(" "), node.clone());
             }
         }
+    }
+
+    let ml_surface_path = root.join(ML_SURFACE_REL);
+    if ml_surface_path.is_file() {
+        let ml_raw = vox_bounded_fs::read_utf8_path_capped(&ml_surface_path)
+            .with_context(|| format!("read {}", ml_surface_path.display()))?;
+        merge_ml_surface_from_json(&mut compiled, &ml_raw)?;
     }
 
     let root_cmd = crate::VoxCliRoot::command();
@@ -582,6 +656,7 @@ mod tests {
                 path: vec!["audit".to_string()],
                 has_subcommands: true,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: ["json".to_string()].into_iter().collect(),
             },
         );
@@ -591,6 +666,7 @@ mod tests {
                 path: vec!["audit".to_string(), "retirement".to_string()],
                 has_subcommands: false,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -600,6 +676,7 @@ mod tests {
                 path: vec!["audit".to_string(), "effort".to_string()],
                 has_subcommands: false,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -609,6 +686,7 @@ mod tests {
                 path: vec!["ci".to_string()],
                 has_subcommands: true,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -618,6 +696,7 @@ mod tests {
                 path: vec!["ci".to_string(), "pre-push".to_string()],
                 has_subcommands: false,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: ["complete".to_string()].into_iter().collect(),
             },
         );
@@ -627,6 +706,7 @@ mod tests {
                 path: vec!["ci".to_string(), "retirement-audit".to_string()],
                 has_subcommands: false,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -636,6 +716,7 @@ mod tests {
                 path: vec!["skill".to_string()],
                 has_subcommands: true,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -645,6 +726,7 @@ mod tests {
                 path: vec!["skill".to_string(), "list".to_string()],
                 has_subcommands: false,
                 takes_positional: false,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -654,6 +736,7 @@ mod tests {
                 path: vec!["skill".to_string(), "search".to_string()],
                 has_subcommands: false,
                 takes_positional: true,
+                required_positionals: 0,
                 long_flags: HashSet::new(),
             },
         );
@@ -663,6 +746,7 @@ mod tests {
                 path: vec!["run".to_string()],
                 has_subcommands: false,
                 takes_positional: true,
+                required_positionals: 0,
                 long_flags: ["interp".to_string(), "mode".to_string()]
                     .into_iter()
                     .collect(),
@@ -983,5 +1067,42 @@ mod tests {
 
             assert!(findings.is_empty(), "reader-facing findings: {findings:#?}");
         });
+    }
+
+    #[test]
+    fn merged_ml_surface_rejects_unknown_mens_flag() {
+        let mut surface = sample_surface();
+        let ml_json = r#"{
+            "schema_version": 1,
+            "groups": {
+                "mens": {
+                    "path": ["mens"],
+                    "has_subcommands": true,
+                    "takes_positional": false,
+                    "required_positionals": 0,
+                    "long_flags": []
+                },
+                "mens corpus generate": {
+                    "path": ["mens", "corpus", "generate"],
+                    "has_subcommands": false,
+                    "takes_positional": false,
+                    "required_positionals": 0,
+                    "long_flags": ["output", "dry-run", "force-regen"]
+                }
+            }
+        }"#;
+        let added = merge_ml_surface_from_json(&mut surface.compiled, ml_json).expect("merge");
+        assert_eq!(added, 2);
+        assert_eq!(
+            check_command(&surface, "vox mens corpus generate --spoke foo"),
+            CliVerdict::UnknownFlag {
+                path: "mens corpus generate".to_string(),
+                flag: "--spoke".to_string()
+            }
+        );
+        assert_eq!(
+            check_command(&surface, "vox mens corpus generate --dry-run"),
+            CliVerdict::Ok
+        );
     }
 }

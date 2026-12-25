@@ -47,6 +47,7 @@ pub mod fs_utils;
 /// Fuzzy ranking for command catalog, MCP tool picker, and dashboard palette.
 /// Gated behind the `fuzzy-search` feature; falls back to identity ordering when disabled.
 pub mod fuzzy;
+pub mod l10n_engine;
 mod latin_cmd;
 /// Lock-wait JSONL metrics (`vox lock-report`, recursive script guard).
 #[cfg(any(
@@ -438,6 +439,12 @@ pub enum Cli {
         #[command(subcommand)]
         cmd: commands::llm::LlmCmd,
     },
+    /// Unified localization status and delta translation sync (`vox l10n status|sync`).
+    L10n {
+        /// Subcommand.
+        #[command(subcommand)]
+        cmd: commands::l10n::L10nCmd,
+    },
     /// Generate Vox code from a natural-language prompt using the MENS inference model.
     Generate {
         #[command(flatten)]
@@ -693,6 +700,23 @@ pub enum Cli {
     Populi {
         #[arg(allow_hyphen_values = true, trailing_var_arg = true)]
         args: Vec<String>,
+    },
+    /// Peer pairing & mesh trust allowlist (Delegated to `vox-ml-cli`, ADR-047).
+    #[command(name = "mesh")]
+    Mesh {
+        #[arg(allow_hyphen_values = true, trailing_var_arg = true)]
+        args: Vec<String>,
+    },
+    /// Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).
+    Approvals(commands::approvals::ApprovalsArgs),
+    /// Manage Hopper queue tasks (CLI twin for TasksView; alias `hopper`).
+    #[command(visible_alias = "hopper")]
+    Tasks(commands::tasks::TasksArgs),
+    /// Show repository status summary (`vox repo status`).
+    Status {
+        /// Emit compact JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Speech-to-Code: transcribe, listen (Delegated to `vox-ml-cli`). `oratio` alias retained.
     #[command(name = "speech", visible_alias = "oratio")]

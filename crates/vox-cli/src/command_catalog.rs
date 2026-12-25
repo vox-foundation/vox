@@ -44,6 +44,40 @@ pub struct CommandCatalogArgument {
     pub default_values: Vec<String>,
 }
 
+/// Execution safety profile for GUI form execution (`execute_command` awaits `.output().await`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionProfile {
+    /// Bounded command that exits cleanly without TTY or persistent listener.
+    Oneshot,
+    /// Requires an interactive terminal / PTY (`vox term` / Scriptorium Console).
+    InteractiveTty,
+    /// Long-lived server/watcher/daemon; must use supervised IPC or terminal, never `execute_command`.
+    LongLivedDaemon,
+    /// Reads sensitive input from stdin (e.g. `vox secrets set`).
+    StdinSecret,
+}
+
+/// Deterministic classifier mapping a CLI path to its [`ExecutionProfile`].
+pub fn classify_execution_profile(path: &[String]) -> ExecutionProfile {
+    let joined = path.join(" ");
+    match joined.as_str() {
+        "repl" | "term" | "shell repl" => ExecutionProfile::InteractiveTty,
+        "serve"
+        | "lsp"
+        | "dev"
+        | "share"
+        | "mens serve"
+        | "mens watch-telemetry"
+        | "mens watch"
+        | "populi serve"
+        | "populi node"
+        | "orchestrator serve" => ExecutionProfile::LongLivedDaemon,
+        "secrets set" => ExecutionProfile::StdinSecret,
+        _ => ExecutionProfile::Oneshot,
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandCatalogEntry {
     pub path: Vec<String>,
@@ -55,6 +89,7 @@ pub struct CommandCatalogEntry {
     pub source_group: String,
     pub feature_gate: Option<String>,
     pub tier: CatalogTier,
+    pub execution_profile: ExecutionProfile,
     /// Transport-independent capability id (`cli.*`) when `contracts/capability` loads.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub capability_id: Option<String>,
@@ -412,6 +447,7 @@ fn push_catalog_entry(cmd: &Command, path: &[String], out: &mut Vec<CommandCatal
         feature_gate,
         path: path.to_vec(),
         tier,
+        execution_profile: classify_execution_profile(path),
         capability_id: None,
         arguments: cmd
             .get_arguments()

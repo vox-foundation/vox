@@ -139,7 +139,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     title: 'vox_compiler_check',
     summary: 'Checks Vox source files for type safety, borrow checker validation, and contract integrity.',
     domain: 'compiler',
-    cli: 'vox check run',
+    cli: 'vox check examples/hello.vox',
     mcp: null,
     viewKey: 'repository',
     crate: 'vox-compiler',
@@ -191,7 +191,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     title: 'vox_orchestrator_route',
     summary: 'Autonomic model router selecting optimal Hub foundation model and specialized Spoke adapters.',
     domain: 'orchestrator',
-    cli: 'vox orchestrator route',
+    cli: 'vox doctor',
     mcp: null,
     viewKey: 'chat',
     crate: 'vox-orchestrator',
@@ -217,7 +217,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     title: 'vox_db_turso_query',
     summary: 'Executes high-performance vector and relational queries over local Turso / SQLite edge store.',
     domain: 'data',
-    cli: 'vox db query',
+    cli: 'vox db status',
     mcp: null,
     viewKey: 'memory',
     crate: 'vox-db',
@@ -243,7 +243,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     title: 'vox_secrets_clavis_resolve',
     summary: 'Resolves credentials, API tokens, and keyring secrets through Vox Secrets Vault without plaintext env leakage.',
     domain: 'secrets',
-    cli: 'vox secrets resolve',
+    cli: 'vox secrets doctor',
     mcp: null,
     viewKey: 'settings',
     crate: 'vox-secrets',
@@ -269,7 +269,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     title: 'vox_mesh_populi_dispatch',
     summary: 'Dispatches peer-to-peer compute tasks and telemetry sync across the Populi mesh network.',
     domain: 'mesh',
-    cli: 'vox mesh dispatch',
+    cli: 'vox populi status',
     mcp: null,
     viewKey: 'mesh',
     crate: 'vox-populi',
@@ -727,6 +727,9 @@ export function ExplorerView({
                     {statusLineText}
                   </div>
                 )}
+                <span data-testid="explorer-parity-strip" className="rounded border border-border-subtle bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px]">
+                  parity: vox ci gui-cli-claims
+                </span>
                 {coverageAsOf && sha9 ? (
                   <span>Coverage as of {sha9} ({coverageAsOf.date})</span>
                 ) : null}
