@@ -180,6 +180,35 @@ pub fn clamp_context_envelope_injection_budget(envelope: &mut ContextEnvelope) {
     envelope.budget.token_estimate = Some(max_tok);
 }
 
+/// Server key for envelope tokens (issuers pass it to [`ContextEnvelope::sign`]).
+///
+/// Generated into the Clavis vault on first use so other local processes share it.
+/// `None` (vault unavailable or unreadable) means verification fails closed.
+pub fn envelope_signing_key() -> Option<String> {
+    use vox_secrets::{ResolutionStatus, SecretId, resolve_secret};
+    const ID: SecretId = SecretId::VoxContextEnvelopeSigningSecret;
+
+    let resolved = resolve_secret(ID);
+    if let Some(key) = resolved.expose() {
+        return Some(key.to_string());
+    }
+    // Generate only when truly absent: a backend error must not overwrite a real key.
+    if !matches!(
+        resolved.status,
+        ResolutionStatus::MissingOptional | ResolutionStatus::MissingRequired
+    ) {
+        return None;
+    }
+    let mut bytes = [0u8; 32];
+    getrandom::getrandom(&mut bytes).ok()?;
+    if let Err(e) = vox_secrets::store_secret(ID, &hex::encode(bytes), None) {
+        tracing::warn!(error = %e, "could not persist context envelope signing key");
+        return None;
+    }
+    // Read back so racing processes converge on whichever write won.
+    resolve_secret(ID).expose().map(str::to_string)
+}
+
 /// Apply configured shadow/enforce policy after validation.
 pub fn apply_context_lifecycle_policy(
     cfg: &OrchestratorConfig,
@@ -200,14 +229,12 @@ pub fn apply_context_lifecycle_policy(
         Err(errs) => errs,
     };
 
-    if cfg.context_lifecycle_enforce {
-        let session_key = expectations
-            .session_id
-            .unwrap_or("anonymous_session")
-            .as_bytes();
-        if !envelope.verify(session_key) {
-            errs.push("obo_token missing or invalid".to_string());
-        }
+    // Key is only resolved when there is a token to check; no key means reject.
+    if cfg.context_lifecycle_enforce
+        && !(envelope.obo_token.is_some()
+            && envelope_signing_key().is_some_and(|k| envelope.verify(k.as_bytes())))
+    {
+        errs.push("obo_token missing or invalid".to_string());
     }
 
     if errs.is_empty() {
@@ -524,6 +551,35 @@ mod tests {
             operating_mode: None,
             agentos: None,
         }
+    }
+
+    #[test]
+    fn enforce_accepts_only_server_keyed_tokens() {
+        let secret = "unit-test-envelope-secret";
+        // SAFETY: nextest runs each test in its own process. Set so the real vault is never touched.
+        unsafe { std::env::set_var("VOX_CONTEXT_ENVELOPE_SIGNING_SECRET", secret) };
+        let cfg = OrchestratorConfig {
+            context_lifecycle_enforce: true,
+            ..OrchestratorConfig::default()
+        };
+        let apply = |env: &ContextEnvelope, session_id| {
+            let expectations = ContextIngestExpectations {
+                repository_id: "repo",
+                session_id,
+            };
+            let source = ContextIngestSource::SessionAttach;
+            apply_context_lifecycle_policy(&cfg, env, expectations, source)
+        };
+        let mut env = minimal_envelope("repo", Some("s1"));
+        env.expires_at_unix_ms = None;
+        let rejected = Err("obo_token missing or invalid".to_string());
+        assert_eq!(apply(&env, Some("s1")), rejected);
+        assert_eq!(apply(&env.clone().sign(b"s1"), Some("s1")), rejected);
+        assert_eq!(
+            apply(&env.clone().sign(b"anonymous_session"), None),
+            rejected
+        );
+        assert_eq!(apply(&env.sign(secret.as_bytes()), Some("s1")), Ok(()));
     }
 
     #[test]

@@ -366,32 +366,29 @@ pub struct ContextEnvelope {
 }
 
 impl ContextEnvelope {
-    /// Sign this envelope using HMAC-SHA256, assigning an `obo_token`.
-    #[must_use]
-    pub fn sign(mut self, key: &[u8]) -> Self {
-        use hmac::{Hmac, KeyInit, Mac};
-        use sha2::Sha256;
-        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC can take key of any size");
+    fn token_mac(&self, key: &[u8]) -> [u8; 32] {
         let msg = format!(
             "{}:{}:{}",
             self.subject.task_id.as_deref().unwrap_or(""),
             self.subject.thread_id.as_deref().unwrap_or(""),
             self.created_at_unix_ms
         );
-        mac.update(msg.as_bytes());
-        let result = mac.finalize().into_bytes();
+        vox_crypto::keyed_hash(&vox_crypto::secure_hash(key), msg.as_bytes())
+    }
+
+    /// Sign this envelope with a keyed BLAKE3 MAC, assigning an `obo_token`.
+    #[must_use]
+    pub fn sign(mut self, key: &[u8]) -> Self {
         self.obo_token = Some(base64::Engine::encode(
             &base64::engine::general_purpose::URL_SAFE_NO_PAD,
-            result,
+            self.token_mac(key),
         ));
         self
     }
 
-    /// Verify the OBO token using HMAC-SHA256.
+    /// Verify the OBO token (constant-time compare).
     #[must_use]
     pub fn verify(&self, key: &[u8]) -> bool {
-        use hmac::{Hmac, KeyInit, Mac};
-        use sha2::Sha256;
         let Some(token) = &self.obo_token else {
             return false;
         };
@@ -401,15 +398,13 @@ impl ContextEnvelope {
             return false;
         };
 
-        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC can take key of any size");
-        let msg = format!(
-            "{}:{}:{}",
-            self.subject.task_id.as_deref().unwrap_or(""),
-            self.subject.thread_id.as_deref().unwrap_or(""),
-            self.created_at_unix_ms
-        );
-        mac.update(msg.as_bytes());
-        mac.verify_slice(&decoded).is_ok()
+        let expected = self.token_mac(key);
+        decoded.len() == expected.len()
+            && expected
+                .iter()
+                .zip(&decoded)
+                .fold(0, |acc, (a, b)| acc | (a ^ b))
+                == 0
     }
 
     /// Attach AgentOS intent-derived suggested MCP tool names (bounded).

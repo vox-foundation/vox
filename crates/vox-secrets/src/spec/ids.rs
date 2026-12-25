@@ -90,6 +90,8 @@ pub enum SecretId {
     VoxMcpHttpBearerToken,
     VoxMcpHttpReadBearerToken,
     WebhookSigningSecret,
+    /// Server key for context-envelope `obo_token` MACs.
+    VoxContextEnvelopeSigningSecret,
     VoxOrcidClientId,
     VoxOrcidClientSecret,
     VoxDataCiteRepository,
