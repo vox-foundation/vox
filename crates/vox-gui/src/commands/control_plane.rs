@@ -68,6 +68,12 @@ pub struct SubmitTaskInput {
     /// Optional CV flywheel pass cap (`1..=5`); forwarded as `enqueue_hints.cv_max_passes`.
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    /// Explicit workspace target profile override (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`).
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    /// Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -164,6 +170,20 @@ fn submit_task_params(input: SubmitTaskInput) -> serde_json::Value {
             "cv_max_passes".into(),
             serde_json::json!(cv_max_passes.min(5)),
         );
+    }
+    if let Some(target_profile) = input
+        .target_profile
+        .as_deref()
+        .filter(|t| !t.trim().is_empty())
+    {
+        enqueue_hints.insert("target_profile".into(), serde_json::json!(target_profile));
+    }
+    if let Some(spoke_policy) = input
+        .spoke_policy
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
+        enqueue_hints.insert("spoke_policy".into(), serde_json::json!(spoke_policy));
     }
     if !enqueue_hints.is_empty()
         && let Some(obj) = params.as_object_mut()
@@ -589,9 +609,10 @@ mod submit_params_tests {
             skill_exclusions: vec![],
             cv_mode: None,
             cv_max_passes: None,
+            target_profile: None,
+            spoke_policy: None,
         }
     }
-
     #[test]
     fn submit_params_carry_model_override_enqueue_hint() {
         let params = submit_task_params(input(Some("anthropic/claude-opus-4.7")));

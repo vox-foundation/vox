@@ -5,7 +5,7 @@ import React from 'react';
 // resolve_default_task_policy defaults to the same values as the local
 // hardcoded defaultControl() fallback, so tests that don't care about this
 // fetch keep seeing the composer settle on efficiency/moderate as before.
-const { mockInvoke, defaultMockInvokeImpl, mockListModels } = vi.hoisted(() => {
+const { mockInvoke, defaultMockInvokeImpl, mockListModels, mockSetGuiPreference } = vi.hoisted(() => {
   const defaultMockInvokeImpl = (cmd: string) => {
     if (cmd === 'resolve_default_task_policy') {
       return Promise.resolve({ clutch: 'efficiency', risk: 'moderate' });
@@ -16,6 +16,7 @@ const { mockInvoke, defaultMockInvokeImpl, mockListModels } = vi.hoisted(() => {
     mockInvoke: vi.fn(defaultMockInvokeImpl),
     defaultMockInvokeImpl,
     mockListModels: vi.fn(() => Promise.resolve([])),
+    mockSetGuiPreference: vi.fn(() => Promise.resolve()),
   };
 });
 
@@ -23,7 +24,10 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('../../../transport', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../transport')>()),
-  voxTransport: { listModels: (...a: unknown[]) => mockListModels(...a) },
+  voxTransport: {
+    listModels: (...a: unknown[]) => mockListModels(...a),
+    setGuiPreference: (...a: unknown[]) => mockSetGuiPreference(...a),
+  },
 }));
 
 import { Loquela } from './Loquela';
@@ -777,6 +781,33 @@ describe('Loquela', () => {
       kind: 'live_ghost',
       outcome: 'dismissed',
     });
+  });
+
+  it('cycles workspace target_profile with Alt+L, switches spoke_policy via select, and submits both (GUI-CFG-02)', () => {
+    const onSubmit = vi.fn();
+    renderLoquela({ onSubmit });
+    const ta = screen.getByLabelText('Task composer') as HTMLTextAreaElement;
+
+    // Alt+L cycles target_profile from auto -> vox_app
+    const targetSelect = screen.getByTestId('loquela-target-profile-select');
+    expect(targetSelect).toHaveTextContent('Target: Auto');
+    fireEvent.keyDown(ta, { key: 'l', altKey: true });
+    expect(targetSelect).toHaveTextContent('Vox (.vox)');
+
+    // Select Base + Harness only via spoke_policy dropdown
+    const spokeSelect = screen.getByTestId('loquela-spoke-policy-select');
+    expect(spokeSelect).toHaveTextContent('Auto (workspace-aware)');
+    fireEvent.click(spokeSelect);
+    fireEvent.click(screen.getByRole('option', { name: 'Base + Harness only' }));
+    expect(spokeSelect).toHaveTextContent('Base + Harness only');
+
+    // Submit a prompt and verify payload carries explicit target_profile & spoke_policy
+    fireEvent.change(ta, { target: { value: 'refactor handler' } });
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].target_profile).toBe('vox_app');
+    expect(onSubmit.mock.calls[0][0].spoke_policy).toBe('base_plus_harness');
+    expect(mockSetGuiPreference).toHaveBeenCalledWith('routing.spoke_policy', 'base_plus_harness');
   });
 
 });

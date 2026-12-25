@@ -85,7 +85,7 @@ pub use session::{
 };
 pub use speech_intent::{
     SpeechIntentAction, SpeechIntentEnvelope, build_intent_envelope,
-    clarification_prompt_for_slots, missing_slot_ids,
+    clarification_prompt_for_slots, clarification_prompt_for_slots_in_domain, missing_slot_ids,
 };
 pub use speech_policy::clarification_recommended;
 pub use streaming_partial::{StreamingStabilizationConfig, should_commit_partial};

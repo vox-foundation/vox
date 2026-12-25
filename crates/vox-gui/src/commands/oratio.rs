@@ -23,19 +23,52 @@ mod imp {
     use super::TranscribeResultDto;
     use std::path::Path;
 
+    fn resolve_workspace_domain() -> vox_speech::refine::DomainMode {
+        use vox_speech::refine::DomainMode;
+        let Ok(cwd) = std::env::current_dir() else {
+            return DomainMode::General;
+        };
+        let fp = vox_repository::discover_repository_or_fallback(&cwd).workspace_fingerprint();
+        if fp.is_vox_monorepo {
+            DomainMode::VoxArch
+        } else if fp.vox_project || fp.has_vox_sources {
+            DomainMode::Vox
+        } else if fp.cargo_workspace || fp.cargo_package {
+            DomainMode::Rust
+        } else if fp.typescript_project || fp.svelte_project || fp.node_workspace {
+            DomainMode::TypeScript
+        } else if fp.python_project {
+            DomainMode::Python
+        } else if fp.go_module {
+            DomainMode::Go
+        } else {
+            DomainMode::General
+        }
+    }
     /// Transcribe a fixture/audio `path` via the Oratio plugin (with `.txt`/`.md`
     /// passthrough), mapping to the frontend DTO.
     ///
     /// Pure w.r.t. capture: takes a path, so it is unit-testable with a `.txt`
     /// fixture (no mic, no model).
-    pub(super) fn transcribe_path_to_dto(path: &Path) -> Result<TranscribeResultDto, String> {
+    pub(super) fn transcribe_path_to_dto(
+        path: &Path,
+        domain_override: Option<&str>,
+    ) -> Result<TranscribeResultDto, String> {
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
 
-        let ctx = vox_speech::refine::CorrectionContext::default();
+        let mut rtc = vox_speech::OratioRuntimeConfig::resolve();
+        if let Some(raw) = domain_override.and_then(vox_speech::refine::DomainMode::from_label) {
+            rtc.asr.domain_mode = raw;
+        }
+        if rtc.asr.domain_mode == vox_speech::refine::DomainMode::Auto {
+            rtc.asr.domain_mode = resolve_workspace_domain();
+        }
+        let ctx =
+            vox_speech::refine::CorrectionContext::from_runtime(&rtc, Default::default(), false);
 
         // `.txt`/`.md` fixtures resolve deterministically without the plugin.
         let detail = if matches!(ext.as_str(), "txt" | "md") {
@@ -79,6 +112,7 @@ mod imp {
     /// clean up. Capture runs on a blocking thread.
     pub(super) async fn capture_and_transcribe(
         seconds: f32,
+        domain_mode: Option<String>,
     ) -> Result<TranscribeResultDto, String> {
         let wav_path =
             std::env::temp_dir().join(format!("vox_gui_oratio_{}.wav", uuid::Uuid::new_v4()));
@@ -91,7 +125,7 @@ mod imp {
         .map_err(|e| format!("capture task join: {e}"))?
         .map_err(|e| format!("microphone capture: {e}"))?;
 
-        let result = transcribe_path_to_dto(&wav_path);
+        let result = transcribe_path_to_dto(&wav_path, domain_mode.as_deref());
         let _ = std::fs::remove_file(&wav_path);
         result
     }
@@ -102,14 +136,17 @@ mod imp {
 /// Built without the `oratio` feature, this returns an explanatory error so the
 /// frontend toast path fires instead of an "unknown command" failure.
 #[tauri::command]
-pub async fn oratio_transcribe(seconds: f32) -> Result<TranscribeResultDto, String> {
+pub async fn oratio_transcribe(
+    seconds: f32,
+    domain_mode: Option<String>,
+) -> Result<TranscribeResultDto, String> {
     #[cfg(feature = "oratio")]
     {
-        imp::capture_and_transcribe(seconds).await
+        imp::capture_and_transcribe(seconds, domain_mode).await
     }
     #[cfg(not(feature = "oratio"))]
     {
-        let _ = seconds;
+        let _ = (seconds, domain_mode);
         Err(
             "this build of vox-gui was compiled without the `oratio` feature; \
              rebuild with `--features oratio` to enable desktop speech-to-text"
@@ -117,7 +154,6 @@ pub async fn oratio_transcribe(seconds: f32) -> Result<TranscribeResultDto, Stri
         )
     }
 }
-
 #[cfg(all(test, feature = "oratio"))]
 mod tests {
     use super::*;
@@ -133,8 +169,7 @@ mod tests {
             .expect("temp fixture");
         write!(f, "open the orchestrator panel").expect("write fixture");
         let path = f.path();
-
-        let dto = imp::transcribe_path_to_dto(path).expect("transcribe fixture");
+        let dto = imp::transcribe_path_to_dto(path, None).expect("transcribe fixture");
         assert!(
             dto.text.to_lowercase().contains("orchestrator"),
             "expected refined text to carry the transcript, got {:?}",
@@ -142,5 +177,15 @@ mod tests {
         );
         assert!(dto.refined_text.is_some());
         assert!(!dto.raw_text.is_empty());
+
+        let mut py_f = tempfile::Builder::new()
+            .suffix(".txt")
+            .tempfile()
+            .expect("temp py fixture");
+        write!(py_f, "a sync def worker box dine").expect("write py fixture");
+        let py_dto = imp::transcribe_path_to_dto(py_f.path(), Some("python"))
+            .expect("python domain transcribe");
+        assert!(py_dto.text.contains("async def"));
+        assert!(!py_dto.text.contains("Box<dyn"));
     }
 }

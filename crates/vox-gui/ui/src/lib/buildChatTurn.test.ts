@@ -226,4 +226,23 @@ describe('buildChatTurn', () => {
     expect(defaulted.cv_mode).toBeNull();
     expect(defaulted.cv_max_passes).toBeNull();
   });
+
+  it('forwards workspace target_profile and spoke_policy controls cleanly', () => {
+    expect(CHAT_TURN_KEYS).toContain('target_profile');
+    expect(CHAT_TURN_KEYS).toContain('spoke_policy');
+    const out = buildChatTurn(
+      {
+        description: 'refactor fastapi router',
+        target_profile: 'python',
+        spoke_policy: 'base_plus_harness',
+      },
+      { sessionId: 's-py' },
+    );
+    expect(out.target_profile).toBe('python');
+    expect(out.spoke_policy).toBe('base_plus_harness');
+
+    const defaulted = buildChatTurn({ description: 'plain' }, { sessionId: 's-py' });
+    expect(defaulted.target_profile).toBeNull();
+    expect(defaulted.spoke_policy).toBeNull();
+  });
 });

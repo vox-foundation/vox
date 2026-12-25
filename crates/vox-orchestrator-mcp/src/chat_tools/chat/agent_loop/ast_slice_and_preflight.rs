@@ -7,8 +7,8 @@ use vox_mcp_registry::McpToolRegistryEntry;
 use vox_skills::SkillRegistry;
 
 use crate::llm_bridge::tool_selection::{
-    SessionMonotonicToolShortlist, TurnContext, select_tools_for_turn_kv_monotonic,
-    select_tools_for_turn_ranked,
+    SessionMonotonicToolShortlist, TurnContext, select_tools_for_turn_kv_monotonic_with_context,
+    select_tools_for_turn_ranked_with_context,
 };
 
 /// Versioned chat-model id shapes (a family name followed by a version digit) that must not be
@@ -46,8 +46,10 @@ pub struct PrefixLockedToolSelection {
     pub selected: Vec<&'static McpToolRegistryEntry>,
     /// Number of leading entries in `selected` that belong to the immutable prefix.
     pub frozen_prefix_count: usize,
-    /// Classified organic spoke for the turn.
+    /// Classified organic spoke for the turn (legacy non-optional view).
     pub classified_spoke: vox_corpus::training::contract::OrganicSpokeKind,
+    /// Workspace-context-aware resolved organic spoke (`None` on foreign/general turns with no spoke match).
+    pub resolved_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
     /// Compact 1-line-per-tool deferred catalog hint for relevant overflow tools (`CACHE-PREFIX-03`).
     pub deferred_catalog_hint: Option<String>,
 }
@@ -62,15 +64,38 @@ pub fn select_prefix_locked_tools_for_turn(
     user_prompt: &str,
     prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
 ) -> PrefixLockedToolSelection {
+    select_prefix_locked_tools_for_turn_with_context(
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+        None,
+    )
+}
+
+/// Workspace-context-aware variant of [`select_prefix_locked_tools_for_turn`] (`HARNESS-03`).
+#[must_use]
+pub fn select_prefix_locked_tools_for_turn_with_context(
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    workspace_ctx: Option<&vox_orchestrator::mode::ResolvedWorkspaceContext>,
+) -> PrefixLockedToolSelection {
     let mut wide_ctx = ctx.clone();
     wide_ctx.max_tools = ctx.max_tools.saturating_add(16);
-    let (ranked_pool, classified_spoke, _mode) = select_tools_for_turn_ranked(
+    let (ranked_pool, resolved_spoke, _mode) = select_tools_for_turn_ranked_with_context(
         registry,
         skill_registry,
         &wide_ctx,
         user_prompt,
         prior_spoke,
+        workspace_ctx,
     );
+    let classified_spoke =
+        resolved_spoke.unwrap_or(vox_corpus::training::contract::OrganicSpokeKind::VoxLang);
 
     let mut frozen_prefix: Vec<&'static McpToolRegistryEntry> = Vec::new();
     for &core_name in FROZEN_PREFIX_CORE_TOOLS {
@@ -131,6 +156,7 @@ pub fn select_prefix_locked_tools_for_turn(
         selected,
         frozen_prefix_count,
         classified_spoke,
+        resolved_spoke,
         deferred_catalog_hint,
     }
 }
@@ -153,29 +179,59 @@ pub fn select_prefix_locked_tools_for_session(
     user_prompt: &str,
     prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
 ) -> PrefixLockedToolSelection {
-    let mut sel = select_prefix_locked_tools_for_turn(
+    select_prefix_locked_tools_for_session_with_context(
+        session_key,
         registry,
         skill_registry,
         ctx,
         user_prompt,
         prior_spoke,
+        None,
+    )
+}
+
+/// Workspace-context-aware monotonic session tool selector (`HARNESS-03`, `TRIAGE-04`).
+#[must_use]
+pub fn select_prefix_locked_tools_for_session_with_context(
+    session_key: &str,
+    registry: &'static [McpToolRegistryEntry],
+    skill_registry: &SkillRegistry,
+    ctx: &TurnContext,
+    user_prompt: &str,
+    prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+    workspace_ctx: Option<&vox_orchestrator::mode::ResolvedWorkspaceContext>,
+) -> PrefixLockedToolSelection {
+    let mut sel = select_prefix_locked_tools_for_turn_with_context(
+        registry,
+        skill_registry,
+        ctx,
+        user_prompt,
+        prior_spoke,
+        workspace_ctx,
     );
     if session_key.is_empty() {
         return sel;
     }
+    let scoped_key = format!(
+        "{session_key}::{}",
+        workspace_ctx
+            .map(|w| w.target.as_str())
+            .unwrap_or("default")
+    );
     let tail = {
         let mut map = SESSION_TOOL_SHORTLISTS.lock();
-        if map.len() > 512 && !map.contains_key(session_key) {
+        if map.len() > 512 && !map.contains_key(&scoped_key) {
             map.clear();
         }
-        let shortlist = map.entry(session_key.to_string()).or_default();
-        select_tools_for_turn_kv_monotonic(
+        let shortlist = map.entry(scoped_key).or_default();
+        select_tools_for_turn_kv_monotonic_with_context(
             shortlist,
             registry,
             skill_registry,
             ctx,
             user_prompt,
             prior_spoke,
+            workspace_ctx,
         )
         .0
     };
@@ -187,7 +243,6 @@ pub fn select_prefix_locked_tools_for_session(
     }
     sel
 }
-
 /// Extracted AST symbol slice with top-of-file imports and exact line span (`AST-SLICE-01`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SymbolSlice {
@@ -358,11 +413,28 @@ pub struct PreflightWriteReport {
 
 /// Evaluate pre-edit cross-crate `Cargo.toml` dependencies, `arch/god_object` LoC budget,
 /// versioned model literals, and banned crypto/LLM imports in `<2ms` (`PREFLIGHT-GROUND-01..03`).
+/// Assumes the Vox monorepo policy set; use [`preflight_check_write_guards_for_repo`] for
+/// workspace-aware gating (`HARNESS-04`).
 #[must_use]
 pub fn preflight_check_write_guards(
     path: &str,
     content: &str,
     cargo_toml_content: Option<&str>,
+) -> PreflightWriteReport {
+    preflight_check_write_guards_for_repo(path, content, cargo_toml_content, true)
+}
+
+/// Workspace-aware pre-edit write guards (`PREFLIGHT-GROUND-01..03`, `HARNESS-04`).
+///
+/// Vox-monorepo-specific policies (`vox_*` crate linkage, `vox-crypto` direct-import bans, and
+/// `noVersionedModelIds` TS guard) run ONLY when `is_vox_monorepo` is `true` so external Rust or
+/// TypeScript repositories are never blocked by internal Vox monorepo rules.
+#[must_use]
+pub fn preflight_check_write_guards_for_repo(
+    path: &str,
+    content: &str,
+    cargo_toml_content: Option<&str>,
+    is_vox_monorepo: bool,
 ) -> PreflightWriteReport {
     let norm_path = path.replace('\\', "/");
     let non_blank_lines = content.lines().filter(|l| !l.trim().is_empty()).count();
@@ -373,7 +445,7 @@ pub fn preflight_check_write_guards(
     let mut banned_imports = Vec::new();
     let mut versioned_model_literals = Vec::new();
 
-    if norm_path.ends_with(".rs") {
+    if is_vox_monorepo && norm_path.ends_with(".rs") {
         for line in content.lines() {
             let t = line.trim();
             let rest = t
@@ -416,7 +488,8 @@ pub fn preflight_check_write_guards(
         }
     }
 
-    if (norm_path.ends_with(".ts") || norm_path.ends_with(".tsx"))
+    if is_vox_monorepo
+        && (norm_path.ends_with(".ts") || norm_path.ends_with(".tsx"))
         && !norm_path.ends_with("noVersionedModelIds.test.ts")
     {
         for m in VERSIONED_MODEL_ID_RE.find_iter(content) {
@@ -574,6 +647,48 @@ use sha2::Sha256;
             ts_report.versioned_model_literals,
             vec!["claude-sonnet-4.6".to_string()]
         );
+
+        // 4. External (non-Vox-monorepo) repos must NOT be blocked by Vox-only crypto/model-ID policies
+        let ext_rs = preflight_check_write_guards_for_repo(
+            "src/hash.rs",
+            "use sha2::Sha256;\npub fn hash() {}\n",
+            Some("[package]\nname = \"my-cli\"\n"),
+            false,
+        );
+        assert!(ext_rs.banned_imports.is_empty());
+        assert!(ext_rs.unlinked_crates.is_empty());
+
+        let ext_ts = preflight_check_write_guards_for_repo(
+            "src/models.ts",
+            "export const MODEL = 'claude-sonnet-4.6';\n",
+            None,
+            false,
+        );
+        assert!(ext_ts.versioned_model_literals.is_empty());
+
+        // 5. Context-aware prefix-locked selector preserves None resolved_spoke on Python repo
+        let py_ws = vox_orchestrator::mode::resolve_workspace_turn_context(
+            &vox_orchestrator::mode::TurnContextInput {
+                prompt: "add a query helper",
+                active_file: Some("src/db.py"),
+                repo_hints: vox_orchestrator::mode::RepoContextHints {
+                    python_project: true,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        );
+        let py_sel = select_prefix_locked_tools_for_session_with_context(
+            "py-context-session",
+            TOOL_REGISTRY,
+            &skill_reg,
+            &ctx,
+            "add a query helper",
+            None,
+            Some(&py_ws),
+        );
+        assert!(py_sel.resolved_spoke.is_none());
+        assert!(!py_sel.selected.is_empty());
     }
 }
 

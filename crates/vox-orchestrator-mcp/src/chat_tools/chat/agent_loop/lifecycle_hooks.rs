@@ -293,10 +293,41 @@ pub fn evaluate_pre_tool_use_hook(tool_name: &str, args: &serde_json::Value) -> 
                     cur = dir.parent();
                 }
             }
-            let report = super::ast_slice_and_preflight::preflight_check_write_guards(
+            let probe_dir = {
+                let p = std::path::Path::new(&norm_path);
+                let resolved = if p.is_absolute() {
+                    p.to_path_buf()
+                } else {
+                    std::env::current_dir()
+                        .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                        .join(p)
+                };
+                // Walk up until we find an existing ancestor directory so newly created
+                // files in an external repo probe THAT repo rather than process `current_dir()`.
+                let mut cur = resolved.parent();
+                let mut found = None;
+                while let Some(d) = cur {
+                    if d.is_dir() {
+                        found = Some(d.to_path_buf());
+                        break;
+                    }
+                    cur = d.parent();
+                }
+                found.or_else(|| std::env::current_dir().ok())
+            };
+            let is_vox_monorepo = probe_dir
+                .as_deref()
+                .map(|dir| {
+                    vox_repository::discover_repository_or_fallback(dir)
+                        .workspace_fingerprint()
+                        .is_vox_monorepo
+                })
+                .unwrap_or(false);
+            let report = super::ast_slice_and_preflight::preflight_check_write_guards_for_repo(
                 &norm_path,
                 write_body,
                 cargo_toml_disk.as_deref(),
+                is_vox_monorepo,
             );
             if !report.banned_imports.is_empty()
                 || !report.versioned_model_literals.is_empty()

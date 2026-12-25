@@ -61,6 +61,10 @@ pub struct McpChatModelResolution {
     /// Exclude local HTTP providers (`Ollama`, `VoxLocal`, `PopuliMesh`) — set when
     /// `tier == "cloud"` or after an unpinned local endpoint fails its health probe.
     pub exclude_local_http: bool,
+    /// Optional resolved workspace/turn target profile & MENS spoke routing policy (`ROUTE-01..02`).
+    /// When `Some`, prevents mismatched domain LoRA adapters (`vox-lang`, `vox-arch`) from winning
+    /// foreign-language turns and gates `VOX_LOCAL_PREFERRED_TASKS`.
+    pub workspace_context: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
 }
 
 impl Default for McpChatModelResolution {
@@ -80,10 +84,10 @@ impl Default for McpChatModelResolution {
             capability_prompt: None,
             turn_decision_pack: None,
             exclude_local_http: false,
+            workspace_context: None,
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

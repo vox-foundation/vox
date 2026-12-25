@@ -886,6 +886,8 @@ async fn persisted_session_chat_posture_round_trips_and_falls_back_to_default() 
         domain_mode: None,
         cv_mode: None,
         cv_max_passes: None,
+        target_profile: None,
+        spoke_policy: None,
     };
     persist_session_chat_posture(&state, Some("sess-live"), &posture).await;
     let loaded = load_persisted_session_chat_posture(&state, Some("sess-live")).await;

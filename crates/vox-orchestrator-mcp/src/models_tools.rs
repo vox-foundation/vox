@@ -89,6 +89,7 @@ pub async fn suggest_model(state: &ServerState, params: SuggestModelParams) -> S
         capability_prompt: None,
         turn_decision_pack: None,
         exclude_local_http: false,
+        workspace_context: None,
     };
     match resolve_mcp_chat_model_sync(orch, "", None, resolution) {
         Ok((model, _is_free)) => ToolResult::ok(model).to_json(),

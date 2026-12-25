@@ -51,9 +51,44 @@ fn transcribe_path_via_plugin(
     Ok(vox_speech::refine_raw_text(&raw_text, ctx))
 }
 
+/// Resolve CLI Oratio domain mode against runtime config + active workspace when `Auto`.
+fn resolve_cli_oratio_context() -> vox_speech::refine::CorrectionContext {
+    let mut rtc = vox_speech::OratioRuntimeConfig::resolve();
+    if rtc.asr.domain_mode == vox_speech::refine::DomainMode::Auto {
+        let inferred = std::env::current_dir()
+            .ok()
+            .map(|cwd| {
+                let fp =
+                    vox_repository::discover_repository_or_fallback(&cwd).workspace_fingerprint();
+                if fp.is_vox_monorepo {
+                    vox_speech::refine::DomainMode::VoxArch
+                } else if fp.vox_project || fp.has_vox_sources {
+                    vox_speech::refine::DomainMode::Vox
+                } else if fp.cargo_workspace || fp.cargo_package {
+                    vox_speech::refine::DomainMode::Rust
+                } else if fp.typescript_project || fp.svelte_project || fp.node_workspace {
+                    vox_speech::refine::DomainMode::TypeScript
+                } else if fp.python_project {
+                    vox_speech::refine::DomainMode::Python
+                } else if fp.go_module {
+                    vox_speech::refine::DomainMode::Go
+                } else {
+                    vox_speech::refine::DomainMode::General
+                }
+            })
+            .unwrap_or(vox_speech::refine::DomainMode::General);
+        rtc.asr.domain_mode = inferred;
+    }
+    vox_speech::refine::CorrectionContext::from_runtime(
+        &rtc,
+        vox_speech::refine::OratioCorrectionProfile::Balanced,
+        false,
+    )
+}
+
 /// Wrapper returning `Transcript` shape for simple transcribe commands.
 fn transcribe_path_simple_via_plugin(path: &Path) -> anyhow::Result<vox_speech::Transcript> {
-    let ctx = vox_speech::refine::CorrectionContext::default();
+    let ctx = resolve_cli_oratio_context();
     let d = transcribe_path_via_plugin(path, &ctx, None)?;
     Ok(vox_speech::Transcript {
         raw_text: d.raw_text,

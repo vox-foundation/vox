@@ -489,6 +489,184 @@ impl ModelRegistry {
         )
     }
 
+    /// Context-aware conversational spoke scorer (`v12.1`, `DETECT-04`).
+    ///
+    /// Unlike [`Self::score_conversational_turn_across_spokes`], zero-signal turns on foreign
+    /// or neutral workspaces return `None` instead of silently fabricating `OrganicSpokeKind::VoxLang`.
+    #[must_use]
+    pub fn score_conversational_turn_with_context(
+        prompt: &str,
+        prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+        workspace_ctx: &crate::mode::ResolvedWorkspaceContext,
+    ) -> (
+        Option<vox_corpus::training::contract::OrganicSpokeKind>,
+        i32,
+        Option<vox_corpus::training::contract::OrganicSpokeKind>,
+        i32,
+        Vec<String>,
+        ConversationalTurnMode,
+        bool,
+    ) {
+        use crate::mode::WorkspaceTargetProfile;
+        use vox_corpus::training::contract::OrganicSpokeKind;
+
+        let (
+            legacy_spoke,
+            best_score,
+            runner_up_spoke,
+            runner_up_score,
+            matched_signals,
+            turn_mode,
+            used_prior_turn_context,
+        ) = Self::score_conversational_turn_across_spokes(prompt, prior_spoke);
+
+        let effective_spoke = if best_score > 0 {
+            // Avoid misclassifying explicit non-Vox-monorepo Rust or foreign turns into VoxLang.
+            if legacy_spoke == OrganicSpokeKind::VoxLang
+                && workspace_ctx.target.is_foreign_or_general()
+                && !prompt.to_ascii_lowercase().contains(".vox")
+                && !prompt.to_ascii_lowercase().contains("in vox")
+                && !prompt.to_ascii_lowercase().contains("@table")
+            {
+                None
+            } else {
+                Some(legacy_spoke)
+            }
+        } else if let Some(prev) = prior_spoke {
+            if prev == OrganicSpokeKind::VoxLang && workspace_ctx.target.is_foreign_or_general() {
+                None
+            } else {
+                Some(prev)
+            }
+        } else {
+            match workspace_ctx.target {
+                WorkspaceTargetProfile::VoxApp => Some(OrganicSpokeKind::VoxLang),
+                WorkspaceTargetProfile::VoxArch => Some(OrganicSpokeKind::RustWorkspace),
+                WorkspaceTargetProfile::RustExternal
+                | WorkspaceTargetProfile::TypeScript
+                | WorkspaceTargetProfile::Python
+                | WorkspaceTargetProfile::Go
+                | WorkspaceTargetProfile::General
+                | WorkspaceTargetProfile::Auto => None,
+            }
+        };
+
+        (
+            effective_spoke,
+            best_score,
+            runner_up_spoke,
+            runner_up_score,
+            matched_signals,
+            turn_mode,
+            used_prior_turn_context,
+        )
+    }
+
+    /// Pre-send context-aware prompt enhancer (`v12.1`, `DETECT-04`): avoids injecting
+    /// `[Spoke: VoxLang ...]` directives into foreign-language or general workspaces.
+    #[must_use]
+    pub fn enhance_user_prompt_with_context(
+        raw_prompt: &str,
+        prior_spoke: Option<vox_corpus::training::contract::OrganicSpokeKind>,
+        workspace_ctx: &crate::mode::ResolvedWorkspaceContext,
+    ) -> super::spec::EnhancedPromptReceipt {
+        use vox_corpus::training::contract::OrganicSpokeKind;
+
+        let mut preserved_rule_tags = Vec::new();
+        for token in raw_prompt.split_whitespace() {
+            let trimmed = token.trim_matches(|c: char| {
+                !c.is_alphanumeric() && c != '@' && c != '_' && c != '-' && c != '.' && c != '/'
+            });
+            if trimmed.starts_with('@')
+                && trimmed.len() > 1
+                && !preserved_rule_tags.contains(&trimmed.to_string())
+            {
+                preserved_rule_tags.push(trimmed.to_string());
+            }
+        }
+
+        let (maybe_spoke, _score, _runner_up, _runner_score, _signals, _mode, _carryover) =
+            Self::score_conversational_turn_with_context(raw_prompt, prior_spoke, workspace_ctx);
+
+        let cleaned: String = raw_prompt
+            .split_whitespace()
+            .filter(|w| {
+                let lw = w.to_ascii_lowercase();
+                lw != "um" && lw != "uh" && lw != "er"
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        let (directive, target_spoke) = match maybe_spoke {
+            Some(OrganicSpokeKind::VoxLang) => (
+                "[Spoke: VoxLang — bare-keyword blocks (`actor`, `workflow`, `component`), `ret` returns]".to_string(),
+                OrganicSpokeKind::VoxLang.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::RustWorkspace) => (
+                if workspace_ctx.target == crate::mode::WorkspaceTargetProfile::VoxArch {
+                    "[Spoke: VoxArch — Vox workspace Rust 2024, Clavis/vox-crypto/layers.toml discipline]".to_string()
+                } else {
+                    "[Target: Rust — idiomatic Rust 2024, explicit result/borrow safety]".to_string()
+                },
+                OrganicSpokeKind::RustWorkspace.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::McpToolChain) => (
+                "[Spoke: McpToolChain — invoke canonical `vox_*` MCP tool]".to_string(),
+                OrganicSpokeKind::McpToolChain.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::SkillCreation) => (
+                "[Spoke: SkillCreation — agentskills.io compliant `SKILL.md`]".to_string(),
+                OrganicSpokeKind::SkillCreation.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::StructuredShell) => (
+                if cfg!(target_os = "windows") {
+                    "[Spoke: StructuredShell — single-step PowerShell (`pwsh`) command]".to_string()
+                } else {
+                    "[Spoke: StructuredShell — single-step host shell command]".to_string()
+                },
+                OrganicSpokeKind::StructuredShell.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::AgentHarness) => (
+                "[Spoke: AgentHarness — structured `TaskPlanEnvelope` decomposition]".to_string(),
+                OrganicSpokeKind::AgentHarness.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::PopuliMesh) => (
+                "[Spoke: PopuliMesh — distributed `PopuliMeshDispatchEnvelope`]".to_string(),
+                OrganicSpokeKind::PopuliMesh.as_str().to_string(),
+            ),
+            Some(OrganicSpokeKind::SpeechToCode) => (
+                format!(
+                    "[Spoke: SpeechToCode — disfluency-normalized {} code intent]",
+                    workspace_ctx.language.display_name()
+                ),
+                OrganicSpokeKind::SpeechToCode.as_str().to_string(),
+            ),
+            None => (
+                format!(
+                    "[Target: {} — language-native {} implementation]",
+                    workspace_ctx.target.display_label(),
+                    workspace_ctx.language.display_name()
+                ),
+                workspace_ctx.target.as_str().to_string(),
+            ),
+        };
+
+        let mut enhanced_prompt = format!("{directive} {cleaned}");
+        for tag in &preserved_rule_tags {
+            if !enhanced_prompt.contains(tag) {
+                enhanced_prompt.push(' ');
+                enhanced_prompt.push_str(tag);
+            }
+        }
+
+        super::spec::EnhancedPromptReceipt {
+            original_prompt: raw_prompt.to_string(),
+            enhanced_prompt,
+            preserved_rule_tags,
+            target_spoke,
+        }
+    }
+
     /// Pre-send spoke-aware prompt enhancer (`thom-chat` `/api/enhance-prompt` + `@<rule_name>` preservation, `VOX-HARNESS-T3-03`).
     #[must_use]
     pub fn enhance_user_prompt_for_spoke(
@@ -581,6 +759,32 @@ mod tests {
         assert!(score > 0);
         assert!(!signals.is_empty());
         assert!(!used_prior);
+    }
+
+    #[test]
+    fn context_aware_scorer_never_defaults_foreign_python_turns_to_vox_lang() {
+        let py_ctx = crate::mode::resolve_workspace_turn_context(&crate::mode::TurnContextInput {
+            prompt: "refactor the auth middleware and add a query helper",
+            repo_hints: crate::mode::RepoContextHints {
+                python_project: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let (spoke, _, _, _, _, _, _) = ModelRegistry::score_conversational_turn_with_context(
+            "refactor the auth middleware and add a query helper",
+            None,
+            &py_ctx,
+        );
+        assert_eq!(spoke, None);
+
+        let enhanced = ModelRegistry::enhance_user_prompt_with_context(
+            "refactor the auth middleware",
+            None,
+            &py_ctx,
+        );
+        assert!(!enhanced.enhanced_prompt.contains("VoxLang"));
+        assert!(enhanced.enhanced_prompt.contains("Python"));
     }
 
     #[test]

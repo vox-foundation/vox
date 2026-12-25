@@ -170,7 +170,7 @@ impl Default for AsrBackendConfig {
     fn default() -> Self {
         Self {
             backend: "auto".to_string(),
-            domain_mode: crate::refine::DomainMode::General,
+            domain_mode: crate::refine::DomainMode::Auto,
         }
     }
 }
@@ -223,8 +223,8 @@ struct OratioRuntimeConfigFile {
     logit_bias_max_tokens: Option<usize>,
     logit_constrained_trie: Option<bool>,
     logit_trie_stuck_steps: Option<usize>,
+    domain_mode: Option<String>,
 }
-
 impl OratioRuntimeConfig {
     /// Load TOML from path and merge into `self` (file values are lower precedence than prior `self` fields — call before [`merge_env`](Self::merge_env) for env > file).
     pub fn merge_file(&mut self, path: &Path) -> Result<()> {
@@ -304,10 +304,14 @@ impl OratioRuntimeConfig {
         if let Some(v) = flat.logit_trie_stuck_steps {
             self.logit.trie_stuck_steps = v.max(1);
         }
+        if let Some(ref dm) = flat.domain_mode
+            && let Some(parsed) = crate::refine::DomainMode::from_label(dm)
+        {
+            self.asr.domain_mode = parsed;
+        }
         Ok(())
     }
-
-    /// Merge environment variables (override file + defaults).
+    /// Merge `VOX_ORATIO_*` environment variable overrides onto this runtime config.
     pub fn merge_env(&mut self) {
         use std::env::var;
         macro_rules! env_u64 {
@@ -429,11 +433,8 @@ impl OratioRuntimeConfig {
             self.asr.backend = s.trim().to_ascii_lowercase();
         }
         if let Ok(s) = var("VOX_ORATIO_DOMAIN_MODE") {
-            if s.trim().eq_ignore_ascii_case("code") {
-                self.asr.domain_mode = crate::refine::DomainMode::Code;
-            } else {
-                self.asr.domain_mode = crate::refine::DomainMode::General;
-            }
+            self.asr.domain_mode = crate::refine::DomainMode::from_label(&s)
+                .unwrap_or(crate::refine::DomainMode::General);
         }
     }
 

@@ -475,6 +475,8 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
             waves: None,
             cv_mode: None,
             cv_max_passes: None,
+            target_profile: None,
+            spoke_policy: None,
         };
         return super::message::chat_message(state, params).await;
     }

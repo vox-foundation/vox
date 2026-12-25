@@ -332,8 +332,11 @@ pub(crate) struct PersistedSessionChatPosture {
     pub cv_mode: Option<String>,
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
 }
-
 pub(crate) async fn load_persisted_session_chat_posture(
     state: &ServerState,
     session_id: Option<&str>,

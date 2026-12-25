@@ -112,6 +112,98 @@ pub fn probe_capabilities(root: &Path, in_git_work_tree: bool) -> RepoCapabiliti
     }
 }
 
+/// Rich bounded workspace language/monorepo fingerprint derived from `root` + [`RepoCapabilities`] (`DETECT-01`).
+///
+/// Kept additive alongside [`RepoCapabilities`] so existing struct literals remain source-compatible.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct WorkspaceFingerprint {
+    /// True when `root` is the Vox language/toolchain monorepo itself (Cargo workspace + Vox compiler/layers markers).
+    pub is_vox_monorepo: bool,
+    /// `Vox.toml` exists at `root`.
+    pub vox_project: bool,
+    /// Bounded shallow scan (root, `src/`, `app/`, `examples/`, max 64 entries) found at least one `.vox` source file.
+    pub has_vox_sources: bool,
+    /// Root `Cargo.toml` declares `[workspace]`.
+    pub cargo_workspace: bool,
+    /// Root `Cargo.toml` declares `[package]`.
+    pub cargo_package: bool,
+    /// `package.json` or `pnpm-workspace.yaml` exists at `root`.
+    pub node_workspace: bool,
+    /// `tsconfig.json`, `vite.config.ts`, or `svelte.config.*` exists at `root`.
+    pub typescript_project: bool,
+    /// `svelte.config.{js,ts,mjs,cjs}` exists at `root`.
+    pub svelte_project: bool,
+    /// `pyproject.toml`, `setup.py`, `requirements.txt`, or `Pipfile` exists at `root`.
+    pub python_project: bool,
+    /// `go.mod` exists at `root`.
+    pub go_module: bool,
+}
+
+fn bounded_dir_has_vox_file(dir: &Path, limit: usize) -> bool {
+    if limit == 0 || !dir.is_dir() {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten().take(limit) {
+        let p = entry.path();
+        if p.is_file()
+            && p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("vox"))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Probe rich workspace language markers under `root` in bounded time (`<= 32` directory entries per probed dir, zero subprocesses) (`DETECT-01`).
+#[must_use]
+#[inline(never)]
+pub fn probe_workspace_fingerprint(
+    root: &Path,
+    capabilities: RepoCapabilities,
+) -> WorkspaceFingerprint {
+    let is_vox_monorepo = capabilities.cargo_workspace
+        && root.join("crates/vox-compiler/Cargo.toml").is_file()
+        && root.join("crates/vox-orchestrator/Cargo.toml").is_file();
+    let svelte_project = [
+        "svelte.config.js",
+        "svelte.config.ts",
+        "svelte.config.mjs",
+        "svelte.config.cjs",
+    ]
+    .iter()
+    .any(|f| root.join(f).is_file());
+    let typescript_project = svelte_project
+        || root.join("tsconfig.json").is_file()
+        || root.join("vite.config.ts").is_file();
+    let python_project = capabilities.python_project
+        || root.join("requirements.txt").is_file()
+        || root.join("Pipfile").is_file();
+    // Each probe directory gets its own bounded 32-entry budget so a root with
+    // >64 files cannot starve `src/`, `app/`, or `examples/`.
+    let has_vox_sources = !is_vox_monorepo
+        && (bounded_dir_has_vox_file(root, 32)
+            || bounded_dir_has_vox_file(&root.join("src"), 32)
+            || bounded_dir_has_vox_file(&root.join("app"), 32)
+            || bounded_dir_has_vox_file(&root.join("examples"), 32));
+
+    WorkspaceFingerprint {
+        is_vox_monorepo,
+        vox_project: capabilities.vox_project,
+        has_vox_sources,
+        cargo_workspace: capabilities.cargo_workspace,
+        cargo_package: capabilities.cargo_package,
+        node_workspace: capabilities.node_workspace,
+        typescript_project,
+        svelte_project,
+        python_project,
+        go_module: capabilities.go_module,
+    }
+}
 /// Snapshot of the current process host (best-effort, no extra crates required on the default build).
 #[must_use]
 #[inline(never)]
@@ -348,5 +440,84 @@ mod semcov_wave2_tests {
         if let Some(cores) = h.cpu_cores {
             assert!(cores >= 1);
         }
+    }
+
+    #[test]
+    fn probe_workspace_fingerprint_distinguishes_vox_monorepo_vox_app_and_foreign_repos() {
+        let vox_mono = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            vox_mono.path().join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/*\"]\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(vox_mono.path().join("crates/vox-compiler")).unwrap();
+        std::fs::write(
+            vox_mono.path().join("crates/vox-compiler/Cargo.toml"),
+            "[package]\nname = \"vox-compiler\"\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(vox_mono.path().join("crates/vox-orchestrator")).unwrap();
+        std::fs::write(
+            vox_mono.path().join("crates/vox-orchestrator/Cargo.toml"),
+            "[package]\nname = \"vox-orchestrator\"\n",
+        )
+        .unwrap();
+        let fp_mono =
+            probe_workspace_fingerprint(vox_mono.path(), probe_capabilities(vox_mono.path(), true));
+        assert!(fp_mono.is_vox_monorepo);
+        assert!(fp_mono.cargo_workspace);
+
+        // Unrelated workspace with copied layers.toml alone must NOT classify as Vox monorepo.
+        let ext_rust = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            ext_rust.path().join("Cargo.toml"),
+            "[workspace]\nmembers = [\"app\"]\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(ext_rust.path().join("docs/src/architecture")).unwrap();
+        std::fs::write(
+            ext_rust.path().join("docs/src/architecture/layers.toml"),
+            "[layers]\n",
+        )
+        .unwrap();
+        let fp_rust =
+            probe_workspace_fingerprint(ext_rust.path(), probe_capabilities(ext_rust.path(), true));
+        assert!(!fp_rust.is_vox_monorepo);
+        assert!(fp_rust.cargo_workspace);
+
+        // Many root entries (>64) must NOT starve scanning `src/main.vox`.
+        let vox_app = tempfile::tempdir().expect("tempdir");
+        for i in 0..70 {
+            std::fs::write(vox_app.path().join(format!("dummy_{i}.txt")), "x").unwrap();
+        }
+        std::fs::create_dir_all(vox_app.path().join("src")).unwrap();
+        std::fs::write(
+            vox_app.path().join("src/main.vox"),
+            "fn main() -> Int:\n    ret 0\n",
+        )
+        .unwrap();
+        let fp_vox =
+            probe_workspace_fingerprint(vox_app.path(), probe_capabilities(vox_app.path(), false));
+        assert!(!fp_vox.is_vox_monorepo);
+        assert!(fp_vox.has_vox_sources);
+
+        let py_repo = tempfile::tempdir().expect("tempdir");
+        std::fs::write(py_repo.path().join("requirements.txt"), "fastapi\npytest\n").unwrap();
+        let fp_py =
+            probe_workspace_fingerprint(py_repo.path(), probe_capabilities(py_repo.path(), true));
+        assert!(fp_py.python_project);
+        assert!(!fp_py.vox_project && !fp_py.has_vox_sources);
+
+        let ts_repo = tempfile::tempdir().expect("tempdir");
+        std::fs::write(ts_repo.path().join("tsconfig.json"), "{}").unwrap();
+        std::fs::write(
+            ts_repo.path().join("svelte.config.js"),
+            "export default {};",
+        )
+        .unwrap();
+        let fp_ts =
+            probe_workspace_fingerprint(ts_repo.path(), probe_capabilities(ts_repo.path(), true));
+        assert!(fp_ts.typescript_project);
+        assert!(fp_ts.svelte_project);
     }
 }

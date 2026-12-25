@@ -57,6 +57,7 @@ pub(super) async fn try_run_agent_turn(
         risk,
         web_evidence_supplied,
         None,
+        None,
     )
     .await
 }
@@ -85,6 +86,7 @@ pub(super) async fn try_run_agent_turn_with_cv(
     risk: Option<&str>,
     web_evidence_supplied: bool,
     cv_policy: Option<super::super::cv_flywheel::CvFlywheelPolicy>,
+    workspace_ctx: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
 ) -> Option<Result<AgentTurnResult, String>> {
     if has_attachment {
         return None;
@@ -121,15 +123,48 @@ pub(super) async fn try_run_agent_turn_with_cv(
             let approx_tokens = (total_chars / 4).max(1);
             Some((approx_tokens as f32 / 128_000.0).clamp(0.0, 1.0))
         });
-    let (classified_spoke, primary_spoke_score, _, _, _, turn_mode, _) =
-        vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
-            capability_prompt,
-            None,
-        );
+    let prior_spoke_hint = prior_conversation
+        .iter()
+        .rev()
+        .find(|m| m.role == "user" && !m.content.trim().is_empty())
+        .and_then(|m| {
+            if let Some(ref ws_ctx) = workspace_ctx {
+                let (spoke_opt, score, _, _, _, _, _) =
+                    vox_orchestrator::models::ModelRegistry::score_conversational_turn_with_context(
+                        &m.content, None, ws_ctx,
+                    );
+                (score >= 3).then_some(spoke_opt).flatten()
+            } else {
+                let (spoke, score, _, _, _, _, _) =
+                    vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
+                        &m.content, None,
+                    );
+                (score >= 3).then_some(spoke)
+            }
+        });
+    let (classified_spoke_opt, primary_spoke_score, turn_mode) =
+        if let Some(ref ws_ctx) = workspace_ctx {
+            let (spoke_opt, score, _, _, _, mode, _) =
+                vox_orchestrator::models::ModelRegistry::score_conversational_turn_with_context(
+                    capability_prompt,
+                    prior_spoke_hint,
+                    ws_ctx,
+                );
+            (spoke_opt, score, mode)
+        } else {
+            let (spoke, score, _, _, _, mode, _) =
+                vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
+                    capability_prompt,
+                    prior_spoke_hint,
+                );
+            (Some(spoke), score, mode)
+        };
     let (spoke_task_category, spoke_complexity) =
         if turn_mode == vox_orchestrator::models::ConversationalTurnMode::SelfRepairLoop {
             (vox_orchestrator::types::TaskCategory::Debugging, 7)
-        } else if primary_spoke_score > 0 {
+        } else if primary_spoke_score > 0
+            && let Some(classified_spoke) = classified_spoke_opt
+        {
             vox_orchestrator::models::ModelRegistry::organic_spoke_routing_target(classified_spoke)
         } else {
             (vox_orchestrator::types::TaskCategory::CodeGen, 5)
@@ -146,6 +181,7 @@ pub(super) async fn try_run_agent_turn_with_cv(
             web_evidence_supplied,
             capability_prompt: Some(capability_prompt.to_string()),
             turn_decision_pack: crate::llm_bridge::TurnDecisionPack::from_env(),
+            workspace_context: workspace_ctx.clone(),
             ..Default::default()
         },
     );
@@ -293,7 +329,7 @@ pub(super) async fn try_run_agent_turn_with_cv(
     // One `routing_decision` per assistant turn, first in `events`, built only from the resolved
     // spec, the composer's mode (if it sent one) and a reason that never echoes a requested id
     // (docs/superpowers/plans/2026-09-28-chat-turn-trace.md).
-    let routing_event = super::super::turn_events::routing_decision_event(
+    let mut routing_event = super::super::turn_events::routing_decision_event(
         &model,
         clutch.and_then(vox_orchestrator::mode::ClutchProfile::from_label),
         &super::super::turn_events::routing_reason(
@@ -307,6 +343,32 @@ pub(super) async fn try_run_agent_turn_with_cv(
             ),
         ),
     );
+    if let (Some(ws_ctx), Some(obj)) = (workspace_ctx.as_ref(), routing_event.as_object_mut()) {
+        obj.insert(
+            "workspace_target".to_string(),
+            serde_json::json!(ws_ctx.target.as_str()),
+        );
+        obj.insert(
+            "code_language".to_string(),
+            serde_json::json!(ws_ctx.language.as_str()),
+        );
+        obj.insert(
+            "spoke_policy".to_string(),
+            serde_json::json!(ws_ctx.spoke_policy.to_label()),
+        );
+        obj.insert(
+            "detection_tier".to_string(),
+            serde_json::json!(ws_ctx.detection_tier.as_str()),
+        );
+        obj.insert(
+            "detection_reason".to_string(),
+            serde_json::json!(ws_ctx.reason),
+        );
+        obj.insert(
+            "excluded_mens_spokes".to_string(),
+            serde_json::json!(ws_ctx.excluded_mens_spokes),
+        );
+    }
     let pinned = choice.pinned;
 
     let stream_tokens = !matches!(
@@ -346,6 +408,7 @@ pub(super) async fn try_run_agent_turn_with_cv(
         // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
         stream_tokens,
         cv_policy,
+        workspace_ctx,
     ))
     .await
     {
@@ -542,6 +605,7 @@ pub(super) async fn execute_cognitive_profile_fallback(
     expanded_prompt: &str,
     session_id: &str,
     web_evidence_supplied: bool,
+    workspace_ctx: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
 ) -> Result<(String, String, u64, Option<String>, Vec<Value>), (crate::chat_hop::TurnOutcome, String)>
 {
     let resolution_template = resolution_for_tier(
@@ -555,6 +619,7 @@ pub(super) async fn execute_cognitive_profile_fallback(
             },
             web_evidence_supplied,
             capability_prompt: Some(expanded_prompt.to_string()),
+            workspace_context: workspace_ctx,
             ..Default::default()
         },
     );
