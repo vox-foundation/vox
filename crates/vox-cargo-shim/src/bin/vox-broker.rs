@@ -137,6 +137,19 @@ fn render_status(root: &Path, cap: usize, reserved: usize, busy: usize) -> Strin
         "busy slots: {busy}/{cap} (sampled -- another process may take or release a slot \
          between reading this and acting on it)\n"
     ));
+    let fast_busy = vox_build_queue::global::probe_fast_slot_busy(root);
+    out.push_str(&format!(
+        "fast slot: {}\n",
+        if fast_busy { "busy" } else { "free" }
+    ));
+    let active = vox_build_queue::global::inspect_active_slots(root, cap);
+    if !active.is_empty() {
+        let brief = vox_build_queue::global::format_active_slots_brief(
+            &active,
+            vox_build_queue::metrics::now_ms(),
+        );
+        out.push_str(&format!("active holders: {brief}\n"));
+    }
     out
 }
 
@@ -302,5 +315,35 @@ mod tests {
         let out = render_status(tmp.path(), 3, 2, 1);
         assert!(out.contains("2 reserved"), "got: {out}");
         assert!(out.contains("busy slots: 1/3"), "got: {out}");
+        assert!(out.contains("fast slot: free"), "got: {out}");
+    }
+
+    #[test]
+    fn status_shows_active_holders_and_fast_slot_busy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let meta = vox_build_queue::global::SlotMeta {
+            slot_name: String::new(),
+            pid: 9999,
+            lane: "fast".into(),
+            subcmd: "test".into(),
+            worktree: "/tmp/vox".into(),
+            started_ms: vox_build_queue::metrics::now_ms(),
+        };
+        let (_slot, _, _) = vox_build_queue::global::acquire_slot_for_lane(
+            tmp.path(),
+            2,
+            vox_build_queue::resolve::BuildLane::Fast,
+            meta,
+            std::time::Duration::from_secs(1),
+            |_, _, _, _| {},
+        )
+        .unwrap()
+        .unwrap();
+        let out = render_status(tmp.path(), 2, 0, 0);
+        assert!(out.contains("fast slot: busy"), "got: {out}");
+        assert!(
+            out.contains("active holders:") && out.contains("slot_fast:pid=9999(test,vox,"),
+            "got: {out}"
+        );
     }
 }
