@@ -74,12 +74,13 @@ fn vox_frontend_penalty(source: &str) -> (u8, u32) {
     (0, penalty)
 }
 
-/// `scored_pair` gated to code-domain dictation. Non-code domains never pay the compiler-frontend
-/// (lex/parse/typecheck/lower/validate) pass — that pass exists to prefer transcripts that read as
-/// valid Vox source, which is meaningless (and costly) for plain-English dictation.
+/// `scored_pair` gated to `.vox` / legacy `Code` dictation. Non-Vox domains (`General`, `Auto`,
+/// `Rust`, `VoxArch`, `TypeScript`, `Python`, `Shell`) never pay the Vox compiler-frontend
+/// (lex/parse/typecheck/lower/validate) pass — that pass exists only to prefer transcripts that
+/// read as valid `.vox` source.
 #[cfg(feature = "compiler-rerank")]
 fn scored_pair(candidate: &str, raw_reference: Option<&str>, domain: DomainMode) -> (u8, u32) {
-    if domain != DomainMode::Code {
+    if !matches!(domain, DomainMode::Code | DomainMode::Vox) {
         return (0, 0);
     }
     let (fail, mut pen) = vox_frontend_penalty(candidate);
@@ -88,7 +89,6 @@ fn scored_pair(candidate: &str, raw_reference: Option<&str>, domain: DomainMode)
     }
     (fail, pen)
 }
-
 /// Pick index of the best candidate using lexicographic order on `(parse_failed, penalty)`.
 #[must_use]
 pub fn pick_best_transcript_index(candidates: &[String]) -> usize {

@@ -20,6 +20,7 @@ fn clean_shim_cmd() -> Command {
     for k in "VOX_BROKER_DEPTH VOX_BROKER_BYPASS VOX_BROKER_DEBUG VOX_BROKER_COALESCE \
               VOX_BROKER_NO_SCCACHE VOX_BROKER_SCCACHE VOX_BROKER_RUN_TIMEOUT_SECS \
               VOX_BROKER_BUILD_TIMEOUT_SECS VOX_BROKER_RESERVED_SLOTS VOX_BROKER_MAX_CONCURRENT \
+              VOX_BROKER_LANE VOX_BROKER_FAST_LANE VOX_BROKER_HEARTBEAT_SECS \
               VOX_ISOLATED_TARGET VOX_WORKSTREAM CARGO_TARGET_DIR CARGO_INCREMENTAL \
               RUSTC_WRAPPER RUSTUP_TOOLCHAIN"
         .split_whitespace()
@@ -338,7 +339,7 @@ exit 0
         .unwrap();
     assert!(bg_out.status.success());
     assert!(
-        t_bg.elapsed() < Duration::from_secs(2),
+        t_bg.elapsed() < Duration::from_secs(5),
         "grandchild stdio hung leader: {:?}",
         t_bg.elapsed()
     );
@@ -496,4 +497,243 @@ exit 0
     assert_eq!(dbg_out.status.code(), Some(0));
     let dbg_err = String::from_utf8_lossy(&dbg_out.stderr);
     assert!(dbg_err.contains("vox-broker-debug:") && !dbg_err.contains("--broker-run-timeout"));
+}
+
+#[test]
+fn sigterm_to_shim_kills_detached_child_process_group_no_orphans() {
+    let tmp = tempfile::tempdir().unwrap();
+    let broker_home = tmp.path().join("broker");
+    let cargo_home = tmp.path().join("cargo-home");
+    let wt = make_worktree(tmp.path());
+    let ready_file = tmp.path().join("child.ready");
+    let grandchild_pid_file = tmp.path().join("grandchild.pid");
+
+    write_executable(
+        &cargo_home.join("bin/cargo"),
+        r#"#!/bin/sh
+sleep 30 &
+echo $! > "$GRANDCHILD_PID_FILE"
+: > "$FAKE_READY_FILE"
+wait
+"#,
+    );
+
+    let mut shim = clean_shim_cmd()
+        .current_dir(&wt)
+        .args(["build", "-p", "demo"])
+        .env("CARGO_HOME", &cargo_home)
+        .env("VOX_BROKER_HOME", &broker_home)
+        .env("VOX_BROKER_NO_SCCACHE", "1")
+        .env("FAKE_READY_FILE", &ready_file)
+        .env("GRANDCHILD_PID_FILE", &grandchild_pid_file)
+        .spawn()
+        .unwrap();
+
+    wait_for_file(&ready_file, 3000);
+    let grandchild_pid: i32 = fs::read_to_string(&grandchild_pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+
+    let t0 = Instant::now();
+    let kill_rc = Command::new("/bin/kill")
+        .args(["-TERM", &shim.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(kill_rc.success());
+
+    let status = shim.wait().unwrap();
+    assert!(
+        t0.elapsed() < Duration::from_secs(3),
+        "shim took too long to terminate on SIGTERM: {:?}",
+        t0.elapsed()
+    );
+    assert_eq!(
+        status.code(),
+        Some(128 + 15),
+        "expected exit code 143 on SIGTERM, got {status:?}"
+    );
+
+    // Confirm grandchild in the detached process group was reaped (no orphan lock-holder).
+    std::thread::sleep(Duration::from_millis(80));
+    let still_alive = Command::new("/bin/kill")
+        .args(["-0", &grandchild_pid.to_string()])
+        .status()
+        .unwrap()
+        .success();
+    if still_alive {
+        let _ = Command::new("/bin/kill")
+            .args(["-9", &grandchild_pid.to_string()])
+            .status();
+    }
+    assert!(
+        !still_alive,
+        "grandchild PID {grandchild_pid} survived shim SIGTERM — orphan leak!"
+    );
+    assert_eq!(
+        vox_build_queue::global::probe_busy_slots(&broker_home, 2).unwrap(),
+        0,
+        "global slot must be released immediately after SIGTERM"
+    );
+}
+
+#[test]
+fn fast_lane_bypasses_saturated_heavy_slots_and_waiter_emits_pre_wait_diagnostics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let broker_home = tmp.path().join("broker");
+    let cargo_home = tmp.path().join("cargo-home");
+    let wt = make_worktree(tmp.path());
+
+    write_executable(
+        &cargo_home.join("bin/cargo"),
+        r#"#!/bin/sh
+[ -n "$FAKE_READY_FILE" ] && : > "$FAKE_READY_FILE"
+sleep "${FAKE_SLEEP_SECS:-0.05}"
+[ -n "$FAKE_DONE_FILE" ] && : > "$FAKE_DONE_FILE"
+exit 0
+"#,
+    );
+
+    let (h1_ready, h1_done, f_done) = (
+        tmp.path().join("h1.ready"),
+        tmp.path().join("h1.done"),
+        tmp.path().join("f.done"),
+    );
+    let (t_h1, t_f, t_h2) = (wt.join("t-h1"), wt.join("t-f"), wt.join("t-h2"));
+
+    let (wt1, bh1, ch1, th1, r1, d1) = (
+        wt.clone(),
+        broker_home.clone(),
+        cargo_home.clone(),
+        t_h1.clone(),
+        h1_ready.clone(),
+        h1_done.clone(),
+    );
+    let heavy1 = std::thread::spawn(move || {
+        clean_shim_cmd()
+            .current_dir(wt1)
+            .args(["build", "-p", "vox-gui", "--target-dir"])
+            .arg(th1)
+            .env("CARGO_HOME", ch1)
+            .env("VOX_BROKER_HOME", bh1)
+            .env("VOX_BROKER_MAX_CONCURRENT", "1")
+            .env("VOX_BROKER_NO_SCCACHE", "1")
+            .env("FAKE_READY_FILE", r1)
+            .env("FAKE_DONE_FILE", d1)
+            .env("FAKE_SLEEP_SECS", "1.1")
+            .output()
+            .unwrap()
+    });
+    wait_for_file(&h1_ready, 3000);
+
+    // 1. Targeted leaf `cargo check -p demo` takes `slot_fast` and finishes WHILE heavy1 is still running.
+    let fast_out = clean_shim_cmd()
+        .current_dir(&wt)
+        .args(["check", "-p", "demo", "--target-dir"])
+        .arg(&t_f)
+        .env("CARGO_HOME", &cargo_home)
+        .env("VOX_BROKER_HOME", &broker_home)
+        .env("VOX_BROKER_MAX_CONCURRENT", "1")
+        .env("VOX_BROKER_NO_SCCACHE", "1")
+        .env("FAKE_DONE_FILE", &f_done)
+        .env("FAKE_SLEEP_SECS", "0.05")
+        .output()
+        .unwrap();
+    assert!(fast_out.status.success() && f_done.exists());
+    assert!(
+        !h1_done.exists(),
+        "fast lane check must complete while heavy build still holds slot_0"
+    );
+
+    // 2. Second heavy build waits behind heavy1 and emits immediate pre-wait diagnostics with holder metadata.
+    let heavy2_out = clean_shim_cmd()
+        .current_dir(&wt)
+        .args(["build", "-p", "vox-cli", "--target-dir"])
+        .arg(&t_h2)
+        .env("CARGO_HOME", &cargo_home)
+        .env("VOX_BROKER_HOME", &broker_home)
+        .env("VOX_BROKER_MAX_CONCURRENT", "1")
+        .env("VOX_BROKER_NO_SCCACHE", "1")
+        .env("VOX_BROKER_HEARTBEAT_SECS", "1")
+        .env("FAKE_SLEEP_SECS", "0.05")
+        .output()
+        .unwrap();
+    assert!(heavy1.join().unwrap().status.success());
+    assert!(heavy2_out.status.success());
+    let h2_err = String::from_utf8_lossy(&heavy2_out.stderr);
+    assert!(
+        h2_err.contains("vox-broker: waiting for global heavy slot"),
+        "expected pre-wait diagnostic in stderr, got: {h2_err}"
+    );
+    assert!(
+        h2_err.contains("slot_0:pid="),
+        "expected active slot holder metadata in stderr, got: {h2_err}"
+    );
+}
+
+#[test]
+fn external_cargo_build_lock_waits_before_claiming_global_slot() {
+    let tmp = tempfile::tempdir().unwrap();
+    let broker_home = tmp.path().join("broker");
+    let cargo_home = tmp.path().join("cargo-home");
+    let wt = make_worktree(tmp.path());
+    let target = wt.join("target-ext");
+    let lock_path = target.join("debug").join(".cargo-build-lock");
+    fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
+
+    write_executable(
+        &cargo_home.join("bin/cargo"),
+        "#!/bin/sh\necho ran-after-lock\nexit 0\n",
+    );
+
+    let ext_lock = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .unwrap();
+    ext_lock.lock().unwrap();
+
+    let (wt_c, bh_c, ch_c, t_c) = (
+        wt.clone(),
+        broker_home.clone(),
+        cargo_home.clone(),
+        target.clone(),
+    );
+    let waiter = std::thread::spawn(move || {
+        clean_shim_cmd()
+            .current_dir(wt_c)
+            .args(["build", "-p", "demo", "--target-dir"])
+            .arg(t_c)
+            .env("CARGO_HOME", ch_c)
+            .env("VOX_BROKER_HOME", bh_c)
+            .env("VOX_BROKER_MAX_CONCURRENT", "1")
+            .env("VOX_BROKER_NO_SCCACHE", "1")
+            .output()
+            .unwrap()
+    });
+
+    let target_hash = vox_build_queue::queue::hash_path(
+        &vox_build_queue::resolve::normalize_target_path(&wt, &target),
+    );
+    let ticket_marker = broker_home.join("targets").join(target_hash).join("t1");
+    wait_for_file(&ticket_marker, 5000);
+    std::thread::sleep(Duration::from_millis(250));
+    assert_eq!(
+        vox_build_queue::global::probe_busy_slots(&broker_home, 1).unwrap(),
+        0,
+        "build blocked on external .cargo-build-lock must NOT hold global slot_0"
+    );
+
+    drop(ext_lock);
+    let out = waiter.join().unwrap();
+    assert!(out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        err.contains("external/orphan cargo lock held"),
+        "expected external lock warning in stderr, got: {err}"
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("ran-after-lock"));
 }

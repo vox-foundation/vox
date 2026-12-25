@@ -24,33 +24,42 @@ use vox_speech::refine::CorrectionContext;
 /// Whisper consumes 16 kHz mono PCM. We resample the device stream to this rate.
 const TARGET_SAMPLE_RATE: u32 = 16_000;
 
-/// Pure, testable core: refine a transcript out of an audio (or `.txt`/`.md`)
+fn resolve_workspace_oratio_domain() -> vox_speech::refine::DomainMode {
+    use vox_speech::refine::DomainMode;
+    let Ok(cwd) = std::env::current_dir() else {
+        return DomainMode::General;
+    };
+    let fp = vox_repository::discover_repository_or_fallback(&cwd).workspace_fingerprint();
+    if fp.is_vox_monorepo {
+        DomainMode::VoxArch
+    } else if fp.vox_project || fp.has_vox_sources {
+        DomainMode::Vox
+    } else if fp.cargo_workspace || fp.cargo_package {
+        DomainMode::Rust
+    } else if fp.typescript_project || fp.svelte_project || fp.node_workspace {
+        DomainMode::TypeScript
+    } else if fp.python_project {
+        DomainMode::Python
+    } else if fp.go_module {
+        DomainMode::Go
+    } else {
+        DomainMode::General
+    }
+}
 /// file on disk. This is the seam the unit tests drive — it has no dependency on
 /// a live microphone, only on the file path.
 ///
 /// Returns the refined transcript text. Errors are surfaced verbatim (e.g. a
 /// missing `oratio` plugin or model, or an undecodable file) — never a panic.
 pub fn transcribe_audio_file(path: &Path) -> Result<String, String> {
-    // Built from a FRESH `OratioRuntimeConfig::resolve()` (not the
-    // process-cached `vox_speech::resolved_runtime_config()`, and not
-    // `CorrectionContext::default()`) so this, the actual live mic-button
-    // path, picks up VOX_ORATIO_DOMAIN_MODE on every call — and therefore the
-    // Settings "Dictation domain" toggle (see `commands/stt_config.rs`) and
-    // code-dictation symbol expansion — instead of either always running as
-    // DomainMode::General, or latching onto whatever value happened to be set
-    // the first time ANY code in the process called the cached resolver
-    // (`resolved_runtime_config` memoizes via `OnceLock` — correct for actual
-    // hot paths like per-token routing, wrong here since this call site fires
-    // once per dictation stop, not per-token, so re-resolving is cheap and
-    // avoids the exact same "Settings change has no effect until restart"
-    // bug that `backend_dispatch::invalidate_cache()` was added to fix for
-    // the ASR-backend setting). `session.rs::transcribe_path_session` takes a
-    // config the CALLER resolves per-session, so it isn't subject to this.
-    let ctx = CorrectionContext::from_runtime(
-        &vox_speech::OratioRuntimeConfig::resolve(),
-        Default::default(),
-        false,
-    );
+    // Built from a FRESH `OratioRuntimeConfig::resolve()` so this, the actual live
+    // mic-button path, picks up VOX_ORATIO_DOMAIN_MODE on every call — and resolves
+    // `DomainMode::Auto` against the active workspace fingerprint (`ORATIO-04`).
+    let mut rtc = vox_speech::OratioRuntimeConfig::resolve();
+    if rtc.asr.domain_mode == vox_speech::refine::DomainMode::Auto {
+        rtc.asr.domain_mode = resolve_workspace_oratio_domain();
+    }
+    let ctx = CorrectionContext::from_runtime(&rtc, Default::default(), false);
     // `{e:#}` renders the full anyhow context chain (root candle/HF error +
     // every `.context(...)`), not just the top-level "Whisper inference" label —
     // so the UI surfaces the actionable cause (e.g. a missing model or a tensor
@@ -59,7 +68,6 @@ pub fn transcribe_audio_file(path: &Path) -> Result<String, String> {
         .map_err(|e| format!("transcription failed: {e:#}"))?;
     Ok(detail.refined_text)
 }
-
 /// Shared capture buffer: f32 samples plus the source device sample rate so we
 /// can resample to 16 kHz on finalize.
 #[derive(Default)]
@@ -331,12 +339,22 @@ mod tests {
 
         #[allow(unsafe_code)]
         unsafe {
-            std::env::remove_var("VOX_ORATIO_DOMAIN_MODE");
+            std::env::set_var("VOX_ORATIO_DOMAIN_MODE", "general");
         }
         let general = transcribe_audio_file(&p).expect("general-domain transcribe");
         assert_eq!(
             general, "box dine error",
             "General domain must not apply code_confusion_map"
+        );
+
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("VOX_ORATIO_DOMAIN_MODE", "python");
+        }
+        let python = transcribe_audio_file(&p).expect("python-domain transcribe");
+        assert_eq!(
+            python, "box dine error",
+            "Python domain must not apply Rust code_confusion_map"
         );
 
         #[allow(unsafe_code)]

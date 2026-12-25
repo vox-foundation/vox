@@ -170,7 +170,7 @@ impl Default for AsrBackendConfig {
     fn default() -> Self {
         Self {
             backend: "auto".to_string(),
-            domain_mode: crate::oratio_internals::domain_mode::DomainMode::General,
+            domain_mode: crate::oratio_internals::domain_mode::DomainMode::Auto,
         }
     }
 }
@@ -429,11 +429,8 @@ impl OratioRuntimeConfig {
             self.asr.backend = s.trim().to_ascii_lowercase();
         }
         if let Ok(s) = var("VOX_ORATIO_DOMAIN_MODE") {
-            if s.trim().eq_ignore_ascii_case("code") {
-                self.asr.domain_mode = crate::oratio_internals::domain_mode::DomainMode::Code;
-            } else {
-                self.asr.domain_mode = crate::oratio_internals::domain_mode::DomainMode::General;
-            }
+            self.asr.domain_mode = crate::oratio_internals::domain_mode::DomainMode::from_label(&s)
+                .unwrap_or(crate::oratio_internals::domain_mode::DomainMode::General);
         }
     }
 

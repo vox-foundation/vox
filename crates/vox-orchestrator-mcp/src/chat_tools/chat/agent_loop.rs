@@ -55,7 +55,8 @@ pub mod zero_paper_and_ratchet;
 pub use ast_slice_and_preflight::{
     FROZEN_PREFIX_CORE_TOOLS, PrefixLockedToolSelection, PreflightWriteReport, SymbolSlice,
     extract_symbol_slice, fold_code_to_ast_skeleton, preflight_check_write_guards,
-    select_prefix_locked_tools_for_session, select_prefix_locked_tools_for_turn,
+    preflight_check_write_guards_for_repo, select_prefix_locked_tools_for_session,
+    select_prefix_locked_tools_for_session_with_context, select_prefix_locked_tools_for_turn,
 };
 pub(crate) use context_and_memo::*;
 pub use lifecycle_hooks::{
@@ -143,6 +144,7 @@ pub(crate) async fn run_agent_turn(
         max_iterations,
         stream_tokens,
         None,
+        None,
     )
     .await
 }
@@ -160,6 +162,7 @@ pub(crate) async fn run_agent_turn_with_cv(
     max_iterations: usize,
     stream_tokens: bool,
     cv_policy: Option<super::cv_flywheel::CvFlywheelPolicy>,
+    workspace_context: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
 ) -> Result<AgentTurnOutcome, String> {
     let mut harness_scorer = super::harness_issue_scorer::HarnessIssueScorer::new();
     // Read once per turn, not per tool call — the flag cannot change mid-turn
@@ -292,21 +295,31 @@ pub(crate) async fn run_agent_turn_with_cv(
         .rev()
         .find(|m| m.role == "user" && !m.content.trim().is_empty())
         .and_then(|m| {
-            let (spoke, score, _, _, _, _, _) =
-                vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
-                    &m.content, None,
-                );
-            (score >= 3).then_some(spoke)
+            if let Some(ref ws_ctx) = workspace_context {
+                let (spoke_opt, score, _, _, _, _, _) =
+                    vox_orchestrator::models::ModelRegistry::score_conversational_turn_with_context(
+                        &m.content, None, ws_ctx,
+                    );
+                (score >= 3).then_some(spoke_opt).flatten()
+            } else {
+                let (spoke, score, _, _, _, _, _) =
+                    vox_orchestrator::models::ModelRegistry::score_conversational_turn_across_spokes(
+                        &m.content, None,
+                    );
+                (score >= 3).then_some(spoke)
+            }
         });
-    let prefix_locked = select_prefix_locked_tools_for_session(
+    let prefix_locked = select_prefix_locked_tools_for_session_with_context(
         trace_session_id,
         TOOL_REGISTRY,
         &state.skill_registry,
         &turn_ctx,
         raw_ranking_utterance,
         prior_spoke_hint,
+        workspace_context.as_ref(),
     );
     let classified_spoke = prefix_locked.classified_spoke;
+    let resolved_spoke = prefix_locked.resolved_spoke;
     let hub_mode = vox_orchestrator::subagent_dispatch::ExecutionPrivilegeMode::for_permission_wire(
         permission_mode,
     );
@@ -333,10 +346,30 @@ pub(crate) async fn run_agent_turn_with_cv(
     // Task B2 salvage policy + Milestone v2.7..v3.4 SOTA harness telemetry.
     let mut telemetry: std::collections::HashMap<String, serde_json::Value> =
         std::collections::HashMap::new();
-    telemetry.insert(
-        "classified_spoke".to_string(),
-        serde_json::Value::String(classified_spoke.as_str().to_string()),
-    );
+    if let Some(spoke) = resolved_spoke {
+        telemetry.insert(
+            "classified_spoke".to_string(),
+            serde_json::Value::String(spoke.as_str().to_string()),
+        );
+    }
+    if let Some(ref ws_ctx) = workspace_context {
+        telemetry.insert(
+            "workspace_target".to_string(),
+            serde_json::Value::String(ws_ctx.target.as_str().to_string()),
+        );
+        telemetry.insert(
+            "code_language".to_string(),
+            serde_json::Value::String(ws_ctx.language.as_str().to_string()),
+        );
+        telemetry.insert(
+            "spoke_policy".to_string(),
+            serde_json::Value::String(ws_ctx.spoke_policy.to_label()),
+        );
+        telemetry.insert(
+            "detection_tier".to_string(),
+            serde_json::Value::String(ws_ctx.detection_tier.as_str().to_string()),
+        );
+    }
     telemetry.insert(
         "frozen_prefix_tools_count".to_string(),
         serde_json::json!(prefix_locked.frozen_prefix_count),

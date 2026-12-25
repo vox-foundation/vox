@@ -36,8 +36,18 @@ pub struct SttConfigFieldDto {
 const BACKEND_KEY: &str = "VOX_ORATIO_BACKEND";
 const BACKEND_OPTIONS: [&str; 3] = ["auto", "whisper", "sherpa"];
 const DOMAIN_KEY: &str = "VOX_ORATIO_DOMAIN_MODE";
-const DOMAIN_OPTIONS: [&str; 2] = ["general", "code"];
-
+const DOMAIN_OPTIONS: [&str; 10] = [
+    "auto",
+    "general",
+    "code",
+    "vox",
+    "vox_arch",
+    "rust",
+    "typescript",
+    "python",
+    "go",
+    "shell",
+];
 fn flat_config_fallback(key: &str, default: &str) -> String {
     let cfg = vox_config::toml_config::load_user_config();
     cfg.values
@@ -84,7 +94,8 @@ pub fn get_stt_config() -> Vec<SttConfigFieldDto> {
         SttConfigFieldDto {
             key: DOMAIN_KEY.to_string(),
             label: "Dictation domain".to_string(),
-            hint: "code enables symbol/casing expansion (\"open paren\" -> \"(\")".to_string(),
+            hint: "auto infers from active workspace/file; pick vox, vox_arch, rust, typescript, python, shell, code, or general"
+                .to_string(),
             options: DOMAIN_OPTIONS.iter().map(|s| s.to_string()).collect(),
             current_value: current_domain_value(),
         },
@@ -189,12 +200,39 @@ mod tests {
         assert_eq!(std::env::var(BACKEND_KEY).as_deref(), Ok("whisper"));
         // No panic / no error from the invalidate_cache() call path above is
         // the primary assertion here — a stale-guard bug (e.g. re-entrant
-        // lock) would deadlock or panic this test.
         #[allow(unsafe_code)]
         unsafe {
             match &original {
                 Some(v) => std::env::set_var(BACKEND_KEY, v),
                 None => std::env::remove_var(BACKEND_KEY),
+            }
+        }
+    }
+
+    #[test]
+    fn set_stt_config_accepts_all_polyglot_domain_modes_and_rejects_unknown() {
+        let original = std::env::var(DOMAIN_KEY).ok();
+        for mode in [
+            "auto",
+            "general",
+            "code",
+            "vox",
+            "vox_arch",
+            "rust",
+            "typescript",
+            "python",
+            "shell",
+        ] {
+            set_stt_config(DOMAIN_KEY.to_string(), mode.to_string())
+                .unwrap_or_else(|e| panic!("domain mode `{mode}` should be valid: {e}"));
+            assert_eq!(std::env::var(DOMAIN_KEY).as_deref(), Ok(mode));
+        }
+        assert!(set_stt_config(DOMAIN_KEY.to_string(), "cobol99".to_string()).is_err());
+        #[allow(unsafe_code)]
+        unsafe {
+            match &original {
+                Some(v) => std::env::set_var(DOMAIN_KEY, v),
+                None => std::env::remove_var(DOMAIN_KEY),
             }
         }
     }

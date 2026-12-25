@@ -460,10 +460,14 @@ fn resolve_mcp_chat_model_sync_inner(
                 | vox_orchestrator::mode::ClutchProfile::Genius
         )
     );
+    let workspace_allows_mens_fast_path = res
+        .workspace_context
+        .as_ref()
+        .is_none_or(|ctx| ctx.preferred_mens_spoke.is_some());
     let vox_local_route_preferred = !res.exclude_local_http
         && !explicit_non_free_clutch
+        && workspace_allows_mens_fast_path
         && VOX_LOCAL_PREFERRED_TASKS.contains(&task);
-
     // Chat role pin (Task 13): VOX_MODEL_FORCE_CHAT, then VOX_MODEL_FORCE. A
     // research-role pin never reaches chat.
     let strict_pin = routing_policy.hard_pin_model_id.clone().or_else(|| {
@@ -536,6 +540,50 @@ fn resolve_mcp_chat_model_sync_inner(
         }
     }
 
+    let ws_allows_model = |m: &ModelSpec| -> bool {
+        let Some(ref ws_ctx) = res.workspace_context else {
+            return true;
+        };
+        let is_mens_local = matches!(
+            m.provider_type,
+            ProviderType::VoxLocal | ProviderType::OmlxLocal
+        ) || m.id.to_ascii_lowercase().starts_with("mens/")
+            || m.canonical_slug.to_ascii_lowercase().starts_with("mens/");
+        if !is_mens_local {
+            return true;
+        }
+        if ws_ctx.excludes_mens_model_id(&m.id) || ws_ctx.excludes_mens_model_id(&m.canonical_slug)
+        {
+            return false;
+        }
+        !m.supported_parameters.iter().any(|p| {
+            p.strip_prefix("omlx_spoke:")
+                .is_some_and(|spoke| ws_ctx.excludes_mens_model_id(spoke))
+        })
+    };
+    let ws_prefers_model = |m: &ModelSpec| -> bool {
+        let Some(ref ws_ctx) = res.workspace_context else {
+            return false;
+        };
+        let Some(ref pref_spoke) = ws_ctx.preferred_mens_spoke else {
+            return false;
+        };
+        let norm = pref_spoke.trim().to_ascii_lowercase();
+        let norm_us = norm.replace('-', "_");
+        let id_lower = m.id.to_ascii_lowercase();
+        let slug_lower = m.canonical_slug.to_ascii_lowercase();
+        id_lower.contains(&norm)
+            || id_lower.contains(&norm_us)
+            || slug_lower.contains(&norm)
+            || slug_lower.contains(&norm_us)
+            || m.supported_parameters.iter().any(|p| {
+                p.strip_prefix("omlx_spoke:").is_some_and(|s| {
+                    let sl = s.trim().to_ascii_lowercase();
+                    sl == norm || sl == norm_us
+                })
+            })
+    };
+
     if res.free_tier_latency_critical || res.free_tier_fill_in_middle {
         // FUNNEL-02: Route latency-critical / FIM free-tier turns through canonical
         // `models::select::decide()` using first-class `latency_critical` + `requires_fim`
@@ -555,6 +603,7 @@ fn resolve_mcp_chat_model_sync_inner(
         .with_latency_critical(res.free_tier_latency_critical)
         .with_fim(res.free_tier_fill_in_middle);
         free_req.force_free_pool = true;
+        free_req.intent.workspace_context = res.workspace_context.clone();
 
         let has_fast_free_peer = res.free_tier_latency_critical
             && registry.free_models().into_iter().any(|m| {
@@ -562,6 +611,7 @@ fn resolve_mcp_chat_model_sync_inner(
                     && caps_ok(&m)
                     && mcp_local_model_allowed(&m)
                     && routing_allows(&m)
+                    && ws_allows_model(&m)
             });
 
         if let Some(decision) = vox_orchestrator::models::select::decide(&free_req, &registry) {
@@ -599,7 +649,12 @@ fn resolve_mcp_chat_model_sync_inner(
                 &free,
                 &res,
                 &required_capabilities,
-                |m| caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m),
+                |m| {
+                    caps_ok(m)
+                        && mcp_local_model_allowed(m)
+                        && routing_allows(m)
+                        && ws_allows_model(m)
+                },
             ) {
                 tracing::info!(
                     model_id = %m.id,
@@ -613,9 +668,19 @@ fn resolve_mcp_chat_model_sync_inner(
                 return Ok((m.clone(), m.is_free));
             }
             if res.allow_cheapest_fallback {
-                if let Some(m) = registry.cheapest_free_with_filter(|m| {
-                    caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
-                }) {
+                if let Some(m) = registry
+                    .cheapest_free_with_filter(|m| {
+                        caps_ok(m)
+                            && mcp_local_model_allowed(m)
+                            && routing_allows(m)
+                            && ws_allows_model(m)
+                    })
+                    .or_else(|| {
+                        registry.cheapest_free_with_filter(|m| {
+                            caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
+                        })
+                    })
+                {
                     let m = enforce_free_tier_if_needed(&registry, &res, m.clone())?;
                     return Ok((m.clone(), m.is_free));
                 }
@@ -623,7 +688,7 @@ fn resolve_mcp_chat_model_sync_inner(
         }
     }
 
-    // Prefer the Vox-trained local model for code-oriented tasks when available and permitted.
+    // Prefer the Vox-trained local model for code-oriented tasks when workspace context allows it.
     if vox_local_route_preferred {
         if let Some(m) = registry
             .list_models()
@@ -638,7 +703,12 @@ fn resolve_mcp_chat_model_sync_inner(
             })
             .filter(mcp_local_model_allowed)
             .filter(|m| routing_allows(m))
-            .max_by(|a, b| a.max_tokens.cmp(&b.max_tokens))
+            .filter(|m| ws_allows_model(m))
+            .max_by(|a, b| {
+                ws_prefers_model(a)
+                    .cmp(&ws_prefers_model(b))
+                    .then_with(|| a.max_tokens.cmp(&b.max_tokens))
+            })
         {
             *rationale_out = Some(format!(
                 "VoxLocal MENS fast-path preferred for {:?} ({})",
@@ -669,6 +739,7 @@ fn resolve_mcp_chat_model_sync_inner(
         explicit,
         res.turn_decision_pack.as_ref(),
     );
+    req.intent.workspace_context = res.workspace_context.clone();
     if res.exclude_local_http {
         req.candidate_scope = CandidateScope::CloudOnly;
         req.intent.prefer_local = false;
@@ -676,7 +747,14 @@ fn resolve_mcp_chat_model_sync_inner(
 
     if let Some(decision) = decide(&req, &registry) {
         let mut m = decision.outcome.model_spec.clone();
-        if caps_ok(&m) && mcp_local_model_allowed(&m) && routing_allows(&m) {
+        let ws_ok = ws_allows_model(&m)
+            || !registry.list_models().iter().any(|cand| {
+                caps_ok(cand)
+                    && mcp_local_model_allowed(cand)
+                    && routing_allows(cand)
+                    && ws_allows_model(cand)
+            });
+        if caps_ok(&m) && mcp_local_model_allowed(&m) && routing_allows(&m) && ws_ok {
             let preserve_native_google_direct = m.provider_type == ProviderType::GoogleDirect
                 && vox_orchestrator::models::key_guard::inference_wire_for(
                     &ProviderType::GoogleDirect,
@@ -691,20 +769,33 @@ fn resolve_mcp_chat_model_sync_inner(
     }
 
     if res.allow_cheapest_fallback {
-        if let Some(m) = registry.cheapest_free_with_filter(|m| {
-            caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
-        }) {
-            let m = enforce_free_tier_if_needed(&registry, &res, m.clone())?;
-            return Ok((m.clone(), m.is_free));
-        }
         if let Some(m) = registry
-            .cheapest_with_filter(|m| caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m))
+            .cheapest_free_with_filter(|m| {
+                caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m) && ws_allows_model(m)
+            })
+            .or_else(|| {
+                registry.cheapest_with_filter(|m| {
+                    caps_ok(m)
+                        && mcp_local_model_allowed(m)
+                        && routing_allows(m)
+                        && ws_allows_model(m)
+                })
+            })
+            .or_else(|| {
+                registry.cheapest_free_with_filter(|m| {
+                    caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
+                })
+            })
+            .or_else(|| {
+                registry.cheapest_with_filter(|m| {
+                    caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
+                })
+            })
         {
             let m = enforce_free_tier_if_needed(&registry, &res, m.clone())?;
             return Ok((m.clone(), m.is_free));
         }
     }
-
     Err(
         "No LLM model available — set OPENROUTER_API_KEY or GEMINI_API_KEY, install Ollama when \
          vox_populi::inference_PROFILE allows local/LAN Ollama (desktop_ollama or lan_gateway), \
@@ -1230,5 +1321,135 @@ mod tests {
         )
         .expect("cloud fallback resolves");
         assert_eq!(cloud_pick.id, "cloud/fallback-pro");
+    }
+
+    #[test]
+    fn workspace_context_gates_vox_local_fast_path_and_excludes_mismatched_domain_loras() {
+        use vox_orchestrator::mode::{
+            RepoContextHints, TurnContextInput, resolve_workspace_turn_context,
+        };
+        use vox_orchestrator::models::spec::PricingSource;
+        use vox_orchestrator::models::{ModelCapabilities, ModelRegistry, ModelSpec, ProviderType};
+        let _env = crate::chat_tools::chat::agent_loop::CHAT_MESSAGE_ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _unset = UnsetEnv::new(&[
+            "VOX_ROUTE_POLICY_PROFILE",
+            "VOX_ROUTE_ALLOW_LOCAL_MODEL_HTTP",
+            "VOX_INFERENCE_PRIVACY",
+            "VOX_MODEL_FORCE",
+            "VOX_MODEL_FORCE_CHAT",
+        ]);
+
+        let cfg = vox_orchestrator::OrchestratorConfig::for_testing();
+        let orch = vox_orchestrator::Orchestrator::with_groups(
+            cfg,
+            vox_orchestrator::AffinityGroupRegistry::new(vec![]),
+        );
+
+        let mk = |id: &str, provider: ProviderType, is_free: bool, writes_vox: bool| ModelSpec {
+            id: id.into(),
+            canonical_slug: id.into(),
+            provider: "test".into(),
+            provider_type: provider,
+            max_tokens: 32_000,
+            cost_per_1k: if is_free { 0.0 } else { 0.002 },
+            cost_per_1k_input: if is_free { 0.0 } else { 0.002 },
+            cost_per_1k_output: if is_free { 0.0 } else { 0.004 },
+            is_free,
+            observed_cost_per_1k: None,
+            strengths: vec![
+                vox_orchestrator::models::StrengthTag::Codegen,
+                vox_orchestrator::models::StrengthTag::Generalist,
+            ],
+            capabilities: ModelCapabilities {
+                max_context: 32_000,
+                supports_json: true,
+                writes_vox,
+                ..Default::default()
+            },
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::UserConfig,
+            supported_parameters: vec![],
+        };
+        {
+            let handle = orch.models_handle();
+            let mut registry: std::sync::RwLockWriteGuard<'_, ModelRegistry> =
+                vox_orchestrator::sync_lock::rw_write(&*handle);
+            registry.clear();
+            registry.register(mk(
+                "mens/qwen3.5-9b-vox-lang",
+                ProviderType::VoxLocal,
+                true,
+                true,
+            ));
+            registry.register(mk(
+                "mens/qwen3.5-9b-vox-arch",
+                ProviderType::VoxLocal,
+                true,
+                false,
+            ));
+            registry.register(mk(
+                "mesh/polyglot-pro",
+                ProviderType::PopuliMesh,
+                false,
+                false,
+            ));
+        }
+
+        // Foreign Python turn: must NOT hit VOX_LOCAL_PREFERRED_TASKS fast-path or pick vox-lang/vox-arch!
+        let py_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add pydantic schema for invoice",
+            active_file: Some("api/invoice.py"),
+            repo_hints: RepoContextHints {
+                python_project: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let py_choice = resolve_mcp_chat_model_sync_with_rationale(
+            &orch,
+            "add pydantic schema for invoice",
+            None,
+            McpChatModelResolution {
+                allow_cheapest_fallback: true,
+                task_category: TaskCategory::CodeGen,
+                workspace_context: Some(py_ctx),
+                ..Default::default()
+            },
+        )
+        .expect("python turn resolves");
+        assert_eq!(
+            py_choice.model.id, "mesh/polyglot-pro",
+            "foreign Python turn must skip vox-lang/vox-arch local adapters, got {}",
+            py_choice.model.id
+        );
+
+        // Vox app turn: prefers mens/qwen3.5-9b-vox-lang via fast-path!
+        let vox_ctx = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add actor worker",
+            active_file: Some("src/main.vox"),
+            repo_hints: RepoContextHints {
+                vox_project: true,
+                has_vox_sources: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let vox_choice = resolve_mcp_chat_model_sync_with_rationale(
+            &orch,
+            "add actor worker",
+            None,
+            McpChatModelResolution {
+                allow_cheapest_fallback: true,
+                task_category: TaskCategory::CodeGen,
+                workspace_context: Some(vox_ctx),
+                ..Default::default()
+            },
+        )
+        .expect("vox app turn resolves");
+        assert_eq!(vox_choice.model.id, "mens/qwen3.5-9b-vox-lang");
     }
 }
