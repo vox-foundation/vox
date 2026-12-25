@@ -1,5 +1,5 @@
 //! DDD verification for colocated raw-Git drift import (`DDD-P1`) and in-process
-//! file annotation (`JJ-08`). Zero `jj_lib::` imports.
+//! file annotation (`JJ-08`). Zero `jj-lib` imports.
 
 #![cfg(feature = "jj")]
 

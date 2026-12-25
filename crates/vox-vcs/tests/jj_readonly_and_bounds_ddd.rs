@@ -1,5 +1,5 @@
 //! DDD verification for bounded snapshots (`DDD-P2`), lock-free read-only probes
-//! (`DDD-P3`), and true triple identity (`DDD-P4`). Zero `jj_lib::` imports.
+//! (`DDD-P3`), and true triple identity (`DDD-P4`). Zero `jj-lib` imports.
 
 #![cfg(feature = "jj")]
 

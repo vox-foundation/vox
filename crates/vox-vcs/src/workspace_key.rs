@@ -1,5 +1,5 @@
 //! Deterministic, traversal-safe `jj` workspace naming (`ws-<proj>-<repo>-<slot>`).
-//! Zero `jj_lib::` imports — keeps `layers.toml` `jj-lib-confined` intact.
+//! Zero `jj-lib` imports — keeps `layers.toml` `jj-lib-confined` intact.
 
 use crate::backend::VcsError;
 use serde::{Deserialize, Serialize};
