@@ -412,10 +412,10 @@
     "@vscode/vsce": "^3.9.2",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.77.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "vscode-languageclient": "^9.0.1"
   }
 }
