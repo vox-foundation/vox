@@ -291,9 +291,20 @@ impl JjBackend {
         let mut st = self.state.lock().await;
         let ws_name: WorkspaceNameBuf = WorkspaceName::new(&key.jj_workspace_name()).to_owned();
         let op_ws = st.workspace.workspace_name().to_owned();
+        st.repo = st
+            .repo
+            .reload_at_head(Some(&op_ws))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj add_workspace reload: {e}")))?;
+        let base_commit_opt = st
+            .repo
+            .view()
+            .get_wc_commit_id(&op_ws)
+            .cloned()
+            .and_then(|id| st.repo.store().get_commit(&id).ok());
         let repo_path = st.workspace.repo_path().to_path_buf();
         let wc_factory = default_working_copy_factory();
-        let (new_ws, new_repo) = Workspace::init_workspace_with_existing_repo(
+        let (mut new_ws, new_repo) = Workspace::init_workspace_with_existing_repo(
             target_dir,
             &repo_path,
             &st.repo,
@@ -303,18 +314,44 @@ impl JjBackend {
         )
         .await
         .map_err(|e| VcsError::Unavailable(format!("jj add_workspace: {e}")))?;
-        let commit_id = new_repo
-            .view()
-            .get_wc_commit_id(&ws_name)
-            .cloned()
-            .ok_or_else(|| VcsError::Unavailable("jj add_workspace: missing wc commit".into()))?;
-        let commit = new_repo
-            .store()
-            .get_commit(&commit_id)
-            .map_err(|e| VcsError::Unavailable(format!("jj get_commit: {e}")))?;
-        let meta = revision_meta(&new_repo, &commit);
+        let (final_repo, commit) = if let Some(base_commit) = base_commit_opt {
+            let mut tx = new_repo.start_transaction();
+            tx.set_workspace_name(&op_ws);
+            let wc_commit = tx
+                .repo_mut()
+                .new_commit(vec![base_commit.id().clone()], base_commit.tree())
+                .write()
+                .await
+                .map_err(|e| VcsError::Unavailable(format!("jj add_workspace new_commit: {e}")))?;
+            tx.repo_mut()
+                .set_wc_commit(ws_name.clone(), wc_commit.id().clone())
+                .map_err(|e| VcsError::Unavailable(format!("jj add_workspace set_wc: {e}")))?;
+            let committed_repo = tx
+                .commit(format!("add workspace {}", ws_name.as_symbol()))
+                .await
+                .map_err(|e| VcsError::Unavailable(format!("jj add_workspace commit: {e}")))?;
+            new_ws
+                .check_out(committed_repo.op_id().clone(), None, &wc_commit)
+                .await
+                .map_err(|e| VcsError::Unavailable(format!("jj add_workspace check_out: {e}")))?;
+            (committed_repo, wc_commit)
+        } else {
+            let commit_id = new_repo
+                .view()
+                .get_wc_commit_id(&ws_name)
+                .cloned()
+                .ok_or_else(|| {
+                    VcsError::Unavailable("jj add_workspace: missing wc commit".into())
+                })?;
+            let commit = new_repo
+                .store()
+                .get_commit(&commit_id)
+                .map_err(|e| VcsError::Unavailable(format!("jj get_commit: {e}")))?;
+            (new_repo, commit)
+        };
+        let meta = revision_meta(&final_repo, &commit);
         drop(new_ws);
-        st.repo = new_repo;
+        st.repo = final_repo;
         Ok(meta)
     }
 

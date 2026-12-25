@@ -6,7 +6,7 @@
 use crate::backend::VcsError;
 use crate::jj_backend::JjBackend;
 use crate::jj_workspace::revision_meta;
-use crate::types::{CurationReport, JjOperationId, JjRevisionMeta, OpCheckpoint};
+use crate::types::{CurationReport, JjOperationId, JjRevisionMeta, OpCheckpoint, ResolveStrategy};
 use jj_lib::absorb::{AbsorbSource, absorb_hunks, split_hunks_to_trees};
 use jj_lib::backend::CommitId;
 use jj_lib::matchers::{EverythingMatcher, PrefixMatcher};
@@ -364,6 +364,85 @@ impl JjBackend {
         let meta = revision_meta(&restored, &wc_commit);
         st.repo = restored;
         Ok(meta)
+    }
+
+    /// Resolve a materialized conflict at `path` using `TakeLeft` or `TakeRight`.
+    pub(crate) async fn resolve_conflict_path(
+        &mut self,
+        path: &std::path::Path,
+        strategy: ResolveStrategy,
+    ) -> Result<(), VcsError> {
+        let rel = path.to_string_lossy().replace('\\', "/");
+        let rp = RepoPathBuf::from_internal_string(&rel)
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve invalid path '{rel}': {e}")))?;
+        let mut st = self.state.lock().await;
+        let ws_name = st.workspace.workspace_name().to_owned();
+        st.repo = st
+            .repo
+            .reload_at_head(Some(&ws_name))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve reload_at_head: {e}")))?;
+        let wc_id = st
+            .repo
+            .view()
+            .get_wc_commit_id(&ws_name)
+            .cloned()
+            .ok_or_else(|| VcsError::Unavailable("jj resolve: no wc commit".into()))?;
+        let wc_commit = st
+            .repo
+            .store()
+            .get_commit(&wc_id)
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve get_commit: {e}")))?;
+        let wc_tree = wc_commit.tree();
+        let val = wc_tree
+            .path_value(&rp)
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve path_value: {e}")))?;
+        if val.as_resolved().is_some() {
+            return Ok(());
+        }
+        let chosen = match strategy {
+            ResolveStrategy::TakeLeft => val.adds().next().cloned().flatten(),
+            ResolveStrategy::TakeRight => val.adds().last().cloned().flatten(),
+            ResolveStrategy::Manual => {
+                return Err(VcsError::Unavailable(
+                    "jj resolve: Manual strategy requires merged content".into(),
+                ));
+            }
+        };
+        let mut builder = MergedTreeBuilder::new(wc_tree);
+        builder.set_or_remove(rp, chosen);
+        let new_tree = builder
+            .write_tree()
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve write_tree: {e}")))?;
+        let mut tx = st.repo.start_transaction();
+        tx.set_workspace_name(&ws_name);
+        let rewritten = tx
+            .repo_mut()
+            .rewrite_commit(&wc_commit)
+            .await
+            .set_tree(new_tree)
+            .write()
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve rewrite_commit: {e}")))?;
+        tx.repo_mut()
+            .set_wc_commit(ws_name, rewritten.id().clone())
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve set_wc_commit: {e}")))?;
+        tx.repo_mut()
+            .rebase_descendants()
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve rebase_descendants: {e}")))?;
+        let new_repo = tx
+            .commit(format!("resolve conflict {rel}"))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve commit: {e}")))?;
+        st.workspace
+            .check_out(new_repo.op_id().clone(), None, &rewritten)
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj resolve check_out: {e}")))?;
+        st.repo = new_repo;
+        Ok(())
     }
 
     /// Unused helper guard keeping `PrefixMatcher` ready if split switches to prefix matching.
