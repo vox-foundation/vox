@@ -2,8 +2,8 @@
 gsd_state_version: "1.0"
 milestone: v12.1
 milestone_name: Workspace-Aware Polyglot Context, Honest Spoke Routing & Multi-Language Oratio
-status: verified
-last_updated: "2026-12-25T11:20:00.000Z"
+status: shipped
+last_updated: "2026-12-25T12:38:00.000Z"
 last_activity: 2026-12-25
 progress:
   total_phases: 6
@@ -26,8 +26,8 @@ Workstream: `workspace-context-spokes-v121`
 
 Phase: 689 of 689 (Doubt-Driven Adversarial Review, Cross-Crate & E2E Verification)
 Plan: 689-01 (Complete — all post-Codex Rust unit/matrix tests, clippy `--no-deps`, `vox-arch-check`, and GUI Vitest 94/94 verified passing)
-Status: Verified (ready for PR/commit review)
-Last activity: 2026-12-25 — Completed post-Codex verification (`39/39` targeted Rust tests across 7 crates including 7-scenario integration matrix, `vox-ml-cli` check, `vox-arch-check`, clippy `--no-deps`, and fixed `resolve.rs` `decide()` workspace-compatibility guard caught during test execution)
+Status: Milestone v12.1 shipped — PR #905 (https://github.com/vox-foundation/vox/pull/905, branch `feat/v121-workspace-context-spokes` -> `main`)
+Last activity: 2026-12-25 — Completed `/gsd-code-review --fix` (`689-REVIEW.md`, 5/5 findings fixed), retroactive-STRIDE security audit (`689-SECURITY.md`, `threats_open: 0`), `origin/main` verification + `vox-cli`/`vox-cli-research`/`autonomous_chat_research_test` fixes, and opened PR #905
 
 ## Progress
 
