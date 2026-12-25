@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1084
+**schema_version:** `1` · **vox-cli operations:** 1085
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -414,6 +414,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox db publication-novelty-fetch` | active | — | codex | data | — |
 | `vox db publication-novelty-happy-path` | active | — | codex | data | — |
 | `vox db publication-openreview-profile` | active | — | codex | data | — |
+| `vox db publication-orcid` | active | — | codex | data | — |
 | `vox db publication-preflight` | active | — | codex | data | — |
 | `vox db publication-prepare` | active | — | codex | data | — |
 | `vox db publication-prepare-validated` | active | — | codex | data | — |

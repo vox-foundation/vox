@@ -18840,6 +18840,54 @@
       }
     },
     {
+      "id": "cli.db.publication-orcid",
+      "kind": "cli",
+      "title": "Db Publication-orcid",
+      "summary": "CLI operation `vox db publication-orcid`",
+      "op_id": "db.publication-orcid",
+      "status": "active",
+      "domain": "data",
+      "product_lane": "data",
+      "side_effect_class": "network",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "db",
+          "publication-orcid"
+        ],
+        "invocation": "vox db publication-orcid",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "vox-search",
+        "nav_label": "Search Index",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-db",
+        "layer": 3,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-db/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.db.publication-preflight",
       "kind": "cli",
       "title": "Db Publication-preflight",
@@ -72123,6 +72171,7 @@
         "cli.db.publication-novelty-fetch",
         "cli.db.publication-novelty-happy-path",
         "cli.db.publication-openreview-profile",
+        "cli.db.publication-orcid",
         "cli.db.publication-preflight",
         "cli.db.publication-prepare",
         "cli.db.publication-prepare-validated",
