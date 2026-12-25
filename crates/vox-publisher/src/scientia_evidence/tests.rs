@@ -249,3 +249,40 @@ fn missing_or_empty_socrates_evidence_penalizes_worthiness() {
         assert!(r.epistemic < 0.8 && r.reliability < 0.8, "{r:?}");
     }
 }
+
+#[test]
+fn socrates_rows_without_parsed_metadata_count_as_missing() {
+    let inputs = WorthinessInputs {
+        red_line_violation_ids: vec![],
+        repeated_unresolved_contradiction: false,
+        claim_evidence_coverage: 0.9,
+        artifact_replayability: 0.8,
+        artifact_replayability_measured: None,
+        before_after_pair_integrity: 0.8,
+        metadata_completeness: 0.8,
+        ai_disclosure_compliance: 1.0,
+        epistemic: 0.8,
+        reproducibility: 0.8,
+        novelty: 0.8,
+        reliability: 0.8,
+        metadata_policy: 0.8,
+        meaningful_advance: false,
+    };
+    let run = |agg| {
+        worthiness::apply_scientia_evidence(
+            inputs.clone(),
+            &ScientiaEvidenceContext {
+                socrates_aggregate: agg,
+                ..Default::default()
+            },
+            &crate::scientia_heuristics::ScientiaHeuristics::default(),
+        )
+    };
+    let unparsed = run(Some(SocratesAggregateSnapshot {
+        sample_size: 12,
+        ..Default::default()
+    }));
+    let missing = run(None);
+    assert_eq!(unparsed.reliability, missing.reliability);
+    assert_eq!(unparsed.epistemic, missing.epistemic);
+}

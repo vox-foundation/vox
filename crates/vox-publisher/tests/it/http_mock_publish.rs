@@ -91,3 +91,66 @@ async fn partial_channel_failure_is_reported_without_short_circuiting() {
     assert!(matches!(out.open_collective, ChannelOutcome::Failed { .. }));
     assert!(out.has_failures());
 }
+
+fn item_with(content: &str, syndication: SyndicationConfig) -> UnifiedNewsItem {
+    UnifiedNewsItem {
+        id: "gap-item".to_string(),
+        title: "T".to_string(),
+        author: "A".to_string(),
+        published_at: Utc::now(),
+        tags: vec![],
+        content_markdown: content.to_string(),
+        syndication,
+        topic_pack: None,
+    }
+}
+
+#[tokio::test]
+async fn live_hacker_news_is_not_reported_as_published() {
+    let item = item_with(
+        "body",
+        SyndicationConfig {
+            hacker_news: true,
+            ..Default::default()
+        },
+    );
+    let out = Publisher::new(PublisherConfig {
+        dry_run: false,
+        ..Default::default()
+    })
+    .publish_all(&item)
+    .await
+    .expect("publish");
+    // Vox only builds a submit link; nothing is posted until a human opens it.
+    assert!(!out.all_enabled_channels_succeeded(&item));
+    assert!(matches!(
+        &out.hacker_news,
+        ChannelOutcome::HandedOff { handoff_id } if handoff_id.starts_with("https://news.ycombinator.com/submitlink?")
+    ));
+}
+
+#[tokio::test]
+async fn rss_description_survives_cdata_terminator_in_body() {
+    let tmp = tempfile::tempdir().unwrap();
+    let site = vox_publisher::NewsSiteConfig {
+        rss_feed_path: tmp.path().join("feed.xml"),
+        ..Default::default()
+    };
+    let body = "a[b[0]]> still body";
+    let item = item_with(body, SyndicationConfig::default());
+    vox_publisher::adapters::rss::update_feed(&item, &site)
+        .await
+        .expect("feed");
+    let xml = std::fs::read_to_string(&site.rss_feed_path).unwrap();
+
+    let mut reader = quick_xml::Reader::from_str(&xml);
+    let mut cdata = String::new();
+    loop {
+        match reader.read_event().expect("well-formed feed") {
+            quick_xml::events::Event::CData(t) => cdata.push_str(std::str::from_utf8(&t).unwrap()),
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(cdata, body);
+}

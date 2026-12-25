@@ -1,0 +1,12 @@
+{
+  "channel": "crossref",
+  "produced_by": "CrossrefDepositAdapter::submit against loopback mock (placeholder login)",
+  "payload": [
+    {
+      "method": "POST",
+      "path": "/deposit",
+      "content_type": "multipart/form-data; boundary=ad1abc5e61abde56-fca0c3d7b92399ff-2dd5c36e8d87862f-dcae70fe9036025e",
+      "body": "--ad1abc5e61abde56-fca0c3d7b92399ff-2dd5c36e8d87862f-dcae70fe9036025e\r\nContent-Disposition: form-data; name=\"login_id\"\r\n\r\nLOGIN\r\n--ad1abc5e61abde56-fca0c3d7b92399ff-2dd5c36e8d87862f-dcae70fe9036025e\r\nContent-Disposition: form-data; name=\"login_passwd\"\r\n\r\nPASSWORD\r\n--ad1abc5e61abde56-fca0c3d7b92399ff-2dd5c36e8d87862f-dcae70fe9036025e\r\nContent-Disposition: form-data; name=\"fname\"; filename=\"crossref_deposit.xml\"\r\nContent-Type: application/xml\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<doi_batch version=\"5.3.1\"\n  xmlns=\"http://www.crossref.org/schema/5.3.1\"\n  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n  xsi:schemaLocation=\"http://www.crossref.org/schema/5.3.1\n    https://www.crossref.org/schemas/crossref5.3.1.xsd\">\n  <head>\n    <doi_batch_id>vox-275d8b777a35e9dc</doi_batch_id>\n    <timestamp>20261225</timestamp>\n    <depositor>\n      <depositor_name>Vox SCIENTIA</depositor_name>\n      <email_address>scientia@voxlang.org</email_address>\n    </depositor>\n    <registrant>Vox Research</registrant>\n  </head>\n  <body>\n    <posted_content type=\"preprint\">\n      <contributors>\n        <person_name sequence=\"first\" contributor_role=\"author\">\n          <surname>Ada Lovelace</surname>\n        </person_name>\n      </contributors>\n      <titles><title>Deterministic Novelty Scoring Under Partial Retrieval</title></titles>\n      <posted_date>\n        <month>12</month>\n        <day>25</day>\n        <year>2026</year>\n      </posted_date>\n      <doi_data>\n        <doi>10.5281/vox-provisional-audit-e2e-2026</doi>\n        <resource>https://doi.org/10.5281/vox-provisional-audit-e2e-2026</resource>\n      </doi_data>\n    </posted_content>\n  </body>\n</doi_batch>\r\n--ad1abc5e61abde56-fca0c3d7b92399ff-2dd5c36e8d87862f-dcae70fe9036025e--\r\n"
+    }
+  ]
+}
