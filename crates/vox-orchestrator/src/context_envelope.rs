@@ -365,7 +365,8 @@ pub struct ContextEnvelope {
     pub agentos: Option<ContextAgentOsHints>,
 }
 
-/// Sorted object keys (`preserve_order` is on in some builds) and `f32`-rounded floats.
+/// Sorted object keys (`preserve_order` is on in some builds). Floats stay JSON numbers,
+/// exact across a store round trip thanks to serde_json's `float_roundtrip`.
 fn canonical_json(value: serde_json::Value) -> serde_json::Value {
     use serde_json::Value;
     match value {
@@ -380,11 +381,6 @@ fn canonical_json(value: serde_json::Value) -> serde_json::Value {
             )
         }
         Value::Array(items) => Value::Array(items.into_iter().map(canonical_json).collect()),
-        // ponytail: serde_json parses floats only to within 1 ulp without `float_roundtrip`,
-        // so floats are MACed at f32 precision.
-        Value::Number(n) if n.is_f64() => {
-            Value::from(format!("f32:{:e}", n.as_f64().unwrap_or_default() as f32))
-        }
         other => other,
     }
 }

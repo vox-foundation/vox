@@ -178,6 +178,7 @@ pub fn clamp_context_envelope_injection_budget(envelope: &mut ContextEnvelope) {
         &summary[..cut]
     );
     envelope.budget.token_estimate = Some(max_tok);
+    envelope.obo_token = None;
 }
 
 /// Server key for envelope tokens (issuers pass it to [`ContextEnvelope::sign`]).
@@ -191,27 +192,22 @@ pub fn envelope_signing_key() -> Option<String> {
         .map(str::to_string)
 }
 
-/// Re-sign `mutated` after a trusted server-side change to `original`.
-///
-/// Does nothing unless `original` carried a token that verifies, so it never launders input.
-pub fn reseal_context_envelope(original: &ContextEnvelope, mutated: &mut ContextEnvelope) {
-    if original.obo_token.is_some()
-        && let Some(key) = envelope_signing_key()
-        && original.verify(key.as_bytes())
-    {
-        *mutated = mutated.clone().sign(key.as_bytes());
-    }
-}
-
-/// The stored envelope that may be merged into. Under enforcement, one that does not
-/// verify is dropped, so a re-signed merge result cannot carry unverified content.
-pub fn trusted_prior_envelope(cfg: &OrchestratorConfig, stored: Option<String>) -> Option<String> {
+/// The stored envelope that may be merged into. Under enforcement it must verify, pass
+/// ingest validation, and belong to the session named by `expectations`.
+pub fn trusted_prior_envelope(
+    cfg: &OrchestratorConfig,
+    stored: Option<String>,
+    expectations: ContextIngestExpectations<'_>,
+) -> Option<String> {
     if !cfg.context_lifecycle_enforce {
         return stored;
     }
+    let now_ms = crate::types::now_unix_ms();
     stored.filter(|raw| {
         serde_json::from_str::<ContextEnvelope>(raw).is_ok_and(|env| {
-            env.obo_token.is_some()
+            env.subject.session_id.as_deref() == expectations.session_id
+                && validate_context_envelope_ingest(&env, expectations, now_ms).is_ok()
+                && env.obo_token.is_some()
                 && envelope_signing_key().is_some_and(|k| env.verify(k.as_bytes()))
         })
     })
@@ -395,6 +391,7 @@ pub fn merge_context_envelope_for_session_store(
 
 fn merge_envelopes_crdt(prev: &ContextEnvelope, incoming: &ContextEnvelope) -> ContextEnvelope {
     let mut out = incoming.clone();
+    out.obo_token = None;
     let now_ms = crate::types::now_unix_ms();
     out.envelope_id = format!("ctx-crdt-merge-{now_ms}");
     out.created_at_unix_ms = now_ms;
@@ -614,28 +611,42 @@ mod tests {
     }
 
     #[test]
-    fn reseal_and_prior_trust_require_a_verified_token() {
+    fn prior_envelope_must_verify_and_belong_to_the_session() {
         let secret = "unit-test-envelope-secret";
         // SAFETY: nextest runs each test in its own process.
         unsafe { std::env::set_var("VOX_CONTEXT_ENVELOPE_SIGNING_SECRET", secret) };
-        let signed = minimal_envelope("repo", Some("s1")).sign(secret.as_bytes());
-        let mut mutated = signed.clone();
-        mutated.content.summary_text.push('!');
-        reseal_context_envelope(&signed, &mut mutated);
-        assert!(mutated.verify(secret.as_bytes()));
-
-        let forged = minimal_envelope("repo", Some("s1")).sign(b"s1");
-        let mut mutated = forged.clone();
-        reseal_context_envelope(&forged, &mut mutated);
-        assert_eq!(mutated, forged);
-
         let cfg = OrchestratorConfig {
             context_lifecycle_enforce: true,
             ..OrchestratorConfig::default()
         };
-        let json = |e: &ContextEnvelope| Some(serde_json::to_string(e).unwrap());
-        assert_eq!(trusted_prior_envelope(&cfg, json(&forged)), None);
-        assert_eq!(trusted_prior_envelope(&cfg, json(&signed)), json(&signed));
+        let expectations = ContextIngestExpectations {
+            repository_id: "repo",
+            session_id: Some("s1"),
+        };
+        let kept = |env: ContextEnvelope| {
+            let json = serde_json::to_string(&env.sign(secret.as_bytes())).unwrap();
+            trusted_prior_envelope(&cfg, Some(json), expectations).is_some()
+        };
+        let mut good = minimal_envelope("repo", Some("s1"));
+        good.expires_at_unix_ms = None;
+        assert!(kept(good.clone()));
+        let spoils: [fn(&mut ContextEnvelope); 5] = [
+            |e| e.subject.repository_id = "other".to_string(),
+            |e| e.subject.session_id = Some("s2".to_string()),
+            |e| e.subject.session_id = None,
+            |e| e.expires_at_unix_ms = Some(1),
+            |e| e.conflict_policy.stale_after_ms = Some(1),
+        ];
+        for spoil in spoils {
+            let mut bad = good.clone();
+            spoil(&mut bad);
+            assert!(!kept(bad));
+        }
+        let unsigned = serde_json::to_string(&good).unwrap();
+        assert_eq!(
+            trusted_prior_envelope(&cfg, Some(unsigned), expectations),
+            None
+        );
     }
 
     #[test]
@@ -646,6 +657,36 @@ mod tests {
             std::env::remove_var("VOX_CONTEXT_ENVELOPE_SIGNING_SECRET");
         }
         assert_eq!(envelope_signing_key(), None);
+    }
+
+    #[test]
+    fn mac_keeps_floats_exact_and_distinct_from_strings() {
+        let key = b"k";
+        let mut env = minimal_envelope("repo", Some("s1"));
+        env.trust.confidence = Some(0.5);
+        env.content.structured_payload = Some(serde_json::json!({"v": 1.5}));
+        let signed = env.sign(key);
+
+        let mut nudged = signed.clone();
+        nudged.trust.confidence = Some(0.5 + 1e-12);
+        assert!(!nudged.verify(key));
+        let mut stringly = signed.clone();
+        stringly.content.structured_payload = Some(serde_json::json!({"v": "f32:1.5e0"}));
+        assert!(!stringly.verify(key));
+    }
+
+    #[test]
+    fn server_mutations_drop_the_token() {
+        let mut env = minimal_envelope("repo", Some("s1"));
+        env.content.summary_text = "x".repeat(500);
+        env.budget.max_tokens_for_injection = Some(20);
+        let mut signed = env.sign(b"k");
+        signed.conflict_policy.merge_strategy = ContextMergeStrategy::CrdtMerge;
+        let stored = serde_json::to_string(&signed).unwrap();
+        let merged = merge_context_envelope_for_session_store(Some(&stored), &signed, false);
+        assert_eq!(merged.unwrap().obo_token, None);
+        clamp_context_envelope_injection_budget(&mut signed);
+        assert_eq!(signed.obo_token, None);
     }
 
     #[test]

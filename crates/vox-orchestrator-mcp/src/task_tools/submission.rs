@@ -640,16 +640,17 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             explicit_retrieval.map(|retrieval| retrieval.to_context_envelope(repo_id, Some(sid)))
         };
         if let Some(mut base) = base {
-            // Verified below as received, before any server-side mutation.
-            let original = base.clone();
-            if base.agentos.is_none() {
-                base = base.with_agentos_intent_hints(&description, 4);
+            // A token covers the envelope as received, so a signed one is not enriched.
+            if base.obo_token.is_none() {
+                if base.agentos.is_none() {
+                    base = base.with_agentos_intent_hints(&description, 4);
+                }
+                apply_mcp_trace_to_context_envelope(
+                    &mut base,
+                    params.trace_id.as_deref(),
+                    params.correlation_id.as_deref(),
+                );
             }
-            apply_mcp_trace_to_context_envelope(
-                &mut base,
-                params.trace_id.as_deref(),
-                params.correlation_id.as_deref(),
-            );
             let ingest_expectations =
                 vox_orchestrator::context_lifecycle::ContextIngestExpectations {
                     repository_id: repo_id,
@@ -657,7 +658,7 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
                 };
             if let Err(e) = vox_orchestrator::context_lifecycle::apply_context_lifecycle_policy(
                 &state.orchestrator_config,
-                &original,
+                &base,
                 ingest_expectations,
                 vox_orchestrator::context_lifecycle::ContextIngestSource::McpSubmitTask,
             ) {
@@ -667,7 +668,6 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
                 )
                 .to_json();
             }
-            vox_orchestrator::context_lifecycle::reseal_context_envelope(&original, &mut base);
             let context_key = vox_orchestrator::session_context_envelope_key(sid);
             let ctx_handle = orch.context_handle();
             let existing_json =
@@ -685,6 +685,7 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             let existing_json = vox_orchestrator::context_lifecycle::trusted_prior_envelope(
                 &state.orchestrator_config,
                 existing_json,
+                ingest_expectations,
             );
             let mut merged =
                 match vox_orchestrator::context_lifecycle::merge_context_envelope_for_session_store(
@@ -704,7 +705,6 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             vox_orchestrator::context_lifecycle::clamp_context_envelope_injection_budget(
                 &mut merged,
             );
-            vox_orchestrator::context_lifecycle::reseal_context_envelope(&original, &mut merged);
             if let Err(e) = vox_orchestrator::context_lifecycle::apply_context_lifecycle_policy(
                 &state.orchestrator_config,
                 &merged,
