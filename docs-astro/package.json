@@ -30,7 +30,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "jsdom": "31.3.0",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "wrangler": "4.176.0"
   }
 }
