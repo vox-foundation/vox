@@ -409,7 +409,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
-    "@vscode/vsce": "^3.9.2",
+    "@vscode/vsce": "^4.1.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0"
