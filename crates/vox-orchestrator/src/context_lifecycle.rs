@@ -472,6 +472,7 @@ fn merge_provenance_crdt(
 }
 
 #[cfg(test)]
+#[allow(unsafe_code)] // test-only std::env::set_var
 mod tests {
     use super::*;
     use crate::context_envelope::{
