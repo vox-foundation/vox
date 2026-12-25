@@ -185,6 +185,7 @@ pub fn api_v2_router() -> Router<GatewayState> {
         .route("/models/snapshot", get(get_models_snapshot))
         .route("/models/routing-explain", get(get_routing_explanation))
         .route("/models/routing-health", get(get_routing_health))
+        .route("/models/free-pool-budgets", get(get_free_pool_budgets))
         .route(
             "/models/intelligence-diagnostics",
             get(get_routing_intelligence_diagnostics),
@@ -749,6 +750,34 @@ pub async fn get_routing_explanation(
     ))
 }
 
+/// GET /api/v2/models/free-pool-budgets — live per-pool quotas from `UsageTracker` (FREE-02).
+pub async fn get_free_pool_budgets(
+    State(gs): State<GatewayState>,
+    connect: ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Json<Value> {
+    if let Err(e) = guard_models(&gs, &connect.0, &headers) {
+        return e;
+    }
+    let dto = match gs.server_state().db.as_ref() {
+        Some(db) => {
+            let tracker = vox_orchestrator::usage::UsageTracker::new_ref(db);
+            match tracker.remaining_all().await {
+                Ok(rows) => {
+                    routing_explain::free_pool_budgets_from_remaining(rows, "usage_tracker")
+                }
+                Err(_) => routing_explain::free_pool_budgets_from_limits(
+                    vox_orchestrator::usage_policy::resolve_provider_limits(),
+                ),
+            }
+        }
+        None => routing_explain::free_pool_budgets_from_limits(
+            vox_orchestrator::usage_policy::resolve_provider_limits(),
+        ),
+    };
+    ok(dto)
+}
+
 /// GET /api/v2/models/routing-health — the registry's routing health, checked now.
 pub async fn get_routing_health(
     State(gs): State<GatewayState>,
@@ -1250,5 +1279,61 @@ mod tests {
         assert!(json["clutch_winners_preview"].get("efficiency").is_some());
         assert!(json["clutch_winners_preview"].get("balanced").is_some());
         assert!(json["clutch_winners_preview"].get("genius").is_some());
+    }
+
+    #[tokio::test]
+    async fn free_pool_budgets_no_db_falls_back_to_provider_limits() {
+        let gs = crate::http_gateway::GatewayState::for_test_with_state(
+            crate::server_state::ServerState::new_test().await,
+            std::collections::HashSet::new(),
+        )
+        .await;
+        let v = crate::gui_ops::test_support::body(
+            super::get_free_pool_budgets(
+                axum::extract::State(gs),
+                crate::gui_ops::test_support::peer(),
+                axum::http::HeaderMap::new(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(v["data"]["source"], "provider_limits");
+        assert_eq!(v["data"]["freeOnlyRefusesPaid"], true);
+        let pools = v["data"]["pools"].as_array().expect("pools array");
+        assert!(
+            pools
+                .iter()
+                .any(|p| p["tier"] == "local" && p["unlimited"] == true)
+        );
+    }
+
+    #[tokio::test]
+    async fn free_pool_budgets_memory_db_uses_usage_tracker_and_rate_limits() {
+        let (gs, db) = crate::gui_ops::test_support::gateway_with_memory_db().await;
+        let tracker = vox_orchestrator::usage::UsageTracker::new_ref(&db);
+        tracker
+            .mark_rate_limited("openrouter", "meta/llama:free")
+            .await
+            .expect("mark rate limited");
+
+        let v = crate::gui_ops::test_support::body(
+            super::get_free_pool_budgets(
+                axum::extract::State(gs),
+                crate::gui_ops::test_support::peer(),
+                axum::http::HeaderMap::new(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(v["data"]["source"], "usage_tracker");
+        assert_eq!(v["data"]["freeOnlyRefusesPaid"], true);
+        let or_free = v["data"]["pools"]
+            .as_array()
+            .expect("pools array")
+            .iter()
+            .find(|p| p["provider"] == "openrouter" && p["model"] == ":free")
+            .expect("openrouter :free pool");
+        assert_eq!(or_free["rateLimited"], true);
+        assert_eq!(or_free["remaining"], 0);
     }
 }

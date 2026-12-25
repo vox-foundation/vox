@@ -2,11 +2,14 @@
 name: PR Size
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  # Reconcile on a timer: GitHub blocks pull_request_target on public repos, and
+  # pull_request gives fork PRs a read-only token.
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
 
 concurrency:
-  group: pr-size-${{ github.event.pull_request.number || github.run_id }}
+  group: pr-size
   cancel-in-progress: true
 
 permissions:
@@ -46,23 +49,20 @@ jobs:
       pull-requests: write
       issues: write
     steps:
-      # pull_request_target: fetch untrusted PR commits only as passive git data.
-      # Do not install deps / run build scripts here.
+      # This job has a write token: fetch untrusted PR commits only as passive
+      # git data. Do not check them out, install deps or run build scripts.
       - name: Checkout base repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Sync PR size label
+      - name: Sync PR size labels
         uses: actions/github-script@v7
         env:
           PR_SIZE_LABELS_JSON: ${{ needs.prepare-config.outputs.labels_json }}
         with:
           script: |
             const { execFileSync } = require("node:child_process");
-            const issueNumber = context.payload.pull_request.number;
-            const baseSha = context.payload.pull_request.base.sha;
-            const headSha = context.payload.pull_request.head.sha;
             const managedLabels = JSON.parse(process.env.PR_SIZE_LABELS_JSON ?? "[]");
             const managedLabelNames = new Set(managedLabels.map((l) => l.name));
             const testExcludePathspecs = [
@@ -96,22 +96,6 @@ jobs:
               return "size:XXL";
             };
 
-            execFileSync("git", ["fetch", "--no-tags", "origin", baseSha], { stdio: "inherit" });
-            execFileSync(
-              "git",
-              ["fetch", "--no-tags", "origin", `pull/${issueNumber}/head:refs/remotes/pr-size/${issueNumber}`],
-              { stdio: "inherit" }
-            );
-            const headRef = `refs/remotes/pr-size/${issueNumber}`;
-            const numstat = execFileSync(
-              "git",
-              ["diff", "--numstat", "-M", `${baseSha}...${headRef}`, "--", ".", ...testExcludePathspecs],
-              { encoding: "utf8" }
-            );
-            const total = sumNumstat(numstat);
-            const desired = resolveSizeLabel(total);
-            core.info(`Effective non-test LOC: ${total} → ${desired}`);
-
             for (const label of managedLabels) {
               try {
                 await github.rest.issues.getLabel({
@@ -134,29 +118,58 @@ jobs:
               }
             }
 
-            const { data: current } = await github.rest.issues.listLabelsOnIssue({
+            const pulls = await github.paginate(github.rest.pulls.list, {
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: issueNumber,
+              state: "open",
+              per_page: 100,
             });
-            const toRemove = current
-              .map((l) => l.name)
-              .filter((n) => managedLabelNames.has(n) && n !== desired);
-            if (toRemove.length) {
-              for (const name of toRemove) {
-                await github.rest.issues.removeLabel({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issueNumber,
-                  name,
-                });
+            const failed = [];
+            for (const pull of pulls) {
+              try {
+                const issueNumber = pull.number;
+                const baseSha = pull.base.sha;
+                execFileSync("git", ["fetch", "--no-tags", "origin", baseSha], { stdio: "inherit" });
+                execFileSync(
+                  "git",
+                  ["fetch", "--no-tags", "origin", `pull/${issueNumber}/head:refs/remotes/pr-size/${issueNumber}`],
+                  { stdio: "inherit" }
+                );
+                const headRef = `refs/remotes/pr-size/${issueNumber}`;
+                const numstat = execFileSync(
+                  "git",
+                  ["diff", "--numstat", "-M", `${baseSha}...${headRef}`, "--", ".", ...testExcludePathspecs],
+                  { encoding: "utf8" }
+                );
+                const total = sumNumstat(numstat);
+                const desired = resolveSizeLabel(total);
+                core.info(`PR #${issueNumber}: ${total} effective non-test LOC → ${desired}`);
+
+                const current = pull.labels;
+                const toRemove = current
+                  .map((l) => l.name)
+                  .filter((n) => managedLabelNames.has(n) && n !== desired);
+                if (toRemove.length) {
+                  for (const name of toRemove) {
+                    await github.rest.issues.removeLabel({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      issue_number: issueNumber,
+                      name,
+                    });
+                  }
+                }
+                if (!current.some((l) => l.name === desired)) {
+                  await github.rest.issues.addLabels({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issueNumber,
+                    labels: [desired],
+                  });
+                }
+              } catch (error) {
+                core.warning(`PR #${pull.number}: ${error.message}`);
+                failed.push(pull.number);
               }
             }
-            if (!current.some((l) => l.name === desired)) {
-              await github.rest.issues.addLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                labels: [desired],
-              });
-            }
+            if (failed.length) core.setFailed(`Could not size PRs: ${failed.join(", ")}`);

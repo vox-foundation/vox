@@ -412,7 +412,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                         <div className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-text-primary truncate">
                           {a.summary}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                           <RomanTooltip
                             title="Approve Tool Execution"
                             purpose="Permits the agent to execute this specific command or tool call and proceed with its plan."
@@ -427,28 +427,34 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                               Approve
                             </button>
                           </RomanTooltip>
-                          <RomanTooltip
-                            title="Reject Tool Execution"
-                            purpose="Denies execution of this tool call, returning an authorization error back to the agent so it re-plans."
-                            actionHint="Halt this command and request an alternate plan"
+                          <div
+                            role="group"
+                            aria-label="Secondary approval actions"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-overlay-subtle/60 p-0.5"
                           >
+                            <RomanTooltip
+                              title="Reject Tool Execution"
+                              purpose="Denies execution of this tool call, returning an authorization error back to the agent so it re-plans."
+                              actionHint="Halt this command and request an alternate plan"
+                            >
+                              <button
+                                type="button"
+                                aria-label={`Reject ${a.summary}`}
+                                onClick={() => handleResolveApproval(a.approval_id, a.summary, 'rejected')}
+                                className="rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-700 hover:bg-rose-500/15"
+                              >
+                                Reject
+                              </button>
+                            </RomanTooltip>
                             <button
                               type="button"
-                              aria-label={`Reject ${a.summary}`}
-                              onClick={() => handleResolveApproval(a.approval_id, a.summary, 'rejected')}
-                              className="rounded-md border border-rose-500/45 bg-rose-500/12 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-700 hover:bg-rose-500/22"
+                              data-testid={`needs-you-inspect-diff-${a.approval_id}`}
+                              onClick={() => void handleInspectApprovalDiff(a.approval_id)}
+                              className="rounded px-2 py-0.5 font-mono text-[10px] text-text-secondary hover:bg-bg-elevated hover:text-brass"
                             >
-                              Reject
+                              {diffByApproval[a.approval_id] != null ? 'Hide Diff' : 'Inspect Diff'}
                             </button>
-                          </RomanTooltip>
-                          <button
-                            type="button"
-                            data-testid={`needs-you-inspect-diff-${a.approval_id}`}
-                            onClick={() => void handleInspectApprovalDiff(a.approval_id)}
-                            className="rounded-md border border-border-subtle bg-overlay-subtle px-2.5 py-1 font-mono text-[10px] text-text-secondary hover:border-brass/40 hover:text-brass"
-                          >
-                            {diffByApproval[a.approval_id] != null ? 'Hide Diff' : 'Inspect Diff'}
-                          </button>
+                          </div>
                         </div>
                         {diffByApproval[a.approval_id] != null && (
                           <pre

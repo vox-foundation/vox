@@ -50,7 +50,7 @@ pub enum CanaryAction {
         grad_accum: usize,
         #[arg(long)]
         seq_len: usize,
-        /// Dataset dir holding the builder's `build_report.json`.
+        /// Dataset dir holding the builder's `report.json` (or legacy `build_report.json`).
         #[arg(long)]
         data_dir: PathBuf,
         #[arg(long)]
@@ -68,12 +68,16 @@ pub enum CanaryAction {
         #[arg(long, default_value_t = 0.10)]
         min_loss_drop: f64,
     },
-    /// G5: halt the 500 -> 1500 -> 5000 curve on a sequential-McNemar early fail or
-    /// on an adapter lift below `--min-lift-pp` versus the previous stage.
+    /// G5: halt the 500 -> 1500 -> 5000 curve. Accepts either a paired domain `SuiteReport`
+    /// (`vox mens eval-spoke`, requires `--base-report`) or a legacy `eval-reasoning-compare`
+    /// sequential report.
     Curve {
-        /// `eval-reasoning-compare --sequential --out` report for this stage.
+        /// Domain `SuiteReport` JSON (`eval-spoke`) or legacy `eval-reasoning-compare --sequential` report.
         #[arg(long)]
         report: PathBuf,
+        /// Paired base `SuiteReport` JSON (`suite_report.<id>.base.json`). Required for `SuiteReport` curves.
+        #[arg(long)]
+        base_report: Option<PathBuf>,
         /// Report for the previous stage (omit at the first stage).
         #[arg(long)]
         prev_report: Option<PathBuf>,
@@ -281,14 +285,26 @@ pub fn run(action: CanaryAction) -> Result<()> {
             kl_beta,
             ledger_dir,
         } => {
-            let report: serde_json::Value = read_json(&data_dir.join("build_report.json"))?;
+            let report_path = {
+                let canonical = data_dir.join("report.json");
+                if canonical.is_file() {
+                    canonical
+                } else {
+                    data_dir.join("build_report.json")
+                }
+            };
+            let report: serde_json::Value = read_json(&report_path)?;
+            let report_name = report_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("report.json");
             let total_rows = report["train_rows"]
                 .as_u64()
-                .context("build_report.json: train_rows missing")?
+                .with_context(|| format!("{report_name}: train_rows missing"))?
                 as usize;
             let anchor_ratio = report["anchor_ratio"]
                 .as_f64()
-                .context("build_report.json: anchor_ratio missing")?;
+                .with_context(|| format!("{report_name}: anchor_ratio missing"))?;
             let audit = audit_lora_hyperparam_preflight(&LoraHyperparamConfig {
                 rank,
                 alpha,
@@ -388,11 +404,90 @@ pub fn run(action: CanaryAction) -> Result<()> {
 
         CanaryAction::Curve {
             report,
+            base_report,
             prev_report,
             slice,
             min_lift_pp,
         } => {
             let next: serde_json::Value = read_json(&report)?;
+            if next.get("items").is_some() && next.get("pass_rate").is_some() {
+                let chal: SuiteReport = read_json(&report)?;
+                let base_path = base_report.as_deref().context(
+                    "domain SuiteReport curve requires --base-report <suite_report.<id>.base.json>",
+                )?;
+                let base: SuiteReport = read_json(base_path)?;
+                let base_by_id: std::collections::HashMap<&str, bool> = base
+                    .items
+                    .iter()
+                    .map(|i| (i.id.as_str(), i.passed))
+                    .collect();
+                if chal.items.is_empty() || base_by_id.len() != chal.items.len() {
+                    bail!(
+                        "HALT: domain curve item mismatch on `{}` (adapter={}, base={})",
+                        chal.suite,
+                        chal.items.len(),
+                        base_by_id.len()
+                    );
+                }
+                let (mut b, mut c) = (0usize, 0usize);
+                for item in &chal.items {
+                    let bp = *base_by_id.get(item.id.as_str()).with_context(|| {
+                        format!(
+                            "suite `{}`: item `{}` missing from base report",
+                            chal.suite, item.id
+                        )
+                    })?;
+                    match (bp, item.passed) {
+                        (true, false) => b += 1,
+                        (false, true) => c += 1,
+                        _ => {}
+                    }
+                }
+                let p = vox_eval::corpus_stats::mcnemar_exact_p(b, c);
+                if b > c && p < 0.05 {
+                    bail!(
+                        "HALT: significant domain regression on `{}`: b={b}, c={c}, p={p:.6}",
+                        chal.suite
+                    );
+                }
+                let leak_rate = input_rate(&chal, "n_format_leakage").unwrap_or(0.0);
+                if leak_rate > 0.15 {
+                    bail!(
+                        "HALT: format leakage rate {:.1}% > 15.0% on `{}`",
+                        leak_rate * 100.0,
+                        chal.suite
+                    );
+                }
+                let next_rate = chal.pass_rate;
+                if let Some(prev_path) = prev_report {
+                    let prev: SuiteReport = read_json(&prev_path)?;
+                    let prev_rate = prev.pass_rate;
+                    let lift_pp = (next_rate - prev_rate) * 100.0;
+                    if next_rate + 1e-9 < prev_rate - 0.01 {
+                        bail!(
+                            "HALT: `{}` accuracy dropped {:.2}pp ({prev_rate:.4} -> {next_rate:.4}) > 1.00pp",
+                            chal.suite,
+                            -lift_pp
+                        );
+                    }
+                    let ceiling = next_rate >= 0.85;
+                    let sig_win_no_regress = c > b && p < 0.05 && next_rate + 1e-9 >= prev_rate;
+                    if lift_pp < min_lift_pp && !ceiling && !sig_win_no_regress {
+                        bail!(
+                            "HALT: `{}` lift {lift_pp:.2}pp ({prev_rate:.4} -> {next_rate:.4}) < {min_lift_pp}pp (b={b}, c={c}, p={p:.6})",
+                            chal.suite
+                        );
+                    }
+                }
+                println!(
+                    "curve OK: `{}` adapter pass_rate={next_rate:.4} vs base={:.4} (b={b}, c={c}, p={p:.6}, leak={:.1}%)",
+                    chal.suite,
+                    base.pass_rate,
+                    leak_rate * 100.0
+                );
+                return Ok(());
+            }
+
             if next["sequential"]["early_verdict"] == "early_fail" {
                 bail!(
                     "HALT: sequential McNemar early_fail at look {} (p={})",
@@ -636,6 +731,46 @@ mod tests {
     }
 
     #[test]
+    fn check_accepts_canonical_report_json() {
+        let d = tempfile::tempdir().expect("tmp");
+        let data = d.path().join("data");
+        let ledger = d.path().join("ledger");
+        std::fs::create_dir_all(&data).unwrap();
+        write(
+            &data.join("report.json"),
+            &serde_json::json!({"train_rows": 500, "anchor_ratio": 0.0}),
+        );
+        let res = mens(&[
+            "canary",
+            "check",
+            "--spoke",
+            "vox-lang",
+            "--rung",
+            "0.8B",
+            "--rank",
+            "16",
+            "--alpha",
+            "32",
+            "--lr",
+            "1e-4",
+            "--batch-size",
+            "1",
+            "--grad-accum",
+            "8",
+            "--seq-len",
+            "4096",
+            "--data-dir",
+            data.to_str().unwrap(),
+            "--ledger-dir",
+            ledger.to_str().unwrap(),
+        ]);
+        assert!(
+            res.is_ok(),
+            "canary check should accept report.json: {res:?}"
+        );
+    }
+
+    #[test]
     fn check_enforces_ssot03_floor_recipe_and_ledger() {
         let d = tempfile::tempdir().expect("tmp");
         let data = d.path().join("data");
@@ -813,6 +948,119 @@ mod tests {
         assert!(e.to_string().contains("HALT"));
         let e = mens(&["canary", "curve", "--report", &fail]).unwrap_err();
         assert!(e.to_string().contains("early_fail"));
+    }
+
+    #[test]
+    fn domain_suite_report_curve_enforces_regression_leak_drop_and_sig_win() {
+        let d = tempfile::tempdir().expect("tmp");
+        let make_sr = |name: &str, passes: usize, leak: usize| {
+            let n = 40usize;
+            let items: Vec<vox_eval::suite_report::SuiteItem> = (0..n)
+                .map(|i| vox_eval::suite_report::SuiteItem {
+                    id: format!("item_{i}"),
+                    group: "core".to_string(),
+                    passed: i < passes,
+                    reason: if i < passes {
+                        String::new()
+                    } else {
+                        "fail".to_string()
+                    },
+                })
+                .collect();
+            let mut inputs = std::collections::BTreeMap::new();
+            inputs.insert("n_format_leakage".to_string(), leak.to_string());
+            let sr = vox_eval::suite_report::SuiteReport::from_episode_scores(
+                "harness_powered_105",
+                "test",
+                items,
+                serde_json::json!({}),
+                inputs,
+            );
+            let p = d.path().join(name);
+            write(&p, &serde_json::to_value(sr).expect("serialize"));
+            p.to_str().unwrap().to_string()
+        };
+        let base = make_sr("base.json", 12, 0);
+        let c500 = make_sr("c500.json", 20, 0);
+        let c1500_ok = make_sr("c1500_ok.json", 22, 0);
+        let c1500_sig_flat = make_sr("c1500_sig_flat.json", 20, 0);
+        let c1500_drop = make_sr("c1500_drop.json", 18, 0);
+        let c_reg = make_sr("c_reg.json", 2, 0);
+        let c_leak = make_sr("c_leak.json", 24, 10);
+        let c_ceil = make_sr("c_ceil.json", 36, 0);
+
+        mens(&["canary", "curve", "--report", &c500, "--base-report", &base]).expect("first pass");
+        mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c1500_ok,
+            "--base-report",
+            &base,
+            "--prev-report",
+            &c500,
+            "--min-lift-pp",
+            "0.9",
+        ])
+        .expect("lift pass");
+        mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c1500_sig_flat,
+            "--base-report",
+            &base,
+            "--prev-report",
+            &c500,
+            "--min-lift-pp",
+            "2.0",
+        ])
+        .expect("significant win without regression passes");
+        mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c_ceil,
+            "--base-report",
+            &base,
+            "--prev-report",
+            &c_ceil,
+            "--min-lift-pp",
+            "2.0",
+        ])
+        .expect("ceiling pass");
+        let e = mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c1500_drop,
+            "--base-report",
+            &base,
+            "--prev-report",
+            &c500,
+        ])
+        .unwrap_err();
+        assert!(e.to_string().contains("dropped"), "{e}");
+        let e = mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c_reg,
+            "--base-report",
+            &base,
+        ])
+        .unwrap_err();
+        assert!(e.to_string().contains("domain regression"), "{e}");
+        let e = mens(&[
+            "canary",
+            "curve",
+            "--report",
+            &c_leak,
+            "--base-report",
+            &base,
+        ])
+        .unwrap_err();
+        assert!(e.to_string().contains("format leakage"), "{e}");
     }
 
     #[test]

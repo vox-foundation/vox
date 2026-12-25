@@ -292,17 +292,36 @@ jobs:
         with:
           path: installer-artifacts
 
+      - name: Stage only shippable installer files
+        # A recursive **/* attach previously uploaded cargo-deb internals
+        # (control.tar.gz, data.tar.gz) and linuxdeploy helper AppImages onto
+        # the GitHub Release (see v0.7.0-rc.4 assets). Only the final MSI/DEB
+        # (and optional brew tarball) belong on the release object.
+        # NOTE: do not use find \( ... \) across YAML newlines — GHA mangled the
+        # parens on rc.6 ("expected to find a ')'") and staged zero files.
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist-installers
+          mkdir -p dist-installers
+          found=0
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *.msi|*.deb|*.sha256|*/vox-darwin.tar.gz|*/vox-darwin.tar.gz.sha256)
+                cp "$f" "dist-installers/$(basename "$f")"
+                found=1
+                ;;
+            esac
+          done < <(find installer-artifacts -type f -print0)
+          echo "Staged:"
+          ls -la dist-installers
+          [ "$found" = 1 ] || { echo "::error::no installer files staged"; find installer-artifacts -type f | head -100; exit 1; }
+
       - name: Attach to release
         uses: softprops/action-gh-release@v3
         with:
-          # Not installer-artifacts/*/* -- confirmed via a real tag push that
-          # the .deb artifact preserves cargo-deb's full nested output path
-          # (target/<target-triple>/debian/*.deb) inside the uploaded
-          # artifact, so a 2-level glob silently missed it entirely and
-          # fail_on_unmatched_files: false let the job report success anyway
-          # with the .deb never attached to the release.
-          files: installer-artifacts/**/*
-          fail_on_unmatched_files: false
+          files: dist-installers/*
+          fail_on_unmatched_files: true
           # This job attaches to the SAME tag's release release-binaries.yml
           # publishes -- softprops/action-gh-release is idempotent per tag,
           # whichever workflow's publish job runs first creates the release,

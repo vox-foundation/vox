@@ -3,17 +3,17 @@
   "generated_at": "2026-12-17T20:04:37.210819+00:00",
   "deficits": [
     {
-      "fingerprint": "6adcda40df2e6184fa07236ce7044a67e7970e318b9dd81e47b8bc5de07135c3",
+      "fingerprint": "916e2017baf48eb91c2f925308c091268a04ae2b5fad1d250819cb318385a6a6",
       "page_path": "README.md",
       "raw_text": "vox secrets doctor"
     },
     {
-      "fingerprint": "cc899889a51af4032056c4f3664afadfbb80d6f7b72c6adfa3b8569b63dfc59e",
+      "fingerprint": "a888aa31fbc620bd19f406b652314f240b535f2d7c69c792b28a7cbbada08a1d",
       "page_path": "README.md",
       "raw_text": "vox-plugin-cloud"
     },
     {
-      "fingerprint": "1f011bcb0ae116d34a734568514ca70dc1dcd36fec99bd9390bb2a4333cc4644",
+      "fingerprint": "979a5b9a5f5038129afb0751eec26953634280ba792c07ee6dc83353925270eb",
       "page_path": "README.md",
       "raw_text": "vox-pm"
     },
@@ -251,11 +251,6 @@
       "fingerprint": "c50efac82fce50eae1a9170f6a0974d56b8107c6ea9a7a575a32abf1061ec54a",
       "page_path": "docs/src/adr/048-interpreter-is-the-execution-and-sandbox-tier.md",
       "raw_text": "vox wasm run"
-    },
-    {
-      "fingerprint": "30b05851591d7d336e738275060178dd506b9520f26ef0b5cda72de4eb83ee84",
-      "page_path": "docs/src/architecture/2026-05-08-crate-org-followup-design.md",
-      "raw_text": "crates/_frozen.md"
     },
     {
       "fingerprint": "17b0031870d7bf9eed3fd6b353730c0378a3b35ca343704988351eb52170a67d",
@@ -886,21 +881,6 @@
       "fingerprint": "6ce01ed0d52fb0b2eb8e7559a54346e0f1717d359d3fc214b9d490d0b22a4e97",
       "page_path": "docs/src/architecture/coding-agent-local-model-ux-comparison-2026-07-30.md",
       "raw_text": "vox-mens-v1"
-    },
-    {
-      "fingerprint": "7adaaf1f2c66b9074fd23060d4b06443fceee547ab2faf8f56489369a94fdeae",
-      "page_path": "docs/src/architecture/comprehensive-audit-v2-2026.md",
-      "raw_text": "crates/_frozen.md"
-    },
-    {
-      "fingerprint": "31e007d7ca41edc8ccbd4476e1958fb9471dc36fd4504dea912c6056fe336e0e",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "crates/_frozen.md"
-    },
-    {
-      "fingerprint": "87d7123f7cb297a51cf24a66fc2fbf80293aa635f4799050860ca71b40ceccc2",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "crates/_frozen.md"
     },
     {
       "fingerprint": "e77073f00e7b03fd37b19a5c04a5f75f1ee3681f9e43828f70fc265e0eb2a87d",
@@ -2918,142 +2898,142 @@
       "raw_text": "crates/vox-compiler/tests/reactive_smoke_test.rs"
     },
     {
-      "fingerprint": "3be6fdedfd7af5d487bce5f21b9948685a6b2576cd3c1c8869490871c1b37efe",
+      "fingerprint": "f3874e86a297d2614ca0648aab87b4545face5f12a6942093640056200e764b2",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/ci/dev_loop_audit.rs"
     },
     {
-      "fingerprint": "e78be03967363679bb3621b48603b20b114590c2c715b29f8a0e38ea620a95be",
+      "fingerprint": "6cd3a85a613dc95952c717715244f4f8e1b46682e46d80f3f2c4422c9ea28f9e",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/ci/parse_status.rs"
     },
     {
-      "fingerprint": "b1492ffcf592e439b4a173d2e6508f31a2ff549a20f335729f5292335dd50601",
+      "fingerprint": "68338bcdb5e804ef02ad944a6a555ffe4c40cf7de244f6edcaad792848f8fea9",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/db/publication/archive_run.rs"
     },
     {
-      "fingerprint": "20d0377bac55e97be7b8639c7eb580ca13fe595f9ac054cbe3d8d908caac70f5",
+      "fingerprint": "4efba097cb599efba2388f747ddb28150e299bc31b99bd135b6dc5df98882dde",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/extras/ars/registry.rs"
     },
     {
-      "fingerprint": "ce517b291005f692b2b59ba0f787f5d34415357b70678faeef0395c555da894e",
+      "fingerprint": "86a3d980b92e12a11c70d5e4dde5804be69efe9ab986ea58c10922bb4a11b8dd",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-compiler/tests/forbidden_corpus_test.rs"
     },
     {
-      "fingerprint": "dc9cc6124ed328c61665c01d1b4d3782b3210f15f4ec5dec3542d510ff0ccd87",
+      "fingerprint": "f2293293e0f5b76488d1e935600e9593dd45317a719d0fd525bc556e69ab2d32",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-gui/ui/e2e/visual-review.spec.ts"
     },
     {
-      "fingerprint": "45d2db335bf4ed91c3f762467413c54f172bff5cb4ec81eb94cfadcde188fb1f",
+      "fingerprint": "a699034cecb3bcf5feb49045331656e61fc90ea514b8b7d80548dd46992e009f",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-gui/ui/src/lib/sessions.ts"
     },
     {
-      "fingerprint": "6df8107d256bfa70e0241da1f01a1bd8ae5e4e8c40445dec4188a6e26af08061",
+      "fingerprint": "54b27dd650336aab0d91d32eadf90bd8a6741d0b2b560a42320ec6cbfa26be58",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-orchestrator/src/calibration.rs"
     },
     {
-      "fingerprint": "40681f44bfac75dfce5d4d22c6ada9e5d3d9c31d262d28ac8e5ae8d0c3ceae6a",
+      "fingerprint": "64d852f5f0d7e01f3634758186666f9f101560a16db3d9aad7b603a69b9eb3d9",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-agentos-mutation"
     },
     {
-      "fingerprint": "409f31f4de3f5b02902978737249a28bc0bd9982aab19a771a5054e57ae00ddc",
+      "fingerprint": "e62874d5a45aefb950c3c83e0994e959feabc247fa7aa10deae9acd14ba24993",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-assets"
     },
     {
-      "fingerprint": "f09417b87bdb9912e6c0e74bef0c347e9c7780bb333433bc5183302b5fa12552",
+      "fingerprint": "8071320c8b9d19283372930bca3bb613ecd56e42e31c134fe8bdbffe2838aeda",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-checksum-manifest"
     },
     {
-      "fingerprint": "7bd34ac016996190dc7f42fe631a4436d359bf79478b1c3fc9ac7bbc1c284abe",
+      "fingerprint": "65602770bd60f2e748e7b29404fe775b908113693a8f06a2dd768ee2bc119788",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-claim-extractor"
     },
     {
-      "fingerprint": "fd59ce75991a36f7f7e86317754581798559b99923ff38eda2cb0058a0fa82c0",
+      "fingerprint": "65602770bd60f2e748e7b29404fe775b908113693a8f06a2dd768ee2bc119788",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-claim-extractor"
     },
     {
-      "fingerprint": "597732c643230b1d41c914f4adced41df7ac9693512a381f6cf6ea3e0671b3e1",
+      "fingerprint": "512335aa88ce1266ed3a55a566acffc85f0c9951dd6d87cb2216f2effdcd24c5",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-exec-grammar"
     },
     {
-      "fingerprint": "46d0ac9bbea124a3a5e2929c4c3da597c8710c63df6093302414e494447a414d",
+      "fingerprint": "18f988037aec06d5dbbe81650330d876649b4e8d81e26b6a03deea0167f2c1c4",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-http-envelope"
     },
     {
-      "fingerprint": "f239f46043ab91519e2e4db15cb1d175201cc3011692344ed73ad113d42bf9a7",
+      "fingerprint": "7fc0a6867510eece957bb32f594ad0e4fd2a75a4b59e81c9ecba37703467f876",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-inspect-bridge"
     },
     {
-      "fingerprint": "812b7987a4c7e4018a83393d7e265c03064fb2879c56bc19710c06c07fb80b5b",
+      "fingerprint": "8fccb34f2dad2294beb3662fdca6220638047a8282d752a616bd5b8dc2da8363",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-install-policy"
     },
     {
-      "fingerprint": "afb38103826139caaa1e917e8059be55ddbf36375fed8b6c61672ca1bd075279",
+      "fingerprint": "b840a90296818a4a6f543b1d41c9a1c40dfa913e8e8cf25dd3bba67cdf3c3fc7",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-mens-eval"
     },
     {
-      "fingerprint": "04fef4a509e6eafeb6a972ea759ded68ad06bda83f41ce66a715d82c86b90033",
+      "fingerprint": "79278a269a92b905e93e6906f40507d2f8063913cfc258fc2683394db1f9fd77",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-mesh-models"
     },
     {
-      "fingerprint": "2bf3169a029514c9b01e1f13c6d64b54e0f184b92f93e4435cda32a517fecd89",
+      "fingerprint": "2afe2b25f7938a486864d32158f0f30d6a18c715389c7bef1678bf4b0b533de0",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-orchestrator-cap-mint"
     },
     {
-      "fingerprint": "6aa5dc5c91b3e8ed16da5efdb4370919e7fd94945786924fce9391972ec3b969",
+      "fingerprint": "3c53dc56d758582deccb629817889b7160af89075f05a041525070d66cfdf8b0",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-prereg"
     },
     {
-      "fingerprint": "c83a9e70ef7e1292aad5b841aaea9a423e68abae0d9dd5ec54641185d3a50e6c",
+      "fingerprint": "3a6b031cef99b21f17cf633a82272fc671963746e28e5760e05b45f354203e63",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-primitives"
     },
     {
-      "fingerprint": "cc2c12cf44a875095d2b39a7c230ed2b86be28271951c5c01b064362bcb8deaa",
+      "fingerprint": "595c3af3a3945e4e25bb1c18c56de66d6af1affc301b4d2464047086bc252aaa",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-protocol"
     },
     {
-      "fingerprint": "7a75a946966f19ac425dd361855241479750595380731b52728c795cd9773314",
+      "fingerprint": "ba2b989f70d53c350a703f49a6dbc501e9f259ee0aa2288b8b3d8bb7166362cc",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-release-artifacts"
     },
     {
-      "fingerprint": "e1a36d62a1afb0a5567d8ce31c6a6027d4a163b3d2ec144bcbb2c6a6c4f4b44e",
+      "fingerprint": "3d79284a6c8ebaf0737a3fa0359183afa12fc737e2dea93c492c9d68497f88ec",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-ro-crate"
     },
     {
-      "fingerprint": "4bf6756decbf2b78b4ea147d375aaf1dc01574dfb480fa68883dcb071dd4279c",
+      "fingerprint": "0554cccae032c4466b316864437be1ea93676fa56cf9b440e5382edad630e8df",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-scientia-ingest"
     },
     {
-      "fingerprint": "0690be045814f7bd2fc7441aef5b258847504417b29716bb99036c0ffd6262aa",
+      "fingerprint": "8d4126e5cf4c070482a8defa708a8c6bcc351bcaa1b1ae8140080a5f07b12527",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-share"
     },
     {
-      "fingerprint": "b6bf3f63f65c633568a5d1c8f0f396ca62cb12217c9648f00791a39e43ee3273",
+      "fingerprint": "f95a0ced585ef6e13e77f507d2d6a451c2fcedc013305571b9334c8e4dccf939",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-tracing-init"
     },

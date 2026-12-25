@@ -32,18 +32,18 @@ beforeEach(() => {
       },
     ],
   });
-  vi.spyOn(transport, 'listenFeedbackChanged').mockResolvedValue(() => {});
+  vi.spyOn(transport, 'listenFeedbackChanged').mockResolvedValue(vi.fn());
 });
 
 describe('NeedsYouSurface', () => {
   it('lists open items + withheld section', async () => {
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} /></LanguageProvider>);
     await waitFor(() => expect(screen.getByText('schema?')).toBeTruthy());
     expect(screen.getByText(/Withheld by policy/i)).toBeTruthy();
   });
 
   it('condensed prop renders only a total-count summary, not the item lists', async () => {
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} condensed /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} condensed /></LanguageProvider>);
     // 1 needsYou + 1 withheld + 0 approvals from the beforeEach mock.
     await waitFor(() => expect(screen.getByText(/2 need attention/i)).toBeTruthy());
     expect(screen.queryByText('schema?')).toBeNull();
@@ -51,7 +51,7 @@ describe('NeedsYouSurface', () => {
 
   it('empty state when nothing needs you', async () => {
     vi.spyOn(transport, 'feedbackList').mockResolvedValue({ needsYou: [], withheld: [] });
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} /></LanguageProvider>);
     await waitFor(() => expect(screen.getByText(/Nothing needs you/i)).toBeTruthy());
   });
 
@@ -62,7 +62,7 @@ describe('NeedsYouSurface', () => {
   };
 
   it('renders an Approvals section from the shared inbox and resolves inline', async () => {
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} attention={attention} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} attention={attention} /></LanguageProvider>);
     expect(await screen.findByText('rm -rf build')).toBeTruthy();
     expect(screen.getByTestId('needs-you-kpi-strip')).toBeTruthy();
     expect(screen.getByTestId('needs-you-live-dag')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('NeedsYouSurface', () => {
 
   it('does not start its own poll when the shared inbox is provided', async () => {
     const spy = vi.spyOn(transport, 'feedbackList');
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} attention={{ ...attention, approvals: [] }} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} attention={{ ...attention, approvals: [] }} /></LanguageProvider>);
     await waitFor(() => expect(screen.getByText(/Nothing needs you/i)).toBeTruthy());
     expect(spy).not.toHaveBeenCalled();
   });
@@ -85,7 +85,7 @@ describe('NeedsYouSurface', () => {
       ...attention,
       resolveApproval: vi.fn().mockRejectedValue(new TypeError(`can't access property "invoke", window.__TAURI_INTERNALS__ is undefined`)),
     };
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={pushToast} attention={failingAttention} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={pushToast} attention={failingAttention} /></LanguageProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /approve rm -rf build|^approve$/i }));
     await waitFor(() => expect(pushToast).toHaveBeenCalled());
     const bodies = pushToast.mock.calls.map(c => String(c[0]?.body ?? ''));
@@ -98,7 +98,7 @@ describe('NeedsYouSurface', () => {
     vi.spyOn(transport, 'feedbackList').mockRejectedValue(
       new TypeError(`can't access property "invoke", window.__TAURI_INTERNALS__ is undefined`),
     );
-    render(<LanguageProvider><NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} /></LanguageProvider>);
+    render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} /></LanguageProvider>);
     await waitFor(() => expect(screen.getByText(/error loading feedback/i)).toBeTruthy());
     expect(screen.queryByText(/__TAURI_INTERNALS__|\binvoke\b/i)).toBeNull();
   });
@@ -111,7 +111,7 @@ describe('NeedsYouSurface', () => {
     );
     const { unmount } = render(
       <LanguageProvider>
-        <NeedsYouSurface onOpenContext={() => {}} pushToast={() => {}} />
+        <NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} />
       </LanguageProvider>,
     );
     await waitFor(() => expect(resolveListen).toBeTruthy());

@@ -886,4 +886,159 @@ mod tests {
             "omlx"
         );
     }
+
+    #[test]
+    fn four_spokes_before_after_routing_and_gate_refusal() {
+        let mut reg = ModelRegistry::new();
+        reg.clear();
+
+        // Register 4 specialized spoke-tagged local adapters as MensCatalog::refresh now emits.
+        let mk = |id: &str,
+                  spoke: &str,
+                  extra: &[&str],
+                  writes_vox: bool,
+                  strengths: Vec<crate::models::generated::StrengthTag>| {
+            let mut params = vec![format!("mens_spoke:{spoke}")];
+            for e in extra {
+                params.push((*e).to_string());
+            }
+            ModelSpec {
+                id: id.to_string(),
+                canonical_slug: id.to_string(),
+                provider: "voxlocal".to_string(),
+                provider_type: ProviderType::VoxLocal,
+                max_tokens: 16384,
+                cost_per_1k: 0.0,
+                cost_per_1k_input: 0.0,
+                cost_per_1k_output: 0.0,
+                is_free: true,
+                observed_cost_per_1k: Some(0.0),
+                strengths,
+                capabilities: ModelCapabilities {
+                    tier: crate::models::generated::ModelTier::Local,
+                    supports_json: true,
+                    supports_jsonl: true,
+                    supports_tool_use: true,
+                    supports_native_tools: true,
+                    supports_reasoning: true,
+                    writes_vox,
+                    max_context: 32768,
+                    latency_p50_ms: Some(120),
+                    intelligence_index: Some(72.0),
+                    ..Default::default()
+                },
+                cache_creation_cost_per_1k: 0.0,
+                cache_read_cost_per_1k: 0.0,
+                supports_prompt_caching: false,
+                pricing_source: PricingSource::Telemetry,
+                supported_parameters: params,
+            }
+        };
+        use crate::models::generated::StrengthTag as ST;
+        for spec in [
+            mk(
+                "mens/canary-vox-lang-0.8B",
+                "vox-lang",
+                &[],
+                true,
+                vec![ST::Generalist, ST::Codegen, ST::UiCodegen],
+            ),
+            mk(
+                "mens/canary-vox-arch-4B",
+                "vox-arch",
+                &["vox_arch_idioms"],
+                false,
+                vec![
+                    ST::Generalist,
+                    ST::Debugging,
+                    ST::Review,
+                    ST::Security,
+                    ST::Logic,
+                ],
+            ),
+            mk(
+                "mens/canary-harness-4B",
+                "harness",
+                &["context_condense"],
+                false,
+                vec![
+                    ST::Generalist,
+                    ST::Planning,
+                    ST::LongContext,
+                    ST::InterAgent,
+                    ST::Logic,
+                ],
+            ),
+            mk(
+                "mens/canary-oratio-0.8B",
+                "oratio",
+                &["oratio_asr_refine"],
+                true,
+                vec![ST::Generalist, ST::Parsing, ST::Codegen, ST::Logic],
+            ),
+        ] {
+            let id = spec.id.clone();
+            reg.register(spec);
+            reg.arm_stats.insert(id, (30, 5));
+        }
+
+        let pick = |task: TaskCategory, hint: &'static str| {
+            let mut intent = super::select::SelectionIntent::for_task(task);
+            intent.prefer_local = true;
+            intent.allow_free_in_performance_mode = true;
+            intent.caller_hint = Some(hint);
+            super::select::decide(
+                &super::select::ModelSelectionRequest::from_intent(intent),
+                &reg,
+            )
+            .expect("selection")
+            .outcome
+            .model_spec
+            .id
+        };
+
+        assert_eq!(
+            pick(TaskCategory::CodeGen, "vox-lang"),
+            "mens/canary-vox-lang-0.8B"
+        );
+        assert_eq!(
+            pick(TaskCategory::Debugging, "vox-arch"),
+            "mens/canary-vox-arch-4B"
+        );
+        assert_eq!(
+            pick(TaskCategory::ToolOrchestration, "harness"),
+            "mens/canary-harness-4B"
+        );
+        assert_eq!(
+            pick(TaskCategory::TypeChecking, "oratio"),
+            "mens/canary-oratio-0.8B"
+        );
+        assert_eq!(
+            super::select::decide(
+                &super::select::ModelSelectionRequest::from_intent(
+                    super::select::SelectionIntent::context_condense()
+                ),
+                &reg
+            )
+            .expect("condense")
+            .outcome
+            .model_spec
+            .id,
+            "mens/canary-harness-4B"
+        );
+
+        // Negative proof: unpassed run directory is refused for condense registration.
+        let ws = workspace();
+        let unpassed = stage_run(ws.path(), "unpassed-harness");
+        assert!(
+            reg.register_harness_condense_candidate_in(
+                "mens/unpassed-harness",
+                &unpassed,
+                Some(ws.path()),
+                0.95,
+                100
+            )
+            .is_err()
+        );
+    }
 }

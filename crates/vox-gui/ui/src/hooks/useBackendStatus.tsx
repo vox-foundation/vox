@@ -38,9 +38,16 @@ export function BackendStatusProvider({ children }: { children: React.ReactNode 
   return <BackendStatusContext.Provider value={value}>{children}</BackendStatusContext.Provider>;
 }
 
-/** Fixed status, for tests and previews. */
+/** Fixed status, for tests and previews — setStatus is real local state; refresh is a no-op re-assert. */
 export function StaticBackendStatusProvider({ status, children }: { status: BackendStatus; children: React.ReactNode }) {
-  const value = useMemo(() => ({ status, setStatus: () => {}, refresh: async () => {} }), [status]);
+  const [local, setLocal] = useState<BackendStatus>(status);
+  useEffect(() => {
+    setLocal(status);
+  }, [status]);
+  const refresh = useCallback(async () => {
+    setLocal(status);
+  }, [status]);
+  const value = useMemo(() => ({ status: local, setStatus: setLocal, refresh }), [local, refresh]);
   return <BackendStatusContext.Provider value={value}>{children}</BackendStatusContext.Provider>;
 }
 

@@ -1,5 +1,9 @@
 name: GUI Cross-Platform Build (Win/macOS/Ubuntu)
 
+# SUSPENDED 2026-12-21 (not deleted): disabled via `gh workflow disable` — expensive
+# nightly Win/macOS/Ubuntu GUI matrix; historically low signal vs cost. Re-enable:
+#   gh workflow enable "GUI Cross-Platform Build (Win/macOS/Ubuntu)"
+# Keep the file; release-gui.yml / gui-macos.yml remain the ship path for desktop.
 on:
   # Not on pull_request/merge_group: the full Win/macOS/Ubuntu matrix
   # (gui-cross-build 90m) exceeds the fast-lane (PR/merge_group) 30-min cap

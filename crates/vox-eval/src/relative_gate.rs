@@ -86,9 +86,13 @@ impl PairedSuiteCounts {
 pub struct RelativeGatePolicy {
     pub policy_version: u32,
     pub base_pin: String,
+    #[serde(default)]
+    pub allowed_base_pins: Vec<String>,
     pub alpha: f64,
     pub max_regressions: usize,
     pub min_usable_floor: f64,
+    #[serde(default)]
+    pub min_usable_floor_by_pin: std::collections::BTreeMap<String, f64>,
     pub pre_registered_effect: f64,
     pub expected_discordant_rate: f64,
     pub committed_before_receipt: bool,
@@ -120,6 +124,31 @@ pub fn lint_gate_policy(
             "base_pin must contain '@' with non-empty model and SHA/tag, got {:?}",
             policy.base_pin
         )),
+    }
+
+    for pin in &policy.allowed_base_pins {
+        match pin.split_once('@') {
+            Some((model, rev)) if !model.trim().is_empty() && !rev.trim().is_empty() => {}
+            _ => errors.push(format!(
+                "allowed_base_pins entry must contain '@' with non-empty model and SHA/tag, got {:?}",
+                pin
+            )),
+        }
+    }
+
+    for (pin, &floor) in &policy.min_usable_floor_by_pin {
+        match pin.split_once('@') {
+            Some((model, rev)) if !model.trim().is_empty() && !rev.trim().is_empty() => {}
+            _ => errors.push(format!(
+                "min_usable_floor_by_pin key must contain '@' with non-empty model and SHA/tag, got {:?}",
+                pin
+            )),
+        }
+        if !floor.is_finite() || floor <= 0.0 {
+            errors.push(format!(
+                "min_usable_floor_by_pin[{pin:?}] must be finite and > 0.0, got {floor}"
+            ));
+        }
     }
 
     if !policy.min_usable_floor.is_finite() || policy.min_usable_floor <= 0.0 {
@@ -322,16 +351,29 @@ pub fn evaluate_relative_gate(
     let mut reasons = Vec::new();
     let mut hard_failed = false;
 
-    if let Err(lint_errors) = lint_gate_policy(policy, observed_base_rate) {
+    let pin_allowed = base_pin_in_receipt == policy.base_pin
+        || policy
+            .allowed_base_pins
+            .iter()
+            .any(|p| p == base_pin_in_receipt);
+    let effective_floor = policy
+        .min_usable_floor_by_pin
+        .get(base_pin_in_receipt)
+        .copied()
+        .unwrap_or(policy.min_usable_floor);
+    let mut lint_policy = policy.clone();
+    lint_policy.min_usable_floor = effective_floor;
+
+    if let Err(lint_errors) = lint_gate_policy(&lint_policy, observed_base_rate) {
         hard_failed = true;
         reasons.extend(lint_errors);
     }
 
-    if base_pin_in_receipt != policy.base_pin {
+    if !pin_allowed {
         hard_failed = true;
         reasons.push(format!(
-            "base_pin mismatch: receipt {:?} != policy {:?}",
-            base_pin_in_receipt, policy.base_pin
+            "base_pin mismatch: receipt {:?} not in policy base_pin {:?} or allowed_base_pins {:?}",
+            base_pin_in_receipt, policy.base_pin, policy.allowed_base_pins
         ));
     }
 
@@ -503,11 +545,11 @@ pub fn evaluate_relative_gate(
     } else if c > b
         && p < policy.alpha
         && all_guards_non_inferior
-        && challenger_pass_rate >= policy.min_usable_floor
+        && challenger_pass_rate >= effective_floor
     {
         reasons.push(format!(
-            "primary passed: c={c} > b={b}, p={p:.6} < alpha={}, challenger_pass_rate={challenger_pass_rate:.4} >= floor={:.4}",
-            policy.alpha, policy.min_usable_floor
+            "primary passed: c={c} > b={b}, p={p:.6} < alpha={}, challenger_pass_rate={challenger_pass_rate:.4} >= floor={effective_floor:.4}",
+            policy.alpha
         ));
         TriStateVerdict::Pass
     } else if n < primary.min_powered_n || power < TARGET_POWER {
@@ -523,10 +565,9 @@ pub fn evaluate_relative_gate(
                 policy.alpha
             ));
         }
-        if challenger_pass_rate < policy.min_usable_floor {
+        if challenger_pass_rate < effective_floor {
             reasons.push(format!(
-                "challenger_pass_rate ({challenger_pass_rate:.4}) < min_usable_floor ({:.4})",
-                policy.min_usable_floor
+                "challenger_pass_rate ({challenger_pass_rate:.4}) < min_usable_floor ({effective_floor:.4})"
             ));
         }
         if !all_guards_non_inferior {
@@ -558,9 +599,11 @@ mod tests {
         RelativeGatePolicy {
             policy_version: 1,
             base_pin: "qwen3-4b@deadbeef01".to_string(),
+            allowed_base_pins: Vec::new(),
             alpha: 0.05,
             max_regressions: 15,
             min_usable_floor: 0.60,
+            min_usable_floor_by_pin: std::collections::BTreeMap::new(),
             pre_registered_effect: 0.15,
             expected_discordant_rate: 0.30,
             committed_before_receipt: true,
@@ -852,5 +895,56 @@ mod tests {
             "expected explicit guard failure reason, got {:?}",
             guard_inconclusive_out.reasons
         );
+    }
+
+    #[test]
+    fn multi_rung_allowed_base_pins_and_per_pin_floor_work() {
+        let small_pin = "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17";
+        let mut policy = default_policy();
+        policy.allowed_base_pins = vec![small_pin.to_string()];
+        policy
+            .min_usable_floor_by_pin
+            .insert(small_pin.to_string(), 0.25);
+
+        let primary = PairedSuiteCounts {
+            suite_id: "vuv_v2_powered_105".to_string(),
+            role: SuiteRole::PrimaryMcNemar,
+            both_pass: 0,
+            base_only_pass: 0,
+            challenger_only_pass: 35,
+            both_fail: 73,
+            min_powered_n: 105,
+        };
+        let out = evaluate_relative_gate(
+            &policy,
+            0.0,
+            small_pin,
+            0,
+            0,
+            std::slice::from_ref(&primary),
+        );
+        assert_eq!(out.verdict, TriStateVerdict::Pass, "{:?}", out.reasons);
+
+        // Unlisted pin is still rejected.
+        let bad = evaluate_relative_gate(
+            &policy,
+            0.0,
+            "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc",
+            0,
+            0,
+            std::slice::from_ref(&primary),
+        );
+        assert_eq!(bad.verdict, TriStateVerdict::Fail);
+        assert!(bad.reasons.iter().any(|r| r.contains("base_pin mismatch")));
+
+        // Linter rejects malformed allowed_base_pins or zero per-pin floor.
+        let mut bad_policy = default_policy();
+        bad_policy.allowed_base_pins = vec!["no-sha-pin".to_string()];
+        bad_policy
+            .min_usable_floor_by_pin
+            .insert(small_pin.to_string(), 0.0);
+        let errs = lint_gate_policy(&bad_policy, 0.0).unwrap_err();
+        assert!(errs.iter().any(|e| e.contains("allowed_base_pins")));
+        assert!(errs.iter().any(|e| e.contains("min_usable_floor_by_pin")));
     }
 }

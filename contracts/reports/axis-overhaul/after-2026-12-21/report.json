@@ -1,0 +1,613 @@
+{
+  "schema": "axis-overhaul-baseline.v1",
+  "mode": "after",
+  "date": "2026-12-21",
+  "baseline": "before-2026-12-21",
+  "generatedAt": "2026-12-21T21:03:58.136Z",
+  "repo": "vox",
+  "harnessCriticalCount": 9,
+  "rows": [
+    {
+      "id": "chat",
+      "label": "Chat",
+      "filesFound": 3,
+      "files": [
+        {
+          "path": "src/components/surfaces/Chat/ChatExecutionRail.tsx",
+          "sha256": "8b09e6fd543b47090305f81c8cc7a0831548fbab708173117067da531877ccae",
+          "bytes": 59974
+        },
+        {
+          "path": "src/components/surfaces/Chat/ChatSurface.tsx",
+          "sha256": "aed757b0904aa85253117ae853562d011c864d860c815e570b810d9185da7ab4",
+          "bytes": 94658
+        },
+        {
+          "path": "src/components/surfaces/Chat/PlanPanel.tsx",
+          "sha256": "46dc6d0ea0157efd721db724eece9ebbe9967adc3ef1623e1d9da415119a61d4",
+          "bytes": 14309
+        }
+      ],
+      "metrics": {
+        "buttonish": 98,
+        "deadHandlers": 20,
+        "jargonTotal": 10,
+        "jargonHits": {
+          "MENS": 2,
+          "Loquela": 1,
+          "Mercatus": 6,
+          "Imperium": 1
+        },
+        "compositeCode": 27
+      },
+      "missing": false
+    },
+    {
+      "id": "tasks",
+      "label": "Tasks",
+      "filesFound": 5,
+      "files": [
+        {
+          "path": "src/components/surfaces/Tasks/TaskComposer.tsx",
+          "sha256": "b3a81c43846f2bdcad80f953b6ed6fb0192ed8b7f598fec3e1f91d702b761493",
+          "bytes": 1302
+        },
+        {
+          "path": "src/components/surfaces/Tasks/TasksView.test.tsx",
+          "sha256": "727505f865993ee4a695ed9d097dc47a0e64f5cc2c79a013b51b807666b374b0",
+          "bytes": 10729
+        },
+        {
+          "path": "src/components/surfaces/Tasks/TasksView.tsx",
+          "sha256": "b99d1258ac813ac1a0df6b9e384037e8459278b91f766f676186fbebbe64aba7",
+          "bytes": 19188
+        },
+        {
+          "path": "src/components/surfaces/Tasks/tasksHelpers.test.ts",
+          "sha256": "3be1ba235ca6c7ea22d7535d658f274c2ff1adf09501fe8ccdb38c8d3f137caf",
+          "bytes": 5885
+        },
+        {
+          "path": "src/components/surfaces/Tasks/tasksHelpers.ts",
+          "sha256": "1c1a704e9d3aae492c3e31a603e0ce09585067c60ad24bd8ab8627b61eda8fc9",
+          "bytes": 4965
+        }
+      ],
+      "metrics": {
+        "buttonish": 21,
+        "deadHandlers": 1,
+        "jargonTotal": 0,
+        "jargonHits": {},
+        "compositeCode": 84.5
+      },
+      "missing": false
+    },
+    {
+      "id": "sub-agents",
+      "label": "Sub-Agents",
+      "filesFound": 14,
+      "files": [
+        {
+          "path": "src/components/surfaces/SubAgents/ParallelBatchConfirm.test.tsx",
+          "sha256": "2850876947d3c277d9553e3a146a0d4fbb4a989bcc812280c1da795c59184d2d",
+          "bytes": 1504
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/ParallelBatchConfirm.tsx",
+          "sha256": "c01073b20251024b48295978ad70799fcae3858aa2aac5edf529d34788f56003",
+          "bytes": 4561
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentActivityStream.tsx",
+          "sha256": "bb6374d9854539f9b26a2d838d6b93c2ca954e9073a522d9ffa1c248f75008a1",
+          "bytes": 842
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentGraph.tsx",
+          "sha256": "c4f3c9eadce7cd2de03383d7e97fe331d2f2c26985af6055189b628413a4e080",
+          "bytes": 996
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentTree.test.tsx",
+          "sha256": "5826fb8f113310e5aace4a58e9f62613268889def1baec80cf230fe58053d442",
+          "bytes": 1982
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentTree.tsx",
+          "sha256": "79e558c65492f8dd559b2f353114911c925297d91c97bae6c5aa8cb1156ebb4e",
+          "bytes": 2934
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentsView.test.tsx",
+          "sha256": "2eddc1c62f2c7e537c07fdcc9371f4d6e9ee3a024a6e66d302d280e173b120b6",
+          "bytes": 4169
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/SubAgentsView.tsx",
+          "sha256": "6a6b8cc8abec8bc9af76e1634e036544d511da3626cad8e92e9b46ae646cf05d",
+          "bytes": 3946
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/subAgentClient.test.ts",
+          "sha256": "06b2b2e99610e52fe017e0bc3a1ec8dc091aa1a49a06de749d94c52e0232796d",
+          "bytes": 2666
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/subAgentClient.ts",
+          "sha256": "f4dd3b552f1f203cf593775f4059287eea0d6f08ac3622fbb75d4d357fa3dbc7",
+          "bytes": 3578
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/subAgentStore.test.ts",
+          "sha256": "04c931ef06a5960b83a5cf5fc172d3bfc32c67f7d24c42e2cced656e8a4a47b1",
+          "bytes": 1191
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/subAgentStore.ts",
+          "sha256": "39b207993f8a3eb07baef63f15de5b111091e5ccea79096b16bac9b3661632e2",
+          "bytes": 1262
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/types.test.ts",
+          "sha256": "1283399758432714c7dd93ee88ec95cb9dc24b2a264e2fdb2a59beb1e66ae2dc",
+          "bytes": 1185
+        },
+        {
+          "path": "src/components/surfaces/SubAgents/types.ts",
+          "sha256": "63584a41e261364cde83ff110d01cfc5075ec5731c5d6a85e5edd62e57956893",
+          "bytes": 1116
+        }
+      ],
+      "metrics": {
+        "buttonish": 7,
+        "deadHandlers": 5,
+        "jargonTotal": 5,
+        "jargonHits": {
+          "Concilium": 5
+        },
+        "compositeCode": 70
+      },
+      "missing": false
+    },
+    {
+      "id": "flow",
+      "label": "Flow",
+      "filesFound": 2,
+      "files": [
+        {
+          "path": "src/components/surfaces/Flow/AgentFlow.test.tsx",
+          "sha256": "5af5cee3f66ecc7c45851d5aa92e685c916f23b6c2df53ec746a6d4a2bdf201f",
+          "bytes": 2456
+        },
+        {
+          "path": "src/components/surfaces/Flow/AgentFlow.tsx",
+          "sha256": "bcad78706f4140bd2d4934dabdf08e074c43d6f89eb4cf98810cfd291eeac208",
+          "bytes": 1004
+        }
+      ],
+      "metrics": {
+        "buttonish": 0,
+        "deadHandlers": 0,
+        "jargonTotal": 2,
+        "jargonHits": {
+          "Concilium": 2
+        },
+        "compositeCode": 99.4
+      },
+      "missing": false
+    },
+    {
+      "id": "runs",
+      "label": "Runs",
+      "filesFound": 2,
+      "files": [
+        {
+          "path": "src/components/surfaces/Runs/RunsView.test.tsx",
+          "sha256": "14af25496bc20334104c10ddebd7c1212df37320456ccbef0573ba3cc350cad3",
+          "bytes": 2041
+        },
+        {
+          "path": "src/components/surfaces/Runs/RunsView.tsx",
+          "sha256": "dfa6c2559d7a4f98189b892815fd868895eeccca32c05b6f8f43d24f8c5f5619",
+          "bytes": 14331
+        }
+      ],
+      "metrics": {
+        "buttonish": 2,
+        "deadHandlers": 0,
+        "jargonTotal": 0,
+        "jargonHits": {},
+        "compositeCode": 99
+      },
+      "missing": false
+    },
+    {
+      "id": "needs-you",
+      "label": "Needs You",
+      "filesFound": 4,
+      "files": [
+        {
+          "path": "src/components/surfaces/NeedsYou/FeedbackCard.tsx",
+          "sha256": "e896bf87afa18722e60181c965f38c05c8799a982d0e825eb3a6908e536b7019",
+          "bytes": 4818
+        },
+        {
+          "path": "src/components/surfaces/NeedsYou/NeedsYouSurface.tsx",
+          "sha256": "2047facb90de86c65f248437493d904dfa79f1169159d8bd6c81e8118e217162",
+          "bytes": 44349
+        },
+        {
+          "path": "src/components/surfaces/NeedsYou/__tests__/FeedbackCard.test.tsx",
+          "sha256": "142920d1c91b5695de359ac29d2118222fd8542ce65d5abe5a6f477e48bca132",
+          "bytes": 2341
+        },
+        {
+          "path": "src/components/surfaces/NeedsYou/__tests__/NeedsYouSurface.test.tsx",
+          "sha256": "4bfda92e71f9efcb962988ef8dae9142cf193b0388eb641347a5143465f80afa",
+          "bytes": 5771
+        }
+      ],
+      "metrics": {
+        "buttonish": 33,
+        "deadHandlers": 20,
+        "jargonTotal": 0,
+        "jargonHits": {},
+        "compositeCode": 53.5
+      },
+      "missing": false
+    },
+    {
+      "id": "harness-health",
+      "label": "Harness Health",
+      "filesFound": 2,
+      "files": [
+        {
+          "path": "src/components/surfaces/HarnessHealth/HarnessHealthView.test.tsx",
+          "sha256": "d09120adc5daa14358a86557f4b722d3933871fc3061e888309b467dc93ad13b",
+          "bytes": 5443
+        },
+        {
+          "path": "src/components/surfaces/HarnessHealth/HarnessHealthView.tsx",
+          "sha256": "3fe8ea68f8076d3bc5efd3c29c7e9e0c82174fa2d62eb9df4e066596fe059c23",
+          "bytes": 29898
+        }
+      ],
+      "metrics": {
+        "buttonish": 13,
+        "deadHandlers": 0,
+        "jargonTotal": 0,
+        "jargonHits": {},
+        "compositeCode": 93.5
+      },
+      "missing": false
+    },
+    {
+      "id": "harness-redirect",
+      "label": "Harness (redirect / river slot)",
+      "filesFound": 17,
+      "files": [
+        {
+          "path": "src/components/surfaces/Harness/AgentTrajectoryBraid.test.tsx",
+          "sha256": "d2b2dfc7205cef6b5d7971686ce9ac00aa0255f05c424f337bc2bff32666150a",
+          "bytes": 1914
+        },
+        {
+          "path": "src/components/surfaces/Harness/AgentTrajectoryBraid.tsx",
+          "sha256": "2cd3fbd1ad3368e4ea74d24f3f2523432418668375c23e0060157e5e890f7f01",
+          "bytes": 7129
+        },
+        {
+          "path": "src/components/surfaces/Harness/HarnessRedirect.test.tsx",
+          "sha256": "2430e52ae7b1ec45951eaf3a64c00195c30dd2bac41c7d1e64fd985183a714b6",
+          "bytes": 2127
+        },
+        {
+          "path": "src/components/surfaces/Harness/HarnessRedirect.tsx",
+          "sha256": "6d53d061e4eb1f03e40af54d2f8cbd41cc9b7cdbf4364bced4c7d366a1f25785",
+          "bytes": 1124
+        },
+        {
+          "path": "src/components/surfaces/Harness/HarnessRiver.test.tsx",
+          "sha256": "f43038a6ec4fb991c02ec244525fa0514a1fdddb1467e0b914fc9bf74498bfe2",
+          "bytes": 1253
+        },
+        {
+          "path": "src/components/surfaces/Harness/HarnessRiver.tsx",
+          "sha256": "cdeb6ffd2f13acdbc416e5c82f070b66fe6dfcaf4affaddc197fceb358f97238",
+          "bytes": 5914
+        },
+        {
+          "path": "src/components/surfaces/Harness/HarnessRiverPanel.tsx",
+          "sha256": "2630f26f36e1fff3d66a67ec5b5d3bc4e6a2cd0469107a95c2d92fdb665704c5",
+          "bytes": 33363
+        },
+        {
+          "path": "src/components/surfaces/Harness/VerificationFunnelFooter.test.tsx",
+          "sha256": "65d0000eb208ea979fb658c499ec5ce246f3d23cc358236032ca4d7c5fb8ac91",
+          "bytes": 1590
+        },
+        {
+          "path": "src/components/surfaces/Harness/VerificationFunnelFooter.tsx",
+          "sha256": "5d327139290efc01e8b08bb071fb51f0670e28e80112c1355665931c52c73b96",
+          "bytes": 9397
+        },
+        {
+          "path": "src/components/surfaces/Harness/WaveformTierStrip.test.tsx",
+          "sha256": "6af2144c7634b1bb844af8bc0496a3c139e66edd21b25404151ddaa0674481b4",
+          "bytes": 1456
+        },
+        {
+          "path": "src/components/surfaces/Harness/WaveformTierStrip.tsx",
+          "sha256": "4e9a6ea154fa76dfe2b2dfbf5a90587f53e81bfd8a33701faeac030d506b4bc5",
+          "bytes": 10650
+        },
+        {
+          "path": "src/components/surfaces/Harness/castellumSceneRig.v1.ts",
+          "sha256": "9edaa09ae322b64f1f675b9a7ab88cd7eabd0809f90bbbe2b828e1c6c607eb83",
+          "bytes": 4944
+        },
+        {
+          "path": "src/components/surfaces/Harness/riverCanvasRenderer.test.ts",
+          "sha256": "c1975bd234720ad2949331de121e0e108c204555f8e80239554a9683001f5504",
+          "bytes": 2230
+        },
+        {
+          "path": "src/components/surfaces/Harness/riverCanvasRenderer.ts",
+          "sha256": "c473af14c40f20e5afe51d6fc05363e08986afbfee5093793676f9f54acc1a57",
+          "bytes": 11622
+        },
+        {
+          "path": "src/components/surfaces/Harness/riverMath.test.ts",
+          "sha256": "3992726f8cd88f4a75bc146133b1489ec238fed24f138e7794703d709004e66a",
+          "bytes": 3992
+        },
+        {
+          "path": "src/components/surfaces/Harness/riverMath.ts",
+          "sha256": "61f00ea094cc88587f86105792f02ceb859244978dfee7e26bdcefe2128376b1",
+          "bytes": 9047
+        },
+        {
+          "path": "src/components/surfaces/Harness/riverTypes.ts",
+          "sha256": "becabc5a5b5ab005a9073263659975f731d99ca822241779b63480552a3667f4",
+          "bytes": 2427
+        }
+      ],
+      "metrics": {
+        "buttonish": 29,
+        "deadHandlers": 4,
+        "jargonTotal": 22,
+        "jargonHits": {
+          "Concilium": 3,
+          "Loquela": 5,
+          "MENS": 10,
+          "Ludus": 4
+        },
+        "compositeCode": 58.9
+      },
+      "missing": false
+    },
+    {
+      "id": "status-chrome",
+      "label": "Status chrome",
+      "filesFound": 2,
+      "files": [
+        {
+          "path": "src/components/layout/BreadcrumbBar.tsx",
+          "sha256": "b56f5aec8169fc8fba59df899c0d01a6ae0abb570e97712778401de08d32f6df",
+          "bytes": 8344
+        },
+        {
+          "path": "src/components/layout/Sidebar.tsx",
+          "sha256": "73602330501c78320d5e4746865a022d3170a9aee843939018419bf4a11f6fc6",
+          "bytes": 34412
+        }
+      ],
+      "metrics": {
+        "buttonish": 23,
+        "deadHandlers": 1,
+        "jargonTotal": 7,
+        "jargonHits": {
+          "MENS": 3,
+          "Populi": 2,
+          "Ludus": 1,
+          "Scientia": 1
+        },
+        "compositeCode": 81.4
+      },
+      "missing": false
+    }
+  ],
+  "meta": {
+    "instructions": {
+      "before": "node crates/vox-gui/ui/scripts/axis-overhaul-flywheel.mjs --mode before",
+      "after": "node crates/vox-gui/ui/scripts/axis-overhaul-flywheel.mjs --mode after --baseline before-<date>",
+      "compare": "After mode diffs compositeCode / buttonish / deadHandlers / jargonTotal per surface id."
+    },
+    "workDir": "crates/vox-gui/ui/artifacts/axis-overhaul/",
+    "canonicalDir": "contracts/reports/axis-overhaul/",
+    "pngPolicy": "Do not commit PNGs; ui/artifacts is gitignored.",
+    "baselinePath": "contracts/reports/axis-overhaul/before-2026-12-21/report.json"
+  },
+  "diff": [
+    {
+      "id": "chat",
+      "buttonish": {
+        "before": 98,
+        "after": 98
+      },
+      "deadHandlers": {
+        "before": 22,
+        "after": 20
+      },
+      "jargonTotal": {
+        "before": 10,
+        "after": 10
+      },
+      "compositeCode": {
+        "before": 27,
+        "after": 27,
+        "delta": 0
+      }
+    },
+    {
+      "id": "tasks",
+      "buttonish": {
+        "before": 21,
+        "after": 21
+      },
+      "deadHandlers": {
+        "before": 1,
+        "after": 1
+      },
+      "jargonTotal": {
+        "before": 0,
+        "after": 0
+      },
+      "compositeCode": {
+        "before": 84.5,
+        "after": 84.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "sub-agents",
+      "buttonish": {
+        "before": 3,
+        "after": 7
+      },
+      "deadHandlers": {
+        "before": 5,
+        "after": 5
+      },
+      "jargonTotal": {
+        "before": 5,
+        "after": 5
+      },
+      "compositeCode": {
+        "before": 72,
+        "after": 70,
+        "delta": -2
+      }
+    },
+    {
+      "id": "flow",
+      "buttonish": {
+        "before": 0,
+        "after": 0
+      },
+      "deadHandlers": {
+        "before": 0,
+        "after": 0
+      },
+      "jargonTotal": {
+        "before": 2,
+        "after": 2
+      },
+      "compositeCode": {
+        "before": 99.4,
+        "after": 99.4,
+        "delta": 0
+      }
+    },
+    {
+      "id": "runs",
+      "buttonish": {
+        "before": 2,
+        "after": 2
+      },
+      "deadHandlers": {
+        "before": 0,
+        "after": 0
+      },
+      "jargonTotal": {
+        "before": 0,
+        "after": 0
+      },
+      "compositeCode": {
+        "before": 99,
+        "after": 99,
+        "delta": 0
+      }
+    },
+    {
+      "id": "needs-you",
+      "buttonish": {
+        "before": 33,
+        "after": 33
+      },
+      "deadHandlers": {
+        "before": 20,
+        "after": 20
+      },
+      "jargonTotal": {
+        "before": 0,
+        "after": 0
+      },
+      "compositeCode": {
+        "before": 53.5,
+        "after": 53.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "harness-health",
+      "buttonish": {
+        "before": 13,
+        "after": 13
+      },
+      "deadHandlers": {
+        "before": 0,
+        "after": 0
+      },
+      "jargonTotal": {
+        "before": 0,
+        "after": 0
+      },
+      "compositeCode": {
+        "before": 93.5,
+        "after": 93.5,
+        "delta": 0
+      }
+    },
+    {
+      "id": "harness-redirect",
+      "buttonish": {
+        "before": 27,
+        "after": 29
+      },
+      "deadHandlers": {
+        "before": 4,
+        "after": 4
+      },
+      "jargonTotal": {
+        "before": 22,
+        "after": 22
+      },
+      "compositeCode": {
+        "before": 59.9,
+        "after": 58.9,
+        "delta": -1
+      }
+    },
+    {
+      "id": "status-chrome",
+      "buttonish": {
+        "before": 23,
+        "after": 23
+      },
+      "deadHandlers": {
+        "before": 14,
+        "after": 1
+      },
+      "jargonTotal": {
+        "before": 7,
+        "after": 7
+      },
+      "compositeCode": {
+        "before": 56.4,
+        "after": 81.4,
+        "delta": 25
+      }
+    }
+  ]
+}

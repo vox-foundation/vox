@@ -16,15 +16,18 @@ use super::adapter_card::AdapterCard;
 /// `"rust-expert"`), matching the `rust:` profile key.
 const DOMAIN_VOX_LANG: &str = "vox-lang";
 const DOMAIN_RUST: &str = "rust";
+const DOMAIN_VOX_ARCH: &str = "vox-arch";
+const DOMAIN_HARNESS: &str = "harness";
+const DOMAIN_ORATIO: &str = "oratio";
 const DOMAIN_TOOL_SELECTION: &str = "tool-selection";
 const DOMAIN_ARGUMENT_GENERATION: &str = "argument-generation";
 
 /// Exact lane-trigger → domain table. Mirrors the `router.triggers` lists in
-/// `mens/config/domain-profiles.yaml` (the SSOT), plus a few legacy lane
-/// aliases that callers still emit. Matching is EXACT on the lane token, never
-/// substring: this is what keeps `lane:vox_rust_review` from matching the rust
-/// adapter (its only rust trigger is `lane:vox_rust_authoring`). Review lanes
-/// intentionally have no entry, so they fall through to base.
+/// `mens/config/domain-profiles.yaml` (the SSOT), plus legacy lane aliases.
+/// Matching is EXACT on the lane token, never substring: this is what keeps
+/// `lane:vox_rust_review` from matching the rust adapter (its only rust trigger
+/// is `lane:vox_rust_authoring`). Review lanes intentionally have no entry, so
+/// they fall through to base.
 ///
 /// Keep this list in sync with the YAML SSOT — `signal_to_domain_table_matches_ssot`
 /// (mens-train) and `runtime_table_agrees_with_yaml_triggers` assert parity.
@@ -36,11 +39,18 @@ const LANE_DOMAIN_TABLE: &[(&str, &str)] = &[
     ("lane:vox_authoring", DOMAIN_VOX_LANG), // legacy alias
     // rust — authoring ONLY; review is deliberately absent (routes to base).
     ("lane:vox_rust_authoring", DOMAIN_RUST),
-    // tool-selection
+    // vox-arch
+    ("lane:vox_arch", DOMAIN_VOX_ARCH),
+    // harness (unified mono agentic spoke; won Phase 573 HARN-01 bake-off)
+    ("lane:vox_harness", DOMAIN_HARNESS),
+    ("lane:vox_tooling", DOMAIN_HARNESS),
+    // oratio (speech-to-Vox ASR refinement + spoken code dictation)
+    ("lane:oratio", DOMAIN_ORATIO),
+    ("lane:speech_to_code", DOMAIN_ORATIO),
+    ("lane:oratio_asr", DOMAIN_ORATIO),
+    // legacy retrieval-only decomposed triggers
     ("lane:vox_tool_selection", DOMAIN_TOOL_SELECTION),
-    ("lane:vox_tooling", DOMAIN_TOOL_SELECTION),
     ("lane:tool_selection", DOMAIN_TOOL_SELECTION), // legacy alias
-    // argument-generation
     ("lane:vox_argument_generation", DOMAIN_ARGUMENT_GENERATION),
     ("lane:argument_generation", DOMAIN_ARGUMENT_GENERATION), // legacy alias
 ];
@@ -1006,28 +1016,42 @@ mod b6_champion_challenger_tests {
 
     #[test]
     fn runtime_table_agrees_with_yaml_triggers() {
-        // Every lane trigger declared in the YAML SSOT must resolve, via the
-        // runtime table, to the SAME domain (the profile key). This is the
-        // parity guard required when keeping a hand-written runtime table.
-        // (key, trigger) pairs mirror mens/config/domain-profiles.yaml.
-        let ssot: &[(&str, &str)] = &[
-            ("vox-lang", "lane:vox_codegen"),
-            ("vox-lang", "lane:vox_lang_tier_b"),
-            ("rust", "lane:vox_rust_authoring"),
-            ("tool-selection", "lane:vox_tool_selection"),
-            ("tool-selection", "lane:vox_tooling"),
-            ("argument-generation", "lane:vox_argument_generation"),
-        ];
-        for (domain, trigger) in ssot {
-            assert_eq!(
-                DomainRouter::signal_to_domain(trigger),
-                Some(*domain),
-                "runtime table disagrees with YAML SSOT for trigger {trigger}"
-            );
+        // Dynamically load mens/config/domain-profiles.yaml and assert EVERY
+        // declared router trigger resolves to its profile key.
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+        let raw = std::fs::read_to_string(root.join("mens/config/domain-profiles.yaml"))
+            .expect("read domain-profiles.yaml");
+        let doc: serde_yaml::Value = serde_yaml::from_str(&raw).expect("parse yaml");
+        let profiles = doc["profiles"].as_mapping().expect("profiles mapping");
+        for (k, v) in profiles {
+            let domain = k.as_str().expect("profile key");
+            let Some(triggers) = v
+                .get("router")
+                .and_then(|r| r.get("triggers"))
+                .and_then(|t| t.as_sequence())
+            else {
+                continue;
+            };
+            for trig in triggers.iter().filter_map(|t| t.as_str()) {
+                let probe = if let Some(ext) = trig.strip_prefix('*') {
+                    format!("sample{ext}")
+                } else {
+                    trig.to_string()
+                };
+                assert_eq!(
+                    DomainRouter::signal_to_domain(&probe),
+                    Some(domain),
+                    "runtime table disagrees with YAML SSOT for ({domain}, {trig})"
+                );
+            }
         }
-        // File-glob triggers from the SSOT.
-        assert_eq!(DomainRouter::signal_to_domain("foo.vox"), Some("vox-lang"));
-        assert_eq!(DomainRouter::signal_to_domain("foo.rs"), Some("rust"));
+        assert_eq!(
+            DomainRouter::signal_to_domain("lane:oratio_asr"),
+            Some("oratio")
+        );
         // Review lane is deliberately absent from the SSOT → base.
         assert_eq!(DomainRouter::signal_to_domain("lane:vox_rust_review"), None);
     }
@@ -1129,11 +1153,7 @@ impl SpokeGateChecker for JsonSpokeGateChecker {
 
 /// Resolve a task signal to its target spoke without gate filtering (`340-02`).
 pub fn resolve_task_spoke(signal: &str) -> Option<&'static str> {
-    if lane_token(signal) == Some("lane:vox_harness") {
-        Some("harness")
-    } else {
-        DomainRouter::signal_to_domain(signal)
-    }
+    DomainRouter::signal_to_domain(signal)
 }
 
 /// Route a task signal to a spoke only if its gate passes under `checker` (`340-02`).

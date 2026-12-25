@@ -33,6 +33,20 @@ platforms = [
 # inherits the same fast-leaf exclusion so the three-into-one fold doesn't
 # add workspace-hack overhead to its ~20 consumers.
 [traversal-excludes]
+third-party = [
+    { name = "candle-core", path = "patches/candle-core-0.10.2" },
+    { name = "candle-nn" },
+    { name = "candle-transformers" },
+    { name = "float8" },
+    { name = "cudarc" },
+    { name = "tauri" },
+    { name = "tauri-utils" },
+    { name = "tauri-build" },
+    # `vox-db` is in traversal-excludes; its `turso_sdk_kit -> bindgen -> which -> rustix 0.38`
+    # host build-dep activates Win32_NetworkManagement_IpHelper / Win32_Networking_WinSock on
+    # windows-sys 0.59 without going through workspace-hack.
+    { name = "windows-sys", version = "0.59" },
+]
 workspace-members = [
     "vox-orchestrator-types",
     "vox-db",
@@ -48,6 +62,31 @@ workspace-members = [
     "vox-plugin-sdk",
     "vox-research-events",
     "vox-quantize",
+    # Tier 1/2/3 public crates (Plan 390-01/02)
+    "vox-crypto",
+    "vox-secrets",
+    "vox-bounded-fs",
+    "vox-scaling-policy",
+    "vox-kb-facets",
+    "voxup",
+    "vox-diagram",
+    "vox-similarity",
+    "vox-rule-pack",
+    "vox-code-audit",
+    # Wave 2 public crates (Phase 397)
+    "vox-ast",
+    "vox-redact",
+    "vox-jsonschema-util",
+    "vox-http-client",
+    "vox-test-harness",
+    "vox-drift-check",
+    # Wave 3 public crates (Phase 397-02)
+    "vox-identity",
+    "vox-git",
+    "vox-hf-layout",
+    "vox-openai",
+    "vox-oauth-pkce",
+    "vox-llm-egress",
     "vox-build-queue",
 ]
 
@@ -70,7 +109,8 @@ third-party = [
     # Excluding the parent is what actually holds the line.
     { name = "tauri" },
     { name = "tauri-utils" },
-    { name = "tauri-build" }
+    { name = "tauri-build" },
+    { name = "windows-sys", version = "0.59" },
 ]
 # Don't add `workspace-hack = ...` to these — they're truly leaf and shouldn't
 # pay the workspace-hack compile cost.

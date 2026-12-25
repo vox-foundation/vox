@@ -309,6 +309,8 @@ describe('Sidebar chat sessions section (Task 9)', () => {
       mode: 'full',
       chatSessions: [chatSession()],
       activeSessionId: 's1',
+      onSessionChange: vi.fn(),
+      onCreateSession: vi.fn(),
     });
     // SessionSidebarSection's own "+ New session" control is the reliable
     // marker that the real section rendered, not the generic per-parent
@@ -330,6 +332,7 @@ describe('Sidebar chat sessions section (Task 9)', () => {
       chatSessions: [chatSession({ session_id: 's1', title: 'First chat' })],
       activeSessionId: null,
       onSessionChange,
+      onCreateSession: vi.fn(),
     });
     fireEvent.click(screen.getByText('First chat'));
     expect(onSessionChange).toHaveBeenCalledWith('s1');

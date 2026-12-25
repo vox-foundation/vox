@@ -122,6 +122,20 @@
       "digest": "xxh3_128:15aa8e41a416ac7ac8471f24d1d55906",
       "split_role": "cross_benchmark_control",
       "training_eligible": false
+    },
+    "oratio_powered_105": {
+      "path": "mens/data/v118_powered/oratio_powered_105.v1.jsonl",
+      "items": 108,
+      "digest": "xxh3_128:39d870e769e7a594ca6e3baaa1eb0914",
+      "split_role": "primary",
+      "training_eligible": false
+    },
+    "oratio_sealed_confirm": {
+      "path": "mens/data/v118_powered/oratio_sealed_confirm.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:f2781f919b10af7f20209b5ce10a2535",
+      "split_role": "sealed_confirm",
+      "training_eligible": false
     }
   }
 }

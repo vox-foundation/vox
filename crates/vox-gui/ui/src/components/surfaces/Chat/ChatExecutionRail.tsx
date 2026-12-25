@@ -293,7 +293,9 @@ export function ChatExecutionRail({
       .then((rows) => {
         if (!cancelled) setGitCheckpoints(rows);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.debug('[ChatExecutionRail] async call failed:', err);
+      });
     return () => {
       cancelled = true;
     };
@@ -335,7 +337,9 @@ export function ChatExecutionRail({
           setSessionPosture(dto);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.debug('[ChatExecutionRail] async call failed:', err);
+      });
     return () => {
       cancelled = true;
     };
@@ -425,7 +429,9 @@ export function ChatExecutionRail({
           setContextPins(pins);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.debug('[ChatExecutionRail] async call failed:', err);
+      });
     return () => {
       cancelled = true;
     };
@@ -433,7 +439,9 @@ export function ChatExecutionRail({
 
   const broadcastPins = (next: SessionContextPin[]) => {
     setContextPins(next);
-    void setSessionContextPins(sessionId ?? null, next).catch(() => {});
+    void setSessionContextPins(sessionId ?? null, next).catch((err) => {
+      console.debug('[ChatExecutionRail] setSessionContextPins failed:', err);
+    });
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('vox:context-pins-change', { detail: { pins: next, source: 'rail' } }),
@@ -464,7 +472,9 @@ export function ChatExecutionRail({
     setAddedTasks((prev) => [...prev, { id, title: trimmed, status: 'pending', priority: 2 }]);
     setNewTaskTitle('');
     recordTaskLedgerOp({ kind: 'add', taskId: id, title: trimmed, status: 'pending', priority: 2, actor: 'human' });
-    void hopperSubmit(trimmed, []).catch(() => {});
+    void hopperSubmit(trimmed, []).catch((err) => {
+      console.debug('[ChatExecutionRail] hopperSubmit failed:', err);
+    });
   };
 
   const handleToggleTaskStatus = (task: ChatExecutionTask) => {
@@ -476,7 +486,9 @@ export function ChatExecutionRail({
     }));
     recordTaskLedgerOp({ kind: 'status', taskId: task.id, title: task.title, status: nextStatus, actor: 'human' });
     if (nextStatus === 'completed') {
-      void hopperMarkDone(task.id).catch(() => {});
+      void hopperMarkDone(task.id).catch((err) => {
+        console.debug('[ChatExecutionRail] hopperMarkDone failed:', err);
+      });
     }
   };
 
@@ -488,7 +500,9 @@ export function ChatExecutionRail({
       [task.id]: { ...prev[task.id], priority: nextPriority },
     }));
     recordTaskLedgerOp({ kind: 'priority', taskId: task.id, title: task.title, priority: nextPriority, actor: 'human' });
-    void hopperReprioritize(task.id, nextPriority).catch(() => {});
+    void hopperReprioritize(task.id, nextPriority).catch((err) => {
+      console.debug('[ChatExecutionRail] hopperReprioritize failed:', err);
+    });
   };
 
   const handleDoubtTask = (task: ChatExecutionTask) => {
@@ -497,7 +511,9 @@ export function ChatExecutionRail({
       [task.id]: { ...prev[task.id], status: 'doubted' },
     }));
     recordTaskLedgerOp({ kind: 'doubt', taskId: task.id, title: task.title, status: 'doubted', reason: 'Flagged from Execution Rail', actor: 'human' });
-    void doubtOrchestratorTask(task.id, 'Flagged from Execution Rail').catch(() => {});
+    void doubtOrchestratorTask(task.id, 'Flagged from Execution Rail').catch((err) => {
+      console.debug('[ChatExecutionRail] doubtOrchestratorTask failed:', err);
+    });
   };
 
   const handleVerifyTask = (task: ChatExecutionTask) => {
@@ -506,7 +522,9 @@ export function ChatExecutionRail({
       [task.id]: { ...prev[task.id], status: 'verifying' },
     }));
     recordTaskLedgerOp({ kind: 'verify', taskId: task.id, title: task.title, status: 'verifying', actor: 'human' });
-    void forceOrchestratorVerify(task.id).catch(() => {});
+    void forceOrchestratorVerify(task.id).catch((err) => {
+      console.debug('[ChatExecutionRail] forceOrchestratorVerify failed:', err);
+    });
   };
 
   const handleStartEditTask = (task: ChatExecutionTask) => {
@@ -522,7 +540,9 @@ export function ChatExecutionRail({
         [taskId]: { ...prev[taskId], title: trimmed },
       }));
       recordTaskLedgerOp({ kind: 'edit', taskId, title: trimmed, actor: 'human' });
-      void hopperRename(taskId, trimmed).catch(() => {});
+      void hopperRename(taskId, trimmed).catch((err) => {
+        console.debug('[ChatExecutionRail] hopperRename failed:', err);
+      });
     }
     setEditingTaskId(null);
   };
@@ -534,7 +554,9 @@ export function ChatExecutionRail({
       return next;
     });
     recordTaskLedgerOp({ kind: 'remove', taskId: task.id, title: task.title, actor: 'human' });
-    void hopperCancel(task.id).catch(() => {});
+    void hopperCancel(task.id).catch((err) => {
+      console.debug('[ChatExecutionRail] hopperCancel failed:', err);
+    });
   };
 
   const handleAddContextPin = () => {
@@ -1024,7 +1046,9 @@ export function ChatExecutionRail({
                             : prev,
                         );
                       })
-                      .catch(() => {});
+                      .catch((err) => {
+        console.debug('[ChatExecutionRail] async call failed:', err);
+      });
                   }
                 : undefined
             }
@@ -1036,7 +1060,9 @@ export function ChatExecutionRail({
                     setBudget(updated);
                   }
                 })
-                .catch(() => {});
+                .catch((err) => {
+        console.debug('[ChatExecutionRail] async call failed:', err);
+      });
             }}
           />
         )}
