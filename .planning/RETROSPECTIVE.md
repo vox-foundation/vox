@@ -1,5 +1,35 @@
 # Project Retrospective
 
+## Milestone: v12.1 (`workspace-context-spokes-v121`) — Workspace-Aware Polyglot Context, Honest Spoke Routing & Multi-Language Oratio (+ Build-Broker Hardening)
+
+**Shipped:** 2026-12-25 | **Phases:** `6` (`Phases 684–689`) | **Requirements:** `24/24` (`100%`) | **PR:** #905 (`8cd57a0d2856d5728706d2e10f854403db802bb2`, 90 files, +7,902 / -360)
+**Workstream:** `.planning/workstreams/workspace-context-spokes-v121/`
+
+### What Was Built
+- **Phase 684 (`DETECT-01..04`):** Bounded zero-subprocess `probe_workspace_fingerprint` (`vox-repository`) and pure Layer-0 `resolve_workspace_turn_context` (`vox-orchestrator-types`) enforcing strict 4-tier precedence (`ExplicitOverride > TurnSignals > RepoFingerprint > General`) with zero silent `VoxLang` defaults and zero new crate edges.
+- **Phase 685 (`HARNESS-01..04`):** Day-stable KV-preserving polyglot system prompts, volatile turn riders, polyglot tool ranking, Vox-monorepo-scoped Rust policies (keeping `unlinked_crates` for external Rust), and bounded polyglot post-write checks (`python3 -I -B`, `gofmt -e`, pure-Rust TS/JS/Svelte).
+- **Phases 686–687 (`ROUTE-01..04`, `ORATIO-01..04`):** Live `SpokeRoutingPolicy` + `prior_spoke` carryover across `decide()`, `resolve.rs`, and `oMLX` (excluding `vox-lang`/`vox-arch` LoRAs on foreign-language turns across all 4 clutches); expanded multi-language `DomainMode` (`Auto | General | Vox | VoxArch | Rust | TypeScript | Python | Go | Shell`), language-scoped confusion maps, parameterized correction prompts, and live `IdeContext` across `vox-speech`, `vox-plugin-speech`, MCP, CLI, and GUI mic capture.
+- **Phases 688–689 (`GUI-CFG-01..04`, `VERIFY-01..04`) + Build-Broker Hardening:** `VoxConfig` persistence, `Loquela` `Target` (`Alt+L`), `BottomStatusBarRoutingPopover` `Spoke policy`, `OratioStudioView` `Code Domain`, `<TurnProvenancePill>` live receipts (`2,625/2,625` Vitest + Playwright, `439/439` `vox-gui` Rust tests), 7-scenario integration matrix, and P0/P1 `vox-cargo-shim`/`vox-build-queue` PGID signal forwarding, CPU/memory admission, `slot_fast` lane, and post-queue `--broker-run-timeout`.
+
+### What Worked
+- **Cross-Model Doubt-Driven Audits (OpenAI Codex `gpt-6-luna`, 3 cycles):** Caught 19 real edge cases across serde parity, fallback precedence, prompt-cache boundaries, and `Oratio` confusion rules before PR creation.
+- **5-Axis `/gsd-code-review --fix` + Retroactive STRIDE (`689-REVIEW.md`, `689-SECURITY.md`):** Surfaced and fixed `exec_real` signal-handler inheritance (`CR-01`), Stage A signal polling (`WR-01`), `slot_aware_build_jobs` counting (`WR-02`), and `[workspace]` comment matching (`WR-03`) before CI.
+- **Clean Temporary PR Worktree Isolation:** Keeping PR #905 commits cherry-picked on clean `origin/main` worktrees prevented 130+ sibling workstream WIP files from leaking into PR history or triggering unrelated `honesty-guard` blocks.
+
+### What Was Inefficient
+- **Hosted CI Runner Contention & Concurrency Wedging:** Pushing fixes while an older `CI` workflow still had a job in `queued` left new `CI` runs stuck in `pending` until explicitly `force-cancel`ed via GitHub API; additionally `vox-gui` Rust tests couldn't run locally without release sidecar binaries, causing 2 small DTO/test round-trips caught in hosted CI.
+- **Env-Var Schema `kind` Drift:** Appending `kind: "integer"` instead of `kind: "int"` to `contracts/config/env-vars.v1.yaml` and not immediately running `vox ci command-sync --write` caused one `pre-push` retry (caught cleanly before remote push).
+
+### Patterns Established
+- Always pair any `contracts/config/env-vars.v1.yaml` edit with schema check (`kind: int|bool|string|path`) + `vox ci command-sync --write`.
+- After pushing an update to a PR with a queued `CI` run on `vox`, immediately check for `status: "pending"` runs and `force-cancel` superseded queued runs.
+- Keep Layer-0 cross-surface enums (`WorkspaceTargetProfile`, `CodeLanguage`, `SpokeRoutingPolicy`) in `vox-orchestrator-types` to guarantee zero new workspace crate edges.
+
+### Key Lessons
+- When changing a default from `General` to `Auto` (`VOX_ORATIO_DOMAIN_MODE`) or tightening local-fast-path routing (`ROUTE-03`), audit existing unit tests that omit the field expecting the old implicit fallback (`mic.rs`, `message/tests.rs`, `ast_slice_and_preflight.rs`).
+
+---
+
 ## Milestone: v7.8 (`local-model-lifecycle-v78`) — Lease-Managed Local Model Supervision, Progressive MENS Readiness, Multi-Factor Auto Model Scoring, Populi QUIC Mesh Inference & Progressive-Disclosure Chat Provenance
 
 **Shipped:** 2026-12-10 | **Phases:** `6` (`Phases 459–464`) | **Requirements:** `24/24` (`100%`)  

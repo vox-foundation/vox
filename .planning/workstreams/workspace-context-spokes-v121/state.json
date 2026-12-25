@@ -2,11 +2,14 @@
   "contract": "1.0.0",
   "flavor": "core",
   "milestone": "v12.1",
+  "status": "archived",
+  "merged_pr": 905,
+  "merge_commit": "8cd57a0d2856d5728706d2e10f854403db802bb2",
   "phases": ["684", "685", "686", "687", "688", "689"],
   "next": {
-    "command": "/gsd-complete-milestone",
-    "label": "Complete Milestone v12.1 after PR #905 merges",
-    "reason": "PR #905 open on feat/v121-workspace-context-spokes -> main (https://github.com/vox-foundation/vox/pull/905)"
+    "command": "/gsd-new-milestone",
+    "label": "Start next milestone",
+    "reason": "Milestone v12.1 shipped via PR #905 (8cd57a0d2) and archived"
   },
-  "updated_at": "2026-12-25T12:38:00.000Z"
+  "updated_at": "2026-12-25T19:00:00.000Z"
 }
