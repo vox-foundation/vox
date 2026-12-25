@@ -83,6 +83,8 @@ pub const EXTERNAL_EFFECT_TOOLS: &[&str] = &[
     "vox_scientia_publication_submit_local",
     "vox_skill_add",
     "vox_skill_install",
+    "vox_skill_remove",
+    "vox_workspace_mcp_refresh",
 ];
 
 /// Shell command execution tools subject to history rewrite pattern matching.
