@@ -43,7 +43,7 @@ struct Inner {
     order: VecDeque<String>,
 }
 
-/// Per-endpoint outcomes with an expiry; at most [`MAX_ENDPOINTS`] endpoints. Time is passed in.
+/// Per-endpoint outcomes with an expiry; at most `MAX_ENDPOINTS` endpoints. Time is passed in.
 #[derive(Debug, Default)]
 pub struct ModelCheckCache {
     inner: Mutex<Inner>,

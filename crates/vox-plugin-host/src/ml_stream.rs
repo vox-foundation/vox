@@ -1,4 +1,4 @@
-//! Host-side plumbing for [`MlBackend::run_inference_streaming`], so callers pass a plain
+//! Host-side plumbing for `MlBackend::run_inference_streaming`, so callers pass a plain
 //! Rust closure instead of building an abi_stable `TokenSink` trait object themselves.
 
 use abi_stable::{RMut, erased_types::TD_Opaque, std_types::RBox, std_types::RStr};

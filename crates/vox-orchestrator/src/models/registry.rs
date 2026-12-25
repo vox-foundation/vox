@@ -772,7 +772,7 @@ impl ModelRegistry {
         self.scoreboard.get(model_id)
     }
 
-    /// Apply a cached [`AutonomicScoringOverlay`] without clobbering richer live values (`SCORE-02`).
+    /// Apply a cached `AutonomicScoringOverlay` without clobbering richer live values (`SCORE-02`).
     pub fn apply_autonomic_scoring_overlay(&mut self, overlay: &AutonomicScoringOverlay) {
         if !overlay.scoreboard_rows.is_empty() {
             self.inject_scoreboard_latency(&overlay.scoreboard_rows);

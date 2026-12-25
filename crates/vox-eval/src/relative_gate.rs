@@ -285,7 +285,7 @@ pub fn exact_mcnemar_power(n: usize, effect_delta: f64, discordant_rate: f64, al
 /// Minimum paired sample size `n` needed to reach `target_power` under [`exact_mcnemar_power`].
 ///
 /// Returns `0` when `target_power <= 0.0`, and `usize::MAX` if `target_power` cannot be
-/// achieved within [`MAX_POWER_SEARCH_N`] (or inputs are degenerate).
+/// achieved within `MAX_POWER_SEARCH_N` (or inputs are degenerate).
 #[must_use]
 pub fn min_n_for_power(
     target_power: f64,

@@ -6,7 +6,7 @@
 //! when the serve `/metrics` prefix-cache hit-token counter agrees with what the cell claims
 //! (hit cells must hit, miss cells must not); an invalid cell is kept for diagnosis and feeds no
 //! decision. Prompts are a fixed synthetic corpus, and the only network boundary is
-//! [`check_loopback`]. The backend is a label only: the same command runs on any host.
+//! `check_loopback`. The backend is a label only: the same command runs on any host.
 
 use std::path::PathBuf;
 use std::time::Duration;

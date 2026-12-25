@@ -438,8 +438,8 @@ fn ci_gate_is_hosted_capped_and_owns_required_context() {
         "affected args must never build vox-gui"
     );
     assert!(
-        yml.contains("needs: [linux, tests, ui]"),
-        "required context aggregates linux + sharded tests + ui; windows is warn-only"
+        yml.contains("needs: [linux, tests, ui, gui-rust]"),
+        "required context aggregates linux + sharded tests + ui + gui-rust; windows is warn-only"
     );
     assert!(
         yml.contains("cargo deny check licenses bans sources"),
@@ -480,7 +480,7 @@ fn ci_gate_job_runs_unconditionally_and_checks_both_deps() {
         "gate must not gate on !cancelled() — see required_context_guard.rs module doc"
     );
     assert!(
-        yml.contains(r#"[ "$LINUX" = success ]"#),
+        yml.contains(r#"[ "$GUI_RUST" = success ]"#) && yml.contains(r#"[ "$LINUX" = success ]"#),
         "gate must explicitly check linux succeeded"
     );
     assert!(
