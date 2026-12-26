@@ -1731,18 +1731,6 @@ operations:
 - surface: vox-cli
   path:
   - chat
-  - history
-  status: active
-  latin_ns: null
-  product_lane: platform
-  feature_gate: null
-  catalog_group: null
-  ref_cli_required: false
-  reachability_required: null
-  handler_rust: null
-- surface: vox-cli
-  path:
-  - chat
   - posture
   status: active
   latin_ns: null
@@ -9963,18 +9951,6 @@ operations:
 - surface: vox-cli
   path:
   - model
-  - set
-  status: active
-  latin_ns: null
-  product_lane: platform
-  feature_gate: null
-  catalog_group: null
-  ref_cli_required: false
-  reachability_required: null
-  handler_rust: null
-- surface: vox-cli
-  path:
-  - model
   - bench
   status: active
   latin_ns: null
@@ -10346,6 +10322,18 @@ operations:
   ref_cli_required: false
   reachability_required: null
   handler_rust: commands::model::scoreboard
+- surface: vox-cli
+  path:
+  - model
+  - set
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
 - surface: vox-cli
   path:
   - model

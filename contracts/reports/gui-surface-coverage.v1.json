@@ -10,6 +10,34 @@
       "feature_gate": null
     },
     {
+      "path": "approvals allowlist",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals allowlist add",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals allowlist list",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals approve",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals list",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals reject",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals show",
+      "feature_gate": null
+    },
+    {
       "path": "architect",
       "feature_gate": "codex|stub-check"
     },
@@ -518,6 +546,22 @@
       "feature_gate": null
     },
     {
+      "path": "chat fork",
+      "feature_gate": null
+    },
+    {
+      "path": "chat posture",
+      "feature_gate": null
+    },
+    {
+      "path": "chat rewind",
+      "feature_gate": null
+    },
+    {
+      "path": "chat sessions",
+      "feature_gate": null
+    },
+    {
       "path": "check",
       "feature_gate": null
     },
@@ -847,6 +891,10 @@
     },
     {
       "path": "ci gui-catalog-parity",
+      "feature_gate": null
+    },
+    {
+      "path": "ci gui-cli-claims",
       "feature_gate": null
     },
     {
@@ -3146,6 +3194,10 @@
       "feature_gate": null
     },
     {
+      "path": "model active",
+      "feature_gate": null
+    },
+    {
       "path": "model bench",
       "feature_gate": null
     },
@@ -3263,6 +3315,10 @@
     },
     {
       "path": "model scoreboard",
+      "feature_gate": null
+    },
+    {
+      "path": "model set",
       "feature_gate": null
     },
     {
@@ -4222,6 +4278,30 @@
       "feature_gate": null
     },
     {
+      "path": "tasks cancel",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks done",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks list",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks rename",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks reprioritize",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks submit",
+      "feature_gate": null
+    },
+    {
       "path": "telemetry",
       "feature_gate": null
     },
@@ -4379,6 +4459,13 @@
     "answer.question",
     "apply.structured.edit",
     "approvals",
+    "approvals.allowlist",
+    "approvals.allowlist.add",
+    "approvals.allowlist.list",
+    "approvals.approve",
+    "approvals.list",
+    "approvals.reject",
+    "approvals.show",
     "architect",
     "ars",
     "ars.ludus",
@@ -4561,14 +4648,18 @@
     "chat",
     "chat.compact.up.to",
     "chat.edit.message.in.place",
+    "chat.fork",
     "chat.history",
     "chat.message",
+    "chat.posture",
     "chat.queue.steer",
     "chat.regenerate",
+    "chat.rewind",
     "chat.session.append",
     "chat.session.archive",
     "chat.session.create",
     "chat.session.rename",
+    "chat.sessions",
     "chat.stream.cancel",
     "chat.stream.resume",
     "check",
@@ -4660,6 +4751,7 @@
     "ci.grammar-export-check",
     "ci.grammar-ssot-parity",
     "ci.gui-catalog-parity",
+    "ci.gui-cli-claims",
     "ci.gui-honesty",
     "ci.gui-smoke",
     "ci.gui-surface-coverage",
@@ -5369,6 +5461,7 @@
     "migrate.names",
     "migrate.web",
     "model",
+    "model.active",
     "model.bench",
     "model.cas",
     "model.cas.ls",
@@ -5399,6 +5492,7 @@
     "model.pricing.show",
     "model.rollup",
     "model.scoreboard",
+    "model.set",
     "model.shadow",
     "model.show",
     "models.preference.set",
@@ -5785,6 +5879,12 @@
     "sync",
     "task.status",
     "tasks",
+    "tasks.cancel",
+    "tasks.done",
+    "tasks.list",
+    "tasks.rename",
+    "tasks.reprioritize",
+    "tasks.submit",
     "telemetry",
     "telemetry.account",
     "telemetry.account.opt-in",

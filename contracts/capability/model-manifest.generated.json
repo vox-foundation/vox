@@ -4207,6 +4207,85 @@
       "curated": true
     },
     {
+      "capability_id": "cli.approvals.allowlist",
+      "cli_path": [
+        "approvals",
+        "allowlist"
+      ],
+      "implicit": false,
+      "title": "Approvals Allowlist",
+      "description_model": "CLI operation `vox approvals allowlist`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.allowlist.add",
+      "cli_path": [
+        "approvals",
+        "allowlist",
+        "add"
+      ],
+      "implicit": false,
+      "title": "Approvals Allowlist Add",
+      "description_model": "CLI operation `vox approvals allowlist add`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.allowlist.list",
+      "cli_path": [
+        "approvals",
+        "allowlist",
+        "list"
+      ],
+      "implicit": false,
+      "title": "Approvals Allowlist List",
+      "description_model": "CLI operation `vox approvals allowlist list`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.approve",
+      "cli_path": [
+        "approvals",
+        "approve"
+      ],
+      "implicit": false,
+      "title": "Approvals Approve",
+      "description_model": "CLI operation `vox approvals approve`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.list",
+      "cli_path": [
+        "approvals",
+        "list"
+      ],
+      "implicit": false,
+      "title": "Approvals List",
+      "description_model": "CLI operation `vox approvals list`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.reject",
+      "cli_path": [
+        "approvals",
+        "reject"
+      ],
+      "implicit": false,
+      "title": "Approvals Reject",
+      "description_model": "CLI operation `vox approvals reject`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals.show",
+      "cli_path": [
+        "approvals",
+        "show"
+      ],
+      "implicit": false,
+      "title": "Approvals Show",
+      "description_model": "CLI operation `vox approvals show`",
+      "curated": true
+    },
+    {
       "capability_id": "cli.architect",
       "cli_path": [
         "architect"
@@ -5698,6 +5777,50 @@
       "curated": true
     },
     {
+      "capability_id": "cli.chat.fork",
+      "cli_path": [
+        "chat",
+        "fork"
+      ],
+      "implicit": false,
+      "title": "Chat Fork",
+      "description_model": "CLI operation `vox chat fork`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.chat.posture",
+      "cli_path": [
+        "chat",
+        "posture"
+      ],
+      "implicit": false,
+      "title": "Chat Posture",
+      "description_model": "CLI operation `vox chat posture`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.chat.rewind",
+      "cli_path": [
+        "chat",
+        "rewind"
+      ],
+      "implicit": false,
+      "title": "Chat Rewind",
+      "description_model": "CLI operation `vox chat rewind`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.chat.sessions",
+      "cli_path": [
+        "chat",
+        "sessions"
+      ],
+      "implicit": false,
+      "title": "Chat Sessions",
+      "description_model": "CLI operation `vox chat sessions`",
+      "curated": true
+    },
+    {
       "capability_id": "cli.check",
       "cli_path": [
         "check"
@@ -6697,6 +6820,17 @@
       "title": "Ci Gui-catalog-parity",
       "description_model": "CLI operation `vox ci gui-catalog-parity`",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.ci.gui-cli-claims",
+      "cli_path": [
+        "ci",
+        "gui-cli-claims"
+      ],
+      "implicit": false,
+      "title": "Ci Gui Cli Claims",
+      "description_model": "CLI operation `vox ci gui-cli-claims`",
       "curated": true
     },
     {
@@ -13633,6 +13767,17 @@
       "curated": true
     },
     {
+      "capability_id": "cli.model.active",
+      "cli_path": [
+        "model",
+        "active"
+      ],
+      "implicit": false,
+      "title": "Model Active",
+      "description_model": "CLI operation `vox model active`",
+      "curated": true
+    },
+    {
       "capability_id": "cli.model.bench",
       "cli_path": [
         "model",
@@ -13987,6 +14132,17 @@
       "implicit": false,
       "title": "Model Scoreboard",
       "description_model": "CLI operation `vox model scoreboard`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.set",
+      "cli_path": [
+        "model",
+        "set"
+      ],
+      "implicit": false,
+      "title": "Model Set",
+      "description_model": "CLI operation `vox model set`",
       "curated": true
     },
     {
@@ -16711,6 +16867,72 @@
       "title": "Tasks",
       "description_model": "CLI operation `vox tasks`",
       "side_effect_class": "remote_mutation",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.cancel",
+      "cli_path": [
+        "tasks",
+        "cancel"
+      ],
+      "implicit": false,
+      "title": "Tasks Cancel",
+      "description_model": "CLI operation `vox tasks cancel`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.done",
+      "cli_path": [
+        "tasks",
+        "done"
+      ],
+      "implicit": false,
+      "title": "Tasks Done",
+      "description_model": "CLI operation `vox tasks done`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.list",
+      "cli_path": [
+        "tasks",
+        "list"
+      ],
+      "implicit": false,
+      "title": "Tasks List",
+      "description_model": "CLI operation `vox tasks list`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.rename",
+      "cli_path": [
+        "tasks",
+        "rename"
+      ],
+      "implicit": false,
+      "title": "Tasks Rename",
+      "description_model": "CLI operation `vox tasks rename`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.reprioritize",
+      "cli_path": [
+        "tasks",
+        "reprioritize"
+      ],
+      "implicit": false,
+      "title": "Tasks Reprioritize",
+      "description_model": "CLI operation `vox tasks reprioritize`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks.submit",
+      "cli_path": [
+        "tasks",
+        "submit"
+      ],
+      "implicit": false,
+      "title": "Tasks Submit",
+      "description_model": "CLI operation `vox tasks submit`",
       "curated": true
     },
     {
