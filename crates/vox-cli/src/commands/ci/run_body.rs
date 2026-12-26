@@ -675,6 +675,20 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                 vox_cli_ci::gui_tour_parity::Freshness::Strict
             },
         ),
+        CiCmd::L10nCheck => {
+            let report = crate::l10n_engine::check::run_l10n_check(&root)?;
+            if !report.errors.is_empty() {
+                for err in &report.errors {
+                    eprintln!("l10n-check ERROR: {err}");
+                }
+                anyhow::bail!("l10n-check failed with {} error(s)", report.errors.len());
+            }
+            println!(
+                "l10n-check OK ({} files, {} entries)",
+                report.checked_files, report.checked_entries
+            );
+            Ok(())
+        }
         CiCmd::LineEndings { all, base, autofix } => {
             vox_cli_ci::line_endings::run(&root, all, base, autofix)
         }

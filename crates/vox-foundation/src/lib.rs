@@ -22,6 +22,7 @@
 //!
 //! Use paths are unchanged — e.g. `vox_foundation::primitives::backoff::expo_backoff`.
 
+pub mod l10n;
 pub mod primitives;
 pub mod protocol;
 pub mod tracing;
