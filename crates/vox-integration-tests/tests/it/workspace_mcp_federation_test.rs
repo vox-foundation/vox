@@ -39,19 +39,14 @@ async fn federated_resource_appears_in_surface_and_reads() {
     assert_eq!(text, "ok");
 }
 
-#[tokio::test]
-async fn workspace_mcp_refresh_is_refused_by_the_rule_of_two() {
-    // Scans workspace files (private), loads external MCP definitions (untrusted) and rewrites
-    // server state (mutation): all three Rule-of-Two axes alone, and not a floored tool, so
-    // dispatch refuses it by design. The handler's diagnostics are covered in-crate in
-    // `dispatch_domains::mens_populi::tests::workspace_mcp_refresh_returns_diagnostics`.
-    let state = ServerState::new_full(OrchestratorConfig::default());
-    let resp = handle_tool_call(&state, "vox_workspace_mcp_refresh", serde_json::json!({}))
-        .await
-        .unwrap();
-    let v: serde_json::Value = serde_json::from_str(&resp).unwrap();
-    assert_eq!(v["success"], false, "expected a refusal: {resp}");
-    assert!(resp.contains("Meta Rule of Two violation"), "{resp}");
+// Dispatch parks this tool for a human decision (up to five minutes), so the test checks the
+// routing rather than calling it. The handler's diagnostics are covered in-crate in
+// `dispatch_domains::mens_populi::tests::workspace_mcp_refresh_returns_diagnostics`.
+#[test]
+fn workspace_mcp_refresh_needs_human_confirmation() {
+    assert!(vox_orchestrator_mcp::profiles::rule_of_two_human_confirmed(
+        "vox_workspace_mcp_refresh"
+    ));
 }
 
 #[test]
