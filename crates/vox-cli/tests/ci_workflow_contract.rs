@@ -914,6 +914,14 @@ fn every_vox_gui_compile_stages_sidecars_from_tauri_conf() {
     }
 }
 
+fn yaml_on_mapping(doc: &serde_yaml::Value) -> &serde_yaml::Mapping {
+    let map = doc.as_mapping().expect("workflow root must be a mapping");
+    map.get(serde_yaml::Value::String("on".into()))
+        .or_else(|| map.get(serde_yaml::Value::Bool(true)))
+        .and_then(serde_yaml::Value::as_mapping)
+        .expect("workflow `on:` must be a mapping")
+}
+
 #[test]
 fn docs_drift_refresh_opens_draft_pr_only() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -921,33 +929,167 @@ fn docs_drift_refresh_opens_draft_pr_only() {
     let yml = std::fs::read_to_string(&wf_path)
         .unwrap_or_else(|e| panic!("read docs-drift-refresh.yml: {e}"));
 
+    let doc: serde_yaml::Value =
+        serde_yaml::from_str(&yml).expect("docs-drift-refresh.yml must parse as YAML");
+    assert_eq!(
+        doc["name"].as_str(),
+        Some("Docs Drift Refresh"),
+        "docs-drift-refresh.yml must keep stable workflow name for nightly-report.yml"
+    );
+
+    let on_map = yaml_on_mapping(&doc);
+    let trigger_names: Vec<&str> = on_map
+        .keys()
+        .filter_map(serde_yaml::Value::as_str)
+        .collect();
     assert!(
-        yml.contains("--draft"),
-        "docs-drift-refresh.yml must open PRs with --draft"
+        !trigger_names.contains(&"push")
+            && !trigger_names.contains(&"pull_request")
+            && !trigger_names.contains(&"pull_request_target"),
+        "docs-drift-refresh.yml must NEVER trigger on push, pull_request, or pull_request_target; got {trigger_names:?}"
+    );
+    assert_eq!(
+        trigger_names.len(),
+        2,
+        "docs-drift-refresh.yml must trigger strictly on schedule + workflow_dispatch; got {trigger_names:?}"
+    );
+    let schedule = on_map
+        .get(serde_yaml::Value::String("schedule".into()))
+        .and_then(serde_yaml::Value::as_sequence)
+        .expect("docs-drift-refresh.yml must define on.schedule");
+    assert!(
+        schedule
+            .iter()
+            .any(|item| item["cron"].as_str() == Some("23 4 * * *")),
+        "docs-drift-refresh.yml must run daily at cron '23 4 * * *'"
     );
     assert!(
-        !yml.contains("pr merge") && !yml.contains("--auto"),
-        "docs-drift-refresh.yml must NEVER auto-merge or call `gh pr merge`"
+        on_map.contains_key(serde_yaml::Value::String("workflow_dispatch".into())),
+        "docs-drift-refresh.yml must support workflow_dispatch"
+    );
+
+    assert_eq!(
+        doc["concurrency"]["group"].as_str(),
+        Some("docs-drift-refresh-single-writer"),
+        "docs-drift-refresh.yml must use dedicated single-writer concurrency group"
+    );
+    assert_eq!(
+        doc["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(true),
+        "docs-drift-refresh.yml must set concurrency.cancel-in-progress: true"
+    );
+    assert_eq!(
+        doc["permissions"]["contents"].as_str(),
+        Some("read"),
+        "top-level permissions.contents must be read"
+    );
+
+    let job = &doc["jobs"]["refresh-drift-reports"];
+    assert_eq!(
+        job["timeout-minutes"].as_u64(),
+        Some(30),
+        "refresh-drift-reports must set timeout-minutes: 30"
+    );
+    assert_eq!(
+        job["permissions"]["contents"].as_str(),
+        Some("write"),
+        "refresh-drift-reports requires contents: write"
+    );
+    assert_eq!(
+        job["permissions"]["pull-requests"].as_str(),
+        Some("write"),
+        "refresh-drift-reports requires pull-requests: write"
+    );
+
+    let steps = job["steps"]
+        .as_sequence()
+        .expect("refresh-drift-reports steps must be a sequence");
+    let checkout_steps: Vec<&serde_yaml::Value> = steps
+        .iter()
+        .filter(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/checkout@"))
+        })
+        .collect();
+    assert!(
+        !checkout_steps.is_empty(),
+        "refresh-drift-reports must have an actions/checkout step"
+    );
+    for step in checkout_steps {
+        assert_eq!(
+            step["uses"].as_str(),
+            Some("actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"),
+            "docs-drift-refresh.yml must pin immutable actions/checkout SHA"
+        );
+        assert_eq!(
+            step["with"]["fetch-depth"].as_u64(),
+            Some(0),
+            "docs-drift-refresh.yml checkout must use fetch-depth: 0"
+        );
+        assert_eq!(
+            step["with"]["persist-credentials"].as_bool(),
+            Some(false),
+            "docs-drift-refresh.yml checkout must set persist-credentials: false"
+        );
+    }
+
+    // Ordering: capture PREV_LEDGER_HEAD and run wiki-sync --since-commit before --update-ledger.
+    let prev_head_pos = yml
+        .find("PREV_LEDGER_HEAD")
+        .expect("docs-drift-refresh.yml must capture PREV_LEDGER_HEAD from ledger.v1.json");
+    let update_ledger_pos = yml
+        .find("audit docs --update-ledger --write-findings")
+        .expect("docs-drift-refresh.yml must run audit docs --update-ledger --write-findings");
+    assert!(
+        prev_head_pos < update_ledger_pos,
+        "docs-drift-refresh.yml must read PREV_LEDGER_HEAD before running --update-ledger"
+    );
+    let wiki_sync_pos = yml
+        .find("ci wiki-sync --write")
+        .expect("docs-drift-refresh.yml must run ci wiki-sync --write");
+    assert!(
+        wiki_sync_pos < update_ledger_pos,
+        "docs-drift-refresh.yml must run ci wiki-sync --write before --update-ledger"
     );
     assert!(
-        yml.contains("audit docs --update-ledger --write-findings"),
-        "docs-drift-refresh.yml must refresh docs freshness ledger and write findings"
+        yml.contains("--since-commit"),
+        "docs-drift-refresh.yml must pass --since-commit to ci wiki-sync --write"
     );
     assert!(
-        yml.contains("ci wiki-sync --write"),
-        "docs-drift-refresh.yml must refresh Tier-1 openwiki docs via `ci wiki-sync --write`"
+        yml.contains("ci test-inventory --output contracts/reports/test-inventory.v1.json"),
+        "docs-drift-refresh.yml must refresh contracts/reports/test-inventory.v1.json"
+    );
+    assert!(
+        yml.contains("ci llms-verified --write"),
+        "docs-drift-refresh.yml must sync curated llms.txt via ci llms-verified --write"
     );
     assert!(
         !yml.contains("docs-reality"),
-        "docs-drift-refresh.yml must NOT contain broken subcommand docs-reality"
+        "docs-drift-refresh.yml must NOT contain retired subcommand docs-reality"
     );
     assert!(
         yml.contains("scripts/lychee-triage.vox"),
         "docs-drift-refresh.yml must run scripts/lychee-triage.vox"
     );
+
+    // Single-writer separation from docs-self-heal.yml (CI-01 / DOUBT-RECONCILIATION C4).
+    for forbidden in [
+        "bot-metrics.v1.json",
+        "llm-verify-cache.v1.json",
+        "head:bot/doc",
+        "-ge 3",
+    ] {
+        assert!(
+            !yml.contains(forbidden),
+            "docs-drift-refresh.yml must NOT contain `{forbidden}` (owned by docs-self-heal.yml)"
+        );
+    }
+
+    // Stages .md and .mdx docs while excluding docs/src/archive/ without PCRE.
     assert!(
-        yml.contains("head:bot/doc") && yml.contains("-ge 3"),
-        "docs-drift-refresh.yml must cap open bot/doc draft branches to <= 3"
+        yml.contains(r"\.mdx?$") || yml.contains(r"\.(md|mdx)$"),
+        "docs-drift-refresh.yml must stage both .md and .mdx docs"
     );
     assert!(
         yml.contains("docs\\/src\\/archive\\/") || yml.contains("docs/src/archive/"),
@@ -957,11 +1099,74 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         !yml.contains("(?!"),
         "docs-drift-refresh.yml must not use PCRE negative lookahead inside POSIX grep/awk"
     );
+
+    // Deterministic merge-queue lane + isolated .lycheeignore draft PR lane + token docs.
+    assert!(
+        yml.contains("SSOT_AUTOREGEN_TOKEN")
+            && yml.contains("HAS_PAT")
+            && yml.contains("gh pr merge")
+            && yml.contains("--auto --squash")
+            && yml.contains("--draft"),
+        "docs-drift-refresh.yml must enqueue bot/docs-drift-refresh via SSOT_AUTOREGEN_TOKEN (--auto --squash) with --draft fallback"
+    );
+    assert!(
+        yml.contains("bot/docs-drift-refresh") && yml.contains("bot/docs-lychee-triage"),
+        "docs-drift-refresh.yml must separate bot/docs-drift-refresh from bot/docs-lychee-triage"
+    );
+    assert!(
+        !yml.contains("|| git push --force") && !yml.contains("git push --force "),
+        "docs-drift-refresh.yml must NEVER fall back to blind `git push --force`"
+    );
+    assert!(
+        !yml.contains("x-access-token:${GH_TOKEN}@"),
+        "docs-drift-refresh.yml must NOT embed GH_TOKEN in git remote URL argv"
+    );
+    assert!(
+        yml.contains("'docs/src/**/*.mdx'"),
+        "docs-drift-refresh.yml lychee args must cover docs/src/**/*.mdx alongside .md"
+    );
+    let land_step_run = steps
+        .iter()
+        .find(|s| {
+            s["name"].as_str()
+                == Some(
+                    "Land deterministic refresh via merge queue and isolate .lycheeignore draft PR",
+                )
+        })
+        .and_then(|s| s["run"].as_str())
+        .expect("docs-drift-refresh.yml must define Land deterministic refresh step");
+    let (lane1_drift, lane2_triage) = land_step_run
+        .split_once("triage_branch=\"bot/docs-lychee-triage\"")
+        .expect("land step must separate Lane 1 (bot/docs-drift-refresh) from Lane 2 (bot/docs-lychee-triage)");
+    assert!(
+        !lane2_triage.contains("gh pr merge") && !lane2_triage.contains("--auto"),
+        "bot/docs-lychee-triage lane must NEVER call `gh pr merge` or `--auto`"
+    );
+    let (_, after_has_pat) = lane1_drift
+        .split_once("if [ \"$HAS_PAT\" = \"true\" ]; then")
+        .expect("Lane 1 must branch on HAS_PAT == true");
+    let (pat_branch, fallback_branch) = after_has_pat
+        .split_once("\n  else\n")
+        .expect("Lane 1 HAS_PAT branch must have an else fallback");
+    assert!(
+        pat_branch.contains("gh pr merge") && pat_branch.contains("--auto --squash"),
+        "gh pr merge --auto --squash must appear inside the bot/docs-drift-refresh HAS_PAT == true branch"
+    );
+    assert!(
+        !fallback_branch.contains("gh pr merge") && !fallback_branch.contains("--auto"),
+        "Lane 1 GITHUB_TOKEN fallback branch must NOT call `gh pr merge` or `--auto`"
+    );
+    assert!(
+        yml.contains("GITHUB_TOKEN") && yml.to_ascii_lowercase().contains("loop"),
+        "docs-drift-refresh.yml must document GITHUB_TOKEN push behavior and loop prevention"
+    );
     for allowed in [
         "contracts/reports/docs-freshness/ledger.v1.json",
         "contracts/reports/docs-freshness/findings.v1.json",
         "contracts/reports/docs-freshness/metrics.v1.json",
         "contracts/reports/docs-freshness/external-links.v1.json",
+        "contracts/reports/test-inventory.v1.json",
+        "docs/src/.well-known/llms.txt",
         ".lycheeignore",
     ] {
         assert!(
@@ -970,13 +1175,28 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         );
     }
 
-    let doc: serde_yaml::Value =
-        serde_yaml::from_str(&yml).expect("docs-drift-refresh.yml must parse as YAML");
-    assert_eq!(
-        doc["permissions"]["contents"].as_str(),
-        Some("read"),
-        "top-level permissions.contents must be read"
+    // Verify docs-deploy.yml watches ledger.v1.json specifically without wildcard churn.
+    let deploy_yml = std::fs::read_to_string(root.join(".github/workflows/docs-deploy.yml"))
+        .expect("read docs-deploy.yml");
+    let deploy_doc: serde_yaml::Value =
+        serde_yaml::from_str(&deploy_yml).expect("docs-deploy.yml must parse as YAML");
+    let deploy_on = yaml_on_mapping(&deploy_doc);
+    let push_paths: Vec<&str> = deploy_on
+        .get(serde_yaml::Value::String("push".into()))
+        .and_then(|p| p["paths"].as_sequence())
+        .expect("docs-deploy.yml on.push.paths must be a sequence")
+        .iter()
+        .filter_map(serde_yaml::Value::as_str)
+        .collect();
+    assert!(
+        push_paths.contains(&"contracts/reports/docs-freshness/ledger.v1.json"),
+        "docs-deploy.yml on.push.paths must watch contracts/reports/docs-freshness/ledger.v1.json"
     );
+    assert!(
+        !push_paths.contains(&"contracts/reports/docs-freshness/**"),
+        "docs-deploy.yml on.push.paths must NOT watch wildcard contracts/reports/docs-freshness/**"
+    );
+
     let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
         .expect("read nightly-report.yml");
     assert!(
@@ -1008,43 +1228,306 @@ fn self_heal_has_no_write_job() {
         "docs-self-heal.yml must not contain placeholder stage-draft-prs write job"
     );
     assert!(
-        yml.contains("audit docs --eval-golden-drift"),
-        "docs-self-heal.yml must run audit docs --eval-golden-drift"
+        !yml.contains("pr merge") && !yml.contains("--auto"),
+        "docs-self-heal.yml must NEVER auto-merge or call `gh pr merge` / `--auto`"
     );
-    assert!(
-        yml.contains("audit docs --verify-llm"),
-        "docs-self-heal.yml must run audit docs --verify-llm"
-    );
-    assert!(
-        yml.contains("openwiki_e2e_integration"),
-        "docs-self-heal.yml must run openwiki_e2e_integration"
-    );
-    assert!(
-        yml.contains("./.github/actions/install-linux-system-deps"),
-        "docs-self-heal.yml must use install-linux-system-deps composite action"
-    );
-    assert!(
-        yml.contains("./.github/actions/setup-rust"),
-        "docs-self-heal.yml must use setup-rust composite action"
-    );
+
     let doc: serde_yaml::Value =
         serde_yaml::from_str(&yml).expect("docs-self-heal.yml must parse as YAML");
+    assert_eq!(
+        doc["name"].as_str(),
+        Some("Docs Self-Heal"),
+        "docs-self-heal.yml must keep stable workflow name for nightly-report.yml"
+    );
+
+    let on_map = yaml_on_mapping(&doc);
+    let trigger_names: Vec<&str> = on_map
+        .keys()
+        .filter_map(serde_yaml::Value::as_str)
+        .collect();
+    assert!(
+        trigger_names.contains(&"schedule") && trigger_names.contains(&"workflow_dispatch"),
+        "docs-self-heal.yml must trigger on schedule and workflow_dispatch"
+    );
+    assert!(
+        !trigger_names.contains(&"pull_request") && !trigger_names.contains(&"pull_request_target"),
+        "docs-self-heal.yml must NEVER trigger on pull_request or pull_request_target"
+    );
+    assert_eq!(
+        trigger_names.len(),
+        2,
+        "docs-self-heal.yml must trigger strictly on schedule + workflow_dispatch; got {trigger_names:?}"
+    );
+    let schedule = on_map
+        .get(serde_yaml::Value::String("schedule".into()))
+        .and_then(serde_yaml::Value::as_sequence)
+        .expect("docs-self-heal.yml schedule must be a sequence");
+    assert!(
+        schedule
+            .iter()
+            .any(|item| item["cron"].as_str() == Some("15 5 * * *")),
+        "docs-self-heal.yml must run daily at cron '15 5 * * *'"
+    );
+
+    assert_eq!(
+        doc["concurrency"]["group"].as_str(),
+        Some("docs-self-heal-single-writer"),
+        "docs-self-heal.yml must use dedicated single-writer concurrency group"
+    );
+    assert_eq!(
+        doc["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(true),
+        "docs-self-heal.yml must set concurrency.cancel-in-progress: true"
+    );
     assert_eq!(
         doc["permissions"]["contents"].as_str(),
         Some("read"),
         "docs-self-heal.yml top-level permissions.contents must be read"
     );
+
     let jobs = doc["jobs"].as_mapping().expect("jobs mapping");
-    for (name, job) in jobs {
-        assert_ne!(
-            job["permissions"]["contents"].as_str(),
-            Some("write"),
-            "docs-self-heal.yml job {name:?} must be read-only (no contents: write)"
+    assert_eq!(
+        jobs.len(),
+        2,
+        "docs-self-heal.yml must define exactly 2 jobs: verify-claims-readonly and open-self-heal-draft-prs"
+    );
+
+    let verify_job = jobs
+        .get(serde_yaml::Value::String("verify-claims-readonly".into()))
+        .expect("missing verify-claims-readonly job");
+    let draft_job = jobs
+        .get(serde_yaml::Value::String("open-self-heal-draft-prs".into()))
+        .expect("missing open-self-heal-draft-prs job");
+
+    for (job_name, job) in [
+        ("verify-claims-readonly", verify_job),
+        ("open-self-heal-draft-prs", draft_job),
+    ] {
+        assert_eq!(
+            job["runs-on"].as_str(),
+            Some("ubuntu-latest"),
+            "{job_name} must run on ubuntu-latest"
         );
-        assert_ne!(
-            job["permissions"]["pull-requests"].as_str(),
-            Some("write"),
-            "docs-self-heal.yml job {name:?} must be read-only (no pull-requests: write)"
+        assert_eq!(
+            job["timeout-minutes"].as_u64(),
+            Some(30),
+            "{job_name} must set timeout-minutes: 30"
         );
+        let steps = job["steps"]
+            .as_sequence()
+            .unwrap_or_else(|| panic!("{job_name} steps must be a sequence"));
+        assert!(
+            steps.iter().any(|s| {
+                s["uses"].as_str() == Some("./.github/actions/install-linux-system-deps")
+            }),
+            "{job_name} must use ./.github/actions/install-linux-system-deps"
+        );
+        assert!(
+            steps
+                .iter()
+                .any(|s| s["uses"].as_str() == Some("./.github/actions/setup-rust")),
+            "{job_name} must use ./.github/actions/setup-rust"
+        );
+        let checkout_steps: Vec<&serde_yaml::Value> = steps
+            .iter()
+            .filter(|s| {
+                s["uses"]
+                    .as_str()
+                    .is_some_and(|u| u.starts_with("actions/checkout@"))
+            })
+            .collect();
+        assert!(
+            !checkout_steps.is_empty(),
+            "{job_name} must have an actions/checkout step"
+        );
+        for step in checkout_steps {
+            assert_eq!(
+                step["uses"].as_str(),
+                Some("actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"),
+                "{job_name} must pin immutable actions/checkout SHA"
+            );
+            assert_eq!(
+                step["with"]["persist-credentials"].as_bool(),
+                Some(false),
+                "{job_name} checkout must set persist-credentials: false"
+            );
+        }
     }
+
+    // Job 1: strictly read-only permissions and bounded Clavis env_only verification.
+    assert_eq!(
+        verify_job["permissions"]["contents"].as_str(),
+        Some("read"),
+        "verify-claims-readonly must have permissions.contents: read"
+    );
+    assert_ne!(
+        verify_job["permissions"]["pull-requests"].as_str(),
+        Some("write"),
+        "verify-claims-readonly must NOT hold pull-requests: write"
+    );
+    let verify_steps = verify_job["steps"].as_sequence().unwrap();
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("openwiki_e2e_integration"))
+        }),
+        "verify-claims-readonly must run openwiki_e2e_integration"
+    );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("audit docs --eval-golden-drift"))
+        }),
+        "verify-claims-readonly must run audit docs --eval-golden-drift"
+    );
+    let verify_llm_step = verify_steps
+        .iter()
+        .find(|s| {
+            s["run"].as_str().is_some_and(|r| {
+                r.contains("audit docs --verify-llm")
+                    && r.contains("--verify-max-claims")
+                    && r.contains("--verify-max-tokens")
+            })
+        })
+        .expect("verify-claims-readonly must run bounded audit docs --verify-llm with --verify-max-claims and --verify-max-tokens");
+    assert_eq!(
+        verify_llm_step["env"]["VOX_SECRETS_BACKEND"].as_str(),
+        Some("env_only"),
+        "verify-llm step must set VOX_SECRETS_BACKEND: env_only"
+    );
+    assert!(
+        verify_llm_step["env"]["OPENROUTER_API_KEY"]
+            .as_str()
+            .is_some_and(|v| v.contains("secrets.OPENROUTER_API_KEY")),
+        "verify-llm step must pass secrets.OPENROUTER_API_KEY"
+    );
+    assert!(
+        verify_llm_step["env"]["GEMINI_API_KEY"]
+            .as_str()
+            .is_some_and(|v| v.contains("secrets.GEMINI_API_KEY")),
+        "verify-llm step must pass secrets.GEMINI_API_KEY"
+    );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/upload-artifact@"))
+                && s["with"]["path"].as_str()
+                    == Some("contracts/reports/docs-freshness/llm-verify-cache.v1.json")
+        }),
+        "verify-claims-readonly must upload contracts/reports/docs-freshness/llm-verify-cache.v1.json as an artifact"
+    );
+
+    // Job 2: gated on schedule || workflow_dispatch, needs verify-claims-readonly, Draft PRs only.
+    assert_eq!(
+        draft_job["needs"].as_str(),
+        Some("verify-claims-readonly"),
+        "open-self-heal-draft-prs must declare needs: verify-claims-readonly"
+    );
+    let draft_if = draft_job["if"]
+        .as_str()
+        .expect("open-self-heal-draft-prs must guard execution with if:");
+    assert!(
+        draft_if.contains("github.event_name == 'schedule'")
+            && draft_if.contains("github.event_name == 'workflow_dispatch'"),
+        "open-self-heal-draft-prs if: must restrict execution to schedule || workflow_dispatch; got `{draft_if}`"
+    );
+    assert_eq!(
+        draft_job["permissions"]["contents"].as_str(),
+        Some("write"),
+        "open-self-heal-draft-prs requires contents: write"
+    );
+    assert_eq!(
+        draft_job["permissions"]["pull-requests"].as_str(),
+        Some("write"),
+        "open-self-heal-draft-prs requires pull-requests: write"
+    );
+    let draft_steps = draft_job["steps"].as_sequence().unwrap();
+    assert!(
+        draft_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/download-artifact@"))
+                && s["with"]["name"]
+                    .as_str()
+                    .is_some_and(|n| n.contains("docs-self-heal-verify-cache-"))
+        }),
+        "open-self-heal-draft-prs must download the refreshed llm-verify-cache.v1.json artifact from Job 1"
+    );
+    assert!(
+        draft_steps.iter().any(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("audit docs --sync-bot-metrics"))
+        }),
+        "open-self-heal-draft-prs must run audit docs --sync-bot-metrics"
+    );
+    let fix_drafts_step = draft_steps
+        .iter()
+        .find(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("scripts/docs-fix-drafts.vox"))
+        })
+        .expect("open-self-heal-draft-prs must invoke scripts/docs-fix-drafts.vox");
+    assert_eq!(
+        fix_drafts_step["env"]["VOX_SECRETS_BACKEND"].as_str(),
+        Some("env_only"),
+        "Synthesize guarded Tier-2 self-heal Draft PRs step must set VOX_SECRETS_BACKEND: env_only"
+    );
+    assert!(
+        fix_drafts_step["env"]["PROMOTION_ELIGIBLE"]
+            .as_str()
+            .is_some_and(|v| v.contains("needs.verify-claims-readonly.outputs.promotion_eligible"))
+            && fix_drafts_step["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("PROMOTION_ELIGIBLE") && r.contains("true")),
+        "scripts/docs-fix-drafts.vox must be gated on promotion_eligible == 'true'"
+    );
+    assert!(
+        fix_drafts_step["run"]
+            .as_str()
+            .is_some_and(|r| r.contains("gh auth setup-git")),
+        "Synthesize guarded Tier-2 self-heal Draft PRs step must configure git auth via gh auth setup-git"
+    );
+    let persist_step = draft_steps
+        .iter()
+        .find(|s| {
+            s["name"].as_str()
+                == Some("Persist verification cache and bot metrics onto draft PR branch")
+        })
+        .expect(
+            "open-self-heal-draft-prs must have Persist verification cache and bot metrics step",
+        );
+    assert!(
+        persist_step["if"]
+            .as_str()
+            .is_some_and(|cond| cond.contains("!cancelled()")),
+        "Persist verification cache and bot metrics step must run even if draft-PR synthesis fails (!cancelled())"
+    );
+    assert!(
+        !yml.contains("|| git push --force") && !yml.contains("git push --force "),
+        "docs-self-heal.yml must NEVER fall back to blind `git push --force`"
+    );
+    assert!(
+        !yml.contains("x-access-token:${GH_TOKEN}@"),
+        "docs-self-heal.yml must NOT embed GH_TOKEN in git remote URL argv"
+    );
+    assert!(
+        yml.contains("contracts/reports/docs-freshness/llm-verify-cache.v1.json")
+            && yml.contains("contracts/reports/docs-freshness/bot-metrics.v1.json")
+            && yml.contains("bot/docs-self-heal-state")
+            && yml.contains("--draft"),
+        "open-self-heal-draft-prs must persist llm-verify-cache.v1.json + bot-metrics.v1.json onto --draft branch bot/docs-self-heal-state"
+    );
+
+    let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
+        .expect("read nightly-report.yml");
+    assert!(
+        nightly_report.contains("- Docs Drift Refresh")
+            && nightly_report.contains("- Docs Self-Heal"),
+        "nightly-report.yml must list both Docs Drift Refresh and Docs Self-Heal"
+    );
 }

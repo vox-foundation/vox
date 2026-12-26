@@ -135,16 +135,16 @@ graph {
 | `fn` | `openwiki_heal` | `extract_cited_numbers_from_evidence` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L1890`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L1890) |
 | `fn` | `openwiki_heal` | `synthesize_line_scoped_fix` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L1943`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L1943) |
 | `fn` | `openwiki_heal` | `is_autofix_eligible_path` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2010-L2030`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2010-L2030) |
-| `fn` | `openwiki_heal` | `plan_retired_symbol_fixes` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2062`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2062) |
-| `fn` | `openwiki_heal` | `apply_retired_symbol_fixes` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2130`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2130) |
-| `fn` | `openwiki_heal` | `derive_doc_subsystem` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2162-L2203`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2162-L2203) |
-| `fn` | `openwiki_heal` | `synthesize_grounded_prose_patch` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2205`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2205) |
-| `fn` | `openwiki_heal` | `apply_heal_patch_to_file` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2286`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2286) |
-| `fn` | `openwiki_heal` | `demote_doc_to_legacy` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2301-L2303`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2301-L2303) |
-| `fn` | `openwiki_heal` | `demote_doc_to_legacy_with_target` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2307`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2307) |
-| `fn` | `openwiki_heal` | `extract_enclosing_prose_section` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2383`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2383) |
-| `fn` | `openwiki_heal` | `synthesize_section_scoped_prose_heal` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2519`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2519) |
-| `fn` | `openwiki_heal` | `synthesize_section_scoped_prose_heal_from_markdown` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2547`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2547) |
+| `fn` | `openwiki_heal` | `plan_retired_symbol_fixes` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2081`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2081) |
+| `fn` | `openwiki_heal` | `apply_retired_symbol_fixes` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2157`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2157) |
+| `fn` | `openwiki_heal` | `derive_doc_subsystem` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2189-L2230`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2189-L2230) |
+| `fn` | `openwiki_heal` | `synthesize_grounded_prose_patch` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2232`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2232) |
+| `fn` | `openwiki_heal` | `apply_heal_patch_to_file` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2313`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2313) |
+| `fn` | `openwiki_heal` | `demote_doc_to_legacy` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2328-L2330`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2328-L2330) |
+| `fn` | `openwiki_heal` | `demote_doc_to_legacy_with_target` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2334`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2334) |
+| `fn` | `openwiki_heal` | `extract_enclosing_prose_section` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2410`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2410) |
+| `fn` | `openwiki_heal` | `synthesize_section_scoped_prose_heal` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2546`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2546) |
+| `fn` | `openwiki_heal` | `synthesize_section_scoped_prose_heal_from_markdown` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2574`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#L2574) |
 <!-- openwiki:auto:end -->
 
 ### 3. Honest Ground-Truth Resolution, Freshness Baseline & Full-Corpus Ratchet

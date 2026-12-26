@@ -138,6 +138,14 @@ pub struct DocsAuditArgs {
     #[arg(long)]
     pub verify_llm: bool,
 
+    /// Maximum claims evaluated by --verify-llm in a single run (VERIFY-03 budget control).
+    #[arg(long, default_value_t = 250)]
+    pub verify_max_claims: usize,
+
+    /// Maximum estimated LLM tokens spent by --verify-llm in a single run (VERIFY-03 budget control).
+    #[arg(long, default_value_t = 50_000)]
+    pub verify_max_tokens: u64,
+
     /// Plan surgical one-token fixes for prescriptive mentions of retired symbols that have a
     /// canonical replacement (`LLM-HEAL-03`). Dry-run unless `--apply` is also passed.
     #[arg(long)]
@@ -1096,6 +1104,15 @@ fn run_docs_audit_with_writer(
     Ok(())
 }
 
+pub(crate) fn verify_budget_from_args(
+    args: &DocsAuditArgs,
+) -> vox_doc_pipeline::claims::llm_verifier::DocVerifyBudget {
+    vox_doc_pipeline::claims::llm_verifier::DocVerifyBudget {
+        max_tokens_per_run: args.verify_max_tokens,
+        max_claims_per_run: args.verify_max_claims,
+    }
+}
+
 fn run_openwiki_audit_extensions(
     root: &Path,
     args: &DocsAuditArgs,
@@ -1103,7 +1120,7 @@ fn run_openwiki_audit_extensions(
 ) -> Result<()> {
     if args.verify_llm {
         let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
-        let budget = vox_doc_pipeline::claims::llm_verifier::DocVerifyBudget::default();
+        let budget = verify_budget_from_args(args);
         let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
         let cache =
             vox_doc_pipeline::claims::self_heal_bot::run_advisory_claim_verification_with_judge(
@@ -4304,6 +4321,53 @@ mod phase_720_org_audit_tests {
                 .unwrap_or(0)
                 >= 1,
             "expected demoted_or_excluded >= 1: {combo_json}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod phase_721_budget_tests {
+    use super::{DocsAuditArgs, verify_budget_from_args};
+    use clap::Parser;
+    use vox_doc_pipeline::claims::llm_verifier::DocVerifyBudget;
+
+    #[derive(Parser)]
+    struct T {
+        #[command(flatten)]
+        a: DocsAuditArgs,
+    }
+
+    #[test]
+    fn docs_audit_args_parse_verify_max_claims_and_tokens_with_safe_defaults() {
+        let defaults = T::try_parse_from(["docs"]).expect("parse default DocsAuditArgs");
+        assert_eq!(defaults.a.verify_max_claims, 250);
+        assert_eq!(defaults.a.verify_max_tokens, 50_000);
+        assert_eq!(
+            verify_budget_from_args(&defaults.a),
+            DocVerifyBudget {
+                max_tokens_per_run: 50_000,
+                max_claims_per_run: 250,
+            }
+        );
+
+        let custom = T::try_parse_from([
+            "docs",
+            "--verify-llm",
+            "--verify-max-claims",
+            "40",
+            "--verify-max-tokens",
+            "25000",
+        ])
+        .expect("parse custom verify budget flags");
+        assert!(custom.a.verify_llm);
+        assert_eq!(custom.a.verify_max_claims, 40);
+        assert_eq!(custom.a.verify_max_tokens, 25_000);
+        assert_eq!(
+            verify_budget_from_args(&custom.a),
+            DocVerifyBudget {
+                max_tokens_per_run: 25_000,
+                max_claims_per_run: 40,
+            }
         );
     }
 }

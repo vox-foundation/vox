@@ -275,12 +275,14 @@ impl LlmVerifyCache {
         }
     }
 
-    pub fn insert(&mut self, claim: &DocClaimCandidate, verdict: DocClaimVerdict) {
+    pub fn insert(&mut self, claim: &DocClaimCandidate, verdict: DocClaimVerdict) -> bool {
         let (ch, sh) = claim.cache_key();
         let key = Self::composite_key(&ch, &sh);
-        self.tokens_spent = self.tokens_spent.saturating_add(verdict.estimated_tokens);
-        self.entries
-            .insert(key, enforce_citation_requirement(verdict));
+        let enforced = enforce_citation_requirement(verdict);
+        let tokens_added = enforced.estimated_tokens;
+        self.tokens_spent = self.tokens_spent.saturating_add(tokens_added);
+        let prev = self.entries.insert(key, enforced.clone());
+        prev.as_ref() != Some(&enforced) || tokens_added > 0
     }
 
     /// Purge legacy self-citing entries (including `Uncertain` entries carrying self-citations)

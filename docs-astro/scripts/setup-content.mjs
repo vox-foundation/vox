@@ -59,8 +59,12 @@ function loadManagedRedirectFroms(activeRepoRoot) {
     }
     const parts = trimmed.split(/\s+/);
     if (parts.length >= 2) {
-      const norm = normalizeRedirectFrom(parts[0]);
-      if (norm && !norm.endsWith('*')) {
+      const rawFrom = parts[0].trim();
+      if (!rawFrom || rawFrom.endsWith('*')) {
+        continue;
+      }
+      const norm = normalizeRedirectFrom(rawFrom);
+      if (norm) {
         froms.add(norm);
       }
     }

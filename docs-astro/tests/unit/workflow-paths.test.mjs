@@ -11,6 +11,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const BUILD_INPUTS = [
   'contracts/documentation/docs-sidebar-section-order.v1.json',
   'contracts/documentation/site-mounted-repo-docs.v1.json',
+  'contracts/reports/docs-freshness/ledger.v1.json',
 ];
 
 /** `paths:` lists per trigger (`push`, `pull_request`) from a workflow's `on:` block. */
@@ -101,6 +102,17 @@ test('docs-deploy push paths cover every mounted repo file and build input', () 
   const missing = [...discoverMounts({ repoRoot: REPO_ROOT }).map((mount) => mount.repoPath), ...BUILD_INPUTS]
     .filter((path) => !covered(push, path));
   assert.deepEqual(missing, [], 'add these to docs-deploy.yml on.push.paths');
+});
+
+test('docs-deploy watches ledger.v1.json specifically without wildcard docs-freshness/** churn', () => {
+  const { push } = workflowPaths('docs-deploy.yml');
+  assert.ok(push?.length, 'docs-deploy.yml has push paths');
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/ledger.v1.json'), true);
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/findings.v1.json'), false);
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/metrics.v1.json'), false);
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/prune-report.v1.json'), false);
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/bot-metrics.v1.json'), false);
+  assert.equal(covered(push, 'contracts/reports/docs-freshness/llm-verify-cache.v1.json'), false);
 });
 
 test('docs-quality push and pull_request paths cover every mounted repo file', () => {

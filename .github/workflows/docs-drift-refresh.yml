@@ -1,14 +1,38 @@
 name: Docs Drift Refresh
 
+# Daily conflict-free deterministic refresh of Tier-1 OpenWiki living regions,
+# freshness ledgers, reality findings/metrics, test inventory, curated llms.txt,
+# and non-blocking external link triage (Phase 721 CI-01 / CI-03).
+#
+# Token & loop-prevention model:
+# - `main` is protected by `main-merge-queue` + `enforce_admins`; no workflow can
+#   push directly to `main`.
+# - Pushing `bot/docs-drift-refresh` with `SSOT_AUTOREGEN_TOKEN` triggers required
+#   PR status checks (`ci.yml`, `docs-quality.yml`), enables `gh pr merge --auto --squash`
+#   into `main-merge-queue`, and triggers `docs-deploy.yml` when the merge queue
+#   squashes updated `contracts/reports/docs-freshness/ledger.v1.json` or `docs/src/`
+#   files onto `main`.
+# - Falling back to `GITHUB_TOKEN` (`HAS_PAT != "true"`) does NOT trigger downstream
+#   workflows (`ci.yml` or `docs-deploy.yml`), so this workflow degrades safely to
+#   opening/updating a `--draft` PR with a warning.
+# - Loop prevention: this workflow triggers strictly on `schedule` and
+#   `workflow_dispatch` (never `push`), `docs-deploy.yml` never commits back to
+#   `main`, and `write_ledger_if_changed` + `wiki-sync` emit an empty diff when
+#   already synchronized.
+# - Single-writer separation: this workflow never writes Tier-2 verification cache
+#   or self-heal bot metrics (owned exclusively by `docs-self-heal.yml`), and
+#   isolates `.lycheeignore` policy proposals onto a separate human-reviewed
+#   `--draft` branch (`bot/docs-lychee-triage`, never auto-merged).
+
 on:
   schedule:
-    # Weekly Sunday 04:23 UTC — non-blocking refresh of docs freshness ledgers,
-    # reality findings, and external link triage (Phase 343-07 / 343-08).
-    - cron: '23 4 * * 0'
+    # Daily 04:23 UTC — conflict-free refresh of Tier-1 docs, freshness ledgers,
+    # reality findings/metrics, test inventory, curated llms.txt, and link triage.
+    - cron: '23 4 * * *'
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: docs-drift-refresh-single-writer
   cancel-in-progress: true
 
 env:
@@ -38,14 +62,34 @@ jobs:
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
 
+      - name: Capture prior ledger head commit and heal Tier-1 OpenWiki regions & shifted anchors
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREV_LEDGER_HEAD="$(jq -r '.head_commit // empty' contracts/reports/docs-freshness/ledger.v1.json 2>/dev/null || true)"
+          if [ -n "$PREV_LEDGER_HEAD" ]; then
+            if ! (git cat-file -e "${PREV_LEDGER_HEAD}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$PREV_LEDGER_HEAD" HEAD 2>/dev/null); then
+              FALLBACK_HEAD="$(git log -1 --format=%H -- contracts/reports/docs-freshness/ledger.v1.json 2>/dev/null || true)"
+              echo "::warning::ledger.v1.json head_commit (${PREV_LEDGER_HEAD}) is not an ancestor of HEAD; falling back to last commit touching ledger.v1.json (${FALLBACK_HEAD:-none})."
+              PREV_LEDGER_HEAD="$FALLBACK_HEAD"
+            fi
+          fi
+          if [ -n "$PREV_LEDGER_HEAD" ]; then
+            echo "Running commit-range Tier-1 wiki-sync since ${PREV_LEDGER_HEAD}"
+            ./target/debug/vox ci wiki-sync --write --since-commit "$PREV_LEDGER_HEAD"
+          else
+            echo "No prior ledger head_commit found; running full Tier-1 wiki-sync"
+            ./target/debug/vox ci wiki-sync --write
+          fi
+
       - name: Refresh test inventory (PRs no longer commit it; see ci.yml ssot-autoregen)
         run: ./target/debug/vox --quiet ci test-inventory --output contracts/reports/test-inventory.v1.json
 
       - name: Refresh docs freshness ledger and findings
         run: ./target/debug/vox audit docs --update-ledger --write-findings
 
-      - name: Refresh Tier-1 OpenWiki documentation
-        run: ./target/debug/vox ci wiki-sync --write
+      - name: Sync curated llms.txt verified section with refreshed ledger
+        run: ./target/debug/vox ci llms-verified --write
 
       - name: Run external link checker (non-blocking)
         uses: lycheeverse/lychee-action@v2
@@ -57,7 +101,7 @@ jobs:
           # (breaking lychee-triage's JSON parse) and copies it into the job summary.
           format: json
           output: lychee.json
-          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' 'docs/src/**/*.md' README.md
+          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' 'docs/src/**/*.md' 'docs/src/**/*.mdx' README.md
 
       - name: Triage lychee link failures
         shell: bash
@@ -79,7 +123,7 @@ jobs:
             ./target/debug/vox run --interp scripts/lychee-triage.vox
           rm -f lychee.json
 
-      - name: Stage drift reports and open draft PR (never auto-merge)
+      - name: Land deterministic refresh via merge queue and isolate .lycheeignore draft PR
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
@@ -87,67 +131,168 @@ jobs:
           HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
         run: |
           set -euo pipefail
+          BASE_SHA="$(git rev-parse HEAD)"
 
-          # Enforce <= 3 open bot/doc-self-heal-* draft branches before staging
-          open_bot_prs=$(gh pr list --state open --search "head:bot/doc-self-heal-" --json number --jq 'length')
-          if [ "${open_bot_prs:-0}" -ge 3 ]; then
-            echo "::warning::Already 3 or more open bot/doc-self-heal-* draft PRs (${open_bot_prs}); pausing draft PR staging."
-            exit 0
+          # Fail closed if any unexpected path was modified, created, or deleted in the working tree.
+          unexpected_wt=""
+          while IFS= read -r -d '' entry; do
+            xy="${entry:0:2}"
+            p="${entry:3}"
+            if [[ "$xy" == *R* || "$xy" == *C* ]]; then
+              IFS= read -r -d '' orig_p || true
+              paths_to_check=("$p" "$orig_p")
+            else
+              paths_to_check=("$p")
+            fi
+            for cp in "${paths_to_check[@]}"; do
+              if [[ "$cp" =~ ^contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json$ ]] || \
+                 [[ "$cp" == "contracts/reports/test-inventory.v1.json" ]] || \
+                 [[ "$cp" == "docs/src/.well-known/llms.txt" ]] || \
+                 [[ "$cp" == ".lycheeignore" ]]; then
+                continue
+              elif [[ "$cp" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$cp" =~ ^docs/src/archive/ ]]; then
+                continue
+              fi
+              unexpected_wt+="${cp}"$'\n'
+            done
+          done < <(git -c core.quotepath=false status --porcelain=v1 -z -uall)
+          if [ -n "$unexpected_wt" ]; then
+            echo "::error::unexpected working-tree paths in docs-drift-refresh: $unexpected_wt"
+            exit 1
           fi
+
+          # Isolate any proposed .lycheeignore edits onto a separate human-reviewed --draft PR branch.
+          rm -f /tmp/lycheeignore.proposed
+          if ! git diff --quiet -- .lycheeignore; then
+            cp .lycheeignore /tmp/lycheeignore.proposed
+            git checkout -- .lycheeignore
+          fi
+
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Lane 1: deterministic refresh on bot/docs-drift-refresh (recreated fresh from BASE_SHA).
+          drift_branch="bot/docs-drift-refresh"
+          git switch -C "$drift_branch" "$BASE_SHA"
 
           allowed_paths=(
             "contracts/reports/docs-freshness/ledger.v1.json"
             "contracts/reports/docs-freshness/findings.v1.json"
             "contracts/reports/docs-freshness/metrics.v1.json"
             "contracts/reports/docs-freshness/external-links.v1.json"
-            ".lycheeignore"
             "contracts/reports/test-inventory.v1.json"
+            "docs/src/.well-known/llms.txt"
           )
           for p in "${allowed_paths[@]}"; do
             if [ -e "$p" ]; then
-              git add "$p"
+              git add -- "$p"
             fi
           done
 
-          # Stage Tier-1 healed docs/src/ files, rejecting docs/src/archive/ and any non-doc files
+          # Stage Tier-1 healed .md and .mdx docs under docs/src/ (including deletions), rejecting docs/src/archive/.
           if [ -d "docs/src" ]; then
-            while IFS= read -r doc_file; do
-              if [ -n "$doc_file" ] && [ -e "$doc_file" ]; then
-                git add "$doc_file"
+            while IFS= read -r -d '' entry; do
+              xy="${entry:0:2}"
+              doc_file="${entry:3}"
+              if [[ "$xy" == *R* || "$xy" == *C* ]]; then
+                IFS= read -r -d '' orig_file || true
+                doc_candidates=("$doc_file" "$orig_file")
+              else
+                doc_candidates=("$doc_file")
               fi
-            done < <(git status --porcelain docs/src/ | awk '{print $NF}' | awk '/^docs\/src\/.*\.md$/ && !/^docs\/src\/archive\//')
+              for candidate in "${doc_candidates[@]}"; do
+                if [[ "$candidate" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$candidate" =~ ^docs/src/archive/ ]]; then
+                  git add -A -- "$candidate"
+                fi
+              done
+            done < <(git -c core.quotepath=false status --porcelain=v1 -z -uall -- docs/src/)
           fi
 
-          unexpected=$(git diff --cached --name-only | awk '
-            $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links)\.v1\.json$/ { next }
-            $0 == "contracts/reports/test-inventory.v1.json" { next }
-            $0 == ".lycheeignore" { next }
-            $0 ~ /^docs\/src\/.*\.md$/ && $0 !~ /^docs\/src\/archive\// { next }
-            { print }
-          ')
-          if [ -n "$unexpected" ]; then
-            echo "::error::unexpected staged paths in docs-drift-refresh: $unexpected"
+          unexpected_staged=""
+          while IFS= read -r -d '' staged_path; do
+            if [[ "$staged_path" =~ ^contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json$ ]] || \
+               [[ "$staged_path" == "contracts/reports/test-inventory.v1.json" ]] || \
+               [[ "$staged_path" == "docs/src/.well-known/llms.txt" ]]; then
+              continue
+            elif [[ "$staged_path" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$staged_path" =~ ^docs/src/archive/ ]]; then
+              continue
+            fi
+            unexpected_staged+="${staged_path}"$'\n'
+          done < <(git -c core.quotepath=false diff --cached --name-only -z)
+          if [ -n "$unexpected_staged" ]; then
+            echo "::error::unexpected staged paths on ${drift_branch}: $unexpected_staged"
             exit 1
           fi
+
           if git diff --cached --quiet; then
-            echo "Docs freshness ledgers, findings, and external links are up to date; no draft PR needed."
-            exit 0
-          fi
-          if [ "$HAS_PAT" != "true" ]; then
-            echo "::warning::SSOT_AUTOREGEN_TOKEN is not set; draft PR opened with GITHUB_TOKEN will not auto-trigger required checks."
-          fi
-          branch="bot/docs-drift-refresh"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C "$branch"
-          git commit -m "chore(docs): refresh weekly drift ledgers and link triage"
-          git push --force-with-lease "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}" || \
-            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
-          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$existing_pr" ]; then
-            gh pr create --draft --base main --head "$branch" \
-              --title "chore(docs): weekly docs drift refresh" \
-              --body "Automated non-blocking weekly refresh of docs freshness ledger, reality findings/metrics, external link failures, and proposed 403/429/5xx \`.lycheeignore\` entries. Human review required before marking Ready for Review."
+            echo "Deterministic docs freshness ledgers, Tier-1 regions, and curated llms.txt are up to date."
           else
-            echo "Updated existing draft PR #${existing_pr} on branch ${branch}."
+            git commit -m "chore(docs): refresh daily drift ledgers and Tier-1 OpenWiki sync"
+            git fetch origin "refs/heads/${drift_branch}:refs/remotes/origin/${drift_branch}" 2>/dev/null || true
+            git push --force-with-lease origin "HEAD:refs/heads/${drift_branch}"
+
+            existing_pr=$(gh pr list --base main --head "$drift_branch" --state open --json number,isDraft --jq '.[0] // empty')
+            pr_num=""
+            pr_is_draft="false"
+            if [ -n "$existing_pr" ]; then
+              pr_num=$(jq -r '.number // empty' <<< "$existing_pr")
+              pr_is_draft=$(jq -r '.isDraft // false' <<< "$existing_pr")
+            fi
+
+            if [ "$HAS_PAT" = "true" ]; then
+              if [ -z "$pr_num" ]; then
+                pr_url=$(gh pr create --base main --head "$drift_branch" \
+                  --title "chore(docs): daily docs drift refresh" \
+                  --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Auto-enqueued into \`main-merge-queue\` once required checks pass.")
+                pr_num="$pr_url"
+              elif [ "$pr_is_draft" = "true" ]; then
+                gh pr ready "$pr_num"
+              fi
+              gh pr merge "$pr_num" --auto --squash
+            else
+              echo "::warning::SSOT_AUTOREGEN_TOKEN is not set; opening --draft PR with GITHUB_TOKEN (does not trigger required checks or docs-deploy.yml)."
+              if [ -z "$pr_num" ]; then
+                gh pr create --draft --base main --head "$drift_branch" \
+                  --title "chore(docs): daily docs drift refresh" \
+                  --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Opened as draft because \`SSOT_AUTOREGEN_TOKEN\` is unavailable."
+              else
+                echo "Updated existing PR #${pr_num} on branch ${drift_branch}."
+              fi
+            fi
+          fi
+
+          # Lane 2: isolated .lycheeignore triage proposals on bot/docs-lychee-triage (human-reviewed --draft only).
+          if [ -f /tmp/lycheeignore.proposed ]; then
+            triage_branch="bot/docs-lychee-triage"
+            git switch -C "$triage_branch" "$BASE_SHA"
+            cp /tmp/lycheeignore.proposed .lycheeignore
+            rm -f /tmp/lycheeignore.proposed
+            git add -- .lycheeignore
+
+            unexpected_triage=""
+            while IFS= read -r -d '' triage_path; do
+              if [ "$triage_path" != ".lycheeignore" ]; then
+                unexpected_triage+="${triage_path}"$'\n'
+              fi
+            done < <(git -c core.quotepath=false diff --cached --name-only -z)
+            if [ -n "$unexpected_triage" ]; then
+              echo "::error::unexpected staged paths on ${triage_branch}: $unexpected_triage"
+              exit 1
+            fi
+
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(docs): propose .lycheeignore triage updates"
+              git fetch origin "refs/heads/${triage_branch}:refs/remotes/origin/${triage_branch}" 2>/dev/null || true
+              git push --force-with-lease origin "HEAD:refs/heads/${triage_branch}"
+
+              existing_triage=$(gh pr list --base main --head "$triage_branch" --state open --json number --jq '.[0].number // empty')
+              if [ -z "$existing_triage" ]; then
+                gh pr create --draft --base main --head "$triage_branch" \
+                  --title "chore(docs): lychee link triage .lycheeignore proposals" \
+                  --body "Automated non-blocking proposal of 403/429/5xx \`.lycheeignore\` entries from \`scripts/lychee-triage.vox\`. Isolated from deterministic ledger refreshes; human review required."
+              else
+                echo "Updated existing draft PR #${existing_triage} on branch ${triage_branch}."
+              fi
+            fi
           fi

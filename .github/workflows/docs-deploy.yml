@@ -39,6 +39,10 @@ on:
       - 'tree-sitter-vox/GRAMMAR_SSOT.md'
       - 'tree-sitter-vox/README.md'
       - 'contracts/documentation/**'
+      # Only ledger.v1.json drives site freshness banners/badges (never wildcard docs-freshness/**).
+      # Merges enqueued via SSOT_AUTOREGEN_TOKEN (or human merges of bot/doc-self-heal-* Draft PRs)
+      # trigger docs-deploy.yml; raw GITHUB_TOKEN pushes do not trigger push workflows.
+      - 'contracts/reports/docs-freshness/ledger.v1.json'
       - '.git-blame-ignore-revs'
       - '.lycheeignore'
   release:

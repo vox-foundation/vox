@@ -692,12 +692,17 @@ pub fn run_advisory_claim_verification_with_judge(
     filter_paths: Option<&[PathBuf]>,
     judge: Option<&dyn ClaimEntailmentJudge>,
 ) -> Result<LlmVerifyCache> {
+    let cache_existed = cache_path.is_file();
     let mut cache = if let Ok(raw) = fs::read_to_string(cache_path) {
         serde_json::from_str::<LlmVerifyCache>(&raw).unwrap_or_default()
     } else {
         LlmVerifyCache::default()
     };
-    cache.purge_invalid_or_self_citing(repo_root);
+    let mut dirty = !cache_existed;
+    if cache.purge_invalid_or_self_citing(repo_root) > 0 {
+        dirty = true;
+    }
+    let start_tokens = cache.tokens_spent;
     let registry = GroundTruthRegistry::load(repo_root)?;
     let docs_dir = repo_root.join("docs/src");
     let mut md_paths = Vec::new();
@@ -765,31 +770,42 @@ pub fn run_advisory_claim_verification_with_judge(
         }
         for claim in extract_claim_candidates(&rel, &content, &symbol_hashes) {
             if evaluated >= budget.max_claims_per_run
-                || (budget.max_tokens_per_run > 0
-                    && cache.tokens_spent >= budget.max_tokens_per_run)
+                || cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run
             {
                 break 'outer;
             }
             if let Some(existing) = cache.get(&claim) {
-                let should_upgrade_no_judge = judge.is_some()
+                let should_retry_uncertain = judge.is_some()
                     && existing.verdict == ClaimVerdictKind::Uncertain
-                    && existing.rationale.contains("(no NLI judge)");
-                if !should_upgrade_no_judge {
+                    && (existing.rationale.contains("(no NLI judge)")
+                        || existing
+                            .rationale
+                            .contains("entailment judge gave no usable verdict"));
+                if !should_retry_uncertain {
                     continue;
                 }
             }
             evaluated += 1;
             let verdict = verify_claim_grounded_with(repo_root, &registry, &claim, judge);
-            cache.insert(&claim, verdict);
-            if budget.max_tokens_per_run > 0 && cache.tokens_spent >= budget.max_tokens_per_run {
+            let is_failed_judge_fallback = verdict.verdict == ClaimVerdictKind::Uncertain
+                && verdict.estimated_tokens == 0
+                && verdict
+                    .rationale
+                    .contains("entailment judge gave no usable verdict");
+            if !is_failed_judge_fallback && cache.insert(&claim, verdict) {
+                dirty = true;
+            }
+            if cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run {
                 break 'outer;
             }
         }
     }
-    if let Some(parent) = cache_path.parent() {
-        fs::create_dir_all(parent)?;
+    if dirty {
+        if let Some(parent) = cache_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(cache_path, serde_json::to_string_pretty(&cache)?)?;
     }
-    fs::write(cache_path, serde_json::to_string_pretty(&cache)?)?;
     Ok(cache)
 }
 
@@ -1209,5 +1225,323 @@ mod tests {
         assert_eq!(preserved_entry.verdict, ClaimVerdictKind::Drifted);
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn advisory_verification_enforces_per_run_token_and_claim_budget_without_starving_persisted_cache()
+     {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        struct CountingJudge {
+            calls: AtomicUsize,
+        }
+        impl ClaimEntailmentJudge for CountingJudge {
+            fn judge(
+                &self,
+                _claim: &super::super::llm_verifier::DocClaimCandidate,
+                evidence: &[EvidenceSpan],
+            ) -> Option<super::super::llm_verifier::JudgeOutput> {
+                assert!(!evidence.is_empty(), "judge must only see real evidence");
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Some(super::super::llm_verifier::JudgeOutput {
+                    verdict: ClaimVerdictKind::Verified,
+                    rationale: "ok".to_string(),
+                    estimated_tokens: 600,
+                })
+            }
+        }
+
+        let root = std::env::temp_dir().join(format!(
+            "vox-self-heal-per-run-budget-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let _guard = TempDirGuard(root.clone());
+
+        fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src")).unwrap();
+        fs::write(
+            root.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const ALPHA: u64 = 1;\npub const BETA: u64 = 2;\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/guide.md"),
+            concat!(
+                "# Guide\n\n",
+                "Claim one references `crates/vox-demo/src/lib.rs` for alpha configuration.\n",
+                "Claim two references `crates/vox-demo/src/lib.rs` for beta configuration.\n",
+                "Claim three references `crates/vox-demo/src/lib.rs` for gamma defaults.\n",
+                "Claim four references `crates/vox-demo/src/lib.rs` for delta limits.\n",
+            ),
+        )
+        .unwrap();
+
+        let cache_path = root.join("llm-verify-cache.v1.json");
+        let preseeded = LlmVerifyCache {
+            entries: BTreeMap::new(),
+            cache_hits: 0,
+            cache_misses: 0,
+            tokens_spent: 60_000,
+        };
+        fs::write(
+            &cache_path,
+            serde_json::to_string_pretty(&preseeded).unwrap(),
+        )
+        .unwrap();
+
+        let judge = CountingJudge {
+            calls: AtomicUsize::new(0),
+        };
+        let updated = run_advisory_claim_verification_with_judge(
+            &root,
+            &cache_path,
+            DocVerifyBudget {
+                max_tokens_per_run: 1_000,
+                max_claims_per_run: 10,
+            },
+            None,
+            Some(&judge),
+        )
+        .expect("advisory verification with persisted cache");
+
+        assert_eq!(
+            judge.calls.load(Ordering::SeqCst),
+            2,
+            "prior cumulative tokens must not starve the run, and per-run ceiling (1000) must stop after 2 claims (1200 tokens)"
+        );
+        assert_eq!(updated.entries.len(), 2);
+        assert_eq!(updated.tokens_spent, 61_200);
+
+        let saved: LlmVerifyCache =
+            serde_json::from_str(&fs::read_to_string(&cache_path).unwrap()).unwrap();
+        assert_eq!(saved.tokens_spent, 61_200);
+    }
+
+    #[test]
+    fn advisory_verification_does_not_freeze_failed_judge_claims_and_skips_clean_rewrite() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        struct FailingJudge {
+            calls: AtomicUsize,
+        }
+        impl ClaimEntailmentJudge for FailingJudge {
+            fn judge(
+                &self,
+                _claim: &super::super::llm_verifier::DocClaimCandidate,
+                _evidence: &[EvidenceSpan],
+            ) -> Option<super::super::llm_verifier::JudgeOutput> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                None
+            }
+        }
+
+        let root = std::env::temp_dir().join(format!(
+            "vox-self-heal-failed-judge-and-dirty-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let _guard = TempDirGuard(root.clone());
+
+        fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src/architecture")).unwrap();
+        fs::write(
+            root.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\n",
+        )
+        .unwrap();
+        let doc_rel = "docs/src/architecture/demo.md";
+        let doc_path = root.join(doc_rel);
+        fs::write(
+            &doc_path,
+            "The default timeout is defined in `crates/vox-demo/src/lib.rs` as 45s.\n",
+        )
+        .unwrap();
+
+        let cache_path = root.join("llm-verify-cache.v1.json");
+        let failing = FailingJudge {
+            calls: AtomicUsize::new(0),
+        };
+        let after_fail = run_advisory_claim_verification_with_judge(
+            &root,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            Some(&failing),
+        )
+        .expect("failing judge run");
+        assert_eq!(failing.calls.load(Ordering::SeqCst), 1);
+        assert!(
+            after_fail.entries.is_empty(),
+            "failed/secretless judge fallback Uncertain must not be permanently cached"
+        );
+
+        // Even if a pre-existing cache file already recorded a failed-judge Uncertain entry,
+        // a working judge must retry and upgrade it.
+        let mut legacy_fail_cache = LlmVerifyCache::default();
+        let mut sym_hashes = BTreeMap::new();
+        if let Ok(h) = super::super::hasher::hash_anchor(&root, "crates/vox-demo/src/lib.rs") {
+            sym_hashes.insert("crates/vox-demo/src/lib.rs".to_string(), h);
+        }
+        let claim = extract_claim_candidates(
+            doc_rel,
+            "The default timeout is defined in `crates/vox-demo/src/lib.rs` as 45s.\n",
+            &sym_hashes,
+        )
+        .into_iter()
+        .next()
+        .unwrap();
+        legacy_fail_cache.insert(
+            &claim,
+            DocClaimVerdict {
+                doc_path: doc_rel.to_string(),
+                line: 1,
+                verdict: ClaimVerdictKind::Uncertain,
+                evidence_citations: vec!["[crates/vox-demo/src/lib.rs:L1-L1]".to_string()],
+                rationale:
+                    "anchors resolve to real files/crates; entailment judge gave no usable verdict"
+                        .to_string(),
+                estimated_tokens: 0,
+            },
+        );
+        fs::write(
+            &cache_path,
+            serde_json::to_string_pretty(&legacy_fail_cache).unwrap(),
+        )
+        .unwrap();
+
+        let working = FixedJudge(ClaimVerdictKind::Verified);
+        let upgraded = run_advisory_claim_verification_with_judge(
+            &root,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            Some(&working),
+        )
+        .expect("working judge retries failed-judge Uncertain entry");
+        assert_eq!(upgraded.entries.len(), 1);
+        assert_eq!(
+            upgraded.entries.values().next().unwrap().verdict,
+            ClaimVerdictKind::Verified
+        );
+
+        // Second run with 0 newly judged claims must leave llm-verify-cache.v1.json byte-identical.
+        let bytes_before = fs::read(&cache_path).unwrap();
+        let _rerun = run_advisory_claim_verification_with_judge(
+            &root,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_path)),
+            Some(&working),
+        )
+        .expect("idempotent second run");
+        let bytes_after = fs::read(&cache_path).unwrap();
+        assert_eq!(
+            bytes_before, bytes_after,
+            "second run with 0 newly judged claims must leave llm-verify-cache.v1.json byte-identical"
+        );
+    }
+
+    #[test]
+    fn advisory_verification_max_tokens_zero_halts_immediately_with_zero_judge_calls() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        struct CountingJudge {
+            calls: AtomicUsize,
+        }
+        impl ClaimEntailmentJudge for CountingJudge {
+            fn judge(
+                &self,
+                _claim: &super::super::llm_verifier::DocClaimCandidate,
+                _evidence: &[EvidenceSpan],
+            ) -> Option<super::super::llm_verifier::JudgeOutput> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Some(super::super::llm_verifier::JudgeOutput {
+                    verdict: ClaimVerdictKind::Verified,
+                    rationale: "ok".to_string(),
+                    estimated_tokens: 10,
+                })
+            }
+        }
+
+        let root = std::env::temp_dir().join(format!(
+            "vox-self-heal-zero-token-budget-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let _guard = TempDirGuard(root.clone());
+
+        fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src")).unwrap();
+        fs::write(
+            root.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const ALPHA: u64 = 1;\n",
+        )
+        .unwrap();
+        let doc_path = root.join("docs/src/guide.md");
+        fs::write(
+            &doc_path,
+            "Claim one references `crates/vox-demo/src/lib.rs` for alpha configuration.\n",
+        )
+        .unwrap();
+
+        let cache_path = root.join("llm-verify-cache.v1.json");
+        let judge = CountingJudge {
+            calls: AtomicUsize::new(0),
+        };
+        let cache = run_advisory_claim_verification_with_judge(
+            &root,
+            &cache_path,
+            DocVerifyBudget {
+                max_tokens_per_run: 0,
+                max_claims_per_run: 10,
+            },
+            Some(std::slice::from_ref(&doc_path)),
+            Some(&judge),
+        )
+        .expect("zero-token budget run");
+
+        assert_eq!(
+            judge.calls.load(Ordering::SeqCst),
+            0,
+            "max_tokens_per_run: 0 must execute 0 judge calls"
+        );
+        assert!(cache.entries.is_empty());
     }
 }

@@ -37,10 +37,10 @@
 
 ### Conflict-Free Scheduled CI, Clavis LLM Self-Heal & `voxlang.org` Deploy Loop (`CI`)
 
-- [ ] **CI-01**: Redesign `.github/workflows/docs-drift-refresh.yml` to eliminate multi-week merge conflicts on `contracts/reports/docs-freshness/ledger.v1.json` (`7.1 MB` on `origin/main`), keep `docs-astro/src/utils/docs-freshness.mjs` and `docs-astro/tests/build-output/llms.spec.ts:104-166` in lockstep, fix `docs-freshness.mjs:60-71` so missing ledger entries always return `state: 'unanchored'` (never fake `'verified'`, with a unit test locking this honesty invariant), watch **`contracts/reports/docs-freshness/ledger.v1.json`** specifically (not wildcard `contracts/reports/docs-freshness/**`) in `.github/workflows/docs-deploy.yml`, and use `SSOT_AUTOREGEN_TOKEN` only where bot pushes must trigger `docs-deploy.yml` (documenting `GITHUB_TOKEN` non-triggering behavior and loop prevention).
-- [ ] **CI-02**: Upgrade `.github/workflows/docs-self-heal.yml` (adding `persist-credentials: false` on checkout) into a least-privilege two-job workflow under a dedicated single-writer `concurrency:` group: a read-only verification/eval job plus a guarded Draft-PR job triggered strictly on `schedule`/`workflow_dispatch` (never untrusted fork PRs). Provision LLM credentials solely by passing GitHub Actions secret env (`OPENROUTER_API_KEY` / `GEMINI_API_KEY`) into `vox-secrets`'s documented env backend (`VOX_SECRETS_BACKEND=env_only`, zero direct env reads in consumer crates, all calls via `vox_actor_runtime::llm`), enforce bounded token/cost budget and single-writer `<= 3` open `bot/doc-self-heal-*` Draft PRs (human merge triggers `docs-deploy.yml` on `main`), zero auto-merge, and persist refreshed `llm-verify-cache.v1.json` + `bot-metrics.v1.json`. Update `crates/vox-cli/tests/ci_workflow_contract.rs` (both `docs_drift_refresh_opens_draft_pr_only` and `self_heal_has_no_write_job`), `docs_system_parity.rs`, and `docs-system-ssot.md:151` prose deliberately.
-- [ ] **CI-03**: All workflow policy guards pass: `timeout-minutes: 30`, `concurrency:` with `cancel-in-progress: true`, `main`-only cache-save (`vox ci cache-key-lint`), `workflow-policy-guard`, `docs_system_parity`, and `secret-env-guard`.
-- [ ] **CI-04**: `docs-astro` Starlight build (`pnpm --dir docs-astro build`), sidebar organization (`Internals` separation for `research`/`roadmap` pages), `starlight-links-validator`, offline `lychee`, `node --test "docs-astro/tests/unit/*.test.mjs"` (including `page-status.test.mjs`), and build-output Playwright specs (including `llms.spec.ts` and `honesty.spec.ts`) pass cleanly against the reorganized corpus.
+- [x] **CI-01**: Redesign `.github/workflows/docs-drift-refresh.yml` to eliminate multi-week merge conflicts on `contracts/reports/docs-freshness/ledger.v1.json` (`7.1 MB` on `origin/main`), keep `docs-astro/src/utils/docs-freshness.mjs` and `docs-astro/tests/build-output/llms.spec.ts:104-166` in lockstep, fix `docs-freshness.mjs:60-71` so missing ledger entries always return `state: 'unanchored'` (never fake `'verified'`, with a unit test locking this honesty invariant), watch **`contracts/reports/docs-freshness/ledger.v1.json`** specifically (not wildcard `contracts/reports/docs-freshness/**`) in `.github/workflows/docs-deploy.yml`, and use `SSOT_AUTOREGEN_TOKEN` only where bot pushes must trigger `docs-deploy.yml` (documenting `GITHUB_TOKEN` non-triggering behavior and loop prevention).
+- [x] **CI-02**: Upgrade `.github/workflows/docs-self-heal.yml` (adding `persist-credentials: false` on checkout) into a least-privilege two-job workflow under a dedicated single-writer `concurrency:` group: a read-only verification/eval job plus a guarded Draft-PR job triggered strictly on `schedule`/`workflow_dispatch` (never untrusted fork PRs). Provision LLM credentials solely by passing GitHub Actions secret env (`OPENROUTER_API_KEY` / `GEMINI_API_KEY`) into `vox-secrets`'s documented env backend (`VOX_SECRETS_BACKEND=env_only`, zero direct env reads in consumer crates, all calls via `vox_actor_runtime::llm`), enforce bounded token/cost budget and single-writer `<= 3` open `bot/doc-self-heal-*` Draft PRs (human merge triggers `docs-deploy.yml` on `main`), zero auto-merge, and persist refreshed `llm-verify-cache.v1.json` + `bot-metrics.v1.json`. Update `crates/vox-cli/tests/ci_workflow_contract.rs` (both `docs_drift_refresh_opens_draft_pr_only` and `self_heal_has_no_write_job`), `docs_system_parity.rs`, and `docs-system-ssot.md:151` prose deliberately.
+- [x] **CI-03**: All workflow policy guards pass: `timeout-minutes: 30`, `concurrency:` with `cancel-in-progress: true`, `main`-only cache-save (`vox ci cache-key-lint`), `workflow-policy-guard`, `docs_system_parity`, and `secret-env-guard`.
+- [x] **CI-04**: `docs-astro` Starlight build (`pnpm --dir docs-astro build`), sidebar organization (`Internals` separation for `research`/`roadmap` pages), `starlight-links-validator`, offline `lychee`, `node --test "docs-astro/tests/unit/*.test.mjs"` (including `page-status.test.mjs`), and build-output Playwright specs (including `llms.spec.ts` and `honesty.spec.ts`) pass cleanly against the reorganized corpus.
 
 ### Doubt-Driven Development & Live Mutation Closed-Loop Proof (`DDD`)
 
@@ -84,10 +84,10 @@
 | ORG-02 | Phase 720 | Complete |
 | ORG-03 | Phase 720 | Complete |
 | ORG-04 | Phase 720 | Complete |
-| CI-01 | Phase 721 | Pending |
-| CI-02 | Phase 721 | Pending |
-| CI-03 | Phase 721 | Pending |
-| CI-04 | Phase 721 | Pending |
+| CI-01 | Phase 721 | Complete |
+| CI-02 | Phase 721 | Complete |
+| CI-03 | Phase 721 | Complete |
+| CI-04 | Phase 721 | Complete |
 | DDD-01 | Phase 722 | Pending |
 | DDD-02 | Phase 722 | Pending |
 | DDD-03 | Phase 722 | Pending |

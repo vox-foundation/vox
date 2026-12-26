@@ -104,3 +104,23 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
   15. `medium` — Memory-DB fallback & missing `SearchIndex` spawning poller + unconditional `ensure_global_library_indexed` -> **FIXED** (`global_library_stamp` + `db_is_memory_fallback`/`is_stdio_oneshot` guards).
   16. `low` — Submodule `.git` file misclassified as worktree -> **FIXED** (`gitdir:` `/worktrees/` check).
 - **Stop condition:** All `16` findings fixed & verified (`corpus-ratchet.v1.json` `775 -> 317` unique, `baseline.v1.json == 0`, `setup-content.test.mjs` `5/5`, `page-status.test.mjs` `7/7`, all Rust unit/clippy checks exit `0`, `check-links` `9618` OK, `vox-arch-check` exit `0`).
+
+
+## Cycle 6 — Phase 721 Implementation Doubt Review (`CI-01..04`)
+
+- **Reviewer:** Fresh-context `research` subagent `3f46398c-c934-4af8-91dd-d64c098abc35` (`ARTIFACT + CONTRACT` only, withheld `CLAIM`).
+- **Cross-model:** Skipped for intermediate autonomous phase cycle (final Codex CLI cross-model offer runs in Phase 722).
+- **Findings (`12` total — all `12` reconciled & fixed):**
+  1. `high` — Unauthenticated `git push origin` in `docs-self-heal.yml` Job 2 aborting before cache/metrics persistence -> **FIXED** (`gh auth setup-git` + `!cancelled()` persistence step).
+  2. `high` — Failed/secretless judge caching permanent `Uncertain` entries -> **FIXED** (skip caching fallback `Uncertain` + retry `"no NLI judge"` / `"entailment judge gave no usable verdict"`).
+  3. `high` — Squash-merged branch-local `PREV_LEDGER_HEAD` silently skipping `--since-commit` anchor heal -> **FIXED** (`cat-file -e` + `merge-base --is-ancestor` fallback to `git log -1 --format=%H -- contracts/reports/docs-freshness/ledger.v1.json`).
+  4. `medium` — Daily no-op Draft PR churn from `cache_hits` rewriting `llm-verify-cache.v1.json` -> **FIXED** (`LlmVerifyCache::insert -> bool` + `dirty: bool` write guard).
+  5. `medium` — `--verify-max-tokens 0` unbounded spend & GHA falsy-`0` `||` coercion -> **FIXED** (unconditional `max_tokens_per_run` check + `case ... in ''|null)` defaulting).
+  6. `medium` — Fragile `git status --porcelain` parsing & `-e` skipping deleted `docs/src/` files -> **FIXED** (`-c core.quotepath=false -z` + `git add -A -- "$candidate"`).
+  7. `medium` — `|| git push --force` & token-in-URL argv -> **FIXED** (strict `--force-with-lease` + `gh auth setup-git`).
+  8. `medium` — `sidebar.mjs` `.mdx -> .md` fallback, `setup-content.mjs` wildcard ordering bug, missing `SUMMARY.md`/case-insensitive checks & unit tests -> **FIXED**.
+  9. `medium` — `ci_workflow_contract.rs` blind spots -> **FIXED** (asserted absent PR/push triggers, scoped `gh pr merge`, Job 2 `env_only`, artifact upload/download, zero `--force`/URL-token).
+  10. `low` — Lychee omitted `docs/src/**/*.mdx` -> **FIXED** (kept `--accept "200..=299,429"` to avoid transient 429 churn).
+  11. `low` — Stale header comment in `scripts/docs-fix-drafts.vox:11-12` -> **FIXED** (`openwiki-self-healing-docs-ssot-2026.md:170` scheduled for full Phase 722 Task 3 reconciliation).
+  12. `low` — `docs-freshness.mjs` missing optional `docs-astro/` prefix strip -> **FIXED**.
+- **Stop condition:** All `12` findings reconciled; `self_heal_bot` `13/13`, `llm_verifier` `8/8`, `ci_workflow_contract` `35/35`, `workflow_policy_guard` `9/9`, `clippy -D warnings` clean, `docs-freshness.test.mjs` `6/6`, `setup-content.test.mjs` `5/5`, `workflow-paths.test.mjs` `10/10`, `workflow-concurrency-guard --strict`, `cache-key-lint`, `secret-env-guard`, `vox-parse-check scripts/docs-fix-drafts.vox` all exit `0`.

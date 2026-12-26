@@ -8,9 +8,8 @@
 // meets promotion thresholds (`precision >= 80%`, `false_positive_rate <= 10%`,
 // `open_draft_branches <= 3`) before staging any human-reviewed draft PRs.
 //
-// Note: Write-side Draft-PR scheduling (`bot/doc-self-heal-*` Draft PRs and
-// `bot-metrics.v1.json`) moves to `.github/workflows/docs-self-heal.yml` in Phase 721
-// (currently read-only until Phase 721 updates it).
+// Note: `.github/workflows/docs-self-heal.yml` owns write-side Tier-2 Draft PR staging
+// (`bot/doc-self-heal-*`, `bot-metrics.v1.json`), while `.github/workflows/docs-drift-refresh.yml` owns daily deterministic refreshes (`bot/docs-drift-refresh`).
 //
 // Usage:
 //   vox run scripts/docs-fix-drafts.vox
