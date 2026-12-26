@@ -1038,8 +1038,13 @@ fn matches_existing_from_or_wildcard(existing_froms: &HashSet<String>, url: &str
 
 fn parse_existing_unmanaged_redirects(
     existing_redirects_text: &str,
-) -> (HashSet<String>, HashMap<String, Vec<String>>) {
+) -> (
+    HashSet<String>,
+    HashSet<String>,
+    HashMap<String, Vec<String>>,
+) {
     let mut existing_froms = HashSet::new();
+    let mut existing_tos = HashSet::new();
     let mut graph: HashMap<String, Vec<String>> = HashMap::new();
     let mut in_managed = false;
 
@@ -1061,11 +1066,12 @@ fn parse_existing_unmanaged_redirects(
             let from_norm = normalize_redirect_url_for_graph(from);
             let to_norm = normalize_redirect_url_for_graph(to);
             existing_froms.insert(from_norm.clone());
+            existing_tos.insert(to_norm.clone());
             graph.entry(from_norm).or_default().push(to_norm);
         }
     }
 
-    (existing_froms, graph)
+    (existing_froms, existing_tos, graph)
 }
 
 fn creates_redirect_cycle(graph: &HashMap<String, Vec<String>>, from: &str, to: &str) -> bool {
@@ -1118,7 +1124,7 @@ pub fn plan_verified_duplicate_consolidation(
 ) -> Result<Vec<ClusterConsolidationPlan>, String> {
     validate_managed_redirects_markers(existing_redirects_text)?;
     let cmap = load_canonical_map(repo_root);
-    let (mut existing_froms, mut graph) =
+    let (mut existing_froms, mut existing_tos, mut graph) =
         parse_existing_unmanaged_redirects(existing_redirects_text);
 
     let mut plans = Vec::new();
@@ -1182,13 +1188,16 @@ pub fn plan_verified_duplicate_consolidation(
                 continue;
             }
             let from_norm = normalize_redirect_url_for_graph(&from_url);
-            if matches_existing_from_or_wildcard(&existing_froms, &from_norm) {
+            if matches_existing_from_or_wildcard(&existing_froms, &from_norm)
+                || existing_tos.contains(&from_norm)
+            {
                 continue;
             }
             if creates_redirect_cycle(&graph, &from_norm, &canonical_norm) {
                 continue;
             }
             existing_froms.insert(from_norm.clone());
+            existing_tos.insert(canonical_norm.clone());
             graph
                 .entry(from_norm)
                 .or_default()

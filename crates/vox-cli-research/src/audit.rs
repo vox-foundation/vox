@@ -489,14 +489,24 @@ fn run_docs_audit_with_writer(
         } else {
             let base = args.diff_base.as_deref().unwrap_or("HEAD~1");
             let head = args.diff_head.as_deref().unwrap_or("HEAD");
-            // vox-arch-check: allow git-exec
-            let output = std::process::Command::new("git")
-                .args(["diff", "--name-only", base, head])
-                .current_dir(root)
+            if base.is_empty() || head.is_empty() || base.starts_with('-') || head.starts_with('-')
+            {
+                anyhow::bail!("invalid git diff ref(s): base={base:?}, head={head:?}");
+            }
+            let output = git_cmd_isolated(root)
+                .args(["diff", "--name-only", "-z", base, head, "--"])
                 .output()?;
-            let text = String::from_utf8_lossy(&output.stdout);
-            text.lines()
-                .map(|s| s.trim().to_string())
+            if !output.status.success() {
+                anyhow::bail!(
+                    "git diff --name-only -z {base} {head} failed: {}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                );
+            }
+            output
+                .stdout
+                .split(|&b| b == 0)
+                .filter(|s| !s.is_empty())
+                .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
                 .filter(|s| !s.is_empty())
                 .collect()
         };
@@ -805,15 +815,20 @@ fn run_docs_audit_with_writer(
     if args.update_ledger {
         let ledger_path = root.join("contracts/reports/docs-freshness/ledger.v1.json");
         let existing = vox_doc_pipeline::claims::FreshnessLedger::load_from_file(&ledger_path);
-        // vox-arch-check: allow git-exec
-        let head_commit = std::process::Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(root)
+        let head_out = git_cmd_isolated(root)
+            .args(["rev-parse", "--verify", "HEAD^{commit}"])
             .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|| "0000000000000000000000000000000000000000".to_string());
+            .context("spawn git rev-parse HEAD")?;
+        if !head_out.status.success() {
+            anyhow::bail!(
+                "git rev-parse --verify HEAD^{{commit}} failed: {}",
+                String::from_utf8_lossy(&head_out.stderr).trim()
+            );
+        }
+        let head_commit = String::from_utf8_lossy(&head_out.stdout).trim().to_string();
+        if head_commit.is_empty() {
+            anyhow::bail!("git rev-parse --verify HEAD^{{commit}} returned empty output");
+        }
 
         let ledger = vox_doc_pipeline::claims::generate_freshness_ledger(
             root,
@@ -985,15 +1000,20 @@ fn run_docs_audit_with_writer(
                 anyhow::anyhow!("Freshness ledger not found at {}", ledger_path.display())
             })?;
 
-        // vox-arch-check: allow git-exec
-        let head_commit = std::process::Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(root)
+        let head_out = git_cmd_isolated(root)
+            .args(["rev-parse", "--verify", "HEAD^{commit}"])
             .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|| "0000000000000000000000000000000000000000".to_string());
+            .context("spawn git rev-parse HEAD")?;
+        if !head_out.status.success() {
+            anyhow::bail!(
+                "git rev-parse --verify HEAD^{{commit}} failed: {}",
+                String::from_utf8_lossy(&head_out.stderr).trim()
+            );
+        }
+        let head_commit = String::from_utf8_lossy(&head_out.stdout).trim().to_string();
+        if head_commit.is_empty() {
+            anyhow::bail!("git rev-parse --verify HEAD^{{commit}} returned empty output");
+        }
 
         let norm_path = attest_path
             .strip_prefix(root)
@@ -2281,6 +2301,7 @@ fn fetch_live_open_bot_draft_branches(
 /// Fetch `origin/<branch_name>` into `refs/remotes/origin/<branch_name>` when it exists on `origin`
 /// so `git push --force-with-lease` has an up-to-date tracking ref even on shallow/fresh clones.
 /// Returns `Ok(false)` gracefully if the branch does not yet exist on `origin`.
+#[cfg(test)]
 fn fetch_origin_branch_if_exists(repo_root: &Path, branch_name: &str) -> Result<bool> {
     let ls_out = git_cmd_isolated(repo_root)
         .args(["ls-remote", "--exit-code", "--heads", "origin", branch_name])
@@ -2319,6 +2340,7 @@ fn git_cmd_isolated(cwd: &Path) -> Command {
             cmd.env_remove(&k);
         }
     }
+    cmd.args(["-c", "core.quotePath=false"]);
     cmd.current_dir(cwd);
     cmd
 }
@@ -2354,14 +2376,21 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
     vox_doc_pipeline::claims::self_heal_bot::validate_bot_target_path(target_rel)
         .map_err(|rej| anyhow!("invalid bot target path `{target_rel}`: {rej:?}"))?;
 
+    if spec.target_base.trim().is_empty() || spec.target_base.trim().starts_with('-') {
+        bail!("invalid target_base ref `{}`", spec.target_base);
+    }
     let base_ref = if git_cmd_isolated(repo_root)
-        .args(["rev-parse", "--verify", &spec.target_base])
+        .args(["rev-parse", "--verify", spec.target_base.trim()])
         .output()
         .is_ok_and(|o| o.status.success())
     {
-        spec.target_base.as_str()
+        spec.target_base.trim()
     } else {
-        "HEAD"
+        bail!(
+            "target_base ref `{}` does not exist in {}",
+            spec.target_base,
+            repo_root.display()
+        );
     };
 
     let tmp = tempfile::tempdir().context("create ephemeral worktree tempdir")?;
@@ -2402,6 +2431,14 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
     };
 
     let target_full = wt_dir.join(target_rel);
+    if target_full.exists()
+        && std::fs::symlink_metadata(&target_full).is_ok_and(|m| m.file_type().is_symlink())
+    {
+        bail!(
+            "refusing to write through symlink inside temp worktree: {}",
+            target_full.display()
+        );
+    }
     if let Some(parent) = target_full.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("create parent dirs for {}", target_full.display()))?;
@@ -2421,18 +2458,20 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
     }
 
     let diff_out = git_cmd_isolated(&wt_dir)
-        .args(["diff", "--cached", "--name-only"])
+        .args(["diff", "--cached", "--name-only", "-z"])
         .output()
-        .context("spawn git diff --cached --name-only")?;
+        .context("spawn git diff --cached --name-only -z")?;
     if !diff_out.status.success() {
         bail!(
-            "git diff --cached --name-only failed: {}",
+            "git diff --cached --name-only -z failed: {}",
             String::from_utf8_lossy(&diff_out.stderr).trim()
         );
     }
-    let staged: Vec<String> = String::from_utf8_lossy(&diff_out.stdout)
-        .lines()
-        .map(|l| l.trim().replace('\\', "/"))
+    let staged: Vec<String> = diff_out
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
         .filter(|l| !l.is_empty())
         .collect();
     if staged != vec![target_rel.clone()] {
@@ -2451,6 +2490,8 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
             "user.email=vox-doc-bot@users.noreply.github.com",
             "-c",
             "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
             "commit",
             "-m",
             &spec.title,
@@ -2551,9 +2592,33 @@ fn push_and_open_or_update_draft_pr(
         }
     }
 
-    let _ = fetch_origin_branch_if_exists(repo_root, &spec.branch_name)?;
+    let ls_out = git_cmd_isolated(repo_root)
+        .args([
+            "ls-remote",
+            "--heads",
+            "origin",
+            &format!("refs/heads/{}", spec.branch_name),
+        ])
+        .output()
+        .context("read expected remote tip via git ls-remote")?;
+    if !ls_out.status.success() {
+        bail!(
+            "git ls-remote for `{}` failed: {}",
+            spec.branch_name,
+            String::from_utf8_lossy(&ls_out.stderr).trim()
+        );
+    }
+    let expected_sha = String::from_utf8_lossy(&ls_out.stdout)
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_string();
+    let lease_arg = format!(
+        "--force-with-lease=refs/heads/{}:{expected_sha}",
+        spec.branch_name
+    );
     let push_out = git_cmd_isolated(repo_root)
-        .args(["push", "--force-with-lease", "origin", &spec.branch_name])
+        .args(["push", &lease_arg, "origin", &spec.branch_name])
         .output()
         .context("push draft PR branch to origin")?;
     if !push_out.status.success() {

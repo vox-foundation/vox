@@ -157,7 +157,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                         &[],
                         since_commit.as_deref(),
                         strict,
-                        write || !read_only,
+                        write && !read_only,
                         out_opt,
                     )
                     .map_err(|e| anyhow!(e))?;
@@ -192,7 +192,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 Some("Applied via `vox ci wiki-sync --apply-proposal`"),
                             )
                             .await?;
-                            println!("Applied heal proposal `{id}` -> {}", applied.display());
+                            if json {
+                                eprintln!("Applied heal proposal `{id}` -> {}", applied.display());
+                            } else {
+                                println!("Applied heal proposal `{id}` -> {}", applied.display());
+                            }
                         } else if let Some(id) = reject_proposal.as_deref() {
                             let ok = db
                                 .kb_heal_proposal_update_status(
@@ -202,7 +206,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                     Some("Rejected via `vox ci wiki-sync --reject-proposal`"),
                                 )
                                 .await?;
-                            println!("Rejected heal proposal `{id}` (found={ok})");
+                            if json {
+                                eprintln!("Rejected heal proposal `{id}` (found={ok})");
+                            } else {
+                                println!("Rejected heal proposal `{id}` (found={ok})");
+                            }
                         } else {
                             let ctx = vox_repository::discover_repository_or_fallback(&target_root);
                             let count = auto_apply_approved_heal_proposals(
@@ -211,7 +219,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 &target_root,
                             )
                             .await?;
-                            println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            if json {
+                                eprintln!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            } else {
+                                println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            }
                         }
                     }
                     Err(connect_err) => {
@@ -255,7 +267,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 .get("updated")
                                 .and_then(|v| v.as_bool())
                                 .unwrap_or(false);
-                            println!("Rejected heal proposal `{id}` (found={ok})");
+                            if json {
+                                eprintln!("Rejected heal proposal `{id}` (found={ok})");
+                            } else {
+                                println!("Rejected heal proposal `{id}` (found={ok})");
+                            }
                         } else {
                             let ctx = vox_repository::discover_repository_or_fallback(&target_root);
                             let list_res = vox_cli_research::daemon_tool::tool_call(
@@ -295,7 +311,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 .await?;
                                 count += 1;
                             }
-                            println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            if json {
+                                eprintln!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            } else {
+                                println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            }
                         }
                     }
                 }

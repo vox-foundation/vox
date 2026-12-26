@@ -796,18 +796,18 @@ pub fn detect_worktree_kb_isolation(repo_root: &Path) -> WorktreeKbIsolationMode
     let has_marker = repo_root.join(WORKTREE_SETUP_MARKER_REL).is_file();
     let dot_git = repo_root.join(".git");
     let is_secondary_worktree = if dot_git.is_file() {
-        std::fs::read_to_string(&dot_git)
-            .ok()
-            .and_then(|content| {
-                content.lines().find_map(|line| {
+        match std::fs::read_to_string(&dot_git) {
+            Ok(content) => content
+                .lines()
+                .find_map(|line| {
                     line.trim()
                         .strip_prefix("gitdir:")
-                        .map(|rest| rest.trim().to_string())
+                        .map(|rest| rest.trim().replace('\\', "/"))
                 })
-            })
-            .is_some_and(|target| {
-                target.contains("/worktrees/") || target.contains("\\worktrees\\")
-            })
+                .is_some_and(|target| target.contains("/.git/worktrees/")),
+            // Fail closed: an unreadable `.git` pointer file must never write to live user KB.
+            Err(_) => true,
+        }
     } else {
         false
     };

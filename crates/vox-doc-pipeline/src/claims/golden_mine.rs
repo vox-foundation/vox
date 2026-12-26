@@ -189,7 +189,16 @@ fn score(cases: &[GoldenCaseV2], registry: &GroundTruthRegistry) -> GoldenMetric
     let mut scored = 0usize;
     let mut invalid_stamps: Vec<String> = Vec::new();
 
+    let mut seen_ids: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    let mut seen_pairs: std::collections::HashSet<(&str, &str)> = std::collections::HashSet::new();
     for c in cases {
+        let is_duplicate = !seen_ids.insert(c.id.as_str())
+            || !seen_pairs.insert((c.doc_path.as_str(), c.stale_line.as_str()));
+        if is_duplicate {
+            invalid_stamps.push(c.id.clone());
+            pending += 1;
+            continue;
+        }
         let expected_sha = compute_case_sha256(c);
         let has_human_prefix = c.reviewed_by.starts_with("human:");
         let is_agent = c.reviewed_by.starts_with("agent:");
@@ -332,8 +341,8 @@ pub fn compute_case_sha256(case: &GoldenCaseV2) -> String {
     )
 }
 
-/// Disallowed handle prefixes that indicate non-human or synthetic attestation.
-const FORBIDDEN_HUMAN_HANDLE_PREFIXES: &[&str] = &[
+/// Disallowed handle tokens that indicate non-human, placeholder, or synthetic attestation.
+const FORBIDDEN_HUMAN_HANDLE_TOKENS: &[&str] = &[
     "agent",
     "claude",
     "gemini",
@@ -344,6 +353,31 @@ const FORBIDDEN_HUMAN_HANDLE_PREFIXES: &[&str] = &[
     "mock",
     "synthetic",
     "fake",
+    "placeholder",
+    "todo",
+    "tbd",
+    "temp",
+    "test",
+    "pending",
+    "unknown",
+    "anon",
+    "anonymous",
+    "llm",
+    "ai",
+    "cursor",
+    "copilot",
+    "anthropic",
+    "openai",
+    "sonnet",
+    "opus",
+    "haiku",
+    "assistant",
+    "system",
+    "ci",
+    "human",
+    "reviewer",
+    "none",
+    "nobody",
 ];
 
 /// Validate a human reviewer attestation stamp (`human:<handle>-<YYYY-MM-DD>`),
@@ -394,9 +428,14 @@ pub fn is_valid_human_reviewer_stamp(reviewed_by: &str) -> bool {
         return false;
     }
     let lower = handle.to_ascii_lowercase();
-    !FORBIDDEN_HUMAN_HANDLE_PREFIXES
-        .iter()
-        .any(|prefix| lower == *prefix || lower.starts_with(prefix))
+    !lower
+        .split(['-', '_', '.'])
+        .filter(|tok| !tok.is_empty())
+        .any(|tok| FORBIDDEN_HUMAN_HANDLE_TOKENS.contains(&tok))
+        && !FORBIDDEN_HUMAN_HANDLE_TOKENS
+            .iter()
+            .take(10)
+            .any(|prefix| lower == *prefix || lower.starts_with(prefix))
 }
 
 /// Deterministic HEAD audit verdict for a single golden drift case (`BENCH-01`).
@@ -1014,7 +1053,9 @@ pub fn apply_human_attestation(
         };
         if matches!(
             status,
-            GoldenCaseAuditStatus::FlaggedStale | GoldenCaseAuditStatus::FlaggedMislabeled
+            GoldenCaseAuditStatus::FlaggedStale
+                | GoldenCaseAuditStatus::FlaggedMislabeled
+                | GoldenCaseAuditStatus::FlaggedAmbiguous
         ) {
             bail!(
                 "refusing to apply human attestation to flagged case `{id}` (audit status: {status:?})"
@@ -1033,15 +1074,8 @@ pub fn apply_human_attestation(
         }
     }
 
-    let valid_human_count = set
-        .cases
-        .iter()
-        .filter(|c| {
-            is_valid_human_reviewer_stamp(&c.reviewed_by)
-                && c.case_sha256.as_deref() == Some(compute_case_sha256(c).as_str())
-        })
-        .count();
-    if valid_human_count >= MIN_HUMAN_REVIEWED_CASES {
+    let scored = score(&set.cases, registry);
+    if scored.eligible_for_bot_promotion {
         set.title = "DocsFreshnessGoldenDriftEvalSetV2 (human-attested)".to_string();
     }
 
@@ -1102,7 +1136,7 @@ diff --git a/crates/x/src/lib.rs b/crates/x/src/lib.rs
                 id: format!("c{i}"),
                 fix_commit: "x".into(),
                 doc_path: "docs/src/reference/x.md".into(),
-                stale_line: "Run `crates/vox-nonexistent-zzz/src/lib.rs` now.".into(),
+                stale_line: format!("Run `crates/vox-nonexistent-zzz-{i}/src/lib.rs` now."),
                 fixed_line: "Run `crates/vox-doc-pipeline/src/lib.rs` now.".into(),
                 label: "drift".into(),
                 reviewed_by: if i % 2 == 0 { "agent:test" } else { "pending" }.into(),

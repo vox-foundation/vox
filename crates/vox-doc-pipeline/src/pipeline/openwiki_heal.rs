@@ -211,22 +211,24 @@ pub fn resolve_git_changed_files_since(
 
     let range = format!("{since_sha}..HEAD");
     let out = match sanitized_git_command(repo_root)
-        .args(["diff", "--name-only", &range])
+        .args(["diff", "--name-only", "-z", &range])
         .output()
     {
         Ok(out) if out.status.success() => out,
         Ok(out) => {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            return fail_or_skip(format!("git diff --name-only {range} failed ({stderr})"));
+            return fail_or_skip(format!("git diff --name-only -z {range} failed ({stderr})"));
         }
         Err(e) => {
             return fail_or_skip(format!("failed to invoke git diff for {range}: {e}"));
         }
     };
 
-    let mut files: Vec<String> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(|l| l.trim().replace('\\', "/"))
+    let mut files: Vec<String> = out
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
         .filter(|l| !l.is_empty())
         .collect();
     files.sort();
@@ -753,13 +755,22 @@ enum AutoRegionDelim {
     Mdx,
 }
 
-fn auto_region_marker(line: &str) -> Option<(AutoRegionDelim, bool)> {
+fn auto_region_marker(line: &str, is_mdx: bool) -> Option<(AutoRegionDelim, bool)> {
     let trimmed = line.trim();
-    let (delim, inner) = if let Some(rest) = trimmed.strip_prefix("<!--") {
-        (AutoRegionDelim::Html, rest.strip_suffix("-->")?.trim())
-    } else {
+    let (delim, inner) = if is_mdx {
         let rest = trimmed.strip_prefix("{/*")?;
-        (AutoRegionDelim::Mdx, rest.strip_suffix("*/}")?.trim())
+        let inner = rest.strip_suffix("*/}")?;
+        if inner.contains("*/}") {
+            return None;
+        }
+        (AutoRegionDelim::Mdx, inner.trim())
+    } else {
+        let rest = trimmed.strip_prefix("<!--")?;
+        let inner = rest.strip_suffix("-->")?;
+        if inner.contains("-->") {
+            return None;
+        }
+        (AutoRegionDelim::Html, inner.trim())
     };
     if let Some(after_start) = inner.strip_prefix("openwiki:auto:start")
         && (after_start.is_empty() || after_start.starts_with(char::is_whitespace))
@@ -954,13 +965,17 @@ pub fn repair_shifted_line_anchors_with_index(
     let mut repairs = 0usize;
     let mut out = String::with_capacity(markdown.len());
 
+    let is_mdx = doc_rel_path
+        .rsplit('.')
+        .next()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mdx"));
     for line in markdown.lines() {
         if fence_tracker.step(line) {
             out.push_str(line);
             out.push_str(line_ending);
             continue;
         }
-        if let Some((delim, is_start)) = auto_region_marker(line) {
+        if let Some((delim, is_start)) = auto_region_marker(line, is_mdx) {
             if is_start {
                 if active_auto_region.is_none() {
                     active_auto_region = Some(delim);
@@ -1564,7 +1579,13 @@ pub fn heal_tier1_deterministic_with_range(
             }
         }
     }
-    let allowed_opt = (!allowed_files.is_empty()).then_some(&allowed_files);
+    // Never widen an empty `allowed_files` set to `None` when a commit range or explicit
+    // input list was provided; doing so would rewrite anchors across unrelated source files.
+    let allowed_opt = if blast_radius.changed_inputs.is_empty() && since_commit.is_none() {
+        None
+    } else {
+        Some(&allowed_files)
+    };
 
     let mut anchor_index: Option<Option<AnchorIndex>> = None;
     for (rel, path) in candidate_docs {
@@ -2059,6 +2080,13 @@ fn retired_symbol_entry_citation(
 const RETIRED_HEAL_SKIP_PHRASES: &[&str] = &[
     "no separate ",
     "there is no ",
+    "do not use",
+    "never use",
+    "must not",
+    "avoid ",
+    "don't use",
+    "not yet",
+    "renamed from",
     "planned crate",
     "planned — not yet landed",
     "wait for / contribute",
@@ -2309,24 +2337,30 @@ pub fn synthesize_grounded_prose_patch(
     })
 }
 
-/// Apply a verified heal patch safely under `repo_root/docs/`.
+/// Apply a verified heal patch safely under `repo_root/docs/` (jailed, no symlinks).
 pub fn apply_heal_patch_to_file(
     repo_root: &Path,
     doc_rel_path: &str,
     patched_markdown: &str,
 ) -> Result<(), String> {
-    let norm = doc_rel_path.trim().replace('\\', "/");
-    if !norm.starts_with("docs/") || norm.contains("..") {
-        return Err(format!("refusing out-of-scope doc write `{norm}`"));
-    }
-    let full = repo_root.join(&norm);
-    fs::write(&full, patched_markdown)
-        .map_err(|e| format!("failed to write {}: {e}", full.display()))
+    let canon_full =
+        crate::claims::llm_verifier::validate_jailed_doc_path(repo_root, doc_rel_path)?;
+    fs::write(&canon_full, patched_markdown)
+        .map_err(|e| format!("failed to write {}: {e}", canon_full.display()))
 }
 
 /// Demote a stale/unfixable documentation page to `status: "legacy"` in frontmatter (`WIKI-04`).
 pub fn demote_doc_to_legacy(repo_root: &Path, doc_rel_path: &str) -> Result<String, String> {
     demote_doc_to_legacy_with_target(repo_root, doc_rel_path, None)
+}
+
+fn format_yaml_superseded_by(target: &str) -> Result<String, String> {
+    if target.contains('\n') || target.contains('\r') || target.contains('\0') {
+        return Err("superseded_by must not contain control characters".to_string());
+    }
+    let quoted = serde_json::to_string(target)
+        .map_err(|e| format!("failed to escape superseded_by value: {e}"))?;
+    Ok(format!("superseded_by: {quoted}"))
 }
 
 /// Demote a stale/unfixable documentation page to `status: "legacy"` in frontmatter with an optional
@@ -2336,13 +2370,11 @@ pub fn demote_doc_to_legacy_with_target(
     doc_rel_path: &str,
     superseded_by: Option<&str>,
 ) -> Result<String, String> {
-    let norm = doc_rel_path.trim().replace('\\', "/");
-    if !norm.starts_with("docs/") || norm.contains("..") {
-        return Err(format!("refusing out-of-scope demotion `{norm}`"));
-    }
-    let full = repo_root.join(&norm);
-    let raw =
-        fs::read_to_string(&full).map_err(|e| format!("failed to read {}: {e}", full.display()))?;
+    let canon_full =
+        crate::claims::llm_verifier::validate_jailed_doc_path(repo_root, doc_rel_path)?;
+    let superseded_line = superseded_by.map(format_yaml_superseded_by).transpose()?;
+    let raw = fs::read_to_string(&canon_full)
+        .map_err(|e| format!("failed to read {}: {e}", canon_full.display()))?;
     let updated = if let Some(rest) = raw.strip_prefix("---\n")
         && let Some(end) = rest.find("\n---")
     {
@@ -2357,8 +2389,8 @@ pub fn demote_doc_to_legacy_with_target(
                 lines.push("status: \"legacy\"".to_string());
                 had_status = true;
             } else if trimmed.starts_with("superseded_by:") {
-                if let Some(target) = superseded_by {
-                    lines.push(format!("superseded_by: \"{target}\""));
+                if let Some(ref sline) = superseded_line {
+                    lines.push(sline.clone());
                 } else {
                     lines.push(line.to_string());
                 }
@@ -2370,18 +2402,17 @@ pub fn demote_doc_to_legacy_with_target(
         if !had_status {
             lines.push("status: \"legacy\"".to_string());
         }
-        if !had_superseded && let Some(target) = superseded_by {
-            lines.push(format!("superseded_by: \"{target}\""));
+        if !had_superseded && let Some(ref sline) = superseded_line {
+            lines.push(sline.clone());
         }
         format!("---\n{}\n---{}", lines.join("\n"), &rest[end + 4..])
+    } else if let Some(ref sline) = superseded_line {
+        format!("---\nstatus: \"legacy\"\n{sline}\n---\n\n{raw}")
     } else {
-        if let Some(target) = superseded_by {
-            format!("---\nstatus: \"legacy\"\nsuperseded_by: \"{target}\"\n---\n\n{raw}")
-        } else {
-            format!("---\nstatus: \"legacy\"\n---\n\n{raw}")
-        }
+        format!("---\nstatus: \"legacy\"\n---\n\n{raw}")
     };
-    fs::write(&full, &updated).map_err(|e| format!("failed to write {}: {e}", full.display()))?;
+    fs::write(&canon_full, &updated)
+        .map_err(|e| format!("failed to write {}: {e}", canon_full.display()))?;
     Ok(updated)
 }
 

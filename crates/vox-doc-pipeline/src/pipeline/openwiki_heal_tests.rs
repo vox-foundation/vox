@@ -1093,38 +1093,62 @@ fn repair_shifted_anchors_skips_html_and_mdx_openwiki_auto_regions() {
     let snapshot = extract_polyglot_wiki_snapshot(&root);
     let index = AnchorIndex::from_snapshot(&snapshot).expect("anchor index");
 
-    let input = concat!(
+    let md_input = concat!(
         "<!-- openwiki:auto:start id=\"interface-inventory\" -->\n",
         "Auto HTML [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4]).\n",
         "<!-- openwiki:auto:end -->\n",
-        "{/* openwiki:auto:start id=\"mdx-inventory\" */}\n",
-        "Auto MDX [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4]).\n",
-        "{/* openwiki:auto:end */}\n",
         "```markdown\n",
         "<!-- openwiki:auto:start id=\"fenced-example\" -->\n",
         "```\n",
         "Prose [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4]).\n",
     );
-
-    let (repaired, count) =
-        repair_shifted_line_anchors_with_index(&index, "docs/src/guide.md", input);
-
+    let (repaired_md, count_md) =
+        repair_shifted_line_anchors_with_index(&index, "docs/src/guide.md", md_input);
     assert_eq!(
-        count, 2,
-        "only anchors outside auto regions should repair:\n{repaired}"
+        count_md, 2,
+        "only anchors outside HTML auto region in .md should repair:\n{repaired_md}"
     );
-    let lines: Vec<&str> = repaired.lines().collect();
+    let md_lines: Vec<&str> = repaired_md.lines().collect();
     assert_eq!(
-        lines[1],
+        md_lines[1],
         "Auto HTML [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4])."
     );
     assert_eq!(
-        lines[4],
+        md_lines[6],
+        "Prose [`verify_session`](../../src/lib.rs#L7-L9) and `verify_session` ([src/lib.rs:L7-L9])."
+    );
+
+    let mdx_input = concat!(
+        "{/* openwiki:auto:start id=\"mdx-inventory\" */}\n",
+        "Auto MDX [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4]).\n",
+        "{/* openwiki:auto:end */}\n",
+        "Prose [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4]).\n",
+    );
+    let (repaired_mdx, count_mdx) =
+        repair_shifted_line_anchors_with_index(&index, "docs/src/guide.mdx", mdx_input);
+    assert_eq!(
+        count_mdx, 2,
+        "only anchors outside JSX auto region in .mdx should repair:\n{repaired_mdx}"
+    );
+    let mdx_lines: Vec<&str> = repaired_mdx.lines().collect();
+    assert_eq!(
+        mdx_lines[1],
         "Auto MDX [`verify_session`](../../src/lib.rs#L2-L4) and `verify_session` ([src/lib.rs:L2-L4])."
     );
     assert_eq!(
-        lines[9],
+        mdx_lines[3],
         "Prose [`verify_session`](../../src/lib.rs#L7-L9) and `verify_session` ([src/lib.rs:L7-L9])."
+    );
+
+    let inline_input = concat!(
+        "<!-- openwiki:auto:start id=\"x\" --> inline <!-- openwiki:auto:end -->\n",
+        "Prose [`verify_session`](../../src/lib.rs#L2-L4).\n",
+    );
+    let (_, count_inline) =
+        repair_shifted_line_anchors_with_index(&index, "docs/src/guide.md", inline_input);
+    assert_eq!(
+        count_inline, 1,
+        "inline double marker must not swallow remainder of file"
     );
 
     let _ = fs::remove_dir_all(&root);
