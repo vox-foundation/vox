@@ -228,7 +228,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -326,7 +326,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -422,7 +422,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -6694,7 +6694,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -6792,7 +6792,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "local_write",
+      "side_effect_class": "read_only",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -6840,7 +6840,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -40396,7 +40396,7 @@
       "status": "active",
       "domain": "ml",
       "product_lane": "platform",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -51977,7 +51977,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "destructive",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -52025,7 +52025,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -52121,7 +52121,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -52169,7 +52169,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -52217,7 +52217,7 @@
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "platform",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [

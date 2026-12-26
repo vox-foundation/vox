@@ -62,7 +62,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals allowlist add`
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -100,7 +100,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals approve`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -136,7 +136,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals reject`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2538,7 +2538,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat fork`
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2574,7 +2574,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat posture`
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2592,7 +2592,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat rewind`
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -15335,7 +15335,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox model set`
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19664,7 +19664,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks cancel`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: destructive
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19682,7 +19682,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks done`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19718,7 +19718,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks rename`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19736,7 +19736,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks reprioritize`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19754,7 +19754,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks submit`
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null

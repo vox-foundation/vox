@@ -678,7 +678,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -734,7 +734,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -788,7 +788,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -5812,7 +5812,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -5839,7 +5839,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -5866,7 +5866,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -27141,7 +27141,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: local_write
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -37764,7 +37764,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: destructive
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -37791,7 +37791,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -37845,7 +37845,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -37872,7 +37872,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -37899,7 +37899,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: remote_mutation
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
