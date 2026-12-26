@@ -16,10 +16,10 @@
 
 ### Human-Attested Golden Drift Benchmark Unlock (`BENCH`)
 
-- [ ] **BENCH-01**: A deterministic audit command (`vox audit docs --audit-golden-set` or structured report) checks all `89` git-mined cases in `contracts/reports/docs-freshness/golden-drift-eval-set.v2.json` against `HEAD` file existence, retired-symbol contracts, CLI registries, and AST anchors, flagging any stale, drifted, or mislabeled case since `2026-11-19`.
-- [ ] **BENCH-02**: An auditable review packet presents `>= 50` verified real `drift`/`benign` pairs for explicit human sign-off; only human-confirmed cases are stamped `reviewed_by: "human:<handle>-<YYYY-MM-DD>"` together with an optional `case_sha256` digest over `(doc_path, stale_line, fixed_line, label)` so edited/stale cases invalidate the stamp and fail closed. Keep `MIN_HUMAN_REVIEWED_CASES = 50`, `precision >= 80%`, and `false_positive_rate <= 10%` completely unweakened.
-- [ ] **BENCH-03**: `vox audit docs --eval-golden-drift` reports `promotion_eligible=true` (`human >= 50`) and unlocks `run_self_heal_bot_check` with zero test-only bypasses or synthetic fixtures.
-- [ ] **BENCH-04**: Mutation regression tests prove `run_self_heal_bot_check` re-locks immediately if human-reviewed count falls `< 50`, precision drops `< 80%`, or false-positive rate exceeds `10%`.
+- [x] **BENCH-01**: A deterministic audit command (`vox audit docs --audit-golden-set` or structured report) checks all `89` git-mined cases in `contracts/reports/docs-freshness/golden-drift-eval-set.v2.json` against `HEAD` file existence, retired-symbol contracts, CLI registries, and AST anchors, flagging any stale, drifted, or mislabeled case since `2026-11-19`.
+- [x] **BENCH-02**: An auditable review packet presents `>= 50` verified real `drift`/`benign` pairs for explicit human sign-off; only human-confirmed cases are stamped `reviewed_by: "human:<handle>-<YYYY-MM-DD>"` together with an optional `case_sha256` digest over `(doc_path, stale_line, fixed_line, label)` so edited/stale cases invalidate the stamp and fail closed. Keep `MIN_HUMAN_REVIEWED_CASES = 50`, `precision >= 80%`, and `false_positive_rate <= 10%` completely unweakened.
+- [x] **BENCH-03**: `vox audit docs --eval-golden-drift` reports `promotion_eligible=true` (`human >= 50`) and unlocks `run_self_heal_bot_check` with zero test-only bypasses or synthetic fixtures.
+- [x] **BENCH-04**: Mutation regression tests prove `run_self_heal_bot_check` re-locks immediately if human-reviewed count falls `< 50`, precision drops `< 80%`, or false-positive rate exceeds `10%`.
 
 ### In-Place Living OpenWiki Regions & Commit-Range Tier-1 Healing (`WIKI`)
 
@@ -72,10 +72,10 @@
 | HEAL-02 | Phase 717 | Complete |
 | HEAL-03 | Phase 717 | Complete |
 | HEAL-04 | Phase 717 | Complete |
-| BENCH-01 | Phase 718 | Pending |
-| BENCH-02 | Phase 718 | Pending |
-| BENCH-03 | Phase 718 | Pending |
-| BENCH-04 | Phase 718 | Pending |
+| BENCH-01 | Phase 718 | Complete |
+| BENCH-02 | Phase 718 | Complete |
+| BENCH-03 | Phase 718 | Complete |
+| BENCH-04 | Phase 718 | Complete |
 | WIKI-01 | Phase 719 | Pending |
 | WIKI-02 | Phase 719 | Pending |
 | WIKI-03 | Phase 719 | Pending |

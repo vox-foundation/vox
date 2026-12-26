@@ -12,7 +12,7 @@ Fix every concrete wiring defect, mock implementation, dropped diff, empty evide
 ## Phases
 
 - [x] **Phase 717: Tier-2 Prose Heal Core, Shared LLM Rewriter & Draft-PR Engine** — `HEAL-01..04`
-- [ ] **Phase 718: Human-Attested Golden Drift Benchmark Verification & Gate Unlock** — `BENCH-01..04` *(runs in parallel after 717; gates only `CI-02` promotion live runs, NOT `CI-01`/`CI-03`/`CI-04`)*
+- [x] **Phase 718: Human-Attested Golden Drift Benchmark Verification & Gate Unlock** — `BENCH-01..04` *(runs in parallel after 717; gates only `CI-02` promotion live runs, NOT `CI-01`/`CI-03`/`CI-04`)*
 - [ ] **Phase 719: In-Place `docs/src/` Living OpenWiki Regions & Commit-Range Tier-1 Anchor Healing** — `WIKI-01..04`
 - [ ] **Phase 720: Corpus Reorganization, Automated Demotion, Duplicate Consolidation & Ratchet Burn-Down** — `ORG-01..04`
 - [ ] **Phase 721: Conflict-Free Scheduled CI, Clavis-Backed Draft PRs & `voxlang.org` Deploy Loop** — `CI-01..04`

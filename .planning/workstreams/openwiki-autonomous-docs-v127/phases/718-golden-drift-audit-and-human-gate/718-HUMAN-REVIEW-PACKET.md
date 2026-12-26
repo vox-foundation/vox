@@ -662,3 +662,15 @@ To attest the Section 2 `CleanVerified` cases, reply with:
 - `approved as human:<handle>-<YYYY-MM-DD>`
 - Or with exclusions (keeping `>= 50` verified cases): `approved as human:<handle>-<YYYY-MM-DD> excluding GD2-XXXX,GD2-YYYY`
 - Or to reject promotion: `rejected: <reason>`
+
+## Human Sign-Off Receipt
+
+- **Reviewer stamp:** `human:brbrainerd-2026-12-25`
+- **Authorization:** User explicitly approved all `76` `CleanVerified` pairs as `human:brbrainerd-2026-12-25` and excluded the `13` flagged cases (`GD2-0015`, `GD2-0108`, `GD2-0368`, `GD2-0972`, `GD2-1045`, `GD2-1639`, `GD2-1702`, `GD2-2026`, `GD2-2079`, `GD2-2354`, `GD2-2506`, `GD2-2596`, `GD2-2656`).
+- **Attestation command output:**
+  `Golden Drift Attestation: selected=76, human_reviewed=76, promotion_eligible=true`
+- **Live `--eval-golden-drift` output:**
+  `Golden Drift Eval v2: cases=89 (human=76, agent=13, pending=0), scored=89, precision=100.0%, recall=74.6%, fp_rate=0.0%, promotion_eligible=true, technical_thresholds_met=true`
+- **Live `--self-heal-plan --dry-run` output:**
+  `Self-Heal Bot Ready: open_drafts=0, precision=100.0%, auto_paused=false`
+- **Dataset integrity check:** `x-vox-version: 2`, `89` total cases preserved in order, `76` cases stamped with `human:brbrainerd-2026-12-25` + 64-hex `case_sha256` (`267` insertions / `191` deletions in `contracts/reports/docs-freshness/golden-drift-eval-set.v2.json`).
