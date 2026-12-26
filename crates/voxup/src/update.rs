@@ -23,16 +23,37 @@ pub fn read_installed_version(vox_bin: &Path) -> Result<Version> {
     parse_version_output(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// The release `voxup install` recorded as active. `vox --version` reports only
+/// the crate version (`0.7.0+build.N`), so it cannot tell one rc from another,
+/// or an rc from the final release.
+fn active_release(home: &Path) -> Option<Version> {
+    let active = std::fs::read_to_string(home.join(".vox/toolchains/active")).ok()?;
+    Version::parse(active.trim()).ok()
+}
+
+/// Someone on a pre-release stays on the rc channel (which includes stable).
+fn update_channel(installed: &Version) -> crate::channel::Channel {
+    if installed.pre.is_empty() {
+        crate::channel::Channel::Stable
+    } else {
+        crate::channel::Channel::Rc
+    }
+}
+
 pub async fn run_update() -> Result<bool> {
     let home = dirs::home_dir().context("cannot determine home directory")?;
     let real_vox = crate::proxy::resolve_vox_bin(&home);
     if !real_vox.exists() {
         anyhow::bail!("real vox binary not found under toolchains — run `voxup install` first");
     }
-    let installed = read_installed_version(&real_vox)?;
+    let installed = match active_release(&home) {
+        Some(v) => v,
+        None => read_installed_version(&real_vox)?,
+    };
     info!("Installed: {installed}");
+    let channel = update_channel(&installed);
     let client = crate::channel::make_client()?;
-    let release = crate::channel::fetch_latest(&client).await?;
+    let release = crate::channel::fetch_latest_for_channel(&client, channel).await?;
     let latest = Version::parse(&release.version)
         .with_context(|| format!("parse remote version {:?}", release.version))?;
     info!("Latest:    {latest}");
@@ -45,7 +66,7 @@ pub async fn run_update() -> Result<bool> {
         "default",
         None,
         crate::install::InstallOpts {
-            channel: crate::channel::Channel::Stable,
+            channel,
             ml: false,
             no_modify_path: false,
         },
@@ -57,6 +78,25 @@ pub async fn run_update() -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_rc_install_follows_later_rcs_and_the_final_release() {
+        let home = std::env::temp_dir().join(format!("voxup-update-{}", std::process::id()));
+        let toolchains = home.join(".vox/toolchains");
+        std::fs::create_dir_all(&toolchains).unwrap();
+        assert!(active_release(&home).is_none());
+        std::fs::write(toolchains.join("active"), "0.7.0-rc.9\n").unwrap();
+        let installed = active_release(&home).unwrap();
+        std::fs::remove_dir_all(&home).unwrap();
+
+        assert_eq!(update_channel(&installed), crate::channel::Channel::Rc);
+        assert!(Version::parse("0.7.0-rc.10").unwrap() > installed);
+        assert!(Version::new(0, 7, 0) > installed);
+        assert_eq!(
+            update_channel(&Version::new(0, 7, 0)),
+            crate::channel::Channel::Stable
+        );
+    }
 
     #[test]
     fn parse_version_output_handles_standard_format() {
