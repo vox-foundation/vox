@@ -420,6 +420,34 @@ pub async fn run(cmd: DbCli) -> anyhow::Result<()> {
                 )
                 .await
             }
+            DbCliPublication::PublicationOrcid {
+                login,
+                redirect_uri,
+                publication_id,
+                work_type,
+                doi,
+                url,
+                year,
+                production,
+                confirm_send,
+            } => {
+                if login {
+                    db::publication_orcid_login(&redirect_uri.unwrap_or_default(), production).await
+                } else {
+                    db::publication_orcid(
+                        &publication_id.unwrap_or_default(),
+                        vox_publisher::scholarly::orcid_publish::WorkOverrides {
+                            work_type,
+                            doi,
+                            url,
+                            year,
+                        },
+                        production,
+                        confirm_send,
+                    )
+                    .await
+                }
+            }
             DbCliPublication::PublicationScholarlyPipelineRun {
                 publication_id,
                 preflight_profile,

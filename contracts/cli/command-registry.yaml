@@ -4759,6 +4759,18 @@ operations:
 - surface: vox-cli
   path:
   - db
+  - publication-orcid
+  status: active
+  latin_ns: codex
+  product_lane: data
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - db
   - publication-preflight
   status: active
   latin_ns: codex

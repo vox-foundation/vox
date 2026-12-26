@@ -20,7 +20,7 @@ Practical reference guide for preparing, preflighting, dual-approving, and submi
 This workflow uses a single publication manifest in Codex (`publication_manifests`) with digest-bound approvals and scholarly submission tracking across the **7-stage lifecycle** (`draft` -> `doi_reserved` -> `orcid_attributed` -> `approved` -> `submitted` -> `published`, plus `failed` recovery). For a guided walkthrough starting from deep research archetypes, see [Tutorial: Deep Research, Knowledge Preflight & Scientia Publication](../tutorials/tut-deep-research-and-scientia.mdx).
 
 > [!NOTE]
-> Scholarly submit defaults to `local_ledger` (`VOX_SCHOLARLY_ADAPTER`). See [Operator Inputs](scientia-publication-operator-inputs.md), [Publication Playbook](../reference/scientia-publication-playbook.md), [Worthiness Rules](../reference/scientia-publication-worthiness-rules.md), [Scientia SSOT Handbook](../reference/scientia-ssot-handbook.md), and [Click-Tax & Research Control SSOT](../architecture/research-click-tax-observability-and-control-ssot-2026.md).
+> Scholarly submit defaults to `local_ledger` (`VOX_SCHOLARLY_ADAPTER`). To add a publication to your ORCID record, see [Publish to ORCID](how-to-publish-to-orcid.md). See [Operator Inputs](scientia-publication-operator-inputs.md), [Publication Playbook](../reference/scientia-publication-playbook.md), [Worthiness Rules](../reference/scientia-publication-worthiness-rules.md), [Scientia SSOT Handbook](../reference/scientia-ssot-handbook.md), and [Click-Tax & Research Control SSOT](../architecture/research-click-tax-observability-and-control-ssot-2026.md).
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
