@@ -15,7 +15,6 @@ import { priceLabel } from '../../../lib/routingLabels';
 import { BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import { ModelsVuvDeck } from '../../../generated/vuv/ModelsVuvDeck';
-import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
 
@@ -131,31 +130,23 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
   return (
     <div className="@container/surface flex min-w-0 flex-col gap-4">
       <ModelsVuvDeck
-        domain_tag={vuvText('vuv_models_domain_tag', 'COMPUTE · MODELS')}
-        title={vuvText('vuv_models_title', 'Models & Routing')}
-        subtitle={vuvText('vuv_models_subtitle', 'Compare frontier and local models, inspect routing rules, and check provider health.')}
-        wax_seal={vuvText('vuv_models_wax_seal', 'ROUTER LIVE')}
-        hosted_label={vuvText('vuv_models_hosted_label', 'Hosted')}
-        hosted_purpose={vuvText('vuv_models_hosted_purpose', 'Hosted frontier models in catalog')}
+        domain_tag="COMPUTE · MODELS"
+        title="Models & Routing"
+        subtitle="Compare frontier and local models, inspect routing rules, and check provider health."
+        wax_seal="ROUTER LIVE"
         hosted_value={`${hosted.length}/${models.length}`}
         hosted_ratio={models.length > 0 ? Math.max(0, Math.min(1, allHostedCount / models.length)) : 0}
         hosted_hint={tierFilter === 'hosted' ? 'Show all model tiers' : 'Filter to hosted frontier models'}
         hosted_active={tierFilter === 'hosted'}
-        local_label={vuvText('vuv_models_local_label', 'Local MENS')}
-        local_purpose={vuvText('vuv_models_local_purpose', 'Local Ollama, Mesh, and MENS models')}
         local_value={`${local.length} Local`}
         local_ratio={models.length > 0 ? Math.max(0, Math.min(1, allLocalCount / models.length)) : 0}
         local_tone={local.length > 0 ? 'emerald' : 'gold'}
         local_hint={tierFilter === 'local' ? 'Show all model tiers' : 'Filter to local / Mesh / MENS models'}
         local_active={tierFilter === 'local'}
-        free_label={vuvText('vuv_models_free_label', 'Free Tier')}
-        free_purpose={vuvText('vuv_models_free_purpose', 'Zero-cost catalog models eligible for free routing')}
-        free_hint={vuvText('vuv_models_free_hint', 'Toggle free-only model filter')}
         free_value={`${freeModelCount} Free`}
         free_ratio={models.length > 0 ? Math.max(0, Math.min(1, freeModelCount / models.length)) : 0}
         free_tone={freeOnly ? 'emerald' : 'gold'}
         free_active={freeOnly}
-        cli_aria_label={vuvText('vuv_models_cli_aria_label', 'Active model dispatch CLI command')}
         cli_command={`$ vox model set ${activeModel ?? 'auto-route'}`}
         on_toggle_hosted={() => setTierFilter(prev => (prev === 'hosted' ? 'all' : 'hosted'))}
         on_toggle_local={() => setTierFilter(prev => (prev === 'local' ? 'all' : 'local'))}

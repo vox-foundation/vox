@@ -33,7 +33,6 @@ import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { VoxSelect } from '../../ui/Select';
 import { Slider } from '../../ui/Slider';
 import { WorkbenchPrimitivesPilotCard } from './WorkbenchPrimitivesPilotCard';
-import { LocaleSwitcher } from '../../layout/LocaleSwitcher';
 import { decode } from '@msgpack/msgpack';
 
 const GUI_PREF_KEYS = ['theme', 'telemetry', 'sign', 'checkpointMins'] as const;
@@ -1957,9 +1956,6 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
 
         {shownSection === 'display' && (
           <>
-            <Row label="Language" hint="Select display language for Vox Axis">
-              <LocaleSwitcher />
-            </Row>
             <Row
               label="Localization coverage"
               hint="Read-only delta check: run vox l10n status or vox l10n sync --dry-run"

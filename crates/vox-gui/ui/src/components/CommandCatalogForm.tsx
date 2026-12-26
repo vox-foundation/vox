@@ -10,7 +10,6 @@ import { Icon } from './ui/Icons';
 import { VoxSelect } from './ui/Select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/Collapsible';
 import { CommandCatalogVuvDeck } from '../generated/vuv/CommandCatalogVuvDeck';
-import { vuvText } from '../lib/i18n/vuvLabels';
 
 export interface ExecuteOutput {
     exit_code: number;
@@ -379,22 +378,11 @@ export function CommandCatalogForm({
         <div onClick={focusControlOnClick} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 text-text-primary">
             <CommandCatalogVuvDeck
                 show_header={!renderWorkbench}
-                domain_tag={vuvText('vuv_command_catalog_domain_tag', 'COMMANDS · CATALOG FORM')}
-                title={vuvText('vuv_command_catalog_title', 'Command Catalog')}
-                subtitle={vuvText('vuv_command_catalog_subtitle', 'Filter compiled CLI subcommands, arguments, and live command previews.')}
-                wax_seal={vuvText('vuv_command_catalog_wax_seal', 'TYPED CLI')}
-                catalog_label={vuvText('vuv_command_catalog_catalog_label', 'Catalog')}
-                catalog_purpose={vuvText('vuv_command_catalog_catalog_purpose', 'Filtered vs total clap subcommands')}
-                catalog_hint={vuvText('vuv_command_catalog_catalog_hint', 'Reset domain filter to show all commands')}
                 visible_value={`${visibleCommands.length}/${commandList.length}`}
                 visible_ratio={commandList.length > 0 ? visibleCommands.length / commandList.length : 0}
                 catalog_active={domainFilter === 'all' && filterQuery.trim().length === 0}
-                aliases_label={vuvText('vuv_command_catalog_aliases_label', 'Aliases')}
-                aliases_purpose={vuvText('vuv_command_catalog_aliases_purpose', 'Legacy Latin alias mirror visibility')}
-                aliases_hint={vuvText('vuv_command_catalog_aliases_hint', 'Toggle legacy alias mirrors')}
                 aliases_value={`${aliasMirrorCount} Mirrors`}
                 aliases_active={!hideAliasMirrors}
-                cli_aria_label={vuvText('vuv_command_catalog_cli_aria_label', 'Command Studio live CLI preview')}
                 cli_preview={`$ ${currentCommand ? buildCliPreview(currentCommand, argValues, argsInput) : 'vox features --domain all'}`}
                 on_clear_filter={() => {
                     setDomainFilter('all');

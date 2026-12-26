@@ -8,7 +8,6 @@ import { Segment } from '../../ui/Segment';
 import { Icon } from '../../ui/Icons';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import { ApprovalsVuvDeck } from '../../../generated/vuv/ApprovalsVuvDeck';
-import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { APPROVALS_POLL_MS } from '../../../config/constants';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
 import { useLabel } from '../../../hooks/useLanguage';
@@ -312,13 +311,10 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4">
       <ApprovalsVuvDeck
-        domain_tag={vuvText('vuv_approvals_domain_tag', 'REVIEW · APPROVALS')}
-        title={vuvText('vuv_approvals_title', 'Pre-Execution Approval Ledger & Security Gate')}
-        subtitle={vuvText('vuv_approvals_subtitle', 'Inspect parked tool executions, permission policies, and capability gates.')}
+        domain_tag="REVIEW · APPROVALS"
+        title="Pre-Execution Approval Ledger & Security Gate"
+        subtitle="Inspect parked tool executions, permission policies, and capability gates."
         wax_seal={approvals.length > 0 ? 'GATE PENDING' : 'GATE SECURED'}
-        parked_label={vuvText('vuv_approvals_parked_label', 'Parked')}
-        parked_purpose={vuvText('vuv_approvals_parked_purpose', 'Pending HITL tool calls awaiting approval decision')}
-        parked_hint={vuvText('vuv_approvals_parked_hint', 'Click to show all parked approvals')}
         parked_value={`${approvals.length}`}
         parked_ratio={
           approvals.length === 0
@@ -328,8 +324,6 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
               : displayedApprovals.length / approvals.length
         }
         parked_tone={approvals.length > 0 ? 'crimson' : 'emerald'}
-        shell_label={vuvText('vuv_approvals_shell_label', 'Shell')}
-        shell_purpose={vuvText('vuv_approvals_shell_purpose', 'Pending terminal/shell invocations')}
         shell_value={`${shellApprovalsCount} Shell`}
         shell_ratio={approvals.length > 0 ? shellApprovalsCount / approvals.length : 0}
         shell_tone={shellApprovalsCount > 0 ? 'gold' : 'emerald'}
@@ -339,13 +333,9 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
             : 'Click to filter queue to shell/exec approvals'
         }
         shell_active={queueFilter === 'shell'}
-        mode_label={vuvText('vuv_common_mode', 'MODE')}
-        mode_purpose={vuvText('vuv_approvals_mode_purpose', 'Active permission gate security posture')}
-        mode_hint={vuvText('vuv_approvals_mode_hint', 'Click to cycle active permission gate mode')}
         mode_value={permissionMode.toUpperCase().slice(0, 6)}
         mode_ratio={loading ? 0 : (modeIndex + 1) / PERMISSION_MODE_OPTIONS.length}
         mode_active={permissionMode !== 'ask'}
-        cli_aria_label={vuvText('vuv_approvals_cli_aria_label', 'Approvals gate CLI command')}
         cli_command={`$ vox approvals list --mode ${permissionMode}`}
         on_show_all={() => {
           setQueueFilter('all');
