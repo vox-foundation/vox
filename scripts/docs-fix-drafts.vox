@@ -14,23 +14,36 @@
 // Usage:
 //   vox run scripts/docs-fix-drafts.vox
 //   vox run scripts/docs-fix-drafts.vox -- --dry-run
+//   vox run scripts/docs-fix-drafts.vox -- --from-patch-plan path/to/patch-plan.v1.json
 
 fn main() {
     let args = std.env.args();
     let mut dry_run = false;
+    let mut patch_plan = "";
     let mut i = 0;
     while i < args.len() {
         let a = args.get(i).unwrap();
         if a == "--dry-run" {
             dry_run = true;
+        } else if a == "--from-patch-plan" {
+            if i + 1 >= args.len() {
+                print("docs-fix-drafts: `--from-patch-plan` requires a file path");
+                process.exit(2);
+            }
+            i = i + 1;
+            patch_plan = args.get(i).unwrap();
         } else {
-            print("docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run)");
+            print("docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run, --from-patch-plan <file>)");
             process.exit(2);
         }
         i = i + 1;
     }
 
     let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan", "--open-draft-prs"];
+    if patch_plan != "" {
+        cmd_args = cmd_args.push("--from-patch-plan");
+        cmd_args = cmd_args.push(patch_plan);
+    }
     if dry_run {
         cmd_args = cmd_args.push("--dry-run");
     }

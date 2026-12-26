@@ -1199,6 +1199,43 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "docs-deploy.yml on.push.paths must NOT watch wildcard contracts/reports/docs-freshness/**"
     );
 
+    // Every non-local `uses:` in docs-drift-refresh.yml and docs-deploy.yml
+    // must be pinned to a 40-char lowercase hex commit SHA (T-722-10).
+    for (name, wf_src) in [
+        ("docs-drift-refresh.yml", &yml),
+        ("docs-deploy.yml", &deploy_yml),
+    ] {
+        let wf_doc: serde_yaml::Value =
+            serde_yaml::from_str(wf_src).unwrap_or_else(|e| panic!("parse {name}: {e}"));
+        let jobs = wf_doc["jobs"].as_mapping().unwrap();
+        for (job_key, job_val) in jobs {
+            let Some(steps) = job_val["steps"].as_sequence() else {
+                continue;
+            };
+            for step in steps {
+                if let Some(uses) = step["uses"].as_str() {
+                    if uses.starts_with("./") {
+                        continue;
+                    }
+                    let (_, ref_part) = uses
+                        .split_once('@')
+                        .unwrap_or_else(|| panic!("{name}/{job_key:?} uses missing @ref: {uses}"));
+                    assert!(
+                        ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                        "{name}/{job_key:?} must pin full 40-char SHA, got `{uses}`"
+                    );
+                    if uses.starts_with("actions/checkout@") {
+                        assert_eq!(
+                            step["with"]["persist-credentials"].as_bool(),
+                            Some(false),
+                            "{name}/{job_key:?} actions/checkout must set persist-credentials: false"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
         .expect("read nightly-report.yml");
     assert!(
@@ -1474,11 +1511,65 @@ fn self_heal_has_no_write_job() {
                 .is_some_and(|r| r.contains("scripts/docs-fix-drafts.vox"))
         })
         .expect("open-self-heal-draft-prs must invoke scripts/docs-fix-drafts.vox");
-    assert_eq!(
-        fix_drafts_step["env"]["VOX_SECRETS_BACKEND"].as_str(),
-        Some("env_only"),
-        "Synthesize guarded Tier-2 self-heal Draft PRs step must set VOX_SECRETS_BACKEND: env_only"
+    // CR-15: Job 2 holds write tokens and MUST hold ZERO LLM provider API keys.
+    let draft_job_str = serde_yaml::to_string(draft_job).expect("serialize draft job");
+    assert!(
+        !draft_job_str.contains("OPENROUTER_API_KEY") && !draft_job_str.contains("GEMINI_API_KEY"),
+        "open-self-heal-draft-prs must NOT hold OPENROUTER_API_KEY or GEMINI_API_KEY (CR-15)"
     );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("audit docs --write-patch-plan"))
+        }),
+        "verify-claims-readonly must synthesize patch plan via --write-patch-plan (CR-15)"
+    );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/upload-artifact@"))
+                && s["with"]["name"]
+                    .as_str()
+                    .is_some_and(|n| n.contains("docs-self-heal-patch-plan-"))
+        }),
+        "verify-claims-readonly must upload docs-self-heal-patch-plan artifact (CR-15)"
+    );
+    assert!(
+        draft_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/download-artifact@"))
+                && s["with"]["name"]
+                    .as_str()
+                    .is_some_and(|n| n.contains("docs-self-heal-patch-plan-"))
+        }),
+        "open-self-heal-draft-prs must download docs-self-heal-patch-plan artifact (CR-15)"
+    );
+    assert!(
+        fix_drafts_step["run"]
+            .as_str()
+            .is_some_and(|r| r.contains("--from-patch-plan")),
+        "scripts/docs-fix-drafts.vox must consume --from-patch-plan from Job 1 (CR-15)"
+    );
+    for (job_name, job) in [
+        ("verify-claims-readonly", verify_job),
+        ("open-self-heal-draft-prs", draft_job),
+    ] {
+        for step in job["steps"].as_sequence().unwrap() {
+            if let Some(uses) = step["uses"].as_str() {
+                if uses.starts_with("./") {
+                    continue;
+                }
+                let (_, ref_part) = uses.split_once('@').unwrap();
+                assert!(
+                    ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "docs-self-heal.yml/{job_name} must pin full 40-char SHA, got `{uses}`"
+                );
+            }
+        }
+    }
     assert!(
         fix_drafts_step["env"]["PROMOTION_ELIGIBLE"]
             .as_str()

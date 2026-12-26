@@ -98,12 +98,32 @@ jobs:
             --verify-max-claims "$VERIFY_MAX_CLAIMS" \
             --verify-max-tokens "$VERIFY_MAX_TOKENS"
 
+      - name: Synthesize verified Tier-2 patch plan (read-only)
+        if: ${{ steps.golden_eval.outputs.promotion_eligible == 'true' }}
+        shell: bash
+        env:
+          VOX_SECRETS_BACKEND: env_only
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          ./target/debug/vox audit docs --write-patch-plan contracts/reports/docs-freshness/patch-plan.v1.json
+
       - name: Upload refreshed verification cache artifact
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docs-self-heal-verify-cache-${{ github.run_id }}
           path: contracts/reports/docs-freshness/llm-verify-cache.v1.json
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Upload verified Tier-2 patch plan artifact
+        if: ${{ !cancelled() && steps.golden_eval.outputs.promotion_eligible == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docs-self-heal-patch-plan-${{ github.run_id }}
+          path: contracts/reports/docs-freshness/patch-plan.v1.json
           retention-days: 3
           if-no-files-found: ignore
 
@@ -124,10 +144,18 @@ jobs:
       - name: Download refreshed verification cache artifact
         id: download_cache
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: docs-self-heal-verify-cache-${{ github.run_id }}
           path: /tmp/verify-cache-artifact
+
+      - name: Download verified Tier-2 patch plan artifact
+        id: download_patch_plan
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: docs-self-heal-patch-plan-${{ github.run_id }}
+          path: /tmp/patch-plan-artifact
 
       - name: Validate and restore verification cache artifact
         id: restore_cache
@@ -166,19 +194,20 @@ jobs:
         env:
           PROMOTION_ELIGIBLE: ${{ needs.verify-claims-readonly.outputs.promotion_eligible }}
           DRY_RUN: ${{ inputs.dry_run == true }}
-          VOX_SECRETS_BACKEND: env_only
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$PROMOTION_ELIGIBLE" = "true" ]; then
+            if [ ! -f /tmp/patch-plan-artifact/patch-plan.v1.json ]; then
+              echo "::notice::No pre-synthesized patch-plan.v1.json artifact from Job 1; skipping Tier-2 Draft-PR creation."
+              exit 0
+            fi
             if [ "$DRY_RUN" = "true" ]; then
-              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox -- --dry-run
+              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox -- --from-patch-plan /tmp/patch-plan-artifact/patch-plan.v1.json --dry-run
             else
               gh auth setup-git
-              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox
+              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox -- --from-patch-plan /tmp/patch-plan-artifact/patch-plan.v1.json
             fi
           else
             echo "::notice::Golden Drift Benchmark promotion gate is locked (requires >= 50 human-attested cases); skipping Tier-2 prose Draft-PR creation while persisting refreshed verification cache and bot metrics."

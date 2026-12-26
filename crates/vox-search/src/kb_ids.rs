@@ -71,7 +71,9 @@ const DEFAULT_MANAGED_EXCLUDED_DIRS: &[&str] = &[
 
 fn fallback_repo_id_for_root(repo_root: &Path) -> String {
     let canonical = std::fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
-    let hash = blake3::hash(canonical.to_string_lossy().as_bytes()).to_hex();
+    let hash = vox_crypto::hex_encode(&vox_crypto::secure_hash(
+        canonical.to_string_lossy().as_bytes(),
+    ));
     hash[..16].to_string()
 }
 
