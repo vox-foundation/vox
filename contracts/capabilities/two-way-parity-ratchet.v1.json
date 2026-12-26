@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "max_unresolved": 402,
+  "max_unresolved": 401,
   "unresolved": [
     "vox_a2a_ack",
     "vox_a2a_broadcast",
@@ -83,7 +83,6 @@
     "vox_change_log",
     "vox_chat_compact_up_to",
     "vox_chat_edit_message_in_place",
-    "vox_chat_history",
     "vox_chat_message",
     "vox_chat_queue_steer",
     "vox_chat_regenerate",
