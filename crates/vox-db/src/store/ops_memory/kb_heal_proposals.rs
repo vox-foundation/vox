@@ -54,10 +54,21 @@ const SELECT_PROPOSAL: &str = "SELECT id, repository_id, doc_path, tier, status,
     model_id, reviewed_by, review_note, created_at_ms, updated_at_ms FROM kb_heal_proposals";
 
 fn decode_row(r: &turso::Row) -> Result<KbHealProposalRow, StoreError> {
+    let id: String = r.get(0)?;
     let citations_raw = r.get::<String>(9)?;
     let gate_raw = r.get::<String>(10)?;
+    let evidence_citations = serde_json::from_str(&citations_raw).map_err(|e| {
+        StoreError::Db(format!(
+            "kb_heal_proposals `{id}` corrupt evidence_citations_json: {e}"
+        ))
+    })?;
+    let gate_report_json = serde_json::from_str(&gate_raw).map_err(|e| {
+        StoreError::Db(format!(
+            "kb_heal_proposals `{id}` corrupt gate_report_json: {e}"
+        ))
+    })?;
     Ok(KbHealProposalRow {
-        id: r.get(0)?,
+        id,
         repository_id: r.get(1)?,
         doc_path: r.get(2)?,
         tier: r.get(3)?,
@@ -66,8 +77,8 @@ fn decode_row(r: &turso::Row) -> Result<KbHealProposalRow, StoreError> {
         unified_diff: r.get(6)?,
         original_hash: r.get(7)?,
         patched_markdown: r.get(8)?,
-        evidence_citations: serde_json::from_str(&citations_raw).unwrap_or_default(),
-        gate_report_json: serde_json::from_str(&gate_raw).unwrap_or_else(|_| serde_json::json!({})),
+        evidence_citations,
+        gate_report_json,
         model_id: r.get(11)?,
         reviewed_by: r.get(12)?,
         review_note: r.get(13)?,
@@ -135,6 +146,7 @@ impl crate::VoxDb {
         limit: i64,
     ) -> Result<Vec<KbHealProposalRow>, StoreError> {
         apply_kb_heal_proposals_table(&self.conn).await?;
+        let limit = limit.clamp(1, 500);
         let mut rows = match (repository_id, status) {
             (Some(repo), Some(st)) => {
                 self.conn
@@ -219,14 +231,31 @@ impl crate::VoxDb {
         }
         apply_kb_heal_proposals_table(&self.conn).await?;
         let now = crate::now_unix_ms() as i64;
-        let updated = self
-            .conn
-            .execute(
+        let sql = match status {
+            "approved" => {
                 "UPDATE kb_heal_proposals \
                  SET status = ?1, reviewed_by = ?2, review_note = ?3, updated_at_ms = ?4 \
-                 WHERE id = ?5",
-                params![status, reviewed_by, review_note, now, id],
-            )
+                 WHERE id = ?5 AND status = 'pending'"
+            }
+            "applied" => {
+                "UPDATE kb_heal_proposals \
+                 SET status = ?1, reviewed_by = ?2, review_note = ?3, updated_at_ms = ?4 \
+                 WHERE id = ?5 AND status = 'approved'"
+            }
+            "rejected" | "demoted_to_legacy" => {
+                "UPDATE kb_heal_proposals \
+                 SET status = ?1, reviewed_by = ?2, review_note = ?3, updated_at_ms = ?4 \
+                 WHERE id = ?5 AND status IN ('pending', 'approved')"
+            }
+            _ => {
+                "UPDATE kb_heal_proposals \
+                 SET status = ?1, reviewed_by = ?2, review_note = ?3, updated_at_ms = ?4 \
+                 WHERE id = ?5 AND status = 'pending'"
+            }
+        };
+        let updated = self
+            .conn
+            .execute(sql, params![status, reviewed_by, review_note, now, id])
             .await?;
         Ok(updated > 0)
     }
@@ -337,6 +366,29 @@ mod tests {
             db.kb_heal_proposal_upsert(&make(&id, "original", "# original"))
                 .await
                 .unwrap();
+            if status == "applied" {
+                assert!(
+                    !db.kb_heal_proposal_update_status(
+                        &id,
+                        "applied",
+                        Some("bypass"),
+                        Some("should fail"),
+                    )
+                    .await
+                    .unwrap(),
+                    "direct pending -> applied transition must be rejected"
+                );
+                assert!(
+                    db.kb_heal_proposal_update_status(
+                        &id,
+                        "approved",
+                        Some("human-reviewer"),
+                        Some("approved first"),
+                    )
+                    .await
+                    .unwrap()
+                );
+            }
             assert!(
                 db.kb_heal_proposal_update_status(
                     &id,

@@ -311,19 +311,11 @@ impl LlmVerifyCache {
 }
 
 /// Validates that a citation follows `[path:Lstart-Lend]` AND that `path` exists under `repo_root` (`OPENWIKI-VERIFY-03`).
+/// Returns `true` iff `citation` is a syntactically valid `[path:Lstart-Lend]` citation whose
+/// target file is jailed inside `repo_root` (no traversal, absolute paths, backslashes, or symlinks)
+/// and whose line range falls within the file's actual line count.
 pub fn is_valid_line_range_citation_on_disk(repo_root: &Path, citation: &str) -> bool {
-    if !is_valid_line_range_citation(citation) {
-        return false;
-    }
-    let trimmed = citation
-        .trim()
-        .trim_start_matches('[')
-        .trim_end_matches(']');
-    if let Some((path_part, _)) = trimmed.rsplit_once(":L") {
-        repo_root.join(path_part.trim()).is_file()
-    } else {
-        false
-    }
+    load_evidence_spans_jailed(repo_root, "", &[citation.to_string()]).is_ok()
 }
 
 /// Load real on-disk UTF-8 line slices for `[path:Lstart-Lend]` citations jailed strictly inside

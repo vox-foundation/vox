@@ -825,6 +825,59 @@ pub async fn stage_verified_prose_heal_proposal(
     })
 }
 
+/// Validate that `doc_rel_path` stays strictly inside `repo_root/docs/` with no traversal,
+/// backslashes, absolute/root prefixes, or symlinks along any path component.
+pub(crate) fn validate_jailed_docs_path(repo_root: &Path, doc_rel_path: &str) -> Result<PathBuf> {
+    let trimmed = doc_rel_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') || trimmed.contains('\\') {
+        bail!("refusing invalid proposal path `{doc_rel_path}`");
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        bail!("refusing absolute proposal path `{doc_rel_path}`");
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                bail!("refusing path traversal/root component in `{doc_rel_path}`");
+            }
+        }
+    }
+    if normal_segments.first().and_then(|s| s.to_str()) != Some("docs") || normal_segments.len() < 2
+    {
+        bail!("refusing out-of-scope proposal path `{doc_rel_path}`");
+    }
+
+    let canon_root = std::fs::canonicalize(repo_root)
+        .with_context(|| format!("canonicalize repo root {}", repo_root.display()))?;
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = std::fs::symlink_metadata(&cur)
+            .with_context(|| format!("stat doc path component {}", cur.display()))?;
+        if meta.file_type().is_symlink() {
+            bail!(
+                "refusing symlink in doc path `{doc_rel_path}` at {}",
+                cur.display()
+            );
+        }
+    }
+    let canon_file = std::fs::canonicalize(&cur)
+        .with_context(|| format!("canonicalize doc path `{doc_rel_path}`"))?;
+    if !canon_file.starts_with(&canon_root) {
+        bail!("doc path `{doc_rel_path}` escapes repository root");
+    }
+    if !canon_file.is_file() {
+        bail!("doc path `{doc_rel_path}` is not a regular file");
+    }
+    Ok(canon_file)
+}
+
 /// Apply an approved Tier-2 `kb_heal_proposals` diff on disk and mark status `applied` (`WIKI-04`).
 pub async fn apply_staged_heal_proposal(
     db: &VoxDb,
@@ -837,32 +890,40 @@ pub async fn apply_staged_heal_proposal(
         .kb_heal_proposal_get(proposal_id)
         .await?
         .with_context(|| format!("kb_heal_proposals row `{proposal_id}` not found"))?;
-    if !row.doc_path.starts_with("docs/") || row.doc_path.contains("..") {
+    if row.status != "approved" {
         bail!(
-            "refusing to apply out-of-scope proposal path `{}`",
-            row.doc_path
+            "refusing to apply heal proposal `{proposal_id}` with status `{}` (must be `approved`)",
+            row.status
         );
     }
-    let target = repo_root.join(&row.doc_path);
-    if target.is_file() {
-        let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
-        let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
-        if current_hash != row.original_hash {
-            bail!(
-                "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",
-                row.doc_path,
-                row.original_hash,
-                current_hash
-            );
-        }
-    }
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
+    let target = validate_jailed_docs_path(repo_root, &row.doc_path)?;
+    let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
+    let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
+    if current_hash != row.original_hash {
+        bail!(
+            "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",
+            row.doc_path,
+            row.original_hash,
+            current_hash
+        );
     }
     std::fs::write(&target, &row.patched_markdown)?;
-    db.kb_heal_proposal_update_status(proposal_id, "applied", Some(reviewed_by), review_note)
-        .await?;
-    Ok(target)
+    match db
+        .kb_heal_proposal_update_status(proposal_id, "applied", Some(reviewed_by), review_note)
+        .await
+    {
+        Ok(true) => Ok(target),
+        Ok(false) => {
+            let _ = std::fs::write(&target, &current_text);
+            bail!(
+                "cannot apply heal proposal `{proposal_id}`: concurrent status change prevented transition from `approved` to `applied`"
+            );
+        }
+        Err(err) => {
+            let _ = std::fs::write(&target, &current_text);
+            Err(err.into())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1073,6 +1134,23 @@ mod tests {
         .expect("stage valid");
         assert!(good.rewrite_guard.as_ref().is_some_and(|r| r.passed));
 
+        let unapproved =
+            apply_staged_heal_proposal(&db, &repo, &good.proposal_id, "operator", Some("early"))
+                .await;
+        assert!(
+            unapproved.is_err(),
+            "pending proposal must not apply before approval"
+        );
+        assert!(
+            db.kb_heal_proposal_update_status(
+                &good.proposal_id,
+                "approved",
+                Some("operator"),
+                None,
+            )
+            .await
+            .unwrap()
+        );
         let applied_path =
             apply_staged_heal_proposal(&db, &repo, &good.proposal_id, "operator", Some("LGTM"))
                 .await
@@ -1189,6 +1267,18 @@ mod tests {
         .await
         .expect("stage good section");
         assert!(good_sec.rewrite_guard.as_ref().is_some_and(|r| r.passed));
+
+        assert!(
+            apply_staged_heal_proposal(&db, &repo, "p-sec-good", "operator", None)
+                .await
+                .is_err(),
+            "pending section proposal must not apply before approval"
+        );
+        assert!(
+            db.kb_heal_proposal_update_status("p-sec-good", "approved", Some("operator"), None)
+                .await
+                .unwrap()
+        );
 
         // 3. Modifying target file on disk before applying causes hash divergence and refusal
         std::fs::write(repo.join("docs/wiki/section_test.md"), "# Diverged\n").unwrap();

@@ -670,7 +670,17 @@ async fn v91_polyglot_external_repo_self_healing_openwiki_e2e_proof() {
     assert_eq!(stage_outcome.proposal_id, proposal_id);
     assert!(!stage_outcome.unified_diff.is_empty());
 
-    // 6d. Apply Staged Proposal (1-Click Application)
+    // 6d. Approve & Apply Staged Proposal (1-Click Application)
+    assert!(
+        db.kb_heal_proposal_update_status(
+            &proposal_id,
+            "approved",
+            Some("v91-proof-operator"),
+            Some("approved"),
+        )
+        .await
+        .expect("approve staged proposal")
+    );
     let applied_doc = apply_staged_heal_proposal(
         &db,
         &main_repo,

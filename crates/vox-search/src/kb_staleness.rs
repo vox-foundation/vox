@@ -273,8 +273,13 @@ pub fn demote_to_legacy_markdown(markdown: &str, superseded_by: Option<&str>) ->
             lines.push("status: \"legacy\"".to_string());
             had_status = true;
         } else if trimmed.starts_with("superseded_by:") {
-            if let Some(target) = superseded_by {
-                lines.push(format!("superseded_by: \"{target}\""));
+            if let Some(target) = superseded_by
+                && !target.contains('\n')
+                && !target.contains('\r')
+                && !target.contains('\0')
+            {
+                let quoted = serde_json::to_string(target).unwrap_or_else(|_| "\"\"".to_string());
+                lines.push(format!("superseded_by: {quoted}"));
             } else {
                 lines.push(line.to_string());
             }
@@ -286,8 +291,14 @@ pub fn demote_to_legacy_markdown(markdown: &str, superseded_by: Option<&str>) ->
     if !had_status {
         lines.push("status: \"legacy\"".to_string());
     }
-    if !had_superseded && let Some(target) = superseded_by {
-        lines.push(format!("superseded_by: \"{target}\""));
+    if !had_superseded
+        && let Some(target) = superseded_by
+        && !target.contains('\n')
+        && !target.contains('\r')
+        && !target.contains('\0')
+    {
+        let quoted = serde_json::to_string(target).unwrap_or_else(|_| "\"\"".to_string());
+        lines.push(format!("superseded_by: {quoted}"));
     }
     format!("---\n{}\n---{}", lines.join("\n"), after_fm)
 }
@@ -442,28 +453,24 @@ pub fn demote_docs_batch(
     doc_paths: &[String],
     superseded_by: Option<&str>,
 ) -> Result<Vec<String>, String> {
+    if let Some(target) = superseded_by
+        && (target.contains('\n') || target.contains('\r') || target.contains('\0'))
+    {
+        return Err("superseded_by must not contain control characters".to_string());
+    }
     let mut updated = Vec::new();
     for doc_rel in doc_paths {
         let norm = doc_rel.trim().replace('\\', "/");
-        if norm.contains("..") || norm.starts_with('/') {
-            return Err(format!("refusing path traversal in `{norm}`"));
-        }
-        if norm.ends_with(".generated.md") {
+        if norm.ends_with(".generated.md") || norm.ends_with(".generated.mdx") {
             return Err(format!("refusing to demote generated file `{norm}`"));
         }
-        if !norm.starts_with("docs/") {
-            return Err(format!("refusing out-of-scope doc path `{norm}`"));
-        }
-
-        let full = repo_root.join(&norm);
-        if !full.is_file() {
-            return Err(format!("doc path `{norm}` does not exist"));
-        }
-
-        let raw =
-            std::fs::read_to_string(&full).map_err(|e| format!("failed to read `{norm}`: {e}"))?;
+        let canon_full = crate::promotion::validate_jailed_docs_path(repo_root, doc_rel)
+            .map_err(|e| format!("{e:#}"))?;
+        let raw = std::fs::read_to_string(&canon_full)
+            .map_err(|e| format!("failed to read `{norm}`: {e}"))?;
         let new_text = demote_to_legacy_markdown(&raw, superseded_by);
-        std::fs::write(&full, new_text).map_err(|e| format!("failed to write `{norm}`: {e}"))?;
+        std::fs::write(&canon_full, new_text)
+            .map_err(|e| format!("failed to write `{norm}`: {e}"))?;
         updated.push(norm);
     }
     Ok(updated)

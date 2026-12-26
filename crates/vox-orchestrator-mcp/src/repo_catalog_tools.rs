@@ -141,6 +141,80 @@ pub async fn repo_catalog_list(state: &ServerState) -> String {
     }
 }
 
+async fn resolve_confined_wiki_target_root(
+    state: &ServerState,
+    args: &serde_json::Value,
+    allow_temp_dir: bool,
+) -> Result<std::path::PathBuf, String> {
+    let Some(raw) = args
+        .get("path")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return Ok(
+            vox_repository::get_active_repository_context(&state.repository.root)
+                .map(|c| std::path::PathBuf::from(c.root_path))
+                .unwrap_or_else(|_| state.repository.root.clone()),
+        );
+    };
+    if raw.contains('\0') {
+        return Err("Refusing `path` containing NUL byte".to_string());
+    }
+    let raw_path = std::path::PathBuf::from(raw);
+    if raw_path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "Refusing `path` containing parent-directory traversal (`..`): `{raw}`"
+        ));
+    }
+    let candidate = if raw_path.is_absolute() {
+        raw_path
+    } else {
+        state.repository.root.join(raw_path)
+    };
+    let canon_target = std::fs::canonicalize(&candidate)
+        .map_err(|e| format!("Target repository path `{raw}` is invalid or inaccessible: {e}"))?;
+    if !canon_target.is_dir() {
+        return Err(format!("Target repository path `{raw}` is not a directory"));
+    }
+
+    if let Ok(canon_state) = std::fs::canonicalize(&state.repository.root)
+        && canon_target.starts_with(&canon_state)
+    {
+        return Ok(canon_target);
+    }
+    if let Ok(active) = vox_repository::get_active_repository_context(&state.repository.root)
+        && let Ok(canon_active) = std::fs::canonicalize(&active.root_path)
+        && canon_target.starts_with(&canon_active)
+    {
+        return Ok(canon_target);
+    }
+    if let Ok(catalog) = get_catalog(state).await {
+        for desc in &catalog.repositories {
+            for root_opt in [&desc.resolved_root, &desc.root_path] {
+                if let Some(root_str) = root_opt.as_deref()
+                    && let Ok(canon_entry) = std::fs::canonicalize(root_str)
+                    && canon_target.starts_with(&canon_entry)
+                {
+                    return Ok(canon_target);
+                }
+            }
+        }
+    }
+    if allow_temp_dir
+        && let Ok(canon_tmp) = std::fs::canonicalize(std::env::temp_dir())
+        && canon_target.starts_with(&canon_tmp)
+    {
+        return Ok(canon_target);
+    }
+    Err(format!(
+        "Refusing `path` `{raw}` outside workspace root and registered repository catalog"
+    ))
+}
+
 pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) -> String {
     let action = args
         .get("action")
@@ -296,25 +370,17 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
         | "wiki_heal_reject"
         | "wiki_heal_demote"
         | "wiki_staleness_queue" => {
-            let target_root = args
-                .get("path")
-                .and_then(|v| v.as_str())
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(|raw| {
-                    let p = std::path::PathBuf::from(raw);
-                    if p.is_absolute() {
-                        p
-                    } else {
-                        state.repository.root.join(p)
+            let target_root =
+                match resolve_confined_wiki_target_root(state, &args, cfg!(test)).await {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return ToolResult::<String>::err_with_remediation(e, REM_REPO_CATALOG)
+                            .to_json();
                     }
-                })
-                .unwrap_or_else(|| {
-                    vox_repository::get_active_repository_context(&state.repository.root)
-                        .map(|c| std::path::PathBuf::from(c.root_path))
-                        .unwrap_or_else(|_| state.repository.root.clone())
-                });
+                };
             let eff_read_only = read_only
+                || vox_repository::get_active_repository_context(&target_root)
+                    .is_ok_and(|c| c.read_only)
                 || vox_repository::get_active_repository_context(&state.repository.root)
                     .is_ok_and(|c| c.read_only);
             return match execute_openwiki_heal_mcp_action(
@@ -795,6 +861,22 @@ async fn execute_openwiki_heal_mcp_action(
     target_root: &std::path::Path,
     read_only: bool,
 ) -> Result<serde_json::Value, String> {
+    if read_only
+        && matches!(
+            action,
+            "wiki_heal_propose"
+                | "wiki_heal_scan"
+                | "wiki_heal_approve"
+                | "wiki_heal_apply"
+                | "wiki_heal_reject"
+                | "wiki_heal_demote"
+        )
+    {
+        return Err(format!(
+            "Refusing mutating action `{action}` on read-only repository `{}`",
+            target_root.display()
+        ));
+    }
     match action {
         "wiki_init" | "wiki_build" | "wiki_status" | "wiki_diff" | "wiki_sync"
         | "wiki_heal_tier1" => execute_openwiki_mcp_action(action, target_root, read_only),
@@ -1389,6 +1471,38 @@ mod tests {
         .await;
         let listed: serde_json::Value = serde_json::from_str(&list_str).unwrap();
         assert_eq!(listed["data"]["count"], 1, "{listed}");
+
+        let unapproved_apply_str = repo_catalog_refresh(
+            state,
+            serde_json::json!({
+                "action": "wiki_heal_apply",
+                "path": dir.display().to_string(),
+                "proposal_id": "heal-p1",
+                "reviewed_by": "qa",
+            }),
+        )
+        .await;
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&unapproved_apply_str).unwrap()["success"],
+            false,
+            "pending proposal must not apply before approval: {unapproved_apply_str}"
+        );
+
+        let approve_str = repo_catalog_refresh(
+            state,
+            serde_json::json!({
+                "action": "wiki_heal_approve",
+                "path": dir.display().to_string(),
+                "proposal_id": "heal-p1",
+                "reviewed_by": "qa",
+            }),
+        )
+        .await;
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&approve_str).unwrap()["data"]["status"],
+            "approved",
+            "{approve_str}"
+        );
 
         let apply_str = repo_catalog_refresh(
             state,

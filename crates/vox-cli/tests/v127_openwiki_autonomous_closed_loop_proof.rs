@@ -1072,6 +1072,24 @@ async fn v127_openwiki_autonomous_closed_loop_proof() {
         "unapproved pending proposal must leave disk untouched before approval"
     );
 
+    // Direct server-side approval gate check: MCP `wiki_heal_apply` must refuse pending proposal
+    let unapproved_apply_raw = repo_catalog_refresh(
+        &state,
+        serde_json::json!({
+            "action": "wiki_heal_apply",
+            "proposal_id": proposal_id,
+            "path": repo.to_string_lossy(),
+            "reviewed_by": "v127-operator",
+        }),
+    )
+    .await;
+    let unapproved_apply_json: serde_json::Value =
+        serde_json::from_str(&unapproved_apply_raw).expect("parse unapproved wiki_heal_apply json");
+    assert_eq!(
+        unapproved_apply_json["success"], false,
+        "MCP wiki_heal_apply must reject pending proposal before approval: {unapproved_apply_json}"
+    );
+
     // Approve via real MCP `vox_repo_catalog_refresh` action `wiki_heal_approve`
     let approve_raw = repo_catalog_refresh(
         &state,

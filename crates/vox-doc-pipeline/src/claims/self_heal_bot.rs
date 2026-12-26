@@ -60,18 +60,54 @@ pub enum BotPatchRejection {
     DiagramValidationFailed(String),
 }
 
-/// Validates strict path scope (`BOT-02`): only `docs/src/**` (excluding `*.generated.md`
-/// and `docs/src/archive/**`). Never permits `.rs`, `.vox`, `Cargo.toml`, or `contracts/**`.
+/// Validates strict path scope (`BOT-02`): only `docs/src/**` (excluding `*.generated.md`,
+/// `*.generated.mdx`, `.well-known/`, `SUMMARY.md`, and `docs/src/archive/**`). Never permits
+/// `..` traversal, absolute/root prefixes, backslashes, NUL bytes, `.rs`, `.vox`, `Cargo.toml`,
+/// or `contracts/**`.
 pub fn validate_bot_target_path(rel_path: &str) -> Result<(), BotPatchRejection> {
-    let norm = rel_path.trim().replace('\\', "/");
+    let trimmed = rel_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') || trimmed.contains('\\') {
+        return Err(BotPatchRejection::OutOfScopePath(trimmed.to_string()));
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return Err(BotPatchRejection::OutOfScopePath(trimmed.to_string()));
+    }
+    let mut parts = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => {
+                let s = seg
+                    .to_str()
+                    .ok_or_else(|| BotPatchRejection::OutOfScopePath(trimmed.to_string()))?;
+                parts.push(s);
+            }
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                return Err(BotPatchRejection::OutOfScopePath(trimmed.to_string()));
+            }
+        }
+    }
+    let norm = parts.join("/");
     if !norm.starts_with("docs/src/") || !(norm.ends_with(".md") || norm.ends_with(".mdx")) {
         return Err(BotPatchRejection::OutOfScopePath(norm));
     }
-    if norm.ends_with(".generated.md") {
+    if norm.ends_with(".generated.md") || norm.ends_with(".generated.mdx") {
         return Err(BotPatchRejection::GeneratedDocForbidden(norm));
     }
     if norm.starts_with("docs/src/archive/") || norm.contains("/archive/") {
         return Err(BotPatchRejection::ArchiveDocForbidden(norm));
+    }
+    if norm.starts_with("docs/src/.well-known/") || norm.contains("/.well-known/") {
+        return Err(BotPatchRejection::OutOfScopePath(norm));
+    }
+    if parts
+        .last()
+        .is_some_and(|name| name.eq_ignore_ascii_case("SUMMARY.md"))
+    {
+        return Err(BotPatchRejection::OutOfScopePath(norm));
     }
     Ok(())
 }
@@ -201,7 +237,27 @@ impl BotMetricsLedger {
             return Err(rej);
         }
 
+        let subsystem_ok = !patch.subsystem.is_empty()
+            && patch.subsystem.len() <= 48
+            && patch.subsystem.as_bytes()[0].is_ascii_alphanumeric()
+            && patch
+                .subsystem
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if !subsystem_ok {
+            self.discarded_candidates += 1;
+            return Err(BotPatchRejection::OutOfScopePath(format!(
+                "invalid subsystem slug `{}`",
+                patch.subsystem
+            )));
+        }
+
         let branch_name = format!("bot/doc-self-heal-{}", patch.subsystem);
+        if let Some(existing_target) = self.open_draft_branches.get(&branch_name)
+            && existing_target != &patch.target_doc_path
+        {
+            return Ok(None);
+        }
         let already_open = self.open_draft_branches.contains_key(&branch_name);
 
         if !already_open && self.open_draft_branches.len() >= MAX_CONCURRENT_BOT_DRAFT_PRS {
@@ -243,13 +299,23 @@ impl BotMetricsLedger {
         }))
     }
 
-    pub fn load_or_default(path: &Path) -> Self {
-        if let Ok(raw) = fs::read_to_string(path)
-            && let Ok(parsed) = serde_json::from_str::<Self>(&raw)
-        {
-            return parsed;
+    /// Load `bot-metrics.v1.json` strictly: returns `Self::default()` only when the file does
+    /// not exist (`ErrorKind::NotFound`), and fails closed on read or JSON parse errors.
+    pub fn load_strict(path: &Path) -> Result<Self> {
+        match fs::read_to_string(path) {
+            Ok(raw) => serde_json::from_str::<Self>(&raw).map_err(|e| {
+                anyhow::anyhow!("corrupt bot-metrics ledger at {}: {e}", path.display())
+            }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(anyhow::anyhow!(
+                "failed to read bot-metrics ledger at {}: {e}",
+                path.display()
+            )),
         }
-        Self::default()
+    }
+
+    pub fn load_or_default(path: &Path) -> Self {
+        Self::load_strict(path).unwrap_or_default()
     }
 
     pub fn save_to_file(&self, path: &Path) -> Result<()> {
@@ -830,7 +896,7 @@ pub fn run_self_heal_bot_check(repo_root: &Path, write_metrics: bool) -> Result<
         );
     }
     let bot_path = repo_root.join("contracts/reports/docs-freshness/bot-metrics.v1.json");
-    let ledger = BotMetricsLedger::load_or_default(&bot_path);
+    let ledger = BotMetricsLedger::load_strict(&bot_path)?;
     if write_metrics || !bot_path.is_file() {
         ledger.save_to_file(&bot_path)?;
     }
