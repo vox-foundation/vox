@@ -2,7 +2,7 @@
 title: "MENS Program Status & Requirements Audit"
 description: "Every requirement asked for across the MENS memory-model/quantization/cloud-training program, rated against the current codebase, with challenged assumptions and a prioritized forward plan."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 ## Why this document exists

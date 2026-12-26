@@ -2,7 +2,7 @@
 title: "M4 Live Demo: Base vs Adapter"
 description: "The live, evidenced confirmation that a locally fine-tuned model served on Metal produces measurably different output from the base model, with the two real serving bugs found and fixed along the way."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 Date: 2026-09-12. Host: Apple M5 Max, 128 GB, macOS, Metal.

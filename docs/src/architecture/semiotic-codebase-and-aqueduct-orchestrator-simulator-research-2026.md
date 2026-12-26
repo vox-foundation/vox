@@ -2,7 +2,7 @@
 title: "Semiotic Codebase Visualization, Aqueduct LLM Flow & Gamified Developer Control Research (Nov 2026)"
 description: "Persistent KB research synthesis current to November 2026 surveying software city semiotics, visual multi-agent LLM orchestration graphs, hydraulic city-builder UI mechanics, and their application to Vox Axis Urbs Civilization and the Aqueduct Pipeline Cascade."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "gamification"
 domain: "gui"
 authorship: "llm-assisted"

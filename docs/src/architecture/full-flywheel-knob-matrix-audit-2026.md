@@ -2,7 +2,7 @@
 title: "Full Flywheel Chat Knob Matrix, OpenRouter vs Local-to-MENS Routing & Context Compaction Audit (2026)"
 description: "Before-and-after full-matrix audit and engineering remediation of all chat modifying knobs, execution tracks, OpenRouter vs Local-to-MENS routing, strategy-driven context compaction, and five-spoke model training pipeline."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-assisted"

@@ -2,7 +2,7 @@
 title: "MENS v9.7 Hybrid Prefix-KV Eval Acceleration & Multi-Spoke QLoRA Architecture Research (2026)"
 description: "Codebase audit and architectural specification for Gated-DeltaNet + full-attention prefix-KV snapshot caching, 3-axis truthful lane stamping, XML/JSON tool-call parity, curated rust and harness spoke training, and non-clobbering Hugging Face spoke publishing."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "mens-training"
 domain: "ml"
 authorship: "llm-assisted"

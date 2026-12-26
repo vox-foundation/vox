@@ -2,7 +2,7 @@
 title: "URBS Photorealistic Vitruvian Material, Depth-Shading, Lighting & FX Specification (2026)"
 description: "Architecture specification for Milestone v5.0 (Phases 277–282): upgrading VRBS from flat vector polygons to photorealistic procedural natural materials, projected directional cast shadows, vertical ambient occlusion, dual-key golden-hour/twilight lighting, volumetric god-rays, particle FX, and diegetic cliff-apron plaques."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

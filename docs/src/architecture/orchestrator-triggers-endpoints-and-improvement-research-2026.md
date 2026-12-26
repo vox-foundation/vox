@@ -6,7 +6,7 @@ topic: "model-routing"
 domain: "orchestration"
 authorship: "llm-generated"
 authorship_model: "gemini-4-carbon"
-status: "current"
+status: "research"
 code_anchors:
   - "crates/vox-orchestrator/src/models/select.rs"
   - "crates/vox-orchestrator/src/models/autonomic.rs"

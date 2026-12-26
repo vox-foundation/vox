@@ -2,6 +2,7 @@
 title: "Cross-Platform Guarantees: Audit + Dynamic Enforcement Plan (2026-06-15)"
 description: "Codebase-wide audit of Windows/Linux/macOS compilation and build surfaces, the CI/CD + Docker coverage gap, the two confirmed build breaks, and a phased plan to forcibly prove and dynamically enforce 3-OS compatibility as the code changes."
 category: "Architecture SSOTs"
+status: "current"
 ---
 
 # Cross-Platform Guarantees: Audit + Dynamic Enforcement Plan

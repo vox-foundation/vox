@@ -2,7 +2,7 @@
 title: "Axis Harness River: Autonomous 3-Tier Cascade, Live Alluvial Telemetry & Ludus Unification"
 description: "Architecture and visual design specification for the Axis Live River dockable panel, 3-tier model cascade HUD, deterministic verification funnel, and Vox Urbs gamification unification."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-assisted"

@@ -2,7 +2,7 @@
 title: "MENS Multi-Spoke Corpus Fidelity & QLoRA Pipeline Audit (2026)"
 description: "Forensic audit of golden example extraction, documentation Q&A/code ingestion, multi-spoke mix configurations, and QLoRA optimization upgrades across all MENS spokes and lanes."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "training-corpus"
 domain: "ml"
 authorship: "llm-assisted"

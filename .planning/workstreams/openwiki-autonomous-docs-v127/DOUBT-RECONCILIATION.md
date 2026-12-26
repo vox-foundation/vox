@@ -80,3 +80,27 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
   11. `medium` — Anchor mutation ran before `openwiki:auto` syntax preflight -> **Valid + actionable (FIXED)** (marker preflight runs first).
   12. `low` — `file-symbols:` normalization, CRLF preservation, colon link-label rewrite, `-c core.quotePath=false` -> **Valid + actionable (FIXED)**; multi-line `regen([...])` and `openwiki-engine-anchors` end-line estimator -> **Valid trade-off (deferred)**; `.mdx` staging in `docs-drift-refresh.yml` -> **Covered in Phase 721 Task 3**.
 - **Stop condition:** All `12` findings reconciled; `227/227` `vox-doc-pipeline`, `canonical_wiki_sync_runs_hubs`, `wiki_sync_stage_auto_heals`, `clippy -D warnings`, `vox ci wiki-sync`, `vox ci wiki-sync --json`, and `CI=1 vox ci ssot-drift` exit `0`.
+
+
+## Cycle 5 — Phase 720 Implementation Doubt Review (`ORG-01..04`)
+
+- **Reviewer:** Fresh-context `research` subagent `74f9d919-8374-4345-aa41-68d5aaf400f4` (`ARTIFACT + CONTRACT` only, withheld `CLAIM`).
+- **Cross-model:** Skipped for intermediate autonomous phase cycle (final Codex CLI cross-model review runs in Phase 722).
+- **Findings (`16` total — all `16` Valid + actionable, all FIXED & re-verified):**
+  1. `high` — Redirect stubs tied with non-current docs at tier `3` and `canon_doc` tied with `-ssot` aliases -> **FIXED** (`canonical_rank_detailed` tiers `0..4`).
+  2. `high` — Cloudflare Pages serves static HTML before `_redirects` -> **FIXED** (`setup-content.mjs` omits managed `_redirects` source routes from Starlight mirror; `cli.md:104` link updated).
+  3. `medium` — Wildcard cycle/chain gaps, slug divergence, unclosed managed block -> **FIXED** (shared `starlight_doc_slug`, wildcard cycle traversal, `validate_managed_redirects_markers`).
+  4. `high` — `RE_ADR_SUPERSEDED_BODY` falsely demoted `ADR 037` -> **FIXED** (anchored header regex + `037-tauri-convergence.md` restored to `current`).
+  5. `high` — `^adr-\d+-` falsely demoted Accepted ADRs `adr-042`/`adr-043` -> **FIXED** (removed from `RE_ARCH_HISTORICAL_STEM` + both restored to `current`).
+  6. `high` — `demote_to_research_markdown` missed `training_rationale` & broke frontmatter-less files -> **FIXED**.
+  7. `high` — Manual `-ssot` demotions, `AlreadyNonCurrent` hiding protected stale pages, `layers.toml` bare filenames -> **FIXED** (`RE_TRUE_SSOT_STEM`, bare filename scan, protection check before `AlreadyNonCurrent`, `cross-platform-guarantees-audit-and-enforcement-2026-06-15.md` restored, `model-orchestration-ssot-audit-2026.md` rationale fixed).
+  8. `medium` — `HashSet` collapse & duplicate fingerprint in `corpus-ratchet.v1.json` + frontmatter parser split -> **FIXED** (one-for-one count consumption + dedup + `extractor::is_non_prescriptive_document`).
+  9. `high` — False `--heal-retired` rewrites in `where-things-live.md`, `how-to-train-mens-macos-metal.md`, `codex-http-api.md`, `crate-hardening-matrix.md`, `workflow-enumeration.md`, `external-app-bootstrap.md`, `build-profiles.md` -> **FIXED** (prose restored/corrected + negative/planned framing filter in `plan_retired_symbol_fixes`).
+  10. `high` — Concatenated JSON on `--ratchet-report --format json`, wrong triage ordering, `only_pr_or_dod` omission -> **FIXED** (tested via `run_docs_audit_with_writer`).
+  11. `medium` — `--consolidate-duplicates` doc comment mismatch -> **FIXED**.
+  12. `high` — Missing `!isolated` guard in `ensure_kb_indexed_for_repo` & `UnstampedSecondaryWorktree` sharing `data_dir()/kb/` -> **FIXED**.
+  13. `high` — Staleness-queue dead work / discarded count -> **FIXED** (`tracing::info!` + skip walk when `HEAD` unchanged).
+  14. `medium` — `302s` retry wait, `read_head()` outside `select!`, no shutdown drain -> **FIXED** (`skip_debounce`, `select!`, `KbAutoRefreshHandle::shutdown`, `KbRefreshCancelOnDrop`).
+  15. `medium` — Memory-DB fallback & missing `SearchIndex` spawning poller + unconditional `ensure_global_library_indexed` -> **FIXED** (`global_library_stamp` + `db_is_memory_fallback`/`is_stdio_oneshot` guards).
+  16. `low` — Submodule `.git` file misclassified as worktree -> **FIXED** (`gitdir:` `/worktrees/` check).
+- **Stop condition:** All `16` findings fixed & verified (`corpus-ratchet.v1.json` `775 -> 317` unique, `baseline.v1.json == 0`, `setup-content.test.mjs` `5/5`, `page-status.test.mjs` `7/7`, all Rust unit/clippy checks exit `0`, `check-links` `9618` OK, `vox-arch-check` exit `0`).

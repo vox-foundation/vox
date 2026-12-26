@@ -2,6 +2,7 @@
 title: "Graphify GUI Corpus-Health Surface (2026-06-25)"
 description: "Per-corpus freshness/health cards in vox-gui driven by the vox_graphify_status MCP tool, treating freshness as a progress/health indicator with a Rebuild action affordance; documents why health-cards were chosen over a full node-link renderer, which was deferred."
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # Graphify GUI Corpus-Health Surface

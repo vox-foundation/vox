@@ -2,7 +2,7 @@
 title: "T3 Wave 4 Gap Closure & Live Pipeline Audit (2026)"
 description: "Forensic code-vs-spec audit of T3 Wave 1-3 implementations across vox-orchestrator, vox-orchestrator-mcp, vox-llm-egress, vox-search, and vox-gui, specifying Wave 4 (Milestone v4.8) end-to-end live-pipeline integration."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 sort_order: 24
 topic: "agent-orchestrator"
 domain: "orchestration"

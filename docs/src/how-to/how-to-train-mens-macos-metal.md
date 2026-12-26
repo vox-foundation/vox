@@ -32,8 +32,7 @@ vox plugin install mens-candle-metal --yes
 vox plugin doctor
 ```
 
-`execution-api` is required for in-process `vox mens serve` (there is no
-`vox-schola` binary in this workspace). `vox mens train --model …` downloads
+`execution-api` is required for in-process `vox mens serve` (there is no separate standalone mens server binary in this workspace — `vox mens serve` runs in-process). `vox mens train --model …` downloads
 the hub checkpoint via hf-hub before training (there is no separate
 `vox mens download` subcommand).
 

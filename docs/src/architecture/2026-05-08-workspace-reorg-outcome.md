@@ -2,7 +2,7 @@
 title: "Workspace Reorg Outcome (2026-05-08)"
 description: "Outcome report for the 2026-05-08 workspace reorg: phases completed, build-time gains, and naming history."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

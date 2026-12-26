@@ -2,7 +2,7 @@
 title: "Candle-Metal QLoRA Memory Calibration & Qwen3.5/3.8 Ladder Floors (Nov 2026)"
 description: "Two-point difference-quotient activation slope calibration for candle-metal with gradient checkpointing on Apple M5 Max and measured peak memory floors across Qwen3.5-2B/4B/9B and Qwen3.8-27B."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "mens-training"
 domain: "ml"
 authorship: "llm-generated"

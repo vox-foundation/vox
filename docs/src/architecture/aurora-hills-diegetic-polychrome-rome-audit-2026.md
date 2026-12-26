@@ -2,7 +2,7 @@
 title: "Aurora Hills Diegetic Scene Architecture & Polychrome Rome Vox Axis Overhaul (2026)"
 description: "Architectural audit of NovaSoft Interactive's Aurora Hills: Chapter 2 pre-rendered point-and-click scene graph and before/after empirical CV remediation across all 33 Vox Axis GUI surfaces."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-generated"

@@ -3,8 +3,10 @@ title: "ADR 014: async-openai selective adoption (spike outcome)"
 description: "Bounded spike: whether to adopt the async-openai crate after internal OpenAI-compat unification"
 category: "Architecture Decisions (ADRs)"
 training_eligible: true
+training_rationale: "Historical ADR spike context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # ADR 014: `async-openai` selective adoption (spike)

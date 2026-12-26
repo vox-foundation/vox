@@ -2,8 +2,9 @@
 title: "Workspace dependency audit (2026-05)"
 description: "Evidence-driven dependency normalization: workspace pins, duplicate majors, and follow-up stacks."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
+training_rationale: "Historical architecture audit context retained under research status."
 
 schema_type: "TechArticle"
 ---

@@ -2,7 +2,7 @@
 title: "RFC: JSON ergonomics — strict-Option + pointer"
 description: "Vox's typed Json surface, why we diverge from serde_json::Value::Index, and the canonical traversal idioms."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # RFC: JSON ergonomics — strict-Option + pointer

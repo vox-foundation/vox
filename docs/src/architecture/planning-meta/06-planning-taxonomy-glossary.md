@@ -3,8 +3,10 @@ title: "Planning taxonomy and glossary"
 description: "Canonical terminology for planning-meta artifacts, including preferred terms, forbidden ambiguous aliases, and historical mappings."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Planning taxonomy and glossary

@@ -2,8 +2,9 @@
 title: "WebIR / HIR split-brain inventory (2026)"
 description: "Concrete inventory of dual codegen paths, projection seams, Tauri hooks, and tests that guard against semantic drift between HIR and WebIR."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
+training_rationale: "Historical architecture inventory retained under research status."
 schema_type: "TechArticle"
 ---
 

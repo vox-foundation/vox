@@ -34,7 +34,7 @@ Oratio already supports offline Whisper transcription and chunked long-file proc
   - explicit forbidden token masks,
   - optional token-trie constraints for finite command vocab.
 - Streaming transport:
-  - `vox-audio-ingress` WebSocket endpoint (`/api/audio/transcribe/stream`) for PCM chunk ingest + partial/final events.
+  - `vox-audio-ingress` (historical — merged into `vox-speech`) WebSocket endpoint (`/api/audio/transcribe/stream`) for PCM chunk ingest + partial/final events.
   - MCP/clients discover streaming endpoint metadata via `vox_oratio_status`.
 
 ## Consequences

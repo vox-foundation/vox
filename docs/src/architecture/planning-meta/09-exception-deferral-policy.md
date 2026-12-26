@@ -3,8 +3,10 @@ title: "Exception and deferral policy"
 description: "Policy for planning exceptions and deferrals, including allowed classes, mandatory metadata, expiry, review cadence, and retirement workflow."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Exception and deferral policy

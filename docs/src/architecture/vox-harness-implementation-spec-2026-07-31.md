@@ -2,7 +2,7 @@
 title: "Vox Harness Implementation Spec 2026-07-31"
 description: "Implementation-level specification for bringing Claude-Code-grade agent-harness behaviour to Vox while exceeding it on local models: exact code changes, file paths and signatures for the tool-use loop, conversation state, context compaction, tool-result budgeting, and local-model registration — with TDD sequencing, per-phase exit gates, and parallel-agent execution guidance."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

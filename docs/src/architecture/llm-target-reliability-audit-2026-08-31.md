@@ -2,8 +2,9 @@
 title: "LLM-Target Reliability Audit — Enforcement Reachability, Ratchet Permanence, and Instruction Drift"
 description: "Revision 2, corrected after a seven-track adversarial re-audit. Measured account of how Vox's guardrail stack actually behaves against the recurring LLM-authoring failure classes: a severity floor two notches too high, a full-scan branch covering 22 of 3,889 files, 33 of 45 detector rules scoring a vacuous F1, baselines guarding a gate that never runs, and three retracted findings from revision 1."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
+training_rationale: "Historical architecture audit context retained under research status."
 ---
 
 # LLM-Target Reliability Audit (2026-08-31)

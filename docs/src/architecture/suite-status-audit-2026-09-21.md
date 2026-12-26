@@ -2,7 +2,7 @@
 title: "Suite status audit and bug handoff (2026-09-21)"
 description: "Findings from auditing the README against the whole Vox suite on 2026-09-21, with one self-contained handoff entry per bug found."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

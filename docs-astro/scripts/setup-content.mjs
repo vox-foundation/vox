@@ -18,8 +18,124 @@ import {
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, dirname } from 'node:path';
 import { discoverMounts, loadMountContract } from '../src/utils/repo-mounts.mjs';
+import { docSlug } from '../src/utils/doc-slug.mjs';
 
 export const MIRROR_MARKER = '.vox-docs-mirror';
+const MANAGED_REDIRECTS_START = '# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS';
+const MANAGED_REDIRECTS_END = '# END OPENWIKI-CONSOLIDATED-REDIRECTS';
+
+function normalizeRedirectFrom(raw) {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return '';
+  if (trimmed === '/') return '/';
+  return `/${trimmed.replace(/^\/+|\/+$/g, '')}/`;
+}
+
+function fileRelToStarlightRoute(relPath) {
+  const slug = docSlug(relPath);
+  return slug ? `/${slug}/` : '/';
+}
+
+function loadManagedRedirectFroms(activeRepoRoot) {
+  const redirectsPath = join(activeRepoRoot, 'docs-astro', 'public', '_redirects');
+  const froms = new Set();
+  if (!existsSync(redirectsPath)) {
+    return froms;
+  }
+  const content = readFileSync(redirectsPath, 'utf8');
+  let inManaged = false;
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed === MANAGED_REDIRECTS_START) {
+      inManaged = true;
+      continue;
+    }
+    if (trimmed === MANAGED_REDIRECTS_END) {
+      inManaged = false;
+      continue;
+    }
+    if (!inManaged || !trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+    const parts = trimmed.split(/\s+/);
+    if (parts.length >= 2) {
+      const norm = normalizeRedirectFrom(parts[0]);
+      if (norm && !norm.endsWith('*')) {
+        froms.add(norm);
+      }
+    }
+  }
+  return froms;
+}
+
+function symlinkOrCopy(srcEntry, destEntry, isDir, label) {
+  const linkType = process.platform === 'win32'
+    ? (isDir ? 'junction' : 'file')
+    : (isDir ? 'dir' : 'file');
+  try {
+    symlinkSync(srcEntry, destEntry, linkType);
+  } catch (err) {
+    if (err.code === 'EPERM' || err.code === 'EACCES') {
+      console.warn(`[setup-content] symlinkSync failed for ${label} (${err.code}), falling back to copy`);
+      cpSync(srcEntry, destEntry, { recursive: true });
+    } else {
+      throw err;
+    }
+  }
+}
+
+function dirContainsRedirectSource(srcDirPath, relPrefix, managedFroms) {
+  if (managedFroms.size === 0) {
+    return false;
+  }
+  for (const child of readdirSync(srcDirPath)) {
+    const srcChild = join(srcDirPath, child);
+    const childRel = relPrefix ? `${relPrefix}/${child}` : child;
+    const stat = lstatSync(srcChild);
+    if (stat.isDirectory()) {
+      if (child === 'archive' || child === '.well-known') {
+        continue;
+      }
+      if (dirContainsRedirectSource(srcChild, childRel, managedFroms)) {
+        return true;
+      }
+    } else if (/\.(md|mdx)$/i.test(child)) {
+      if (managedFroms.has(fileRelToStarlightRoute(childRel))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function mirrorDirectoryFiltered(srcDirPath, destDirPath, relPrefix, managedFroms, excludedList) {
+  mkdirSync(destDirPath, { recursive: true });
+  let count = 0;
+  for (const child of readdirSync(srcDirPath)) {
+    const srcChild = join(srcDirPath, child);
+    const destChild = join(destDirPath, child);
+    const childRel = relPrefix ? `${relPrefix}/${child}` : child;
+    const stat = lstatSync(srcChild);
+    if (stat.isDirectory()) {
+      if (child === 'archive' || child === '.well-known') {
+        excludedList.push(childRel);
+        continue;
+      }
+      if (dirContainsRedirectSource(srcChild, childRel, managedFroms)) {
+        count += mirrorDirectoryFiltered(srcChild, destChild, childRel, managedFroms, excludedList);
+      } else {
+        symlinkOrCopy(srcChild, destChild, true, childRel);
+        count++;
+      }
+    } else if (/\.(md|mdx)$/i.test(child) && managedFroms.has(fileRelToStarlightRoute(childRel))) {
+      excludedList.push(childRel);
+    } else {
+      symlinkOrCopy(srcChild, destChild, false, childRel);
+      count++;
+    }
+  }
+  return count;
+}
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptDir, '..', '..');
@@ -52,6 +168,8 @@ export function prepareMirrorDir(mirrorPath, sourceDir = null, customRepoRoot = 
       );
     }
 
+    const activeRepoRoot = customRepoRoot || repoRoot;
+    const managedRedirectFroms = loadManagedRedirectFroms(activeRepoRoot);
     const EXCLUDED = new Set(['archive', '.well-known', 'SUMMARY.md', MIRROR_MARKER]);
     const entries = readdirSync(sourceDir);
     let mirroredCount = 0;
@@ -66,21 +184,28 @@ export function prepareMirrorDir(mirrorPath, sourceDir = null, customRepoRoot = 
       const srcEntry = join(sourceDir, entry);
       const destEntry = join(mirrorPath, entry);
       const entryStat = lstatSync(srcEntry);
-      const linkType = process.platform === 'win32'
-        ? (entryStat.isDirectory() ? 'junction' : 'file')
-        : (entryStat.isDirectory() ? 'dir' : 'file');
 
-      try {
-        symlinkSync(srcEntry, destEntry, linkType);
-        mirroredCount++;
-      } catch (err) {
-        if (err.code === 'EPERM' || err.code === 'EACCES') {
-          console.warn(`[setup-content] symlinkSync failed for ${entry} (${err.code}), falling back to copy`);
-          cpSync(srcEntry, destEntry, { recursive: true });
-          mirroredCount++;
+      if (entryStat.isDirectory()) {
+        if (dirContainsRedirectSource(srcEntry, entry, managedRedirectFroms)) {
+          mirroredCount += mirrorDirectoryFiltered(
+            srcEntry,
+            destEntry,
+            entry,
+            managedRedirectFroms,
+            excludedList
+          );
         } else {
-          throw err;
+          symlinkOrCopy(srcEntry, destEntry, true, entry);
+          mirroredCount++;
         }
+      } else if (
+        /\.(md|mdx)$/i.test(entry) &&
+        managedRedirectFroms.has(fileRelToStarlightRoute(entry))
+      ) {
+        excludedList.push(entry);
+      } else {
+        symlinkOrCopy(srcEntry, destEntry, false, entry);
+        mirroredCount++;
       }
     }
 
@@ -92,7 +217,6 @@ export function prepareMirrorDir(mirrorPath, sourceDir = null, customRepoRoot = 
     const repoMirrorDir = join(mirrorPath, 'repo');
     mkdirSync(repoMirrorDir, { recursive: true });
 
-    const activeRepoRoot = customRepoRoot || repoRoot;
     const contract = loadMountContract();
     const mounts = discoverMounts({ repoRoot: activeRepoRoot, docsSrc: sourceDir, contract });
     let mountedCount = 0;

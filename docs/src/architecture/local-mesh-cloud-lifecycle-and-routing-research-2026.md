@@ -2,7 +2,7 @@
 title: "Local, Populi Mesh & Cloud Lifecycle and Model Routing Research (2026)"
 description: "Architectural audit and v7.8 blueprint for lease-managed local MENS/Ollama supervision, progressive ladder readiness, dynamic multi-factor model scoring, Populi QUIC mesh inference, cloud credit/fallback governance, and progressive-disclosure Chat provenance."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "model-routing"
 domain: "orchestration"
 authorship: "llm-generated"

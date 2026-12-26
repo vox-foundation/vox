@@ -2056,6 +2056,25 @@ fn retired_symbol_entry_citation(
     Some(format!("[{rel}:L{}-L{}]", idx + 1, end + 1))
 }
 
+const RETIRED_HEAL_SKIP_PHRASES: &[&str] = &[
+    "no separate ",
+    "there is no ",
+    "planned crate",
+    "planned — not yet landed",
+    "wait for / contribute",
+    "retired",
+    "deleted",
+    "historical",
+    "legacy",
+];
+
+fn line_has_non_prescriptive_retired_framing(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+    RETIRED_HEAL_SKIP_PHRASES
+        .iter()
+        .any(|phrase| lower.contains(phrase))
+}
+
 /// Plan one surgical fix per prescriptive retired-symbol mention in `doc_rel_path` that has a
 /// plain canonical replacement. Evidence is the retired-symbols contract line, or the replacement
 /// crate's manifest when the retirement is only known to the resolver. Nothing is written.
@@ -2071,6 +2090,8 @@ pub fn plan_retired_symbol_fixes(
     let full = repo_root.join(doc_rel_path);
     let content =
         fs::read_to_string(&full).map_err(|e| format!("failed to read {}: {e}", full.display()))?;
+    let norm_content = content.replace("\r\n", "\n");
+    let lines: Vec<&str> = norm_content.split('\n').collect();
     let mut out: Vec<Tier2ProseHealCandidate> = Vec::new();
     let mut seen: BTreeSet<(usize, String)> = BTreeSet::new();
     for m in extract_mentions(Path::new(doc_rel_path), &content) {
@@ -2082,6 +2103,12 @@ pub fn plan_retired_symbol_fixes(
         // retirements also match prefixes (`vox-dei-d`) and commands containing the name, and
         // some are ambiguous (`vox-dei`), so they are reported but never auto-fixed.
         if rm.extracted.kind != crate::claims::MentionKind::CrateName {
+            continue;
+        }
+        if lines
+            .get(rm.extracted.line_number.saturating_sub(1))
+            .is_some_and(|line| line_has_non_prescriptive_retired_framing(line))
+        {
             continue;
         }
         let Some(replacement) = registry
@@ -2689,5 +2716,76 @@ mod blast_radius_scan_tests {
                 .any(|r| r == "documented_in:crates/foo/src/lib.rs")
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn plan_retired_symbol_fixes_skips_negative_historical_and_planned_framing() {
+        let root =
+            std::env::temp_dir().join(format!("vox-heal-retired-framing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("docs/src/architecture")).unwrap();
+        std::fs::create_dir_all(root.join("contracts/documentation")).unwrap();
+        std::fs::write(
+            root.join("contracts/documentation/retired-symbols.v1.yaml"),
+            concat!(
+                "schema_version: 1\n",
+                "symbols:\n",
+                "  - name: vox-ludus\n",
+                "    replacement: vox-gamify\n",
+                "    kind: crate\n",
+            ),
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("crates/vox-gamify")).unwrap();
+        std::fs::write(
+            root.join("crates/vox-gamify/Cargo.toml"),
+            "[package]\nname = \"vox-gamify\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/guide.md"),
+            concat!(
+                "---\n",
+                "title: \"Guide\"\n",
+                "status: \"current\"\n",
+                "---\n\n",
+                "Wait for / contribute to `vox-ludus` later.\n",
+                "No separate `vox-ludus` package exists.\n",
+                "There is no `vox-ludus` crate.\n",
+                "Planned crate `vox-ludus` is not ready.\n",
+                "Planned — not yet landed: `vox-ludus`.\n",
+                "Historical note on `vox-ludus`.\n",
+                "Legacy note on `vox-ludus`.\n",
+                "Deleted crate `vox-ludus`.\n",
+                "Retired crate `vox-ludus`.\n",
+                "Import `vox-ludus` directly in Cargo.toml.\n",
+            ),
+        )
+        .unwrap();
+
+        let registry = crate::claims::GroundTruthRegistry::load(&root).expect("load registry");
+        let fixes =
+            super::plan_retired_symbol_fixes(&root, &registry, "docs/src/architecture/guide.md")
+                .expect("plan fixes");
+        assert_eq!(
+            fixes.len(),
+            1,
+            "only the positive prescriptive line should produce a fix: {fixes:?}"
+        );
+        assert!(
+            fixes[0].summary.contains(":15:")
+                || fixes[0]
+                    .patched_markdown
+                    .contains("Import `vox-gamify` directly"),
+            "unexpected fix: {}",
+            fixes[0].summary
+        );
+        assert!(
+            fixes[0]
+                .patched_markdown
+                .contains("Wait for / contribute to `vox-ludus` later."),
+            "negative/planned framing lines must remain untouched"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -2,6 +2,7 @@
 title: "ADR-043: Quantized SafeTensors On-Disk Format"
 description: "Quantized models are stored as SafeTensors-canonical u8 block tensors plus a quant-metadata.json sidecar."
 category: "Architecture SSOTs"
+status: "current"
 ---
 
 # ADR-043: Quantized SafeTensors On-Disk Format

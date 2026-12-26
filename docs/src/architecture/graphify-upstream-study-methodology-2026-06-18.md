@@ -2,7 +2,7 @@
 title: "Graphify Upstream Source — Study & Port-Parity Methodology (2026-06-18)"
 description: "How to use the graphify-upstream corpus to navigate Graphify's Python implementation and verify the native Rust port stage-by-stage."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
 training_rationale: "Agents porting or auditing the native graphify builder need a stage map from upstream Python to native Rust."
 ---

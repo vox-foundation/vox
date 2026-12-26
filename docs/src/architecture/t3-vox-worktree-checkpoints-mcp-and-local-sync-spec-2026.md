@@ -2,7 +2,7 @@
 title: "T3-to-Vox Domain 3 & 4 Implementation Spec: Junction-Safe Worktrees, Git Checkpoints, Cross-Provider Handoff, McpToolAccess & Branch Divergence UI (2026)"
 description: "Detailed Rust and TypeScript implementation specification for Phases 221-223: Windows NTFS junction-safe worktree removal, WorkspaceLease, Git plumbing checkpoints, Muse multi-variant worktrees, ContextHandoffService, McpToolAccess/DPoP, and GUI branch divergence comparison."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

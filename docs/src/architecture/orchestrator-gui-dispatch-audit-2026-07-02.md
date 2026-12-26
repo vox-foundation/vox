@@ -2,7 +2,7 @@
 title: "Orchestrator + GUI Agent-Dispatch Audit 2026-07-02"
 description: "Adversarially verified audit of the orchestrator core, MCP dispatch layer, and GUI dispatch path: confirmed/refuted findings with evidence, plus the gap map against a Claude-Code-grade 'it just works' harness."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

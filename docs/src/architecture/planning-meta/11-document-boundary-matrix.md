@@ -3,8 +3,10 @@ title: "Document boundary matrix"
 description: "Boundary and ownership matrix for planning-meta documents to prevent overlap and contradiction."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Document boundary matrix

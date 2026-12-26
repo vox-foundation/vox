@@ -772,6 +772,58 @@ pub fn mcp_sessions_dir(repository_id: &str) -> PathBuf {
     PathBuf::from(MCP_SESSIONS_DIR_BASENAME).join(repository_id)
 }
 
+/// Worktree isolation marker written by `scripts/worktree-setup.vox`.
+pub const WORKTREE_SETUP_MARKER_REL: &str = ".vox/worktree-setup.marker";
+
+/// KB auto-refresh and Tantivy isolation mode derived from git worktree layout and
+/// [`WORKTREE_SETUP_MARKER_REL`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorktreeKbIsolationMode {
+    /// Primary checkout (or non-worktree directory) without a worktree isolation marker.
+    PrimaryCheckout,
+    /// Secondary git worktree (`.git` file) missing `.vox/worktree-setup.marker`; auto-refresh
+    /// skips so secondary worktrees never contend on live user home or `data_dir()`.
+    UnstampedSecondaryWorktree,
+    /// Stamped isolated worktree (`.vox/worktree-setup.marker` present); Tantivy writes under
+    /// `<repo_root>/.vox/cache/kb/` and global `~/.vox/library` indexing is skipped.
+    IsolatedWorktree,
+}
+
+/// Classify `repo_root` into [`WorktreeKbIsolationMode`] by checking `.git` (`gitdir:` worktree
+/// target vs primary checkout / submodule) and [`WORKTREE_SETUP_MARKER_REL`].
+#[must_use]
+pub fn detect_worktree_kb_isolation(repo_root: &Path) -> WorktreeKbIsolationMode {
+    let has_marker = repo_root.join(WORKTREE_SETUP_MARKER_REL).is_file();
+    let dot_git = repo_root.join(".git");
+    let is_secondary_worktree = if dot_git.is_file() {
+        std::fs::read_to_string(&dot_git)
+            .ok()
+            .and_then(|content| {
+                content.lines().find_map(|line| {
+                    line.trim()
+                        .strip_prefix("gitdir:")
+                        .map(|rest| rest.trim().to_string())
+                })
+            })
+            .is_some_and(|target| {
+                target.contains("/worktrees/") || target.contains("\\worktrees\\")
+            })
+    } else {
+        false
+    };
+    if is_secondary_worktree {
+        if has_marker {
+            WorktreeKbIsolationMode::IsolatedWorktree
+        } else {
+            WorktreeKbIsolationMode::UnstampedSecondaryWorktree
+        }
+    } else if has_marker {
+        WorktreeKbIsolationMode::IsolatedWorktree
+    } else {
+        WorktreeKbIsolationMode::PrimaryCheckout
+    }
+}
+
 #[cfg(test)]
 mod repo_path_tests {
 
@@ -948,5 +1000,62 @@ in_place_db = false
         assert!(!is_valid_account_id("../evil"));
         assert!(!is_valid_account_id("a/b"));
         assert_eq!(account_dir_in(root, "../evil"), None);
+    }
+
+    #[test]
+    fn detect_worktree_kb_isolation_distinguishes_primary_stamped_and_unstamped_worktrees() {
+        let primary = tempfile::tempdir().expect("primary tempdir");
+        std::fs::create_dir_all(primary.path().join(".git")).expect("primary .git dir");
+        assert_eq!(
+            detect_worktree_kb_isolation(primary.path()),
+            WorktreeKbIsolationMode::PrimaryCheckout
+        );
+
+        let unstamped = tempfile::tempdir().expect("unstamped tempdir");
+        std::fs::write(
+            unstamped.path().join(".git"),
+            "gitdir: /tmp/main/.git/worktrees/wt1\n",
+        )
+        .expect("unstamped .git file");
+        assert_eq!(
+            detect_worktree_kb_isolation(unstamped.path()),
+            WorktreeKbIsolationMode::UnstampedSecondaryWorktree
+        );
+
+        let stamped = tempfile::tempdir().expect("stamped tempdir");
+        std::fs::write(
+            stamped.path().join(".git"),
+            "gitdir: /tmp/main/.git/worktrees/wt2\n",
+        )
+        .expect("stamped .git file");
+        let marker = stamped.path().join(WORKTREE_SETUP_MARKER_REL);
+        std::fs::create_dir_all(marker.parent().unwrap()).expect("marker parent");
+        std::fs::write(&marker, "worktree-setup ok\n").expect("write marker");
+        assert_eq!(
+            detect_worktree_kb_isolation(stamped.path()),
+            WorktreeKbIsolationMode::IsolatedWorktree
+        );
+
+        let submodule = tempfile::tempdir().expect("submodule tempdir");
+        std::fs::write(
+            submodule.path().join(".git"),
+            "gitdir: ../.git/modules/sub\n",
+        )
+        .expect("submodule .git file");
+        assert_eq!(
+            detect_worktree_kb_isolation(submodule.path()),
+            WorktreeKbIsolationMode::PrimaryCheckout
+        );
+
+        let win_wt = tempfile::tempdir().expect("win worktree tempdir");
+        std::fs::write(
+            win_wt.path().join(".git"),
+            "gitdir: C:\\repo\\.git\\worktrees\\wt-win\n",
+        )
+        .expect("win worktree .git file");
+        assert_eq!(
+            detect_worktree_kb_isolation(win_wt.path()),
+            WorktreeKbIsolationMode::UnstampedSecondaryWorktree
+        );
     }
 }

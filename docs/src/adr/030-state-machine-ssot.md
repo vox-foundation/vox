@@ -13,7 +13,7 @@ Accepted (2026-05-01)
 
 ## Context
 
-The Vox compiler has supported `state_machine { … }` declarations since early 2026 (HIR node: `crates/vox-compiler/src/hir/nodes/state_machine.rs`; type-checker: `src/typeck/state_machine_check.rs`; TS lowering: `src/codegen_ts/state_machine_emit.ts`). However, `vox-dashboard` — the primary operational UI for the orchestrator — still uses hand-written React hooks and `useState` in `src/components/*.tsx`. This creates two reactive models in the same codebase, confuses the training corpus, and makes the compiler's own frontend an inconsistent example.
+The Vox compiler has supported `state_machine { … }` declarations since early 2026 (HIR node: `crates/vox-compiler/src/hir/nodes/state_machine.rs`; type-checker: `src/typeck/state_machine_check.rs`; TS lowering: `src/codegen_ts/state_machine_emit.ts`). However, `vox-dashboard` (historical — replaced by `vox-gui`) — the primary operational UI for the orchestrator — still uses hand-written React hooks and `useState` in `src/components/*.tsx`. This creates two reactive models in the same codebase, confuses the training corpus, and makes the compiler's own frontend an inconsistent example.
 
 ADR 027 adopted Track A (Vox-native reactivity) as the canonical surface for greenfield Vox apps. This ADR extends that decision to the dashboard itself.
 
@@ -21,8 +21,8 @@ ADR 027 adopted Track A (Vox-native reactivity) as the canonical surface for gre
 
 1. **`state_machine` is the SSoT** for all reactive state in `crates/vox-dashboard/` and Vox-generated applications.
 2. **Dashboard `.vox` sources** in `app/src/` are the authoritative definition of dashboard UI. The `app/src/generated/` directory contains only compiler output; files there must never be hand-edited.
-3. **CI gate**: `scripts/check_dashboard_ssot.vox` runs in CI and fails if any `.tsx` file in `app/src/generated/` lacks a corresponding `.vox` source. This prevents hand-written reactive TSX from accumulating.
-4. **Existing hand-written `src/components/*.tsx`** components are preserved until each is ported to a `.vox` source (tracked in the Phase 2 plan at `docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md`).
+3. **CI gate**: `scripts/check_dashboard_ssot.vox` (historical — replaced by `vox-gui` checks) runs in CI and fails if any `.tsx` file in `app/src/generated/` lacks a corresponding `.vox` source. This prevents hand-written reactive TSX from accumulating.
+4. **Existing hand-written `src/components/*.tsx`** components are preserved until each is ported to a `.vox` source (tracked in the historical Phase 2 plan at `docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md`).
 
 ## Consequences
 
@@ -34,9 +34,9 @@ ADR 027 adopted Track A (Vox-native reactivity) as the canonical surface for gre
 
 - `crates/vox-compiler/src/hir/nodes/state_machine.rs` — HIR node
 - `crates/vox-compiler/src/typeck/state_machine_check.rs` — type-checking
-- `crates/vox-codegen-ts/src/state_machine_emit.ts` — lowering
-- `crates/vox-dashboard/app/src/app.vox` — dashboard entry point (Tab switcher uses `state`)
-- `scripts/check_dashboard_ssot.vox` — CI gate (to be created in Phase 3)
+- `crates/vox-codegen-ts/src/state_machine_emit.ts` (historical — replaced by `crates/vox-codegen/src/codegen_rust/emit/state_machine.rs`) — lowering
+- `crates/vox-dashboard/app/src/app.vox` (historical — replaced by `crates/vox-gui`) — dashboard entry point (Tab switcher uses `state`)
+- `scripts/check_dashboard_ssot.vox` (historical — planned for Phase 3; replaced by `vox-gui` checks)
 
 ## Related
 

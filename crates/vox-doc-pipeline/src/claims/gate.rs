@@ -2,7 +2,7 @@ use super::findings::RealityAuditFinding;
 use super::suppressions::SuppressionsFile;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::Path;
 
@@ -71,39 +71,65 @@ impl BaselineFile {
         before - self.deficits.len()
     }
 
-    /// Tighten baseline against live findings using the same fingerprint-or-`(page_path, raw_text)`
-    /// matching rule as [`Self::contains_deficit`]. Shifted fingerprints for still-active deficits
-    /// are refreshed in place so truly resolved deficits are dropped without falsely dropping
-    /// active ones.
+    /// Tighten baseline against live findings using one-for-one fingerprint-or-`(page_path, raw_text)`
+    /// matching. Exact fingerprint matches consume their finding first; remaining unmatched active
+    /// findings are consumed one-for-one per `(page_path, raw_text)` so shifted fingerprints refresh
+    /// in place while resolved duplicates are dropped. Deduplicates `self.deficits` by `fingerprint`.
     pub fn tighten_with_findings(&mut self, findings: &[RealityAuditFinding]) -> usize {
         let before = self.deficits.len();
         let active_fps: HashSet<&str> = findings
             .iter()
             .map(|f| f.fingerprint.as_deref().unwrap_or(&f.id))
             .collect();
-        let mut active_by_page_raw: HashMap<(&str, &str), &str> = HashMap::new();
+
+        let mut matched_exact = vec![false; self.deficits.len()];
+        let mut consumed_fps: HashSet<String> = HashSet::new();
+        for (idx, d) in self.deficits.iter().enumerate() {
+            if active_fps.contains(d.fingerprint.as_str())
+                && consumed_fps.insert(d.fingerprint.clone())
+            {
+                matched_exact[idx] = true;
+            }
+        }
+
+        let mut unmatched_by_page_raw: HashMap<(String, String), VecDeque<String>> = HashMap::new();
+        let mut queued_fps: HashSet<&str> = HashSet::new();
         for f in findings {
             let fp = f.fingerprint.as_deref().unwrap_or(&f.id);
+            if consumed_fps.contains(fp) || !queued_fps.insert(fp) {
+                continue;
+            }
             if let Some(raw) = f.claim_ids.first() {
                 for p in &f.doc_paths {
-                    active_by_page_raw
-                        .entry((p.as_str(), raw.as_str()))
-                        .or_insert(fp);
+                    unmatched_by_page_raw
+                        .entry((p.replace('\\', "/"), raw.clone()))
+                        .or_default()
+                        .push_back(fp.to_string());
                 }
             }
         }
-        self.deficits.retain_mut(|d| {
-            if active_fps.contains(d.fingerprint.as_str()) {
-                return true;
+
+        let mut kept = Vec::with_capacity(self.deficits.len());
+        let mut seen_out_fps: HashSet<String> = HashSet::new();
+        for (idx, mut d) in self.deficits.drain(..).enumerate() {
+            if matched_exact[idx] {
+                if seen_out_fps.insert(d.fingerprint.clone()) {
+                    kept.push(d);
+                }
+                continue;
             }
-            if let Some(&new_fp) =
-                active_by_page_raw.get(&(d.page_path.as_str(), d.raw_text.as_str()))
-            {
-                d.fingerprint = new_fp.to_string();
-                return true;
+            let norm_page = d.page_path.replace('\\', "/");
+            if let Some(queue) = unmatched_by_page_raw.get_mut(&(norm_page, d.raw_text.clone())) {
+                while let Some(new_fp) = queue.pop_front() {
+                    if consumed_fps.insert(new_fp.clone()) && seen_out_fps.insert(new_fp.clone()) {
+                        d.fingerprint = new_fp;
+                        kept.push(d);
+                        break;
+                    }
+                }
             }
-            false
-        });
+        }
+        self.deficits = kept;
         before - self.deficits.len()
     }
 }
@@ -563,5 +589,60 @@ mod tests {
         assert!(after.passed);
         assert_eq!(after.active_baselined_count, 1);
         assert_eq!(after.resolved_baselined_count, 0);
+    }
+
+    #[test]
+    fn tighten_with_findings_consumes_duplicates_one_for_one_and_deduplicates_fingerprints() {
+        let mut ratchet = CorpusRatchetFile {
+            schema_version: 1,
+            generated_at: "2026-12-26T00:00:00Z".to_string(),
+            deficits: vec![
+                GrandfatheredDeficit {
+                    fingerprint: "fp-dup-a".to_string(),
+                    page_path: "docs/src/architecture/dup.md".to_string(),
+                    raw_text: "vox-pm".to_string(),
+                },
+                GrandfatheredDeficit {
+                    fingerprint: "fp-dup-b".to_string(),
+                    page_path: "docs/src/architecture/dup.md".to_string(),
+                    raw_text: "vox-pm".to_string(),
+                },
+                GrandfatheredDeficit {
+                    fingerprint: "fp-exact".to_string(),
+                    page_path: "docs/src/architecture/other.md".to_string(),
+                    raw_text: "vox-old".to_string(),
+                },
+                GrandfatheredDeficit {
+                    fingerprint: "fp-exact".to_string(),
+                    page_path: "docs/src/architecture/other.md".to_string(),
+                    raw_text: "vox-old".to_string(),
+                },
+            ],
+        };
+
+        let live = vec![
+            sample_finding(
+                "doc-deficit-0001",
+                "fp-dup-shifted",
+                "docs/src/architecture/dup.md",
+                "vox-pm",
+            ),
+            sample_finding(
+                "doc-deficit-0002",
+                "fp-exact",
+                "docs/src/architecture/other.md",
+                "vox-old",
+            ),
+        ];
+
+        let removed = ratchet.tighten_with_findings(&live);
+        assert_eq!(removed, 2);
+        assert_eq!(ratchet.deficits.len(), 2);
+        let fps: Vec<&str> = ratchet
+            .deficits
+            .iter()
+            .map(|d| d.fingerprint.as_str())
+            .collect();
+        assert_eq!(fps, vec!["fp-dup-shifted", "fp-exact"]);
     }
 }

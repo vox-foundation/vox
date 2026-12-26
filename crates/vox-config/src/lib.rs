@@ -88,11 +88,12 @@ pub use operator_registry::{
 };
 pub use paths::{
     ACCOUNT_PREFS_FILENAME, ACCOUNTS_DIR_NAME, ACCOUNTS_INDEX_FILENAME, APP_DIR_NAME,
-    DEFAULT_DB_FILENAME, MCP_SESSIONS_DIR_BASENAME, account_db_path_in, account_dir,
-    account_dir_in, account_prefs_path, account_prefs_path_in, accounts_dir, accounts_dir_in,
-    accounts_index_path, accounts_index_path_in, active_account_id, config_dir, data_dir,
-    default_db_path, dot_vox_user_dir, is_valid_account_id, local_user_id, mcp_sessions_dir,
-    repo_backend_artifact_dir, repo_memory_cache_dir, repo_tooling_cache_dir,
+    DEFAULT_DB_FILENAME, MCP_SESSIONS_DIR_BASENAME, WORKTREE_SETUP_MARKER_REL,
+    WorktreeKbIsolationMode, account_db_path_in, account_dir, account_dir_in, account_prefs_path,
+    account_prefs_path_in, accounts_dir, accounts_dir_in, accounts_index_path,
+    accounts_index_path_in, active_account_id, config_dir, data_dir, default_db_path,
+    detect_worktree_kb_isolation, dot_vox_user_dir, is_valid_account_id, local_user_id,
+    mcp_sessions_dir, repo_backend_artifact_dir, repo_memory_cache_dir, repo_tooling_cache_dir,
     resolve_active_account_in, resolve_default_db_path_in, script_cache_dir, state_dir,
     user_home_dir,
 };
@@ -110,10 +111,10 @@ pub use project_manifest::{
     BundleAssetsToml, BundleTomlFragment, ProjectManifest, WorkspaceTomlFragment,
 };
 pub use rollout::{
-    RolloutFlagSnapshot, db_circuit_breaker_env_enabled,
-    db_embedded_replica_integration_gate_armed, db_sync_remote_integration_gate_armed, env_truthy,
-    orchestration_lineage_persist_enabled, rollout_flag_snapshot,
-    workflow_journal_codex_persist_enabled,
+    RolloutFlagSnapshot, auto_kb_reindex_enabled, auto_kb_reindex_enabled_from_env_val,
+    db_circuit_breaker_env_enabled, db_embedded_replica_integration_gate_armed,
+    db_sync_remote_integration_gate_armed, env_truthy, orchestration_lineage_persist_enabled,
+    rollout_flag_snapshot, workflow_journal_codex_persist_enabled,
 };
 pub use routing_migration::{
     secrets_cutover_blocks_legacy_env, secrets_cutover_blocks_legacy_env_raw,

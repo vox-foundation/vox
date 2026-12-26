@@ -24,10 +24,10 @@ selection or routing.
 
 - `crates/vox-orchestrator/src/models/pareto.rs` defines `ParetoPoint { quality, cost_usd, latency_ms }`
   and `pareto_frontier(&[ParetoPoint]) -> Vec<usize>`, exported from `models/mod.rs`.
-- `crates/vox-cli/src/commands/model/scoreboard.rs` renders frontier membership (`frontier_marker`),
+- `crates/vox-cli-research/src/model/scoreboard.rs` renders frontier membership (`frontier_marker`),
   an advisory `--budget <USD/success>` recommendation (`budget_recommendation`, `render_budget_line`),
   and a `pareto_legend` explaining the axes.
-- `crates/vox-cli/src/commands/model/explain.rs` partitions candidates by rank confidence
+- `crates/vox-cli-research/src/model/explain.rs` partitions candidates by rank confidence
   (`partition_by_rank_confidence`) and renders a `selection_note` plus per-candidate sections
   (`render_candidate_sections`) so a low-sample-count row is shown as unranked rather than silently
   outranked. Ranked candidates carry a `[pareto-optimal]` marker over the same three axes, followed

@@ -2,7 +2,7 @@
 title: "Romanesque White Carrara Marble, Fluted Pillars, Typography & Animation UI-SPEC (2026)"
 description: "GSD UI-SPEC contract locking luminous white/cream Carrara marble friezes, fluted Ionic pillars, Cinzel/Palatino Romanesque typography, 3D riveted brass buttons, and tasteful animations across all 32 Vox Axis surfaces."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-assisted"

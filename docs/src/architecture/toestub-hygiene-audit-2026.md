@@ -2,7 +2,7 @@
 title: "TOESTUB & Code Hygiene Architecture Audit (2026)"
 description: "Audit of TOESTUB (vox-code-audit), separation of concerns across Vox CI/CD gates, historical diff analysis, and precision/token-saving improvements."
 category: "CI & Quality"
-status: "current"
+status: "research"
 topic: "code-audit"
 domain: "platform"
 authorship: "llm-assisted"
