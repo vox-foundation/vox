@@ -5253,13 +5253,13 @@ variables:
     description: "Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process."
   - name: "VOX_BROKER_RUN_TIMEOUT_SECS"
     owner_crate: "vox-cargo-shim"
-    kind: "integer"
+    kind: "int"
     required: false
     introduced_in: "0.7.0"
     description: "Post-queue active execution timeout in seconds for vox-cargo-shim (defaults: 900s fast lane, 1800s heavy lane; 0 disables)."
   - name: "VOX_BROKER_HEARTBEAT_SECS"
     owner_crate: "vox-cargo-shim"
-    kind: "integer"
+    kind: "int"
     required: false
     introduced_in: "0.7.0"
     default: "30"
