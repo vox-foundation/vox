@@ -172,6 +172,344 @@
       }
     },
     {
+      "id": "cli.approvals.allowlist",
+      "kind": "cli",
+      "title": "Approvals Allowlist",
+      "summary": "CLI operation `vox approvals allowlist`",
+      "op_id": "approvals.allowlist",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "allowlist"
+        ],
+        "invocation": "vox approvals allowlist",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.allowlist.add",
+      "kind": "cli",
+      "title": "Approvals Allowlist Add",
+      "summary": "CLI operation `vox approvals allowlist add`",
+      "op_id": "approvals.allowlist.add",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "local_write",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "allowlist",
+          "add"
+        ],
+        "invocation": "vox approvals allowlist add",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.allowlist.list",
+      "kind": "cli",
+      "title": "Approvals Allowlist List",
+      "summary": "CLI operation `vox approvals allowlist list`",
+      "op_id": "approvals.allowlist.list",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "allowlist",
+          "list"
+        ],
+        "invocation": "vox approvals allowlist list",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.approve",
+      "kind": "cli",
+      "title": "Approvals Approve",
+      "summary": "CLI operation `vox approvals approve`",
+      "op_id": "approvals.approve",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "approve"
+        ],
+        "invocation": "vox approvals approve",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.list",
+      "kind": "cli",
+      "title": "Approvals List",
+      "summary": "CLI operation `vox approvals list`",
+      "op_id": "approvals.list",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "list"
+        ],
+        "invocation": "vox approvals list",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.reject",
+      "kind": "cli",
+      "title": "Approvals Reject",
+      "summary": "CLI operation `vox approvals reject`",
+      "op_id": "approvals.reject",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "reject"
+        ],
+        "invocation": "vox approvals reject",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.approvals.show",
+      "kind": "cli",
+      "title": "Approvals Show",
+      "summary": "CLI operation `vox approvals show`",
+      "op_id": "approvals.show",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals",
+          "show"
+        ],
+        "invocation": "vox approvals show",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.architect",
       "kind": "cli",
       "title": "Architect",
@@ -6348,6 +6686,248 @@
       }
     },
     {
+      "id": "cli.chat.fork",
+      "kind": "cli",
+      "title": "Chat Fork",
+      "summary": "CLI operation `vox chat fork`",
+      "op_id": "chat.fork",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "local_write",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "fork"
+        ],
+        "invocation": "vox chat fork",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.chat.history",
+      "kind": "cli",
+      "title": "Chat History",
+      "summary": "Retrieve the full chat history for the current session.",
+      "op_id": "chat.history",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "history"
+        ],
+        "invocation": "vox chat history",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_chat_history"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.chat.posture",
+      "kind": "cli",
+      "title": "Chat Posture",
+      "summary": "CLI operation `vox chat posture`",
+      "op_id": "chat.posture",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "local_write",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "posture"
+        ],
+        "invocation": "vox chat posture",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.chat.rewind",
+      "kind": "cli",
+      "title": "Chat Rewind",
+      "summary": "CLI operation `vox chat rewind`",
+      "op_id": "chat.rewind",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "local_write",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "rewind"
+        ],
+        "invocation": "vox chat rewind",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.chat.sessions",
+      "kind": "cli",
+      "title": "Chat Sessions",
+      "summary": "CLI operation `vox chat sessions`",
+      "op_id": "chat.sessions",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "sessions"
+        ],
+        "invocation": "vox chat sessions",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.check",
       "kind": "cli",
       "title": "Check",
@@ -10337,6 +10917,54 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.ci.gui-cli-claims",
+      "kind": "cli",
+      "title": "Ci Gui Cli Claims",
+      "summary": "CLI operation `vox ci gui-cli-claims`",
+      "op_id": "ci.gui-cli-claims",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "gui-cli-claims"
+        ],
+        "invocation": "vox ci gui-cli-claims",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -38258,6 +38886,54 @@
       }
     },
     {
+      "id": "cli.model.active",
+      "kind": "cli",
+      "title": "Model Active",
+      "summary": "CLI operation `vox model active`",
+      "op_id": "model.active",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "active"
+        ],
+        "invocation": "vox model active",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.model.bench",
       "kind": "cli",
       "title": "Model Bench",
@@ -39367,7 +40043,7 @@
       "coverage": {
         "kind": "cli_only",
         "basis": "graph-key",
-        "ambiguous": false,
+        "ambiguous": true,
         "reason": null
       }
     },
@@ -39708,6 +40384,54 @@
         "kind": "cli_only",
         "basis": "graph-key",
         "ambiguous": false,
+        "reason": null
+      }
+    },
+    {
+      "id": "cli.model.set",
+      "kind": "cli",
+      "title": "Model Set",
+      "summary": "CLI operation `vox model set`",
+      "op_id": "model.set",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "platform",
+      "side_effect_class": "local_write",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "set"
+        ],
+        "invocation": "vox model set",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": "cli_only",
+        "basis": "graph-key",
+        "ambiguous": true,
         "reason": null
       }
     },
@@ -51245,6 +51969,294 @@
       }
     },
     {
+      "id": "cli.tasks.cancel",
+      "kind": "cli",
+      "title": "Tasks Cancel",
+      "summary": "CLI operation `vox tasks cancel`",
+      "op_id": "tasks.cancel",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "cancel"
+        ],
+        "invocation": "vox tasks cancel",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.tasks.done",
+      "kind": "cli",
+      "title": "Tasks Done",
+      "summary": "CLI operation `vox tasks done`",
+      "op_id": "tasks.done",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "done"
+        ],
+        "invocation": "vox tasks done",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.tasks.list",
+      "kind": "cli",
+      "title": "Tasks List",
+      "summary": "CLI operation `vox tasks list`",
+      "op_id": "tasks.list",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "list"
+        ],
+        "invocation": "vox tasks list",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.tasks.rename",
+      "kind": "cli",
+      "title": "Tasks Rename",
+      "summary": "CLI operation `vox tasks rename`",
+      "op_id": "tasks.rename",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "rename"
+        ],
+        "invocation": "vox tasks rename",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.tasks.reprioritize",
+      "kind": "cli",
+      "title": "Tasks Reprioritize",
+      "summary": "CLI operation `vox tasks reprioritize`",
+      "op_id": "tasks.reprioritize",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "reprioritize"
+        ],
+        "invocation": "vox tasks reprioritize",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.tasks.submit",
+      "kind": "cli",
+      "title": "Tasks Submit",
+      "summary": "CLI operation `vox tasks submit`",
+      "op_id": "tasks.submit",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks",
+          "submit"
+        ],
+        "invocation": "vox tasks submit",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.telemetry",
       "kind": "cli",
       "title": "Telemetry",
@@ -56100,7 +57112,9 @@
         }
       ],
       "skills": [],
-      "equivalents": [],
+      "equivalents": [
+        "cli.chat.history"
+      ],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -70956,6 +71970,11 @@
       "equivalents": [],
       "refs": [
         "cli.chat",
+        "cli.chat.fork",
+        "cli.chat.history",
+        "cli.chat.posture",
+        "cli.chat.rewind",
+        "cli.chat.sessions",
         "mcp.vox_chat_compact_up_to",
         "mcp.vox_chat_edit_message_in_place",
         "mcp.vox_chat_history",
@@ -71637,6 +72656,7 @@
       "equivalents": [],
       "refs": [
         "cli.model",
+        "cli.model.active",
         "cli.model.bench",
         "cli.model.cas",
         "cli.model.cas.ls",
@@ -71667,6 +72687,7 @@
         "cli.model.pricing.show",
         "cli.model.rollup",
         "cli.model.scoreboard",
+        "cli.model.set",
         "cli.model.shadow",
         "cli.model.show",
         "mcp.vox_models_preference_set"

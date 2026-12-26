@@ -4215,6 +4215,7 @@
       "implicit": false,
       "title": "Approvals Allowlist",
       "description_model": "CLI operation `vox approvals allowlist`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -4227,6 +4228,7 @@
       "implicit": false,
       "title": "Approvals Allowlist Add",
       "description_model": "CLI operation `vox approvals allowlist add`",
+      "side_effect_class": "local_write",
       "curated": true
     },
     {
@@ -4239,6 +4241,7 @@
       "implicit": false,
       "title": "Approvals Allowlist List",
       "description_model": "CLI operation `vox approvals allowlist list`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -4250,6 +4253,7 @@
       "implicit": false,
       "title": "Approvals Approve",
       "description_model": "CLI operation `vox approvals approve`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -4261,6 +4265,7 @@
       "implicit": false,
       "title": "Approvals List",
       "description_model": "CLI operation `vox approvals list`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -4272,6 +4277,7 @@
       "implicit": false,
       "title": "Approvals Reject",
       "description_model": "CLI operation `vox approvals reject`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -4283,6 +4289,7 @@
       "implicit": false,
       "title": "Approvals Show",
       "description_model": "CLI operation `vox approvals show`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -5785,6 +5792,19 @@
       "implicit": false,
       "title": "Chat Fork",
       "description_model": "CLI operation `vox chat fork`",
+      "side_effect_class": "local_write",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.chat.history",
+      "cli_path": [
+        "chat",
+        "history"
+      ],
+      "implicit": false,
+      "title": "Chat History",
+      "description_model": "Retrieve the full chat history for the current session.",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -5796,6 +5816,7 @@
       "implicit": false,
       "title": "Chat Posture",
       "description_model": "CLI operation `vox chat posture`",
+      "side_effect_class": "local_write",
       "curated": true
     },
     {
@@ -5807,6 +5828,7 @@
       "implicit": false,
       "title": "Chat Rewind",
       "description_model": "CLI operation `vox chat rewind`",
+      "side_effect_class": "local_write",
       "curated": true
     },
     {
@@ -5818,6 +5840,7 @@
       "implicit": false,
       "title": "Chat Sessions",
       "description_model": "CLI operation `vox chat sessions`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -6831,6 +6854,7 @@
       "implicit": false,
       "title": "Ci Gui Cli Claims",
       "description_model": "CLI operation `vox ci gui-cli-claims`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -13787,6 +13811,7 @@
       "implicit": false,
       "title": "Model Active",
       "description_model": "CLI operation `vox model active`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -14155,6 +14180,7 @@
       "implicit": false,
       "title": "Model Set",
       "description_model": "CLI operation `vox model set`",
+      "side_effect_class": "local_write",
       "curated": true
     },
     {
@@ -16890,6 +16916,7 @@
       "implicit": false,
       "title": "Tasks Cancel",
       "description_model": "CLI operation `vox tasks cancel`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -16901,6 +16928,7 @@
       "implicit": false,
       "title": "Tasks Done",
       "description_model": "CLI operation `vox tasks done`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -16912,6 +16940,7 @@
       "implicit": false,
       "title": "Tasks List",
       "description_model": "CLI operation `vox tasks list`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -16923,6 +16952,7 @@
       "implicit": false,
       "title": "Tasks Rename",
       "description_model": "CLI operation `vox tasks rename`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -16934,6 +16964,7 @@
       "implicit": false,
       "title": "Tasks Reprioritize",
       "description_model": "CLI operation `vox tasks reprioritize`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -16945,6 +16976,7 @@
       "implicit": false,
       "title": "Tasks Submit",
       "description_model": "CLI operation `vox tasks submit`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {

@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1108
+**schema_version:** `1` · **vox-cli operations:** 1110
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -162,6 +162,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox catalog remove` | active | — | — | platform | — |
 | `vox chat` | active | — | — | ai | — |
 | `vox chat fork` | active | — | — | platform | — |
+| `vox chat history` | active | — | — | ai | — |
 | `vox chat posture` | active | — | — | platform | — |
 | `vox chat rewind` | active | — | — | platform | — |
 | `vox chat sessions` | active | — | — | platform | — |
@@ -427,6 +428,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox db publication-novelty-fetch` | active | — | codex | data | — |
 | `vox db publication-novelty-happy-path` | active | — | codex | data | — |
 | `vox db publication-openreview-profile` | active | — | codex | data | — |
+| `vox db publication-orcid` | active | — | codex | data | — |
 | `vox db publication-preflight` | active | — | codex | data | — |
 | `vox db publication-prepare` | active | — | codex | data | — |
 | `vox db publication-prepare-validated` | active | — | codex | data | — |

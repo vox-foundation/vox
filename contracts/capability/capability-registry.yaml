@@ -44,7 +44,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals allowlist`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -62,7 +62,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals allowlist add`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: local_write
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -81,7 +81,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals allowlist list`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -100,7 +100,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals approve`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -118,7 +118,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals list`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -136,7 +136,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals reject`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -154,7 +154,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox approvals show`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2538,7 +2538,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat fork`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: local_write
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2551,12 +2551,30 @@ curated:
   - chat
   - fork
   parameters: null
+- id: cli.chat.history
+  title: Chat History
+  description_human: Retrieve the full chat history for the current session.
+  description_model: null
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - history
+  parameters: null
 - id: cli.chat.posture
   title: Chat Posture
   description_human: null
   description_model: CLI operation `vox chat posture`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: local_write
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2574,7 +2592,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat rewind`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: local_write
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -2592,7 +2610,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox chat sessions`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -4110,7 +4128,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox ci gui-cli-claims`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -14745,7 +14763,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox model active`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -15317,7 +15335,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox model set`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: local_write
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19646,7 +19664,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks cancel`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19664,7 +19682,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks done`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19682,7 +19700,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks list`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19700,7 +19718,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks rename`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19718,7 +19736,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks reprioritize`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19736,7 +19754,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox tasks submit`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: remote_mutation
   scope_kind: null
   reversible: null
   requires_repo: null

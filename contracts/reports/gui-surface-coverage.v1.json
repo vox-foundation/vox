@@ -550,6 +550,10 @@
       "feature_gate": null
     },
     {
+      "path": "chat history",
+      "feature_gate": null
+    },
+    {
       "path": "chat posture",
       "feature_gate": null
     },
