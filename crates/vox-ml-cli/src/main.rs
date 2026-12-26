@@ -194,4 +194,52 @@ mod tests {
         assert!(gen_node.long_flags.contains(&"dry-run".to_string()));
         assert!(!gen_node.long_flags.contains(&"spoke".to_string()));
     }
+
+    /// Commands that exist only with `gpu`, absent from a default build.
+    const GPU_ONLY: &[&str] = &[
+        "mens alora-dispatch",
+        "mens eval-local",
+        "mens export-mlx",
+        "mens merge-dora",
+        "mens merge-qlora",
+        "mens models",
+        "mens osft-consolidate",
+    ];
+    /// Commands a build without `gpu` replaces with a "rebuild with gpu" stub.
+    const GPU_STUBBED: &[&str] = &["mens dogfood", "mens serve", "mens train"];
+
+    /// `contracts/cli/ml-cli-surface.v1.json` is what `vox ci gui-cli-claims` trusts, so it must
+    /// match clap. Each build checks the groups it compiles; nightly builds all of them.
+    #[cfg(not(any(feature = "mens-dei", feature = "cloud", feature = "oratio-mic")))]
+    #[test]
+    fn committed_ml_surface_is_current() {
+        const REGEN: &str = "run `cargo run -p vox-ml-cli --features gpu,execution-api,oratio,populi -- export-surface --out contracts/cli/ml-cli-surface.v1.json`";
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/cli/ml-cli-surface.v1.json"
+        );
+        let text = std::fs::read_to_string(path).expect("read committed ML surface");
+        let committed: serde_json::Value = serde_json::from_str(&text).expect("surface is JSON");
+        let committed = committed["groups"].as_object().expect("groups object");
+        let built = serde_json::to_value(collect_ml_surface(&VoxMensRoot::command()))
+            .expect("serialize surface");
+        let built = built["groups"].as_object().expect("groups object");
+
+        let gpu = cfg!(feature = "gpu");
+        let compiled = |key: &str| match key.split(' ').next() {
+            Some("mens") => gpu || !GPU_ONLY.contains(&key),
+            Some("oratio") => cfg!(feature = "oratio"),
+            Some("populi" | "mesh") => cfg!(feature = "populi"),
+            Some("quantize") => cfg!(feature = "quantize"),
+            _ => true,
+        };
+        let keys: BTreeSet<&String> = built.keys().chain(committed.keys()).collect();
+        let stale: Vec<&String> = keys
+            .into_iter()
+            .filter(|key| compiled(key.as_str()))
+            .filter(|key| gpu || !GPU_STUBBED.contains(&key.as_str()))
+            .filter(|key| built.get(*key) != committed.get(*key))
+            .collect();
+        assert!(stale.is_empty(), "stale ML surface for {stale:?}; {REGEN}");
+    }
 }

@@ -3,7 +3,6 @@
 #        db     = opens the workspace DB directly (local-only until plan 07 migrates it)
 #        host   = local filesystem / processes / VCS / CLI sidecar / OS (local by nature)
 #        shell  = Axis-local, same meaning in both modes (never gated)
-# parity_disposition (optional, v12.5): cli_paired | host_shell_only | internal_plumbing | waived_with_rationale
 # surfaces: view_keys from contracts/gui/surface-registry.v1.yaml whose UI calls this module.
 # Enforced by `vox ci gui-catalog-parity` (gui_command_backends check).
 x-vox-version: 1

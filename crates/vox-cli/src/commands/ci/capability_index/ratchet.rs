@@ -87,28 +87,18 @@ pub(crate) const ORPHAN: RatchetSpec = RatchetSpec {
     fix_hint: "fix or delete, never exempt (D-06): repair the ingest source or delete the dead code, rebuild the graph, refresh the snapshot",
 };
 
-#[allow(dead_code)]
 pub(crate) const TWO_WAY_PARITY: RatchetSpec = RatchetSpec {
     baseline_rel: "contracts/capabilities/two-way-parity-ratchet.v1.json",
-    subject: "MCP/Tauri operator capability(ies) lack a paired CLI twin or waiver",
-    fix_hint: "Add a paired CLI subcommand in vox-cli or classify the command module with parity_disposition in contracts/gui/command-backends.v1.yaml",
+    subject: "MCP tool(s) have no CLI twin",
+    fix_hint: "Pair the tool with a CLI verb in contracts/operations/catalog.v1.yaml; a tool that is MCP-only on \
+               purpose is a reviewed hand edit of the baseline",
 };
 
-/// Operator-facing MCP tools without a CLI twin (ratcheted by `two-way-parity-ratchet.v1.json`).
-#[allow(dead_code)]
-pub(crate) fn unpaired_mcp_ids(index: &CapabilityIndex) -> BTreeSet<String> {
-    index
-        .rows
-        .iter()
-        .filter(|r| r.kind == RowKind::McpTool && r.equivalents.is_empty())
-        .map(|r| {
-            r.mcp
-                .as_ref()
-                .map(|m| m.name.clone())
-                .unwrap_or_else(|| r.id.clone())
-        })
-        .collect()
-}
+pub(crate) const GUI_UNCHECKED_CALLS: RatchetSpec = RatchetSpec {
+    baseline_rel: "contracts/gui/unchecked-command-calls-ratchet.v1.json",
+    subject: "GUI command call(s) cannot be checked statically",
+    fix_hint: "Pass a literal path and literal arguments so `vox ci gui-cli-claims` can validate the call",
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -576,15 +566,16 @@ mod tests {
         assert!(serde_json::from_str::<FloorBaseline>(unknown).is_err());
     }
 
+    /// A swap (one tool paired, another added) keeps the count level, so the check is by name.
     #[test]
-    fn unpaired_mcp_ids_collects_mcp_only_tools() {
-        let mut idx = index(&[
-            ("mcp.a", "mcp_tool", None, false),
-            ("mcp.b", "mcp_tool", None, false),
-        ]);
-        idx.rows[1].equivalents.push("cli.b".into());
-        let ids = unpaired_mcp_ids(&idx);
-        assert_eq!(ids, set(&["mcp.a"]));
+    fn two_way_parity_swap_fails() {
+        let err = check(
+            &set(&["vox_a", "vox_new"]),
+            &baseline(&["vox_a", "vox_b"]),
+            &TWO_WAY_PARITY,
+        )
+        .expect_err("vox_new is not in the baseline");
+        assert!(err.to_string().contains("vox_new"), "got: {err}");
     }
 
     #[test]
