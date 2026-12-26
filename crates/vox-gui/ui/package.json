@@ -52,6 +52,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@inlang/paraglide-js": "^2.29.3",
+    "@inlang/plugin-message-format": "^4.6.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
