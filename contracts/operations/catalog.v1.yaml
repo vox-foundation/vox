@@ -619,6 +619,32 @@ operations:
     exposure: operator
     requires: []
   cli: null
+- id: approvals
+  title: Approvals
+  description: CLI operation `vox approvals`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: true
 - id: apply.structured.edit
   title: Apply Structured Edit
   description: Apply a structured file edit with validation (.vox AST/HIR, .rs shadow cargo check) and bounded LLM repair on failure.
@@ -26521,6 +26547,32 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: mesh
+  title: Mesh
+  description: CLI operation `vox mesh`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mesh
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: true
 - id: mesh.dispatch
   title: Mesh Dispatch
   description: Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL).
@@ -37093,6 +37145,32 @@ operations:
     exposure: operator
     requires: []
   cli: null
+- id: status
+  title: Status
+  description: CLI operation `vox status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: none
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - status
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: true
 - id: stop
   title: Stop
   description: CLI operation `vox stop`
@@ -37215,6 +37293,32 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: tasks
+  title: Tasks
+  description: CLI operation `vox tasks`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: true
 - id: task.status
   title: Task Status
   description: Get the current status of a specific task by ID.

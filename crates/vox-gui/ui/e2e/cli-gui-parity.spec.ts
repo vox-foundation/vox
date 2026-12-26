@@ -51,6 +51,6 @@ test.describe('CLI ↔ GUI parity and surface honesty (v12.5)', () => {
     await page.goto('/#view=harness-health');
     await page.waitForSelector('nav', { timeout: 20_000 });
     await page.getByRole('tab', { name: 'Code Audits & CI' }).click();
-    await expect(page.getByText('GUI ↔ CLI Claims Audit')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('GUI-CLI Claims Audit')).toBeVisible({ timeout: 15_000 });
   });
 });

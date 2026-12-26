@@ -60,6 +60,7 @@ domains:
 
 cli_groups:
   add: { domain: deploy }
+  approvals: { domain: orchestrator, owner: vox-cli }
   architect: { domain: ci, owner: vox-cli }
   # `vox ars` is the Latin lane for snippet/share/skill/openclaw/ludus; run_ars_cmd in
   # cli_dispatch/lanes.rs calls commands::extras::* inside vox-cli.
@@ -117,6 +118,7 @@ cli_groups:
   memory: { domain: orchestrator, owner: vox-cli }
   # main.rs delegates every `vox mens ...` invocation to the vox-ml-cli binary.
   mens: { domain: ml, owner: vox-ml-cli }
+  mesh: { domain: mesh, owner: vox-ml-cli }
   migrate: { domain: compiler }
   model: { domain: ml }
   new: { domain: compiler }
@@ -150,10 +152,12 @@ cli_groups:
   snippet: { domain: skills }
   speech: { domain: speech }
   stop: { domain: orchestrator, owner: vox-cli }
+  status: { domain: platform, owner: vox-cli }
   stub-check: { domain: ci }
   sync: { domain: deploy }
   telemetry: { domain: platform }
   term: { domain: runtime }
+  tasks: { domain: orchestrator, owner: vox-cli }
   test: { domain: compiler }
   # `vox train` is a deprecated stub arm in cli_dispatch/mod.rs (points at `vox mens train`).
   train: { domain: ml, owner: vox-cli }

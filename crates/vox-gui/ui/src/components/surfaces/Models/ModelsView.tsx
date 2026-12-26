@@ -224,7 +224,7 @@ function ModelCostsPricingCard() {
       const text = [res?.stdout, res?.stderr].filter(Boolean).join('\n').trim();
       setReport(text || `${label} returned no data.`);
     } catch (err) {
-      setReport(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+      setReport(`${label} failed: ${sanitizeErrorForToast(err)}`);
     } finally {
       setBusy(false);
     }
