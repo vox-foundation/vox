@@ -33,6 +33,7 @@ async fn renew_populi_exec_leases(
             .exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
                 lease_id,
                 claimer_node_id,
+                fencing_epoch: 0,
             })
             .await;
         match renew_res {
@@ -57,6 +58,7 @@ async fn renew_populi_exec_leases(
                 idempotency_key: delegate.idempotency_key.clone(),
                 task_id: task_id.0,
                 reason: Some("lease_renew_failed".to_string()),
+                fencing_epoch: None,
             };
             let _ = crate::a2a::relay_remote_task_cancel(
                 client,

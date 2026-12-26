@@ -45,6 +45,12 @@ pub enum MeshCli {
         #[arg(long)]
         yes: bool,
     },
+    /// Probe live host CPU/GPU/VRAM telemetry, local model residency, reachable trusted peers, and redacted cloud key presence.
+    VerifyLive {
+        /// Report redacted Clavis cloud API key readiness (never prints key values).
+        #[arg(long)]
+        probe_cloud: bool,
+    },
 }
 
 /// `~/.vox/mesh.key` — the persisted mesh identity.
@@ -282,7 +288,88 @@ pub async fn run(cmd: MeshCli, json: bool) -> Result<()> {
                 Ok(())
             }
         },
+        MeshCli::VerifyLive { probe_cloud } => {
+            let report = collect_verify_live_report(probe_cloud).await;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "node_id: {}",
+                    report["node_id"].as_str().unwrap_or("unknown")
+                );
+                println!(
+                    "gpu_model: {}",
+                    report["gpu_model_name"].as_str().unwrap_or("none")
+                );
+                println!("accelerator_free_mb: {}", report["accelerator_free_mb"]);
+                println!("loaded_llm_models: {}", report["loaded_llm_models"]);
+                println!("reachable_peers: {}", report["reachable_peers_count"]);
+                if probe_cloud {
+                    println!(
+                        "openrouter_key_configured: {}",
+                        report["openrouter_key_configured"]
+                    );
+                }
+            }
+            Ok(())
+        }
     }
+}
+
+async fn sample_live_host_cpu_and_memory() -> (f32, u64) {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_cpu_usage();
+    tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    (sys.global_cpu_usage(), sys.available_memory())
+}
+
+async fn collect_verify_live_report(probe_cloud: bool) -> serde_json::Value {
+    let mut rec = vox_populi::node_record_for_current_process("verify-live".into(), None);
+    let (cpu_pct, mem_free) = sample_live_host_cpu_and_memory().await;
+    rec.cpu_usage_pct = Some(cpu_pct);
+    rec.memory_free_bytes = Some(mem_free);
+    let loaded_llm_models = vox_populi::transport::probe_local_inference_residency(
+        vox_populi::transport::DEFAULT_LOCAL_INFERENCE_ENDPOINTS,
+    )
+    .await;
+    let reachable_peers = match identity::load_or_create(&key_path()) {
+        Ok(sk) => match vox_mesh_transport::endpoint::bind(sk).await {
+            Ok(ep) => {
+                let trust = std::sync::Arc::new(MeshTrust::at(&trust_path()));
+                let peers = vox_mesh_transport::directory(&ep, &trust).await;
+                ep.close().await;
+                peers
+                    .into_iter()
+                    .map(|p| p.endpoint_id.to_string())
+                    .collect::<Vec<_>>()
+            }
+            Err(_) => Vec::new(),
+        },
+        Err(_) => Vec::new(),
+    };
+    let openrouter_key_configured = if probe_cloud {
+        serde_json::json!(
+            vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey).is_present()
+        )
+    } else {
+        serde_json::Value::Null
+    };
+    serde_json::json!({
+        "node_id": rec.id,
+        "host_triple": rec.host_triple,
+        "gpu_total_count": rec.gpu_total_count,
+        "gpu_model_name": rec.gpu_model_name,
+        "gpu_vram_total_mb": rec.gpu_vram_total_mb,
+        "accelerator_free_mb": rec.accelerator_free_mb,
+        "cpu_usage_pct": rec.cpu_usage_pct,
+        "memory_free_bytes": rec.memory_free_bytes,
+        "loaded_llm_models": loaded_llm_models,
+        "reachable_peers_count": reachable_peers.len(),
+        "reachable_peers": reachable_peers,
+        "openrouter_key_configured": openrouter_key_configured,
+    })
 }
 
 #[cfg(test)]
@@ -320,5 +407,17 @@ mod tests {
     fn garbage_is_refused_with_a_message_naming_what_was_expected() {
         let e = peer_of("not-a-ticket").unwrap_err().to_string();
         assert!(e.contains("ticket"), "{e}");
+    }
+
+    #[test]
+    fn verify_live_cli_variant_exists_with_probe_cloud_flag() {
+        let _ = MeshCli::VerifyLive { probe_cloud: true };
+    }
+
+    #[tokio::test]
+    async fn sample_live_host_cpu_and_memory_returns_real_values() {
+        let (cpu_pct, mem_free) = sample_live_host_cpu_and_memory().await;
+        assert!((0.0..=100.0).contains(&cpu_pct), "unexpected cpu_pct: {cpu_pct}");
+        assert!(mem_free > 0, "expected non-zero available system memory");
     }
 }

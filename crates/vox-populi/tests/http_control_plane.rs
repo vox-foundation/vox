@@ -852,6 +852,7 @@ async fn remote_exec_lease_grant_renew_release_happy_path() {
     http.exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
         lease_id: g1.lease_id.clone(),
         claimer_node_id: "exec-worker".into(),
+        fencing_epoch: g1.fencing_epoch,
     })
     .await
     .unwrap();
@@ -867,6 +868,7 @@ async fn remote_exec_lease_grant_renew_release_happy_path() {
         .exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
             lease_id: g1.lease_id.clone(),
             claimer_node_id: "exec-worker".into(),
+            fencing_epoch: g1.fencing_epoch,
         })
         .await;
     let err = renew_gone.expect_err("renew after release should fail");
@@ -1004,6 +1006,7 @@ async fn exec_lease_release_succeeds_under_maintenance_for_holder_cleanup() {
         .exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
             lease_id: g1.lease_id.clone(),
             claimer_node_id: "exec-maint-release".into(),
+            fencing_epoch: g1.fencing_epoch,
         })
         .await;
     assert!(
@@ -1407,6 +1410,7 @@ async fn exec_lease_store_survives_restart_when_path_configured() {
         .exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
             lease_id,
             claimer_node_id: "persist-worker".into(),
+            fencing_epoch: 0,
         })
         .await
         .unwrap();

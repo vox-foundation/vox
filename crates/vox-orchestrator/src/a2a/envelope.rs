@@ -38,6 +38,9 @@ pub struct RemoteTaskEnvelope {
     /// Populi execution lease id when lease-gated remote execution is active (ADR 017).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exec_lease_id: Option<String>,
+    /// Monotonic lease fencing epoch attached at dispatch time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fencing_epoch: Option<u64>,
     /// Optional reconstruction / campaign grouping id for workers and telemetry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub campaign_id: Option<String>,
@@ -124,6 +127,7 @@ mod tests {
             populi_scope_id: None,
             submitted_unix_ms: None,
             exec_lease_id: None,
+            fencing_epoch: None,
             campaign_id: None,
             artifact_refs_json: None,
             session_id: None,
@@ -226,6 +230,9 @@ pub struct RemoteTaskCancel {
     /// Optional operator or system reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Monotonic fencing epoch being cancelled, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fencing_epoch: Option<u64>,
 }
 
 /// Result payload for a remote task envelope.
@@ -242,6 +249,15 @@ pub struct RemoteTaskResult {
     pub result: Option<String>,
     /// Optional error detail.
     pub error: Option<String>,
+    /// Monotonic fencing epoch held by the worker when producing this result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fencing_epoch: Option<u64>,
+    /// Execution lease id held by the worker when producing this result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease_id: Option<String>,
+    /// Node id of the worker that executed this result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_node_id: Option<String>,
 }
 
 /// Database-persisted A2A message row.

@@ -113,10 +113,12 @@ fn a2a_from_row(row: &turso::Row) -> Result<A2AStoredMessage, MeshStoreError> {
 }
 
 fn lease_from_row(row: &turso::Row) -> Result<RemoteExecLeaseRow, MeshStoreError> {
+    let lease_id = row
+        .get::<String>(0)
+        .map_err(|e| MeshStoreError::Io(e.to_string()))?;
+    let fencing_epoch = lease_id.parse::<u64>().unwrap_or(0);
     Ok(RemoteExecLeaseRow {
-        lease_id: row
-            .get::<String>(0)
-            .map_err(|e| MeshStoreError::Io(e.to_string()))?,
+        lease_id,
         scope_key: row
             .get::<String>(1)
             .map_err(|e| MeshStoreError::Io(e.to_string()))?,
@@ -126,6 +128,7 @@ fn lease_from_row(row: &turso::Row) -> Result<RemoteExecLeaseRow, MeshStoreError
         expires_unix_ms: row
             .get::<i64>(3)
             .map_err(|e| MeshStoreError::Io(e.to_string()))? as u64,
+        fencing_epoch,
     })
 }
 

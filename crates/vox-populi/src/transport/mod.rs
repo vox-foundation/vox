@@ -193,6 +193,9 @@ pub struct RemoteExecLeaseGrantResponse {
     pub holder_node_id: String,
     /// Wall time when the lease expires if not renewed (unix ms).
     pub expires_unix_ms: u64,
+    /// Monotonic fencing epoch issued with this lease grant.
+    #[serde(default)]
+    pub fencing_epoch: u64,
 }
 
 /// Extend an active remote execution lease held by `claimer_node_id`.
@@ -202,6 +205,9 @@ pub struct RemoteExecLeaseRenewRequest {
     pub lease_id: String,
     /// Must match the current holder.
     pub claimer_node_id: String,
+    /// Optional fencing epoch checked by the server when non-zero.
+    #[serde(default)]
+    pub fencing_epoch: u64,
 }
 
 /// Release a remote execution lease held by `claimer_node_id`.
@@ -219,6 +225,8 @@ pub struct RemoteExecLeaseRow {
     pub(super) scope_key: String,
     pub(super) holder_node_id: String,
     pub(super) expires_unix_ms: u64,
+    #[serde(default)]
+    pub(super) fencing_epoch: u64,
 }
 
 /// One non-expired remote execution lease for observability ([`GET /v1/populi/exec/leases`]).
@@ -232,6 +240,141 @@ pub struct RemoteExecLeaseListItem {
     pub holder_node_id: String,
     /// Wall-clock expiry (Unix ms).
     pub expires_unix_ms: u64,
+    /// Monotonic fencing epoch issued with this lease.
+    #[serde(default)]
+    pub fencing_epoch: u64,
+}
+
+/// Compute a deterministic, domain-separated content-addressed idempotency key
+/// using `vox-crypto` BLAKE3 (`secure_hash`).
+#[must_use]
+pub fn content_idempotency_key(namespace: &str, payload: &[u8]) -> String {
+    let mut input = Vec::with_capacity(namespace.len() + 1 + payload.len());
+    input.extend_from_slice(namespace.trim().as_bytes());
+    input.push(b'\0');
+    input.extend_from_slice(payload);
+    let digest = vox_crypto::secure_hash(&input);
+    format!(
+        "idem-{}-{}",
+        namespace.trim(),
+        &vox_crypto::hex_encode(&digest)[..32]
+    )
+}
+
+/// Default loopback local inference runtime endpoints probed for live model residency.
+pub const DEFAULT_LOCAL_INFERENCE_ENDPOINTS: &[(&str, &str)] = &[
+    ("vox_local", "http://127.0.0.1:11435"),
+    ("ollama", "http://127.0.0.1:11434"),
+    ("omlx", "http://127.0.0.1:8000"),
+    ("lm_studio", "http://127.0.0.1:1234"),
+];
+
+/// Probe local inference endpoints (`Ollama` `/api/tags`, OpenAI-compatible
+/// `/v1/models`) with bounded non-blocking timeouts (`.no_proxy()` on loopback).
+/// Returns deduplicated, sorted model identifiers currently advertised.
+pub async fn probe_local_inference_residency(endpoints: &[(&str, &str)]) -> Vec<String> {
+    let Ok(client) = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(std::time::Duration::from_millis(500))
+        .build()
+    else {
+        return Vec::new();
+    };
+    let mut models = std::collections::BTreeSet::new();
+    for (kind, base) in endpoints {
+        let base = base.trim_end_matches('/');
+        let path = if *kind == "ollama" {
+            "/api/tags"
+        } else {
+            "/v1/models"
+        };
+        let url = format!("{base}{path}");
+        let Ok(resp) = client.get(&url).send().await else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(val) = resp.json::<serde_json::Value>().await else {
+            continue;
+        };
+        if let Some(arr) = val.get("models").and_then(|v| v.as_array()) {
+            for item in arr {
+                if let Some(name) = item.get("name").and_then(|v| v.as_str()) {
+                    let trimmed = name.trim();
+                    if !trimmed.is_empty() {
+                        models.insert(trimmed.to_string());
+                    }
+                }
+            }
+        }
+        if let Some(arr) = val.get("data").and_then(|v| v.as_array()) {
+            for item in arr {
+                if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+                    let trimmed = id.trim();
+                    if !trimmed.is_empty() {
+                        models.insert(trimmed.to_string());
+                    }
+                }
+            }
+        }
+    }
+    models.into_iter().collect()
+}
+
+#[cfg(test)]
+mod content_idempotency_key_tests {
+    use super::{content_idempotency_key, probe_local_inference_residency};
+
+    #[test]
+    fn content_idempotency_key_is_deterministic_and_namespace_scoped() {
+        let a1 = content_idempotency_key("task", b"payload-1");
+        let a2 = content_idempotency_key("task", b"payload-1");
+        let b = content_idempotency_key("cron", b"payload-1");
+        let c = content_idempotency_key("task", b"payload-2");
+        assert_eq!(a1, a2);
+        assert_ne!(a1, b);
+        assert_ne!(a1, c);
+        assert!(a1.starts_with("idem-task-"));
+    }
+
+    #[tokio::test]
+    async fn probe_local_inference_residency_extracts_models_and_skips_unreachable() {
+        use axum::{Json, Router, routing::get};
+        let app = Router::new()
+            .route(
+                "/api/tags",
+                get(|| async {
+                    Json(serde_json::json!({
+                        "models": [{ "name": "qwen3.5:9b" }, { "name": "nomic-embed" }]
+                    }))
+                }),
+            )
+            .route(
+                "/v1/models",
+                get(|| async {
+                    Json(serde_json::json!({
+                        "data": [{ "id": "omlx/qwen3.5-4b" }, { "id": "qwen3.5:9b" }]
+                    }))
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind residency sim");
+        let addr = listener.local_addr().expect("local addr");
+        let handle = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let base = format!("http://{addr}");
+        let found = probe_local_inference_residency(&[
+            ("ollama", &base),
+            ("omlx", &base),
+            ("lm_studio", "http://127.0.0.1:9"),
+        ])
+        .await;
+        assert_eq!(found, vec!["nomic-embed", "omlx/qwen3.5-4b", "qwen3.5:9b"]);
+        handle.abort();
+    }
 }
 
 /// Response for [`GET /v1/populi/exec/leases`].

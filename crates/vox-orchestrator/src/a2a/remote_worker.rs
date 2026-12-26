@@ -8,7 +8,8 @@ use crate::process_util::quiet_command;
 use tracing::Instrument as _;
 
 use super::envelope::{
-    REMOTE_TASK_ENVELOPE_TYPE, REMOTE_TASK_RESULT_TYPE, RemoteTaskEnvelope, RemoteTaskResult,
+    REMOTE_TASK_CANCEL_TYPE, REMOTE_TASK_ENVELOPE_TYPE, REMOTE_TASK_RESULT_TYPE, RemoteTaskCancel,
+    RemoteTaskEnvelope, RemoteTaskResult,
 };
 
 const DEFAULT_POPULI_RECEIVER_AGENT: u64 = 2;
@@ -99,6 +100,9 @@ fn echo_result(envelope: &RemoteTaskEnvelope) -> RemoteTaskResult {
             envelope.payload.len()
         )),
         error: None,
+        fencing_epoch: envelope.fencing_epoch,
+        lease_id: envelope.exec_lease_id.clone(),
+        worker_node_id: None,
     }
 }
 
@@ -468,8 +472,9 @@ async fn process_one_envelope(
             worker_owned_lease_id = Some(lease.lease_id.clone());
             let _ = client
                 .exec_lease_renew(&vox_populi::transport::RemoteExecLeaseRenewRequest {
-                    lease_id: lease.lease_id,
+                    lease_id: lease.lease_id.clone(),
                     claimer_node_id: node_id.to_string(),
+                    fencing_epoch: lease.fencing_epoch,
                 })
                 .await;
         }
@@ -506,6 +511,9 @@ async fn process_one_envelope(
                         success: parts.success,
                         result: parts.result,
                         error: parts.error,
+                        fencing_epoch: envelope.fencing_epoch,
+                        lease_id: worker_owned_lease_id.clone(),
+                        worker_node_id: Some(node_id.to_string()),
                     }
                 }
                 None => echo_result(&envelope),
@@ -625,8 +633,40 @@ async fn run_remote_worker_tick(
     };
 
     let node_id = mesh_worker_node_id();
+    let mut cancelled_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for msg in &inbox.messages {
+        if msg.message_type == REMOTE_TASK_CANCEL_TYPE {
+            if let Ok(cancel) = serde_json::from_str::<RemoteTaskCancel>(&msg.payload) {
+                tracing::info!(
+                    message_id = msg.id,
+                    task_id = cancel.task_id,
+                    idempotency_key = %cancel.idempotency_key,
+                    reason = ?cancel.reason,
+                    "populi remote worker: received remote task cancellation"
+                );
+                cancelled_keys.insert(cancel.idempotency_key);
+            }
+            let _ = client
+                .relay_a2a_ack(&receiver_agent.to_string(), msg.id)
+                .await;
+        }
+    }
     for msg in inbox.messages {
         if msg.message_type != REMOTE_TASK_ENVELOPE_TYPE {
+            continue;
+        }
+        if let Ok(env) = serde_json::from_str::<RemoteTaskEnvelope>(&msg.payload)
+            && cancelled_keys.contains(&env.idempotency_key)
+        {
+            tracing::info!(
+                message_id = msg.id,
+                task_id = env.task_id,
+                idempotency_key = %env.idempotency_key,
+                "populi remote worker: skipping cancelled remote task envelope"
+            );
+            let _ = client
+                .relay_a2a_ack(&receiver_agent.to_string(), msg.id)
+                .await;
             continue;
         }
         let trace_id = msg

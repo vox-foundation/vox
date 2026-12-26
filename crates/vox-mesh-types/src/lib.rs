@@ -9,6 +9,8 @@ pub mod attestation_manifest;
 pub mod bundle;
 pub mod donation_policy;
 pub mod federation;
+/// Monotonic lease fencing tokens, resource profiles, and idempotency ledger.
+pub mod fencing;
 pub mod kudos;
 /// Mesh-wide model inventory snapshot (P5-T8).
 pub mod model_inventory;
@@ -31,6 +33,7 @@ pub use attestation_manifest::{
 };
 pub use donation_policy::*;
 pub use federation::*;
+pub use fencing::*;
 pub use kudos::*;
 pub use model_inventory::{MeshModelInventory, ModelInventoryEntry};
 pub use model_registry::*;

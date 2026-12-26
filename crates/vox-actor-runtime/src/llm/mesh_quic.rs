@@ -248,27 +248,14 @@ fn parse_done_json(bytes: &[u8]) -> Result<SseDeltaEvent, String> {
 
 async fn run_default_mesh_loopback(
     config: &LlmConfig,
-    messages: &[ChatMessage],
+    _messages: &[ChatMessage],
     tx: mpsc::Sender<Result<MeshWireFrame, String>>,
 ) {
-    let last = messages
-        .last()
-        .map(|m| m.content.as_str())
-        .unwrap_or("hello from mesh");
-    let chunk = serde_json::json!({ "content": format!("[mesh/{}] {}", config.model, last) });
     let _ = tx
-        .send(Ok(MeshWireFrame::Delta {
-            seq: 0,
-            delta_json: serde_json::to_vec(&chunk).unwrap_or_default(),
-        }))
-        .await;
-    let usage = serde_json::json!({ "prompt_tokens": 12, "completion_tokens": 8 });
-    let _ = tx
-        .send(Ok(MeshWireFrame::Done {
-            usage_json: serde_json::to_vec(&usage).unwrap_or_default(),
-            ttft_ms: Some(15),
-            tpot_ms: Some(3.5),
-        }))
+        .send(Ok(MeshWireFrame::Failed(format!(
+            "populi_mesh: no live mesh QUIC handler registered for model '{}'; refusing fake loopback echo",
+            config.model
+        ))))
         .await;
 }
 
@@ -279,23 +266,23 @@ mod tests {
     static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[tokio::test]
-    async fn mesh_quic_chat_default_loopback() {
+    async fn mesh_quic_chat_fails_closed_without_live_handler() {
         let _guard = TEST_LOCK.lock().await;
         clear_mesh_quic_handler();
-        let mut cfg = LlmConfig::ollama("qwen2.5:7b");
+        let mut cfg = LlmConfig::ollama("qwen3.5:9b");
         cfg.provider = "populi_mesh".to_string();
         let msgs = vec![ChatMessage {
             role: "user".to_string(),
             content: "ping".to_string(),
             ..Default::default()
         }];
-        let resp = mesh_quic_chat(&msgs, &cfg)
+        let err = mesh_quic_chat(&msgs, &cfg)
             .await
-            .expect("mesh chat loopback succeeds");
-        assert!(resp.content.contains("[mesh/qwen2.5:7b] ping"));
-        assert_eq!(resp.prompt_tokens, 12);
-        assert_eq!(resp.completion_tokens, 8);
-        assert!(resp.ttft_ms.is_some());
+            .expect_err("must fail closed without registered live handler");
+        assert!(
+            err.contains("no live mesh QUIC handler registered"),
+            "unexpected error: {err}"
+        );
     }
 
     #[tokio::test]

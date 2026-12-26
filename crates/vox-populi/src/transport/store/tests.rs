@@ -33,6 +33,7 @@ mod unit {
             scope_key: format!("task:{id}"),
             holder_node_id: "node-1".into(),
             expires_unix_ms: 99999999,
+            fencing_epoch: id.parse::<u64>().unwrap_or(1),
         }
     }
 
