@@ -2018,6 +2018,22 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: ci-gate/ci.gui-cli-claims
+  domain: ci-gate
+  title: Ci Gui Cli Claims
+  group: CI Gates / gui
+  description: CLI operation `vox ci gui-cli-claims`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.gui-cli-claims
+    detail: vox ci gui-cli-claims
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: ci-gate/ci.gui-honesty
   domain: ci-gate
   title: Ci Gui-honesty
