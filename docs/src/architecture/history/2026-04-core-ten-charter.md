@@ -1,7 +1,7 @@
 ---
 title: "Vox Crate Ledger (v1.0 Frozen Core)"
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # Vox Crate Ledger (v1.0 Frozen Core)

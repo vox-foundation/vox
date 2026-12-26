@@ -2,7 +2,7 @@
 title: "T3-to-Vox Wave 2 Master Implementation & Legacy Retirement Plan: Milestone v4.5 (2026)"
 description: "Comprehensive 11-phase implementation roadmap (Phases 242-252, 44 requirements) and legacy code replacement ledger for wiring all audited T3 Code and T3 Chat advancements and static enforcement gates into Vox while retiring obsolete code paths."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

@@ -2,8 +2,9 @@
 title: "Tauri Audit 2026"
 description: "Codebase audit of Tauri usage, capability coverage, build cost, and retirement candidates for Vox desktop/mobile GUI pipelines."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
+training_rationale: "Historical architecture audit context retained under research status."
 ---
 # Tauri audit (2026-05-11)
 

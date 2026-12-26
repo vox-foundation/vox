@@ -263,6 +263,16 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
     assert!(!t2_outcome.proposal_id.is_empty());
     assert!(!t2_outcome.unified_diff.is_empty());
 
+    assert!(
+        db.kb_heal_proposal_update_status(
+            &t2_outcome.proposal_id,
+            "approved",
+            Some("v79-flywheel-proof"),
+            Some("approved"),
+        )
+        .await
+        .expect("approve tier 2 proposal")
+    );
     apply_staged_heal_proposal(
         &db,
         &alpha,

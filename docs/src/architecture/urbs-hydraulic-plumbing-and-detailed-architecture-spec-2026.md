@@ -2,7 +2,7 @@
 title: "Urbs v5.2: Smooth Physically-Grounded Lighting, High-Detail Architecture & Grounds, and Integrated Roman Hydraulic/Sewer Conduit System"
 description: "Architecture specification for Milestone v5.2 (Phases 289–294): eliminating alpha-overlay lighting artifacts, enriching building and terrace ground architecture, integrating the Aquaeductus/Fistulae/Cloaca Maxima hydraulic-sewer network, and encoding live activities via animated shape+color conduits."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-assisted"

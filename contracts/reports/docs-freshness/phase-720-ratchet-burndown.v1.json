@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "total_before": 775,
+  "total_fixed_in_active_prose": 64,
+  "total_demoted_or_excluded": 394,
+  "total_remaining": 317,
+  "baseline_reader_facing_deficits": 0,
+  "categories": {
+    "README": {
+      "before": 3,
+      "fixed_in_active_prose": 3,
+      "demoted_or_excluded": 0,
+      "remaining": 0
+    },
+    "adr": {
+      "before": 47,
+      "fixed_in_active_prose": 33,
+      "demoted_or_excluded": 10,
+      "remaining": 4
+    },
+    "arch-other": {
+      "before": 313,
+      "fixed_in_active_prose": 10,
+      "demoted_or_excluded": 221,
+      "remaining": 82
+    },
+    "dated": {
+      "before": 252,
+      "fixed_in_active_prose": 0,
+      "demoted_or_excluded": 163,
+      "remaining": 89
+    },
+    "other": {
+      "before": 160,
+      "fixed_in_active_prose": 18,
+      "demoted_or_excluded": 0,
+      "remaining": 142
+    }
+  }
+}

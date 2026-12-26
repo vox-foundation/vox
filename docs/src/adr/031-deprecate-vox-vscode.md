@@ -6,7 +6,7 @@ status: "current"
 training_eligible: false
 schema_type: "TechArticle"
 ---
-# ADR 031: Deprecate `vox-vscode`; `vox-dashboard` is the primary user surface
+# ADR 031: Deprecate `vox-vscode`; `vox-dashboard` is the primary user surface (historical — superseded by `vox-gui`)
 
 ## Status
 Accepted (2026-05-01)
@@ -22,14 +22,14 @@ Accepted (2026-05-01)
 
 ## Decision
 
-1. **`vox-dashboard` is the primary user surface** for Vox orchestration, visualization, chat, and model management from 2026-05-01 onwards.
+1. **`vox-dashboard` (historical — replaced by `vox-gui`) is the primary user surface** for Vox orchestration, visualization, chat, and model management from 2026-05-01 onwards.
 2. **`vox-vscode` is deprecated.** Its feature set will not grow. New capability UX, MCP behavior, and visualization must land in `crates/vox-dashboard/`.
 3. **`vox-vscode` retains its LSP client** (`src/core/LspClientManager.ts`) as a convenience for VS Code users who want syntax highlighting, diagnostics, and completions. The LSP client will continue to receive bug fixes.
 4. **Feature parity gate**: the extension may not be archived until `vox-dashboard` achieves parity with every feature listed in the Phase 2 plan (`docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md`).
 
 ## Migration path for users
 
-- Install `vox dashboard` and open `http://localhost:3921` in a browser.
+- Install `vox dashboard` (historical — replaced by `vox-gui`) and open `http://localhost:3921` in a browser.
 - The VS Code extension is still available for LSP (syntax, diagnostics, completions); install it if you want editor integration.
 - The `vox generate` CLI command routes through the orchestrator's VoxLocal path directly — no extension required.
 
@@ -37,11 +37,11 @@ Accepted (2026-05-01)
 
 - No new features land in `apps/editor/vox-vscode/src/` beyond LSP fixes.
 - `apps/editor/vox-vscode/package.json` should be updated to mark `deprecated: true` once Phase 2 parity is achieved.
-- All documentation that says "ship new behavior in `apps/editor/vox-vscode/` first" must be updated to say "ship in `vox-dashboard/`".
+- All documentation that says "ship new behavior in `apps/editor/vox-vscode/` first" must be updated to say "ship in `vox-dashboard/`" (historical — replaced by `vox-gui`).
 
 ## Related
 
 - [ADR 024 — Dashboard Axum SPA](024-dashboard-axum-spa.md)
 - [ADR 030 — state_machine SSoT](030-state-machine-ssot.md)
 - [vox-web-stack.md](../reference/vox-web-stack.md)
-- Phase 2 implementation plan: `docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md`
+- Historical Phase 2 implementation plan: `docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md`

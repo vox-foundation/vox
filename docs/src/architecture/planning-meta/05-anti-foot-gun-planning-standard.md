@@ -3,8 +3,10 @@ title: "Anti-foot-gun planning standard"
 description: "Normative planning standard that blocks common planning mistakes which cause migration regressions, drift, or unsafe rollout assumptions."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Anti-foot-gun planning standard

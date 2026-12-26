@@ -2,7 +2,7 @@
 title: "Vox Memory Model: Audit & Value-Semantics Optimization Plan"
 description: "Audit of how Vox reclaims memory across all targets (no GC; pure value semantics) and a phased plan to remove the clone-cost cliffs via copy-on-write and structural sharing — without a collector and without changing the actor invariant."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # Vox Memory Model: Audit & Value-Semantics Optimization Plan

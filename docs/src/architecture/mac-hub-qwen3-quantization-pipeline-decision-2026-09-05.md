@@ -2,7 +2,7 @@
 title: "Mac-as-hub, Qwen3, and the quantization ladder — a decision record (2026-09-05)"
 description: "Reassigns the RTX 4080 Super to a mesh spoke and a 128GB Apple Silicon Mac to the hub-and-spoke hub, keeps the already-pinned dense Qwen3 base rather than reinventing it, confirms the quantization pipeline (vox-quantize + ADR-043) already covers Metal, and names the one real gap: a unified-memory safety reserve for training/quantizing while the GUI runs."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # Mac-as-hub, Qwen3, and the quantization ladder (2026-09-05)

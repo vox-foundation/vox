@@ -134,6 +134,8 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             read_only,
             json,
             heal,
+            since_commit,
+            strict,
             auto_apply,
             apply_proposal,
             reject_proposal,
@@ -152,16 +154,22 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             let out_opt = ext_override.as_deref();
 
             if heal {
-                let rep = vox_doc_pipeline::pipeline::openwiki::heal_tier1_deterministic(
-                    &target_root,
-                    &[],
-                    write || !read_only,
-                    out_opt,
-                )
-                .map_err(|e| anyhow!(e))?;
+                let rep =
+                    vox_doc_pipeline::pipeline::openwiki_heal::heal_tier1_deterministic_with_range(
+                        &target_root,
+                        &[],
+                        since_commit.as_deref(),
+                        strict,
+                        write && !read_only,
+                        out_opt,
+                    )
+                    .map_err(|e| anyhow!(e))?;
                 if json {
                     println!("{}", serde_json::to_string_pretty(&rep)?);
                 } else {
+                    for warning in &rep.warnings {
+                        eprintln!("warning: {warning}");
+                    }
                     println!(
                         "openwiki tier-1 heal OK (llm_calls={}, impacted={}, updated_pages={}, repaired_anchors={})",
                         rep.llm_calls,
@@ -187,7 +195,11 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 Some("Applied via `vox ci wiki-sync --apply-proposal`"),
                             )
                             .await?;
-                            println!("Applied heal proposal `{id}` -> {}", applied.display());
+                            if json {
+                                eprintln!("Applied heal proposal `{id}` -> {}", applied.display());
+                            } else {
+                                println!("Applied heal proposal `{id}` -> {}", applied.display());
+                            }
                         } else if let Some(id) = reject_proposal.as_deref() {
                             let ok = db
                                 .kb_heal_proposal_update_status(
@@ -197,29 +209,24 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                     Some("Rejected via `vox ci wiki-sync --reject-proposal`"),
                                 )
                                 .await?;
-                            println!("Rejected heal proposal `{id}` (found={ok})");
+                            if json {
+                                eprintln!("Rejected heal proposal `{id}` (found={ok})");
+                            } else {
+                                println!("Rejected heal proposal `{id}` (found={ok})");
+                            }
                         } else {
                             let ctx = vox_repository::discover_repository_or_fallback(&target_root);
-                            let pending = db
-                                .kb_heal_proposals_list(
-                                    Some(&ctx.repository_id),
-                                    Some("pending"),
-                                    50,
-                                )
-                                .await?;
-                            let mut count = 0usize;
-                            for row in pending {
-                                let _ = vox_search::promotion::apply_staged_heal_proposal(
-                                    &db,
-                                    &target_root,
-                                    &row.id,
-                                    "ci-auto-apply",
-                                    Some("Auto-applied passing Tier-2 proposal"),
-                                )
-                                .await?;
-                                count += 1;
+                            let count = auto_apply_approved_heal_proposals(
+                                &db,
+                                &ctx.repository_id,
+                                &target_root,
+                            )
+                            .await?;
+                            if json {
+                                eprintln!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            } else {
+                                println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
                             }
-                            println!("Auto-applied {count} verified Tier-2 heal proposal(s).");
                         }
                     }
                     Err(connect_err) => {
@@ -263,18 +270,17 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 .get("updated")
                                 .and_then(|v| v.as_bool())
                                 .unwrap_or(false);
-                            println!("Rejected heal proposal `{id}` (found={ok})");
+                            if json {
+                                eprintln!("Rejected heal proposal `{id}` (found={ok})");
+                            } else {
+                                println!("Rejected heal proposal `{id}` (found={ok})");
+                            }
                         } else {
                             let ctx = vox_repository::discover_repository_or_fallback(&target_root);
                             let list_res = vox_cli_research::daemon_tool::tool_call(
                                 &client,
                                 "vox_repo_catalog_refresh",
-                                serde_json::json!({
-                                    "action": "wiki_heal_list",
-                                    "path": root_str,
-                                    "repository_id": ctx.repository_id,
-                                    "status": "pending",
-                                }),
+                                daemon_wiki_heal_list_payload(&root_str, &ctx.repository_id),
                             )
                             .await?;
                             let mut count = 0usize;
@@ -284,6 +290,9 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                 .into_iter()
                                 .flatten()
                             {
+                                if !is_approved_proposal_json(row) {
+                                    continue;
+                                }
                                 let Some(id) = row
                                     .get("id")
                                     .and_then(|v| v.as_str())
@@ -299,49 +308,57 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                                         "path": target_root.display().to_string(),
                                         "proposal_id": id,
                                         "reviewed_by": "ci-auto-apply",
-                                        "review_note": "Auto-applied passing Tier-2 proposal",
+                                        "review_note": "Auto-applied approved Tier-2 proposal",
                                     }),
                                 )
                                 .await?;
                                 count += 1;
                             }
-                            println!("Auto-applied {count} verified Tier-2 heal proposal(s).");
+                            if json {
+                                eprintln!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            } else {
+                                println!("Auto-applied {count} approved Tier-2 heal proposal(s).");
+                            }
                         }
                     }
                 }
                 return Ok(());
             }
 
-            let use_polyglot = polyglot
-                || init
-                || status
-                || diff
-                || read_only
-                || !target_root
+            let is_canonical_vox = !(polyglot || init || status || diff || read_only)
+                && target_root
                     .join("docs/src/architecture/layers.toml")
                     .is_file();
 
-            if !use_polyglot {
-                if write {
-                    let changed_sources =
-                        run_body_helpers::ssot_drift::git_modified_non_doc_sources(&target_root);
-                    if !changed_sources.is_empty() {
-                        if let Ok(repaired) = vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
-                            &target_root,
-                            &changed_sources,
-                            true,
-                        ) {
-                            if !repaired.is_empty() {
-                                println!("auto-healed {} shifted line anchor page(s)", repaired.len());
-                            }
-                        }
+            if is_canonical_vox {
+                let rep =
+                    run_canonical_wiki_sync(&target_root, write, since_commit.as_deref(), strict)?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    for warning in &rep.warnings {
+                        eprintln!("warning: {warning}");
                     }
+                    if !rep.repaired_anchor_pages.is_empty() {
+                        println!(
+                            "auto-healed {} shifted line anchor page(s)",
+                            rep.repaired_anchor_pages.len()
+                        );
+                    }
+                    let updated_region_count: usize = rep
+                        .inplace
+                        .updated_regions
+                        .iter()
+                        .map(|(_, ids)| ids.len())
+                        .sum();
+                    println!(
+                        "wiki-sync OK ({} subsystem hub files, {updated_region_count} in-place canonical region(s) updated across {} file(s); {} doc(s) with regions)",
+                        rep.hub_count,
+                        rep.inplace.updated_files.len(),
+                        rep.inplace.files_with_regions
+                    );
                 }
-                vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(&target_root, write)
-                    .map(|paths| {
-                        println!("wiki-sync OK ({} subsystem hub files)", paths.len());
-                    })
-                    .map_err(|e| anyhow!(e))
+                Ok(())
             } else if status {
                 let rep =
                     vox_doc_pipeline::pipeline::openwiki::openwiki_status(&target_root, out_opt)
@@ -1363,6 +1380,163 @@ fn python_bridge_parity_from_status(status: std::process::ExitStatus) -> Result<
     }
 }
 
+const AUTO_APPLY_PROPOSAL_STATUS: &str = "approved";
+const AUTO_APPLY_PAGE_LIMIT: i64 = 50;
+
+fn auto_apply_page_limit_notice(fetched_len: usize) -> Option<String> {
+    if fetched_len >= AUTO_APPLY_PAGE_LIMIT as usize {
+        Some(format!(
+            "notice: auto_apply_approved_heal_proposals reached the page limit ({AUTO_APPLY_PAGE_LIMIT}); re-run `vox ci wiki-sync --auto-apply` to apply any remaining approved proposals."
+        ))
+    } else {
+        None
+    }
+}
+
+fn daemon_wiki_heal_list_payload(root_str: &str, repository_id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "action": "wiki_heal_list",
+        "path": root_str,
+        "repository_id": repository_id,
+        "status": AUTO_APPLY_PROPOSAL_STATUS,
+    })
+}
+
+fn is_approved_proposal_json(row: &serde_json::Value) -> bool {
+    row.get("status").and_then(|v| v.as_str()) == Some(AUTO_APPLY_PROPOSAL_STATUS)
+}
+
+async fn auto_apply_approved_heal_proposals(
+    db: &vox_db::VoxDb,
+    repository_id: &str,
+    target_root: &std::path::Path,
+) -> Result<usize> {
+    let approved = db
+        .kb_heal_proposals_list(
+            Some(repository_id),
+            Some(AUTO_APPLY_PROPOSAL_STATUS),
+            AUTO_APPLY_PAGE_LIMIT,
+        )
+        .await?;
+    if let Some(notice) = auto_apply_page_limit_notice(approved.len()) {
+        eprintln!("{notice}");
+    }
+    let mut count = 0usize;
+    for row in approved {
+        if row.status != AUTO_APPLY_PROPOSAL_STATUS {
+            continue;
+        }
+        let _ = vox_search::promotion::apply_staged_heal_proposal(
+            db,
+            target_root,
+            &row.id,
+            "ci-auto-apply",
+            Some("Auto-applied approved Tier-2 proposal"),
+        )
+        .await?;
+        count += 1;
+    }
+    Ok(count)
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub(crate) struct CanonicalWikiSyncReport {
+    pub hub_count: usize,
+    pub hubs: Vec<String>,
+    pub repaired_anchor_pages: Vec<String>,
+    pub inplace: vox_doc_pipeline::pipeline::openwiki_inplace::CanonicalAutoSyncReport,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
+/// Run canonical Vox wiki sync: validate canonical `openwiki:auto` marker syntax before any
+/// on-disk mutation, run shifted-anchor check/heal (errors propagated, non-strict range warnings
+/// surfaced), generate subsystem hubs (`docs/src/architecture/subsystems/*.generated.md`), and
+/// synchronize in-place `docs/src/` `openwiki:auto` regions (never creating `docs/src/openwiki/`
+/// or `docs/wiki/`).
+pub(crate) fn run_canonical_wiki_sync(
+    target_root: &std::path::Path,
+    write: bool,
+    since_commit: Option<&str>,
+    strict: bool,
+) -> Result<CanonicalWikiSyncReport> {
+    // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
+    // malformed marker never leaves partial edits behind.
+    let inplace_preflight =
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+            target_root,
+            false,
+        );
+    if let Err(ref err) = inplace_preflight
+        && err.is_marker_syntax_error()
+    {
+        return Err(anyhow!(err.to_string()));
+    }
+
+    let mut warnings = Vec::new();
+    let mut repaired_anchor_pages = Vec::new();
+    if let Some(sha) = since_commit {
+        match vox_doc_pipeline::pipeline::openwiki_heal::resolve_git_changed_files_since(
+            target_root,
+            sha,
+            strict,
+        )
+        .map_err(|e| anyhow!(e))?
+        {
+            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Skipped { warning } => {
+                warnings.push(warning);
+            }
+            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Files(files) => {
+                if !files.is_empty() {
+                    repaired_anchor_pages =
+                        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
+                            target_root,
+                            &files,
+                            None,
+                            strict,
+                            write,
+                        )
+                        .map_err(|e| anyhow!(e))?;
+                }
+            }
+        }
+    } else {
+        let changed_sources =
+            run_body_helpers::ssot_drift::git_modified_non_doc_sources(target_root);
+        if !changed_sources.is_empty() {
+            repaired_anchor_pages =
+                vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
+                    target_root,
+                    &changed_sources,
+                    None,
+                    strict,
+                    write,
+                )
+                .map_err(|e| anyhow!(e))?;
+        }
+    }
+
+    let hubs = vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(target_root, write)
+        .map_err(|e| anyhow!(e))?;
+    let inplace = if write {
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+            target_root,
+            true,
+        )
+        .map_err(|e| anyhow!(e))?
+    } else {
+        inplace_preflight.map_err(|e| anyhow!(e))?
+    };
+
+    Ok(CanonicalWikiSyncReport {
+        hub_count: hubs.len(),
+        hubs,
+        repaired_anchor_pages,
+        inplace,
+        warnings,
+    })
+}
+
 /// Pure mapping from a tracked gate's `Ok`/`Err` outcome to the `PolicyResult`
 /// recorded in the per-branch status store. Extracted so the honesty-critical
 /// "failure ⇒ Fail" contract is unit-testable without invoking a real gate:
@@ -1504,5 +1678,300 @@ mod gate_status_tests {
         // Real guard verdicts still require freshness.
         assert!(should_enforce_freshness(&CiCmd::SsotDrift));
         assert!(should_enforce_freshness(&CiCmd::RepoGuards));
+    }
+
+    #[tokio::test]
+    async fn wiki_sync_auto_apply_skips_pending_and_applies_only_approved_proposals() {
+        use vox_search::kb_staleness::MechanicalEvidenceInput;
+        use vox_search::promotion::{StageHealProposalInput, stage_verified_prose_heal_proposal};
+
+        assert_eq!(super::AUTO_APPLY_PROPOSAL_STATUS, "approved");
+        let ipc_payload = super::daemon_wiki_heal_list_payload("/tmp/repo", "repo-1");
+        assert_eq!(
+            ipc_payload.get("status").and_then(|v| v.as_str()),
+            Some("approved")
+        );
+        assert!(super::is_approved_proposal_json(&serde_json::json!({
+            "id": "p-approved",
+            "status": "approved"
+        })));
+        assert!(!super::is_approved_proposal_json(&serde_json::json!({
+            "id": "p-pending",
+            "status": "pending"
+        })));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("docs/src")).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/auth.rs"), "pub fn verify() {}\n").unwrap();
+
+        let orig_a = "---\ntitle: \"A\"\n---\n# A\n\n<!-- kb:summary -->\nDo not allow empty 30s tokens when calling `verify`.\n<!-- /kb:summary -->\n";
+        let orig_b = "---\ntitle: \"B\"\n---\n# B\n\n<!-- kb:summary -->\nDo not allow empty 30s tokens when calling `verify`.\n<!-- /kb:summary -->\n";
+        std::fs::write(root.join("docs/src/a.md"), orig_a).unwrap();
+        std::fs::write(root.join("docs/src/b.md"), orig_b).unwrap();
+
+        let db = vox_db::VoxDb::open_memory().await.unwrap();
+        let make_input = |id: &str, doc_path: &str| {
+            let mut mech = MechanicalEvidenceInput {
+                doc_path: doc_path.into(),
+                ..Default::default()
+            };
+            mech.referenced_symbols.push("verify".into());
+            mech.resolved_graph_symbols.insert("verify".into());
+            StageHealProposalInput {
+                proposal_id: id.into(),
+                repository_id: "repo-1".into(),
+                doc_path: doc_path.into(),
+                summary_claim_rewrite: Some(
+                    "Tokens must not expire before 30s and are verified by `verify` [auth](src/auth.rs#L1-L1)."
+                        .into(),
+                ),
+                prose_note: None,
+                evidence_citations: vec!["[src/auth.rs:L1-L1]".into()],
+                mechanical_input: mech,
+                has_mechanical_anchors: true,
+                llm_config: None,
+                section_target: None,
+                four_gate_verdict: None,
+                require_four_gates: false,
+            }
+        };
+
+        stage_verified_prose_heal_proposal(&db, root, make_input("p-pending", "docs/src/a.md"))
+            .await
+            .expect("stage p-pending");
+        stage_verified_prose_heal_proposal(&db, root, make_input("p-approved", "docs/src/b.md"))
+            .await
+            .expect("stage p-approved");
+        assert!(
+            db.kb_heal_proposal_update_status("p-approved", "approved", Some("human"), Some("ok"))
+                .await
+                .unwrap()
+        );
+
+        let count = super::auto_apply_approved_heal_proposals(&db, "repo-1", root)
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+
+        assert_eq!(
+            std::fs::read_to_string(root.join("docs/src/a.md")).unwrap(),
+            orig_a,
+            "pending proposal must not be applied"
+        );
+        assert_eq!(
+            db.kb_heal_proposal_get("p-pending")
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "pending"
+        );
+        assert_ne!(
+            std::fs::read_to_string(root.join("docs/src/b.md")).unwrap(),
+            orig_b,
+            "approved proposal must be applied"
+        );
+        assert_eq!(
+            db.kb_heal_proposal_get("p-approved")
+                .await
+                .unwrap()
+                .unwrap()
+                .status,
+            "applied"
+        );
+        assert!(super::auto_apply_page_limit_notice(49).is_none());
+        let notice = super::auto_apply_page_limit_notice(50).expect("page limit notice");
+        assert!(notice.contains("50"), "{notice}");
+    }
+
+    #[test]
+    fn canonical_wiki_sync_runs_hubs_and_inplace_regions_and_propagates_anchor_and_marker_errors() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("docs/src/architecture")).unwrap();
+        std::fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+
+        let git = |args: &[&str]| -> String {
+            // vox-arch-check: allow git-exec — isolated tempdir test fixture git repo setup.
+            let mut cmd = std::process::Command::new("git");
+            for (k, _) in std::env::vars() {
+                if k.starts_with("GIT_") {
+                    cmd.env_remove(k);
+                }
+            }
+            let out = cmd
+                .current_dir(root)
+                .args(args)
+                .output()
+                .expect("spawn git");
+            assert!(
+                out.status.success(),
+                "git {:?} failed:\nstdout: {}\nstderr: {}",
+                args,
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+
+        git(&["init"]);
+        git(&["config", "user.email", "test@vox.dev"]);
+        git(&["config", "user.name", "test"]);
+        git(&["config", "commit.gpgsign", "false"]);
+
+        std::fs::write(
+            root.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/demo\"]\nresolver = \"2\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/layers.toml"),
+            "[crates]\ndemo = { layer = 0, kind = \"library\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "/// Demo helper.\npub fn alpha_fn() -> u32 {\n    42\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/where-things-live.md"),
+            "# Where Things Live\n\n<!-- openwiki:auto:start id=\"workspace-layer-summary\" -->\nstale\n<!-- openwiki:auto:end -->\n\nSee `alpha_fn` ([crates/demo/src/lib.rs:L2-L4]).\n",
+        )
+        .unwrap();
+
+        git(&["add", "-A"]);
+        git(&["commit", "-m", "c1"]);
+        let c1 = git(&["rev-parse", "HEAD"]);
+
+        // Shift crates/demo/src/lib.rs by 5 comment lines -> alpha_fn moves from L2-L4 to L7-L9
+        std::fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "// header 1\n// header 2\n// header 3\n// header 4\n// header 5\n/// Demo helper.\npub fn alpha_fn() -> u32 {\n    42\n}\n",
+        )
+        .unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-m", "c2"]);
+
+        // 1. Read-only check must propagate shifted-anchor / stale-region errors
+        let check_res = super::run_canonical_wiki_sync(root, false, Some(&c1), true);
+        assert!(
+            check_res.is_err(),
+            "expected shifted-anchor / stale-region error in read-only mode, got Ok: {check_res:?}"
+        );
+
+        // 2. Write mode writes all 7 subsystem hubs, updates where-things-live.md in-place,
+        // and creates neither docs/wiki/ nor docs/src/openwiki/
+        let sync_report = super::run_canonical_wiki_sync(root, true, Some(&c1), true)
+            .expect("canonical wiki sync write must succeed");
+        assert_eq!(sync_report.hub_count, 7, "expected 7 subsystem hub files");
+        assert!(sync_report.warnings.is_empty(), "{sync_report:?}");
+        assert_eq!(
+            sync_report.repaired_anchor_pages,
+            vec!["docs/src/architecture/where-things-live.md".to_string()]
+        );
+        for slug in [
+            "l0-pure-types",
+            "l1-primitives",
+            "l2-domain-libs",
+            "l3-heavy-runtimes",
+            "l4-plugins-surfaces",
+            "l5-binaries",
+            "index",
+        ] {
+            assert!(
+                root.join(format!(
+                    "docs/src/architecture/subsystems/{slug}.generated.md"
+                ))
+                .is_file(),
+                "missing subsystem hub {slug}.generated.md"
+            );
+        }
+        assert!(
+            sync_report
+                .inplace
+                .updated_files
+                .iter()
+                .any(|p| p == "docs/src/architecture/where-things-live.md"),
+            "expected where-things-live.md in updated_files: {:?}",
+            sync_report.inplace
+        );
+        let updated_doc =
+            std::fs::read_to_string(root.join("docs/src/architecture/where-things-live.md"))
+                .unwrap();
+        assert!(
+            !updated_doc.contains("\nstale\n"),
+            "stale auto-region body must be replaced: {updated_doc}"
+        );
+        assert!(
+            updated_doc.contains("l0-pure-types.generated.md"),
+            "workspace-layer-summary must link subsystem hubs: {updated_doc}"
+        );
+        assert!(
+            updated_doc.contains("[crates/demo/src/lib.rs:L7-L9]"),
+            "shifted anchor must be repaired to L7-L9: {updated_doc}"
+        );
+        assert!(
+            !root.join("docs/wiki").exists(),
+            "canonical sync must not create docs/wiki/"
+        );
+        assert!(
+            !root.join("docs/src/openwiki").exists(),
+            "canonical sync must not create docs/src/openwiki/"
+        );
+
+        // 3. Non-strict absent `--since-commit` surfaces warning in report and serializes cleanly to JSON
+        let absent_sha = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+        let skipped_rep = super::run_canonical_wiki_sync(root, false, Some(absent_sha), false)
+            .expect("non-strict absent since_commit should warn and succeed on clean docs");
+        assert!(
+            !skipped_rep.warnings.is_empty(),
+            "expected skipped range warning: {skipped_rep:?}"
+        );
+        let json_val = serde_json::to_value(&skipped_rep).expect("serialize canonical report");
+        assert_eq!(json_val["hub_count"], 7);
+        assert!(json_val["inplace"].is_object());
+        assert!(
+            json_val["warnings"]
+                .as_array()
+                .is_some_and(|w| !w.is_empty()),
+            "expected warnings in JSON output: {json_val}"
+        );
+
+        // 4. Malformed / unclosed marker must fail loudly BEFORE mutating shifted anchors on disk
+        let shifted_before = updated_doc.replace(
+            "[crates/demo/src/lib.rs:L7-L9]",
+            "[crates/demo/src/lib.rs:L2-L4]",
+        );
+        std::fs::write(
+            root.join("docs/src/architecture/where-things-live.md"),
+            &shifted_before,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/broken.md"),
+            "# Broken\n\n<!-- openwiki:auto:start id=\"workspace-layer-summary\" -->\n",
+        )
+        .unwrap();
+        let broken_err = super::run_canonical_wiki_sync(root, true, Some(&c1), true)
+            .expect_err("unclosed marker must fail");
+        let broken_msg = format!("{broken_err:#}");
+        assert!(
+            broken_msg.contains("docs/src/architecture/broken.md"),
+            "expected error naming docs/src/architecture/broken.md, got: {broken_msg}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("docs/src/architecture/where-things-live.md"))
+                .unwrap(),
+            shifted_before,
+            "malformed marker preflight must prevent partial shifted-anchor writes on disk"
+        );
     }
 }

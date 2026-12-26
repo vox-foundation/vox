@@ -2,6 +2,7 @@
 title: "FableForge — Developer Handoff Brief"
 description: "FableForge Handoff Notes"
 category: "Architecture SSOTs"
+status: "research"
 ---
 # FableForge — Developer Handoff Brief
 

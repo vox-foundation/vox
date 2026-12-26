@@ -19,7 +19,7 @@ LLM surfaces (MCP chat, planning, TOESTUB review, research-style flows) each use
 
 ## Decision
 
-1. **Single policy crate** — `vox-socrates-policy` holds `ConfidencePolicy`, `RiskDecision`, and `RiskBand`; all crates import it for thresholds and classification.
+1. **Single policy crate** — `vox-socrates-policy` (historical — replaced by `vox-eval`) holds `ConfidencePolicy`, `RiskDecision`, and `RiskBand`; all crates import it for thresholds and classification.
 2. **Orchestrator types** — `vox-orchestrator::socrates` defines `EvidenceItem`, `ClaimRecord`, `ConfidenceSignal`, `SocratesOutcome`, and optional `SocratesTaskContext` on `AgentTask`.
 3. **Gating** — Task completion may run a Socrates gate when `socrates_gate_enforce` is true and the task has `socrates` context; shadow mode logs without blocking.
 4. **Persistence** — Reliability and claim outcomes use Codex tables from schema V10 (`agent_reliability`, `claim_outcomes`).
@@ -27,7 +27,7 @@ LLM surfaces (MCP chat, planning, TOESTUB review, research-style flows) each use
 
 ## Consequences
 
-- New workspace member `vox-socrates-policy` (minimal dependency surface).
+- New workspace member `vox-socrates-policy` (historical — replaced by `vox-eval`; minimal dependency surface).
 - Schema migration V10 for reputation-style metrics.
 - Documentation cross-links: `AGENTS.md`, `docs/agents/orchestrator.md`, handoff protocol, MCP reference.
 
@@ -40,7 +40,7 @@ LLM surfaces (MCP chat, planning, TOESTUB review, research-style flows) each use
 ## References
 
 - [Socrates protocol SSOT](../reference/socrates-protocol.md)
-- `crates/vox-socrates-policy`
+- `crates/vox-socrates-policy` (historical — replaced by `crates/vox-eval`)
 - `crates/vox-orchestrator/src/socrates.rs`
 
 

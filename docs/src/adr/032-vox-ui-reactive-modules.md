@@ -130,7 +130,7 @@ Concrete file changes documented in the [Svelte-Mineable Features Implementation
 - Parser change at [crates/vox-compiler/src/parser/descent/mod.rs](../../../crates/vox-compiler/src/parser/descent/mod.rs) gated on `FileKind::ReactiveModule`.
 - New `vox_compiler::module::FileKind::from_path(path)` helper.
 - Codegen extension at [crates/vox-codegen-ts/src/reactive/mod.rs](../../../crates/vox-codegen-ts/src/reactive/mod.rs) emitting the provider+hook pair.
-- Goldens at `examples/golden/counter.vox.ui` and `examples/golden/counter_consumer.vox`.
+- Planned goldens at `examples/golden/counter.vox.ui` and `examples/golden/counter_consumer.vox`.
 
 ## Related
 

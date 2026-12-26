@@ -2,7 +2,7 @@
 title: "candle-metal calibration: one real point, no fit yet"
 description: "Records the single real candle-metal peak-memory measurement obtained for Qwen3-0.6B and states plainly that a_candle_metal cannot be fit from it."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 ## What this is

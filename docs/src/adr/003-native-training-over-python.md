@@ -38,7 +38,7 @@ The original Mens training pipeline used `mens/training/train.py` (Python, Unslo
 |--------|-------------------------------|---------|
 | Tokenizer (dogfood / VoxTokenizer JSONL) | Python | Rust (`VoxTokenizer` in `vox-tensor`) |
 | Data loading (JSONL) | Python loop | Rust `JsonlDataLoader` |
-| Synthetic / CLI data generation | `scripts/datagen.py` | `vox generate-data` (Rust) |
+| Synthetic / CLI data generation | `scripts/datagen.py` (historical) | `vox generate-data` (historical — replaced by `vox mens corpus`) |
 | Scratch / Burn LoRA (small model, wgpu) | Python training loop | `vox training native` / Burn paths in `vox-tensor` (legacy vs `vox mens train` dispatch — see SSOT) |
 | **HF QLoRA (large models)** | Python (Unsloth) | **Rust:** `vox mens train` → **`CandleQlora`** + **qlora-rs**; weights via **Rust `hf-hub`** |
 | Corpus extraction | Python | `vox mens corpus extract` (Rust) |
@@ -52,7 +52,7 @@ The original Mens training pipeline used `mens/training/train.py` (Python, Unslo
 
 - **Candle QLoRA / contract / preflight:** `crates/vox-populi/src/mens/tensor/` (`run_mens_training`, `lora_train.rs`, `finetune_contract.rs`, `preflight_train.rs`)  
 - **Tokenizer + JSONL loader:** `crates/vox-tensor/src/data.rs`  
-- **Burn model / optim (feature-gated):** `crates/vox-tensor/src/vox_nn.rs`, `optim.rs`, `train.rs`  
+- **Burn model / optim (feature-gated):** `crates/vox-tensor/src/vox_nn.rs` (historical — replaced by `vox-plugin-mens-candle-core`), `optim.rs`, `train.rs`  
 - **CLI:** `crates/vox-cli` — `vox mens train`, corpus and eval subcommands; `training/native.rs`, `training/datagen.rs` where applicable  
 
 ---

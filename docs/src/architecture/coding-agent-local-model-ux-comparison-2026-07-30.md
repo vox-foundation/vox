@@ -2,7 +2,7 @@
 title: "How Coding Agents Expose Model Selection & Local Models — Verified Research 2026-07-30"
 description: "Adversarially verified comparison of Claude Code, Aider, and Continue.dev's model-selection config schemas and local-model (Ollama/LM Studio) support: none of the three perform any hardware or VRAM detection before offering a local model, and Claude Code has no local-model provider option at all."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

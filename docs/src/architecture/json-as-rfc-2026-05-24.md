@@ -2,7 +2,7 @@
 title: "RFC: @json_as(MyType) — typed JSON deserialization decorator"
 description: "Schema-typed JSON parsing built atop the strict-Option Json surface; the 80→99% ergonomic close for known-schema JSON in Vox."
 category: "Architecture SSOTs"
-status: approved
+status: "research"
 ---
 
 # RFC: `@json_as(MyType)` — typed JSON deserialization decorator

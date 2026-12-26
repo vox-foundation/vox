@@ -43,6 +43,19 @@ Grouped map of **top-level trees** — use this before inventing a new parallel 
 
 ## Quick reference: subsystem → crate (by layer)
 
+<!-- openwiki:auto:start id="workspace-layer-summary" -->
+| Layer | Subsystem Hub | Libraries | Binaries | Plugins | Test / Other | Total Crates |
+|---|---|---|---|---|---|---|
+| `L0` | [Layer 0 — Pure Types & Contracts](./subsystems/l0-pure-types.generated.md) | 9 | 1 | 0 | 0 | 10 |
+| `L1` | [Layer 1 — Primitives, Crypto, Secrets & Transport](./subsystems/l1-primitives.generated.md) | 22 | 0 | 0 | 0 | 22 |
+| `L2` | [Layer 2 — Domain Libraries & Graph Reader](./subsystems/l2-domain-libs.generated.md) | 17 | 0 | 0 | 0 | 17 |
+| `L3` | [Layer 3 — Compiler, VoxDb, Orchestrator, Search & Runtimes](./subsystems/l3-heavy-runtimes.generated.md) | 43 | 5 | 0 | 1 | 49 |
+| `L4` | [Layer 4 — Native Plugins & Terminal TUI](./subsystems/l4-plugins-surfaces.generated.md) | 1 | 1 | 10 | 0 | 12 |
+| `L5` | [Layer 5 — Product Surfaces (CLI, Axis GUI, Daemon)](./subsystems/l5-binaries.generated.md) | 4 | 7 | 0 | 2 | 13 |
+
+Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L0`–`L5`), derived from [`docs/src/architecture/layers.toml`](./layers.toml).
+<!-- openwiki:auto:end -->
+
 ### L0 — pure types
 
 | Crate | One-line scope |
@@ -272,7 +285,7 @@ Grouped map of **top-level trees** — use this before inventing a new parallel 
 | Add a large-BLOB column (embeddings, files, media) | Prefer file/object storage with a path+hash pointer column over inline `BLOB` in SQLite. `embeddings.vector` (`crates/vox-db/src/schema/domains/knowledge.rs`) is the existing exception, kept inline because at present it holds ~0 real rows. **Guardrail:** if `embeddings` ever exceeds ~10k rows, or any single BLOB in it exceeds a few MB (a 1536-dim f32 vector is ~6KB, so a few MB implies a badly oversized embedding), move `vector` out to file/object storage and replace the column with a path+hash pointer — SQLite `BLOB` storage and VACUUM/backup costs degrade with large inline blobs at that scale. Not an issue today; treat this as a threshold to watch, not a task to do now. |
 | Add an orchestrator type (Agent/Task/etc.) | `crates/vox-orchestrator-types/src/agent_types/` |
 | Add an orchestrator policy module (D1–D10) | `crates/vox-orchestrator/src/<module>.rs` + register in `lib.rs` + add row to this table |
-| Add a research-pipeline stage (claims/gate/planner/provider/types/verifier) | `crates/vox-orchestrator/src/orchestrator/task_dispatch/research_dispatch.rs` (autonomous research, multi-wave CRAG loop, triplet grounding) and `crates/vox-orchestrator/src/orchestrator/task_dispatch/`. **`web_gather`** delegates to `vox-search` (`WebSearchDispatcher`, `CragRouter`); planner/claims/verifier remain Phase 0a stubs until `vox-claim-extractor`. CLI: `vox research run`; MCP: `vox_research_run`. **Telemetry bridge / policy feedback / mesh tap:** `crates/vox-research-shim/src/research/{research_event_metrics_bridge.rs, search_policy_feedback.rs, mesh_subscriber.rs}`; narrative [`research-scientia-telemetry-channels.md`](./research-scientia-telemetry-channels.md). |
+| Add a research-pipeline stage (claims/gate/planner/provider/types/verifier) | `crates/vox-orchestrator/src/orchestrator/task_dispatch/research_dispatch.rs` (autonomous research, multi-wave CRAG loop, triplet grounding) and `crates/vox-orchestrator/src/orchestrator/task_dispatch/`. **`web_gather`** delegates to `vox-search` (`WebSearchDispatcher`, `CragRouter`); planner/claims/verifier remain Phase 0a stubs until planned `vox-claim-extractor`. CLI: `vox research run`; MCP: `vox_research_run`. **Telemetry bridge / policy feedback / mesh tap:** `crates/vox-research-shim/src/research/{research_event_metrics_bridge.rs, search_policy_feedback.rs, mesh_subscriber.rs}`; narrative [`research-scientia-telemetry-channels.md`](./research-scientia-telemetry-channels.md). |
 | Orchestrator policy façade (all D1–D10) | `crates/vox-orchestrator/src/orchestrator_policy.rs` |
 | Safety floor (action-only hard floor: history rewrite, policy grant, external effect, secrets write) | `crates/vox-orchestrator/src/oversight/floor.rs` (enforced in `crates/vox-orchestrator-mcp/src/floor_gate.rs`) |
 | Circuit breaker — doom-loop detection (D6) | `crates/vox-orchestrator/src/circuit_breaker.rs` |
@@ -436,7 +449,7 @@ These will be folded into `vox-scientia` sub-modules when implemented (Phase I o
 
 | Planned crate | Notes |
 |---|---|
-| `vox-claim-extractor` | SCIENTIA claim extraction: VeriScore, MiniCheck, T1→T2. |
+| `vox-claim-extractor` | **Planned — not yet landed.** SCIENTIA claim extraction: VeriScore, MiniCheck, T1→T2. |
 | `vox-inspect-bridge` | UK AISI Inspect adapter, atomic-NEI novelty, ChronoFact. |
 | `vox-prereg` | Pre-registration: Trusty URI signing, deviation detection. |
 | `vox-ro-crate` | RO-Crate 1.2 JSON-LD metadata builder. |
@@ -464,15 +477,15 @@ These will be folded into `vox-scientia` sub-modules when implemented (Phase I o
 
 | Planned crate | Notes |
 |---|---|
-| `vox-http-envelope` | Wire-format v1 §6 JSON error envelope for generated Axum handlers. |
+| `vox-http-envelope` | **Planned — not yet landed.** Wire-format v1 §6 JSON error envelope for generated Axum handlers. |
 
 ### Misc
 
 | Planned crate | Notes |
 |---|---|
-| `vox-share` | Public-URL tunneling (Cloudflare Quick Tunnels, localhost.run, Tailscale). |
+| `vox-share` | **Planned — not yet landed.** Public-URL tunneling (Cloudflare Quick Tunnels, localhost.run, Tailscale). |
 | `vox-ssg` | **Folded** into `vox-cli/src/utils/ssg/` (L4) by `9d385a60b` (2026-05-12); not a planned crate and not CORE. |
 | `vox-exec-grammar` | **Not a crate.** The AST parser and risk classifier live in `vox-container-types::exec_grammar`, re-exported as `vox_container::exec_grammar`. |
-| `vox-install-policy` | SSOT constants for Vox install/update surfaces. |
+| `vox-install-policy` | **Planned — not yet landed.** SSOT constants for Vox install/update surfaces. |
 | `vox-dashboard` | **Retired** (deleted 2026-05-12, ADR-037 / ADR-045). Use `vox-gui` (Tauri 2). |
 | `vox-mens-eval` | Mn-T12 eval harness types (`CompileVerdict`). |

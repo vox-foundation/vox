@@ -2,7 +2,7 @@
 title: "End-to-End Pipeline Parity — SSOT"
 description: "The contract that every Vox language feature must be wired identically across all IRs and all emit targets (interpreter, Rust/Axum, TypeScript/React, GUI/Tauri), with a hard build gate that turns silent divergence into a build failure — a compile error where possible, a required-gate test failure otherwise — instead of a runtime surprise."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 training_rationale: "Architecture contract + remediation plan; transient enforcement artifact, not language doctrine."
 ---

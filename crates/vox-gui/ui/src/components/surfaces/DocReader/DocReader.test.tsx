@@ -29,7 +29,10 @@ function renderDocReader(path: string, onNavigate?: (s: number) => void) {
 }
 
 describe('DocReader', () => {
+  let healProposalStatus: string;
+
   beforeEach(() => {
+    healProposalStatus = 'pending';
     vi.mocked(voxTransport.readDocMarkdown).mockReset();
     vi.mocked(voxTransport.readDocMarkdown).mockResolvedValue('# Title\n\nBody text');
     mockInvokeMcpTool.mockReset();
@@ -147,6 +150,13 @@ describe('DocReader', () => {
           },
         });
       }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_approve') {
+        healProposalStatus = 'approved';
+        return Promise.resolve({
+          is_error: false,
+          result: { success: true, data: { status: 'approved', proposal_id: args.proposal_id } },
+        });
+      }
       if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_list') {
         return Promise.resolve({
           is_error: false,
@@ -159,7 +169,7 @@ describe('DocReader', () => {
                   repository_id: 'vox-main',
                   doc_path: 'docs/wiki/interfaces-and-apis.md',
                   tier: 2,
-                  status: 'pending',
+                  status: healProposalStatus,
                   summary: 'Refresh endpoint signature citation in Layer 2.',
                   unified_diff: '--- a/docs/wiki/interfaces-and-apis.md\n+++ b/docs/wiki/interfaces-and-apis.md\n@@ -1 +1 @@\n-old endpoint\n+new grounded endpoint',
                   original_hash: 'abc123',
@@ -244,6 +254,10 @@ describe('DocReader', () => {
   });
 
   it('supports live KB Library filtering, Inbox promotion with target_scope, Health, and OpenWiki Self-Heal diff studio', async () => {
+    const panelsSrc = readFileSync(join(import.meta.dirname, 'DocReaderPanels.tsx'), 'utf8');
+    expect(panelsSrc).toContain('Repo-Local (docs/src/)');
+    expect(panelsSrc).not.toContain('Repo-Local (docs/wiki/)');
+
     renderDocReader('docs/src/reference/cli.md');
     await waitFor(() => {
       expect(screen.getByTestId('kb-facet-filter-bar')).toBeDefined();
@@ -277,6 +291,17 @@ describe('DocReader', () => {
       expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
         action: 'wiki_heal_scan',
       });
+    });
+
+    fireEvent.click(screen.getByTestId('openwiki-approve-proposal-heal-p1'));
+    await waitFor(() => {
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_heal_approve',
+        proposal_id: 'heal-p1',
+      });
+      expect(
+        (screen.getByTestId('openwiki-apply-proposal-heal-p1') as HTMLButtonElement).disabled,
+      ).toBe(false);
     });
 
     fireEvent.click(screen.getByTestId('openwiki-apply-proposal-heal-p1'));

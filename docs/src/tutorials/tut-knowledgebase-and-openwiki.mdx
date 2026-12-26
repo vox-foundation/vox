@@ -314,6 +314,20 @@ Vox separates durable shared engineering standards from repo-specific architectu
 
 </Steps>
 
+## Live Canonical `openwiki:auto` Regions in This Repository
+
+The catalog below is synchronized in-place inside `docs/src/` by `vox ci wiki-sync`:
+
+{/* openwiki:auto:start id="openwiki-canonical-regions-catalog" */}
+| Document | Region ID | SSOT Input |
+|---|---|---|
+| [`docs/src/architecture/docs-system-ssot.md`](../architecture/docs-system-ssot.md) | `docs-ssot-generator-inventory` | Ordered SSOT regenerators parsed from `scripts/ssot-regen.vox` plus subsystem hub count |
+| [`docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md`](../architecture/openwiki-self-healing-docs-ssot-2026.md) | `openwiki-engine-anchors` | OpenWiki module dependency graph and `#Lstart-Lend` public function anchors from `crates/vox-doc-pipeline/src/pipeline/openwiki*.rs` |
+| [`docs/src/architecture/where-things-live.md`](../architecture/where-things-live.md) | `workspace-layer-summary` | Live L0–L5 crate counts and subsystem hub links derived from `docs/src/architecture/layers.toml` |
+| [`docs/src/explanation/expl-architecture.md`](../explanation/expl-architecture.md) | `compiler-pipeline-inventory` | Compiler & codegen crate topology derived from `docs/src/architecture/layers.toml` and `crates/*/src/lib.rs` |
+| [`docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx`](./tut-knowledgebase-and-openwiki.mdx) | `openwiki-canonical-regions-catalog` | Two-pass catalog of all active in-place `openwiki:auto` regions discovered under `docs/src/` |
+{/* openwiki:auto:end */}
+
 ## Common Pitfalls &amp; Operational Recipes
 
 <details open class="vox-details-card">

@@ -155,7 +155,7 @@ When Phase F code work starts, the touch surface is:
 - New HIR node `HirFragmentDecl`.
 - New codegen at `crates/vox-codegen-ts/src/fragment_emit.rs`.
 - Web IR validation: ensure fragments referenced in `<RenderFragment>` exist; arity / type match.
-- Goldens: at minimum `examples/golden/fragment_table_row.vox` (a `<Table>` parameterized by a row fragment).
+- Planned goldens: at minimum `examples/golden/fragment_table_row.vox` (a `<Table>` parameterized by a row fragment).
 - Doctest fences in `docs/src/tutorials/` covering `<RenderFragment>` use.
 
 ## Related

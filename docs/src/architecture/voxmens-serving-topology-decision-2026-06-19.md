@@ -2,7 +2,7 @@
 title: "VoxMens Serving Topology Decision"
 description: "Decision record for the multi-LoRA spoke serving architecture and base model selection."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # VoxMens Serving Topology Decision

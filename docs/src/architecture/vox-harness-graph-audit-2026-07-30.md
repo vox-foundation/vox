@@ -2,7 +2,7 @@
 title: "Vox Harness Audit (Graph-Backed) 2026-07-30"
 description: "Graphify-backed audit of the Vox agent harness against the verified Claude Code baseline: the chat window has no agent loop, skill activation is manual-only, the model selector is unwired from chat, and the subsystems are structurally disconnected — each finding measured on a 29,315-node code graph and hand-verified."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

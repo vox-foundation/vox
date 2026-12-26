@@ -2,6 +2,7 @@
 title: vox-gui Performance Conventions
 description: RAIL budgets, animation rules, and heavy-work patterns for the vox-gui frontend.
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # vox-gui Performance Conventions

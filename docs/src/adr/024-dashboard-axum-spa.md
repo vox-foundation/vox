@@ -3,8 +3,10 @@ title: "ADR 024 — Dashboard as local Axum-served SPA"
 description: "Decision record for migrating the Vox dashboard from a VS Code webview to a standalone Axum-served SPA."
 category: "Architecture Decisions (ADRs)"
 training_eligible: true
+training_rationale: "Historical superseded ADR context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # ADR 024 — Dashboard as local Axum-served SPA

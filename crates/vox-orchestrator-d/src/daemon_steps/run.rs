@@ -32,11 +32,15 @@ pub(super) fn step_db(ctx: &mut DaemonBootCtx) -> StepFuture<'_> {
             }
         }
         let db = match connected {
-            Some(db) => db,
+            Some(db) => {
+                ctx.db_is_memory_fallback = false;
+                db
+            }
             None => {
                 tracing::warn!(
                     "workspace journey store locked after retries; falling back to in-memory VoxDb so daemon stays healthy"
                 );
+                ctx.db_is_memory_fallback = true;
                 vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
                     .await
                     .map_err(|e| format!("workspace journey store unavailable: {e}"))?
@@ -183,22 +187,17 @@ pub(super) fn step_server_state(ctx: &mut DaemonBootCtx) -> StepFuture<'_> {
         state.active_profile = Arc::new(ctx.profile.clone());
         if let Some(db) = ctx.db.clone() {
             state = state.with_db_initialized(db.clone()).await;
-            if std::env::var_os("VOX_DISABLE_AUTO_KB_REINDEX").is_none() {
-                let bg_root = state.repository.root.clone();
-                tokio::spawn(async move {
-                    let _ = vox_orchestrator_mcp::kb_tools::library::ensure_kb_indexed_for_repo(
-                        &db, &bg_root,
-                    )
-                    .await;
-                    let global_lib = vox_config::paths::user_home_dir()
-                        .join(".vox")
-                        .join("library");
-                    let _ = vox_orchestrator_mcp::kb_tools::library::ensure_global_library_indexed(
-                        &db,
-                        &global_lib,
-                    )
-                    .await;
-                });
+            let should_spawn_kb_refresh = ctx.profile.subsystems.contains(&Subsystem::SearchIndex)
+                && !ctx.is_stdio_oneshot
+                && !ctx.db_is_memory_fallback;
+            if should_spawn_kb_refresh {
+                ctx.kb_refresh_handle =
+                    vox_orchestrator_mcp::kb_tools::auto_refresh::spawn_daemon_kb_auto_refresher(
+                        db.clone(),
+                        state.repository.root.clone(),
+                        ctx.kb_refresh_cancel.clone(),
+                        Default::default(),
+                    );
             }
         }
         ctx.state = Some(state);

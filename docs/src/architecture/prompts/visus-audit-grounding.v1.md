@@ -2,7 +2,7 @@
 title: "visus-audit-grounding.v1.md"
 description: "Documentation for visus-audit-grounding.v1.md."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
 training_rationale: "Project architecture context."
 ---

@@ -2,7 +2,7 @@
 title: "Repository layout sprawl audit (2026)"
 description: "Organization-focused audit: sparse directories, overlapping categories, and provenance of non-Rust artifacts — with a prioritized consolidation backlog."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

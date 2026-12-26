@@ -16,9 +16,19 @@ vi.mock('../../../transport', () => ({
 }));
 
 describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
+  let proposalStatus: string;
+
   beforeEach(() => {
+    proposalStatus = 'pending';
     mockInvokeMcpTool.mockReset();
     mockInvokeMcpTool.mockImplementation((tool: string, args?: Record<string, unknown>) => {
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_approve') {
+        proposalStatus = 'approved';
+        return Promise.resolve({
+          is_error: false,
+          result: { success: true, data: { status: 'approved', proposal_id: args.proposal_id } },
+        });
+      }
       if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_status') {
         return Promise.resolve({
           is_error: false,
@@ -59,7 +69,7 @@ describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
                   repository_id: 'vox-main',
                   doc_path: 'docs/src/openwiki/interfaces-and-apis.md',
                   tier: 2,
-                  status: 'pending',
+                  status: proposalStatus,
                   summary: 'Refresh endpoint signature citation in Layer 2.',
                   unified_diff:
                     '--- a/docs/src/openwiki/interfaces-and-apis.md\n+++ b/docs/src/openwiki/interfaces-and-apis.md\n@@ -1 +1 @@\n-old endpoint\n+new grounded endpoint',
@@ -142,11 +152,25 @@ describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
       });
     });
 
-    // 3. Side-by-side unified diff columns rendered
+    // 3. Side-by-side unified diff columns rendered; Apply Patch is disabled while pending
     expect(screen.getByText('Original / Removed')).toBeDefined();
     expect(screen.getByText('Proposed / Grounded Patch')).toBeDefined();
+    expect(
+      (screen.getByTestId('openwiki-apply-proposal-heal-p1') as HTMLButtonElement).disabled,
+    ).toBe(true);
 
-    // 4. Apply patch calls wiki_heal_apply
+    // 4. Approve first (pending -> approved), then Apply Patch becomes enabled and calls wiki_heal_apply
+    fireEvent.click(screen.getByTestId('openwiki-approve-proposal-heal-p1'));
+    await waitFor(() => {
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_heal_approve',
+        proposal_id: 'heal-p1',
+      });
+      expect(
+        (screen.getByTestId('openwiki-apply-proposal-heal-p1') as HTMLButtonElement).disabled,
+      ).toBe(false);
+    });
+
     fireEvent.click(screen.getByTestId('openwiki-apply-proposal-heal-p1'));
     await waitFor(() => {
       expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
@@ -174,6 +198,182 @@ describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
         action: 'wiki_heal_reject',
         proposal_id: 'heal-p1',
       });
+    });
+  });
+
+  it('approves pending SectionRewriteTarget proposals via wiki_heal_approve and surfaces non-empty wiki_heal_scan errors[]', async () => {
+    const baseImpl = mockInvokeMcpTool.getMockImplementation()!;
+    mockInvokeMcpTool.mockImplementation((tool: string, args?: Record<string, unknown>) => {
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_scan') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              action: 'wiki_heal_scan',
+              scanned: true,
+              proposals_staged: 1,
+              errors: ['docs/src/guide.md:L14: evidence load failed: span L1-L999 out of range'],
+            },
+          },
+        });
+      }
+      return baseImpl(tool, args);
+    });
+
+    const { unmount } = render(<OpenWikiHealStudio />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('openwiki-approve-proposal-heal-p1')).toBeDefined();
+    });
+
+    // (a) Pending proposal renders Approve button and dispatches wiki_heal_approve
+    const approveBtn = screen.getByTestId('openwiki-approve-proposal-heal-p1');
+    expect(approveBtn.textContent).toBe('Approve');
+    expect((approveBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(approveBtn);
+    await waitFor(() => {
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_heal_approve',
+        proposal_id: 'heal-p1',
+      });
+    });
+
+    // (b) Non-empty wiki_heal_scan errors[] are surfaced alongside staged count
+    fireEvent.click(screen.getByTestId('openwiki-scan-propose-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('openwiki-error-banner').textContent).toContain(
+        'evidence load failed: span L1-L999 out of range',
+      );
+      expect(screen.getByTestId('openwiki-outcome-banner').textContent).toContain('1 staged');
+    });
+
+    // (c) Side-by-side diff columns render cleanly with zero '- Grounded heal note:' footer lines
+    const diffInspector = screen.getByTestId('openwiki-diff-inspector');
+    expect(diffInspector.textContent).toContain('old endpoint');
+    expect(diffInspector.textContent).toContain('new grounded endpoint');
+    expect(diffInspector.textContent).not.toContain('- Grounded heal note:');
+    unmount();
+
+    // Approved proposal renders disabled 'Approved' button
+    const approvedProposal: KbHealProposalDto = {
+      id: 'heal-p1',
+      repository_id: 'vox-main',
+      doc_path: 'docs/src/openwiki/interfaces-and-apis.md',
+      tier: 2,
+      status: 'approved',
+      summary: 'Refresh endpoint signature citation in Layer 2.',
+      unified_diff:
+        '--- a/docs/src/openwiki/interfaces-and-apis.md\n+++ b/docs/src/openwiki/interfaces-and-apis.md\n@@ -1 +1 @@\n-old endpoint\n+new grounded endpoint',
+      original_hash: 'abc123',
+      patched_markdown: '# Interfaces\nnew grounded endpoint',
+      evidence_citations: ['[crates/vox-cli/src/lib.rs:L10-L24]'],
+      gate_report_json: {
+        rewrite_guard_passed: true,
+        doc_lint_passed: true,
+        diagram_check_passed: true,
+        doctest_passed: true,
+      },
+    };
+    render(
+      <OpenWikiDiffPane
+        proposal={approvedProposal}
+        editingMarkdown={null}
+        busyAction={null}
+        onChangeMarkdown={vi.fn()}
+        onAction={vi.fn()}
+      />,
+    );
+    const approvedBtn = screen.getByTestId('openwiki-approve-proposal-heal-p1') as HTMLButtonElement;
+    expect(approvedBtn.textContent).toBe('Approved');
+    expect(approvedBtn.disabled).toBe(true);
+    const applyBtn = screen.getByTestId('openwiki-apply-proposal-heal-p1') as HTMLButtonElement;
+    expect(applyBtn.disabled).toBe(false);
+  });
+
+  it('disables Approve for non-pending statuses, disables Apply Patch for non-approved statuses, clears lastOutcomeMsg on error, and merges loadStudio list errors with scan errors', async () => {
+    const appliedProposal: KbHealProposalDto = {
+      id: 'heal-applied',
+      repository_id: 'vox-main',
+      doc_path: 'docs/src/openwiki/interfaces-and-apis.md',
+      tier: 2,
+      status: 'applied',
+      summary: 'Already applied proposal.',
+      unified_diff: '--- a/doc\n+++ b/doc',
+      original_hash: 'abc123',
+      patched_markdown: '# Interfaces',
+      evidence_citations: [],
+    };
+    const { unmount } = render(
+      <OpenWikiDiffPane
+        proposal={appliedProposal}
+        editingMarkdown={null}
+        busyAction={null}
+        onChangeMarkdown={vi.fn()}
+        onAction={vi.fn()}
+      />,
+    );
+    expect(
+      (screen.getByTestId('openwiki-approve-proposal-heal-applied') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByTestId('openwiki-apply-proposal-heal-applied') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    unmount();
+
+    const baseImpl = mockInvokeMcpTool.getMockImplementation()!;
+    let failList = false;
+    let failTier1 = false;
+    mockInvokeMcpTool.mockImplementation((tool: string, args?: Record<string, unknown>) => {
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_list' && failList) {
+        return Promise.resolve({
+          is_error: true,
+          result: { success: false, error: 'db locked during wiki_heal_list' },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_scan') {
+        failList = true;
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              action: 'wiki_heal_scan',
+              proposals_staged: 1,
+              errors: ['scan warning: stale span'],
+            },
+          },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_tier1' && failTier1) {
+        return Promise.resolve({
+          is_error: true,
+          result: { success: false, error: 'tier1 failed hard' },
+        });
+      }
+      return baseImpl(tool, args);
+    });
+
+    render(<OpenWikiHealStudio />);
+    await waitFor(() => {
+      expect(screen.getByTestId('openwiki-scan-propose-btn')).toBeDefined();
+    });
+
+    // Scan succeeds with scanErrors AND triggers reload where wiki_heal_list errors: BOTH errors must appear
+    fireEvent.click(screen.getByTestId('openwiki-scan-propose-btn'));
+    await waitFor(() => {
+      const banner = screen.getByTestId('openwiki-error-banner').textContent ?? '';
+      expect(banner).toContain('db locked during wiki_heal_list');
+      expect(banner).toContain('scan warning: stale span');
+      expect(screen.queryByTestId('openwiki-outcome-banner')).toBeNull();
+    });
+
+    // Subsequent action error must clear stale lastOutcomeMsg
+    failTier1 = true;
+    fireEvent.click(screen.getByTestId('openwiki-heal-tier1-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('openwiki-error-banner').textContent).toContain('tier1 failed hard');
+      expect(screen.queryByTestId('openwiki-outcome-banner')).toBeNull();
     });
   });
 

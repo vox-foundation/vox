@@ -6,7 +6,7 @@ topic: "mens-training"
 domain: "ml"
 authorship: "llm-generated"
 authorship_model: "claude-opus-4-6"
-status: "current"
+status: "research"
 ---
 
 # Rust Spoke On-Policy ORPO & Anchor Ablation Findings (2B Canary, v10.3)

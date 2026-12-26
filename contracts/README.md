@@ -18,4 +18,4 @@
 
 See [Codex HTTP API reference](../docs/src/reference/codex-http-api.md). SSOT guard: **`vox ci check-codex-ssot`** (the canonical cross-platform guard — shell delegate scripts `scripts/check_codex_ssot.*` have been removed; use `vox ci` directly).
 
-**CI entrypoint:** prefer **`vox ci …`** over ad-hoc `scripts/*.sh` where a `vox ci` subcommand exists — see [runner contract](../docs/src/ci/runner-contract.md) and [command compliance](../docs/src/ci/command-compliance-ssot.md).
+**CI entrypoint:** prefer **`vox ci …`** over ad-hoc `scripts/*.sh` where a `vox ci` subcommand exists — see [runner contract](../docs/src/ci/runner-contract.md) and [command compliance](../docs/src/reference/command-compliance.md).

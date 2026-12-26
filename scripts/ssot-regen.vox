@@ -36,6 +36,10 @@ fn main() {
     let j = regen(["--quiet", "ci", "gui-surface-registry", "--write"], "ci gui-surface-registry --write")
     let cap_idx = regen(["--quiet", "ci", "capability-index", "--write"], "ci capability-index --write")
     let crate_api = regen(["--quiet", "ci", "crate-api-sync", "--write"], "ci crate-api-sync --write")
+    // Parameterless `ci wiki-sync --write` regenerates both `docs/src/architecture/subsystems/*.generated.md`
+    // and in-place `docs/src/` `openwiki:auto` regions. Dynamic `--since-commit <sha>` anchor healing
+    // runs exclusively in scheduled `docs-drift-refresh.yml` to preserve literal-argv `ssot_regen_parity`
+    // and avoid bot-commit loops.
     let wiki = regen(["--quiet", "ci", "wiki-sync", "--write"], "ci wiki-sync --write")
     let k = regen(["--quiet", "ci", "affected-crates", "--regen", "--out", "contracts/ci/crate-graph.v1.json"], "ci affected-crates --regen")
     // After the crate graph: the build map's derived fields come from it (keeps committed compile_s).

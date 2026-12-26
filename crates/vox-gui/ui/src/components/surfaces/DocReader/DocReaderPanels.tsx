@@ -162,7 +162,7 @@ export function DocReaderInboxPanel({
             value={promoteScope}
             onValueChange={(v) => onScopeChange(v as KbPromotionScope)}
             options={[
-              { value: 'repo_local', label: 'Repo-Local (docs/wiki/)' },
+              { value: 'repo_local', label: 'Repo-Local (docs/src/)' },
               { value: 'global_library', label: 'Global Library (~/.vox/library/)' },
             ]}
             className="h-8 w-56 border-border-subtle bg-bg-elevated font-mono text-[11px] text-text-primary"

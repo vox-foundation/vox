@@ -4,9 +4,9 @@ use std::path::Path;
 
 pub(crate) fn git_modified_non_doc_sources(root: &Path) -> Vec<String> {
     let mut files = BTreeSet::new();
-    if let Ok(stdout) = vox_git::read_only(root, &["diff", "--name-only", "HEAD"]) {
-        for line in stdout.lines() {
-            let trimmed = line.trim().replace('\\', "/");
+    if let Ok(stdout) = vox_git::read_only(root, &["diff", "--name-only", "-z", "HEAD"]) {
+        for entry in stdout.split('\0') {
+            let trimmed = entry.trim().replace('\\', "/");
             if !trimmed.is_empty()
                 && !trimmed.starts_with("docs/")
                 && !trimmed.starts_with(".planning/")
@@ -401,25 +401,65 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
         SsotDriftStage {
             name: "wiki_sync",
             run: |root, auto_heal| {
+                // Preflight canonical marker syntax before mutating shifted anchors or hubs on
+                // disk so a malformed marker never leaves partial anchor edits behind.
+                let inplace_preflight =
+                    vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+                        root, false,
+                    );
+                if let Err(ref err) = inplace_preflight
+                    && err.is_marker_syntax_error()
+                {
+                    return Err(anyhow!(err.to_string()));
+                }
+
+                let mut mutated_disk = false;
                 let changed_sources = git_modified_non_doc_sources(root);
                 if !changed_sources.is_empty() {
-                    let _ =
+                    let healed =
                         vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
                             root,
                             &changed_sources,
+                            None,
+                            false,
                             auto_heal,
                         )
                         .map_err(|e| anyhow!(e))?;
+                    if !healed.is_empty() {
+                        mutated_disk = true;
+                    }
                 }
                 match vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(root, false) {
-                    Ok(_) => Ok(()),
+                    Ok(_) => {}
                     Err(_) if auto_heal => {
                         eprintln!("    [auto-heal] wiki_sync drift; writing...");
                         vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(root, true)
                             .map(|_| ())
-                            .map_err(|e| anyhow!(e))
+                            .map_err(|e| anyhow!(e))?;
+                        mutated_disk = true;
                     }
-                    Err(e) => Err(anyhow!(e)),
+                    Err(e) => return Err(anyhow!(e)),
+                }
+                let inplace_check = if mutated_disk {
+                    vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+                        root, false,
+                    )
+                } else {
+                    inplace_preflight
+                };
+                match inplace_check {
+                    Ok(_) => Ok(()),
+                    Err(err) if auto_heal && !err.is_marker_syntax_error() => {
+                        eprintln!(
+                            "    [auto-heal] wiki_sync in-place openwiki:auto drift; writing..."
+                        );
+                        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+                            root, true,
+                        )
+                        .map(|_| ())
+                        .map_err(|e| anyhow!(e.to_string()))
+                    }
+                    Err(err) => Err(anyhow!(err.to_string())),
                 }
             },
             regen: Some(&["ci", "wiki-sync", "--write"]),
@@ -870,6 +910,140 @@ pre-push:
         assert!(
             failures.is_empty(),
             "real-tree lefthook parity failures:\n{failures:#?}"
+        );
+    }
+
+    #[test]
+    fn wiki_sync_stage_auto_heals_stale_inplace_regions_fails_closed_on_malformed_markers_and_locks_regen_parity()
+     {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("docs/src/architecture")).unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/layers.toml"),
+            "[crates]\ndemo = { layer = 0, kind = \"library\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/where-things-live.md"),
+            "# Where Things Live\n\n<!-- openwiki:auto:start id=\"workspace-layer-summary\" -->\nstale\n<!-- openwiki:auto:end -->\n",
+        )
+        .unwrap();
+
+        let stages = ssot_drift_stages();
+        let stage = stages
+            .iter()
+            .find(|s| s.name == "wiki_sync")
+            .expect("wiki_sync stage must exist");
+
+        // 1. Check fails on stale hubs/region, auto-heal fixes both, recheck passes
+        assert!(
+            (stage.run)(root, false).is_err(),
+            "wiki_sync check must fail on missing hubs / stale in-place region"
+        );
+        (stage.run)(root, true).expect("wiki_sync auto-heal must succeed");
+        (stage.run)(root, false).expect("wiki_sync recheck must pass after auto-heal");
+
+        let healed =
+            std::fs::read_to_string(root.join("docs/src/architecture/where-things-live.md"))
+                .unwrap();
+        assert!(
+            !healed.contains("\nstale\n"),
+            "in-place region must be healed: {healed}"
+        );
+        assert!(
+            healed.contains("l0-pure-types.generated.md"),
+            "healed region must reference subsystem hubs: {healed}"
+        );
+
+        // 2. Malformed marker fails closed even when auto_heal == true, and prevents partial
+        // shifted-anchor writes on disk when a dirty source file is present.
+        let git = |args: &[&str]| {
+            // vox-arch-check: allow git-exec — isolated tempdir test fixture git repo setup.
+            let mut cmd = std::process::Command::new("git");
+            for (k, _) in std::env::vars() {
+                if k.starts_with("GIT_") {
+                    cmd.env_remove(k);
+                }
+            }
+            let out = cmd
+                .current_dir(root)
+                .args(args)
+                .output()
+                .expect("spawn git");
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        std::fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        std::fs::write(
+            root.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/demo\"]\nresolver = \"2\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "pub fn demo_fn() -> u32 {\n    1\n}\n",
+        )
+        .unwrap();
+        let anchor_doc = root.join("docs/src/architecture/anchor-note.md");
+        let orig_anchor_doc =
+            "# Anchor Note\n\nSee [`demo_fn`](../../../crates/demo/src/lib.rs#L1-L3).\n";
+        std::fs::write(&anchor_doc, orig_anchor_doc).unwrap();
+        git(&["init"]);
+        git(&["config", "user.email", "test@vox.dev"]);
+        git(&["config", "user.name", "test"]);
+        git(&["config", "commit.gpgsign", "false"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-m", "init"]);
+
+        // Dirty crates/demo/src/lib.rs so demo_fn shifts to L4-L6, and break marker in where-things-live.md
+        std::fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "// shift 1\n// shift 2\n// shift 3\npub fn demo_fn() -> u32 {\n    1\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("docs/src/architecture/where-things-live.md"),
+            "# Where Things Live\n\n<!-- openwiki:auto:start -->\n",
+        )
+        .unwrap();
+        assert!(
+            (stage.run)(root, true).is_err(),
+            "wiki_sync must fail closed on malformed markers even when auto_heal=true"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&anchor_doc).unwrap(),
+            orig_anchor_doc,
+            "malformed marker preflight must prevent partial shifted-anchor writes on disk"
+        );
+
+        // 3. regen_parity_failures passes on real scripts/ssot-regen.vox and catches --since-commit
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let vox_path = repo_root.join("scripts/ssot-regen.vox");
+        let real_vox = std::fs::read_to_string(&vox_path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {e}", vox_path.display()));
+        assert!(
+            regen_parity_failures(&real_vox, &stages, REGEN_ONLY).is_empty(),
+            "real scripts/ssot-regen.vox must pass regen_parity_failures"
+        );
+        let mutated_vox = real_vox.replace(
+            "\"ci\", \"wiki-sync\", \"--write\"",
+            "\"ci\", \"wiki-sync\", \"--write\", \"--since-commit\", \"HEAD~1\"",
+        );
+        assert_ne!(mutated_vox, real_vox, "mutation must change ssot-regen.vox");
+        let failures = regen_parity_failures(&mutated_vox, &stages, REGEN_ONLY);
+        assert!(
+            !failures.is_empty(),
+            "regen_parity_failures must reject dynamic --since-commit in ssot-regen.vox"
         );
     }
 }

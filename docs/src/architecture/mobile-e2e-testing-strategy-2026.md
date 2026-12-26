@@ -2,7 +2,7 @@
 title: "Mobile E2E Testing Strategy Plan"
 description: "Implementation plan outlining the transition to Tauri 2 mobile E2E testing, build pipelines, deployment automation, and mobile-specific features."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
 training_rationale: "Defines the strategy and phases for mobile E2E testing and deployment using Tauri 2."
 ---

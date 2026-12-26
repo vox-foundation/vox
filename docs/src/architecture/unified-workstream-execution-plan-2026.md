@@ -2,7 +2,7 @@
 title: "Unified Workstream & Worktree Execution Master Plan (2026 Q4)"
 description: "Single-branch, dependency-ordered master plan unifying all six parallel GSD workstreams and four feature worktrees for execution under Antigravity IDE with Gemini 3.8 Flash and Gemini 4 Argon."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 sort_order: 15
 topic: "agent-orchestrator"
 domain: "orchestration"

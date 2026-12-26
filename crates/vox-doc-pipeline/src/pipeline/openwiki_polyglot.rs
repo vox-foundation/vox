@@ -123,28 +123,43 @@ pub struct OpenWikiDiffReport {
     pub has_changes: bool,
 }
 
-/// Extract deterministic `<!-- openwiki:auto:start id="..." --> ... <!-- openwiki:auto:end -->`
-/// blocks keyed by region `id`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AutoCommentDelim {
+    Html,
+    Mdx,
+}
+
+/// Extract deterministic `openwiki:auto` regions keyed by region `id`, skipping CommonMark
+/// fenced code blocks and supporting both HTML (`<!-- openwiki:auto:... -->`) and MDX JSX
+/// (`{/* openwiki:auto:... */}`) comment markers with matching delimiter styles.
 pub fn extract_openwiki_auto_regions(markdown: &str) -> BTreeMap<String, String> {
     let mut regions = BTreeMap::new();
-    let mut active: Option<(String, Vec<String>)> = None;
+    let mut active: Option<(AutoCommentDelim, String, Vec<String>)> = None;
+    let mut fences = crate::pipeline::openwiki_inplace::CodeFenceTracker::default();
 
     for raw_line in markdown.lines() {
-        let trimmed = raw_line.trim();
-        if let Some(id) = parse_auto_start_id(trimmed) {
-            if let Some((prev_id, buf)) = active.take() {
-                regions.insert(prev_id, buf.join("\n").trim().to_string());
+        let in_fence = fences.step(raw_line);
+        if !in_fence {
+            let trimmed = raw_line.trim();
+            if let Some((delim, id)) = parse_auto_start(trimmed) {
+                if let Some((_, prev_id, buf)) = active.take() {
+                    regions.insert(prev_id, buf.join("\n").trim().to_string());
+                }
+                active = Some((delim, id, Vec::new()));
+                continue;
             }
-            active = Some((id, Vec::new()));
-            continue;
-        }
-        if is_auto_end_marker(trimmed) {
-            if let Some((id, buf)) = active.take() {
-                regions.insert(id, buf.join("\n").trim().to_string());
+            if let Some(end_delim) = parse_auto_end(trimmed)
+                && active
+                    .as_ref()
+                    .is_some_and(|(open_delim, _, _)| *open_delim == end_delim)
+            {
+                if let Some((_, id, buf)) = active.take() {
+                    regions.insert(id, buf.join("\n").trim().to_string());
+                }
+                continue;
             }
-            continue;
         }
-        if let Some((_, ref mut buf)) = active {
+        if let Some((_, _, ref mut buf)) = active {
             buf.push(raw_line.to_string());
         }
     }
@@ -152,7 +167,7 @@ pub fn extract_openwiki_auto_regions(markdown: &str) -> BTreeMap<String, String>
 }
 
 /// Merge generated deterministic regions into `existing_markdown`, preserving 100% of human prose,
-/// frontmatter, custom headings, and comments outside `openwiki:auto` fences.
+/// frontmatter, custom headings, fenced code examples, and comments outside `openwiki:auto` fences.
 pub fn merge_openwiki_auto_regions(
     existing_markdown: &str,
     generated_regions: &BTreeMap<String, String>,
@@ -161,13 +176,23 @@ pub fn merge_openwiki_auto_regions(
     let mut out_lines: Vec<String> = Vec::new();
     let mut updated_ids: Vec<String> = Vec::new();
     let mut seen_ids: BTreeSet<String> = BTreeSet::new();
-    let mut active_id: Option<String> = None;
+    let mut active: Option<(AutoCommentDelim, String)> = None;
     let mut existing_buf: Vec<String> = Vec::new();
+    let mut fences = crate::pipeline::openwiki_inplace::CodeFenceTracker::default();
 
     for line in norm.lines() {
+        if fences.step(line) {
+            if active.is_some() {
+                existing_buf.push(line.to_string());
+            } else {
+                out_lines.push(line.to_string());
+            }
+            continue;
+        }
+
         let trimmed = line.trim();
-        if let Some(ref cur_id) = active_id {
-            if is_auto_end_marker(trimmed) {
+        if let Some((open_delim, ref cur_id)) = active {
+            if parse_auto_end(trimmed) == Some(open_delim) {
                 let old_body = existing_buf.join("\n").trim().to_string();
                 let replacement = generated_regions
                     .get(cur_id)
@@ -182,7 +207,7 @@ pub fn merge_openwiki_auto_regions(
                     }
                 }
                 out_lines.push(line.to_string());
-                active_id = None;
+                active = None;
                 existing_buf.clear();
             } else {
                 existing_buf.push(line.to_string());
@@ -190,17 +215,17 @@ pub fn merge_openwiki_auto_regions(
             continue;
         }
 
-        if let Some(id) = parse_auto_start_id(trimmed) {
+        if let Some((delim, id)) = parse_auto_start(trimmed) {
             seen_ids.insert(id.clone());
             out_lines.push(line.to_string());
-            active_id = Some(id);
+            active = Some((delim, id));
             existing_buf.clear();
         } else {
             out_lines.push(line.to_string());
         }
     }
 
-    if let Some(unclosed) = active_id {
+    if let Some((_, unclosed)) = active {
         return Err(format!(
             "unclosed openwiki:auto:start fence for id `{unclosed}`"
         ));
@@ -232,34 +257,53 @@ pub fn merge_openwiki_auto_regions(
     Ok((merged, updated_ids))
 }
 
-fn parse_auto_start_id(trimmed_line: &str) -> Option<String> {
-    if !trimmed_line.starts_with("<!--") || !trimmed_line.ends_with("-->") {
+fn strip_auto_comment_inner(trimmed_line: &str) -> Option<(AutoCommentDelim, &str)> {
+    if let Some(rest) = trimmed_line.strip_prefix("<!--") {
+        let body = rest.strip_suffix("-->")?;
+        if body.contains("-->") {
+            return None;
+        }
+        Some((AutoCommentDelim::Html, body.trim()))
+    } else if let Some(rest) = trimmed_line.strip_prefix("{/*") {
+        let body = rest.strip_suffix("*/}")?;
+        if body.contains("*/}") {
+            return None;
+        }
+        Some((AutoCommentDelim::Mdx, body.trim()))
+    } else {
+        None
+    }
+}
+
+fn parse_auto_start(trimmed_line: &str) -> Option<(AutoCommentDelim, String)> {
+    let (delim, inner) = strip_auto_comment_inner(trimmed_line)?;
+    let after_start = inner.strip_prefix("openwiki:auto:start")?;
+    if !after_start.starts_with(char::is_whitespace) {
         return None;
     }
-    let inner = trimmed_line
-        .trim_start_matches("<!--")
-        .trim_end_matches("-->")
-        .trim();
-    let rest = inner.strip_prefix("openwiki:auto:start")?.trim();
+    let rest = after_start.trim();
     let after_id = rest.strip_prefix("id=")?.trim();
     let quote = after_id.chars().next()?;
     if quote != '"' && quote != '\'' {
         return None;
     }
     let end = after_id[1..].find(quote)?;
+    let trailing = after_id[1 + end + 1..].trim();
+    if !trailing.is_empty() {
+        return None;
+    }
     let id = after_id[1..1 + end].trim();
-    (!id.is_empty()).then(|| id.to_string())
+    (!id.is_empty()).then(|| (delim, id.to_string()))
 }
 
-fn is_auto_end_marker(trimmed_line: &str) -> bool {
-    if !trimmed_line.starts_with("<!--") || !trimmed_line.ends_with("-->") {
-        return false;
+fn parse_auto_end(trimmed_line: &str) -> Option<AutoCommentDelim> {
+    let (delim, inner) = strip_auto_comment_inner(trimmed_line)?;
+    let after_end = inner.strip_prefix("openwiki:auto:end")?;
+    if after_end.is_empty() || after_end.starts_with(char::is_whitespace) {
+        Some(delim)
+    } else {
+        None
     }
-    let inner = trimmed_line
-        .trim_start_matches("<!--")
-        .trim_end_matches("-->")
-        .trim();
-    inner == "openwiki:auto:end" || inner.starts_with("openwiki:auto:end ")
 }
 
 fn is_ignored_dir_name(
@@ -306,7 +350,7 @@ fn module_group(rel_path: &str) -> String {
     }
 }
 
-fn escape_cell(s: &str) -> String {
+pub(crate) fn escape_cell(s: &str) -> String {
     s.replace('\r', "")
         .replace('\n', " ")
         .replace('|', "\\|")
@@ -316,7 +360,12 @@ fn escape_cell(s: &str) -> String {
 
 /// Markdown link to a repo-relative source span. `up` is how many directories the page sits below
 /// the repo root (`docs/wiki/x.md` → 2, `docs/src/openwiki/x.md` → 3).
-fn anchor_markdown(rel_path: &str, start_line: usize, end_line: usize, up: usize) -> String {
+pub(crate) fn anchor_markdown(
+    rel_path: &str,
+    start_line: usize,
+    end_line: usize,
+    up: usize,
+) -> String {
     let norm = rel_path.replace('\\', "/");
     let prefix = "../".repeat(up);
     if end_line > start_line {
@@ -1532,7 +1581,11 @@ fn render_okf_frontmatter(title: &str, description: &str, topic: &str, domain: &
     )
 }
 
-fn render_symbol_table(items: &[PolyglotSymbolAnchor], empty_note: &str, up: usize) -> String {
+pub(crate) fn render_symbol_table(
+    items: &[PolyglotSymbolAnchor],
+    empty_note: &str,
+    up: usize,
+) -> String {
     if items.is_empty() {
         return format!("{empty_note}\n");
     }
@@ -2023,9 +2076,19 @@ pub fn openwiki_build(
     write: bool,
     output_override: Option<&Path>,
 ) -> Result<OpenWikiBuildReport, String> {
-    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
     let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let pages = render_polyglot_openwiki_pages_at(&snapshot, pages_up(repo_root, output_override))?;
+    openwiki_build_with_snapshot(repo_root, &snapshot, write, output_override)
+}
+
+/// Build or check 5-layer Polyglot OpenWiki pages reusing a pre-extracted `&PolyglotWikiSnapshot`.
+pub fn openwiki_build_with_snapshot(
+    repo_root: &Path,
+    snapshot: &PolyglotWikiSnapshot,
+    write: bool,
+    output_override: Option<&Path>,
+) -> Result<OpenWikiBuildReport, String> {
+    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
+    let pages = render_polyglot_openwiki_pages_at(snapshot, pages_up(repo_root, output_override))?;
 
     if write {
         fs::create_dir_all(&wiki_dir)
@@ -2133,7 +2196,7 @@ pub fn openwiki_build(
         repo_root: repo_root.display().to_string(),
         output_dir: wiki_dir.display().to_string(),
         manifest_path: manifest_path.display().to_string(),
-        detected_stacks: snapshot.detected_stacks,
+        detected_stacks: snapshot.detected_stacks.clone(),
         generated_pages,
         updated_pages,
         unchanged_pages,
@@ -2202,9 +2265,18 @@ pub fn openwiki_diff(
     repo_root: &Path,
     output_override: Option<&Path>,
 ) -> Result<OpenWikiDiffReport, String> {
-    let (wiki_dir, _) = resolve_paths(repo_root, output_override);
     let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let specs = render_polyglot_openwiki_pages_at(&snapshot, pages_up(repo_root, output_override))?;
+    openwiki_diff_with_snapshot(repo_root, &snapshot, output_override)
+}
+
+/// Preview deterministic OpenWiki updates without writing files, reusing a pre-extracted `&PolyglotWikiSnapshot`.
+pub fn openwiki_diff_with_snapshot(
+    repo_root: &Path,
+    snapshot: &PolyglotWikiSnapshot,
+    output_override: Option<&Path>,
+) -> Result<OpenWikiDiffReport, String> {
+    let (wiki_dir, _) = resolve_paths(repo_root, output_override);
+    let specs = render_polyglot_openwiki_pages_at(snapshot, pages_up(repo_root, output_override))?;
     let mut diffs = Vec::new();
     let mut has_changes = false;
 
@@ -2241,7 +2313,7 @@ pub fn openwiki_diff(
 
     Ok(OpenWikiDiffReport {
         wiki_dir: wiki_dir.display().to_string(),
-        detected_stacks: snapshot.detected_stacks,
+        detected_stacks: snapshot.detected_stacks.clone(),
         diffs,
         has_changes,
     })
@@ -2250,3 +2322,63 @@ pub fn openwiki_diff(
 #[cfg(test)]
 #[path = "openwiki_polyglot_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod fence_merge_regression_tests {
+    use super::*;
+
+    #[test]
+    fn merge_openwiki_auto_regions_preserves_fenced_examples_and_enforces_delimiter_and_whitespace()
+    {
+        let existing = concat!(
+            "# Demo\n\n",
+            "```markdown\n",
+            "<!-- openwiki:auto:start id=\"repo-overview\" -->\n",
+            "fenced example body must stay verbatim\n",
+            "<!-- openwiki:auto:end -->\n",
+            "```\n\n",
+            "<!-- openwiki:auto:start id=\"repo-overview\" -->\n",
+            "stale live body\n",
+            "<!-- openwiki:auto:end -->\n",
+        );
+        let mut regions = BTreeMap::new();
+        regions.insert("repo-overview".to_string(), "fresh live body".to_string());
+
+        let (merged, updated) = merge_openwiki_auto_regions(existing, &regions).expect("merge");
+        assert_eq!(updated, vec!["repo-overview".to_string()]);
+        assert!(
+            merged.contains("fenced example body must stay verbatim"),
+            "fenced example must not be overwritten:\n{merged}"
+        );
+        assert!(
+            merged.contains("fresh live body"),
+            "live region must be updated:\n{merged}"
+        );
+        assert!(
+            !merged.contains("stale live body"),
+            "stale live body must be replaced:\n{merged}"
+        );
+
+        // Missing whitespace between `start` and `id=` must NOT parse as a marker.
+        assert!(parse_auto_start("<!-- openwiki:auto:startid=\"foo\" -->").is_none());
+        let extracted_no_ws = extract_openwiki_auto_regions(
+            "<!-- openwiki:auto:startid=\"foo\" -->\nbody\n<!-- openwiki:auto:end -->\n",
+        );
+        assert!(extracted_no_ws.is_empty(), "{extracted_no_ws:?}");
+
+        // Mismatched delimiter styles (HTML start + JSX end) must NOT close the region.
+        let mismatched = concat!(
+            "<!-- openwiki:auto:start id=\"repo-overview\" -->\n",
+            "body\n",
+            "{/* openwiki:auto:end */}\n",
+        );
+        assert!(
+            merge_openwiki_auto_regions(mismatched, &regions).is_err(),
+            "mismatched JSX end must not close HTML start in merge"
+        );
+        assert!(
+            extract_openwiki_auto_regions(mismatched).is_empty(),
+            "mismatched JSX end must not close HTML start in extract"
+        );
+    }
+}

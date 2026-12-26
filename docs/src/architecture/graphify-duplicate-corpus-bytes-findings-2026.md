@@ -2,6 +2,7 @@
 title: "Graphify duplicate-corpus bytes findings (2026-09)"
 description: "Investigates the claimed three byte-identical 12,890,417-byte graphify corpora: verifies which are actually identical, why, and what the fix would be."
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # Graphify duplicate-corpus bytes — findings (2026-09)

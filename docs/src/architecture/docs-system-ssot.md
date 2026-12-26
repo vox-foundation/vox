@@ -37,9 +37,12 @@ page, read governance. If a docs gate failed, or you are adding a generator or g
 
 ## 2. Site build (`docs-astro/`)
 
-1. **Mirror.** `docs-astro/scripts/setup-content.mjs` (run by `predev`/`prebuild`) builds
-   `docs-astro/src/content/docs/` as symlinks into `docs/src/`, skipping `archive`,
-   `.well-known`, and `SUMMARY.md`.
+1. **Mirror & page index.** `docs-astro/scripts/setup-content.mjs` (run by `predev`/`prebuild`)
+   builds `docs-astro/src/content/docs/` as symlinks into `docs/src/`, skipping `archive`,
+   `.well-known`, `SUMMARY.md`, and managed `# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS`
+   source pages from `docs-astro/public/_redirects`; `docs-astro/src/utils/sidebar.mjs` and
+   `docs-astro/src/utils/page-index.mjs` apply the same exclusions when building navigation and
+   the site page index.
 2. **Repo mounts.** `docs-astro/src/utils/repo-mounts.mjs` mounts repo Markdown that docs pages
    link to, plus the `always_mount` list in
    `contracts/documentation/site-mounted-repo-docs.v1.json`. `never_mount_prefixes` excludes
@@ -57,9 +60,15 @@ page, read governance. If a docs gate failed, or you are adding a generator or g
 6. **Freshness banners.** `src/utils/docs-freshness.mjs` reads
    `contracts/reports/docs-freshness/ledger.v1.json`. `lastUpdated` comes from Git history
    (`git-dates.mjs`), so never hand-write `last_updated`.
-7. **Deploy.** `.github/workflows/docs-deploy.yml` on push to `main`: `cargo run -p
-   vox-doc-pipeline`, `pnpm build`, publish to GitHub Pages and Cloudflare Pages, then a
-   Playwright smoke test against the live site. Failures open a `docs-deploy-broken` issue.
+7. **Deploy.** `.github/workflows/docs-deploy.yml` on push to `main` (watching
+   `contracts/reports/docs-freshness/ledger.v1.json` specifically alongside `docs/**` and
+   `docs-astro/**` — never wildcard `contracts/reports/docs-freshness/**` — so merged freshness
+   ledger updates redeploy voxlang.org without churning on other freshness reports):
+   `cargo run -p vox-doc-pipeline`, `pnpm build`, publish to GitHub Pages and Cloudflare Pages,
+   then a Playwright smoke test against the live site. Merges enqueued via `SSOT_AUTOREGEN_TOKEN`
+   (or human merges of `bot/doc-self-heal-*` Draft PRs) trigger `docs-deploy.yml`, whereas raw
+   `GITHUB_TOKEN` pushes do not trigger downstream workflows. Failures open a `docs-deploy-broken`
+   issue.
 
 ## 3. Generated pages
 
@@ -75,7 +84,7 @@ Never hand-edit a `*.generated.md`. Fix the generator or its input contract.
 | `docs/src/index.mdx` front page text | `vox ci command-sync` | `README.md` |
 | `reference/plugin-catalog.generated.md`, `distribution-bundles.generated.md` | `vox ci generate-plugin-catalog-docs` | plugin catalog |
 | `api/<crate>.generated.md`, `api/index.generated.md` | `vox ci crate-api-sync` | crate sources |
-| `architecture/subsystems/*.generated.md` & polyglot pages in the repo docs root (`docs/src/openwiki/` on Vox) | `vox ci wiki-sync` (`--polyglot`, `--heal`) | `docs/src/architecture/layers.toml` + `Cargo.toml` (or polyglot source/manifests) |
+| `architecture/subsystems/*.generated.md`, in-place `docs/src/` `openwiki:auto` regions (zero `docs/src/openwiki/` or `docs/wiki/` on Vox), & external-repo `--polyglot` pages | `vox ci wiki-sync` (`--write`, `--since-commit`, `--polyglot`, `--heal`, `--auto-apply`) | `docs/src/architecture/layers.toml`, `Cargo.toml`, source ASTs, & canonical `docs/src/` markers |
 | `.well-known/llms.txt` generated block | `vox ci capability-index` | capability contracts |
 | `.cursorignore`, `.aiignore`, `.aiexclude` | `vox ci sync-ignore-files` | `.voxignore` |
 
@@ -87,6 +96,32 @@ job in `.github/workflows/ci.yml` runs `scripts/ssot-regen.vox`, commits `chore(
 auto-regenerate …`, and the gate re-verifies. The `ssot_regen_parity` stage verifies that
 `scripts/ssot-regen.vox` matches the stage table. Do not open "regenerate after merge"
 commits by hand.
+
+### Live Regenerator & Living-Region Inventory (Auto-Synced)
+
+<!-- openwiki:auto:start id="docs-ssot-generator-inventory" -->
+| Order | Generator Command | Source Anchor |
+|---|---|---|
+| 1 | `vox ci operations-sync --target all --write` | [`scripts/ssot-regen.vox#L27`](../../../scripts/ssot-regen.vox#L27) |
+| 2 | `vox ci command-sync --write` | [`scripts/ssot-regen.vox#L28`](../../../scripts/ssot-regen.vox#L28) |
+| 3 | `vox ci generate-plugin-catalog-docs` | [`scripts/ssot-regen.vox#L29`](../../../scripts/ssot-regen.vox#L29) |
+| 4 | `vox ci plugin-catalog-sync --write` | [`scripts/ssot-regen.vox#L30`](../../../scripts/ssot-regen.vox#L30) |
+| 5 | `vox ci plugin-surface-sync --write` | [`scripts/ssot-regen.vox#L31`](../../../scripts/ssot-regen.vox#L31) |
+| 6 | `vox ci plugin-skill-parity --write` | [`scripts/ssot-regen.vox#L32`](../../../scripts/ssot-regen.vox#L32) |
+| 7 | `vox ci gui-version-sync --write` | [`scripts/ssot-regen.vox#L33`](../../../scripts/ssot-regen.vox#L33) |
+| 8 | `vox ci capability-sync --write` | [`scripts/ssot-regen.vox#L34`](../../../scripts/ssot-regen.vox#L34) |
+| 9 | `vox ci gui-surface-coverage --write` | [`scripts/ssot-regen.vox#L35`](../../../scripts/ssot-regen.vox#L35) |
+| 10 | `vox ci gui-surface-registry --write` | [`scripts/ssot-regen.vox#L36`](../../../scripts/ssot-regen.vox#L36) |
+| 11 | `vox ci capability-index --write` | [`scripts/ssot-regen.vox#L37`](../../../scripts/ssot-regen.vox#L37) |
+| 12 | `vox ci crate-api-sync --write` | [`scripts/ssot-regen.vox#L38`](../../../scripts/ssot-regen.vox#L38) |
+| 13 | `vox ci wiki-sync --write` | [`scripts/ssot-regen.vox#L43`](../../../scripts/ssot-regen.vox#L43) |
+| 14 | `vox ci affected-crates --regen --out contracts/ci/crate-graph.v1.json` | [`scripts/ssot-regen.vox#L44`](../../../scripts/ssot-regen.vox#L44) |
+| 15 | `vox ci crate-build-map-parity --write` | [`scripts/ssot-regen.vox#L46`](../../../scripts/ssot-regen.vox#L46) |
+| 16 | `vox ci test-inventory --output contracts/reports/test-inventory.v1.json` | [`scripts/ssot-regen.vox#L49`](../../../scripts/ssot-regen.vox#L49) |
+| 17 | `vox ci config-gui-codegen --kb-facets` | [`scripts/ssot-regen.vox#L50`](../../../scripts/ssot-regen.vox#L50) |
+
+Active subsystem architecture hubs under `docs/src/architecture/subsystems/`: **7** (`*.generated.md`).
+<!-- openwiki:auto:end -->
 
 ## 4. Gates: what catches which drift
 
@@ -102,7 +137,7 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: ssot-autoregen --> `ssot-autoregen` job | Same drift on a PR | ci.yml (same-repo) | **fix** (bot commit) |
 | <!-- gate: check-links --> `vox ci check-links` | Broken internal Markdown links; a missing `docs/src` or target is an error; expired, unneeded or unused allowlist entries fail | pre-push fast, pre-push complete, docs-quality.yml | report |
 | <!-- gate: starlight-links --> `starlight-links-validator` | Broken internal links and hashes in the built site | docs-quality.yml, docs-deploy.yml | report (fatal) |
-| <!-- gate: external-links --> Lychee link checker | Broken links, including external; offline on built site in PRs, external weekly triage into `external-links.v1.json` + `.lycheeignore` proposals | docs-quality.yml (offline), docs-drift-refresh.yml (weekly) | report (non-blocking draft PR) |
+| <!-- gate: external-links --> Lychee link checker | Broken links, including external; offline on built site in PRs, external daily triage into `external-links.v1.json` + isolated `--draft` `.lycheeignore` proposals (`bot/docs-lychee-triage`) | docs-quality.yml (offline), docs-drift-refresh.yml (daily) | report (isolated draft PR) |
 | <!-- gate: check-drift --> `vox audit docs --check-drift` | New freshness deficits on reader-facing `status: current` pages | docs-quality.yml | report |
 | <!-- gate: retired-symbol-check --> Retired-symbol check | Prose using symbols in `contracts/documentation/retired-symbols.v1.yaml`; `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md` and `.cursor/rules` are mandatory inputs | pre-push complete, nightly.yml | report |
 | <!-- gate: canonical-map-verify --> `canonical-map-verify` | A second canonical doc for a registered domain | pre-push complete, docs-quality.yml | report |
@@ -112,7 +147,8 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: overlay-parity --> Overlay parity (`overlay_parity` ssot-drift stage) | An overlay line contradicting a claim in `contracts/documentation/overlay-claims.v1.yaml`; a claim whose `AGENTS.md` anchor vanished; a missing overlay file | ssot-drift, pre-push fast, ci.yml | report |
 | <!-- gate: docs-cli-claims --> CLI-claims check (`docs_cli_claims` ssot-drift stage) | A prescriptive `vox` command or flag in agent files or reader-facing `status: current` pages that the clap tree (union the registry for feature-gated groups) does not define; a shipped command described as planned | ssot-drift, pre-push fast, ci.yml | report |
 | <!-- gate: docs-orphan-pages --> Orphan-page check (`docs_orphan_pages` ssot-drift stage) | A docs page that no other docs page or root guide links to (index, generated, archive pages exempt; reader-facing gated at zero, whole-tree reported) | ssot-drift, pre-push fast, ci.yml | report |
-| <!-- gate: docs-drift-refresh --> Weekly docs drift refresh & link triage (`docs-drift-refresh.yml` + `scripts/lychee-triage.vox`) | Idempotent refresh of freshness ledger (`ledger.v1.json`), reality findings/metrics (`findings.v1.json`, `metrics.v1.json`), and sorted external-link triage (`external-links.v1.json` + 403/429/5xx `.lycheeignore` proposals) on `bot/docs-drift-refresh` | docs-drift-refresh.yml (weekly) | non-blocking draft PR (never auto-merged) |
+| <!-- gate: docs-drift-refresh --> Daily docs drift refresh & link triage (`docs-drift-refresh.yml` + `scripts/lychee-triage.vox`) | Conflict-free daily refresh of Tier-1 OpenWiki living regions (`wiki-sync --write --since-commit`), freshness ledger (`ledger.v1.json`), reality findings/metrics (`findings.v1.json`, `metrics.v1.json`), test inventory, curated `llms.txt`, and external-link triage (`external-links.v1.json`) on `bot/docs-drift-refresh`, plus isolated 403/429/5xx `.lycheeignore` proposals on `bot/docs-lychee-triage` | docs-drift-refresh.yml (daily) | merge-queue PR via `SSOT_AUTOREGEN_TOKEN` (`--draft` fallback); `.lycheeignore` draft PR only |
+| <!-- gate: docs-self-heal --> Guarded Tier-2 OpenWiki claim verification & self-heal Draft PRs (`docs-self-heal.yml` + `scripts/docs-fix-drafts.vox`) | Bounded Clavis-backed (`VOX_SECRETS_BACKEND=env_only`) NLI claim verification (`llm-verify-cache.v1.json`), PR outcome reconciliation (`bot-metrics.v1.json`), and `<= 3` human-reviewed `bot/doc-self-heal-*` section-rewrite Draft PRs gated by `run_self_heal_bot_check` | docs-self-heal.yml (daily) | draft PRs only (never auto-merged) |
 | <!-- gate: docs-system-parity --> Docs-system SSOT parity (`docs_system_parity` ssot-drift stage) | §4 gate rows, `Where it runs` targets/workflows, `GATE_PROBES` code anchors, and closed-gap status in `docs-system-ssot.md` | ssot-drift, pre-push fast, ci.yml | report |
 
 The pre-push hook (`lefthook.yml` → `vox ci pre-push`) retries once after regenerating fmt,
@@ -140,7 +176,7 @@ These track Phase 343 (*Docs System SSOT and Automated Drift Control*) status.
 
 ### Open gaps
 
-- <!-- gap: prose-behavior-drift --> **Prose behavior drift and manual governance cadence.** Semantic claims in narrative prose now receive Tier-2 four-gate verified proposal assistance via `kb_heal_proposals` (`openwiki_heal` + `vox_search::promotion`), while final application/demotion decisions and governance review cadences remain operator-reviewed.
+- <!-- gap: prose-behavior-drift --> **Prose behavior drift and manual governance cadence.** Semantic claims in narrative prose now receive bounded Clavis-backed NLI verification (`vox audit docs --verify-llm`), Tier-2 four-gate verified `SectionRewriteTarget` prose diffs via `kb_heal_proposals` (`openwiki_heal` + `openwiki_llm` + `wiki_heal_approve`), and guarded `docs-self-heal.yml` Draft PRs, while final approval/merge decisions and governance review cadences remain human-reviewed.
 
 ### Closed in Phase 343
 
@@ -148,7 +184,7 @@ These track Phase 343 (*Docs System SSOT and Automated Drift Control*) status.
 - <!-- gap: aspirational-cli-claim --> **Closed (Phase 343):** Nonexistent or mislabelled CLI commands/flags in docs and overlays are checked by `docs_cli_claims` (`ssot-drift`).
 - <!-- gap: silent-noop-guard --> **Closed (Phase 343):** Missing-input no-ops in docs/link guards were removed and mutation-tested.
 - <!-- gap: orphan-page --> **Closed (Phase 343):** Unreachable reader-facing docs pages are blocked by `docs_orphan_pages` (`ssot-drift`).
-- <!-- gap: dormant-freshness-ledger --> **Closed (Phase 343):** Weekly freshness ledger, reality findings/metrics, and docs self-heal reporting now run idempotently in `.github/workflows/docs-drift-refresh.yml` (draft PR on `bot/docs-drift-refresh`); `docs-self-heal.yml` is strictly read-only.
+- <!-- gap: dormant-freshness-ledger --> **Closed (Phase 343):** Daily deterministic freshness ledger, reality findings/metrics, curated `llms.txt`, and `--since-commit` Tier-1 living-region updates run in `.github/workflows/docs-drift-refresh.yml` (`bot/docs-drift-refresh` via `SSOT_AUTOREGEN_TOKEN` merge queue with `--draft` fallback, isolating `.lycheeignore` proposals onto `--draft` `bot/docs-lychee-triage`), while `.github/workflows/docs-self-heal.yml` runs a least-privilege read-only verify/eval job plus a `schedule`/`workflow_dispatch`-only guarded Draft-PR job (`<= 3` `bot/doc-self-heal-*` Draft PRs, single writer of `bot-metrics.v1.json` and `llm-verify-cache.v1.json`, never auto-merged).
 - <!-- gap: blocking-external-links --> **Closed (Phase 343):** Blocking `link_checker.yml` is retired; external links run non-blockingly in `docs-drift-refresh.yml` with `scripts/lychee-triage.vox`.
 
 ## 7. Changing the system
