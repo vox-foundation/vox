@@ -4228,7 +4228,7 @@
       "implicit": false,
       "title": "Approvals Allowlist Add",
       "description_model": "CLI operation `vox approvals allowlist add`",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -4253,7 +4253,7 @@
       "implicit": false,
       "title": "Approvals Approve",
       "description_model": "CLI operation `vox approvals approve`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -4277,7 +4277,7 @@
       "implicit": false,
       "title": "Approvals Reject",
       "description_model": "CLI operation `vox approvals reject`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -5792,7 +5792,7 @@
       "implicit": false,
       "title": "Chat Fork",
       "description_model": "CLI operation `vox chat fork`",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -5816,7 +5816,7 @@
       "implicit": false,
       "title": "Chat Posture",
       "description_model": "CLI operation `vox chat posture`",
-      "side_effect_class": "local_write",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -5828,7 +5828,7 @@
       "implicit": false,
       "title": "Chat Rewind",
       "description_model": "CLI operation `vox chat rewind`",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -14180,7 +14180,7 @@
       "implicit": false,
       "title": "Model Set",
       "description_model": "CLI operation `vox model set`",
-      "side_effect_class": "local_write",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -16916,7 +16916,7 @@
       "implicit": false,
       "title": "Tasks Cancel",
       "description_model": "CLI operation `vox tasks cancel`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "destructive",
       "curated": true
     },
     {
@@ -16928,7 +16928,7 @@
       "implicit": false,
       "title": "Tasks Done",
       "description_model": "CLI operation `vox tasks done`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -16952,7 +16952,7 @@
       "implicit": false,
       "title": "Tasks Rename",
       "description_model": "CLI operation `vox tasks rename`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -16964,7 +16964,7 @@
       "implicit": false,
       "title": "Tasks Reprioritize",
       "description_model": "CLI operation `vox tasks reprioritize`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -16976,7 +16976,7 @@
       "implicit": false,
       "title": "Tasks Submit",
       "description_model": "CLI operation `vox tasks submit`",
-      "side_effect_class": "remote_mutation",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
