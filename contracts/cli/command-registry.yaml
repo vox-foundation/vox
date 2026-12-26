@@ -2828,6 +2828,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - l10n-check
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - line-endings
   status: active
   latin_ns: null
@@ -9186,6 +9198,41 @@ operations:
   ref_cli_required: false
   reachability_required: null
   handler_rust: null
+- surface: vox-cli
+  path:
+  - l10n
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
+- surface: vox-cli
+  path:
+  - l10n
+  - status
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
+- surface: vox-cli
+  path:
+  - l10n
+  - sync
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
 - surface: vox-cli
   path:
   - learner

@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1084
+**schema_version:** `1` · **vox-cli operations:** 1088
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -253,6 +253,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci k-complexity-budget` | active | — | ci | platform | — |
 | `vox ci kill-stuck-tests` | active | — | ci | platform | — |
 | `vox ci knip-gui` | active | — | ci | platform | — |
+| `vox ci l10n-check` | active | — | ci | platform | — |
 | `vox ci line-endings` | active | — | — | platform | — |
 | `vox ci llms-verified` | active | — | ci | platform | — |
 | `vox ci manifest` | active | — | — | platform | — |
@@ -761,6 +762,9 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox kb eval` | active | — | — | ai | — |
 | `vox kb reindex` | active | — | — | ai | — |
 | `vox kb status` | active | — | — | ai | — |
+| `vox l10n` | active | — | — | platform | — |
+| `vox l10n status` | active | — | — | platform | — |
+| `vox l10n sync` | active | — | — | platform | — |
 | `vox learner` | active | — | — | ai | — |
 | `vox learner delete` | active | — | — | ai | — |
 | `vox learner export` | active | — | — | ai | — |
