@@ -141,3 +141,14 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
   8. `low` — SSOT redirect-omission inventory omitted `page-index.mjs` -> **FIXED** (added to both SSOTs).
   9. `low` — Missing negative post-heal `kb_search` assertion -> **FIXED** (`"\"30 seconds\""` and `"\"vox-pm\""` absent from `ssot_rel` matches & on-disk prose).
 - **Stop condition:** All `9` findings fixed & verified (`vox-cli-research --lib` `709/709`, `v127_openwiki_autonomous_closed_loop_proof` `1/1`, `DocReader` `12/12`, `MemoryView` `17/17`, `tsc --noEmit` exit `0`, `docs-freshness.test.mjs` `7/7`, `vox-doc-pipeline --lint-only` OK, `doctest-md --strict` `1231` files OK, proof JSON `jq -e` valid).
+
+## Cycle 8 — Final `/gsd-code-review --fix`, Codex CLI Cross-Model & Retroactive-STRIDE Reconciliation
+
+- **Reviewers:** 3 parallel fresh-context `code-reviewer` lanes (`65` non-doc files, `8cd57a0d2..HEAD`), `security-auditor` (retroactive-STRIDE, ASVS L1, `block_on: high`), and authorized read-only Codex CLI (`codex-cli 0.175.0`, `gpt-6-luna`, unanchored `ARTIFACT + CONTRACT` stdin prompt).
+- **Artifacts:** `722-REVIEW.md` (`c457259de`, `18` Critical [`16` actionable + `2` pre-existing crypto], `25` Warning, `11` Info), `722-REVIEW-FIX.md`, `722-SECURITY.md` (`threats_open: 0`, `status: verified`).
+- **Disposition:**
+  - `T-722-02`, `T-722-14` (`high` blocking) + `CR-01`..`CR-14`, `CR-16`..`CR-18` + `WR-01`..`WR-03`, `WR-13`, `WR-14`, `WR-17`, `WR-19`, `WR-22`..`WR-25` (incl. Codex `WR-25`: `openwiki_heal.rs` `--name-only -z`) -> **FIXED** across atomic commits `437ad8f8b`, `0cc0f9708`, and `c24cf7795`.
+  - Pre-existing `sha2` (`vox-doc-pipeline`) and `blake3` (`vox-search`) (`T-722-07`) -> **DEFERRED** per user decision `A2` (no `Cargo.toml` workspace edge edits).
+  - `CR-15` (Job 2 `docs-self-heal.yml` holding env-only LLM keys for `--self-heal-plan --open-draft-prs`) -> **VALID TRADE-OFF** documented honestly in `722-REVIEW-FIX.md` and proof JSON (`two_job_secret_boundary_note`).
+- **Post-fix verification:** `vox-config` `156/156`, `vox-db kb_heal_proposals` `2/2`, `vox-doc-pipeline --lib` `228/228`, `openwiki_e2e_integration` `5/5`, `vox-search` `293/293`, `vox-orchestrator-mcp repo_catalog` `7/7`, `vox-cli-research --lib` `709/709`, `vox-cli --lib` `654/654`, `ci_workflow_contract` `35/35`, `v127_openwiki_autonomous_closed_loop_proof` `1/1`, `v91_self_healing_openwiki_e2e_proof` `1/1`, `clippy -D warnings` (7 crates) exit `0`, `vox-arch-check` exit `0`, `secret-env-guard` OK, `crate-api-sync --write` OK, `wiki-sync --write` OK, `OpenWikiHealStudio` + `DocReader` Vitest `12/12`, `typecheck` exit `0`, `lefthook honesty-guard` `32/32`.
+- **Stop condition:** All blocking review & STRIDE issues resolved and re-verified; ready for `/gsd-ship`.

@@ -1,6 +1,6 @@
 ---
 phase: 721-ci-workflows-and-voxlang-deploy-loop
-status: verified
+status: passed
 requirements:
   - CI-01
   - CI-02

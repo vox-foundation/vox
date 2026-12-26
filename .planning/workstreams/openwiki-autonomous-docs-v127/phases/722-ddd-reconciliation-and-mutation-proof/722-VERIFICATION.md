@@ -1,6 +1,6 @@
 ---
 phase: 722-ddd-reconciliation-and-mutation-proof
-status: verified
+status: passed
 requirements:
   - DDD-01
   - DDD-02

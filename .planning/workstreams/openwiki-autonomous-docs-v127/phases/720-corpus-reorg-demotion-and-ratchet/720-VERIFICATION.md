@@ -1,6 +1,6 @@
 ---
 phase: 720-corpus-reorg-demotion-and-ratchet
-status: verified
+status: passed
 requirements:
   - ORG-01
   - ORG-02

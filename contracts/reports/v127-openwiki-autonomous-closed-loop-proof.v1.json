@@ -3,8 +3,9 @@
   "schema_version": 1,
   "milestone": "v12.7",
   "workstream": "openwiki-autonomous-docs-v127",
-  "verified_at_utc": "2026-12-26T15:57:00Z",
+  "verified_at_utc": "2026-12-26T19:31:00Z",
   "base_commit_before_phase_722": "b64932cdcb2c66b5a4edaa72748262e0f7ce6644",
+  "git_head": "c24cf77957ffeb2aaa0a55d00760de1af135e12a",
   "all_gates_passed": true,
   "requirements_satisfied": 24,
   "requirements_total": 24,
@@ -35,6 +36,7 @@
     "workflow_contract_tests_count": 35,
     "docs_drift_refresh_single_writer_merge_queue_verified": true,
     "docs_self_heal_two_job_clavis_env_only_verified": true,
+    "two_job_secret_boundary_note": "Job 1 (verify-claims-readonly) holds contents: read only and uploads llm-verify-cache.v1.json even on failure (!cancelled()). Job 2 (open-self-heal-draft-prs) runs scripts/docs-fix-drafts.vox (--self-heal-plan --open-draft-prs), so it currently receives OPENROUTER_API_KEY/GEMINI_API_KEY solely via VOX_SECRETS_BACKEND=env_only alongside SSOT_AUTOREGEN_TOKEN for Draft-PR creation; splitting LLM synthesis into Job 1 is tracked as follow-up CR-15.",
     "docs_deploy_watches_specific_ledger_v1_json": true,
     "local_docs_fix_drafts_dry_run_receipt": {
       "command": "env VOX_SECRETS_BACKEND=env_only OPENROUTER_API_KEY= GEMINI_API_KEY= VOX_POPULI_OFFLINE=1 vox run --interp scripts/docs-fix-drafts.vox -- --dry-run",
@@ -47,7 +49,7 @@
     "live_remote_dispatch_note": "No unrequested branches or PRs were pushed to GitHub; remote workflow dispatch verification occurs after PR merge onto main."
   },
   "touch_scoped_parity_gates": {
-    "vox_doc_pipeline": { "exit_code": 0, "passed": 238, "failed": 0 },
+    "vox_doc_pipeline": { "exit_code": 0, "passed": 233, "failed": 0 },
     "vox_orchestrator_mcp_openwiki_llm": { "exit_code": 0, "passed": 3, "failed": 0 },
     "vox_orchestrator_mcp_repo_catalog_tools": { "exit_code": 0, "passed": 7, "failed": 0 },
     "vox_orchestrator_mcp_kb_auto_refresh": { "exit_code": 0, "passed": 4, "failed": 0 },
@@ -68,6 +70,8 @@
     "docs_astro_build": { "exit_code": 0, "pages": 953, "html_files": 971, "diagrams": 200, "starlight_links_validator": "All internal links are valid." },
     "docs_astro_offline_lychee": { "exit_code": 0, "total": 943500, "ok": 932986, "errors": 0, "excluded": 10514 },
     "docs_astro_playwright_build_output": { "exit_code": 0, "passed": 41, "skipped": 1, "failed": 0 },
+    "vox_cli_lib": { "exit_code": 0, "passed": 654, "failed": 0 },
+    "vox_cli_clippy_touched_crates": { "exit_code": 0, "warnings": 0 },
     "vox_arch_check": { "exit_code": 0, "errors": 0, "vox_orchestrator_mcp_pre_existing_max_loc_warning": "not emitted in current run" },
     "secret_env_guard": { "exit_code": 0 },
     "secrets_parity": { "exit_code": 0 },

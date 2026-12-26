@@ -1,6 +1,6 @@
 ---
 phase: 718-golden-drift-audit-and-human-gate
-status: verified
+status: passed
 requirements:
   - BENCH-01
   - BENCH-02

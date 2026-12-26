@@ -1,6 +1,6 @@
 ---
 phase: 719-inplace-living-wiki-and-anchors
-status: verified
+status: passed
 requirements:
   - WIKI-01
   - WIKI-02
