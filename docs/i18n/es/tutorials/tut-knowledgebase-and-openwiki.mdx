@@ -1,0 +1,388 @@
+---
+title: "Tutorial: Gestión de bases de conocimiento, OpenWiki autorreparable y Doc Studio"
+description: "Incorpora cualquier repositorio en la Base de Conocimiento Federada de 3 capas de Vox, genera hubs OpenWiki políglotas de 5 capas con auto-fences deterministas, ejecuta autorreparación de nivel 1 y nivel 2, y redacta documentación multiformato en el Doc Dock no modal."
+category: "Tutorials"
+status: "current"
+sort_order: 9
+topic: "knowledge-base"
+domain: "knowledge"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox knowledge base tutorial", "OpenWiki self-healing documentation", "multi-repo RAG", "Graphify Personalized PageRank", "markdown AsciiDoc editor"]
+code_anchors:
+  - "crates/vox-gui/ui/src/components/surfaces/Memory/MemoryView.tsx"
+  - "crates/vox-gui/ui/src/components/surfaces/DocReader/DocReader.tsx"
+  - "crates/vox-doc-pipeline/src/pipeline/openwiki.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# Tutorial: Gestión de bases de conocimiento, OpenWiki autorreparable y Doc Studio
+
+{/* kb:summary */}
+Este tutorial muestra cómo usar Vox como motor universal de documentación y base de conocimientos en repositorios políglotas individuales o federados. Configurarás la base de conocimientos federada de 3 capas, indexarás archivos de código fuente y de documentación con facetas W3C SKOS y recuperación mediante PageRank personalizado de HippoRAG, generarás hubs OpenWiki de 5 capas con delimitadores automáticos protegidos, ejecutarás autorreparación de nivel 1 y nivel 2 ante cambios en el código y redactarás archivos Markdown, AsciiDoc, YAML, JSON y CSV en el Doc Dock no modal.
+{/* /kb:summary */}
+
+Las wikis externas se desincronizan con las revisiones de código, mientras que los generadores ingenuos sobrescriben la justificación humana. Vox combina una **KB federada de 3 capas**, **Graphify políglota + PageRank personalizado**, **delimitadores `openwiki:auto` protegidos** y un **bucle de reparación de dos niveles** directamente junto al **Doc Studio** no modal.
+
+<div class="vox-media-frame">
+  <img src="/assets/axis/federated-kb-openwiki-arch.webp" alt="Architecture diagram of the Vox Federated Knowledge Base and Self-Healing OpenWiki loop spanning 3-Layer Federated KB, Graphify plus HippoRAG PPR, 5-Layer OpenWiki with protected auto-fences, and Two-Tier Self-Healing" width="1600" height="900" loading="lazy" decoding="async" />
+  <div class="vox-media-caption">
+<strong>Base de conocimiento universal &amp; bucle OpenWiki autorreparable</strong> — <em>Combina la documentación local del repositorio (<code>docs/src/</code> in situ en Vox, o <code>docs/wiki/</code> en repositorios heredados/externos), <code>~/.vox/library/</code> personal y el canon base mediante aristas cruzadas deterministas del AST, delimitadores <code>openwiki:auto</code> protegidos y reparación de prosa verificada con 4 puertas.</em>
+  </div>
+</div>
+
+<div class="vox-showcase-grid" data-testid="tut-kb-visual-showcase">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/memory-arcane.webp" alt="Vox Axis Memory view in Imperial Carrara theme showing 3-layer Federated KB controls, single-row citation cards, Top-K Depth rotary dial, and Search Shard actions" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Memoria · KB federada de 3 capas</span>
+<h3 class="vox-showcase-title">Búsqueda por ámbito y citas en una sola fila</h3>
+      <p class="vox-showcase-desc">
+Alterna juntos los fragmentos <code>Repo-Local</code>, <code>Global Library</code> y <code>Vox Baseline</code>, inspecciona las píldoras de procedencia y lanza <code>Expand</code>, <code>Research</code> o <code>Open</code>.
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/doc-reader-arcane.webp" alt="Non-modal DocViewerDrawer docked on the right beside live Memory workspace showing Read Split Edit toolbar, frontmatter facets, kb summary card, NOTE callout, and GFM table" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Dock de documentación · Estudio dividido no modal</span>
+<h3 class="vox-showcase-title">Espacio de trabajo en vivo + Editor multiformato</h3>
+      <p class="vox-showcase-desc">
+Edita Markdown, MDX, AsciiDoc, JSON, YAML, TOML, CSV y código fuente en anchos <code>Split | Wide | Full</code> sin bloquear los paneles en segundo plano.
+      </p>
+    </div>
+  </div>
+</div>
+
+---
+
+## Comprender la base de conocimientos federada de 3 capas
+
+Vox separa los estándares de ingeniería compartidos y duraderos de la arquitectura específica del repositorio y de los fragmentos de caché temporales, para que puedas ejecutar Vox tanto dentro del repositorio principal de Vox como en tus propios proyectos políglotas:
+
+| Capa | Ubicación de almacenamiento | Alcance y política de Git | Qué pertenece aquí |
+|---|---|---|---|
+| **Capa 1: Canon base de Vox** | `docs/src/` (canon canónico de Vox) | Base integrada / de solo lectura | Gramática del lenguaje, flujos de trabajo duraderos, `VoxDb`, contratos MCP, ADR de gobernanza |
+| **Capa 2: Biblioteca global** | `~/.vox/library/` | Global para el usuario en todos los repositorios | Guías operativas entre proyectos, hallazgos promovidos, listas de verificación y estándares reutilizables |
+| **Capa 3: Wiki local del repositorio** | la raíz de documentación del repositorio (`docs/src/` en Vox; si no, `docs/wiki/` si existe; si no, `docs/`) + `.vox/cache/` (o `--read-only` `~/.vox/repos/<id>/`) | Markdown rastreado + fragmentos ignorados por git | Hubs de 5 capas de OpenWiki del repositorio, decisiones de arquitectura locales, citas de símbolos |
+
+<Aside type="note" title="Zero-Footprint Read-Only Onboarding">
+¿Necesitas buscar, mapear y generar un OpenWiki para un repositorio upstream de terceros sin escribir `.vox/` ni archivos de documentación en su copia de trabajo? Pasa `--read-only` al inicializarlo o agregarlo — todos los índices y las cachés de OpenWiki permanecen aislados en `~/.vox/repos/<id>/`.
+</Aside>
+
+---
+
+## Guía paso a paso
+
+<Steps>
+
+1. **Incorporar cualquier repositorio y federar proyectos hermanos (`vox repo`)**
+
+Dentro de cualquier repositorio de Rust, TypeScript/JavaScript, Python, Go, Vox o mixto, genera la estructura del arnés (`VOX.md`, `AGENTS.md`, `.voxignore`, `.well-known/llms.txt`, una raíz de documentación como `docs/src/` o `docs/wiki/` y `.vox/repositories.yaml`), y luego federa repositorios de referencia hermanos o upstream:
+
+   <Tabs>
+     <TabItem label="CLI">
+       ```bash
+       # Initialize the current repository's KB, OpenWiki, and .vox/repositories.yaml
+       vox repo init --name my-service
+
+       # Or onboard an external reference repo with zero working-tree writes
+       vox repo init --read-only
+
+       # Register a sibling repository and an upstream read-only reference
+       vox repo catalog refresh --add ../payments-worker --name "Payments Worker"
+       vox repo catalog refresh --add ../upstream-sdk --name "Upstream SDK" --read-only
+
+       # List cataloged repos, switch live daemon focus, or search code across repos
+       vox repo catalog list
+       vox repo catalog refresh --switch payments-worker
+       vox repo query text "IdempotencyKey"
+       ```
+
+Ejemplo de `.vox/repositories.yaml` confirmado en el espacio de trabajo principal:
+
+       ```yaml
+       schema_version: 1
+       primary_repository_id: my-service
+       repositories:
+         - repository_id: my-service
+           display_name: "My Service"
+           root: "."
+           read_only: false
+         - repository_id: payments-worker
+           display_name: "Payments Worker"
+           root: "../payments-worker"
+           read_only: false
+         - repository_id: upstream-sdk
+           display_name: "Upstream SDK"
+           root: "../upstream-sdk"
+           read_only: true   # shards stay isolated in ~/.vox/repos/upstream-sdk/
+       ```
+     </TabItem>
+     <TabItem label="Vox Axis GUI">
+1. Abre la superficie **Repositorio** (`repository`) o haz clic en el **Selector de repositorio** persistente en la barra de estado inferior.
+2. Registra los repositorios hermanos mediante el panel de incorporación con el modo de almacenamiento **Híbrido (`docs/src/` / `docs/wiki/`)** o **Externo de solo lectura (`~/.vox/repos/`)**.
+3. Cambiar entre repositorios activos actualiza `active_repository_id` en vivo en `vox-orchestrator-d` sin reiniciar la aplicación ni provocar fugas de fragmentos `repo_local` entre proyectos.
+     </TabItem>
+   </Tabs>
+
+2. **Redactar páginas estructuradas con facetas W3C SKOS y búsqueda híbrida Graphify (`vox kb` + `VoxGraph`)**
+
+Cada página curada incluye frontmatter YAML verificable por máquina vinculado a `contracts/documentation/kb-taxonomy.v1.yaml` (`category`, `status: "current"`, `topic`, `domain`, `authorship`) y un `<!-- kb:summary -->` de 40–120 palabras directamente debajo del encabezado H1. Al indexarse, `vox-search` fusiona cuatro ramas de recuperación mediante Reciprocal Rank Fusion (RRF):
+
+1. **Búsqueda léxica BM25 con Tantivy** sobre fragmentos de encabezado (`chunk_hash`, rutas de encabezado, URI `kb://`)
+2. **Recuperación semántica de vectores HNSW**
+3. **Aristas cruzadas políglotas de Graphify AST + Doc + Decisión** (`documented_in`, `cites_symbol`, `governed_by_adr`)
+4. **PageRank personalizado (PPR) de HippoRAG &amp; resúmenes de comunidades de Leiden** — resolviendo preguntas de múltiples saltos a través del código y la documentación sin costo inicial de indexación con LLM
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/vox-search-arcane.webp" alt="VoxGraph Search Index panel showing live shard diagnostics, Knowledge Corpus health, TTL and LOD knobs with explanatory tooltips, and Search Shard in Memory button" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Índice de búsqueda · VoxGraph</span>
+<h3 class="vox-showcase-title">Estado de los shards en vivo y sincronización del grafo</h3>
+         <p class="vox-showcase-desc">
+Inspecciona los recuentos de nodos/aristas activos, ajusta los controles <code>TTL</code> y <code>LOD</code>, ejecuta sincronizaciones incrementales de grafos <code>blake3</code> o ve a <code>Search Shard in Memory</code>.
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/memory-slate.webp" alt="Memory view in Minimalist Grey-Blue Slate dark theme showing clean hierarchy, corpus toggles, and single-row Open, Pin, Research actions" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Memoria · Perfil Slate Dark</span>
+<h3 class="vox-showcase-title">Filtrado federado de corpus</h3>
+         <p class="vox-showcase-desc">
+Expande las coincidencias en línea, pivota cualquier cita directamente a <code>Research</code> de varias oleadas o inspecciona su archivo dentro de Doc Studio mediante <code>Open</code>.
+         </p>
+       </div>
+     </div>
+   </div>
+
+Verifica el estado del índice, reindexa en modo single-flight y ejecuta la evaluación de recuperación desde la CLI:
+
+   ```bash
+   vox kb status
+   vox kb reindex
+   vox kb eval
+   ```
+
+3. **Generar una OpenWiki políglota de 5 capas con delimitadores automáticos seguros para humanos (`vox ci wiki-sync`)**
+
+Ejecuta la generación de OpenWiki para sintetizar cinco capas estructuradas del sistema para tu base de código —que abarcan la arquitectura de módulos, las interfaces CLI/HTTP/MCP/API, los modelos de datos SQL/VoxDb, las superficies GUI y los flujos de trabajo/manuales operativos— con topologías `vox-diagram` validadas incluidas:
+
+   ```bash
+   # Preview or initialize the OpenWiki pages in the repo's docs root (docs/src/openwiki/ on Vox) + .vox/cache/openwiki/manifest.v1.json
+   vox ci wiki-sync --polyglot --init
+
+   # Write/refresh all 5 OpenWiki layers deterministically
+   vox ci wiki-sync --polyglot --write
+
+   # Inspect repository OpenWiki status or diff without writing
+   vox repo status --wiki status
+   vox ci wiki-sync --polyglot --diff
+   ```
+
+De forma crucial, OpenWiki aísla las tablas de símbolos mantenidas automáticamente, las citas de código fuente `#Lstart-Lend` y los diagramas de dependencias dentro de marcadores delimitadores deterministas para que tu prosa arquitectónica circundante, justificación de diseño y manuales operativos **nunca se sobrescriban**:
+
+   ```markdown
+   ---
+   title: "Layer 2 — API, CLI & MCP Interfaces"
+   description: "Generated and human-annotated interface catalog for my-service."
+   category: "Architecture SSOTs"
+   status: "current"
+   topic: "knowledge-base"
+   domain: "knowledge"
+   authorship: "llm-assisted"
+   authorship_model: "claude-opus-4-6"
+   ---
+
+   # Layer 2 — API, CLI & MCP Interfaces
+
+   <!-- kb:summary -->
+   Documents the HTTP, CLI, and MCP contracts exposed by my-service, pairing architectural notes maintained by engineers with automatically refreshed symbol signatures and source line anchors regenerated cleanly inside deterministic OpenWiki auto-fences.
+   <!-- /kb:summary -->
+
+   ## Human Engineering Context (Never Overwritten)
+
+   Keep custom rollout caveats, SLO thresholds, and deprecation warnings right here. Repeated `vox ci wiki-sync --polyglot --write` runs leave every word outside auto-fences untouched.
+
+   <!-- openwiki:auto:start id="interface-inventory" -->
+   | Interface | Kind | Source Anchor |
+   |---|---|---|
+   | `complete_task` | MCP Tool | `src/main.vox#L14-L18` |
+   <!-- openwiki:auto:end -->
+   ```
+
+4. **Ejecutar autorreparación de dos niveles cuando cambia el código (`--heal` &amp; Inspector de diferencias de autorreparación)**
+
+Cada vez que cambian los archivos fuente, Vox ejecuta dos niveles complementarios de reparación sobre el radio de impacto inverso `documented_in` / `cites_symbol` / `governed_by_adr` de Graphify en lugar de escanear documentación no relacionada:
+
+- **Nivel 1 (Autorreparación determinista de AST sin LLM):** Rastrea el impacto de `git diff` y actualiza las anclas `#Lstart-Lend` desplazadas, las firmas de funciones/structs, las tablas CLI/MCP y los gráficos `vox-diagram` dentro de los bloques `openwiki:auto` con `0` llamadas a LLM:
+
+     ```bash
+     vox ci wiki-sync --polyglot --heal
+     ```
+
+- **Nivel 2 (Propuestas de prosa semántica verificadas en 4 compuertas):** Cuando los cambios de comportamiento invalidan la prosa narrativa circundante, `vox audit docs --verify-llm` evalúa la implicación de las afirmaciones con citas de evidencia, `vox audit docs --self-heal-plan` inspecciona la preparación del bot frente a las métricas actuales y `vox audit docs --heal-retired --apply` (o en la GUI de Axis **Scan & Propose Heals**) escribe reemplazos quirúrgicos de un solo token para los símbolos retirados, filtrados mediante **cuatro comprobaciones** — la comprobación antialucinación `kb_rewrite_guard`, `vox-doc-pipeline --lint-only`, la verificación con `vox-diagram` y la compilación de doctests de `.vox` — antes de preparar los diffs aprobados en `kb_heal_proposals` (`Apply Patch`, `Edit`, `Demote` o `Reject`):
+
+     ```bash
+     vox audit docs --verify-llm
+     vox audit docs --heal-retired --apply
+     vox ci wiki-sync --polyglot --heal --auto-apply
+     ```
+
+Inspecciona cómo cooperan Tier-1 y Tier-2 en un renombrado concreto de función + adición de parámetro:
+
+   <Tabs>
+     <TabItem label="1. Code Diff (src/billing.vox)">
+       ```diff
+       -tool "Charge invoice" charge_invoice(id: Id[Invoice]) to Result[str] {
+       +tool "Charge invoice with idempotency key" charge_invoice(id: Id[Invoice], key: str) to Result[str] {
+            return Ok("charged:" + key)
+        }
+       ```
+     </TabItem>
+     <TabItem label="2. Tier-1 Auto-Fence (0 LLM)">
+       ```diff
+        ## Human Engineering Context (Never Overwritten)
+        Keep custom rollout caveats and SLO thresholds right here.
+
+        <!-- openwiki:auto:start id="interface-inventory" -->
+       -| `charge_invoice(id: Id[Invoice])` | MCP Tool | `src/billing.vox#L14-L18` |
+       +| `charge_invoice(id: Id[Invoice], key: str)` | MCP Tool | `src/billing.vox#L28-L34` |
+        <!-- openwiki:auto:end -->
+       ```
+     </TabItem>
+     <TabItem label="3. Tier-2 4-Gate Prose Diff">
+       ```diff
+       -Call `charge_invoice` with an invoice id only; duplicate retries are unchecked.
+       +Pass a caller-generated `key` (`[src/billing.vox:L28-L34]`) so `charge_invoice` enforces idempotent billing retries.
+       ```
+     </TabItem>
+   </Tabs>
+
+5. **Trabajar en paralelo en el Estudio de documentos multiformato no modal (`DocViewerDrawer` + `DocReader`)**
+
+Al hacer clic en **`Open`** en cualquier tarjeta de cita de `MemoryView`, en **`Edit in Doc Dock`** en una síntesis de `Research` o al abrir cualquier página desde `Cmd/Ctrl+K`, se monta **Doc Studio** dentro de un dock derecho no modal (`aria-modal="false"`). Como no hay trampa de foco ni fondo atenuado, el resto de Vox Axis permanece activo mientras redactas documentación:
+
+- **Anchos del espacio de trabajo &amp; Minimizar:** Alterna entre **`Split`** (48% acoplado junto a la telemetría en vivo), **`Wide`** (68%), **`Full`** (88%) o **`Minimize`** para contraerlo a una píldora no bloqueante mientras cambias a Terminal, `VoxGraph` o `Research`.
+- **Tres modos en vivo (`Read | Split | Edit`) &amp; Análisis multiformato:** Edita con una vista previa renderizada en paralelo que incluye **Markdown/GFM** (tablas, listas de verificación de tareas, alertas `[!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]` de GitHub), píldoras clicables de facetas de frontmatter YAML, banners expandibles `kb:summary`, **`AsciiDoc` (`.adoc`)** en línea, **`JSON` / `JSONL`** y **`YAML` / `TOML`** con formato de sintaxis, cuadrículas ordenables **`CSV` / `TSV`** y visores de código **`.vox` / `.rs` / `.ts` / `.sql`** con números de línea.
+- **`+ New Doc` &amp; Persistencia segura multirraíz (`write_doc_markdown`):** Crea notas nuevas con plantilla directamente dentro de `docs/src/` (o `docs/wiki/` en repositorios externos) o `~/.vox/library/` mediante `+ New Doc`, usando la barra de herramientas de inserción rápida (`H2`, `Table`, `Alert`, `Task`, `Diagram`) y una entrada de ruta validada frente a protecciones contra secretos `.env*` y recorrido de directorios.
+
+   <div class="vox-media-frame">
+     <img src="/assets/axis/non-modal-doc-studio-formats.webp" alt="Non-modal Doc Viewer Dock architectural layout showing live unblocked Memory Research VoxGraph and Terminal workspace on the left and multi-format Read Split Edit Dock on the right" width="1600" height="900" loading="lazy" decoding="async" />
+     <div class="vox-media-caption">
+<strong>Flujo de trabajo lado a lado sin bloqueos (<code>aria-modal="false"</code>)</strong> — <em>Activa la acción <code>Open</code> de cualquier cita o <code>Edit in Doc Dock</code> de Investigación sin bloquear las pruebas activas de terminal ni los ámbitos de búsqueda.</em>
+     </div>
+   </div>
+
+| Clase de archivo | Extensiones | Capacidades renderizadas en Doc Studio (`Read` &amp; `Split`) |
+|---|---|---|
+| **Markdown &amp; MDX** | `.md`, `.mdx` | píldoras de facetas en el frontmatter YAML, `kb:summary` plegable, tablas GFM, listas de verificación, alertas `[!NOTE]` / `[!TIP]` / `[!WARNING]` |
+| **AsciiDoc** | `.adoc`, `.asciidoc` | Jerarquía de secciones, bloques de aviso, encabezados de atributos, bloques de código fuente |
+| **Configuración y datos** | `.yaml`, `.yml`, `.toml`, `.json`, `.jsonl`, `.csv`, `.tsv` | Árboles estructurados validados, resúmenes clave-valor, cuadrículas tabulares ordenables/legibles |
+| **Código fuente** | `.vox`, `.rs`, `.ts`, `.tsx`, `.sql` | Resaltado de sintaxis, números de línea basados en 1 que coinciden con las anclas `[path:Lstart-Lend]` de Graphify |
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/doc-reader-slate.webp" alt="Non-modal Doc Studio in Basalt Slate dark theme docked beside active workspace controls" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Estudio de documentación · Pizarra de basalto (void)</span>
+<h3 class="vox-showcase-title">Contraste WCAG en Lectura, División y Edición</h3>
+         <p class="vox-showcase-desc">
+Los tokens semánticos de Style Dictionary mantienen las alertas de Markdown, los bloques de código, los inspectores estructurados y los paneles divididos nítidos tanto en temas claros como oscuros.
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/discovery-arcane.webp" alt="Vox Axis Discovery chronicle surface with passive Live auto-sync and single-header navigation into Research, Memory, and Publications" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Descubrimiento · Sincronización automática en vivo</span>
+<h3 class="vox-showcase-title">Crónica pasiva &amp; saltos de volante de inercia</h3>
+         <p class="vox-showcase-desc">
+Rastrea síntesis candidatas, propuestas de reparación y ejecuciones de publicación de forma pasiva mediante oyentes de eventos en vivo con navegación de superficie en 1 clic.
+         </p>
+       </div>
+     </div>
+   </div>
+
+</Steps>
+
+## Errores comunes &amp; recetas operativas
+
+<details open class="vox-details-card">
+  <summary class="vox-details-summary">
+Mantener limpias las wikis federadas &amp; las canalizaciones autorreparables
+  </summary>
+  <div style="margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.58;">
+    <ul>
+<li><strong>No edite manualmente dentro de los delimitadores <code>openwiki:auto</code>:</strong> Cualquier edición entre <code>&lt;!-- openwiki:auto:start --&gt;</code> y <code>&lt;!-- openwiki:auto:end --&gt;</code> se sobrescribe en la siguiente ejecución de <code>vox ci wiki-sync</code>. Escriba la justificación del equipo estrictamente fuera de esos marcadores.</li>
+<li><strong>Mantén cada <code>&lt;!-- kb:summary --&gt;</code> entre 40 y 120 palabras:</strong> <code>vox-doc-pipeline --lint-only</code> aplica los límites de palabras directamente debajo del H1 de la página para que los fragmentos de recuperación se mantengan densos y coherentes en <code>voxlang.org</code> y Axis Memory.</li>
+<li><strong>Usar <code>--read-only</code> para checkouts de proveedores de terceros:</strong> Mantener <code>{'read_only: true'}</code> almacena los shards de Graphify y Tantivy estrictamente en <code>~/.vox/repos/&lt;id&gt;/</code> sin archivos sin seguimiento en los checkouts upstream.</li>
+    </ul>
+  </div>
+</details>
+
+---
+
+## Laboratorio interactivo: modelado de un registro wiki autorreparable en `.vox`
+
+Puedes exponer reglas personalizadas de base de conocimiento o validadores de la wiki del equipo como esquemas de Vox de primera clase, controladores de servidor y herramientas MCP en un único módulo `.vox`. Intenta editar y ejecutar el siguiente ejemplo:
+
+<VoxPlayground initialCode={`// Typed OpenWiki inventory + staleness check + MCP lookup tool in .vox
+table WikiPage {
+slug:       str
+layer_num:  int
+needs_heal: bool
+}
+
+query stale_page_count() to int {
+return len(db.WikiPage.where({ needs_heal: true }))
+}
+
+server register_wiki_page(slug: str, layer_num: int, needs_heal: bool) to Result[str] {
+    if layer_num < 1 or layer_num > 5 {
+return Error("Las capas de OpenWiki deben estar entre 1 y 5")
+    }
+let _id = db.WikiPage.insert({ slug: slug, layer_num: layer_num, needs_heal: needs_heal })?
+return Ok("Página registrada de la capa " + str(layer_num) + ": " + slug)
+}
+
+tool "Inspect OpenWiki staleness summary" wiki_health_report() to Result[str] {
+let total = len(db.WikiPage.all())
+let stale = stale_page_count()
+return Ok("OpenWiki pages=" + str(total) + " pending_heal=" + str(stale))
+}
+
+fn main() to Result[str] {
+print(register_wiki_page("layer-1-architecture", 1, false)?)
+print(register_wiki_page("layer-2-mcp-contracts", 2, true)?)
+let summary = wiki_health_report()?
+print(summary)
+return Ok(summary)
+}`} />
+
+---
+
+## A dónde ir a continuación
+
+<CardGrid>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+Combina tu KB con Prior-Art Preflight, dirección `+1 Wave` y paquetes de `arXiv.org` en [Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx).
+  </Card>
+  <Card title="Universal KB Architecture" icon="open-book">
+Revise el particionamiento `(repository_id, corpus_tier)` y las aristas cruzadas de Graphify en [Universal KB &amp; OpenWiki](../architecture/universal-kb-graphify-openwiki-multirepo-research-2026.md).
+  </Card>
+  <Card title="Self-Maintaining Docs SSOT" icon="approve-check">
+Inspecciona las puertas de vigencia y la verificación de anclas de `vox-doc-pipeline` en [SSOT de documentación automantenida](../architecture/openwiki-self-healing-docs-ssot-2026.md).
+  </Card>
+  <Card title="Search &amp; Hybrid Retrieval" icon="magnifier">
+Configure Pagefind, la Omnibar `⌘K` de Axis y la recuperación RRF multirrepositorio en [Referencia de búsqueda y recuperación](../reference/ref-search.md).
+  </Card>
+</CardGrid>

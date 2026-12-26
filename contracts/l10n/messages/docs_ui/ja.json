@@ -1,0 +1,19 @@
+{
+  "docs_ui.site.title": "Vox: AI と構築し、信頼できる成果を。",
+  "docs_ui.site.description": ".vox を Rust と TypeScript にコンパイルする AI ネイティブなフルスタック言語 Vox の 1.0 前ドキュメント。",
+  "docs_ui.section.getting_started": "はじめに",
+  "docs_ui.section.tutorials": "チュートリアル",
+  "docs_ui.section.how_to": "ハウツーガイド",
+  "docs_ui.section.reference": "言語リファレンス",
+  "docs_ui.section.api_reference": "API リファレンス — Crates",
+  "docs_ui.section.examples": "サンプル",
+  "docs_ui.section.concepts": "コンセプト",
+  "docs_ui.section.library": "ライブラリ",
+  "docs_ui.section.adrs": "アーキテクチャ決定 (ADR)",
+  "docs_ui.section.architecture": "アーキテクチャ SSOT",
+  "docs_ui.section.contributors": "コントリビューター",
+  "docs_ui.section.ci_quality": "CI と品質",
+  "docs_ui.section.operations": "運用",
+  "docs_ui.section.internals": "内部構造",
+  "docs_ui.banner.english_fallback": "このページはまだ翻訳されていないため、英語で表示されています。"
+}

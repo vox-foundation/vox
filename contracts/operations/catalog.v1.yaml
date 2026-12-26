@@ -8779,6 +8779,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.l10n-check
+  title: Ci L10n-check
+  description: CLI operation `vox ci l10n-check`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - l10n-check
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.line-endings
   title: Ci Line-endings
   description: CLI operation `vox ci line-endings`
@@ -24663,7 +24690,8 @@ operations:
   human_takeover_friendly: null
   mens_planner_visible: null
   canonical_name: null
-  latin_aliases: null
+  latin_aliases:
+  - hopper
   mcp:
     name: vox_hopper_cancel
     http_read_role_eligible: false
@@ -25212,6 +25240,86 @@ operations:
     requires:
     - search_index
   cli: null
+- id: l10n
+  title: L10n
+  description: CLI operation `vox l10n`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - l10n
+    status: active
+    latin_ns: null
+    handler_rust: commands::l10n
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: l10n.status
+  title: L10n Status
+  description: CLI operation `vox l10n status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - l10n
+    - status
+    status: active
+    latin_ns: null
+    handler_rust: commands::l10n
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: l10n.sync
+  title: L10n Sync
+  description: CLI operation `vox l10n sync`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - l10n
+    - sync
+    status: active
+    latin_ns: null
+    handler_rust: commands::l10n
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: language.surface
   title: Language Surface
   description: Return all primary keywords, decorators, types, and builtins in the Vox language.

@@ -516,6 +516,9 @@ pub enum CiCmd {
         #[arg(long)]
         advisory_freshness: bool,
     },
+    /// Validate `contracts/l10n/` catalogs, lockfile freshness, placeholders, DNT terms, and Tier-A docs allowlist (`$0`, offline).
+    #[command(name = "l10n-check")]
+    L10nCheck,
     /// Fail if changed LF-policy text files contain CRLF / CR (`*.ps1` exempt). Forward-only unless `--all`.
     #[command(name = "line-endings")]
     LineEndings {

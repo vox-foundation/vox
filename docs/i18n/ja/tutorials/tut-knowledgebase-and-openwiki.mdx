@@ -1,0 +1,388 @@
+---
+title: "チュートリアル: ナレッジベースの管理、自己修復型 OpenWiki、および Doc Studio"
+description: "任意のリポジトリをVoxの3層連合ナレッジベースにオンボードして、決定論的オートフェンスを備えた5層の多言語OpenWikiハブを生成し、Tier-1およびTier-2の自己修復を実行するとともに、非モーダルのDoc Dockでマルチフォーマットのドキュメントを作成します。"
+category: "Tutorials"
+status: "current"
+sort_order: 9
+topic: "knowledge-base"
+domain: "knowledge"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox knowledge base tutorial", "OpenWiki self-healing documentation", "multi-repo RAG", "Graphify Personalized PageRank", "markdown AsciiDoc editor"]
+code_anchors:
+  - "crates/vox-gui/ui/src/components/surfaces/Memory/MemoryView.tsx"
+  - "crates/vox-gui/ui/src/components/surfaces/DocReader/DocReader.tsx"
+  - "crates/vox-doc-pipeline/src/pipeline/openwiki.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# チュートリアル: ナレッジベースの管理、自己修復型 OpenWiki & Doc Studio
+
+{/* kb:summary */}
+このチュートリアルでは、単一またはフェデレーション構成の多言語リポジトリ全体で、Vox を汎用ドキュメントおよびナレッジベースエンジンとして使用する方法を説明します。3層の Federated Knowledge Base を構成し、W3C SKOS ファセットおよび HippoRAG Personalized PageRank 検索でソースファイルとドキュメントファイルのインデックスを作成します。また、保護された自動フェンスを備えた5層の OpenWiki ハブの生成、コード変更に対する Tier-1 および Tier-2 の自己修復の実行、非モーダルな Doc Dock での Markdown、AsciiDoc、YAML、JSON、CSV ファイルの作成を行います。
+{/* /kb:summary */}
+
+外部 Wiki はコードレビューと同期がずれていき、一方で単純なジェネレーターは人間が記した根拠を上書きしてしまいます。Vox は **3層フェデレーテッド KB**、**Polyglot Graphify + Personalized PageRank**、**保護された `openwiki:auto` フェンス**、そして **2層ヒーリングループ** を、非モーダルな **Doc Studio** のすぐ隣に組み合わせて備えています。
+
+<div class="vox-media-frame">
+  <img src="/assets/axis/federated-kb-openwiki-arch.webp" alt="Architecture diagram of the Vox Federated Knowledge Base and Self-Healing OpenWiki loop spanning 3-Layer Federated KB, Graphify plus HippoRAG PPR, 5-Layer OpenWiki with protected auto-fences, and Two-Tier Self-Healing" width="1600" height="900" loading="lazy" decoding="async" />
+  <div class="vox-media-caption">
+<strong>ユニバーサル KB &amp; 自己修復 OpenWiki ループ</strong> — <em>決定論的な AST クロスエッジ、保護された <code>openwiki:auto</code> フェンス、および 4 ゲート検証済みの文章修復を通じて、リポジトリローカルのドキュメント（Vox ではインプレースの <code>docs/src/</code>、レガシー/外部リポジトリでは <code>docs/wiki/</code>）、個人用の <code>~/.vox/library/</code>、およびベースライン正典を統合します。</em>
+  </div>
+</div>
+
+<div class="vox-showcase-grid" data-testid="tut-kb-visual-showcase">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/memory-arcane.webp" alt="Vox Axis Memory view in Imperial Carrara theme showing 3-layer Federated KB controls, single-row citation cards, Top-K Depth rotary dial, and Search Shard actions" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">メモリ · 3層フェデレーテッドKB</span>
+<h3 class="vox-showcase-title">スコープ付き検索と1行引用</h3>
+      <p class="vox-showcase-desc">
+<code>Repo-Local</code>、<code>Global Library</code>、<code>Vox Baseline</code> のシャードをまとめて切り替え、来歴ピルを確認し、<code>Expand</code>、<code>Research</code>、または <code>Open</code> を起動します。
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/doc-reader-arcane.webp" alt="Non-modal DocViewerDrawer docked on the right beside live Memory workspace showing Read Split Edit toolbar, frontmatter facets, kb summary card, NOTE callout, and GFM table" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">Doc Dock · 非モーダル分割スタジオ</span>
+<h3 class="vox-showcase-title">ライブワークスペース + マルチフォーマットエディタ</h3>
+      <p class="vox-showcase-desc">
+バックグラウンドペインをブロックせずに、Markdown、MDX、AsciiDoc、JSON、YAML、TOML、CSV、およびソースコードを <code>Split | Wide | Full</code> の幅で編集できます。
+      </p>
+    </div>
+  </div>
+</div>
+
+---
+
+## 3層フェデレーテッドナレッジベースを理解する
+
+Voxは、永続的な共有エンジニアリング標準をリポジトリ固有のアーキテクチャや一時的なキャッシュシャードから分離しており、コアVoxリポジトリ内でも、独自の多言語プロジェクト全体でもVoxを実行できます：
+
+| レイヤー | 保存場所 | スコープ &amp; Git ポリシー | ここに配置するもの |
+|---|---|---|---|
+| **レイヤー 1: Vox ベースライン正典** | `docs/src/` (正規の Vox 正典) | 組み込み / 読み取り専用ベースライン | 言語文法、耐久性ワークフロー、`VoxDb`、MCP コントラクト、ガバナンス ADR |
+| **レイヤー 2: グローバルライブラリ** | `~/.vox/library/` | すべてのリポジトリにまたがるユーザーグローバル | プロジェクト横断のプレイブック、昇格された知見、再利用可能なチェックリスト &amp; 標準 |
+| **レイヤー 3: リポジトリローカル Wiki** | リポジトリのドキュメントルート（Vox では `docs/src/`、存在すれば `docs/wiki/`、それ以外は `docs/`）+ `.vox/cache/`（または `--read-only` 時は `~/.vox/repos/<id>/`） | 追跡対象の Markdown + gitignore 対象のシャード | リポジトリの OpenWiki 5レイヤーハブ、ローカルのアーキテクチャ決定、シンボル引用 |
+
+<Aside type="note" title="Zero-Footprint Read-Only Onboarding">
+アップストリームのサードパーティリポジトリのチェックアウトに `.vox/` やドキュメントファイルを書き込まずに、検索、マッピング、OpenWiki の生成を行いたいですか？初期化または追加時に `--read-only` を渡してください — すべてのインデックスと OpenWiki キャッシュは `~/.vox/repos/<id>/` 配下に隔離されたままになります。
+</Aside>
+
+---
+
+## ステップバイステップガイド
+
+<Steps>
+
+1. **任意のリポジトリのオンボーディング &amp; 兄弟プロジェクトのフェデレーション (`vox repo`)**
+
+任意の Rust、TypeScript/JavaScript、Python、Go、Vox、または混在リポジトリ内で、ハーネス（`VOX.md`、`AGENTS.md`、`.voxignore`、`.well-known/llms.txt`、`docs/src/` や `docs/wiki/` などのドキュメントルート、および `.vox/repositories.yaml`）をスキャフォールドし、次に兄弟リポジトリまたは上流の参照リポジトリをフェデレートします：
+
+   <Tabs>
+     <TabItem label="CLI">
+       ```bash
+       # Initialize the current repository's KB, OpenWiki, and .vox/repositories.yaml
+       vox repo init --name my-service
+
+       # Or onboard an external reference repo with zero working-tree writes
+       vox repo init --read-only
+
+       # Register a sibling repository and an upstream read-only reference
+       vox repo catalog refresh --add ../payments-worker --name "Payments Worker"
+       vox repo catalog refresh --add ../upstream-sdk --name "Upstream SDK" --read-only
+
+       # List cataloged repos, switch live daemon focus, or search code across repos
+       vox repo catalog list
+       vox repo catalog refresh --switch payments-worker
+       vox repo query text "IdempotencyKey"
+       ```
+
+プライマリワークスペースにコミットされた `.vox/repositories.yaml` の例:
+
+       ```yaml
+       schema_version: 1
+       primary_repository_id: my-service
+       repositories:
+         - repository_id: my-service
+           display_name: "My Service"
+           root: "."
+           read_only: false
+         - repository_id: payments-worker
+           display_name: "Payments Worker"
+           root: "../payments-worker"
+           read_only: false
+         - repository_id: upstream-sdk
+           display_name: "Upstream SDK"
+           root: "../upstream-sdk"
+           read_only: true   # shards stay isolated in ~/.vox/repos/upstream-sdk/
+       ```
+     </TabItem>
+     <TabItem label="Vox Axis GUI">
+1. **リポジトリ**サーフェス（`repository`）を開くか、下部のステータスバーにある常時表示の**リポジトリスイッチャー**をクリックします。
+2. オンボーディングパネルから、**ハイブリッド (`docs/src/` / `docs/wiki/`)** または **読み取り専用外部 (`~/.vox/repos/`)** のストレージモードで兄弟リポジトリを登録します。
+3. アクティブなリポジトリを切り替えると、アプリを再起動したりプロジェクト間で `repo_local` シャードがリークしたりすることなく、`vox-orchestrator-d` 内の `active_repository_id` がライブで更新されます。
+     </TabItem>
+   </Tabs>
+
+2. **W3C SKOS ファセット &amp; ハイブリッド Graphify 検索 (`vox kb` + `VoxGraph`) で構造化ページを作成する**
+
+キュレーションされた各ページには、`contracts/documentation/kb-taxonomy.v1.yaml` に紐付けられた機械検証可能なYAMLフロントマター（`category`、`status: "current"`、`topic`、`domain`、`authorship`）と、H1見出しの直下に40〜120語の `<!-- kb:summary -->` が含まれます。インデックス化されると、`vox-search` はReciprocal Rank Fusion (RRF) によって4つの検索経路を統合します：
+
+1. 見出しチャンク（`chunk_hash`、見出しパス、`kb://` URI）に対する **Tantivy BM25 語彙検索**
+2. **HNSW セマンティックベクトル検索**
+3. **多言語 Graphify AST + ドキュメント + 決定のクロスエッジ** (`documented_in`, `cites_symbol`, `governed_by_adr`)
+4. **HippoRAG パーソナライズド PageRank (PPR) &amp; Leiden コミュニティ要約** — 事前の LLM インデックス作成コストゼロで、コードとドキュメントをまたぐマルチホップの質問を解決
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/vox-search-arcane.webp" alt="VoxGraph Search Index panel showing live shard diagnostics, Knowledge Corpus health, TTL and LOD knobs with explanatory tooltips, and Search Shard in Memory button" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">検索インデックス · VoxGraph</span>
+<h3 class="vox-showcase-title">ライブシャードの健全性 &amp; グラフ同期</h3>
+         <p class="vox-showcase-desc">
+アクティブなノード/エッジ数を確認し、<code>TTL</code> および <code>LOD</code> コントロールを調整し、インクリメンタルな <code>blake3</code> グラフ同期を実行するか、<code>Search Shard in Memory</code> に移動します。
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/memory-slate.webp" alt="Memory view in Minimalist Grey-Blue Slate dark theme showing clean hierarchy, corpus toggles, and single-row Open, Pin, Research actions" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">メモリ · スレートダークプロファイル</span>
+<h3 class="vox-showcase-title">フェデレーテッドコーパスフィルタリング</h3>
+         <p class="vox-showcase-desc">
+ヒットをインラインで展開したり、任意の引用から直接マルチウェーブの <code>Research</code> に移行したり、<code>Open</code> から Doc Studio 内でそのファイルを確認したりできます。
+         </p>
+       </div>
+     </div>
+   </div>
+
+CLI からインデックスの健全性の検証、single-flight での再インデックス、検索評価を実行します:
+
+   ```bash
+   vox kb status
+   vox kb reindex
+   vox kb eval
+   ```
+
+3. **ヒューマンセーフな自動フェンスを備えた5層多言語 OpenWiki の生成（`vox ci wiki-sync`）**
+
+OpenWiki 生成を実行して、コードベース向けの5つの構造化システムレイヤー（モジュールアーキテクチャ、CLI/HTTP/MCP/API インターフェース、SQL/VoxDb データモデル、GUI サーフェス、ワークフロー/ランブック）を検証済みの `vox-diagram` トポロジー付きで統合します:
+
+   ```bash
+   # Preview or initialize the OpenWiki pages in the repo's docs root (docs/src/openwiki/ on Vox) + .vox/cache/openwiki/manifest.v1.json
+   vox ci wiki-sync --polyglot --init
+
+   # Write/refresh all 5 OpenWiki layers deterministically
+   vox ci wiki-sync --polyglot --write
+
+   # Inspect repository OpenWiki status or diff without writing
+   vox repo status --wiki status
+   vox ci wiki-sync --polyglot --diff
+   ```
+
+重要な点として、OpenWikiは機械が保守するシンボルテーブル、ソースの `#Lstart-Lend` 引用、依存関係図を決定論的なフェンスマーカー内に分離するため、周囲のアーキテクチャ解説文、設計根拠、ランブックは**決して上書きされません**：
+
+   ```markdown
+   ---
+   title: "Layer 2 — API, CLI & MCP Interfaces"
+   description: "Generated and human-annotated interface catalog for my-service."
+   category: "Architecture SSOTs"
+   status: "current"
+   topic: "knowledge-base"
+   domain: "knowledge"
+   authorship: "llm-assisted"
+   authorship_model: "claude-opus-4-6"
+   ---
+
+   # Layer 2 — API, CLI & MCP Interfaces
+
+   <!-- kb:summary -->
+   Documents the HTTP, CLI, and MCP contracts exposed by my-service, pairing architectural notes maintained by engineers with automatically refreshed symbol signatures and source line anchors regenerated cleanly inside deterministic OpenWiki auto-fences.
+   <!-- /kb:summary -->
+
+   ## Human Engineering Context (Never Overwritten)
+
+   Keep custom rollout caveats, SLO thresholds, and deprecation warnings right here. Repeated `vox ci wiki-sync --polyglot --write` runs leave every word outside auto-fences untouched.
+
+   <!-- openwiki:auto:start id="interface-inventory" -->
+   | Interface | Kind | Source Anchor |
+   |---|---|---|
+   | `complete_task` | MCP Tool | `src/main.vox#L14-L18` |
+   <!-- openwiki:auto:end -->
+   ```
+
+4. **コード変更時に2層の自己修復を実行する（`--heal` &amp; Self-Heal Diff Inspector）**
+
+ソースファイルが変更されるたびに、Vox は無関係なドキュメントをスキャンするのではなく、Graphify の逆方向の `documented_in` / `cites_symbol` / `governed_by_adr` 影響範囲に対して2つの相補的な修復ティアを実行します:
+
+- **Tier 1（Zero-LLM 決定的 AST 自動修復）:** `git diff` の影響を追跡し、`openwiki:auto` フェンス内のずれた `#Lstart-Lend` アンカー、関数/構造体シグネチャ、CLI/MCP テーブル、および `vox-diagram` グラフを LLM 呼び出し `0` 回で更新します:
+
+     ```bash
+     vox ci wiki-sync --polyglot --heal
+     ```
+
+- **Tier 2（4ゲート検証済みセマンティック散文提案）:** 動作の変更によって周囲の解説文が無効になった場合、`vox audit docs --verify-llm` は根拠の引用を伴って主張の含意関係を評価し、`vox audit docs --self-heal-plan` は現在のメトリクスに照らしてボットの準備状況を検査し、`vox audit docs --heal-retired --apply`（または Axis GUI の **Scan & Propose Heals**）は、廃止されたシンボルに対して、**4つのチェック** — `kb_rewrite_guard` ハルシネーション防止チェック、`vox-doc-pipeline --lint-only`、`vox-diagram` 検証、および `.vox` doctest のコンパイル — を通過したピンポイントな1トークン置換を書き込み、承認された差分を `kb_heal_proposals`（`Apply Patch`、`Edit`、`Demote`、または `Reject`）にステージングします:
+
+     ```bash
+     vox audit docs --verify-llm
+     vox audit docs --heal-retired --apply
+     vox ci wiki-sync --polyglot --heal --auto-apply
+     ```
+
+具体的な関数名の変更 + パラメータの追加において、Tier-1 と Tier-2 がどのように連携するかを確認します：
+
+   <Tabs>
+     <TabItem label="1. Code Diff (src/billing.vox)">
+       ```diff
+       -tool "Charge invoice" charge_invoice(id: Id[Invoice]) to Result[str] {
+       +tool "Charge invoice with idempotency key" charge_invoice(id: Id[Invoice], key: str) to Result[str] {
+            return Ok("charged:" + key)
+        }
+       ```
+     </TabItem>
+     <TabItem label="2. Tier-1 Auto-Fence (0 LLM)">
+       ```diff
+        ## Human Engineering Context (Never Overwritten)
+        Keep custom rollout caveats and SLO thresholds right here.
+
+        <!-- openwiki:auto:start id="interface-inventory" -->
+       -| `charge_invoice(id: Id[Invoice])` | MCP Tool | `src/billing.vox#L14-L18` |
+       +| `charge_invoice(id: Id[Invoice], key: str)` | MCP Tool | `src/billing.vox#L28-L34` |
+        <!-- openwiki:auto:end -->
+       ```
+     </TabItem>
+     <TabItem label="3. Tier-2 4-Gate Prose Diff">
+       ```diff
+       -Call `charge_invoice` with an invoice id only; duplicate retries are unchecked.
+       +Pass a caller-generated `key` (`[src/billing.vox:L28-L34]`) so `charge_invoice` enforces idempotent billing retries.
+       ```
+     </TabItem>
+   </Tabs>
+
+5. **非モーダルのマルチフォーマット Doc Studio（`DocViewerDrawer` + `DocReader`）で並べて作業する**
+
+任意の `MemoryView` 引用カードの **`Open`** や `Research` 統合結果の **`Edit in Doc Dock`** をクリックするか、`Cmd/Ctrl+K` から任意のページを開くと、非モーダルの右ドック（`aria-modal="false"`）内に **Doc Studio** がマウントされます。フォーカストラップや背景の暗転がないため、ドキュメントの作成中も Vox Axis のその他の部分はライブのまま維持されます：
+
+- **ワークスペース幅 &amp; 最小化:** **`Split`**（ライブテレメトリの横に 48% でドッキング）、**`Wide`**（68%）、**`Full`**（88%）、または **`Minimize`**（ターミナル、`VoxGraph`、または `Research` への切り替え時に操作を妨げないピル状に折りたたむ）を切り替えます。
+- **3つのライブモード (`Read | Split | Edit`) &amp; マルチフォーマット解析:** **Markdown/GFM**（テーブル、タスクチェックリスト、GitHubの `[!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]` アラート）、クリック可能なYAMLフロントマターのファセットピル、展開可能な `kb:summary` バナー、インライン **`AsciiDoc` (`.adoc`)**、シンタックスフォーマットされた **`JSON` / `JSONL`**、**`YAML` / `TOML`**、ソート可能な **`CSV` / `TSV`** グリッド、行番号付きの **`.vox` / `.rs` / `.ts` / `.sql`** コードビューアを備えた並列レンダリングプレビューで編集できます。
+- **`+ New Doc` &amp; 安全なマルチルート永続化 (`write_doc_markdown`):** クイック挿入ツールバー（`H2`、`Table`、`Alert`、`Task`、`Diagram`）と、`.env*` シークレットおよびトラバーサルガードで検証されたパス入力を使用して、`+ New Doc` からテンプレート付きの新規ノートを `docs/src/`（外部リポジトリでは `docs/wiki/`）または `~/.vox/library/` 内に直接作成できます。
+
+   <div class="vox-media-frame">
+     <img src="/assets/axis/non-modal-doc-studio-formats.webp" alt="Non-modal Doc Viewer Dock architectural layout showing live unblocked Memory Research VoxGraph and Terminal workspace on the left and multi-format Read Split Edit Dock on the right" width="1600" height="900" loading="lazy" decoding="async" />
+     <div class="vox-media-caption">
+<strong>並列・非ブロッキングワークフロー (<code>aria-modal="false"</code>)</strong> — <em>実行中のターミナルテストや検索スコープをブロックすることなく、任意の引用の <code>Open</code> アクションや Research の <code>Edit in Doc Dock</code> をトリガーできます。</em>
+     </div>
+   </div>
+
+| ファイルクラス | 拡張子 | Doc Studioでのレンダリング機能（`Read` &amp; `Split`） |
+|---|---|---|
+| **Markdown &amp; MDX** | `.md`, `.mdx` | YAMLフロントマターのファセットピル、折りたたみ可能な `kb:summary`、GFMテーブル、チェックリスト、`[!NOTE]` / `[!TIP]` / `[!WARNING]` アラート |
+| **AsciiDoc** | `.adoc`, `.asciidoc` | セクション階層、アドモニションブロック、属性ヘッダー、ソースブロック |
+| **設定 &amp; データ** | `.yaml`, `.yml`, `.toml`, `.json`, `.jsonl`, `.csv`, `.tsv` | 検証済みの構造化ツリー、キーバリューのサマリー、ソート可能で読みやすい表形式グリッド |
+| **ソースコード** | `.vox`, `.rs`, `.ts`, `.tsx`, `.sql` | シンタックスハイライト、`[path:Lstart-Lend]` Graphify アンカーに一致する 1 始まりの行番号 |
+
+   <div class="vox-showcase-grid">
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/doc-reader-slate.webp" alt="Non-modal Doc Studio in Basalt Slate dark theme docked beside active workspace controls" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge">Doc Studio · Basalt Slate (void)</span>
+<h3 class="vox-showcase-title">閲覧・分割・編集における WCAG コントラスト</h3>
+         <p class="vox-showcase-desc">
+セマンティックな Style Dictionary トークンにより、ライトテーマとダークテーマの両方で、Markdown アラート、コードブロック、構造化インスペクター、および Split ペインが鮮明に保たれます。
+         </p>
+       </div>
+     </div>
+
+     <div class="vox-showcase-card">
+       <img src="/assets/axis/discovery-arcane.webp" alt="Vox Axis Discovery chronicle surface with passive Live auto-sync and single-header navigation into Research, Memory, and Publications" width="1280" height="800" loading="lazy" decoding="async" />
+       <div class="vox-showcase-body">
+<span class="vox-showcase-badge vox-showcase-badge--gold">ディスカバリー · ライブ自動同期</span>
+<h3 class="vox-showcase-title">パッシブクロニクル &amp; フライホイールジャンプ</h3>
+         <p class="vox-showcase-desc">
+ライブイベントリスナー経由で合成候補、修復提案、公開実行を受動的に追跡し、1クリックのサーフェスナビゲーションを提供します。
+         </p>
+       </div>
+     </div>
+   </div>
+
+</Steps>
+
+## よくある落とし穴と運用レシピ
+
+<details open class="vox-details-card">
+  <summary class="vox-details-summary">
+フェデレーション Wiki &amp; 自己修復パイプラインをクリーンに保つ
+  </summary>
+  <div style="margin-top: 0.85rem; font-size: 0.94rem; line-height: 1.58;">
+    <ul>
+<li><strong><code>openwiki:auto</code> フェンス内を手動で編集しないでください：</strong><code>&lt;!-- openwiki:auto:start --&gt;</code> と <code>&lt;!-- openwiki:auto:end --&gt;</code> の間に対する編集は、次回の <code>vox ci wiki-sync</code> 実行時に上書きされます。チームの判断根拠は、必ずこれらのマーカーの外側に記述してください。</li>
+<li><strong>すべての <code>&lt;!-- kb:summary --&gt;</code> を 40–120 語以内に保つ:</strong> <code>vox-doc-pipeline --lint-only</code> はページの H1 の直下で語数制限を強制し、<code>voxlang.org</code> と Axis Memory 全体で検索スニペットの密度と一貫性を保ちます。</li>
+<li><strong>サードパーティ製ベンダーのチェックアウトには <code>--read-only</code> を使用してください:</strong> <code>{'read_only: true'}</code> を維持すると、Graphify および Tantivy のシャードは厳密に <code>~/.vox/repos/&lt;id&gt;/</code> に保存され、アップストリームのチェックアウトに未追跡ファイルは一切残りません。</li>
+    </ul>
+  </div>
+</details>
+
+---
+
+## インタラクティブラボ: `.vox` での自己修復型 Wiki レジストリのモデリング
+
+カスタムのナレッジベースルールやチーム Wiki のバリデータを、単一の `.vox` モジュール内でファーストクラスの Vox スキーマ、サーバーハンドラー、および MCP ツールとして公開できます。以下の例を編集して実行してみてください:
+
+<VoxPlayground initialCode={`// Typed OpenWiki inventory + staleness check + MCP lookup tool in .vox
+table WikiPage {
+slug:       str
+layer_num:  int
+needs_heal: bool
+}
+
+query stale_page_count() to int {
+return len(db.WikiPage.where({ needs_heal: true }))
+}
+
+server register_wiki_page(slug: str, layer_num: int, needs_heal: bool) to Result[str] {
+    if layer_num < 1 or layer_num > 5 {
+return Error("OpenWikiのレイヤーは1から5の間である必要があります")
+    }
+let _id = db.WikiPage.insert({ slug: slug, layer_num: layer_num, needs_heal: needs_heal })?
+return Ok("レイヤー " + str(layer_num) + " のページを登録しました: " + slug)
+
+
+tool "Inspect OpenWiki staleness summary" wiki_health_report() to Result[str] {
+let total = len(db.WikiPage.all())
+let stale = stale_page_count()
+return Ok("OpenWiki pages=" + str(total) + " pending_heal=" + str(stale))
+}
+
+fn main() to Result[str] {
+print(register_wiki_page("layer-1-architecture", 1, false)?)
+print(register_wiki_page("layer-2-mcp-contracts", 2, true)?)
+let summary = wiki_health_report()?
+print(summary)
+return Ok(summary)
+}`} />
+
+---
+
+## 次のステップ
+
+<CardGrid>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+[Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx) で、KB を Prior-Art Preflight、`+1 Wave` ステアリング、`arXiv.org` バンドルと組み合わせてください。
+  </Card>
+  <Card title="Universal KB Architecture" icon="open-book">
+[Universal KB &amp; OpenWiki](../architecture/universal-kb-graphify-openwiki-multirepo-research-2026.md) で `(repository_id, corpus_tier)` パーティショニングと Graphify クロスエッジを確認してください。
+  </Card>
+  <Card title="Self-Maintaining Docs SSOT" icon="approve-check">
+[自己保守ドキュメント SSOT](../architecture/openwiki-self-healing-docs-ssot-2026.md)で `vox-doc-pipeline` の鮮度ゲートとアンカー検証を確認してください。
+  </Card>
+  <Card title="Search &amp; Hybrid Retrieval" icon="magnifier">
+Pagefind、Axis `⌘K` Omnibar、およびマルチリポジトリ RRF 検索は、[検索 &amp; 取得リファレンス](../reference/ref-search.md)で設定します。
+  </Card>
+</CardGrid>

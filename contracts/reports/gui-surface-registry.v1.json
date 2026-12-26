@@ -47,6 +47,7 @@
     "import-ui",
     "init",
     "kb",
+    "l10n",
     "learner",
     "live",
     "llm",
@@ -103,7 +104,7 @@
     "visus",
     "workflow"
   ],
-  "surface_count": 110,
+  "surface_count": 111,
   "unclassified_backfilled": [],
   "wiring_violations": []
 }

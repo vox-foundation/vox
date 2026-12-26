@@ -47,6 +47,8 @@ pub mod fs_utils;
 /// Fuzzy ranking for command catalog, MCP tool picker, and dashboard palette.
 /// Gated behind the `fuzzy-search` feature; falls back to identity ordering when disabled.
 pub mod fuzzy;
+/// Unified localization engine (contracts, hashing, validation, delta sync, Markdown chunking).
+pub mod l10n_engine;
 mod latin_cmd;
 /// Lock-wait JSONL metrics (`vox lock-report`, recursive script guard).
 #[cfg(any(
@@ -437,6 +439,12 @@ pub enum Cli {
         /// Subcommand.
         #[command(subcommand)]
         cmd: commands::llm::LlmCmd,
+    },
+    /// Unified localization status and delta translation sync (`vox l10n status|sync`).
+    L10n {
+        /// Subcommand.
+        #[command(subcommand)]
+        cmd: commands::l10n::L10nCmd,
     },
     /// Generate Vox code from a natural-language prompt using the MENS inference model.
     Generate {

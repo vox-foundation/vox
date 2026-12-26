@@ -157,6 +157,7 @@ ci/json-parse-check
 ci/k-complexity-budget
 ci/kill-stuck-tests
 ci/knip-gui
+ci/l10n-check
 ci/line-endings
 ci/llms-verified
 ci/manifest
@@ -443,6 +444,9 @@ kb
 kb/eval
 kb/reindex
 kb/status
+l10n
+l10n/status
+l10n/sync
 learner
 learner/delete
 learner/export

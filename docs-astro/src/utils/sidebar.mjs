@@ -15,6 +15,52 @@ const __sidebarOrder = JSON.parse(readFileSync(__sidebarOrderPath, 'utf8'));
 const SECTION_ORDER = __sidebarOrder.sections;
 const COLLAPSED_SECTIONS = new Set(__sidebarOrder.collapsed_sections ?? []);
 
+const SECTION_L10N_KEYS = {
+  'Getting Started': 'docs_ui.section.getting_started',
+  Tutorials: 'docs_ui.section.tutorials',
+  'How-To Guides': 'docs_ui.section.how_to',
+  'Language Reference': 'docs_ui.section.reference',
+  'API Reference — Crates': 'docs_ui.section.api_reference',
+  Examples: 'docs_ui.section.examples',
+  Concepts: 'docs_ui.section.concepts',
+  Library: 'docs_ui.section.library',
+  'Architecture Decisions (ADRs)': 'docs_ui.section.adrs',
+  'Architecture SSOTs': 'docs_ui.section.architecture',
+  Contributors: 'docs_ui.section.contributors',
+  'CI & Quality': 'docs_ui.section.ci_quality',
+  Operations: 'docs_ui.section.operations',
+  Internals: 'docs_ui.section.internals',
+};
+
+function loadSectionTranslations(repoRoot) {
+  const locales = [
+    ['zh-Hans', 'zh-Hans'],
+    ['ja', 'ja'],
+    ['ko', 'ko'],
+    ['es', 'es'],
+    ['pt-BR', 'pt-BR'],
+    ['de', 'de'],
+    ['fr', 'fr'],
+  ];
+  const bySection = new Map();
+  for (const [bcp47, fileCode] of locales) {
+    const filePath = join(repoRoot, 'contracts/l10n/messages/docs_ui', `${fileCode}.json`);
+    try {
+      const raw = JSON.parse(readFileSync(filePath, 'utf8'));
+      for (const [sectionLabel, msgKey] of Object.entries(SECTION_L10N_KEYS)) {
+        const translated = raw?.[msgKey];
+        if (typeof translated === 'string' && translated.trim().length > 0) {
+          if (!bySection.has(sectionLabel)) bySection.set(sectionLabel, {});
+          bySection.get(sectionLabel)[bcp47] = translated;
+        }
+      }
+    } catch {
+      // Locale catalog not yet synced — omit translation so Starlight falls back to English.
+    }
+  }
+  return bySection;
+}
+
 // Status values that earn a sidebar badge so users know a page is not yet stable.
 // Normal/Verified/Unanchored pages do NOT emit sidebar badges to prevent badge spam.
 const STATUS_BADGE = {
@@ -362,6 +408,7 @@ export function getSidebar() {
 
   const ledger = loadFreshnessLedger();
   const crateLayers = parseCrateLayers(repoRoot);
+  const sectionTranslations = loadSectionTranslations(repoRoot);
   const allPages = collectPages(docsSrc, docsSrc, repoRoot, ledger);
 
   const mainPages = [];
@@ -412,11 +459,21 @@ export function getSidebar() {
       sectionItems = items.map((p) => makeItem(p, true));
     }
 
-    sidebar.push({
-      label: section,
-      items: sectionItems,
-      collapsed: COLLAPSED_SECTIONS.has(section),
-    });
+    const translations = sectionTranslations.get(section);
+    sidebar.push(
+      translations
+        ? {
+            label: section,
+            translations,
+            items: sectionItems,
+            collapsed: COLLAPSED_SECTIONS.has(section),
+          }
+        : {
+            label: section,
+            items: sectionItems,
+            collapsed: COLLAPSED_SECTIONS.has(section),
+          }
+    );
     grouped.delete(section);
   }
 
@@ -468,14 +525,27 @@ export function getSidebar() {
       });
     }
 
-    sidebar.push({
-      label: 'Internals',
-      collapsed: true,
-      items: [
-        ...internalsRootItems.map((p) => makeItem(p, false)),
-        ...internalsSubgroups,
-      ],
-    });
+    const internalsTranslations = sectionTranslations.get('Internals');
+    sidebar.push(
+      internalsTranslations
+        ? {
+            label: 'Internals',
+            translations: internalsTranslations,
+            collapsed: true,
+            items: [
+              ...internalsRootItems.map((p) => makeItem(p, false)),
+              ...internalsSubgroups,
+            ],
+          }
+        : {
+            label: 'Internals',
+            collapsed: true,
+            items: [
+              ...internalsRootItems.map((p) => makeItem(p, false)),
+              ...internalsSubgroups,
+            ],
+          }
+    );
   }
 
   return sidebar;

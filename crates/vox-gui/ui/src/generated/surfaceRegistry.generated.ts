@@ -66,6 +66,7 @@ export const SURFACE_REGISTRY: SurfaceRegistryEntry[] = [
   { viewKey: null, cliGroup: 'import-ui', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'init', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'kb', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
+  { viewKey: null, cliGroup: 'l10n', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'learner', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'live', mcpNamespace: null, tier: 'none', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'llm', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },

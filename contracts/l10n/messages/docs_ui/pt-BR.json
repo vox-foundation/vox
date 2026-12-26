@@ -1,0 +1,19 @@
+{
+  "docs_ui.site.title": "Vox: Construa com IA. Confie no que você entrega.",
+  "docs_ui.site.description": "Documentação pré-1.0 do Vox, uma linguagem de programação full-stack nativa para IA que compila .vox para Rust e TypeScript.",
+  "docs_ui.section.getting_started": "Primeiros passos",
+  "docs_ui.section.tutorials": "Tutoriais",
+  "docs_ui.section.how_to": "Guias práticos",
+  "docs_ui.section.reference": "Referência da linguagem",
+  "docs_ui.section.api_reference": "Referência da API — Crates",
+  "docs_ui.section.examples": "Exemplos",
+  "docs_ui.section.concepts": "Conceitos",
+  "docs_ui.section.library": "Biblioteca",
+  "docs_ui.section.adrs": "Decisões de arquitetura (ADR)",
+  "docs_ui.section.architecture": "SSOTs de arquitetura",
+  "docs_ui.section.contributors": "Contribuidores",
+  "docs_ui.section.ci_quality": "CI e qualidade",
+  "docs_ui.section.operations": "Operações",
+  "docs_ui.section.internals": "Detalhes internos",
+  "docs_ui.banner.english_fallback": "Esta página ainda não foi traduzida e é exibida em inglês."
+}

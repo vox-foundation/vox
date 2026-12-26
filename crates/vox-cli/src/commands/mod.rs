@@ -115,6 +115,8 @@ pub mod import_ui;
 pub mod info;
 /// `vox init` — scaffold `Vox.toml` / `src/main.vox` / skill markdown.
 pub mod init;
+/// Unified localization engine commands (`vox l10n status|sync`).
+pub mod l10n;
 /// Opt-in session training trace export & delete (`vox learner`).
 pub mod learner;
 /// Interactive telemetry-enabled execution orchestrator (`vox live`).

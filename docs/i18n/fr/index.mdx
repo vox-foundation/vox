@@ -1,0 +1,249 @@
+---
+title: "Vox"
+description: "Vox est un langage, un atelier et une boîte à outils de recherche open source pour développer des logiciels avec l'IA, où chaque partie vérifie son propre travail afin que rien ne passe entre les mailles du filet."
+sort_order: 0
+category: "Getting Started"
+status: "current"
+training_eligible: true
+---
+
+import VoxPlayground from '../../../docs-astro/src/components/VoxPlayground.astro';
+import VoxGuiTourCarousel from '../../../docs-astro/src/components/VoxGuiTourCarousel.astro';
+import VoxCvBeforeAfterLoupe from '../../../docs-astro/src/components/VoxCvBeforeAfterLoupe.astro';
+import VoxInsideCodex from '../../../docs-astro/src/components/VoxInsideCodex.astro';
+import ThemedPictures from '../../../docs-astro/src/components/ThemedPictures.astro';
+
+<div class="vox-home-hero" data-testid="vox-suite-portal-hero">
+  <p class="vox-home-kicker">
+Gratuit &amp; open source · Premiers pas, développé en public
+  </p>
+  <h1 class="vox-home-title">
+Vox
+  </h1>
+<p class="vox-home-lead">Construisez avec l'IA.<br />Faites confiance à ce que vous livrez.</p>
+  <p class="vox-home-sublead">
+Vox est un langage, un établi et un bureau de recherche qui vérifient leur propre travail. Il est prouvé que les pièces de votre application s'emboîtent, chaque modification apportée par votre IA est bien en vue, et chaque affirmation remonte jusqu'à sa source. Rien ne passe entre les mailles du filet.
+  </p>
+  <div class="vox-home-actions">
+<a href="#try-it" class="vox-hero-btn-primary">Voir en action ↓</a>
+<a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Démarrage rapide →</a>
+  </div>
+  <div class="vox-flow" role="group" aria-label="Three parts of Vox, each of which checks its own work">
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>I</span> Le langage</p>
+<p class="vox-flow-lede">Décrivez votre application une seule fois. Vox construit la base de données, le serveur et les écrans.</p>
+<pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;name: str
+&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
+&#125;</code></pre>
+<p class="vox-flow-note">Vérifications : chaque pièce s'emboîte avant toute exécution.</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>II</span> L'établi</p>
+<p class="vox-flow-lede">Axis est l'endroit où vous et votre IA construisez côte à côte.</p>
+      <ul class="vox-flow-checks">
+<li>Chaque modification qu'il effectue, bien en vue</li>
+<li>Annuler n'importe quoi, étape par étape</li>
+<li>Il teste ses propres écrans</li>
+      </ul>
+<p class="vox-flow-note">Vérifications : rien ne change à votre insu.</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>III</span> Le bureau de recherche</p>
+<p class="vox-flow-lede">Posez des questions difficiles et obtenez des réponses que vous pouvez vérifier.</p>
+      <ul class="vox-flow-checks">
+<li>Chaque affirmation renvoie à sa source</li>
+<li>Les preuves faibles sont signalées, et non masquées</li>
+<li>Les résultats sont réinjectés dans votre projet</li>
+      </ul>
+<p class="vox-flow-note">Vérifications : aucune affirmation sans source.</p>
+    </div>
+  </div>
+</div>
+
+<a id="why"></a>
+
+## Le problème : les logiciels sont construits en morceaux qui ne se parlent pas
+
+Une application typique est en réalité trois programmes dans trois langages : une base de données, un serveur et les écrans sur lesquels les utilisateurs cliquent. Ils sont écrits séparément et collés ensemble à la main. La plupart des bugs se nichent dans cette colle : un champ renommé à un endroit mais pas à l'autre, un bouton relié à rien, un mot de passe qui fuit dans un log.
+
+<div class="vox-story-grid">
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="15" y="4" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M9 7h6M7 10l3 5M17 10l-3 5" stroke-dasharray="2 2"/></svg>
+<h3>Trop de pièces</h3>
+<p>Chaque fonctionnalité touche plusieurs fichiers dans plusieurs langages, et chacun doit être cohérent avec les autres.</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h6M14 12h6"/><path d="M10 9v6M14 9v6"/><circle cx="12" cy="5" r="1.3"/><path d="M12 6.5v2"/></svg>
+<h3>Les bugs se cachent dans les interstices</h3>
+<p>Chaque élément semble correct pris séparément. L'erreur n'apparaît que lorsqu'une vraie personne clique au mauvais endroit.</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01"/><path d="M10 15.5c1.2.7 2.8.7 4 0"/><path d="M19.5 3.5l1 1M21 2l-1.5 1.5" /></svg>
+<h3>Les assistants IA devinent</h3>
+<p>Les assistants de code écrivent vite mais n'ont pas de vue d'ensemble, alors ils comblent avec assurance les lacunes par des suppositions.</p>
+  </div>
+</div>
+
+## L'idée : une seule description, vérifiée dans son ensemble
+
+Dans Vox, vous écrivez l'application sous la forme d'**une seule description** : quelles données elle conserve, quelles actions elle autorise, ce que chaque écran affiche. Comme Vox voit tout en même temps, une erreur apparaît comme un message pointant vers une ligne pendant que vous êtes encore en train d'écrire, et non comme un rapport de bogue après le lancement.
+
+C'est doublement important pour l'IA. Un assistant travaillant dans Vox se voit indiquer *exactement* ce qu'il a mal fait et le corrige, au lieu de deviner à nouveau.
+
+<ol class="vox-steps">
+<li><strong>Écrivez-le une seule fois.</strong> Données, actions et écrans dans un seul fichier lisible.</li>
+<li><strong>Vox le vérifie.</strong> Les cas manquants, les données incompatibles, les accès non sécurisés et les boutons cassés sont détectés avant toute exécution.</li>
+<li><strong>Vox le construit.</strong> Une base de données, un serveur et une application web ou de bureau en sortent, déjà reliés entre eux.</li>
+</ol>
+
+<a id="try-it"></a>
+
+## Voyez-le en action
+
+Choisissez un exemple ci-dessous. À gauche, ce que vous écrivez. À droite, ce que Vox en fait : le stockage des données, le serveur en coulisses et les écrans. Rien à installer.
+
+<VoxPlayground />
+
+<div class="vox-stat">
+<p class="vox-stat-figures"><span>82 %</span> contre <span>68 %</span></p>
+  <p>
+Dans notre propre test portant sur 100 tâches de programmation, les modèles d'IA recevant les messages d'erreur de Vox ont terminé correctement du premier coup dans <strong>82 %</strong> des cas en Vox, contre <strong>68 %</strong> en TypeScript, et ont utilisé 28 % de tokens en moins (les unités que les modèles d'IA lisent et écrivent) pour y parvenir.
+C'est un seul benchmark que nous avons exécuté nous-mêmes, alors <a href="/architecture/vox-vs-ts-empirical-benchmark-2026/">lisez comment il a été mesuré</a> avant de vous y fier.
+  </p>
+</div>
+
+<a id="vox-axis-workbench"></a>
+
+## Vox Axis : là où vous et votre IA travaillez ensemble
+
+[Vox Axis](https://github.com/vox-foundation/vox-axis) est l'application de bureau qui accompagne Vox : une salle de contrôle où vous discutez avec un assistant IA, voyez chaque modification qu'il effectue et recherchez tout ce que sait votre projet. La visite guidée ci-dessous est enregistrée depuis la véritable application ; le deuxième panneau la montre en train de repérer et de corriger d'elle-même une mise en page cassée.
+
+<div class="vox-axis-showcase-suite">
+  <VoxGuiTourCarousel />
+<a id="in-chat-visual-self-repair"></a>
+  <VoxCvBeforeAfterLoupe />
+</div>
+
+<a id="what-is-inside"></a>
+
+## Contenu
+
+Six parties, une règle : chacune vérifie son propre travail. Ouvrez **Sous le capot** sur n'importe quelle carte pour les détails techniques, ou **Inspecter la preuve** pour voir des commandes et des sorties réelles.
+
+<VoxInsideCodex />
+
+## Vox est-il fait pour vous ?
+
+Vox est en version pré-1.0 et développé publiquement. Il convient à une nouvelle application web ou de bureau lorsque vous souhaitez que l'ordinateur détecte les erreurs de câblage pour vous et votre assistant IA. Il n'est pas encore adapté si vous avez besoin d'une version stable, d'un installateur en un clic ou d'un framework autre que React ou Svelte. Voici ce que vous y gagnez et ce à quoi vous renoncez.
+
+<details class="vox-details-card">
+  <summary class="vox-details-summary">
+Ce que vous gagnez et ce que vous payez (pour les ingénieurs)
+  </summary>
+  <div style="margin-top: 0.85rem;">
+
+| Choix que nous avons fait | Ce que vous obtenez | Ce que cela vous coûte |
+|:---|:---|:---|
+| **Deux stacks applicatives prises en charge** | Vox génère soit `React 19 + Axum` (web), soit `Svelte 5 + Tauri 2` (bureau) sur une base de données SQLite/Turso, et 35 vérifications automatiques (VUV v2) testent chaque interface utilisateur générée. | Les équipes standardisées sur Django, Spring, Go ou Vue ne peuvent pas remplacer le framework cible généré. |
+| **Chaque lacune doit être gérée** | Les données manquantes, les erreurs et les identifiants d'enregistrement confondus sont détectés lorsque vous vérifiez le code, et non lorsqu'un utilisateur les rencontre (`Option[T]`, `Result[T]`, `Id[T]`). | Vous devez indiquer ce qui se passe dès que quelque chose peut échouer, à chaque fois (un `match` ou un `?`). |
+| **Exécuter maintenant ou compiler pour de vrai** | `vox run` exécute un script instantanément, sans étape de compilation Rust, dans un bac à sable limité aux permissions que vous accordez (`--caps`). Le terrain de jeu en ligne fonctionne de la même manière. `vox build` génère du vrai code source prêt à livrer. | La compilation d'un serveur généré en dehors de ce dépôt nécessite actuellement une copie locale (`VOX_REPO_ROOT`). |
+| **Jeune et en évolution rapide** | Tout ce qui figure dans « Ce qu'il contient » est open source (Apache-2.0), en un seul endroit que vous pouvez lire et modifier. | L'ancienne syntaxe cesse de fonctionner dès qu'elle est retirée, et pour l'instant vous installez depuis les sources (pas encore de téléchargement prêt à l'emploi). |
+
+  </div>
+</details>
+
+Où en est chaque partie aujourd'hui : [état de chaque partie](https://github.com/vox-foundation/vox#status) · [Stabilité](/reference/stability/) · [Critères de sortie v1.0](/architecture/v1-release-criteria/)
+
+
+## Qui est derrière tout ça
+
+Vox est dirigé par Bertrand Reyna-Brainerd et administré par la Vox Foundation (en cours de formation). Tout est open source sous licence [Apache-2.0](https://github.com/vox-foundation/vox/blob/main/LICENSE) et financé par les personnes qui l'utilisent, via [Open Collective](https://opencollective.com/vox-foundation), [GitHub Sponsors](https://github.com/sponsors/brbrainerd) et [Ko-fi](https://ko-fi.com/voxlang).
+
+Le travail s'étend sur quatre dépôts : [**vox**](https://github.com/vox-foundation/vox) (le langage, les outils et la documentation), [**vox-axis**](https://github.com/vox-foundation/vox-axis) (l'application de bureau), [**voxlang.org**](https://github.com/vox-foundation/voxlang.org) (ce site et le bac à sable en ligne) et un dépôt d'opérations privé dont le cœur de Vox ne dépend jamais.
+
+[Problèmes](https://github.com/vox-foundation/vox/issues) · [RSS](https://voxlang.org/feed.xml) · [`llms.txt`](https://voxlang.org/llms.txt)
+
+## Se repérer
+
+| Je veux… | Commencez ici |
+|:---|:---|
+| **Apprendre par la pratique** | [Installation](/reference/installation/) · [Prise en main](/tutorials/tut-getting-started/) · [Intégration UI &amp; Svelte/Tauri](/tutorials/tut-ui-integration/) · [Recherche approfondie &amp; Scientia](/tutorials/tut-deep-research-and-scientia/) · [Base de connaissances &amp; OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [Flux de travail durables](/tutorials/tut-workflow-durability/) |
+| **Accomplir une tâche précise** | [Créer des vues VUV v2](/how-to/how-to-author-views/) · [Atelier Vox Axis](/how-to/how-to-axis-workbench/) · [Entraîner MENS sur Metal &amp; oMLX](/how-to/how-to-train-mens-macos-metal/) · [Publier un paquet arXiv](/how-to/how-to-scientia-publication/) · [Agents IA et MCP](/how-to/how-to-ai-agents/) · [Initialiser une application externe](/how-to/external-app-bootstrap/) |
+| **Comprendre pourquoi cela fonctionne** | [Pourquoi Vox pour l'IA](/explanation/why-vox-for-ai/) · [Benchmark Vox vs TypeScript](/architecture/vox-vs-ts-empirical-benchmark-2026/) · [Garanties UI VUV v2](/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/) · [Volant d'inertie CV dans le chat](/architecture/chat-auto-cv-flywheel-routing-ssot-2026/) · [Visite automatique dynamique de l'interface graphique](/architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026/) |
+| **Rechercher quelque chose** | [Syntaxe](/reference/ref-syntax/) · [Stack web &amp; desktop](/reference/vox-web-stack/) · [CLI](/reference/cli/) · [Décorateurs](/reference/ref-decorators/) · [Stabilité](/reference/stability/) · [Où se trouvent les éléments](/architecture/where-things-live/) · [Espace contributeurs](/contributors/contributor-hub/) |
+
+<figure class="vox-home-epigraph">
+  <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
+  <blockquote>
+    <p>
+« Est-ce un fait — ou l’ai-je rêvé — que, par le moyen de l’électricité, le monde de la matière est devenu un grand nerf, vibrant sur des milliers de milles en un instant haletant ? Plutôt, le globe rond est une vaste tête, un cerveau, animé d’intelligence ! »
+    </p>
+<footer>— Nathaniel Hawthorne, <cite>La Maison aux sept pignons</cite> (1851)</footer>
+  </blockquote>
+</figure>
+
+## Commencer à développer
+
+
+<div class="vox-progressive-tiers" data-testid="progressive-onboarding-tiers">
+  <div class="vox-tier-card vox-tier-card--cyan">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--cyan">1 minute :</span> Exécuter dans le navigateur
+      </h3>
+      <p class="vox-tier-body">
+Essayez de vrais programmes Vox directement sur cette page et voyez en quoi ils se transforment. Rien à installer.
+      </p>
+      <ul class="vox-tier-list--cyan">
+<li>Fonctionne dans n'importe quel navigateur</li>
+<li>Quatre applications d'exemple à explorer</li>
+<li>S'exécute en toute sécurité, coupé de vos fichiers</li>
+      </ul>
+    </div>
+    <a href="#try-it" class="vox-tier-btn-cyan-bottom">
+Retour au playground ↑
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--amber">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--amber">Installation :</span> Compiler depuis les sources &amp; vérifier localement
+      </h3>
+      <p class="vox-tier-body">
+Il n'y a pas encore d'installateur : vous compilez Vox à partir des sources avec la chaîne d'outils Rust (la première compilation prend un certain temps). Vérifiez ensuite qu'un projet ne contient pas d'erreurs ou importez des écrans que vous avez déjà.
+      </p>
+      <ul class="vox-tier-list--amber">
+<li>Trouver des erreurs : <span class="vox-tier-code--amber">vox check</span></li>
+<li>Construire une application web ou de bureau : <span class="vox-tier-code--amber">vox build</span></li>
+<li>Importer des écrans existants : <span class="vox-tier-code--amber">vox import-ui</span></li>
+      </ul>
+    </div>
+    <a href="/tutorials/tut-getting-started/#2-5-minute-single-file-full-stack-app" class="vox-tier-btn-amber">
+Démarrage rapide →
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--emerald">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--emerald">Suivant :</span> Travaillez aux côtés de l'IA dans Axis
+      </h3>
+      <p class="vox-tier-body">
+Installez <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a> et confiez une tâche réelle à un assistant IA sur votre propre projet.
+      </p>
+      <ul class="vox-tier-list--emerald">
+<li>Plusieurs de ses écrans sont écrits en Vox lui-même</li>
+<li>Repère et corrige les problèmes de mise en page et les écrans difficiles à lire</li>
+<li>Apportez votre propre IA : une clé API cloud (facturée par ce fournisseur) ou un modèle exécuté sur votre propre machine</li>
+      </ul>
+    </div>
+    <a href="/how-to/how-to-axis-workbench/" class="vox-tier-btn-emerald">
+Guide Axis →
+    </a>
+  </div>
+</div>
+
+
+<ThemedPictures />

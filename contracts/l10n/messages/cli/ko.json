@@ -1,0 +1,6 @@
+{
+  "cli.diag.deprecated_notice": "`vox {old}`은(는) 더 이상 사용되지 않습니다 — 대신 `vox {new}`을(를) 사용하세요.",
+  "cli.diag.error_prefix": "오류:",
+  "cli.diag.hint_prefix": "힌트:",
+  "cli.diag.warning_prefix": "경고:"
+}
