@@ -124,3 +124,20 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
   11. `low` — Stale header comment in `scripts/docs-fix-drafts.vox:11-12` -> **FIXED** (`openwiki-self-healing-docs-ssot-2026.md:170` scheduled for full Phase 722 Task 3 reconciliation).
   12. `low` — `docs-freshness.mjs` missing optional `docs-astro/` prefix strip -> **FIXED**.
 - **Stop condition:** All `12` findings reconciled; `self_heal_bot` `13/13`, `llm_verifier` `8/8`, `ci_workflow_contract` `35/35`, `workflow_policy_guard` `9/9`, `clippy -D warnings` clean, `docs-freshness.test.mjs` `6/6`, `setup-content.test.mjs` `5/5`, `workflow-paths.test.mjs` `10/10`, `workflow-concurrency-guard --strict`, `cache-key-lint`, `secret-env-guard`, `vox-parse-check scripts/docs-fix-drafts.vox` all exit `0`.
+
+
+## Cycle 7 — Phase 722 Final Doubt Review (`DDD-01..04`, Units A/B/C)
+
+- **Reviewer:** Fresh-context `research` subagent `a4cb44d4-7e35-45fd-bfb4-70745a9a14a8` (`ARTIFACT + CONTRACT` only, withheld `CLAIM`).
+- **Cross-model:** Per `doubt-driven-development/SKILL.md` Step 3.2, final external `codex exec --sandbox read-only` cross-model confirmation command is presented to the user at closeout so each external CLI invocation remains explicitly authorized.
+- **Findings (`9` total — all `9` reconciled & fixed):**
+  1. `high` — `v127-openwiki-autonomous-closed-loop-proof.v1.json` stale `head_commit` & stitched `707+2` `vox-cli-research` result -> **FIXED** (renamed to `base_commit_before_phase_722`, ran real full `vox-cli-research --lib` `709/709` exit `0`).
+  2. `high` — `v127_openwiki_autonomous_closed_loop_proof.rs` unasserted `wiremock` mocks & private `auto_apply_approved_heal_proposals` seam -> **FIXED** (`.expect(1)` + `received_requests() == 3` + explicit `pending`/`approved` queue & on-disk unchanged assertions + documented private helper visibility).
+  3. `high` — `openwiki-self-healing-docs-ssot-2026.md:183` overstated post-patch entailment check -> **FIXED** (accurately states `Drifted`-only rejection matching `openwiki_heal.rs:2627-2642`).
+  4. `medium` — Retired `docs/wiki/` labels remaining in `MemoryView.tsx:762,1264` -> **FIXED** (`MemoryView.test.tsx` `17/17` pass).
+  5. `medium` — `OpenWikiDiffPane`/`OpenWikiHealStudio` Approve/Apply status gating, stale `lastOutcomeMsg`, `listRes` error & overwrite -> **FIXED** (`DocReader` Vitest `12/12` pass).
+  6. `medium` — `page-index.mjs` fragile `dirname(dirname(docsSrc))` path, missing `SUMMARY.md` exclusion & test -> **FIXED** (`options.repoRoot ?? DEFAULT_REPO_ROOT`, `SUMMARY.md` skip, `docs-freshness.test.mjs` `7/7`).
+  7. `medium` — `audit.rs:3656` hardcoded `76` -> **FIXED** (compares `before_metrics.human_reviewed == metrics.human_reviewed`).
+  8. `low` — SSOT redirect-omission inventory omitted `page-index.mjs` -> **FIXED** (added to both SSOTs).
+  9. `low` — Missing negative post-heal `kb_search` assertion -> **FIXED** (`"\"30 seconds\""` and `"\"vox-pm\""` absent from `ssot_rel` matches & on-disk prose).
+- **Stop condition:** All `9` findings fixed & verified (`vox-cli-research --lib` `709/709`, `v127_openwiki_autonomous_closed_loop_proof` `1/1`, `DocReader` `12/12`, `MemoryView` `17/17`, `tsc --noEmit` exit `0`, `docs-freshness.test.mjs` `7/7`, `vox-doc-pipeline --lint-only` OK, `doctest-md --strict` `1231` files OK, proof JSON `jq -e` valid).

@@ -23,17 +23,23 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   const [lastOutcomeMsg, setLastOutcomeMsg] = useState<string | null>(null);
   const [editingMarkdown, setEditingMarkdown] = useState<string | null>(null);
 
-  const loadStudio = useCallback(async () => {
-    if (typeof voxTransport.invokeMcpTool !== 'function') return;
+  const loadStudio = useCallback(async (): Promise<string[]> => {
+    if (typeof voxTransport.invokeMcpTool !== 'function') return [];
     setLoading(true);
     setErrorMsg(null);
+    const loadErrors: string[] = [];
     try {
       const [statusRes, listRes] = await Promise.all([
         voxTransport.invokeMcpTool('vox_repo_catalog_refresh', { action: 'wiki_status' }),
         voxTransport.invokeMcpTool('vox_repo_catalog_refresh', { action: 'wiki_heal_list' }),
       ]);
       const stErr = extractToolError(statusRes, 'OpenWiki backend tool error.');
-      if (stErr) setErrorMsg(stErr);
+      if (stErr) loadErrors.push(stErr);
+      const listErr = extractToolError(listRes, 'OpenWiki proposal list tool error.');
+      if (listErr) loadErrors.push(listErr);
+      if (loadErrors.length > 0) {
+        setErrorMsg(loadErrors.join(' | '));
+      }
       const stData = unwrapMcpEnvelope((statusRes as McpInvokeResult | undefined)?.result);
       if (stData && typeof stData === 'object' && ('pages' in stData || 'initialized' in stData)) {
         setWikiStatus(stData as OpenWikiStatusDto);
@@ -51,11 +57,14 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
       }
     } catch (err) {
       if (!(err instanceof BackendUnavailableError) && !(err instanceof Error && err.name === 'BackendUnavailableError')) {
-        setErrorMsg(sanitizeErrorForToast(err));
+        const msg = sanitizeErrorForToast(err);
+        loadErrors.push(msg);
+        setErrorMsg(msg);
       }
     } finally {
       setLoading(false);
     }
+    return loadErrors;
   }, []);
 
   useEffect(() => {
@@ -65,6 +74,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   const runHealAction = async (
     action:
       | 'wiki_heal_tier1'
+      | 'wiki_heal_approve'
       | 'wiki_heal_apply'
       | 'wiki_heal_demote'
       | 'wiki_heal_reject'
@@ -83,13 +93,29 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
       const res = await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', args);
       const err = extractToolError(res, `${action} failed.`);
       if (err) {
+        setLastOutcomeMsg(null);
         setErrorMsg(err);
         return;
       }
-      setLastOutcomeMsg(`${action}${proposalId ? ` (${proposalId})` : ''} completed`);
+      const payload = unwrapMcpEnvelope((res as McpInvokeResult | undefined)?.result) as
+        | { proposals_staged?: number; errors?: string[] }
+        | undefined;
+      if (action === 'wiki_heal_scan') {
+        setLastOutcomeMsg(
+          `wiki_heal_scan completed (${typeof payload?.proposals_staged === 'number' ? `${payload.proposals_staged} staged` : 'ok'})`,
+        );
+      } else {
+        setLastOutcomeMsg(`${action}${proposalId ? ` (${proposalId})` : ''} completed`);
+      }
       setEditingMarkdown(null);
-      await loadStudio();
+      const loadErrors = await loadStudio();
+      const scanErrors = Array.isArray(payload?.errors) ? payload.errors : [];
+      const mergedErrors = [...loadErrors, ...scanErrors];
+      if (mergedErrors.length > 0) {
+        setErrorMsg(mergedErrors.join(' | '));
+      }
     } catch (err) {
+      setLastOutcomeMsg(null);
       setErrorMsg(sanitizeErrorForToast(err));
     } finally {
       setBusyAction(null);

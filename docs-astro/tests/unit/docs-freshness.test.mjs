@@ -9,6 +9,7 @@ import {
   resetFreshnessLedgerCache,
 } from '../../src/utils/docs-freshness.mjs';
 import { getSidebar } from '../../src/utils/sidebar.mjs';
+import { listDocPages } from '../../src/utils/page-index.mjs';
 
 test("missing ledger entry always returns state 'unanchored' even for .generated.md and frontmatter code_anchors", () => {
   const sha = '8cd57a0d2f00112233445566778899aabbccdde0';
@@ -275,6 +276,54 @@ test('getSidebar omits managed _redirects routes, excludes SUMMARY.md, matches .
     const mdxExact = byLink.get('guides/mdx-exact');
     assert.ok(mdxExact, 'mdx-exact.mdx must appear in sidebar');
     assert.deepEqual(mdxExact.badge, { text: 'Drifting', variant: 'caution' });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('listDocPages(docsSrc, { repoRoot }) omits managed _redirects routes and SUMMARY.md', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'vox-page-index-test-'));
+  try {
+    const docsSrc = join(tmp, 'docs', 'src');
+    const guidesDir = join(docsSrc, 'guides');
+    const redirectsDir = join(tmp, 'docs-astro', 'public');
+    mkdirSync(guidesDir, { recursive: true });
+    mkdirSync(redirectsDir, { recursive: true });
+
+    writeFileSync(join(docsSrc, 'SUMMARY.md'), '---\ntitle: "Summary"\n---\n');
+    writeFileSync(
+      join(guidesDir, 'redirected-stub.md'),
+      '---\ntitle: "Redirected Stub"\ncategory: "How-To Guides"\n---\n',
+    );
+    writeFileSync(
+      join(guidesDir, 'active-guide.md'),
+      '---\ntitle: "Active Guide"\ncategory: "How-To Guides"\n---\n',
+    );
+    writeFileSync(
+      join(redirectsDir, '_redirects'),
+      [
+        '# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS',
+        '/guides/redirected-stub/ /guides/active-guide/ 301',
+        '/guides/* /guides/ 301',
+        '# END OPENWIKI-CONSOLIDATED-REDIRECTS',
+        '',
+      ].join('\n'),
+    );
+
+    const pages = listDocPages(docsSrc, { repoRoot: tmp });
+    const ids = new Set(pages.map((p) => p.id));
+
+    assert.equal(ids.has('summary'), false, 'SUMMARY.md must be excluded from listDocPages');
+    assert.equal(
+      ids.has('guides/redirected-stub'),
+      false,
+      'managed _redirects source route must be omitted from listDocPages',
+    );
+    assert.equal(
+      ids.has('guides/active-guide'),
+      true,
+      'active guide must remain present in listDocPages',
+    );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

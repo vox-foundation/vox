@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "generated_by": "vox audit docs (vox-doc-pipeline)",
-  "updated_at": "2026-12-26T14:24:02.270778+00:00",
-  "head_commit": "39fbdabf08b8034a1f84e22769ddaff277e78de3",
+  "updated_at": "2026-12-26T15:23:04.955632+00:00",
+  "head_commit": "b64932cdcb2c66b5a4edaa72748262e0f7ce6644",
   "pages": {
     "docs/src/AGENTS.md": {
       "title": "AGENTS.md",
@@ -29189,7 +29189,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -51436,7 +51436,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         },
@@ -51452,8 +51452,16 @@
           "id": "claim:docs-astro/scripts/setup-content.mjs",
           "kind": "path",
           "target": "docs-astro/scripts/setup-content.mjs",
-          "content_hash": "c78aab72c207a3409021993e37b710e20f1c35fcb5a59b84d2135c1369d7a05b",
+          "content_hash": "3c9dd066cf72be1e8422578c2b9ca3330a84659a6f93f706cccfe27b711f9235",
           "verified_hash": "1510102d641a807b958fdca87dff8fd4b25b079ce455acb4f23278e8e4a153dd",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:docs-astro/public/_redirects",
+          "kind": "path",
+          "target": "docs-astro/public/_redirects",
+          "content_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
+          "verified_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
           "source": "extracted_claim"
         },
         {
@@ -51492,7 +51500,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "fc97a19497f2cb50d5872aa91e19760ac7b3e72b2dc27ab43982a06283d50533",
+          "content_hash": "5120a074a07dccb7456faa2c5a6f43dd2b23100889947c82dc7d4778b5c99b14",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -52945,7 +52953,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         },
@@ -66947,6 +66955,14 @@
           "source": "frontmatter"
         },
         {
+          "id": "fm:crates/vox-doc-pipeline/src/pipeline/openwiki_inplace.rs",
+          "kind": "path",
+          "target": "crates/vox-doc-pipeline/src/pipeline/openwiki_inplace.rs",
+          "content_hash": "0885088be42e4e65476003ea7374c825c661aa77df7ae29cedf1bbe216eb3dd9",
+          "verified_hash": "0885088be42e4e65476003ea7374c825c661aa77df7ae29cedf1bbe216eb3dd9",
+          "source": "frontmatter"
+        },
+        {
           "id": "fm:crates/vox-doc-pipeline/src/pipeline/openwiki_symbols.rs",
           "kind": "path",
           "target": "crates/vox-doc-pipeline/src/pipeline/openwiki_symbols.rs",
@@ -66971,10 +66987,26 @@
           "source": "frontmatter"
         },
         {
+          "id": "fm:crates/vox-doc-pipeline/src/claims/consolidation.rs",
+          "kind": "path",
+          "target": "crates/vox-doc-pipeline/src/claims/consolidation.rs",
+          "content_hash": "56cbae1e98ae975d5893e08f77002b6f2de034a9e128feb187fef13ddb744809",
+          "verified_hash": "56cbae1e98ae975d5893e08f77002b6f2de034a9e128feb187fef13ddb744809",
+          "source": "frontmatter"
+        },
+        {
+          "id": "fm:crates/vox-doc-pipeline/src/claims/lifecycle.rs",
+          "kind": "path",
+          "target": "crates/vox-doc-pipeline/src/claims/lifecycle.rs",
+          "content_hash": "9c9389de70c26817b47f2be7c1ada4433662a73c2e925d6899997d1a771d61ac",
+          "verified_hash": "9c9389de70c26817b47f2be7c1ada4433662a73c2e925d6899997d1a771d61ac",
+          "source": "frontmatter"
+        },
+        {
           "id": "fm:crates/vox-doc-pipeline/src/claims/llm_verifier.rs",
           "kind": "path",
           "target": "crates/vox-doc-pipeline/src/claims/llm_verifier.rs",
-          "content_hash": "66cb0080ff7e61dd75cbd4714e61680552478df7f15b1180985e9fe044645275",
+          "content_hash": "f13cf18f3d57713d02d2e4b22d969e1931be63e269238af6b7df9ef88c6c81d6",
           "verified_hash": "c0b52701c7c635b1e0b6d570f451c38367fce57c3939d5ce71ebfd97ce7a7e5e",
           "source": "frontmatter"
         },
@@ -66982,7 +67014,7 @@
           "id": "fm:crates/vox-doc-pipeline/src/claims/self_heal_bot.rs",
           "kind": "path",
           "target": "crates/vox-doc-pipeline/src/claims/self_heal_bot.rs",
-          "content_hash": "68e3a7e534533e56ffd0ac485587f98c132dd893d224d2f258da3a807f575714",
+          "content_hash": "1069b15f2b9edbde2a394b54186024f6474ad2a059dc9197b7b56a5835174d07",
           "verified_hash": "dff5baabf3b469f00efcb01cebbcd21cb188b9051cda191392a48bb1371f5f30",
           "source": "frontmatter"
         },
@@ -67008,6 +67040,22 @@
           "target": "crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs",
           "content_hash": "aa318f104779cd8dea3068bcf167f9a62be51e570a23a6018269fa850fc7b3cf",
           "verified_hash": "b18fd14c341cec2a540054e9e14721672d7185bf3ba36a32256f7f36b604d677",
+          "source": "frontmatter"
+        },
+        {
+          "id": "fm:crates/vox-orchestrator-mcp/src/openwiki_llm.rs",
+          "kind": "path",
+          "target": "crates/vox-orchestrator-mcp/src/openwiki_llm.rs",
+          "content_hash": "fa2167a7470690afbce5d45b123a740e0a2c58b598a1b28cc03b3137af21cdd6",
+          "verified_hash": "fa2167a7470690afbce5d45b123a740e0a2c58b598a1b28cc03b3137af21cdd6",
+          "source": "frontmatter"
+        },
+        {
+          "id": "fm:crates/vox-orchestrator-mcp/src/kb_tools/auto_refresh.rs",
+          "kind": "path",
+          "target": "crates/vox-orchestrator-mcp/src/kb_tools/auto_refresh.rs",
+          "content_hash": "58f51d3eceb231d1003beb7fc8c09366c103cfa2b80fd4d189b46ad65b589be0",
+          "verified_hash": "58f51d3eceb231d1003beb7fc8c09366c103cfa2b80fd4d189b46ad65b589be0",
           "source": "frontmatter"
         },
         {
@@ -67051,6 +67099,14 @@
           "source": "extracted_claim"
         },
         {
+          "id": "claim:VOX_SECRETS_BACKEND",
+          "kind": "env_var",
+          "target": "VOX_SECRETS_BACKEND",
+          "content_hash": "e1ccdf813c7762e1a6bdb543cbafa884971b06bee5bfd4dda973d7d283b5f775",
+          "verified_hash": "e1ccdf813c7762e1a6bdb543cbafa884971b06bee5bfd4dda973d7d283b5f775",
+          "source": "extracted_claim"
+        },
+        {
           "id": "claim:vox ci crate-api-sync [--write]",
           "kind": "command",
           "target": "vox ci crate-api-sync [--write]",
@@ -67075,11 +67131,11 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:vox ci ssot-drift",
+          "id": "claim:vox ci wiki-sync --write --since-commit <sha>",
           "kind": "command",
-          "target": "vox ci ssot-drift",
-          "content_hash": "bb87b6e1d91c091615220161aef809a62a5508168384e2927afd489d2614f715",
-          "verified_hash": "bb87b6e1d91c091615220161aef809a62a5508168384e2927afd489d2614f715",
+          "target": "vox ci wiki-sync --write --since-commit <sha>",
+          "content_hash": "a5f61f7e0026e52087bc81410f7cda83aa6f04545b106f1ca6a381d201d246d0",
+          "verified_hash": "a5f61f7e0026e52087bc81410f7cda83aa6f04545b106f1ca6a381d201d246d0",
           "source": "extracted_claim"
         },
         {
@@ -67096,6 +67152,14 @@
           "target": "crates/vox-orchestrator-mcp/src/repo_catalog_tools.rs",
           "content_hash": "c88f27ace5cc0c1f5ebb3e3898d1ea7b10ee4e48ce69d7698a6a28d54e728b39",
           "verified_hash": "fdb7a384fa6b3d7a272a574230da0e9dd992abfc4a5acbda7e1492852c7c83c8",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox ci ssot-drift",
+          "kind": "command",
+          "target": "vox ci ssot-drift",
+          "content_hash": "bb87b6e1d91c091615220161aef809a62a5508168384e2927afd489d2614f715",
+          "verified_hash": "bb87b6e1d91c091615220161aef809a62a5508168384e2927afd489d2614f715",
           "source": "extracted_claim"
         },
         {
@@ -67120,6 +67184,54 @@
           "target": "crates/vox-doc-pipeline/src/claims/extractor.rs",
           "content_hash": "edf578fedf8f68085fe67f7f5345307eabd8ecbfc75cfbaa8165a7d7664c5f0e",
           "verified_hash": "263dcb2975a948f15e2029330183dbe7e8dbf8675fb35b116ca846e51f2a22f6",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox audit docs --triage-lifecycle [--apply]",
+          "kind": "command",
+          "target": "vox audit docs --triage-lifecycle [--apply]",
+          "content_hash": "1bba6678cdd608c65916a4e55ef4994535a59b5990681a75afe0aa7ae5c98731",
+          "verified_hash": "1bba6678cdd608c65916a4e55ef4994535a59b5990681a75afe0aa7ae5c98731",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:docs-astro/src/utils/page-status.mjs",
+          "kind": "path",
+          "target": "docs-astro/src/utils/page-status.mjs",
+          "content_hash": "e49385487c5e6e654358c7d643834119a7197a9d6e4677ed81a6f8f338f66a44",
+          "verified_hash": "e49385487c5e6e654358c7d643834119a7197a9d6e4677ed81a6f8f338f66a44",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox audit docs --consolidate-duplicates",
+          "kind": "command",
+          "target": "vox audit docs --consolidate-duplicates",
+          "content_hash": "c83594b7fa6c7e9fba25e3805bcf762974f0c5c800df896012b65372ff0e9629",
+          "verified_hash": "c83594b7fa6c7e9fba25e3805bcf762974f0c5c800df896012b65372ff0e9629",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:docs-astro/public/_redirects",
+          "kind": "path",
+          "target": "docs-astro/public/_redirects",
+          "content_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
+          "verified_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:docs-astro/scripts/setup-content.mjs",
+          "kind": "path",
+          "target": "docs-astro/scripts/setup-content.mjs",
+          "content_hash": "3c9dd066cf72be1e8422578c2b9ca3330a84659a6f93f706cccfe27b711f9235",
+          "verified_hash": "3c9dd066cf72be1e8422578c2b9ca3330a84659a6f93f706cccfe27b711f9235",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:docs-astro/src/utils/sidebar.mjs",
+          "kind": "path",
+          "target": "docs-astro/src/utils/sidebar.mjs",
+          "content_hash": "61a4ed3e2d269e6002edfb37a38c99afc07404d05e305c70ea0c8daef008629d",
+          "verified_hash": "61a4ed3e2d269e6002edfb37a38c99afc07404d05e305c70ea0c8daef008629d",
           "source": "extracted_claim"
         },
         {
@@ -67155,6 +67267,14 @@
           "source": "extracted_claim"
         },
         {
+          "id": "claim:vox audit docs --ratchet-report",
+          "kind": "command",
+          "target": "vox audit docs --ratchet-report",
+          "content_hash": "96ffec678a039ec5cbae34b372f10528034f6f3e92e652c3a0b02ae3fa940856",
+          "verified_hash": "96ffec678a039ec5cbae34b372f10528034f6f3e92e652c3a0b02ae3fa940856",
+          "source": "extracted_claim"
+        },
+        {
           "id": "claim:vox audit docs --write-findings",
           "kind": "command",
           "target": "vox audit docs --write-findings",
@@ -67174,24 +67294,24 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "fc97a19497f2cb50d5872aa91e19760ac7b3e72b2dc27ab43982a06283d50533",
+          "content_hash": "5120a074a07dccb7456faa2c5a6f43dd2b23100889947c82dc7d4778b5c99b14",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
         {
-          "id": "claim:vox audit docs --consolidate-duplicates",
-          "kind": "command",
-          "target": "vox audit docs --consolidate-duplicates",
-          "content_hash": "c83594b7fa6c7e9fba25e3805bcf762974f0c5c800df896012b65372ff0e9629",
-          "verified_hash": "c83594b7fa6c7e9fba25e3805bcf762974f0c5c800df896012b65372ff0e9629",
+          "id": "claim:vox-orchestrator-d",
+          "kind": "crate",
+          "target": "vox-orchestrator-d",
+          "content_hash": "4050010b5b1f451bee9cd1eb2d2f1368e6eb6049a61f2199ab6c5f11f99bd26b",
+          "verified_hash": "4050010b5b1f451bee9cd1eb2d2f1368e6eb6049a61f2199ab6c5f11f99bd26b",
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs-astro/public/_redirects",
-          "kind": "path",
-          "target": "docs-astro/public/_redirects",
-          "content_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
-          "verified_hash": "ca5ef8983f35e871b9eb94a1558df3d83dea60f7066872ef55547173a3e2bf82",
+          "id": "claim:VOX_DISABLE_AUTO_KB_REINDEX",
+          "kind": "env_var",
+          "target": "VOX_DISABLE_AUTO_KB_REINDEX",
+          "content_hash": "fb27d98c222268a4c0873d58bdde4f37b7abd59e8b871ddd51ba20464f8bbfea",
+          "verified_hash": "fb27d98c222268a4c0873d58bdde4f37b7abd59e8b871ddd51ba20464f8bbfea",
           "source": "extracted_claim"
         },
         {
@@ -67200,6 +67320,22 @@
           "target": "vox audit docs --verify-llm",
           "content_hash": "50de79ad0f487bd2b7a39f198a4833a07b51a1a2af270e40bc0c9edac57aa1ff",
           "verified_hash": "50de79ad0f487bd2b7a39f198a4833a07b51a1a2af270e40bc0c9edac57aa1ff",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox audit docs --audit-golden-set",
+          "kind": "command",
+          "target": "vox audit docs --audit-golden-set",
+          "content_hash": "6f65043f0d34642e2c6aa103b122c147824dce52aeea3f1d0ff5d7e54c04d169",
+          "verified_hash": "6f65043f0d34642e2c6aa103b122c147824dce52aeea3f1d0ff5d7e54c04d169",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox audit docs --attest-golden-set",
+          "kind": "command",
+          "target": "vox audit docs --attest-golden-set",
+          "content_hash": "95676b56ed69b7e31dc3ba349258b829c2ae97f0e4bec3ec31615997d7b8ca9d",
+          "verified_hash": "95676b56ed69b7e31dc3ba349258b829c2ae97f0e4bec3ec31615997d7b8ca9d",
           "source": "extracted_claim"
         },
         {
@@ -67243,14 +67379,6 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:contracts/reports/docs-freshness/golden-drift-eval-set.v2.json",
-          "kind": "path",
-          "target": "contracts/reports/docs-freshness/golden-drift-eval-set.v2.json",
-          "content_hash": "bce6546e9a9c63e90f7eb8bc30eac99ce4b72391151e32c57805d7550250fca7",
-          "verified_hash": "21651d0f8c11a08afd144645e4cb63f3dc0e1a9eac63074c84a5cd060ca42e92",
-          "source": "extracted_claim"
-        },
-        {
           "id": "claim:vox audit docs --self-heal-plan",
           "kind": "command",
           "target": "vox audit docs --self-heal-plan",
@@ -67267,19 +67395,11 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:vox audit docs --heal-retired",
-          "kind": "command",
-          "target": "vox audit docs --heal-retired",
-          "content_hash": "220f5af27ae886cd709e7722416ea78515105ac8b5fa480855727eb640572269",
-          "verified_hash": "220f5af27ae886cd709e7722416ea78515105ac8b5fa480855727eb640572269",
-          "source": "extracted_claim"
-        },
-        {
-          "id": "claim:Cargo.toml",
+          "id": "claim:scripts/docs-fix-drafts.vox",
           "kind": "path",
-          "target": "Cargo.toml",
-          "content_hash": "0cb5b7cabdc0920ce138ef9c43f165bb0f76cd9a4e157dac863bae35c825038d",
-          "verified_hash": "0cb5b7cabdc0920ce138ef9c43f165bb0f76cd9a4e157dac863bae35c825038d",
+          "target": "scripts/docs-fix-drafts.vox",
+          "content_hash": "2461a31cc2729e014c62cf7cdbbe919025589a42f5927f7be5c471b12481c0b1",
+          "verified_hash": "2461a31cc2729e014c62cf7cdbbe919025589a42f5927f7be5c471b12481c0b1",
           "source": "extracted_claim"
         },
         {
@@ -67288,6 +67408,30 @@
           "target": "contracts/reports/docs-freshness/bot-metrics.v1.json",
           "content_hash": "d9922f74eaa40d6dc0172a57c8860625f6cd0ec475ba769786627f73cf5418c8",
           "verified_hash": "e82c8be118127922d1f356ae6a51d4614a243b0af317d927eda2685580dd7af0",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox audit docs --heal-retired",
+          "kind": "command",
+          "target": "vox audit docs --heal-retired",
+          "content_hash": "220f5af27ae886cd709e7722416ea78515105ac8b5fa480855727eb640572269",
+          "verified_hash": "220f5af27ae886cd709e7722416ea78515105ac8b5fa480855727eb640572269",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox ci wiki-sync --auto-apply",
+          "kind": "command",
+          "target": "vox ci wiki-sync --auto-apply",
+          "content_hash": "f0c1272a8e87eef29caae6366bf7bc83827e8a3c731e13d507b5447566a6648c",
+          "verified_hash": "f0c1272a8e87eef29caae6366bf7bc83827e8a3c731e13d507b5447566a6648c",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:Cargo.toml",
+          "kind": "path",
+          "target": "Cargo.toml",
+          "content_hash": "0cb5b7cabdc0920ce138ef9c43f165bb0f76cd9a4e157dac863bae35c825038d",
+          "verified_hash": "0cb5b7cabdc0920ce138ef9c43f165bb0f76cd9a4e157dac863bae35c825038d",
           "source": "extracted_claim"
         }
       ],
@@ -68616,7 +68760,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -68666,7 +68810,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -68759,7 +68903,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -73065,7 +73209,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         },
@@ -75833,7 +75977,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         },
@@ -76495,7 +76639,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         },
@@ -80078,7 +80222,7 @@
           "id": "claim:crates/vox-cli/tests/ci_workflow_contract.rs",
           "kind": "path",
           "target": "crates/vox-cli/tests/ci_workflow_contract.rs",
-          "content_hash": "c1d086acb2f9b41c95bb1264d5fc31590bc72b44e6e2fa4cf260f6413b472b19",
+          "content_hash": "e752441dfbf9a166261d6db726d5efb9e5805c6d437b2f7a597453df8390b666",
           "verified_hash": "65f62c82f522004fb3fe40639ef649546d682b730a828e057fe95b4e195e1edb",
           "source": "extracted_claim"
         },
@@ -82208,7 +82352,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -83345,7 +83489,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         },
@@ -85015,7 +85159,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         },
@@ -104790,7 +104934,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         },
@@ -111629,7 +111773,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         }
@@ -114930,7 +115074,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         },
@@ -115279,7 +115423,7 @@
           "id": "claim:docs-astro/src/utils/sidebar.mjs",
           "kind": "path",
           "target": "docs-astro/src/utils/sidebar.mjs",
-          "content_hash": "d4f64014024a715a8766030d55f23da7b6170d88f3eec8dd13f2b8895d2450f7",
+          "content_hash": "61a4ed3e2d269e6002edfb37a38c99afc07404d05e305c70ea0c8daef008629d",
           "verified_hash": "9e1372fc546cca6e05375b4f701eeb6eaa612269913ebb06911e5a78c2cda954",
           "source": "extracted_claim"
         },
@@ -117957,7 +118101,7 @@
           "id": "claim:crates/vox-cli/tests/ci_workflow_contract.rs",
           "kind": "path",
           "target": "crates/vox-cli/tests/ci_workflow_contract.rs",
-          "content_hash": "c1d086acb2f9b41c95bb1264d5fc31590bc72b44e6e2fa4cf260f6413b472b19",
+          "content_hash": "e752441dfbf9a166261d6db726d5efb9e5805c6d437b2f7a597453df8390b666",
           "verified_hash": "65f62c82f522004fb3fe40639ef649546d682b730a828e057fe95b4e195e1edb",
           "source": "extracted_claim"
         },
@@ -119682,7 +119826,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "fc97a19497f2cb50d5872aa91e19760ac7b3e72b2dc27ab43982a06283d50533",
+          "content_hash": "5120a074a07dccb7456faa2c5a6f43dd2b23100889947c82dc7d4778b5c99b14",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -123342,7 +123486,7 @@
       "title": "Point your AI coding assistant at the Vox MCP validator",
       "category": "How-To Guides",
       "status": "current",
-      "state": "verified",
+      "state": "drifting",
       "last_verified_commit": "c2edb14aee6bba41c4bee98005be01cf1f968290",
       "anchors": [
         {
@@ -123373,7 +123517,7 @@
           "id": "claim:docs/src/.well-known/llms.txt",
           "kind": "path",
           "target": "docs/src/.well-known/llms.txt",
-          "content_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
+          "content_hash": "ac8a391e0eaa01d7a634c87344b998bc6dbcf6d91a2aa8c29693acbc7a066536",
           "verified_hash": "c9d01e5e3db9c05d457462c44b2f2536f49b6fbdf0f46ac0d001da098b7c0cde",
           "source": "extracted_claim"
         }
@@ -126303,7 +126447,7 @@
           "id": "claim:docs/agents/governance.md",
           "kind": "path",
           "target": "docs/agents/governance.md",
-          "content_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
+          "content_hash": "5eea802c6c9190002c05b5a491f0e5f34230a871b2f2f99a540dbc9b874dbe4b",
           "verified_hash": "fffa4b56edff7c72e82b73382bc961458caf9e67803559ba8985240209e01173",
           "source": "extracted_claim"
         },
@@ -159883,7 +160027,7 @@
           "id": "claim:docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
           "kind": "path",
           "target": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
-          "content_hash": "9cbd0ae82efb2c951c78cb84b134730fd8faf71c735e03b623d9d9e8374a8570",
+          "content_hash": "b4843aeb57bb2dc4cb82e53af5caabb2578654da2022fbca10bfd5fcd7255712",
           "verified_hash": "9cbd0ae82efb2c951c78cb84b134730fd8faf71c735e03b623d9d9e8374a8570",
           "source": "extracted_claim"
         },
@@ -160027,8 +160171,8 @@
   },
   "metrics": {
     "total_pages": 1231,
-    "verified_count": 264,
-    "drifting_count": 152,
+    "verified_count": 263,
+    "drifting_count": 153,
     "broken_count": 96,
     "unanchored_count": 0,
     "historical_count": 719

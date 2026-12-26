@@ -759,7 +759,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
               : layerScope === 'global_library'
                 ? 'Cross-repo library (~/.vox/library)'
                 : layerScope === 'repo_local'
-                  ? 'Repo-isolated corpus (docs/wiki + local DB)'
+                  ? 'Repo-isolated corpus (docs/src + local DB)'
                   : 'Federated: Canon + Global + Repo'}
           </span>
         </div>
@@ -1261,7 +1261,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
               className="h-8 rounded border border-brass/50 bg-bg-elevated px-3 font-mono text-[11px] font-semibold text-text-primary hover:bg-brass/15"
             >
               {ingestScope === 'repo_local'
-                ? 'Scope: Repo-Local (docs/wiki/)'
+                ? 'Scope: Repo-Local (docs/src/)'
                 : 'Scope: Global Library (~/.vox/library/)'}
             </button>
           </div>

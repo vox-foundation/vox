@@ -37,9 +37,12 @@ page, read governance. If a docs gate failed, or you are adding a generator or g
 
 ## 2. Site build (`docs-astro/`)
 
-1. **Mirror.** `docs-astro/scripts/setup-content.mjs` (run by `predev`/`prebuild`) builds
-   `docs-astro/src/content/docs/` as symlinks into `docs/src/`, skipping `archive`,
-   `.well-known`, and `SUMMARY.md`.
+1. **Mirror & page index.** `docs-astro/scripts/setup-content.mjs` (run by `predev`/`prebuild`)
+   builds `docs-astro/src/content/docs/` as symlinks into `docs/src/`, skipping `archive`,
+   `.well-known`, `SUMMARY.md`, and managed `# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS`
+   source pages from `docs-astro/public/_redirects`; `docs-astro/src/utils/sidebar.mjs` and
+   `docs-astro/src/utils/page-index.mjs` apply the same exclusions when building navigation and
+   the site page index.
 2. **Repo mounts.** `docs-astro/src/utils/repo-mounts.mjs` mounts repo Markdown that docs pages
    link to, plus the `always_mount` list in
    `contracts/documentation/site-mounted-repo-docs.v1.json`. `never_mount_prefixes` excludes
@@ -81,7 +84,7 @@ Never hand-edit a `*.generated.md`. Fix the generator or its input contract.
 | `docs/src/index.mdx` front page text | `vox ci command-sync` | `README.md` |
 | `reference/plugin-catalog.generated.md`, `distribution-bundles.generated.md` | `vox ci generate-plugin-catalog-docs` | plugin catalog |
 | `api/<crate>.generated.md`, `api/index.generated.md` | `vox ci crate-api-sync` | crate sources |
-| `architecture/subsystems/*.generated.md` & polyglot pages in the repo docs root (`docs/src/openwiki/` on Vox) | `vox ci wiki-sync` (`--polyglot`, `--heal`) | `docs/src/architecture/layers.toml` + `Cargo.toml` (or polyglot source/manifests) |
+| `architecture/subsystems/*.generated.md`, in-place `docs/src/` `openwiki:auto` regions (zero `docs/src/openwiki/` or `docs/wiki/` on Vox), & external-repo `--polyglot` pages | `vox ci wiki-sync` (`--write`, `--since-commit`, `--polyglot`, `--heal`, `--auto-apply`) | `docs/src/architecture/layers.toml`, `Cargo.toml`, source ASTs, & canonical `docs/src/` markers |
 | `.well-known/llms.txt` generated block | `vox ci capability-index` | capability contracts |
 | `.cursorignore`, `.aiignore`, `.aiexclude` | `vox ci sync-ignore-files` | `.voxignore` |
 
@@ -173,7 +176,7 @@ These track Phase 343 (*Docs System SSOT and Automated Drift Control*) status.
 
 ### Open gaps
 
-- <!-- gap: prose-behavior-drift --> **Prose behavior drift and manual governance cadence.** Semantic claims in narrative prose now receive Tier-2 four-gate verified proposal assistance via `kb_heal_proposals` (`openwiki_heal` + `vox_search::promotion`), while final application/demotion decisions and governance review cadences remain operator-reviewed.
+- <!-- gap: prose-behavior-drift --> **Prose behavior drift and manual governance cadence.** Semantic claims in narrative prose now receive bounded Clavis-backed NLI verification (`vox audit docs --verify-llm`), Tier-2 four-gate verified `SectionRewriteTarget` prose diffs via `kb_heal_proposals` (`openwiki_heal` + `openwiki_llm` + `wiki_heal_approve`), and guarded `docs-self-heal.yml` Draft PRs, while final approval/merge decisions and governance review cadences remain human-reviewed.
 
 ### Closed in Phase 343
 

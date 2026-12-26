@@ -8,7 +8,7 @@ export interface OpenWikiDiffPaneProps {
   busyAction: string | null;
   onChangeMarkdown: (val: string | null) => void;
   onAction: (
-    action: 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject',
+    action: 'wiki_heal_approve' | 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject',
     proposalId: string,
     supersededBy?: string,
   ) => void;
@@ -106,9 +106,17 @@ export function OpenWikiDiffPane({
 
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
         <Button
+          data-testid={`openwiki-approve-proposal-${proposal.id}`}
+          className="text-[11px]"
+          disabled={busyAction !== null || proposal.status !== 'pending'}
+          onClick={() => onAction('wiki_heal_approve', proposal.id)}
+        >
+          {proposal.status === 'approved' ? 'Approved' : 'Approve'}
+        </Button>
+        <Button
           data-testid={`openwiki-apply-proposal-${proposal.id}`}
           className="text-[11px]"
-          disabled={busyAction !== null}
+          disabled={busyAction !== null || proposal.status !== 'approved'}
           onClick={() => onAction('wiki_heal_apply', proposal.id)}
         >
           Apply Patch

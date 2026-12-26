@@ -3595,6 +3595,8 @@ mod phase_718_golden_audit_tests {
         let root = repo_root_for_tests();
         let eval_path = root.join("contracts/reports/docs-freshness/golden-drift-eval-set.v2.json");
         let before_bytes = std::fs::read(&eval_path).expect("read eval set before");
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root).expect("registry");
+        let before_metrics = evaluate_golden_set_v2(&eval_path, &registry).expect("eval before");
         let tmp = tempfile::tempdir().expect("tempdir");
         let packet_path = tmp.path().join("718-HUMAN-REVIEW-PACKET.md");
 
@@ -3651,9 +3653,20 @@ mod phase_718_golden_audit_tests {
             before_bytes, after_bytes,
             "audit_golden_set must not mutate golden-drift-eval-set.v2.json"
         );
-        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root).expect("registry");
         let metrics = evaluate_golden_set_v2(&eval_path, &registry).expect("eval");
-        assert_eq!(metrics.human_reviewed, 0);
+        assert_eq!(
+            metrics.human_reviewed, before_metrics.human_reviewed,
+            "audit_golden_set must not mutate human_reviewed count"
+        );
+        for c in report_text.cases.iter() {
+            if c.reviewed_by.starts_with("human:") {
+                assert!(
+                    vox_doc_pipeline::claims::golden_mine::is_valid_human_reviewer_stamp(
+                        &c.reviewed_by
+                    )
+                );
+            }
+        }
 
         // Verify additive CLI flags coexist with Phase 717 flags
         let parsed = TestCli::try_parse_from([
@@ -3683,7 +3696,20 @@ mod phase_718_golden_audit_tests {
         let src_eval = root.join("contracts/reports/docs-freshness/golden-drift-eval-set.v2.json");
         let tmp = tempfile::tempdir().expect("tempdir");
         let temp_eval = tmp.path().join("golden-drift-eval-set.v2.json");
-        std::fs::copy(&src_eval, &temp_eval).expect("copy eval set");
+        let raw_src = std::fs::read_to_string(&src_eval).expect("read src eval set");
+        let mut src_set: vox_doc_pipeline::claims::golden_mine::GoldenSetV2 =
+            serde_json::from_str(&raw_src).expect("parse src eval set");
+        for c in &mut src_set.cases {
+            if c.reviewed_by.starts_with("human:") {
+                c.reviewed_by = "agent:reset-for-test".to_string();
+                c.case_sha256 = None;
+            }
+        }
+        std::fs::write(
+            &temp_eval,
+            serde_json::to_string_pretty(&src_set).expect("serialize temp eval"),
+        )
+        .expect("write reset temp eval");
 
         assert!(
             handle_attest_golden_set(

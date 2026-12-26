@@ -44,10 +44,10 @@
 
 ### Doubt-Driven Development & Live Mutation Closed-Loop Proof (`DDD`)
 
-- [ ] **DDD-01**: Every non-trivial phase artifact undergoes fresh-context Doubt-Driven Development (`CLAIM` -> `EXTRACT` -> adversarial `DOUBT` -> interactive cross-model offer -> `RECONCILE` -> `STOP`, `<= 3` cycles per unit), recorded in `.planning/workstreams/openwiki-autonomous-docs-v127/DOUBT-RECONCILIATION.md`.
-- [ ] **DDD-02**: Separate deterministic local proof from live GitHub integration verification: `crates/vox-cli/tests/v127_openwiki_autonomous_closed_loop_proof.rs` runs un-mocked on an isolated temp git repo injecting (a) a code signature & line-number shift across two git commits, (b) a retired symbol in active prose, (c) a contradicted numeric/behavioral prose claim with real on-disk AST evidence spans, and (d) a dated stale architecture plan + real duplicate doc page — proving Tier-1 auto-fence/anchor heal (`#L` links and `[path:Lstart-Lend]` citations), Tier-2 4-gate section rewrite (`SectionRewriteTarget` patching actual prose, not footer notes), local `BotMetricsLedger` `<= 3` Draft-PR spec generation, `status: "research"` demotion to `Internals`, and loop-free `301` `_redirects` consolidation. Real GitHub PR/workflow behavior is verified separately via `docs-self-heal.yml` / `docs-drift-refresh.yml` dry-run/dispatch receipts.
-- [ ] **DDD-03**: Touch-scoped CLI, MCP, and Axis GUI parity checks pass (`OpenWikiHealStudio` / `DocReader` Vitest, Rust nextest on touched crates, `vox-arch-check` noting pre-existing `vox-orchestrator-mcp` `max_loc`, `vox ci secret-env-guard`, `vox-code-audit` `llm_provider_call`, `vox ci ssot-drift`, `vox-doc-pipeline --lint-only`, `vox ci doctest-md --strict`).
-- [ ] **DDD-04**: `docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md` and `docs/src/architecture/docs-system-ssot.md` match exact shipped reality (`0` aspirational claims, `0` reader-facing deficits) and emit `contracts/reports/v127-openwiki-autonomous-closed-loop-proof.v1.json`.
+- [x] **DDD-01**: Every non-trivial phase artifact undergoes fresh-context Doubt-Driven Development (`CLAIM` -> `EXTRACT` -> adversarial `DOUBT` -> interactive cross-model offer -> `RECONCILE` -> `STOP`, `<= 3` cycles per unit), recorded in `.planning/workstreams/openwiki-autonomous-docs-v127/DOUBT-RECONCILIATION.md`.
+- [x] **DDD-02**: Separate deterministic local proof from live GitHub integration verification: `crates/vox-cli/tests/v127_openwiki_autonomous_closed_loop_proof.rs` runs un-mocked on an isolated temp git repo injecting (a) a code signature & line-number shift across two git commits, (b) a retired symbol in active prose, (c) a contradicted numeric/behavioral prose claim with real on-disk AST evidence spans, and (d) a dated stale architecture plan + real duplicate doc page — proving Tier-1 auto-fence/anchor heal (`#L` links and `[path:Lstart-Lend]` citations), Tier-2 4-gate section rewrite (`SectionRewriteTarget` patching actual prose, not footer notes), local `BotMetricsLedger` `<= 3` Draft-PR spec generation, `status: "research"` demotion to `Internals`, and loop-free `301` `_redirects` consolidation. Real GitHub PR/workflow behavior is verified separately via `docs-self-heal.yml` / `docs-drift-refresh.yml` dry-run/dispatch receipts.
+- [x] **DDD-03**: Touch-scoped CLI, MCP, and Axis GUI parity checks pass (`OpenWikiHealStudio` / `DocReader` Vitest, Rust nextest on touched crates, `vox-arch-check` noting pre-existing `vox-orchestrator-mcp` `max_loc`, `vox ci secret-env-guard`, `vox-code-audit` `llm_provider_call`, `vox ci ssot-drift`, `vox-doc-pipeline --lint-only`, `vox ci doctest-md --strict`).
+- [x] **DDD-04**: `docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md` and `docs/src/architecture/docs-system-ssot.md` match exact shipped reality (`0` aspirational claims, `0` reader-facing deficits) and emit `contracts/reports/v127-openwiki-autonomous-closed-loop-proof.v1.json`.
 
 ## Future Requirements (Deferred)
 
@@ -88,10 +88,10 @@
 | CI-02 | Phase 721 | Complete |
 | CI-03 | Phase 721 | Complete |
 | CI-04 | Phase 721 | Complete |
-| DDD-01 | Phase 722 | Pending |
-| DDD-02 | Phase 722 | Pending |
-| DDD-03 | Phase 722 | Pending |
-| DDD-04 | Phase 722 | Pending |
+| DDD-01 | Phase 722 | Complete |
+| DDD-02 | Phase 722 | Complete |
+| DDD-03 | Phase 722 | Complete |
+| DDD-04 | Phase 722 | Complete |
 
 **Coverage:**
 - v12.7 requirements: 24 total
