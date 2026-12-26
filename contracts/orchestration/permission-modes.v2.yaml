@@ -235,6 +235,8 @@ floor_categories:
       - vox_scientia_publication_submit_local
       - vox_skill_add
       - vox_skill_install
+      - vox_skill_remove
+      - vox_workspace_mcp_refresh
     arg_rules: []
 
   - id: secrets_write
