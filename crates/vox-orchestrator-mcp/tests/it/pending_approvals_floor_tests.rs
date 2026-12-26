@@ -55,6 +55,7 @@ fn external_effect_args(tool: &str) -> Value {
             json!({"publication_id": "floor-test"})
         }
         "vox_skill_add" => json!({"source": "https://example.invalid/skills.git"}),
+        "vox_skill_remove" => json!({"id": "floor-test"}),
         _ => json!({}),
     }
 }

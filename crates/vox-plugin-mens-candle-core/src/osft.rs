@@ -16,10 +16,11 @@
 //! `unfreeze_rank_ratio` is the trainable share of the rank (default 0.25,
 //! i.e. the top 75% of directions are frozen).
 //!
-//! The projection is applied to the optimizer's *update*, not the gradient:
-//! Adam's per-element normalisation would rotate a projected gradient back out
-//! of the subspace, while projecting `W_new - W_old` holds for any optimizer
-//! (and covers weight decay).
+//! Both the gradient and the optimizer's *update* are projected. Projecting
+//! `W_new - W_old` is what guarantees the invariant (Adam's per-element
+//! normalisation leaves the subspace, and weight decay does too). Projecting the
+//! gradient first keeps Adam's moments inside it, so the projected step still
+//! descends; without that the loss could end higher than it started.
 
 use candle_core::backprop::GradStore;
 use candle_core::{DType, Result, Tensor, Var};
@@ -182,13 +183,18 @@ impl<O: Optimizer> OsftDense<O> {
         Ok(Self { opt, targets })
     }
 
-    pub fn step(&mut self, grads: &GradStore) -> Result<()> {
+    pub fn step(&mut self, mut grads: GradStore) -> Result<()> {
+        for (v, p) in &self.targets {
+            if let Some(g) = grads.remove(v) {
+                grads.insert(v, p.project(&g)?.to_dtype(v.dtype())?);
+            }
+        }
         let before: Vec<Tensor> = self
             .targets
             .iter()
             .map(|(v, _)| v.as_tensor().copy())
             .collect::<Result<_>>()?;
-        self.opt.step(grads)?;
+        self.opt.step(&grads)?;
         for ((v, p), old) in self.targets.iter().zip(before) {
             let delta = (v.as_tensor() - &old)?;
             v.set(&(old + p.project(&delta)?.to_dtype(v.dtype())?)?)?;
@@ -252,7 +258,7 @@ pub fn consolidate_linear_file(
     let frozen_rank = tr.targets[0].1.frozen_rank();
     for _ in 0..steps {
         let grads = loss_of(&var)?.backward()?;
-        tr.step(&grads)?;
+        tr.step(grads)?;
     }
     let loss_after = loss_of(&var)?.to_scalar::<f32>()?;
     all.insert(tensor.to_string(), var.as_tensor().clone());
@@ -333,7 +339,7 @@ mod tests {
                 .unwrap()
                 .sum_all()
                 .unwrap();
-            tr.step(&loss.backward().unwrap()).unwrap();
+            tr.step(loss.backward().unwrap()).unwrap();
         }
         let w1 = var.as_tensor();
         let moved = max_abs(&(w1 - &w0).unwrap());
@@ -408,7 +414,7 @@ mod tests {
                 OsftDense::new(opt, vec![var.clone()], if osft { 0.25 } else { 1.0 }).unwrap();
             for _ in 0..200 {
                 let l = loss(var.as_tensor(), &x_b, &y_b);
-                tr.step(&l.backward().unwrap()).unwrap();
+                tr.step(l.backward().unwrap()).unwrap();
             }
             let la = loss(var.as_tensor(), &x_a, &y_a)
                 .to_scalar::<f32>()

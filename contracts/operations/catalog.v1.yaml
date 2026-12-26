@@ -645,6 +645,197 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: true
+- id: approvals.allowlist
+  title: Approvals Allowlist
+  description: CLI operation `vox approvals allowlist`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - allowlist
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.allowlist.add
+  title: Approvals Allowlist Add
+  description: CLI operation `vox approvals allowlist add`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: local_write
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - allowlist
+    - add
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.allowlist.list
+  title: Approvals Allowlist List
+  description: CLI operation `vox approvals allowlist list`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - allowlist
+    - list
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.approve
+  title: Approvals Approve
+  description: CLI operation `vox approvals approve`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - approve
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.list
+  title: Approvals List
+  description: CLI operation `vox approvals list`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - list
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.reject
+  title: Approvals Reject
+  description: CLI operation `vox approvals reject`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - reject
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: approvals.show
+  title: Approvals Show
+  description: CLI operation `vox approvals show`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    - show
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: apply.structured.edit
   title: Apply Structured Edit
   description: Apply a structured file edit with validation (.vox AST/HIR, .rs shadow cargo check) and bounded LLM repair on failure.
@@ -5407,7 +5598,17 @@ operations:
     exposure: public
     requires:
     - db
-  cli: null
+  cli:
+    path:
+    - chat
+    - history
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: chat.message
   title: Chat Message
   description: Send a chat message to the Vox AI. Resolves @mentions, injects editor context, queries LLM, persists history.
@@ -5605,6 +5806,114 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: chat.fork
+  title: Chat Fork
+  description: CLI operation `vox chat fork`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: local_write
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - chat
+    - fork
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: chat.posture
+  title: Chat Posture
+  description: CLI operation `vox chat posture`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: local_write
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - chat
+    - posture
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: chat.rewind
+  title: Chat Rewind
+  description: CLI operation `vox chat rewind`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: local_write
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - chat
+    - rewind
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: chat.sessions
+  title: Chat Sessions
+  description: CLI operation `vox chat sessions`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - chat
+    - sessions
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: check
   title: Check
   description: CLI operation `vox check`
@@ -7979,6 +8288,33 @@ operations:
     - gui-catalog-parity
     status: active
     latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.gui-cli-claims
+  title: Ci Gui Cli Claims
+  description: CLI operation `vox ci gui-cli-claims`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - gui-cli-claims
+    status: active
+    latin_ns: null
     handler_rust: null
     feature_gate: null
     catalog_group: null
@@ -13264,6 +13600,33 @@ operations:
     path:
     - db
     - publication-prepare-validated
+    status: active
+    latin_ns: codex
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: db.publication-orcid
+  title: Db Publication-orcid
+  description: CLI operation `vox db publication-orcid`
+  description_human: null
+  product_lane: data
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - db
+    - publication-orcid
     status: active
     latin_ns: codex
     handler_rust: null
@@ -26745,6 +27108,60 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: false
+- id: model.active
+  title: Model Active
+  description: CLI operation `vox model active`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - model
+    - active
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: model.set
+  title: Model Set
+  description: CLI operation `vox model set`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: local_write
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - model
+    - set
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: model.bench
   title: Model Bench
   description: CLI operation `vox model bench`
@@ -37341,6 +37758,168 @@ operations:
     requires:
     - agent_fleet
   cli: null
+- id: tasks.cancel
+  title: Tasks Cancel
+  description: CLI operation `vox tasks cancel`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - cancel
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: tasks.done
+  title: Tasks Done
+  description: CLI operation `vox tasks done`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - done
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: tasks.list
+  title: Tasks List
+  description: CLI operation `vox tasks list`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - list
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: tasks.rename
+  title: Tasks Rename
+  description: CLI operation `vox tasks rename`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - rename
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: tasks.reprioritize
+  title: Tasks Reprioritize
+  description: CLI operation `vox tasks reprioritize`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - reprioritize
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: tasks.submit
+  title: Tasks Submit
+  description: CLI operation `vox tasks submit`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    - submit
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: telemetry
   title: Telemetry
   description: CLI operation `vox telemetry`

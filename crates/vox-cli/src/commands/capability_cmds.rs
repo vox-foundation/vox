@@ -114,7 +114,7 @@ mod tests {
     /// Success criterion 3: `vox explain mesh` prints layer, GUI view, MCP tool and docs.
     #[test]
     fn explain_mesh_success_criterion() {
-        let out = explain_output(bundled_index(), "mesh", false).unwrap();
+        let out = explain_output(bundled_index(), "view.mesh", false).unwrap();
         for needle in [
             "view mesh",
             "vox_mesh_nodes",

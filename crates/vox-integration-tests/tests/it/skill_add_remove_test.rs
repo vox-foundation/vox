@@ -68,17 +68,10 @@ async fn add_then_remove_local_skill() {
         .join("fixture-skill");
     assert!(installed_dir.join("SKILL.md").is_file());
 
-    // 4a. `vox_skill_remove` is all three Meta-Rule-of-Two axes on its own and is not a floored
-    // tool, so dispatch refuses it by design; nothing is removed.
-    let refused = tools(
-        &state,
-        "vox_skill_remove",
-        serde_json::json!({ "id": "fixture-skill" }),
-    )
-    .await
-    .unwrap();
-    assert!(refused.contains("Meta Rule of Two violation"), "{refused}");
-    assert!(installed_dir.exists(), "a refused remove must not delete");
+    // 4a. `vox_skill_remove` is floored: dispatch would park it for a human decision.
+    assert!(vox_orchestrator_mcp::profiles::rule_of_two_human_confirmed(
+        "vox_skill_remove"
+    ));
 
     // 4b. The removal itself (ownership-scoped — it is under .vox/skills, so removable), run
     // below the gate.

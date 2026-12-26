@@ -69,10 +69,10 @@ export function StatusBarCluster({ onOpenDrawer, className = '' }: StatusBarClus
         data-testid="status-bar-cluster-trigger"
         onClick={() => setIsOpen((o) => !o)}
         aria-expanded={isOpen}
-        aria-label="Research & Engine Status"
         className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition"
       >
         <span className="uppercase tracking-[0.08em] text-text-muted max-[1039px]:sr-only">Research</span>
+        <span className="sr-only"> &amp; Engine Status </span>
         <span className="inline-flex items-center gap-1 font-mono tabular-nums text-text-secondary">
           {activeLane === 'deep' ? (
             <>

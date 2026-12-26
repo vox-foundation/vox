@@ -141,7 +141,7 @@ export function ApprovalsInspectorPane({
                 <Button
                   type="button"
                   data-testid="inspector-approve-btn"
-                  aria-label="Confirm parked tool execution"
+                  aria-label="Grant Execution of the parked tool"
                   disabled={busy}
                   onClick={() => onResolve(selected.approval_id, 'approved', selected.tool)}
                   variant="outline"
@@ -154,7 +154,7 @@ export function ApprovalsInspectorPane({
                 <Button
                   type="button"
                   data-testid="inspector-reject-btn"
-                  aria-label="Deny parked tool execution"
+                  aria-label="Deny Execution of the parked tool"
                   disabled={busy}
                   onClick={() => onResolve(selected.approval_id, 'rejected', selected.tool)}
                   variant="outline"

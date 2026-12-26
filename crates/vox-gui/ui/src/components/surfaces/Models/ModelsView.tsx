@@ -344,7 +344,7 @@ function ModelGrid({ title, items, activeModel, onSetDefault }: {
                   onClick={() => onSetDefault(m.id)}
                   aria-pressed={isActive}
                   aria-current={isActive ? 'true' : undefined}
-                  aria-label={`Set ${m.id} as active model${isActive ? ' (currently active)' : ''}`}
+                  aria-label={isActive ? `Active model: ${m.id}` : `Set active: ${m.id}`}
                   className={`mt-auto rounded-lg border px-3 py-1.5 text-[11px] uppercase tracking-widest transition-colors ${
                     isActive
                       ? 'border-brass bg-brass/20 text-text-primary font-semibold shadow-xs'
