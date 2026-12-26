@@ -68,9 +68,9 @@ jobs:
           set -euo pipefail
           PREV_LEDGER_HEAD="$(jq -r '.head_commit // empty' contracts/reports/docs-freshness/ledger.v1.json 2>/dev/null || true)"
           if [ -n "$PREV_LEDGER_HEAD" ]; then
-            if ! (git cat-file -e "${PREV_LEDGER_HEAD}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$PREV_LEDGER_HEAD" HEAD 2>/dev/null); then
+            if ! [[ "$PREV_LEDGER_HEAD" =~ ^[0-9a-fA-F]{7,40}$ ]] || ! (git cat-file -e "${PREV_LEDGER_HEAD}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$PREV_LEDGER_HEAD" HEAD 2>/dev/null); then
               FALLBACK_HEAD="$(git log -1 --format=%H -- contracts/reports/docs-freshness/ledger.v1.json 2>/dev/null || true)"
-              echo "::warning::ledger.v1.json head_commit (${PREV_LEDGER_HEAD}) is not an ancestor of HEAD; falling back to last commit touching ledger.v1.json (${FALLBACK_HEAD:-none})."
+              echo "::warning::ledger.v1.json head_commit (${PREV_LEDGER_HEAD}) is invalid or not an ancestor of HEAD; falling back to last commit touching ledger.v1.json (${FALLBACK_HEAD:-none})."
               PREV_LEDGER_HEAD="$FALLBACK_HEAD"
             fi
           fi
@@ -150,7 +150,7 @@ jobs:
                  [[ "$cp" == "docs/src/.well-known/llms.txt" ]] || \
                  [[ "$cp" == ".lycheeignore" ]]; then
                 continue
-              elif [[ "$cp" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$cp" =~ ^docs/src/archive/ ]]; then
+              elif [[ "$cp" =~ ^docs/src/.*\.[mM][dD]([xX])?$ ]] && [[ ! "$cp" =~ ^docs/src/archive/ ]]; then
                 continue
               fi
               unexpected_wt+="${cp}"$'\n'
@@ -161,19 +161,41 @@ jobs:
             exit 1
           fi
 
-          # Isolate any proposed .lycheeignore edits onto a separate human-reviewed --draft PR branch.
-          rm -f /tmp/lycheeignore.proposed
-          if ! git diff --quiet -- .lycheeignore; then
-            cp .lycheeignore /tmp/lycheeignore.proposed
-            git checkout -- .lycheeignore
+          # Isolate any proposed .lycheeignore edits (including creations/deletions) onto a separate human-reviewed --draft PR branch.
+          lychee_state=""
+          lychee_proposed=""
+          cleanup_lychee() {
+            if [ -n "$lychee_proposed" ]; then
+              rm -f "$lychee_proposed"
+            fi
+          }
+          trap cleanup_lychee EXIT
+          lychee_status="$(git -c core.quotepath=false status --porcelain=v1 -uall -- .lycheeignore)"
+          if [ -n "$lychee_status" ]; then
+            if [ -f .lycheeignore ]; then
+              lychee_state="modified"
+              lychee_proposed="$(mktemp)"
+              cp .lycheeignore "$lychee_proposed"
+            else
+              lychee_state="deleted"
+            fi
+            if git ls-files --error-unmatch -- .lycheeignore >/dev/null 2>&1; then
+              git checkout -- .lycheeignore
+            else
+              rm -f .lycheeignore
+            fi
           fi
 
           gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Lane 1: deterministic refresh on bot/docs-drift-refresh (recreated fresh from BASE_SHA).
+          # Capture expected remote tips once before committing so --force-with-lease cannot overwrite concurrent commits.
           drift_branch="bot/docs-drift-refresh"
+          expected_drift_sha="$(git ls-remote --heads origin "refs/heads/${drift_branch}" | awk '{print $1}')"
+          expected_triage_sha="$(git ls-remote --heads origin "refs/heads/bot/docs-lychee-triage" | awk '{print $1}')"
+
+          # Lane 1: deterministic refresh on bot/docs-drift-refresh (recreated fresh from BASE_SHA).
           git switch -C "$drift_branch" "$BASE_SHA"
 
           allowed_paths=(
@@ -185,8 +207,8 @@ jobs:
             "docs/src/.well-known/llms.txt"
           )
           for p in "${allowed_paths[@]}"; do
-            if [ -e "$p" ]; then
-              git add -- "$p"
+            if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+              git add -A -- "$p"
             fi
           done
 
@@ -202,7 +224,7 @@ jobs:
                 doc_candidates=("$doc_file")
               fi
               for candidate in "${doc_candidates[@]}"; do
-                if [[ "$candidate" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$candidate" =~ ^docs/src/archive/ ]]; then
+                if [[ "$candidate" =~ ^docs/src/.*\.[mM][dD]([xX])?$ ]] && [[ ! "$candidate" =~ ^docs/src/archive/ ]]; then
                   git add -A -- "$candidate"
                 fi
               done
@@ -215,7 +237,7 @@ jobs:
                [[ "$staged_path" == "contracts/reports/test-inventory.v1.json" ]] || \
                [[ "$staged_path" == "docs/src/.well-known/llms.txt" ]]; then
               continue
-            elif [[ "$staged_path" =~ ^docs/src/.*\.mdx?$ ]] && [[ ! "$staged_path" =~ ^docs/src/archive/ ]]; then
+            elif [[ "$staged_path" =~ ^docs/src/.*\.[mM][dD]([xX])?$ ]] && [[ ! "$staged_path" =~ ^docs/src/archive/ ]]; then
               continue
             fi
             unexpected_staged+="${staged_path}"$'\n'
@@ -229,8 +251,7 @@ jobs:
             echo "Deterministic docs freshness ledgers, Tier-1 regions, and curated llms.txt are up to date."
           else
             git commit -m "chore(docs): refresh daily drift ledgers and Tier-1 OpenWiki sync"
-            git fetch origin "refs/heads/${drift_branch}:refs/remotes/origin/${drift_branch}" 2>/dev/null || true
-            git push --force-with-lease origin "HEAD:refs/heads/${drift_branch}"
+            git push --force-with-lease="refs/heads/${drift_branch}:${expected_drift_sha}" origin "HEAD:refs/heads/${drift_branch}"
 
             existing_pr=$(gh pr list --base main --head "$drift_branch" --state open --json number,isDraft --jq '.[0] // empty')
             pr_num=""
@@ -263,12 +284,15 @@ jobs:
           fi
 
           # Lane 2: isolated .lycheeignore triage proposals on bot/docs-lychee-triage (human-reviewed --draft only).
-          if [ -f /tmp/lycheeignore.proposed ]; then
+          if [ -n "$lychee_state" ]; then
             triage_branch="bot/docs-lychee-triage"
             git switch -C "$triage_branch" "$BASE_SHA"
-            cp /tmp/lycheeignore.proposed .lycheeignore
-            rm -f /tmp/lycheeignore.proposed
-            git add -- .lycheeignore
+            if [ "$lychee_state" = "modified" ]; then
+              cp "$lychee_proposed" .lycheeignore
+              git add -A -- .lycheeignore
+            elif [ "$lychee_state" = "deleted" ]; then
+              git rm --ignore-unmatch -- .lycheeignore
+            fi
 
             unexpected_triage=""
             while IFS= read -r -d '' triage_path; do
@@ -283,8 +307,7 @@ jobs:
 
             if ! git diff --cached --quiet; then
               git commit -m "chore(docs): propose .lycheeignore triage updates"
-              git fetch origin "refs/heads/${triage_branch}:refs/remotes/origin/${triage_branch}" 2>/dev/null || true
-              git push --force-with-lease origin "HEAD:refs/heads/${triage_branch}"
+              git push --force-with-lease="refs/heads/${triage_branch}:${expected_triage_sha}" origin "HEAD:refs/heads/${triage_branch}"
 
               existing_triage=$(gh pr list --base main --head "$triage_branch" --state open --json number --jq '.[0].number // empty')
               if [ -z "$existing_triage" ]; then

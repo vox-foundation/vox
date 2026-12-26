@@ -76,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           ./target/debug/vox audit docs --eval-golden-drift | tee /tmp/golden-eval.txt
-          if grep -q "promotion_eligible=true" /tmp/golden-eval.txt; then
+          if grep -Eq '(^|[[:space:],])promotion_eligible=true($|[[:space:],])' /tmp/golden-eval.txt; then
             echo "promotion_eligible=true" >> "$GITHUB_OUTPUT"
           else
             echo "promotion_eligible=false" >> "$GITHUB_OUTPUT"
@@ -99,16 +99,17 @@ jobs:
             --verify-max-tokens "$VERIFY_MAX_TOKENS"
 
       - name: Upload refreshed verification cache artifact
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: docs-self-heal-verify-cache-${{ github.run_id }}
           path: contracts/reports/docs-freshness/llm-verify-cache.v1.json
           retention-days: 3
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   open-self-heal-draft-prs:
     needs: verify-claims-readonly
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && (needs.verify-claims-readonly.result == 'success' || needs.verify-claims-readonly.result == 'failure') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -122,6 +123,7 @@ jobs:
 
       - name: Download refreshed verification cache artifact
         id: download_cache
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: docs-self-heal-verify-cache-${{ github.run_id }}
@@ -129,9 +131,11 @@ jobs:
 
       - name: Validate and restore verification cache artifact
         id: restore_cache
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
+          test -f /tmp/verify-cache-artifact/llm-verify-cache.v1.json
           jq -e '.entries | type == "object"' /tmp/verify-cache-artifact/llm-verify-cache.v1.json >/dev/null
           cp /tmp/verify-cache-artifact/llm-verify-cache.v1.json contracts/reports/docs-freshness/llm-verify-cache.v1.json
 
@@ -196,21 +200,27 @@ jobs:
 
           BASE_SHA="$(git rev-parse HEAD)"
           state_branch="bot/docs-self-heal-state"
+          expected_state_sha="$(git ls-remote --heads origin "refs/heads/${state_branch}" | awk '{print $1}')"
           git switch -C "$state_branch" "$BASE_SHA"
 
-          for p in \
-            "contracts/reports/docs-freshness/llm-verify-cache.v1.json" \
-            "contracts/reports/docs-freshness/bot-metrics.v1.json"; do
-            if [ -e "$p" ]; then
-              git add -- "$p"
-            fi
-          done
+          if [ -f "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
+             jq -e '.entries | type == "object"' "contracts/reports/docs-freshness/llm-verify-cache.v1.json" >/dev/null; then
+            git add -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+          fi
+          if [ -f "contracts/reports/docs-freshness/bot-metrics.v1.json" ] && \
+             jq -e '.open_draft_branches | type == "object"' "contracts/reports/docs-freshness/bot-metrics.v1.json" >/dev/null; then
+            git add -- "contracts/reports/docs-freshness/bot-metrics.v1.json"
+          else
+            echo "::warning::Skipping bot-metrics.v1.json staging (missing or invalid schema)."
+          fi
 
-          unexpected=$(git diff --cached --name-only | awk '
-            $0 == "contracts/reports/docs-freshness/llm-verify-cache.v1.json" { next }
-            $0 == "contracts/reports/docs-freshness/bot-metrics.v1.json" { next }
-            { print }
-          ')
+          unexpected=""
+          while IFS= read -r -d '' staged_path; do
+            if [ "$staged_path" != "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
+               [ "$staged_path" != "contracts/reports/docs-freshness/bot-metrics.v1.json" ]; then
+              unexpected+="${staged_path}"$'\n'
+            fi
+          done < <(git -c core.quotepath=false diff --cached --name-only -z)
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected staged paths on ${state_branch}: $unexpected"
             exit 1
@@ -225,8 +235,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(docs): persist OpenWiki verification cache and bot metrics"
-          git fetch origin "refs/heads/${state_branch}:refs/remotes/origin/${state_branch}" 2>/dev/null || true
-          git push --force-with-lease origin "HEAD:refs/heads/${state_branch}"
+          git push --force-with-lease="refs/heads/${state_branch}:${expected_state_sha}" origin "HEAD:refs/heads/${state_branch}"
 
           existing_pr=$(gh pr list --base main --head "$state_branch" --state open --json number --jq '.[0].number // empty')
           if [ -z "$existing_pr" ]; then

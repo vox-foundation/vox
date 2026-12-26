@@ -15,8 +15,6 @@
 //   vox run scripts/docs-fix-drafts.vox
 //   vox run scripts/docs-fix-drafts.vox -- --dry-run
 
-import json;
-
 fn main() {
     let args = std.env.args();
     let mut dry_run = false;
@@ -25,6 +23,9 @@ fn main() {
         let a = args.get(i).unwrap();
         if a == "--dry-run" {
             dry_run = true;
+        } else {
+            print("docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run)");
+            process.exit(2);
         }
         i = i + 1;
     }

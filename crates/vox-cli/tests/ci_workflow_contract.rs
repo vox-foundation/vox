@@ -1088,7 +1088,9 @@ fn docs_drift_refresh_opens_draft_pr_only() {
 
     // Stages .md and .mdx docs while excluding docs/src/archive/ without PCRE.
     assert!(
-        yml.contains(r"\.mdx?$") || yml.contains(r"\.(md|mdx)$"),
+        yml.contains(r"\.mdx?$")
+            || yml.contains(r"\.(md|mdx)$")
+            || yml.contains(r"\.[mM][dD]([xX])?$"),
         "docs-drift-refresh.yml must stage both .md and .mdx docs"
     );
     assert!(

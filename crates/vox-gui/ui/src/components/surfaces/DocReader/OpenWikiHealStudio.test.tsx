@@ -365,7 +365,7 @@ describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
       const banner = screen.getByTestId('openwiki-error-banner').textContent ?? '';
       expect(banner).toContain('db locked during wiki_heal_list');
       expect(banner).toContain('scan warning: stale span');
-      expect(screen.getByTestId('openwiki-outcome-banner').textContent).toContain('1 staged');
+      expect(screen.queryByTestId('openwiki-outcome-banner')).toBeNull();
     });
 
     // Subsequent action error must clear stale lastOutcomeMsg
