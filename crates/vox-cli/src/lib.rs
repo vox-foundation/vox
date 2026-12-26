@@ -694,6 +694,28 @@ pub enum Cli {
         #[arg(allow_hyphen_values = true, trailing_var_arg = true)]
         args: Vec<String>,
     },
+    /// Peer pairing & mesh trust allowlist (Delegated to `vox-ml-cli`, ADR-047).
+    #[command(name = "mesh")]
+    Mesh {
+        #[arg(allow_hyphen_values = true, trailing_var_arg = true)]
+        args: Vec<String>,
+    },
+    /// Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).
+    Approvals {
+        #[command(flatten)]
+        args: commands::approvals::ApprovalsArgs,
+    },
+    /// Manage Hopper queue tasks (CLI twin for TasksView).
+    Tasks {
+        #[command(flatten)]
+        args: commands::tasks::TasksArgs,
+    },
+    /// Show repository status summary (`vox repo status`).
+    Status {
+        /// Emit compact JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Speech-to-Code: transcribe, listen (Delegated to `vox-ml-cli`). `oratio` alias retained.
     #[command(name = "speech", visible_alias = "oratio")]
     Oratio {

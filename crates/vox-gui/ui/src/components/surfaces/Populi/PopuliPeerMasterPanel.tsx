@@ -70,7 +70,7 @@ export function PopuliPeerMasterPanel({
               No Matching Mesh Peers
             </div>
             <p className="max-w-xs text-[11px] text-text-muted">
-              Adjust the status filter or enroll a peer with vox populi join.
+              Adjust the status filter or enroll a peer with vox mesh join.
             </p>
           </div>
         ) : (
@@ -111,6 +111,19 @@ export function PopuliPeerMasterPanel({
           </div>
         )}
       </BentoScrollRegion>
+      <div
+        data-testid="populi-iroh-pairing-card"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated/60 p-2.5 text-xs"
+      >
+        <div className="min-w-0">
+          <div className="font-display text-[11px] font-bold uppercase tracking-wider text-text-primary">
+            Iroh QUIC Mesh Pairing
+          </div>
+          <div className="font-mono text-[10.5px] text-text-muted">
+            vox mesh id · vox mesh join &lt;ticket&gt; · vox mesh verify-live
+          </div>
+        </div>
+      </div>
       <BentoScrollRegion
         ariaLabel="Mesh nodes"
         aria-live="polite"

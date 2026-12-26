@@ -54,18 +54,18 @@ interface WorkflowRecipe {
 }
 
 const WORKFLOW_RECIPES: WorkflowRecipe[] = [
-    { id: 'check-ws', group: 'core', label: 'Check Workspace', hint: 'Typecheck & lint script', path: ['check'], rawArgs: 'scripts/setup.vox' },
-    { id: 'run-tests', group: 'core', label: 'Run Tests', hint: 'Scoped test suite', path: ['test'] },
-    { id: 'build-ws', group: 'core', label: 'Build Workspace', hint: 'Compile crates & app', path: ['build'] },
-    { id: 'fmt-code', group: 'core', label: 'Format Code', hint: 'Canonical formatting', path: ['fmt'] },
+    { id: 'check-ws', group: 'core', label: 'Check Workspace', hint: 'Typecheck & lint a .vox script', path: ['check'], rawArgs: 'scripts/setup.vox' },
+    { id: 'run-tests', group: 'core', label: 'Run Tests', hint: 'Run tests on a .vox file', path: ['test'], rawArgs: 'scripts/setup.vox' },
+    { id: 'build-ws', group: 'core', label: 'Build Script', hint: 'Compile a .vox target', path: ['build'], rawArgs: 'scripts/setup.vox' },
+    { id: 'fmt-code', group: 'core', label: 'Format Script', hint: 'Canonical .vox formatting', path: ['fmt'], rawArgs: 'scripts/setup.vox' },
     { id: 'code-audit', group: 'quality', label: 'Code Audit', hint: 'Policy & anti-stub scan', path: ['audit', 'code'], fallbackPath: ['audit'] },
     { id: 'pre-push', group: 'quality', label: 'Pre-Push Checks', hint: 'Full CI pre-push suite', path: ['ci', 'pre-push'], fallbackPath: ['ci', 'ssot-drift'] },
     { id: 'ssot-drift', group: 'quality', label: 'Contract Drift', hint: 'Verify docs & generated files', path: ['ci', 'ssot-drift'], fallbackPath: ['audit'] },
-    { id: 'ws-doctor', group: 'quality', label: 'Workspace Doctor', hint: 'Check setup & toolchain health', path: ['doctor'], fallbackPath: ['check'] },
-    { id: 'secrets-doc', group: 'deploy', label: 'Secrets Health', hint: 'Verify configured API keys', path: ['secrets', 'doctor'], fallbackPath: ['check'] },
-    { id: 'deploy-stat', group: 'deploy', label: 'Deploy Status', hint: 'Preview deployment target', path: ['deploy'], presetArgs: { 'dry-run': true }, fallbackPath: ['check'] },
+    { id: 'ws-doctor', group: 'quality', label: 'Workspace Doctor', hint: 'Check setup & toolchain health', path: ['doctor'], fallbackPath: ['audit', 'core'] },
+    { id: 'secrets-doc', group: 'deploy', label: 'Secrets Health', hint: 'Verify configured API keys', path: ['secrets', 'doctor'], fallbackPath: ['doctor'] },
+    { id: 'deploy-stat', group: 'deploy', label: 'Deploy Status', hint: 'Preview deployment target', path: ['deploy'], presetArgs: { 'dry-run': true }, fallbackPath: ['doctor'] },
     { id: 'container-bld', group: 'deploy', label: 'Container Build', hint: 'Build container image', path: ['container', 'build'], fallbackPath: ['deploy'] },
-    { id: 'db-status', group: 'deploy', label: 'Database Status', hint: 'Inspect local database state', path: ['db', 'status'], fallbackPath: ['check'] },
+    { id: 'db-status', group: 'deploy', label: 'Database Status', hint: 'Inspect local database state', path: ['db', 'status'], fallbackPath: ['doctor'] },
 ];
 
 function classifyCommandDomain(cmd: CommandCatalogEntry): Exclude<DomainCategory, 'all'> {
@@ -271,6 +271,25 @@ export function CommandCatalogForm({
     const handleExecute = () => {
         const cmd = commandList.find((c: CommandCatalogEntry) => c.path.join(' ') === selectedPath);
         if (!cmd) return;
+        const profile = (cmd as CommandCatalogEntry & { execution_profile?: string }).execution_profile;
+        if (profile === 'interactive_tty') {
+            setOutput({
+                error: `vox ${cmd.path.join(' ')} requires an interactive TTY. Open it in Scriptorium Console (vox term) instead of Catalog.`,
+            });
+            return;
+        }
+        if (profile === 'long_lived_daemon') {
+            setOutput({
+                error: `vox ${cmd.path.join(' ')} is a long-lived daemon and cannot run through oneshot execute_command. Use its supervised panel or Scriptorium Console.`,
+            });
+            return;
+        }
+        if (profile === 'stdin_secret') {
+            setOutput({
+                error: `vox ${cmd.path.join(' ')} reads a secret from stdin and cannot run through Catalog. Use Settings -> Secrets or run \`vox secrets\` in Scriptorium Console.`,
+            });
+            return;
+        }
         void run(cmd.path, buildArgs(cmd));
     };
 

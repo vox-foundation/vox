@@ -58,6 +58,10 @@ fn universal_reward_command_path(cli: &Cli) -> Option<&'static str> {
         Cli::Db { .. } => Some("db"),
         Cli::Mens { .. } => Some("mens"),
         Cli::Populi { .. } => Some("populi"),
+        Cli::Mesh { .. } => Some("mesh"),
+        Cli::Approvals { .. } => Some("approvals"),
+        Cli::Tasks { .. } => Some("tasks"),
+        Cli::Status { .. } => Some("status"),
         Cli::Research { .. } => Some("research"),
         Cli::Kb { .. } => Some("kb"),
         Cli::Deploy { .. } => Some("deploy"),
@@ -145,6 +149,10 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::Db { .. } => "db",
         Cli::Mens { .. } => "mens",
         Cli::Populi { .. } => "populi",
+        Cli::Mesh { .. } => "mesh",
+        Cli::Approvals { .. } => "approvals",
+        Cli::Tasks { .. } => "tasks",
+        Cli::Status { .. } => "status",
         Cli::Research { .. } => "research",
         Cli::Kb { .. } => "kb",
         Cli::Deploy { .. } => "deploy",
@@ -691,7 +699,16 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Diagram { cmd } => {
             crate::commands::diagram::run(cmd)?;
         }
-        Cli::Mens { .. } | Cli::Populi { .. } | Cli::Oratio { .. } => {
+        Cli::Approvals { args } => {
+            crate::commands::approvals::run(args).await?;
+        }
+        Cli::Tasks { args } => {
+            crate::commands::tasks::run(args).await?;
+        }
+        Cli::Status { json } => {
+            crate::commands::status::run(json).await?;
+        }
+        Cli::Mens { .. } | Cli::Populi { .. } | Cli::Mesh { .. } | Cli::Oratio { .. } => {
             std::unreachable!(
                 "ML/AI commands are intercepted in main.rs and delegated to external binaries"
             )

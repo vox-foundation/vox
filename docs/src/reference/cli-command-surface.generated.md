@@ -21,11 +21,19 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1085
+**schema_version:** `1` · **vox-cli operations:** 1110
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
 | `vox add` | active | — | pm | platform | — |
+| `vox approvals` | active | — | — | platform | — |
+| `vox approvals allowlist` | active | — | — | platform | — |
+| `vox approvals allowlist add` | active | — | — | platform | — |
+| `vox approvals allowlist list` | active | — | — | platform | — |
+| `vox approvals approve` | active | — | — | platform | — |
+| `vox approvals list` | active | — | — | platform | — |
+| `vox approvals reject` | active | — | — | platform | — |
+| `vox approvals show` | active | — | — | platform | — |
 | `vox architect` | active | codex|stub-check | diag | platform | — |
 | `vox ars` | active | — | ars | interop | — |
 | `vox ars ludus` | active | extras-ludus | ars | interop | — |
@@ -153,6 +161,11 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox catalog list` | active | — | — | platform | — |
 | `vox catalog remove` | active | — | — | platform | — |
 | `vox chat` | active | — | — | ai | — |
+| `vox chat fork` | active | — | — | platform | — |
+| `vox chat history` | active | — | — | ai | — |
+| `vox chat posture` | active | — | — | platform | — |
+| `vox chat rewind` | active | — | — | platform | — |
+| `vox chat sessions` | active | — | — | platform | — |
 | `vox check` | active | — | fabrica | app | — |
 | `vox ci` | active | — | ci | platform | — |
 | `vox ci affected-crates` | active | — | ci | platform | — |
@@ -236,6 +249,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci grammar-export-check` | active | — | ci | platform | — |
 | `vox ci grammar-ssot-parity` | active | — | ci | platform | — |
 | `vox ci gui-catalog-parity` | active | — | ci | platform | — |
+| `vox ci gui-cli-claims` | active | — | — | platform | — |
 | `vox ci gui-honesty` | active | — | ci | platform | — |
 | `vox ci gui-smoke` | active | — | — | platform | — |
 | `vox ci gui-surface-coverage` | active | — | ci | platform | — |
@@ -807,10 +821,12 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox mens workflow inspect` | active | mens-dei | mens | ai | — |
 | `vox mens workflow list` | active | mens-dei | mens | ai | — |
 | `vox mens workflow run` | active | mens-dei | mens | ai | — |
+| `vox mesh` | active | — | — | platform | — |
 | `vox migrate` | active | — | pm | platform | — |
 | `vox migrate names` | active | — | pm | platform | — |
 | `vox migrate web` | active | — | pm | platform | — |
 | `vox model` | active | — | — | ai | — |
+| `vox model active` | active | — | — | platform | — |
 | `vox model bench` | active | — | — | ai | — |
 | `vox model cas` | active | — | — | ai | — |
 | `vox model cas ls` | active | — | — | ai | — |
@@ -841,6 +857,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox model pricing show` | active | — | — | ai | — |
 | `vox model rollup` | active | — | — | ai | — |
 | `vox model scoreboard` | active | — | — | ai | — |
+| `vox model set` | active | — | — | platform | — |
 | `vox model shadow` | active | — | — | ai | — |
 | `vox model show` | active | — | — | ai | — |
 | `vox new` | active | — | — | app | — |
@@ -1075,9 +1092,17 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox snippet save` | active | — | ars | interop | — |
 | `vox snippet search` | active | — | ars | interop | — |
 | `vox speech` | active | oratio | fabrica | ai | speech |
+| `vox status` | active | — | — | platform | — |
 | `vox stop` | active | dei | — | platform | — |
 | `vox stub-check` | active | stub-check | diag | platform | — |
 | `vox sync` | active | — | pm | platform | — |
+| `vox tasks` | active | — | — | platform | — |
+| `vox tasks cancel` | active | — | — | platform | — |
+| `vox tasks done` | active | — | — | platform | — |
+| `vox tasks list` | active | — | — | platform | — |
+| `vox tasks rename` | active | — | — | platform | — |
+| `vox tasks reprioritize` | active | — | — | platform | — |
+| `vox tasks submit` | active | — | — | platform | — |
 | `vox telemetry` | active | — | ci | platform | — |
 | `vox telemetry account` | active | — | ci | platform | — |
 | `vox telemetry account opt-in` | active | — | ci | platform | — |

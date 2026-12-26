@@ -36,7 +36,6 @@ import type { AttentionInbox } from '../../../hooks/useAttentionInbox';
 import { VoxGraphStatusPanel } from '../VoxGraph/VoxGraphStatusPanel';
 import { DiscoverySurface } from '../Discovery/DiscoverySurface';
 import { RepositoryView } from '../Repository/RepositoryView';
-import { Mercatus } from '../Mercatus/Mercatus';
 import { HarnessRedirect } from '../Harness/HarnessRedirect';
 import { getPermissionMode } from '../../../transport';
 import { ResearchView } from '../Research/ResearchView';
@@ -827,7 +826,10 @@ export function ChatSurface({
     [pushToast, gamifyEnabled],
   );
 
-  const mercatusNode = useMemo(() => <Mercatus />, []);
+  const mercatusNode = useMemo(
+    () => <ModelsView pushToast={pushToast} gamifyEnabled={gamifyEnabled} />,
+    [pushToast, gamifyEnabled],
+  );
 
   const harnessNode = useMemo(
     () => (
@@ -1250,7 +1252,7 @@ export function ChatSurface({
     voxgraph: { title: labelForNavKey('vox-search'), params: { node: voxGraphNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
     activity: { title: labelForNavKey('activity'), params: { node: activityNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
     repository: { title: labelForNavKey('repository'), params: { node: repositoryNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
-    mercatus: { title: labelForNavKey('mercatus'), params: { node: mercatusNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
+    mercatus: { title: 'Market', params: { node: mercatusNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
     harness: { title: labelForNavKey('harness'), params: { node: harnessNode }, referenceChain: ['todos', 'executionRail', 'transcript'] },
     // ApprovalsDockPanel takes structured params (pendingApprovals/
     // permissionMode/onNavigate), never a rendered node, so it never mounts

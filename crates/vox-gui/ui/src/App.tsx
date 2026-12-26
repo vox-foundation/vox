@@ -1720,7 +1720,7 @@ export default function App() {
       void (async () => {
         try {
           const out = await invokeCmd<{ exit_code: number; stdout: string; stderr: string }>('execute_command', {
-            path: ['check'],
+            path: ['audit', 'core'],
             args: { __argv: [] },
           });
           if (!out) {

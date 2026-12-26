@@ -1237,11 +1237,9 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
         modelId: `Qwen/Qwen3-${selectedRung}`,
       });
       const cellRunDir = `mens/runs/${selectedRung}_${activeSpoke.id}`;
-      await invokeCmd('execute_command', {
-        path: ['mens', 'serve'],
-        args: {
-          __argv: ['--port', '8089', '--model', cellRunDir],
-        },
+      await invokeCmd('mens_serve_start', {
+        model: cellRunDir,
+        port: 8089,
       });
       setActiveOrchestratorProbe((prev) => ({
         ...prev,
@@ -1703,14 +1701,24 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                       setShowKilnTreeDrawer(!showKilnTreeDrawer);
                       void invokeCmd('execute_command', {
                         path: ['mens', 'corpus', 'generate'],
-                        args: { __argv: ['--spoke', activeSpoke.id] },
-                      }).catch(() => {});
-                      pushToast({
-                        tone: 'ok',
-                        title: 'Kiln Topic Tree expanded',
-                        body: `Generated synthetic leaf scenarios for ${activeSpoke.id}`,
-                        cause: 'backend-ok',
-                      });
+                        args: { __argv: ['--dry-run'] },
+                      })
+                        .then(() => {
+                          pushToast({
+                            tone: 'ok',
+                            title: 'Kiln Topic Tree expanded',
+                            body: `Dry-run corpus check completed for ${activeSpoke.id}`,
+                            cause: 'backend-ok',
+                          });
+                        })
+                        .catch((err) => {
+                          pushToast({
+                            tone: 'warn',
+                            title: 'Kiln Topic Tree check failed',
+                            body: sanitizeErrorForToast(err),
+                            cause: 'backend-error',
+                          });
+                        });
                     }}
                     className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-display text-[11px] text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
                   >

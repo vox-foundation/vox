@@ -325,6 +325,7 @@ pub fn cli_catalog_json() -> String {
                 compiled_in: false,
                 source_group: (*group).to_string(),
                 feature_gate: Some((*group).to_string()),
+                execution_profile: crate::command_catalog::classify_execution_profile(&path),
                 path,
                 tier: CatalogTier::FeatureGated,
                 capability_id: None,

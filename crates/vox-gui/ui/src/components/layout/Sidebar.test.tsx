@@ -197,13 +197,13 @@ describe('Sidebar language labels', () => {
 
   it('shows English nav label by default', () => {
     renderSidebar();
-    expect(screen.getByRole('button', { name: 'Market' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeDefined();
   });
 
   it('shows Latin nav label when vox.lang=la', () => {
     window.localStorage.setItem('vox.lang', 'la');
     renderSidebar();
-    expect(screen.getByRole('button', { name: 'Mercatus' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Configuratio' })).toBeDefined();
   });
 });
 

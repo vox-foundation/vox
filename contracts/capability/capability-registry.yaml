@@ -22,6 +22,151 @@ curated:
   cli_path:
   - add
   parameters: null
+- id: cli.approvals
+  title: Approvals
+  description_human: null
+  description_model: CLI operation `vox approvals`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  parameters: null
+- id: cli.approvals.allowlist
+  title: Approvals Allowlist
+  description_human: null
+  description_model: CLI operation `vox approvals allowlist`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - allowlist
+  parameters: null
+- id: cli.approvals.allowlist.add
+  title: Approvals Allowlist Add
+  description_human: null
+  description_model: CLI operation `vox approvals allowlist add`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - allowlist
+  - add
+  parameters: null
+- id: cli.approvals.allowlist.list
+  title: Approvals Allowlist List
+  description_human: null
+  description_model: CLI operation `vox approvals allowlist list`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - allowlist
+  - list
+  parameters: null
+- id: cli.approvals.approve
+  title: Approvals Approve
+  description_human: null
+  description_model: CLI operation `vox approvals approve`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - approve
+  parameters: null
+- id: cli.approvals.list
+  title: Approvals List
+  description_human: null
+  description_model: CLI operation `vox approvals list`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - list
+  parameters: null
+- id: cli.approvals.reject
+  title: Approvals Reject
+  description_human: null
+  description_model: CLI operation `vox approvals reject`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - reject
+  parameters: null
+- id: cli.approvals.show
+  title: Approvals Show
+  description_human: null
+  description_model: CLI operation `vox approvals show`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  - show
+  parameters: null
 - id: cli.architect
   title: Architect
   description_human: null
@@ -2388,6 +2533,96 @@ curated:
   cli_path:
   - chat
   parameters: null
+- id: cli.chat.fork
+  title: Chat Fork
+  description_human: null
+  description_model: CLI operation `vox chat fork`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - fork
+  parameters: null
+- id: cli.chat.history
+  title: Chat History
+  description_human: Retrieve the full chat history for the current session.
+  description_model: null
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - history
+  parameters: null
+- id: cli.chat.posture
+  title: Chat Posture
+  description_human: null
+  description_model: CLI operation `vox chat posture`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - posture
+  parameters: null
+- id: cli.chat.rewind
+  title: Chat Rewind
+  description_human: null
+  description_model: CLI operation `vox chat rewind`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - rewind
+  parameters: null
+- id: cli.chat.sessions
+  title: Chat Sessions
+  description_human: null
+  description_model: CLI operation `vox chat sessions`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - sessions
+  parameters: null
 - id: cli.check
   title: Check
   description_human: CLI operation `vox check`
@@ -3887,6 +4122,24 @@ curated:
   cli_path:
   - ci
   - gui-catalog-parity
+  parameters: null
+- id: cli.ci.gui-cli-claims
+  title: Ci Gui Cli Claims
+  description_human: null
+  description_model: CLI operation `vox ci gui-cli-claims`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-cli-claims
   parameters: null
 - id: cli.ci.gui-honesty
   title: Ci Gui-honesty
@@ -14418,6 +14671,23 @@ curated:
   - workflow
   - run
   parameters: null
+- id: cli.mesh
+  title: Mesh
+  description_human: null
+  description_model: CLI operation `vox mesh`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mesh
+  parameters: null
 - id: cli.migrate
   title: Migrate
   description_human: null
@@ -14487,6 +14757,24 @@ curated:
   mcp_tool: null
   cli_path:
   - model
+  parameters: null
+- id: cli.model.active
+  title: Model Active
+  description_human: null
+  description_model: CLI operation `vox model active`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - active
   parameters: null
 - id: cli.model.bench
   title: Model Bench
@@ -15041,6 +15329,24 @@ curated:
   cli_path:
   - model
   - scoreboard
+  parameters: null
+- id: cli.model.set
+  title: Model Set
+  description_human: null
+  description_model: CLI operation `vox model set`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - set
   parameters: null
 - id: cli.model.shadow
   title: Model Shadow
@@ -19268,6 +19574,23 @@ curated:
   cli_path:
   - speech
   parameters: null
+- id: cli.status
+  title: Status
+  description_human: null
+  description_model: CLI operation `vox status`
+  intent_tags: []
+  side_effect_class: none
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - status
+  parameters: null
 - id: cli.stop
   title: Stop
   description_human: null
@@ -19318,6 +19641,131 @@ curated:
   mcp_tool: null
   cli_path:
   - sync
+  parameters: null
+- id: cli.tasks
+  title: Tasks
+  description_human: null
+  description_model: CLI operation `vox tasks`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  parameters: null
+- id: cli.tasks.cancel
+  title: Tasks Cancel
+  description_human: null
+  description_model: CLI operation `vox tasks cancel`
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - cancel
+  parameters: null
+- id: cli.tasks.done
+  title: Tasks Done
+  description_human: null
+  description_model: CLI operation `vox tasks done`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - done
+  parameters: null
+- id: cli.tasks.list
+  title: Tasks List
+  description_human: null
+  description_model: CLI operation `vox tasks list`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - list
+  parameters: null
+- id: cli.tasks.rename
+  title: Tasks Rename
+  description_human: null
+  description_model: CLI operation `vox tasks rename`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - rename
+  parameters: null
+- id: cli.tasks.reprioritize
+  title: Tasks Reprioritize
+  description_human: null
+  description_model: CLI operation `vox tasks reprioritize`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - reprioritize
+  parameters: null
+- id: cli.tasks.submit
+  title: Tasks Submit
+  description_human: null
+  description_model: CLI operation `vox tasks submit`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
+  - submit
   parameters: null
 - id: cli.telemetry
   title: Telemetry
