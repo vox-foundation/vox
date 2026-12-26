@@ -185,6 +185,45 @@ The same HIR symbol tables and polyglot AST extractors feed `vox-graph-reader` a
 | `vox-doc-pipeline` | Rust-native doc extraction + SUMMARY.md generation |
 | `vox-integration-tests` | End-to-end pipeline tests |
 
+### Compiler & Codegen Crate Topology (Auto-Synced)
+
+<!-- openwiki:auto:start id="compiler-pipeline-inventory" -->
+```vox-diagram
+graph {
+    direction: right
+    node vox_ast: "vox-ast (L0)"
+    node vox_grammar_export: "vox-grammar-export (L1)"
+    node vox_constrained_gen: "vox-constrained-gen (L2)"
+    node vox_compiler: "vox-compiler (L3)"
+    node vox_codegen: "vox-codegen (L3)"
+    node vox_rn_codegen: "vox-rn-codegen (L3)"
+    node vox_deploy_codegen: "vox-deploy-codegen (L3)"
+    node vox_lsp: "vox-lsp (L3)"
+    node vox_doc_pipeline: "vox-doc-pipeline (L3)"
+    vox_ast -> vox_compiler
+    vox_ast -> vox_grammar_export
+    vox_grammar_export -> vox_constrained_gen
+    vox_compiler -> vox_codegen
+    vox_compiler -> vox_rn_codegen
+    vox_compiler -> vox_deploy_codegen
+    vox_compiler -> vox_lsp
+    vox_compiler -> vox_doc_pipeline
+}
+```
+
+| Crate | Layer | Kind | Role | API Reference | Entrypoint |
+|---|---|---|---|---|---|
+| `vox-ast` | `L0` | `library` | Pure-data Vox AST, spans, and scalar mappings | [`vox-ast`](../api/vox-ast.generated.md) | [`crates/vox-ast/src/lib.rs#L1`](../../../crates/vox-ast/src/lib.rs#L1) |
+| `vox-grammar-export` | `L1` | `library` | Grammar export artifacts for downstream tooling | [`vox-grammar-export`](../api/vox-grammar-export.generated.md) | [`crates/vox-grammar-export/src/lib.rs#L1`](../../../crates/vox-grammar-export/src/lib.rs#L1) |
+| `vox-constrained-gen` | `L2` | `library` | Grammar-constrained inference (Earley/PDA) | [`vox-constrained-gen`](../api/vox-constrained-gen.generated.md) | [`crates/vox-constrained-gen/src/lib.rs#L1`](../../../crates/vox-constrained-gen/src/lib.rs#L1) |
+| `vox-compiler` | `L3` | `library` | Lexer, parser, HIR lowering, typechecker, and evaluator | [`vox-compiler`](../api/vox-compiler.generated.md) | [`crates/vox-compiler/src/lib.rs#L1`](../../../crates/vox-compiler/src/lib.rs#L1) |
+| `vox-codegen` | `L3` | `library` | Rust, TypeScript/React, and WebIR emitters | [`vox-codegen`](../api/vox-codegen.generated.md) | [`crates/vox-codegen/src/lib.rs#L1`](../../../crates/vox-codegen/src/lib.rs#L1) |
+| `vox-rn-codegen` | `L3` | `library` | React Native / Expo mobile emitter | [`vox-rn-codegen`](../api/vox-rn-codegen.generated.md) | [`crates/vox-rn-codegen/src/lib.rs#L1`](../../../crates/vox-rn-codegen/src/lib.rs#L1) |
+| `vox-deploy-codegen` | `L3` | `library` | Container, Compose, and deploy manifest codegen | [`vox-deploy-codegen`](../api/vox-deploy-codegen.generated.md) | [`crates/vox-deploy-codegen/src/lib.rs#L1`](../../../crates/vox-deploy-codegen/src/lib.rs#L1) |
+| `vox-lsp` | `L3` | `library` | Language Server Protocol diagnostics and navigation | [`vox-lsp`](../api/vox-lsp.generated.md) | [`crates/vox-lsp/src/lib.rs#L1`](../../../crates/vox-lsp/src/lib.rs#L1) |
+| `vox-doc-pipeline` | `L3` | `library` | Doc linter, doctests, freshness claims, and OpenWiki engine | [`vox-doc-pipeline`](../api/vox-doc-pipeline.generated.md) | [`crates/vox-doc-pipeline/src/lib.rs#L1`](../../../crates/vox-doc-pipeline/src/lib.rs#L1) |
+<!-- openwiki:auto:end -->
+
 ---
 
 ## Adding a Language Feature

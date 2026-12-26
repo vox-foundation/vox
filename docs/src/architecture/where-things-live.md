@@ -43,6 +43,19 @@ Grouped map of **top-level trees** — use this before inventing a new parallel 
 
 ## Quick reference: subsystem → crate (by layer)
 
+<!-- openwiki:auto:start id="workspace-layer-summary" -->
+| Layer | Subsystem Hub | Libraries | Binaries | Plugins | Test / Other | Total Crates |
+|---|---|---|---|---|---|---|
+| `L0` | [Layer 0 — Pure Types & Contracts](./subsystems/l0-pure-types.generated.md) | 9 | 1 | 0 | 0 | 10 |
+| `L1` | [Layer 1 — Primitives, Crypto, Secrets & Transport](./subsystems/l1-primitives.generated.md) | 22 | 0 | 0 | 0 | 22 |
+| `L2` | [Layer 2 — Domain Libraries & Graph Reader](./subsystems/l2-domain-libs.generated.md) | 17 | 0 | 0 | 0 | 17 |
+| `L3` | [Layer 3 — Compiler, VoxDb, Orchestrator, Search & Runtimes](./subsystems/l3-heavy-runtimes.generated.md) | 43 | 5 | 0 | 1 | 49 |
+| `L4` | [Layer 4 — Native Plugins & Terminal TUI](./subsystems/l4-plugins-surfaces.generated.md) | 1 | 1 | 10 | 0 | 12 |
+| `L5` | [Layer 5 — Product Surfaces (CLI, Axis GUI, Daemon)](./subsystems/l5-binaries.generated.md) | 4 | 7 | 0 | 2 | 13 |
+
+Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L0`–`L5`), derived from [`docs/src/architecture/layers.toml`](./layers.toml).
+<!-- openwiki:auto:end -->
+
 ### L0 — pure types
 
 | Crate | One-line scope |

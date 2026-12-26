@@ -564,6 +564,7 @@ mod tests {
                     cited_symbols: Vec::new(),
                 },
             ],
+            warnings: Vec::new(),
         };
 
         report.merge_ast_blast_radius(&blast, &ledger);

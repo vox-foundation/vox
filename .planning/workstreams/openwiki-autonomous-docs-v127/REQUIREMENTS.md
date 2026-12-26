@@ -23,10 +23,10 @@
 
 ### In-Place Living OpenWiki Regions & Commit-Range Tier-1 Healing (`WIKI`)
 
-- [ ] **WIKI-01**: Add an in-place `<!-- openwiki:auto:start id="..." --> ... <!-- openwiki:auto:end -->` region sync engine for existing canonical `docs/src/` pages (distinct from `openwiki_build`'s standalone `docs/src/openwiki/` generator, avoiding duplicate `category: "Architecture SSOTs", status: "current"` files that trip `docs_orphan_pages` and `corpus-ratchet.v1.json`) and drop the `layers.toml` mutual-exclusion guard in `vox ci wiki-sync`. Malformed/duplicate/unclosed markers fail loudly with file+line errors; valid regions replace inner generated content in full (removed items disappear cleanly) while leaving human prose outside markers untouched, with zero `docs/wiki/` split-brain.
-- [ ] **WIKI-02**: Embed real, non-destructive `<!-- openwiki:auto:start id="..." --> ... <!-- openwiki:auto:end -->` living inventory/topology blocks directly inside at least 5 canonical `docs/src/` pages (`expl-architecture.md`, `where-things-live.md`, `docs-system-ssot.md`, `openwiki-self-healing-docs-ssot-2026.md`, and `tut-knowledgebase-and-openwiki.mdx`), preserving 100% of surrounding human prose and `vox-diagram` validity.
-- [ ] **WIKI-03**: Upgrade `check_or_heal_git_diff_anchors`, `heal_tier1_deterministic`, and `resolve_blast_radius_with_snapshot` (`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs`) to accept an explicit commit range (`--since-commit <sha>` / `ledger.head_commit..HEAD`), handle empty ranges as clean no-ops and validate SHAs with `git cat-file -e` (graceful warning/skip on absent/unreachable/force-pushed SHA unless `--strict`), reuse `&PolyglotWikiSnapshot` (eliminating duplicate `AnchorIndex::build` at line `552`), stop swallowing errors at `run_body.rs:329`, and update `repair_shifted_line_anchors_with_index` to handle both `[label](path#Lstart-Lend)` and `[path:Lstart-Lend]` without clobbering duplicate occurrences on one line.
-- [ ] **WIKI-04**: Register parameterless in-place `docs/src/` auto-fence sync in `vox ci ssot-drift` (`ssot_drift.rs`) and `scripts/ssot-regen.vox` so literal-argv `ssot_regen_parity` (`ssot_drift.rs:76-152`) stays green; run dynamic `--since-commit <sha>` anchor healing inside scheduled `docs-drift-refresh.yml` (outside `scripts/ssot-regen.vox`) to avoid breaking `ssot_regen_parity` or causing infinite bot-commit loops.
+- [x] **WIKI-01**: Add an in-place `<!-- openwiki:auto:start id="..." --> ... <!-- openwiki:auto:end -->` region sync engine for existing canonical `docs/src/` pages (distinct from `openwiki_build`'s standalone `docs/src/openwiki/` generator, avoiding duplicate `category: "Architecture SSOTs", status: "current"` files that trip `docs_orphan_pages` and `corpus-ratchet.v1.json`) and drop the `layers.toml` mutual-exclusion guard in `vox ci wiki-sync`. Malformed/duplicate/unclosed markers fail loudly with file+line errors; valid regions replace inner generated content in full (removed items disappear cleanly) while leaving human prose outside markers untouched, with zero `docs/wiki/` split-brain.
+- [x] **WIKI-02**: Embed real, non-destructive `<!-- openwiki:auto:start id="..." --> ... <!-- openwiki:auto:end -->` living inventory/topology blocks directly inside at least 5 canonical `docs/src/` pages (`expl-architecture.md`, `where-things-live.md`, `docs-system-ssot.md`, `openwiki-self-healing-docs-ssot-2026.md`, and `tut-knowledgebase-and-openwiki.mdx`), preserving 100% of surrounding human prose and `vox-diagram` validity.
+- [x] **WIKI-03**: Upgrade `check_or_heal_git_diff_anchors`, `heal_tier1_deterministic`, and `resolve_blast_radius_with_snapshot` (`crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs`) to accept an explicit commit range (`--since-commit <sha>` / `ledger.head_commit..HEAD`), handle empty ranges as clean no-ops and validate SHAs with `git cat-file -e` (graceful warning/skip on absent/unreachable/force-pushed SHA unless `--strict`), reuse `&PolyglotWikiSnapshot` (eliminating duplicate `AnchorIndex::build` at line `552`), stop swallowing errors at `run_body.rs:329`, and update `repair_shifted_line_anchors_with_index` to handle both `[label](path#Lstart-Lend)` and `[path:Lstart-Lend]` without clobbering duplicate occurrences on one line.
+- [x] **WIKI-04**: Register parameterless in-place `docs/src/` auto-fence sync in `vox ci ssot-drift` (`ssot_drift.rs`) and `scripts/ssot-regen.vox` so literal-argv `ssot_regen_parity` (`ssot_drift.rs:76-152`) stays green; run dynamic `--since-commit <sha>` anchor healing inside scheduled `docs-drift-refresh.yml` (outside `scripts/ssot-regen.vox`) to avoid breaking `ssot_regen_parity` or causing infinite bot-commit loops.
 
 ### Corpus Reorganization, Automated Demotion, Consolidation & Ratchet Burn-Down (`ORG`)
 
@@ -76,10 +76,10 @@
 | BENCH-02 | Phase 718 | Complete |
 | BENCH-03 | Phase 718 | Complete |
 | BENCH-04 | Phase 718 | Complete |
-| WIKI-01 | Phase 719 | Pending |
-| WIKI-02 | Phase 719 | Pending |
-| WIKI-03 | Phase 719 | Pending |
-| WIKI-04 | Phase 719 | Pending |
+| WIKI-01 | Phase 719 | Complete |
+| WIKI-02 | Phase 719 | Complete |
+| WIKI-03 | Phase 719 | Complete |
+| WIKI-04 | Phase 719 | Complete |
 | ORG-01 | Phase 720 | Pending |
 | ORG-02 | Phase 720 | Pending |
 | ORG-03 | Phase 720 | Pending |

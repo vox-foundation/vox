@@ -128,6 +128,12 @@ pub enum CiCmd {
         /// Execute Tier-1 AST blast-radius auto-heal (and optional Tier-2 proposal review).
         #[arg(long)]
         heal: bool,
+        /// Explicit base git commit SHA (<sha>..HEAD) for clean-checkout Tier-1 blast-radius & shifted-anchor healing.
+        #[arg(long = "since-commit", value_name = "SHA")]
+        since_commit: Option<String>,
+        /// Fail closed when --since-commit references an absent, unreachable, or non-ancestor SHA.
+        #[arg(long)]
+        strict: bool,
         /// Automatically apply approved Tier-2 heal proposals (`status == "approved"`) in `kb_heal_proposals`.
         #[arg(long = "auto-apply")]
         auto_apply: bool,

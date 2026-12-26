@@ -60,3 +60,23 @@ Precedence: `Contract misread > Valid + actionable > Valid trade-off > Noise`.
 - **#1 (`- Grounded heal note:` fallback in `wiki_heal_propose` / `promotion.rs`):** Classified as **Valid trade-off** for backward compatibility with existing `mcp_wiki_heal_propose_list_apply_demote_and_reject_cycle`; neither `--self-heal-plan` nor `wiki_heal_scan` can hit it.
 - **#2 (`docs-drift-refresh.yml` `head:bot/doc-self-heal-` early-exit gate):** Scheduled explicitly for **Phase 721** alongside `ci_workflow_contract.rs` update.
 - **#7 note (`apply_staged_heal_proposal` direct-apply on `pending`):** Backward compatibility retained for existing direct-apply tests (`v91_self_healing_openwiki_e2e_proof`, `mcp_wiki_heal_propose_list_apply_demote_and_reject_cycle`); `wiki-sync --auto-apply` enforces `status == "approved"` on both DB & IPC paths and `wiki_heal_approve` rejects non-`pending` rows.
+
+
+## Cycle 4 — Phase 719 Implementation Doubt Review (`WIKI-01..04`)
+
+- **Reviewer:** Fresh-context `research` subagent `258d4d90-384a-4909-888c-ed0c2095f3cf` (`ARTIFACT + CONTRACT` only, withheld `CLAIM`).
+- **Cross-model:** Skipped for intermediate autonomous phase cycle (final Codex CLI cross-model review runs in Phase 722).
+- **Findings (`12` total):**
+  1. `high` — Silent warning drop on skipped `--since-commit` / non-JSON `--heal` -> **Valid + actionable (FIXED)** (`eprintln!` warning + surfaced `warnings` in `CanonicalWikiSyncReport`).
+  2. `high` — Wrong-symbol fallback / citation-before-symbol / prose English-word match in `disambiguate_symbol_span` -> **Valid + actionable (FIXED)** (strict backtick/exact label match returning `None` on miss + bounded neighbor windows).
+  3. `high` — Duplicate short-name overwrites in `AnchorIndex::from_snapshot` -> **Valid + actionable (FIXED)** (ambiguity tracking via `Option<(usize, usize)>`).
+  4. `high` — Unfiltered `AnchorIndex` & bare basename blast radius across `docs/` -> **Valid + actionable (FIXED)** (`AnchorIndex::from_snapshot_filtered`, ambiguous basename skip, pruned single walk).
+  5. `high` — `{/* ... */}` accepted in `.md` & inline markers ignored -> **Valid + actionable (FIXED)** (`parse_marker_line` rejects JSX in `.md` and inline/prefixed markers with `rel_path:line`).
+  6. `high` — `merge_openwiki_auto_regions` lacked `CodeFenceTracker` / cross-delimiter & whitespace checks -> **Valid + actionable (FIXED)**.
+  7. `medium` — `workspace-layer-summary` dropped `test-only` crates from row arithmetic -> **Valid + actionable (FIXED)** (added `Test / Other` column; re-synced `where-things-live.md`).
+  8. `medium` — `CodeFenceTracker` ignored blockquote depth -> **Valid + actionable (FIXED)** (`blockquote_depth` stored on `ActiveFence`).
+  9. `medium` — Canonical `CiCmd::WikiSync` ignored `--json` -> **Valid + actionable (FIXED)** (`CanonicalWikiSyncReport` serialized cleanly).
+  10. `medium` — `heal_tier1_deterministic_with_range` parsed before SHA check, aborted on dry-run, over-reported `updated_pages` -> **Valid + actionable (FIXED)**.
+  11. `medium` — Anchor mutation ran before `openwiki:auto` syntax preflight -> **Valid + actionable (FIXED)** (marker preflight runs first).
+  12. `low` — `file-symbols:` normalization, CRLF preservation, colon link-label rewrite, `-c core.quotePath=false` -> **Valid + actionable (FIXED)**; multi-line `regen([...])` and `openwiki-engine-anchors` end-line estimator -> **Valid trade-off (deferred)**; `.mdx` staging in `docs-drift-refresh.yml` -> **Covered in Phase 721 Task 3**.
+- **Stop condition:** All `12` findings reconciled; `227/227` `vox-doc-pipeline`, `canonical_wiki_sync_runs_hubs`, `wiki_sync_stage_auto_heals`, `clippy -D warnings`, `vox ci wiki-sync`, `vox ci wiki-sync --json`, and `CI=1 vox ci ssot-drift` exit `0`.

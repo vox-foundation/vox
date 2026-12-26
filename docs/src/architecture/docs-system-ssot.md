@@ -88,6 +88,32 @@ auto-regenerate …`, and the gate re-verifies. The `ssot_regen_parity` stage ve
 `scripts/ssot-regen.vox` matches the stage table. Do not open "regenerate after merge"
 commits by hand.
 
+### Live Regenerator & Living-Region Inventory (Auto-Synced)
+
+<!-- openwiki:auto:start id="docs-ssot-generator-inventory" -->
+| Order | Generator Command | Source Anchor |
+|---|---|---|
+| 1 | `vox ci operations-sync --target all --write` | [`scripts/ssot-regen.vox#L27`](../../../scripts/ssot-regen.vox#L27) |
+| 2 | `vox ci command-sync --write` | [`scripts/ssot-regen.vox#L28`](../../../scripts/ssot-regen.vox#L28) |
+| 3 | `vox ci generate-plugin-catalog-docs` | [`scripts/ssot-regen.vox#L29`](../../../scripts/ssot-regen.vox#L29) |
+| 4 | `vox ci plugin-catalog-sync --write` | [`scripts/ssot-regen.vox#L30`](../../../scripts/ssot-regen.vox#L30) |
+| 5 | `vox ci plugin-surface-sync --write` | [`scripts/ssot-regen.vox#L31`](../../../scripts/ssot-regen.vox#L31) |
+| 6 | `vox ci plugin-skill-parity --write` | [`scripts/ssot-regen.vox#L32`](../../../scripts/ssot-regen.vox#L32) |
+| 7 | `vox ci gui-version-sync --write` | [`scripts/ssot-regen.vox#L33`](../../../scripts/ssot-regen.vox#L33) |
+| 8 | `vox ci capability-sync --write` | [`scripts/ssot-regen.vox#L34`](../../../scripts/ssot-regen.vox#L34) |
+| 9 | `vox ci gui-surface-coverage --write` | [`scripts/ssot-regen.vox#L35`](../../../scripts/ssot-regen.vox#L35) |
+| 10 | `vox ci gui-surface-registry --write` | [`scripts/ssot-regen.vox#L36`](../../../scripts/ssot-regen.vox#L36) |
+| 11 | `vox ci capability-index --write` | [`scripts/ssot-regen.vox#L37`](../../../scripts/ssot-regen.vox#L37) |
+| 12 | `vox ci crate-api-sync --write` | [`scripts/ssot-regen.vox#L38`](../../../scripts/ssot-regen.vox#L38) |
+| 13 | `vox ci wiki-sync --write` | [`scripts/ssot-regen.vox#L43`](../../../scripts/ssot-regen.vox#L43) |
+| 14 | `vox ci affected-crates --regen --out contracts/ci/crate-graph.v1.json` | [`scripts/ssot-regen.vox#L44`](../../../scripts/ssot-regen.vox#L44) |
+| 15 | `vox ci crate-build-map-parity --write` | [`scripts/ssot-regen.vox#L46`](../../../scripts/ssot-regen.vox#L46) |
+| 16 | `vox ci test-inventory --output contracts/reports/test-inventory.v1.json` | [`scripts/ssot-regen.vox#L49`](../../../scripts/ssot-regen.vox#L49) |
+| 17 | `vox ci config-gui-codegen --kb-facets` | [`scripts/ssot-regen.vox#L50`](../../../scripts/ssot-regen.vox#L50) |
+
+Active subsystem architecture hubs under `docs/src/architecture/subsystems/`: **7** (`*.generated.md`).
+<!-- openwiki:auto:end -->
+
 ## 4. Gates: what catches which drift
 
 Legend: **fix** rewrites the drift automatically; **report** fails or warns and a human fixes it.
