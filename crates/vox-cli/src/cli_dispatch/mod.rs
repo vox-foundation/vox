@@ -59,8 +59,8 @@ fn universal_reward_command_path(cli: &Cli) -> Option<&'static str> {
         Cli::Mens { .. } => Some("mens"),
         Cli::Populi { .. } => Some("populi"),
         Cli::Mesh { .. } => Some("mesh"),
-        Cli::Approvals(_) => Some("approvals"),
-        Cli::Tasks(_) => Some("tasks"),
+        Cli::Approvals { .. } => Some("approvals"),
+        Cli::Tasks { .. } => Some("tasks"),
         Cli::Status { .. } => Some("status"),
         Cli::Research { .. } => Some("research"),
         Cli::Kb { .. } => Some("kb"),
@@ -150,8 +150,8 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::Mens { .. } => "mens",
         Cli::Populi { .. } => "populi",
         Cli::Mesh { .. } => "mesh",
-        Cli::Approvals(_) => "approvals",
-        Cli::Tasks(_) => "tasks",
+        Cli::Approvals { .. } => "approvals",
+        Cli::Tasks { .. } => "tasks",
         Cli::Status { .. } => "status",
         Cli::Research { .. } => "research",
         Cli::Kb { .. } => "kb",
@@ -699,10 +699,10 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Diagram { cmd } => {
             crate::commands::diagram::run(cmd)?;
         }
-        Cli::Approvals(args) => {
+        Cli::Approvals { args } => {
             crate::commands::approvals::run(args).await?;
         }
-        Cli::Tasks(args) => {
+        Cli::Tasks { args } => {
             crate::commands::tasks::run(args).await?;
         }
         Cli::Status { json } => {

@@ -239,7 +239,7 @@ function ModelCostsPricingCard() {
             type="button"
             disabled={busy}
             onClick={() => void run('model costs', ['model', 'costs'])}
-            className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
+            className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
           >
             Costs
           </button>
@@ -247,7 +247,7 @@ function ModelCostsPricingCard() {
             type="button"
             disabled={busy}
             onClick={() => void run('model pricing', ['model', 'pricing'])}
-            className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
+            className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-semibold text-text-primary hover:border-brass disabled:opacity-50"
           >
             Pricing
           </button>
@@ -255,7 +255,7 @@ function ModelCostsPricingCard() {
       </div>
       <div className="font-mono text-[10.5px] text-text-muted">vox model costs · vox model pricing</div>
       {report && (
-        <pre className="max-h-40 overflow-auto rounded border border-border-subtle bg-bg-base p-2 font-mono text-[10.5px] text-text-secondary whitespace-pre-wrap">
+        <pre className="max-h-40 overflow-auto rounded-lg border border-border-subtle bg-bg-base p-2 font-mono text-[10.5px] text-text-secondary whitespace-pre-wrap">
           {report}
         </pre>
       )}

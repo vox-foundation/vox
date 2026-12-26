@@ -1665,8 +1665,9 @@ export function installTauriMock(viewKey: string): void {
           if (path[0] === 'populi') return { exit_code: 0, stdout: 'mesh: 2 nodes online | overlay healthy', stderr: '' };
           if (p === 'oratio status') return { exit_code: 0, stdout: 'session: idle | sample_rate: 16kHz | VAD: silero-v5 ready', stderr: '' };
           if (path[0] === 'oratio') return { exit_code: 0, stdout: 'oratio runtime ok | backend: whisper-local', stderr: '' };
-          if (p === 'status') return { exit_code: 0, stdout: 'branch: main (ahead 2) | workspace: 54 crates | clean working tree (0 conflicts)', stderr: '' };
-          if (p === 'check workspace' || p === 'check') return { exit_code: 0, stdout: 'vox check: 0 errors, 0 warnings across 54 workspace crates (412ms)', stderr: '' };
+          if (p === 'status' || p === 'repo status') return { exit_code: 0, stdout: 'branch: main (ahead 2) | workspace: 54 crates | clean working tree (0 conflicts)', stderr: '' };
+          if (p === 'check workspace' || p === 'check' || p === 'audit core') return { exit_code: 0, stdout: 'vox check: 0 errors, 0 warnings across 54 workspace crates (412ms)', stderr: '' };
+          if (p === 'vcs status') return { exit_code: 0, stdout: 'branch: main | clean working tree', stderr: '' };
           if (p === 'diff') return { exit_code: 0, stdout: 'crates/vox-gui/ui/src/App.tsx | +12 -3\ncrates/vox-gui/ui/src/lib/cvFlywheel.ts | +48 -0', stderr: '' };
           return { exit_code: 0, stdout: 'ok', stderr: '' };
         }

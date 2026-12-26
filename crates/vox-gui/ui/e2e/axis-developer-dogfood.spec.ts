@@ -220,20 +220,20 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
           (
             await getCalls(
               page,
-              (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'check workspace',
+              (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'audit core',
             )
           ).length,
       )
       .toBe(1);
 
-    await page.getByRole('button', { name: /Inspect Git Diff|vox diff/i }).click();
+    await page.getByRole('button', { name: /Inspect VCS Status/i }).click();
     await expect
       .poll(
         async () =>
           (
             await getCalls(
               page,
-              (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'diff',
+              (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'vcs status',
             )
           ).length,
       )

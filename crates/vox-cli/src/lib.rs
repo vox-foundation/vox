@@ -701,9 +701,15 @@ pub enum Cli {
         args: Vec<String>,
     },
     /// Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).
-    Approvals(commands::approvals::ApprovalsArgs),
+    Approvals {
+        #[command(flatten)]
+        args: commands::approvals::ApprovalsArgs,
+    },
     /// Manage Hopper queue tasks (CLI twin for TasksView).
-    Tasks(commands::tasks::TasksArgs),
+    Tasks {
+        #[command(flatten)]
+        args: commands::tasks::TasksArgs,
+    },
     /// Show repository status summary (`vox repo status`).
     Status {
         /// Emit compact JSON.
