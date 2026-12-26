@@ -75,26 +75,71 @@ runs:
           shopt -u nullglob
         }
 
-        # A stalled mirror used to hold this step for 15-20 min (two hosted jobs hit the
-        # 30-min cap that way on 2026-11-20). Bound every network wait: short per-connection
-        # timeouts + retries, and a hard cap per apt command so a hang fails fast and the
-        # retry below can run instead of the whole job being cancelled.
-        apt_opts=(-y -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dpkg::Lock::Timeout=120)
-        apt() { sudo timeout 480 apt-get "${apt_opts[@]}" "$@"; }
+        # A stalled mirror (notably azure.archive.ubuntu.com) used to hold this step
+        # past the 30-min job cap (exit 124). Bound every network wait, force IPv4,
+        # disable HTTP pipelining, cap each apt attempt at 180s (--kill-after=15),
+        # and rotate Ubuntu archive mirrors on failure/timeout instead of retrying
+        # the same stalled host.
+        apt_opts=(
+          -y
+          -o Acquire::Retries=2
+          -o Acquire::ForceIPv4=true
+          -o Acquire::http::Timeout=20
+          -o Acquire::https::Timeout=20
+          -o Acquire::http::Pipeline-Depth=0
+          -o Dpkg::Lock::Timeout=60
+        )
+        apt() {
+          sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=15 180 apt-get "${apt_opts[@]}" "$@"
+        }
 
-        disable_flaky_apt_lists
-        sudo apt-get clean
-        sudo rm -rf /var/lib/apt/lists/*
+        switch_ubuntu_mirror() {
+          local target_mirror="$1"
+          local f
+          shopt -s nullglob
+          for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/*.list; do
+            if sudo grep -qE 'https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu' "$f" 2>/dev/null; then
+              sudo sed -i -E "s|https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu|${target_mirror}|g" "$f"
+            fi
+          done
+          shopt -u nullglob
+        }
 
-        if ! apt update; then
-          echo "::warning::apt-get update failed after disabling known flaky lists; retrying once"
+        reset_apt_state() {
           disable_flaky_apt_lists
           sudo apt-get clean
           sudo rm -rf /var/lib/apt/lists/*
-          apt update
-        fi
+        }
 
-        if ! apt install "${pkgs[@]}"; then
-          echo "::warning::apt-get install failed or timed out; retrying once"
-          apt install "${pkgs[@]}"
+        mirrors=(
+          ""
+          "http://archive.ubuntu.com/ubuntu"
+          "https://mirrors.edge.kernel.org/ubuntu"
+        )
+
+        installed=0
+        for i in "${!mirrors[@]}"; do
+          mirror="${mirrors[$i]}"
+          attempt=$((i + 1))
+          if [[ -n "$mirror" ]]; then
+            echo "::warning::apt attempt ${attempt}: switching Ubuntu archive mirror to ${mirror}"
+            switch_ubuntu_mirror "$mirror"
+          fi
+          reset_apt_state
+
+          if ! apt update; then
+            echo "::warning::apt-get update failed or timed out (attempt ${attempt}/${#mirrors[@]})"
+            continue
+          fi
+
+          if apt install "${pkgs[@]}"; then
+            installed=1
+            break
+          fi
+          echo "::warning::apt-get install failed or timed out (attempt ${attempt}/${#mirrors[@]})"
+        done
+
+        if [[ "$installed" -ne 1 ]]; then
+          echo "::error::apt-get failed across all ${#mirrors[@]} Ubuntu archive mirrors"
+          exit 1
         fi
