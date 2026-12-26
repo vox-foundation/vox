@@ -1562,6 +1562,10 @@
       "feature_gate": null
     },
     {
+      "path": "db publication-orcid",
+      "feature_gate": null
+    },
+    {
       "path": "db publication-preflight",
       "feature_gate": null
     },
@@ -4856,6 +4860,7 @@
     "db.publication-novelty-fetch",
     "db.publication-novelty-happy-path",
     "db.publication-openreview-profile",
+    "db.publication-orcid",
     "db.publication-preflight",
     "db.publication-prepare",
     "db.publication-prepare-validated",

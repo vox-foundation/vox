@@ -8826,6 +8826,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.db.publication-orcid",
+      "cli_path": [
+        "db",
+        "publication-orcid"
+      ],
+      "implicit": false,
+      "title": "Db Publication-orcid",
+      "description_model": "CLI operation `vox db publication-orcid`",
+      "side_effect_class": "network",
+      "curated": true
+    },
+    {
       "capability_id": "cli.db.publication-preflight",
       "cli_path": [
         "db",

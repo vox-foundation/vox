@@ -424,6 +424,35 @@ pub enum DbCliPublication {
         #[arg(long, default_value_t = false)]
         json: bool,
     },
+    /// Publish a manifest as a work on your ORCID record. Prints the request; sends only with `--confirm-send`.
+    #[command(name = "publication-orcid")]
+    PublicationOrcid {
+        /// Authorize ORCID in the browser and store the token (needs `--redirect-uri`).
+        #[arg(long, requires = "redirect_uri", conflicts_with = "publication_id")]
+        login: bool,
+        /// Redirect URI registered on your ORCID API client.
+        #[arg(long, requires = "login")]
+        redirect_uri: Option<String>,
+        /// Stable publication id.
+        #[arg(long, required_unless_present = "login")]
+        publication_id: Option<String>,
+        /// ORCID work type (default `preprint`).
+        #[arg(long)]
+        work_type: Option<String>,
+        #[arg(long)]
+        doi: Option<String>,
+        #[arg(long)]
+        url: Option<String>,
+        /// Publication year.
+        #[arg(long)]
+        year: Option<u16>,
+        /// Use the real ORCID registry instead of the sandbox.
+        #[arg(long)]
+        production: bool,
+        /// Actually send. Without it nothing leaves this machine.
+        #[arg(long, conflicts_with = "login")]
+        confirm_send: bool,
+    },
     /// Publish a prepared publication to selected channels.
     #[command(name = "publication-publish")]
     PublicationPublish {

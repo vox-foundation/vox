@@ -101,7 +101,9 @@ try {
         Write-Fail "voxup.exe not found after extraction in $TmpDir"
     }
 
-    $installArgs = @('install', 'default')
+    # Install the release resolved above. Left to itself voxup asks for a stable
+    # one, which does not exist while every published release is a pre-release.
+    $installArgs = @('install', 'default', '--tag', $Tag)
     if ($NoModifyPath) { $installArgs += '--no-modify-path' }
     Write-Step "Running: voxup $($installArgs -join ' ')"
     & $VoxupExe @installArgs

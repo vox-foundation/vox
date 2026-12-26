@@ -92,6 +92,17 @@ pub const SPECS_SCHOLARLY: &[SecretSpec] = &[
         scope_description: "ORCID secret.",
     },
     SecretSpec {
+        id: SecretId::VoxOrcidToken,
+        canonical_env: "VOX_ORCID_TOKEN",
+        aliases: &[],
+        deprecated_aliases: &[],
+        backend_key: None,
+        auth_registry: None,
+        policy: SecretPolicy::optional_skip(),
+        remediation: "Run `vox db publication-orcid --login` to authorize ORCID.",
+        scope_description: "ORCID user access token (JSON with iD and environment).",
+    },
+    SecretSpec {
         id: SecretId::VoxDataCiteRepository,
         canonical_env: "VOX_DATACITE_REPOSITORY",
         aliases: &[],

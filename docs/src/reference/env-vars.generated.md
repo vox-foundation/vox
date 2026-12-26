@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/config/env-vars.v1.yaml).
 
-**Total variables:** 876
+**Total variables:** 877
 
 | Variable | Owner Crate | Type | Required | Introduced | Description |
 |---|---|---|---|---|---|
@@ -625,6 +625,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_ORCH_METRICS_SINK` | `vox-config` | string | No | 0.3.0 | TODO |
 | `VOX_ORCID_CLIENT_ID` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORCID_CLIENT_SECRET` | `vox-secrets` | string | No | 0.3.0 | TODO |
+| `VOX_ORCID_TOKEN` | `vox-secrets` | string | No | 0.6.0 | ORCID user access token (JSON with iD and environment), written by publication-orcid --login. |
 | `VOX_OSF_API_TOKEN` | `vox-secrets` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_PARSER_DEBUG` | `vox-compiler` | string | No | 0.3.0 | TODO |
 | `VOX_PATCH` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |

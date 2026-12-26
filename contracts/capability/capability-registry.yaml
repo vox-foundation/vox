@@ -7112,6 +7112,24 @@ curated:
   - db
   - publication-openreview-profile
   parameters: null
+- id: cli.db.publication-orcid
+  title: Db Publication-orcid
+  description_human: null
+  description_model: CLI operation `vox db publication-orcid`
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - db
+  - publication-orcid
+  parameters: null
 - id: cli.db.publication-preflight
   title: Db Publication-preflight
   description_human: null
