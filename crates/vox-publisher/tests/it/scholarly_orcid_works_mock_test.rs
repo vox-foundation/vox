@@ -24,6 +24,7 @@ struct Seen {
     /// (method, path, auth header, body)
     calls: Vec<(String, String, String, String)>,
     fail_status: Option<u16>,
+    content_types: Vec<String>,
 }
 type Shared = Arc<Mutex<Seen>>;
 
@@ -40,6 +41,14 @@ fn rec(s: &Shared, m: &str, p: &str, h: &HeaderMap, b: &Bytes) -> Option<u16> {
         auth,
         String::from_utf8_lossy(b).into_owned(),
     ));
+    if p.ends_with("/work") {
+        g.content_types.push(
+            h.get("content-type")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string(),
+        );
+    }
     g.fail_status
 }
 
@@ -107,8 +116,8 @@ fn work() -> OrcidWork {
     OrcidWork {
         title: "A Title".into(),
         short_description: Some("abstract".into()),
-        work_type: "JOURNAL_ARTICLE".into(),
-        publication_year: 2026,
+        work_type: "journal-article".into(),
+        publication_year: Some(2026),
         publication_month: Some(12),
         publication_day: None,
         external_ids: vec![OrcidExternalId {
@@ -118,7 +127,7 @@ fn work() -> OrcidWork {
         url: Some("https://doi.org/10.5281/zenodo.1".into()),
         contributors: vec![OrcidContributor {
             name: "Ada L".into(),
-            role: "AUTHOR".into(),
+            role: "author".into(),
         }],
     }
 }
@@ -137,7 +146,7 @@ async fn create_returns_put_code_and_uses_bearer() {
     assert_eq!(g.calls[0].2, "Bearer tok");
     let body: Value = serde_json::from_str(&g.calls[0].3).unwrap();
     assert_eq!(body["title"]["title"]["value"], "A Title");
-    assert_eq!(body["type"], "JOURNAL_ARTICLE");
+    assert_eq!(body["type"], "journal-article");
     assert_eq!(
         body["external-ids"]["external-id"][0]["external-id-relationship"],
         "self"
@@ -245,4 +254,139 @@ async fn blank_put_code_is_a_create_receipt() {
     let r = c.upsert_receipt(ORCID, &work(), Some("  ")).await.unwrap();
     assert_eq!(r.status, "created");
     assert_eq!(seen.lock().unwrap().calls[0].0, "POST");
+}
+
+mod publish {
+    use super::*;
+    use vox_publisher::publication::PublicationManifest;
+    use vox_publisher::publication_preflight::{PreflightProfile, run_preflight};
+    use vox_publisher::scholarly::orcid_publish::{
+        StoredToken, WorkOverrides, authorization_url, code_from_input, preview, refusal_reasons,
+        send, work_from_manifest,
+    };
+
+    fn manifest() -> PublicationManifest {
+        PublicationManifest {
+            publication_id: "p1".into(),
+            content_type: "scientia".into(),
+            source_ref: None,
+            title: "T".into(),
+            author: "Ada L".into(),
+            abstract_text: Some("abs".into()),
+            body_markdown: "body".into(),
+            citations_json: None,
+            metadata_json: Some(r#"{"doi":"10.5281/zenodo.1"}"#.into()),
+        }
+    }
+
+    fn token(sandbox: bool) -> StoredToken {
+        StoredToken {
+            access_token: "tok".into(),
+            orcid: ORCID.into(),
+            sandbox,
+        }
+    }
+
+    #[test]
+    fn manifest_maps_to_work_and_needs_an_identifier() {
+        let w = work_from_manifest(&manifest(), &WorkOverrides::default()).unwrap();
+        let p = preview(OrcidEnv::default(), None, &w, None);
+        assert_eq!(p["method"], "POST");
+        assert_eq!(
+            p["url"],
+            "https://api.sandbox.orcid.org/v3.0/{orcid-id}/work"
+        );
+        assert_eq!(p["body"]["type"], "preprint");
+        assert_eq!(
+            p["body"]["url"]["value"],
+            "https://doi.org/10.5281/zenodo.1"
+        );
+        assert_eq!(
+            p["body"]["contributors"]["contributor"][0]["contributor-attributes"]["contributor-role"],
+            "author"
+        );
+        assert!(p["body"].get("publication-date").is_none());
+        assert_eq!(
+            preview(OrcidEnv::Sandbox, Some(ORCID), &w, Some("7"))["method"],
+            "PUT"
+        );
+        let mut bare = manifest();
+        bare.metadata_json = None;
+        assert!(work_from_manifest(&bare, &WorkOverrides::default()).is_err());
+    }
+
+    #[test]
+    fn missing_novelty_socrates_and_approvals_each_refuse() {
+        let m = manifest();
+        let r = run_preflight(&m, PreflightProfile::Default);
+        let reasons = refusal_reasons(&m, &r, false).join("\n");
+        for needle in ["novelty", "Socrates", "two distinct approvers"] {
+            assert!(reasons.contains(needle), "{needle}: {reasons}");
+        }
+    }
+
+    #[tokio::test]
+    async fn refused_or_wrong_environment_sends_nothing() {
+        let (base, seen) = spawn().await;
+        let w = work();
+        let refused = vec!["novelty".to_string()];
+        let t = token(true);
+        let e = send(base.clone(), OrcidEnv::Sandbox, &t, &w, None, &refused).await;
+        assert!(e.is_err());
+        let e = send(base, OrcidEnv::Production, &t, &w, None, &[]).await;
+        assert!(e.is_err());
+        assert!(seen.lock().unwrap().calls.is_empty());
+    }
+
+    #[tokio::test]
+    async fn send_posts_orcid_json_and_tags_sandbox_receipt() {
+        let (base, seen) = spawn().await;
+        let r = send(base, OrcidEnv::Sandbox, &token(true), &work(), None, &[])
+            .await
+            .unwrap();
+        assert_eq!(r.adapter, "orcid_sandbox");
+        assert_eq!(r.external_submission_id, "424242");
+        assert_eq!(
+            seen.lock().unwrap().content_types,
+            ["application/vnd.orcid+json"]
+        );
+    }
+
+    #[test]
+    fn authorization_and_code_entry() {
+        let url = authorization_url(
+            OrcidEnv::Sandbox,
+            "APP-X",
+            "https://localhost/cb",
+            "st1",
+            &PkceVerifier("v".into()),
+        );
+        assert!(url.starts_with("https://sandbox.orcid.org/oauth/authorize?"));
+        assert!(url.contains("scope=%2Factivities%2Fupdate"));
+        assert_eq!(code_from_input(" Ab12cd \n", "st1").unwrap(), "Ab12cd");
+        assert_eq!(
+            code_from_input("https://localhost/cb?code=Ab12cd&state=st1", "st1").unwrap(),
+            "Ab12cd"
+        );
+        assert!(code_from_input("https://localhost/cb?code=Ab12cd&state=x", "st1").is_err());
+        assert!(code_from_input("", "st1").is_err());
+    }
+
+    #[test]
+    fn stored_token_requires_write_scope() {
+        let mut t = vox_publisher::scholarly::orcid_oauth::OrcidToken {
+            access_token: "sekret".into(),
+            token_type: "bearer".into(),
+            refresh_token: None,
+            expires_in: None,
+            scope: Some("/authenticate".into()),
+            orcid: Some(ORCID.into()),
+            name: None,
+        };
+        assert!(StoredToken::from_response(OrcidEnv::Sandbox, &t).is_err());
+        t.scope = Some("/activities/update".into());
+        let s = StoredToken::from_response(OrcidEnv::Sandbox, &t).unwrap();
+        assert!(s.sandbox);
+        assert!(!format!("{s:?}").contains("sekret"));
+    }
 }

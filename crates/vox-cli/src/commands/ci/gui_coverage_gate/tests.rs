@@ -107,6 +107,27 @@ fn expired_exemption_fails() {
 }
 
 #[test]
+fn non_oneshot_groups_do_not_auto_promote_to_generic_form() {
+    assert!(!is_generic_form_safe("repl"));
+    assert!(!is_generic_form_safe("term"));
+    assert!(!is_generic_form_safe("serve"));
+    assert!(!is_generic_form_safe("lsp"));
+    assert!(is_generic_form_safe("audit"));
+    assert_eq!(
+        effective_tier_for_group("repl", RepresentationTier::None, 1),
+        RepresentationTier::None
+    );
+    assert_eq!(
+        effective_tier_for_group("serve", RepresentationTier::None, 1),
+        RepresentationTier::None
+    );
+    assert_eq!(
+        effective_tier_for_group("audit", RepresentationTier::None, 1),
+        RepresentationTier::GenericForm
+    );
+}
+
+#[test]
 fn unknown_owner_fails() {
     let top: BTreeSet<String> = ["a"].iter().map(|s| s.to_string()).collect();
     let mut effective = BTreeMap::new();

@@ -24,6 +24,7 @@ const STATIC_AUDIT_PROBES: ReadonlyArray<{
   { id: 'ci-drift', label: 'Contract Drift Gate', command: 'vox ci ssot-drift', path: ['ci', 'ssot-drift'], hint: 'Contract & generated docs parity' },
   { id: 'ci-sync', label: 'Command Sync Check', command: 'vox ci command-sync', path: ['ci', 'command-sync'], hint: 'CLI command catalog vs docs' },
   { id: 'ci-index', label: 'Capability Index Check', command: 'vox ci capability-index', path: ['ci', 'capability-index'], hint: 'CLI, MCP, and GUI index sync' },
+  { id: 'ci-gui-cli-claims', label: 'GUI-CLI Claims Audit', command: 'vox ci gui-cli-claims', path: ['ci', 'gui-cli-claims'], hint: 'Verify GUI CLI strings, recipes, and execute_command profiles' },
   { id: 'ws-doctor', label: 'Workspace Doctor', command: 'vox doctor', path: ['doctor'], hint: 'Check toolchain, paths, and config' },
   { id: 'secrets-doc', label: 'Secrets Doctor', command: 'vox secrets doctor', path: ['secrets', 'doctor'], hint: 'Keyring & token resolution probe' },
 ];
@@ -607,11 +608,7 @@ export function HarnessHealthView() {
           reg_ratio={regCount > 0 ? Math.min(1, regCount / Math.max(1, runs.length)) : 0}
           reg_tone={regCount === 0 ? 'emerald' : 'crimson'}
           reg_active={runFilter === 'failing'}
-          cli_command={
-            categoryFilter
-              ? `$ vox harness eval --spoke ${categoryFilter}`
-              : '$ vox harness eval --live'
-          }
+          cli_command="$ vox harness eval --live"
           on_toggle_runs={() => setRunFilter((f) => (f === 'passing' ? 'all' : 'passing'))}
           on_toggle_regressions={() => setRunFilter((f) => (f === 'failing' ? 'all' : 'failing'))}
         />

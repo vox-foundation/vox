@@ -34,7 +34,12 @@
 
 use crate::backend::{VcsBackend, VcsError};
 use crate::jj_backend::JjBackend;
-use crate::types::{Change, ChangeId, Conflict, Diff, ResolveStrategy};
+use crate::types::{
+    BookmarkFirewallPolicy, Change, ChangeId, Conflict, CurationReport, Diff, JjOperationId,
+    JjRevisionMeta, OpCheckpoint, PromotionGateProof, ResolveStrategy, SnapshotPolicy,
+    WorkspaceFreshnessStatus,
+};
+use crate::workspace_key::WorkspaceKey;
 use async_trait::async_trait;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -123,6 +128,82 @@ pub(crate) enum Command {
     CreateBranch {
         name: String,
         reply: Reply<()>,
+    },
+    CurrentRevision {
+        reply: Reply<JjRevisionMeta>,
+    },
+    SnapshotWithPolicy {
+        label: Option<String>,
+        amend: bool,
+        policy: SnapshotPolicy,
+        reply: Reply<JjRevisionMeta>,
+    },
+    ReadonlyChanges {
+        reply: Reply<Vec<Change>>,
+    },
+    ReadonlyConflicts {
+        reply: Reply<Vec<Conflict>>,
+    },
+    AddWorkspace {
+        key: WorkspaceKey,
+        target_dir: PathBuf,
+        reply: Reply<JjRevisionMeta>,
+    },
+    ListWorkspaces {
+        reply: Reply<Vec<String>>,
+    },
+    ForgetWorkspace {
+        key: WorkspaceKey,
+        reply: Reply<()>,
+    },
+    CheckFreshness {
+        reply: Reply<WorkspaceFreshnessStatus>,
+    },
+    UpdateStale {
+        reply: Reply<WorkspaceFreshnessStatus>,
+    },
+    PromoteBookmark {
+        bookmark: String,
+        rev: JjRevisionMeta,
+        policy: BookmarkFirewallPolicy,
+        proof: PromotionGateProof,
+        reply: Reply<JjOperationId>,
+    },
+    RebaseOnto {
+        source_commit_hex: String,
+        dest_commit_hex: String,
+        reply: Reply<CurationReport>,
+    },
+    SplitByPaths {
+        paths: Vec<PathBuf>,
+        first_desc: String,
+        second_desc: String,
+        reply: Reply<CurationReport>,
+    },
+    SquashIntoParent {
+        reply: Reply<CurationReport>,
+    },
+    AbsorbCurrent {
+        reply: Reply<CurationReport>,
+    },
+    AbandonRevision {
+        commit_hex: String,
+        reply: Reply<CurationReport>,
+    },
+    Checkpoint {
+        description: String,
+        reply: Reply<OpCheckpoint>,
+    },
+    RestoreCheckpoint {
+        op_id: JjOperationId,
+        reply: Reply<JjRevisionMeta>,
+    },
+    ReconcileColocatedGit {
+        reply: Reply<bool>,
+    },
+    AnnotateFile {
+        path: PathBuf,
+        reply: Reply<Vec<(usize, String, String, String)>>,
     },
     Shutdown,
     /// Test-only variant: forces a panic inside the catch_unwind wrapper to
@@ -277,6 +358,122 @@ impl JjActor {
                         guarded!(rt, engine.create_branch(&name), reply);
                     }
 
+                    Command::CurrentRevision { reply } => {
+                        guarded!(rt, engine.current_revision(), reply);
+                    }
+
+                    Command::SnapshotWithPolicy {
+                        label,
+                        amend,
+                        policy,
+                        reply,
+                    } => {
+                        guarded!(
+                            rt,
+                            engine.snapshot_with_policy(label.as_deref(), amend, &policy),
+                            reply
+                        );
+                    }
+
+                    Command::ReadonlyChanges { reply } => {
+                        guarded!(rt, engine.load_readonly_changes(), reply);
+                    }
+
+                    Command::ReadonlyConflicts { reply } => {
+                        guarded!(rt, engine.load_readonly_conflicts(), reply);
+                    }
+
+                    Command::AddWorkspace {
+                        key,
+                        target_dir,
+                        reply,
+                    } => {
+                        guarded!(rt, engine.add_workspace(&key, &target_dir), reply);
+                    }
+
+                    Command::ListWorkspaces { reply } => {
+                        guarded!(rt, engine.list_workspaces(), reply);
+                    }
+
+                    Command::ForgetWorkspace { key, reply } => {
+                        guarded!(rt, engine.forget_workspace(&key), reply);
+                    }
+
+                    Command::CheckFreshness { reply } => {
+                        guarded!(rt, engine.check_freshness(), reply);
+                    }
+
+                    Command::UpdateStale { reply } => {
+                        guarded!(rt, engine.update_stale(), reply);
+                    }
+
+                    Command::PromoteBookmark {
+                        bookmark,
+                        rev,
+                        policy,
+                        proof,
+                        reply,
+                    } => {
+                        guarded!(
+                            rt,
+                            engine.promote_bookmark(&bookmark, &rev, &policy, &proof),
+                            reply
+                        );
+                    }
+
+                    Command::RebaseOnto {
+                        source_commit_hex,
+                        dest_commit_hex,
+                        reply,
+                    } => {
+                        guarded!(
+                            rt,
+                            engine.rebase_onto(&source_commit_hex, &dest_commit_hex),
+                            reply
+                        );
+                    }
+
+                    Command::SplitByPaths {
+                        paths,
+                        first_desc,
+                        second_desc,
+                        reply,
+                    } => {
+                        guarded!(
+                            rt,
+                            engine.split_by_paths(paths, &first_desc, &second_desc),
+                            reply
+                        );
+                    }
+
+                    Command::SquashIntoParent { reply } => {
+                        guarded!(rt, engine.squash_into_parent(), reply);
+                    }
+
+                    Command::AbsorbCurrent { reply } => {
+                        guarded!(rt, engine.absorb_current(), reply);
+                    }
+
+                    Command::AbandonRevision { commit_hex, reply } => {
+                        guarded!(rt, engine.abandon_revision(&commit_hex), reply);
+                    }
+
+                    Command::Checkpoint { description, reply } => {
+                        guarded!(rt, engine.checkpoint(&description), reply);
+                    }
+
+                    Command::RestoreCheckpoint { op_id, reply } => {
+                        guarded!(rt, engine.restore_checkpoint(&op_id), reply);
+                    }
+
+                    Command::ReconcileColocatedGit { reply } => {
+                        guarded!(rt, engine.reconcile_colocated_git(), reply);
+                    }
+
+                    Command::AnnotateFile { path, reply } => {
+                        guarded!(rt, engine.annotate_file(&path), reply);
+                    }
+
                     #[cfg(test)]
                     Command::TestPanic { reply } => {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
@@ -354,6 +551,157 @@ impl JjActorHandle {
         self.tx
             .send(Command::Shutdown)
             .map_err(|_| VcsError::Unavailable("jj actor already stopped".into()))
+    }
+
+    pub async fn current_revision(&self) -> Result<JjRevisionMeta, VcsError> {
+        self.call(|reply| Command::CurrentRevision { reply }).await
+    }
+
+    pub async fn snapshot_with_policy(
+        &self,
+        label: Option<&str>,
+        amend: bool,
+        policy: SnapshotPolicy,
+    ) -> Result<JjRevisionMeta, VcsError> {
+        let label = label.map(str::to_owned);
+        self.call(|reply| Command::SnapshotWithPolicy {
+            label,
+            amend,
+            policy,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn readonly_changes(&self) -> Result<Vec<Change>, VcsError> {
+        self.call(|reply| Command::ReadonlyChanges { reply }).await
+    }
+
+    pub async fn readonly_conflicts(&self) -> Result<Vec<Conflict>, VcsError> {
+        self.call(|reply| Command::ReadonlyConflicts { reply })
+            .await
+    }
+
+    pub async fn add_workspace(
+        &self,
+        key: WorkspaceKey,
+        target_dir: PathBuf,
+    ) -> Result<JjRevisionMeta, VcsError> {
+        self.call(|reply| Command::AddWorkspace {
+            key,
+            target_dir,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn list_workspaces(&self) -> Result<Vec<String>, VcsError> {
+        self.call(|reply| Command::ListWorkspaces { reply }).await
+    }
+
+    pub async fn forget_workspace(&self, key: WorkspaceKey) -> Result<(), VcsError> {
+        self.call(|reply| Command::ForgetWorkspace { key, reply })
+            .await
+    }
+
+    pub async fn check_freshness(&self) -> Result<WorkspaceFreshnessStatus, VcsError> {
+        self.call(|reply| Command::CheckFreshness { reply }).await
+    }
+
+    pub async fn update_stale(&self) -> Result<WorkspaceFreshnessStatus, VcsError> {
+        self.call(|reply| Command::UpdateStale { reply }).await
+    }
+
+    pub async fn promote_bookmark(
+        &self,
+        bookmark: &str,
+        rev: JjRevisionMeta,
+        policy: BookmarkFirewallPolicy,
+        proof: PromotionGateProof,
+    ) -> Result<JjOperationId, VcsError> {
+        let bookmark = bookmark.to_owned();
+        self.call(|reply| Command::PromoteBookmark {
+            bookmark,
+            rev,
+            policy,
+            proof,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn rebase_onto(
+        &self,
+        source_commit_hex: &str,
+        dest_commit_hex: &str,
+    ) -> Result<CurationReport, VcsError> {
+        let source_commit_hex = source_commit_hex.to_owned();
+        let dest_commit_hex = dest_commit_hex.to_owned();
+        self.call(|reply| Command::RebaseOnto {
+            source_commit_hex,
+            dest_commit_hex,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn split_by_paths(
+        &self,
+        paths: Vec<PathBuf>,
+        first_desc: &str,
+        second_desc: &str,
+    ) -> Result<CurationReport, VcsError> {
+        let first_desc = first_desc.to_owned();
+        let second_desc = second_desc.to_owned();
+        self.call(|reply| Command::SplitByPaths {
+            paths,
+            first_desc,
+            second_desc,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn squash_into_parent(&self) -> Result<CurationReport, VcsError> {
+        self.call(|reply| Command::SquashIntoParent { reply }).await
+    }
+
+    pub async fn absorb_current(&self) -> Result<CurationReport, VcsError> {
+        self.call(|reply| Command::AbsorbCurrent { reply }).await
+    }
+
+    pub async fn abandon_revision(&self, commit_hex: &str) -> Result<CurationReport, VcsError> {
+        let commit_hex = commit_hex.to_owned();
+        self.call(|reply| Command::AbandonRevision { commit_hex, reply })
+            .await
+    }
+
+    pub async fn checkpoint(&self, description: &str) -> Result<OpCheckpoint, VcsError> {
+        let description = description.to_owned();
+        self.call(|reply| Command::Checkpoint { description, reply })
+            .await
+    }
+
+    pub async fn restore_checkpoint(
+        &self,
+        op_id: JjOperationId,
+    ) -> Result<JjRevisionMeta, VcsError> {
+        self.call(|reply| Command::RestoreCheckpoint { op_id, reply })
+            .await
+    }
+
+    pub async fn reconcile_colocated_git(&self) -> Result<bool, VcsError> {
+        self.call(|reply| Command::ReconcileColocatedGit { reply })
+            .await
+    }
+
+    pub async fn annotate_file(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<(usize, String, String, String)>, VcsError> {
+        let path = path.to_path_buf();
+        self.call(|reply| Command::AnnotateFile { path, reply })
+            .await
     }
 }
 

@@ -115,6 +115,18 @@ pub const RISK_CLASSES: &[RiskClass] = &[
         // parking once. See module docs on `always_requires_approval`.
         always_requires_approval: true,
     },
+    RiskClass {
+        tool: "vox_project_capsule_upsert",
+        class: SafetyClass::Mutating,
+        reversible: true,
+        always_requires_approval: false,
+    },
+    RiskClass {
+        tool: "vox_jj_op_restore",
+        class: SafetyClass::Destructive,
+        reversible: false,
+        always_requires_approval: true,
+    },
 ];
 
 /// Look up a tool's risk classification by its canonical name. Returns

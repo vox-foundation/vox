@@ -332,6 +332,11 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
             regen: Some(&["ci", "capability-sync", "--write"]),
         },
         SsotDriftStage {
+            name: "gui_cli_claims",
+            run: |root, _auto_heal| crate::commands::ci::gui_cli_claims::run(root, false, false),
+            regen: None,
+        },
+        SsotDriftStage {
             name: "capability_index",
             run: |root, auto_heal| match crate::commands::ci::capability_index::run(root, false) {
                 Ok(()) => Ok(()),

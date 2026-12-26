@@ -421,8 +421,8 @@
     },
     {
       "id": "mercatus",
-      "view": "mercatus",
-      "state": "default",
+      "view": "models",
+      "state": "retired-mercatus",
       "themes": [
         "light"
       ],
@@ -505,8 +505,8 @@
     },
     {
       "id": "coderabbit",
-      "view": "coderabbit",
-      "state": "default",
+      "view": "policies",
+      "state": "retired-coderabbit",
       "themes": [
         "light"
       ],
@@ -642,8 +642,8 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "gui_source_blake3": "49f0af3b6dbb653f9c22733b89979bb8c093279259246d4f8b041c74d9fa9d36",
-  "gui_source_file_count": 1038,
+  "gui_source_blake3": "8a12e05ace857f1bfe8c5d6f4ca8d35a7e42cfecb64029de7a07ccf623c29b99",
+  "gui_source_file_count": 1048,
   "assets": {
     "crates/vox-gui/assets/screens/approvals.webp": {
       "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",

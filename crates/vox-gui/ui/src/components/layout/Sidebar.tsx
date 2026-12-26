@@ -63,10 +63,6 @@ const PARENT_NAV_PURPOSE: Record<string, { purpose: string; action: string }> = 
     purpose: 'MENS local QLoRA model training studio, model router policy, and Populi distributed compute nodes.',
     action: 'Click to configure MENS training & model routing',
   },
-  mercatus: {
-    purpose: 'Token spend analytics, prompt cache efficiency, provider cost breakdown, and budget thresholds.',
-    action: 'Click to inspect token budgets and cost telemetry',
-  },
   settings: {
     purpose: 'Global Vox Axis configuration, Clavis secret keys (Hugging Face, OpenRouter), and policy enforcement.',
     action: 'Click to configure keys, preferences & policies',
@@ -113,7 +109,6 @@ function NavItem({
       ref={innerRef}
       onClick={onClick}
       title={collapsed ? label : undefined}
-      aria-label={effectiveAriaLabel}
       className={`group relative flex w-full items-center ${
         collapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2 py-1.5'
       } rounded-lg border transition-colors duration-150 ${
@@ -137,13 +132,15 @@ function NavItem({
       >
         {icon}
       </span>
+      {effectiveAriaLabel && <span className="sr-only">{effectiveAriaLabel}</span>}
       {!collapsed && (
-        <span className="flex-1 min-w-0 text-left font-display text-[11px] font-semibold tracking-[0.04em] uppercase whitespace-nowrap overflow-hidden text-ellipsis">
+        <span aria-hidden={effectiveAriaLabel ? true : undefined} className="flex-1 min-w-0 text-left font-display text-[11px] font-semibold tracking-[0.04em] uppercase whitespace-nowrap overflow-hidden text-ellipsis">
           {label}
         </span>
       )}
       {!collapsed && badge != null && (
         <span
+          aria-hidden={effectiveAriaLabel ? true : undefined}
           className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${
             badgeClass ?? 'border-(--color-nav-border-strong) bg-(--color-nav-active) text-(--color-nav-accent)'
           }`}
@@ -153,6 +150,7 @@ function NavItem({
       )}
       {collapsed && badge != null && (
         <span
+          aria-hidden={effectiveAriaLabel ? true : undefined}
           className={`absolute right-1 top-1 rounded-full border px-1 font-mono text-[8px] font-bold ${
             railBadgeClass ?? 'border-(--color-nav-border-strong) bg-(--color-nav-active) text-(--color-nav-accent)'
           }`}
@@ -188,7 +186,6 @@ const TOP_NAV_ICON: Record<string, string> = {
   workspace: 'folder',
   commands: 'terminal',
   compute: 'cpu',
-  mercatus: 'scale',
   settings: 'settings',
 };
 
@@ -518,17 +515,18 @@ export function Sidebar({
               data-testid="omnisearch-trigger"
               onClick={onOpenCommandPalette}
               title={collapsed ? 'Search or jump…' : undefined}
-              aria-label="Search or jump to…"
               className={`group relative flex w-full items-center ${
                 collapsed ? 'justify-center px-0' : 'gap-2 px-2'
               } py-1.5 mb-2 rounded-lg border border-(--color-nav-border) bg-(--color-nav-hover) text-(--color-nav-text) transition-colors hover:border-(--color-nav-border-strong) hover:bg-(--color-nav-active) shrink-0 cursor-pointer`}
             >
               <Icon.search className="size-3.5 text-(--color-nav-text-dim) group-hover:text-(--color-nav-text)" aria-hidden="true" />
+              {collapsed && <span className="sr-only">Search or jump to…</span>}
               {!collapsed && (
                 <>
                   <span className="flex-1 min-w-0 text-left font-display text-[10.5px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap overflow-hidden text-ellipsis text-(--color-nav-text-dim) group-hover:text-(--color-nav-text)">
                     Search
                   </span>
+                  <span className="sr-only"> or jump to…</span>
                   <span className="inline-flex items-center gap-0.5 rounded border border-(--color-nav-border-strong) bg-(--color-nav-bg) px-1.5 py-0.5 font-mono text-[8.5px] font-bold tracking-widest text-(--color-nav-text-dim)">
                     <KeycapIcon keyName="Mod" className="size-2.5" />
                     <span>K</span>
@@ -734,8 +732,8 @@ export function Sidebar({
                 railBadgeClass={policyBadge ? STATUS_RAIL_BADGE_CLASS[policyBadge.status] : undefined}
                 ariaLabel={
                   policyBadge && policyBadge.count > 0
-                    ? `Settings, ${policyBadge.count} policy failures`
-                    : 'Settings'
+                    ? `${labelFor('settings', lang)}, ${policyBadge.count} policy failures`
+                    : labelFor('settings', lang)
                 }
                 tooltipPurpose={PARENT_NAV_PURPOSE.settings.purpose}
                 tooltipAction={PARENT_NAV_PURPOSE.settings.action}

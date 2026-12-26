@@ -53,7 +53,7 @@ describe('one label source: LEXICON', () => {
     const navKeys = [...new Set<string>([...TOP_LEVEL_VIEWS, ...Object.keys(PARENT_CHILD_MAP)])].sort();
     expect(Object.keys(NAV_LABELS).sort()).toEqual(navKeys);
     for (const k of navKeys) expect(NAV_LABELS[k], k).toBe(sidebarParentLabel(k, 'en'));
-    expect(labelForNavKey('mercatus')).toBe('Market');
+    expect(labelForNavKey('models')).toBe('Models');
     expect(labelForNavKey('runs')).toBe('Review');
     expect(labelForNavKey('vox-search')).toBe('Search Index');
   });

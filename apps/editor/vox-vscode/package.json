@@ -16,7 +16,7 @@
     "ai"
   ],
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.91.0"
   },
   "categories": [
     "Programming Languages",
@@ -408,7 +408,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "@types/vscode": "~1.85.0",
+    "@types/vscode": "~1.91.0",
     "@vscode/vsce": "^4.1.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
@@ -416,6 +416,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vox-foundation/vox.git",
+    "directory": "apps/editor/vox-vscode"
   }
 }

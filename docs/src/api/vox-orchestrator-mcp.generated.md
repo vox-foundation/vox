@@ -124,6 +124,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `approval_allowlist` | T0.3: persisted per-repo "always allow this tool" allowlist (tier 3 of the dangerous-tool gate's precedence order). |
 | `mcp_tool_access` | MCP tool access matrix, 16 KiB model context, 20 KiB DOM shedding, and stateless DPoP auth (`T3-HANDOFF-MCP-02..04`). |
 | `permission_modes` | T0.3: registry-driven risk classification + `PermissionMode` auto-approve matrix (tier 2 of the dangerous-tool gate's precedence order). |
+| `project_jj_scheduler_tools` | Typed MCP tools for multi-repo Project Capsules, jj workspace status/op restore, and pity telemetry. |
 | `t3_wave3_tools` | Live MCP tool handlers for T3 Wave 2/3 subsystems (`T3-MCP-RPC-WIRE-01..03`). |
 | `aci` | — |
 | `agent_tools` | Agent native gateway and skill tools. |

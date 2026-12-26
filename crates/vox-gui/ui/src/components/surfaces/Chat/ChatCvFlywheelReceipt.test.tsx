@@ -108,7 +108,7 @@ describe('ChatCvFlywheelReceipt', () => {
 
     // Wipe overlay preserves 100% width with clip-path inset instead of horizontal squishing (`SEC-W15`).
     const wipeAfter = screen.getByTestId('cv-flywheel-wipe-after');
-    expect(wipeAfter.style.clipPath).toBe('inset(0 38% 0 0)');
+    expect(wipeAfter.style.clipPath).toMatch(/^inset\(0(px)? 38% 0(px)? 0(px)?\)$/);
 
     rerender(
       <ChatCvFlywheelReceipt

@@ -1012,6 +1012,8 @@ export interface HarnessHopperItemDto {
 
 export const voxTransport = new VoxTransport();
 
+export const explainRouting = voxTransport.explainRouting.bind(voxTransport);
+
 // ---------------------------------------------------------------------------
 // Vox Console: discovery engine + PTY terminal transport wrappers.
 // ---------------------------------------------------------------------------

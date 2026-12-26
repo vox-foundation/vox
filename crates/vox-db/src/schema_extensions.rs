@@ -10,12 +10,35 @@ pub async fn apply_schema_extensions(conn: &Connection) -> Result<(), StoreError
     apply_scientia_research_fts_cutover(conn).await?;
     apply_kb_heal_proposals_table(conn).await?;
 
-    exec_optional_batch(
-        conn,
-        "UPDATE agent_trust_scores SET _data = json_set(_data, '$.variance', 1.0) WHERE json_type(json_extract(_data, '$.variance')) IS NULL;",
-    )
-    .await;
+    if let Err(e) = backfill_trust_variance(conn).await {
+        tracing::warn!(error = %e, "agent trust variance backfill skipped");
+    }
 
+    Ok(())
+}
+
+async fn backfill_trust_variance(conn: &Connection) -> Result<(), turso::Error> {
+    // A schemaless collection: its table is created on first write, so a new
+    // database has nothing to backfill.
+    // The lookup must be closed before the write: an UPDATE issued while its
+    // cursor is still open reports success and changes nothing.
+    let has_table = conn
+        .query(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_trust_scores'",
+            (),
+        )
+        .await?
+        .next()
+        .await?
+        .is_some();
+    if !has_table {
+        return Ok(());
+    }
+    conn.execute(
+        "UPDATE agent_trust_scores SET _data = json_set(_data, '$.variance', 1.0) WHERE json_type(json_extract(_data, '$.variance')) IS NULL;",
+        (),
+    )
+    .await?;
     Ok(())
 }
 
@@ -187,5 +210,40 @@ mod tests {
         assert!(sql.contains("cache_read_tokens"));
         assert!(sql.contains("success_count"));
         assert!(sql.contains("cumulative_cost_usd"));
+    }
+
+    #[tokio::test]
+    async fn trust_variance_backfill_ignores_a_fresh_db_and_fills_existing_rows() {
+        let db = turso::Builder::new_local(":memory:")
+            .build()
+            .await
+            .expect("mem");
+        let conn = db.connect().expect("connect");
+
+        // The collection table only exists once something has written to it.
+        super::backfill_trust_variance(&conn)
+            .await
+            .expect("fresh db");
+
+        conn.execute_batch(
+            "CREATE TABLE agent_trust_scores (_id INTEGER PRIMARY KEY, _data TEXT NOT NULL);
+             INSERT INTO agent_trust_scores (_data) VALUES ('{}');",
+        )
+        .await
+        .expect("seed");
+        super::backfill_trust_variance(&conn)
+            .await
+            .expect("existing table");
+
+        let mut rows = conn
+            .query(
+                "SELECT json_extract(_data, '$.variance') FROM agent_trust_scores",
+                (),
+            )
+            .await
+            .expect("query");
+        let row = rows.next().await.expect("step").expect("one row");
+        let variance: f64 = row.get(0).expect("variance");
+        assert!((variance - 1.0).abs() < f64::EPSILON);
     }
 }

@@ -10,7 +10,9 @@ pub mod clutch;
 pub mod concilium;
 pub mod gsd;
 pub mod merge_outcome;
+pub mod pity_types;
 pub mod pricing;
+pub mod project_capsule;
 pub mod routing_values;
 pub mod socrates_policy;
 pub mod task_priority;
@@ -30,7 +32,12 @@ pub use gsd::{
     GsdDocument, GsdDocumentKind, GsdMilestone, GsdMilestoneStatus, GsdPhase, GsdPhaseStatus,
     GsdPlanWave, GsdProgressSnapshot, GsdRequirement, GsdWaveTask,
 };
+pub use pity_types::{DispatchTargetKind, PitySchedulePolicy, PityScoreBreakdown};
 pub use pricing::PricingSource;
+pub use project_capsule::{
+    AgentSourceKind, CapsuleRepoMode, IntentLeaseSpec, IntentScopeKind, ProjectCapsuleV1,
+    ProjectId, ProjectPriorityTier, ProjectRepoBinding, validate_project_slug,
+};
 pub use routing_values::{CostPreference, RoutingProfile};
 pub use socrates_policy::{
     CragEscalationPolicy, EscalationReason, ResearchContinuumMode, ResearchContinuumTier,

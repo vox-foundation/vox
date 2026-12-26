@@ -33,8 +33,7 @@ vox plugin doctor
 ```
 
 `execution-api` is required for in-process `vox mens serve` (there is no separate standalone mens server binary in this workspace — `vox mens serve` runs in-process). `vox mens train --model …` downloads
-the hub checkpoint via hf-hub before training (there is no separate
-`vox mens download` subcommand).
+the hub checkpoint via hf-hub before training (use `vox mens hub download` if fetching standalone; there is no separate top-level download subcommand).
 
 ## Train the Metal pack
 

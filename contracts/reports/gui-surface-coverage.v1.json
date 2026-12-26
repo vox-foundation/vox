@@ -6,6 +6,38 @@
       "feature_gate": null
     },
     {
+      "path": "approvals",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals allowlist",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals allowlist add",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals allowlist list",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals approve",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals list",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals reject",
+      "feature_gate": null
+    },
+    {
+      "path": "approvals show",
+      "feature_gate": null
+    },
+    {
       "path": "architect",
       "feature_gate": "codex|stub-check"
     },
@@ -514,6 +546,26 @@
       "feature_gate": null
     },
     {
+      "path": "chat fork",
+      "feature_gate": null
+    },
+    {
+      "path": "chat history",
+      "feature_gate": null
+    },
+    {
+      "path": "chat posture",
+      "feature_gate": null
+    },
+    {
+      "path": "chat rewind",
+      "feature_gate": null
+    },
+    {
+      "path": "chat sessions",
+      "feature_gate": null
+    },
+    {
       "path": "check",
       "feature_gate": null
     },
@@ -843,6 +895,10 @@
     },
     {
       "path": "ci gui-catalog-parity",
+      "feature_gate": null
+    },
+    {
+      "path": "ci gui-cli-claims",
       "feature_gate": null
     },
     {
@@ -1555,6 +1611,10 @@
     },
     {
       "path": "db publication-openreview-profile",
+      "feature_gate": null
+    },
+    {
+      "path": "db publication-orcid",
       "feature_gate": null
     },
     {
@@ -3122,6 +3182,10 @@
       "feature_gate": "mens-dei"
     },
     {
+      "path": "mesh",
+      "feature_gate": null
+    },
+    {
       "path": "migrate",
       "feature_gate": null
     },
@@ -3135,6 +3199,10 @@
     },
     {
       "path": "model",
+      "feature_gate": null
+    },
+    {
+      "path": "model active",
       "feature_gate": null
     },
     {
@@ -3255,6 +3323,10 @@
     },
     {
       "path": "model scoreboard",
+      "feature_gate": null
+    },
+    {
+      "path": "model set",
       "feature_gate": null
     },
     {
@@ -4194,6 +4266,10 @@
       "feature_gate": "oratio"
     },
     {
+      "path": "status",
+      "feature_gate": null
+    },
+    {
       "path": "stop",
       "feature_gate": "dei"
     },
@@ -4203,6 +4279,34 @@
     },
     {
       "path": "sync",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks cancel",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks done",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks list",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks rename",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks reprioritize",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks submit",
       "feature_gate": null
     },
     {
@@ -4362,6 +4466,14 @@
     "agy.review",
     "answer.question",
     "apply.structured.edit",
+    "approvals",
+    "approvals.allowlist",
+    "approvals.allowlist.add",
+    "approvals.allowlist.list",
+    "approvals.approve",
+    "approvals.list",
+    "approvals.reject",
+    "approvals.show",
     "architect",
     "ars",
     "ars.ludus",
@@ -4544,14 +4656,18 @@
     "chat",
     "chat.compact.up.to",
     "chat.edit.message.in.place",
+    "chat.fork",
     "chat.history",
     "chat.message",
+    "chat.posture",
     "chat.queue.steer",
     "chat.regenerate",
+    "chat.rewind",
     "chat.session.append",
     "chat.session.archive",
     "chat.session.create",
     "chat.session.rename",
+    "chat.sessions",
     "chat.stream.cancel",
     "chat.stream.resume",
     "check",
@@ -4643,6 +4759,7 @@
     "ci.grammar-export-check",
     "ci.grammar-ssot-parity",
     "ci.gui-catalog-parity",
+    "ci.gui-cli-claims",
     "ci.gui-honesty",
     "ci.gui-smoke",
     "ci.gui-surface-coverage",
@@ -4839,6 +4956,7 @@
     "db.publication-novelty-fetch",
     "db.publication-novelty-happy-path",
     "db.publication-openreview-profile",
+    "db.publication-orcid",
     "db.publication-preflight",
     "db.publication-prepare",
     "db.publication-prepare-validated",
@@ -5262,6 +5380,8 @@
     "import-ui",
     "init",
     "inline.edit",
+    "jj.op_restore",
+    "jj.workspace_status",
     "journey.canonical.steps",
     "kb",
     "kb.cite",
@@ -5342,6 +5462,7 @@
     "mens.workflow.inspect",
     "mens.workflow.list",
     "mens.workflow.run",
+    "mesh",
     "mesh.dispatch",
     "mesh.nodes",
     "mesh.queue.stats",
@@ -5349,6 +5470,7 @@
     "migrate.names",
     "migrate.web",
     "model",
+    "model.active",
     "model.bench",
     "model.cas",
     "model.cas.ls",
@@ -5379,6 +5501,7 @@
     "model.pricing.show",
     "model.rollup",
     "model.scoreboard",
+    "model.set",
     "model.shadow",
     "model.show",
     "models.preference.set",
@@ -5490,6 +5613,8 @@
     "preference.get",
     "preference.list",
     "preference.set",
+    "project.capsule_list",
+    "project.capsule_upsert",
     "project.init",
     "propose.skill",
     "publish.message",
@@ -5583,6 +5708,7 @@
     "rollback",
     "run",
     "run.tests",
+    "scheduler.queue_status",
     "schola.submit",
     "scientia",
     "scientia.assist.suggestions",
@@ -5754,12 +5880,20 @@
     "speech",
     "speech.to.code",
     "stage.file",
+    "status",
     "stop",
     "stub-check",
     "submit.task",
     "suggest.model",
     "sync",
     "task.status",
+    "tasks",
+    "tasks.cancel",
+    "tasks.done",
+    "tasks.list",
+    "tasks.rename",
+    "tasks.reprioritize",
+    "tasks.submit",
     "telemetry",
     "telemetry.account",
     "telemetry.account.opt-in",
@@ -5824,7 +5958,6 @@
     "browser",
     "catalog",
     "chat",
-    "coderabbit",
     "commands",
     "compute",
     "console",
@@ -5838,7 +5971,6 @@
     "knowledge",
     "memory",
     "mens",
-    "mercatus",
     "mesh",
     "models",
     "needs-you",
@@ -5907,10 +6039,6 @@
     "chat_unarchive_session",
     "clear_session_tool_results",
     "clear_task_policy_override",
-    "coderabbit_plan",
-    "coderabbit_report",
-    "coderabbit_run_async",
-    "coderabbit_token_present",
     "concilium_board",
     "concilium_pilot_action",
     "concilium_placement",
@@ -6043,8 +6171,6 @@
     "mens_serve_start",
     "mens_serve_status",
     "mens_serve_stop",
-    "mercatus_load_config",
-    "mercatus_save_config",
     "migrate_auth_store",
     "mnemosyne_recall",
     "mnemosyne_reindex",

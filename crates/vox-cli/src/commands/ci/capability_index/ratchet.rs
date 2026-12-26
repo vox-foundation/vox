@@ -87,6 +87,29 @@ pub(crate) const ORPHAN: RatchetSpec = RatchetSpec {
     fix_hint: "fix or delete, never exempt (D-06): repair the ingest source or delete the dead code, rebuild the graph, refresh the snapshot",
 };
 
+#[allow(dead_code)]
+pub(crate) const TWO_WAY_PARITY: RatchetSpec = RatchetSpec {
+    baseline_rel: "contracts/capabilities/two-way-parity-ratchet.v1.json",
+    subject: "MCP/Tauri operator capability(ies) lack a paired CLI twin or waiver",
+    fix_hint: "Add a paired CLI subcommand in vox-cli or classify the command module with parity_disposition in contracts/gui/command-backends.v1.yaml",
+};
+
+/// Operator-facing MCP tools without a CLI twin (ratcheted by `two-way-parity-ratchet.v1.json`).
+#[allow(dead_code)]
+pub(crate) fn unpaired_mcp_ids(index: &CapabilityIndex) -> BTreeSet<String> {
+    index
+        .rows
+        .iter()
+        .filter(|r| r.kind == RowKind::McpTool && r.equivalents.is_empty())
+        .map(|r| {
+            r.mcp
+                .as_ref()
+                .map(|m| m.name.clone())
+                .unwrap_or_else(|| r.id.clone())
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RatchetBaseline {
@@ -551,6 +574,17 @@ mod tests {
         assert!(one.find("\"a\"").expect("a") < one.find("\"b\"").expect("b"));
         let unknown = r#"{"schema_version": 1, "members": ["a"], "extra": 123}"#;
         assert!(serde_json::from_str::<FloorBaseline>(unknown).is_err());
+    }
+
+    #[test]
+    fn unpaired_mcp_ids_collects_mcp_only_tools() {
+        let mut idx = index(&[
+            ("mcp.a", "mcp_tool", None, false),
+            ("mcp.b", "mcp_tool", None, false),
+        ]);
+        idx.rows[1].equivalents.push("cli.b".into());
+        let ids = unpaired_mcp_ids(&idx);
+        assert_eq!(ids, set(&["mcp.a"]));
     }
 
     #[test]

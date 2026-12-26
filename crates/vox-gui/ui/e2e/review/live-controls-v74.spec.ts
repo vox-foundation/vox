@@ -365,63 +365,17 @@ test.describe('Milestone v7.4 Live-Control IPC Round-Trip Suite (AXIS-CONCEPT-CV
     expect(pageErrors).toEqual([]);
   });
 
-  test('4. Mercatus (#view=mercatus): Live Switch / threshold save IPC & zero fake_success honesty check', async ({
+  test('4. Mercatus (#view=mercatus, retired): redirects cleanly to Models surface with zero fake_success', async ({
     page,
   }) => {
     const pageErrors = await installLiveControlHarness(page, 'mercatus');
     await page.goto('/#view=mercatus');
-    await expect(page.getByTestId('mercatus-part-row-rtx-4090-24gb')).toBeVisible({
+    await expect(page.getByTestId('active-surface')).toHaveAttribute('data-view', 'models', {
       timeout: 15_000,
     });
-
-    const vastSwitch = page.locator(
-      '[data-testid="mercatus-source-switch-vast_ai"][data-slot="switch"]',
-    );
-    await expect(vastSwitch).toBeVisible();
-    await expect(vastSwitch).toHaveAttribute('aria-checked', 'true');
-
-    // Toggle source <Switch> (`vast_ai` -> unchecked) and update target USD ceiling (`0.39` -> `0.45`)
-    await vastSwitch.click();
-    await expect(vastSwitch).toHaveAttribute('aria-checked', 'false');
-
-    const targetInput = page.getByTestId('mercatus-target-usd-rtx-4090-24gb');
-    await targetInput.fill('0.45');
-    await expect(page.getByTestId('mercatus-inspector-pane')).toContainText('$0.45');
-
-    const calls = await readIpcCalls(page);
-    const saveCalls = calls.filter((c) => c.cmd === 'mercatus_save_config');
-    expect(saveCalls.length).toBeGreaterThanOrEqual(2);
-    const latestSaved = saveCalls[saveCalls.length - 1]?.args?.config as
-      | Record<string, unknown>
-      | undefined;
-    expect(latestSaved).toBeDefined();
-    const savedMeta = latestSaved?._meta as
-      | { sources?: Record<string, { enabled?: boolean }> }
-      | undefined;
-    const savedWatchlist = latestSaved?.watchlist as
-      | Array<{ id: string; target_usd?: number }>
-      | undefined;
-    expect(savedMeta?.sources?.vast_ai?.enabled).toBe(false);
-    expect(savedWatchlist?.find((p) => p.id === 'rtx-4090-24gb')?.target_usd).toBe(0.45);
-
-    // Reload and verify saved Mercatus config restores identically
-    await page.reload();
-    await expect(page.getByTestId('mercatus-part-row-rtx-4090-24gb')).toBeVisible({
+    await expect(page.getByTestId('models-costs-pricing-card')).toBeVisible({
       timeout: 15_000,
     });
-    await expect(
-      page.locator('[data-testid="mercatus-source-switch-vast_ai"][data-slot="switch"]'),
-    ).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByTestId('mercatus-target-usd-rtx-4090-24gb')).toHaveValue('0.45');
-
-    // Verify checkHonestyInvariant + DOM honesty (0 `_demo` tokens, 0 `fake_success` notices, 0 error banners)
-    const honestyViolation = checkHonestyInvariant({
-      status: 'completed',
-      payload: latestSaved,
-      requiredFields: ['watchlist', '_meta'],
-      stageName: 'mercatus_save_config',
-    });
-    expect(honestyViolation).toBeNull();
 
     const domHonesty = await page.evaluate(() => {
       const bodyText = document.body.innerText || '';

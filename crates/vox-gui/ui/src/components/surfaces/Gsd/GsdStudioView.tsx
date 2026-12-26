@@ -338,7 +338,7 @@ export function GsdStudioView({
         open_ratio={phases.length > 0 ? openCount / phases.length : 0}
         pending_active={phaseFilter === 'pending'}
         completed_active={phaseFilter === 'completed'}
-        cli_command={`$ vox gsd status${activeMs ? ` --milestone ${activeMs.milestone_id}` : ''}`}
+        cli_command={`$ vox plan status --json`}
         on_filter_all={() => setPhaseFilter('all')}
         on_filter_completed={() => setPhaseFilter((f) => (f === 'completed' ? 'all' : 'completed'))}
         on_filter_pending={() => setPhaseFilter((f) => (f === 'pending' ? 'all' : 'pending'))}
