@@ -801,9 +801,15 @@ jobs:
             echo "$sum  $(basename "$f")" >> checksums.txt
           done
 
+      # The vox that runs the manifest step links libdbus.
+      - uses: ./.github/actions/install-linux-system-deps
+
       - name: Build and validate release manifest
+        # Run the vox this release just built. Compiling one here took most of the
+        # job's 20-minute cap and failed on a runner without libdbus-1-dev.
         run: |
-          cargo run --locked -p vox-cli -- ci release-manifest \
+          tar -xzf "release-artifacts/release-x86_64-unknown-linux-gnu-vox/vox-$RELEASE_TAG-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP" vox
+          "$RUNNER_TEMP/vox" ci release-manifest \
             --artifacts-dir release-artifacts \
             --checksums release-artifacts/checksums.txt \
             --out release-artifacts/release-manifest.v1.json \
