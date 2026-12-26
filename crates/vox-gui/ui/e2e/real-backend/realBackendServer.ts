@@ -573,7 +573,11 @@ export async function startRealBackendServer(): Promise<RealBackendHandle> {
     stateFile,
     readState,
     close: async () => {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        // close() alone waits for in-flight browser requests and can hang the afterEach hook.
+        server.closeAllConnections();
+      });
       rmSync(tempDir, { recursive: true, force: true });
     },
   };

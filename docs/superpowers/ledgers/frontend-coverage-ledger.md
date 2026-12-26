@@ -66,8 +66,8 @@ surface is added or removed without updating this table.
 
 ## Summary
 
-- Total surfaces: 39
-- `expressible` today: 25
+- Total surfaces: 37
+- `expressible` today: 23
 - `blocked:reactive-streams`: 12
 - `blocked:other`: 2 (Browser, Console)
 

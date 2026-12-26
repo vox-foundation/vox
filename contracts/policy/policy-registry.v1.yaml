@@ -2020,7 +2020,7 @@ policies:
   origin: builtin
 - id: ci-gate/ci.gui-cli-claims
   domain: ci-gate
-  title: Ci Gui-cli-claims
+  title: Ci Gui Cli Claims
   group: CI Gates / gui
   description: CLI operation `vox ci gui-cli-claims`
   severity: error

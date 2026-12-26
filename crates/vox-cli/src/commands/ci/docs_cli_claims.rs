@@ -515,11 +515,10 @@ pub(crate) fn cli_surface(root: &Path) -> Result<CliSurface> {
     }
 
     let ml_surface_path = root.join(ML_SURFACE_REL);
-    if ml_surface_path.is_file() {
-        let ml_raw = vox_bounded_fs::read_utf8_path_capped(&ml_surface_path)
-            .with_context(|| format!("read {}", ml_surface_path.display()))?;
-        merge_ml_surface_from_json(&mut compiled, &ml_raw)?;
-    }
+    // Required: without it every `mens`/`populi`/`oratio`/`mesh` claim would pass unchecked.
+    let ml_raw = vox_bounded_fs::read_utf8_path_capped(&ml_surface_path)
+        .with_context(|| format!("read {}", ml_surface_path.display()))?;
+    merge_ml_surface_from_json(&mut compiled, &ml_raw)?;
 
     let root_cmd = crate::VoxCliRoot::command();
     let mut root_long_flags = HashSet::new();
@@ -1003,6 +1002,8 @@ mod tests {
             "schema_version: 1\noperations: []\n",
         )
         .unwrap();
+
+        std::fs::write(reg_dir.join("ml-cli-surface.v1.json"), r#"{"groups":{}}"#).unwrap();
 
         // Reader-facing page with unknown command
         let tut = root.join("docs/src/tutorials/hello.md");
