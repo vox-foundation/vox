@@ -52,7 +52,7 @@ pub struct OrcidExternalId {
 #[derive(Debug, Clone)]
 pub struct OrcidContributor {
     pub name: String,
-    /// e.g. `AUTHOR`.
+    /// e.g. `author`.
     pub role: String,
 }
 
@@ -61,9 +61,9 @@ pub struct OrcidContributor {
 pub struct OrcidWork {
     pub title: String,
     pub short_description: Option<String>,
-    /// ORCID work type enum, e.g. `JOURNAL_ARTICLE`, `DATA_SET`.
+    /// ORCID v3.0 work type, e.g. `journal-article`, `preprint`, `data-set`.
     pub work_type: String,
-    pub publication_year: u16,
+    pub publication_year: Option<u16>,
     pub publication_month: Option<u8>,
     pub publication_day: Option<u8>,
     pub external_ids: Vec<OrcidExternalId>,
@@ -72,19 +72,11 @@ pub struct OrcidWork {
 }
 
 impl OrcidWork {
-    fn to_json(&self, put_code: Option<u64>) -> Value {
+    pub(super) fn to_json(&self, put_code: Option<u64>) -> Value {
         let val = |s: String| json!({ "value": s });
-        let mut date = json!({ "year": val(self.publication_year.to_string()) });
-        if let Some(m) = self.publication_month {
-            date["month"] = val(format!("{m:02}"));
-            if let Some(d) = self.publication_day {
-                date["day"] = val(format!("{d:02}"));
-            }
-        }
         let mut w = json!({
             "title": { "title": val(self.title.clone()) },
             "type": self.work_type,
-            "publication-date": date,
             "external-ids": { "external-id": self.external_ids.iter().map(|e| json!({
                 "external-id-type": e.id_type,
                 "external-id-value": e.value,
@@ -95,6 +87,16 @@ impl OrcidWork {
                 "contributor-attributes": { "contributor-role": c.role },
             })).collect::<Vec<_>>() },
         });
+        if let Some(y) = self.publication_year {
+            let mut date = json!({ "year": val(y.to_string()) });
+            if let Some(m) = self.publication_month {
+                date["month"] = val(format!("{m:02}"));
+                if let Some(d) = self.publication_day {
+                    date["day"] = val(format!("{d:02}"));
+                }
+            }
+            w["publication-date"] = date;
+        }
         if let Some(d) = &self.short_description {
             w["short-description"] = json!(d);
         }
@@ -107,6 +109,9 @@ impl OrcidWork {
         w
     }
 }
+
+/// ORCID rejects plain `application/json` on writes.
+const ORCID_JSON: &str = "application/vnd.orcid+json";
 
 fn http() -> Result<reqwest::Client, ScholarlyError> {
     vox_http_client::client_builder()
@@ -212,7 +217,8 @@ impl OrcidWorksClient {
             .http
             .post(format!("{}/v3.0/{orcid}/work", self.api_base))
             .bearer_auth(&self.token)
-            .json(&work.to_json(None))
+            .header(reqwest::header::CONTENT_TYPE, ORCID_JSON)
+            .body(work.to_json(None).to_string())
             .send()
             .await?;
         let status = resp.status().as_u16();
@@ -252,7 +258,8 @@ impl OrcidWorksClient {
             .http
             .put(format!("{}/v3.0/{orcid}/work/{pc}", self.api_base))
             .bearer_auth(&self.token)
-            .json(&work.to_json(Some(pc)))
+            .header(reqwest::header::CONTENT_TYPE, ORCID_JSON)
+            .body(work.to_json(Some(pc)).to_string())
             .send()
             .await?;
         let status = resp.status().as_u16();

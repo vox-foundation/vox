@@ -70,7 +70,7 @@ describe('ModelsView', () => {
 
   it('marks the active model card with aria-pressed and aria-current', async () => {
     render(<ModelsView pushToast={vi.fn()} />);
-    const active = await screen.findByLabelText('Set openai/gpt-x as active model (currently active)');
+    const active = await screen.findByLabelText('Active model: openai/gpt-x');
     expect(active.getAttribute('aria-pressed')).toBe('true');
   });
 

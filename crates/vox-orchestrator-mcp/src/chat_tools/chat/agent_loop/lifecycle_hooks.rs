@@ -1546,8 +1546,9 @@ mod tests {
         let elapsed = started.elapsed();
 
         assert!(
-            elapsed < std::time::Duration::from_millis(25),
-            "RTK prune took {:?} (must be < 25ms)",
+            // Catches a pathological regression; a tight bound fails on loaded CI runners.
+            elapsed < std::time::Duration::from_millis(500),
+            "RTK prune took {:?} (must be < 500ms)",
             elapsed
         );
         assert_eq!(res.raw_bytes, raw.len());

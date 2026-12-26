@@ -7,6 +7,7 @@ mod flags;
 mod idempotency;
 mod openreview;
 pub mod orcid_oauth;
+pub mod orcid_publish;
 pub mod orcid_works;
 mod osf;
 pub mod software_heritage;

@@ -94,6 +94,7 @@ pub enum SecretId {
     VoxContextEnvelopeSigningSecret,
     VoxOrcidClientId,
     VoxOrcidClientSecret,
+    VoxOrcidToken,
     VoxDataCiteRepository,
     VoxDataCitePassword,
     VoxOpenAlexEmail,
@@ -656,6 +657,7 @@ impl SecretId {
             | SecretId::VoxZenodoAccessToken
             | SecretId::VoxOrcidClientId
             | SecretId::VoxOrcidClientSecret
+            | SecretId::VoxOrcidToken
             | SecretId::VoxDataCiteRepository
             | SecretId::TavilyApiKey
             | SecretId::TavilyProject

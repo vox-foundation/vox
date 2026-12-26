@@ -251,11 +251,11 @@ export function PoliciesView({
                     <div key={node.group} className="flex flex-col">
                       <button type="button" onClick={() => toggleGroup(node.group)}
                         aria-expanded={open}
-                        aria-label={`${node.group} group`}
                         className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 hover:bg-overlay-subtle">
                         <span className="flex items-center gap-1.5 min-w-0">
                           <span aria-hidden="true" className={`size-1.5 rounded-full shrink-0 ${STATUS_DOT[node.worst]}`} />
                           <span className="font-display text-[10px] text-text-secondary truncate">{node.group}</span>
+                          <span className="sr-only"> group </span>
                         </span>
                         <span className="flex items-center gap-1.5 shrink-0">
                           <StatusCount counts={node.counts} />
