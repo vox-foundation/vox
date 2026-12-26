@@ -4196,6 +4196,17 @@
       "curated": true
     },
     {
+      "capability_id": "cli.approvals",
+      "cli_path": [
+        "approvals"
+      ],
+      "implicit": false,
+      "title": "Approvals",
+      "description_model": "CLI operation `vox approvals`",
+      "side_effect_class": "remote_mutation",
+      "curated": true
+    },
+    {
       "capability_id": "cli.architect",
       "cli_path": [
         "architect"
@@ -13569,6 +13580,17 @@
       "curated": true
     },
     {
+      "capability_id": "cli.mesh",
+      "cli_path": [
+        "mesh"
+      ],
+      "implicit": false,
+      "title": "Mesh",
+      "description_model": "CLI operation `vox mesh`",
+      "side_effect_class": "remote_mutation",
+      "curated": true
+    },
+    {
       "capability_id": "cli.migrate",
       "cli_path": [
         "migrate"
@@ -16639,6 +16661,17 @@
       "curated": true
     },
     {
+      "capability_id": "cli.status",
+      "cli_path": [
+        "status"
+      ],
+      "implicit": false,
+      "title": "Status",
+      "description_model": "CLI operation `vox status`",
+      "side_effect_class": "none",
+      "curated": true
+    },
+    {
       "capability_id": "cli.stop",
       "cli_path": [
         "stop"
@@ -16667,6 +16700,17 @@
       "implicit": false,
       "title": "Sync",
       "description_model": "CLI operation `vox sync`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks",
+      "cli_path": [
+        "tasks"
+      ],
+      "implicit": false,
+      "title": "Tasks",
+      "description_model": "CLI operation `vox tasks`",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {

@@ -87,14 +87,14 @@
       {
         "id": "orchestrator",
         "label": "Orchestrator & agents",
-        "cli": 38,
+        "cli": 40,
         "mcp": 82,
         "surfaces": 4
       },
       {
         "id": "mesh",
         "label": "Mesh / Populi",
-        "cli": 6,
+        "cli": 7,
         "mcp": 3,
         "surfaces": 2
       },
@@ -192,7 +192,7 @@
       {
         "id": "platform",
         "label": "Platform (other)",
-        "cli": 59,
+        "cli": 60,
         "mcp": 149,
         "surfaces": 3
       }

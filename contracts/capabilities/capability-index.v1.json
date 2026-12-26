@@ -125,6 +125,53 @@
       }
     },
     {
+      "id": "cli.approvals",
+      "kind": "cli",
+      "title": "Approvals",
+      "summary": "CLI operation `vox approvals`",
+      "op_id": "approvals",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals"
+        ],
+        "invocation": "vox approvals",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.architect",
       "kind": "cli",
       "title": "Architect",
@@ -37926,6 +37973,53 @@
       }
     },
     {
+      "id": "cli.mesh",
+      "kind": "cli",
+      "title": "Mesh",
+      "summary": "CLI operation `vox mesh`",
+      "op_id": "mesh",
+      "status": "active",
+      "domain": "mesh",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "mesh"
+        ],
+        "invocation": "vox mesh",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.migrate",
       "kind": "cli",
       "title": "Migrate",
@@ -50868,6 +50962,53 @@
       }
     },
     {
+      "id": "cli.status",
+      "kind": "cli",
+      "title": "Status",
+      "summary": "CLI operation `vox status`",
+      "op_id": "status",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "none",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "status"
+        ],
+        "invocation": "vox status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.stop",
       "kind": "cli",
       "title": "Stop",
@@ -50992,6 +51133,53 @@
         "rule": "cli_module"
       },
       "source_path": "crates/vox-cli/src/commands/sync.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
+      "id": "cli.tasks",
+      "kind": "cli",
+      "title": "Tasks",
+      "summary": "CLI operation `vox tasks`",
+      "op_id": "tasks",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "platform",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks"
+        ],
+        "invocation": "vox tasks",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
       "docs": [
         {
           "path": "docs/src/reference/cli-command-surface.generated.md",

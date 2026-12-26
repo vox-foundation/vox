@@ -17,6 +17,17 @@ operations:
   handler_rust: commands::add
 - surface: vox-cli
   path:
+  - approvals
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: true
+  handler_rust: null
+- surface: vox-cli
+  path:
   - architect
   status: active
   latin_ns: diag
@@ -9724,6 +9735,17 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - mesh
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: true
+  handler_rust: null
+- surface: vox-cli
+  path:
   - migrate
   status: active
   latin_ns: pm
@@ -12960,6 +12982,17 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - status
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: true
+  handler_rust: null
+- surface: vox-cli
+  path:
   - stop
   status: active
   latin_ns: null
@@ -12991,6 +13024,17 @@ operations:
   ref_cli_required: true
   reachability_required: null
   handler_rust: commands::sync
+- surface: vox-cli
+  path:
+  - tasks
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: true
+  handler_rust: null
 - surface: vox-cli
   path:
   - telemetry

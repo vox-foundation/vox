@@ -22,6 +22,23 @@ curated:
   cli_path:
   - add
   parameters: null
+- id: cli.approvals
+  title: Approvals
+  description_human: null
+  description_model: CLI operation `vox approvals`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - approvals
+  parameters: null
 - id: cli.architect
   title: Architect
   description_human: null
@@ -14400,6 +14417,23 @@ curated:
   - workflow
   - run
   parameters: null
+- id: cli.mesh
+  title: Mesh
+  description_human: null
+  description_model: CLI operation `vox mesh`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mesh
+  parameters: null
 - id: cli.migrate
   title: Migrate
   description_human: null
@@ -19250,6 +19284,23 @@ curated:
   cli_path:
   - speech
   parameters: null
+- id: cli.status
+  title: Status
+  description_human: null
+  description_model: CLI operation `vox status`
+  intent_tags: []
+  side_effect_class: none
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - status
+  parameters: null
 - id: cli.stop
   title: Stop
   description_human: null
@@ -19300,6 +19351,23 @@ curated:
   mcp_tool: null
   cli_path:
   - sync
+  parameters: null
+- id: cli.tasks
+  title: Tasks
+  description_human: null
+  description_model: CLI operation `vox tasks`
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - tasks
   parameters: null
 - id: cli.telemetry
   title: Telemetry

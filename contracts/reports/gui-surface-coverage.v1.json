@@ -6,6 +6,10 @@
       "feature_gate": null
     },
     {
+      "path": "approvals",
+      "feature_gate": null
+    },
+    {
       "path": "architect",
       "feature_gate": "codex|stub-check"
     },
@@ -3122,6 +3126,10 @@
       "feature_gate": "mens-dei"
     },
     {
+      "path": "mesh",
+      "feature_gate": null
+    },
+    {
       "path": "migrate",
       "feature_gate": null
     },
@@ -4194,6 +4202,10 @@
       "feature_gate": "oratio"
     },
     {
+      "path": "status",
+      "feature_gate": null
+    },
+    {
       "path": "stop",
       "feature_gate": "dei"
     },
@@ -4203,6 +4215,10 @@
     },
     {
       "path": "sync",
+      "feature_gate": null
+    },
+    {
+      "path": "tasks",
       "feature_gate": null
     },
     {
