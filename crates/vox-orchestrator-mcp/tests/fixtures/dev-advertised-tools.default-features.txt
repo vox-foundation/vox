@@ -165,6 +165,8 @@ vox_hopper_mark_done
 vox_hopper_reprioritize
 vox_hopper_submit
 vox_inline_edit
+vox_jj_op_restore
+vox_jj_workspace_status
 vox_journey_canonical_steps
 vox_kb_cite
 vox_kb_get
@@ -248,6 +250,8 @@ vox_predict_status
 vox_preference_get
 vox_preference_list
 vox_preference_set
+vox_project_capsule_list
+vox_project_capsule_upsert
 vox_project_init
 vox_propose_skill
 vox_publish_message
@@ -286,6 +290,7 @@ vox_resume_agent
 vox_retire_agent
 vox_revert_file
 vox_run_tests
+vox_scheduler_queue_status
 vox_schola_submit
 vox_search_atlas
 vox_search_callees

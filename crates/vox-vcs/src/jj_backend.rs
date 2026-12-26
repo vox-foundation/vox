@@ -63,6 +63,9 @@ use std::sync::Arc;
 use jj_lib::backend::CommitId;
 use jj_lib::config::{ConfigLayer, ConfigSource, StackedConfig};
 use jj_lib::conflicts::{MaterializedTreeValue, materialize_tree_value};
+use jj_lib::default_backend_factories::{
+    default_backend_factories, default_working_copy_factories,
+};
 use jj_lib::gitignore::GitIgnoreFile;
 use jj_lib::matchers::EverythingMatcher;
 use jj_lib::merge::Diff as JjDiff;
@@ -70,10 +73,10 @@ use jj_lib::object_id::ObjectId;
 use jj_lib::op_store::RefTarget;
 use jj_lib::op_walk;
 use jj_lib::ref_name::{RefName, RemoteName, WorkspaceName, WorkspaceNameBuf};
-use jj_lib::repo::{ReadonlyRepo, Repo, StoreFactories};
+use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::settings::UserSettings;
 use jj_lib::working_copy::SnapshotOptions;
-use jj_lib::workspace::{Workspace, default_working_copy_factories};
+use jj_lib::workspace::{DefaultWorkspaceLoaderFactory, Workspace, WorkspaceLoaderFactory};
 
 use futures::TryStreamExt;
 
@@ -86,13 +89,13 @@ const BOT_EMAIL: &str = "vcs@vox.invalid";
 /// `Send` but not `Sync`, so it lives behind a [`tokio::sync::Mutex`] — whose
 /// guard is `Send` and may be held across `.await` (unlike `std::sync::Mutex`) —
 /// to make [`JjBackend`] satisfy the `VcsBackend: Send + Sync` bound.
-struct JjState {
-    workspace: Workspace,
-    repo: Arc<ReadonlyRepo>,
+pub(crate) struct JjState {
+    pub(crate) workspace: Workspace,
+    pub(crate) repo: Arc<ReadonlyRepo>,
     /// Side-table projecting the `ChangeId` we hand out (an op-id hash) back to
     /// the underlying jj commit, so `diff`/`undo` can resolve trees. Populated on
     /// every `snapshot`.
-    commits: HashMap<ChangeId, CommitId>,
+    pub(crate) commits: HashMap<ChangeId, CommitId>,
 }
 
 /// In-process jj engine. Awaits jj-lib's async APIs directly from the async
@@ -100,13 +103,13 @@ struct JjState {
 /// "Cannot start a runtime from within a runtime" when called from the
 /// orchestrator's async context.
 pub struct JjBackend {
-    state: tokio::sync::Mutex<JjState>,
+    pub(crate) state: tokio::sync::Mutex<JjState>,
     #[allow(dead_code)]
-    settings: UserSettings,
+    pub(crate) settings: UserSettings,
 }
 
 /// Stable `OperationId` (hex) -> `ChangeId(u64)` projection.
-fn op_hex_to_change_id(hex: &str) -> ChangeId {
+pub(crate) fn op_hex_to_change_id(hex: &str) -> ChangeId {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     hex.hash(&mut h);
     ChangeId(h.finish())
@@ -114,7 +117,7 @@ fn op_hex_to_change_id(hex: &str) -> ChangeId {
 
 impl JjBackend {
     /// Construct in-memory [`UserSettings`] with a fixed bot identity.
-    fn bot_settings() -> Result<UserSettings, VcsError> {
+    pub(crate) fn bot_settings() -> Result<UserSettings, VcsError> {
         let mut config = StackedConfig::with_defaults();
         let layer = ConfigLayer::parse(
             ConfigSource::User,
@@ -122,7 +125,7 @@ impl JjBackend {
         )
         .map_err(|e| VcsError::Unavailable(format!("jj config parse: {e}")))?;
         config.add_layer(layer);
-        UserSettings::from_config(config)
+        UserSettings::from_config_and_home_dir(config, None)
             .map_err(|e| VcsError::Unavailable(format!("jj UserSettings: {e}")))
     }
 
@@ -140,28 +143,34 @@ impl JjBackend {
     /// `workspace.repo_loader().load_at_head().await` (repo.rs:764).
     pub async fn open(root: &Path) -> Result<Self, VcsError> {
         let settings = Self::bot_settings()?;
-        let store_factories = StoreFactories::default();
+        let store_factories = default_backend_factories();
         let wc_factories = default_working_copy_factories();
 
-        let (workspace, repo) =
-            match Workspace::load(&settings, root, &store_factories, &wc_factories) {
-                Ok(workspace) => {
-                    // Attached to an already-initialized workspace.
-                    let repo = workspace
-                        .repo_loader()
-                        .load_at_head()
-                        .await
-                        .map_err(|e| VcsError::Unavailable(format!("jj load_at_head: {e}")))?;
-                    (workspace, repo)
-                }
-                Err(jj_lib::workspace::WorkspaceLoadError::NoWorkspaceHere(_)) => {
-                    // No workspace on disk yet — initialize a fresh colocated repo.
-                    Workspace::init_colocated_git(&settings, root)
-                        .await
-                        .map_err(|e| VcsError::Unavailable(format!("jj init_colocated_git: {e}")))?
-                }
-                Err(e) => return Err(VcsError::Unavailable(format!("jj Workspace::load: {e}"))),
-            };
+        let (workspace, repo) = match DefaultWorkspaceLoaderFactory
+            .create(root)
+            .and_then(|loader| loader.load(&settings, &store_factories, &wc_factories))
+        {
+            Ok(workspace) => {
+                // Attached to an already-initialized workspace.
+                let repo = workspace
+                    .load_at_head()
+                    .await
+                    .map_err(|e| VcsError::Unavailable(format!("jj load_at_head: {e}")))?;
+                (workspace, repo)
+            }
+            Err(jj_lib::workspace::WorkspaceLoadError::NoWorkspaceHere(_)) => {
+                // No workspace on disk yet — initialize a fresh colocated repo.
+                Workspace::init_colocated_git(
+                    &settings,
+                    root,
+                    WorkspaceName::DEFAULT,
+                    gix_hash::Kind::Sha1,
+                )
+                .await
+                .map_err(|e| VcsError::Unavailable(format!("jj init_colocated_git: {e}")))?
+            }
+            Err(e) => return Err(VcsError::Unavailable(format!("jj Workspace::load: {e}"))),
+        };
 
         Ok(Self {
             state: tokio::sync::Mutex::new(JjState {
@@ -192,7 +201,7 @@ impl JjBackend {
         right: &str,
     ) -> Result<ChangeId, VcsError> {
         use jj_lib::backend::{CopyId, TreeValue};
-        use jj_lib::merge::{Merge, MergedTreeValue};
+        use jj_lib::merge::Merge;
         use jj_lib::merged_tree::MergedTree;
         use jj_lib::merged_tree_builder::MergedTreeBuilder;
         use jj_lib::repo_path::RepoPathBuf;
@@ -218,11 +227,11 @@ impl JjBackend {
                 let mut builder = MergedTreeBuilder::new(empty);
                 builder.set_or_remove(
                     repo_path.clone(),
-                    MergedTreeValue::resolved(Some(TreeValue::File {
+                    Some(TreeValue::File {
                         id: file_id,
                         executable: false,
                         copy_id: CopyId::placeholder(),
-                    })),
+                    }),
                 );
                 builder
                     .write_tree()
@@ -287,8 +296,8 @@ impl JjBackend {
         _paths: Vec<PathBuf>,
     ) -> Result<ChangeId, VcsError> {
         let description = label.unwrap_or("").to_string();
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
         let mut st = self.state.lock().await;
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
 
         let (new_op_hex, commit_id) = {
             let JjState {
@@ -423,7 +432,7 @@ impl JjBackend {
         let to_tree = tree_of(b)?;
 
         let mut changed_paths = Vec::new();
-        let mut stream = from_tree.diff_stream(&to_tree, &EverythingMatcher);
+        let mut stream = from_tree.diff(&to_tree, &EverythingMatcher);
         while let Some(entry) = futures::StreamExt::next(&mut stream).await {
             // Surface backend read errors rather than silently dropping paths.
             entry
@@ -443,32 +452,41 @@ impl JjBackend {
     /// becomes the new current op. Returns the restored op's `ChangeId`.
     pub async fn undo(&mut self) -> Result<ChangeId, VcsError> {
         let mut st = self.state.lock().await;
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
 
         // Find the parent of the current head operation.
-        let head = st.repo.operation().clone();
+        let head_repo = st
+            .repo
+            .reload_at_head(Some(&name))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj undo reload_at_head: {e}")))?;
+        let head = head_repo.operation().clone();
         let parents = head
             .parents()
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj op parents: {e}")))?;
         let parent = parents.into_iter().next().ok_or(VcsError::NothingToUndo)?;
 
-        // Reload the repo at the parent operation.
-        let restored = st
-            .repo
+        // Reload the repo at the parent operation and commit a new undo op onto op_heads_store.
+        let target_repo = head_repo
             .loader()
             .load_at(&parent)
             .await
             .map_err(|e| VcsError::Unavailable(format!("jj load_at parent op: {e}")))?;
+        let mut tx = head_repo.start_transaction();
+        tx.set_workspace_name(&name);
+        tx.repo_mut()
+            .set_view(target_repo.view().store_view().clone());
+        let new_repo = tx
+            .commit(format!("undo op {}", head.id().hex()))
+            .await
+            .map_err(|e| VcsError::Unavailable(format!("jj undo commit: {e}")))?;
 
-        // Resolve the working-copy commit recorded at the restored op (computed
-        // before `restored` is moved into the state) so we can materialize its
-        // tree onto the filesystem — a *real* undo that reverts files, not just a
-        // re-point of the working-copy operation id.
-        let restored_op_id = restored.op_id().clone();
-        let restored_commit = match restored.view().get_wc_commit_id(&name).cloned() {
+        let new_op_id = new_repo.op_id().clone();
+        let returned_op_hex = new_op_id.hex();
+        let restored_commit = match new_repo.view().get_wc_commit_id(&name).cloned() {
             Some(id) => Some(
-                restored
+                new_repo
                     .store()
                     .get_commit(&id)
                     .map_err(|e| VcsError::Unavailable(format!("jj undo get_commit: {e}")))?,
@@ -480,32 +498,30 @@ impl JjBackend {
             let JjState {
                 workspace, repo, ..
             } = &mut *st;
-            *repo = restored;
             match &restored_commit {
                 // Check the restored commit's tree out to disk and record the
-                // working-copy state against the restored op.
+                // working-copy state against the committed undo op.
                 Some(commit) => {
                     workspace
-                        .check_out(restored_op_id, None, commit)
+                        .check_out(new_op_id, None, commit)
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo checkout: {e}")))?;
                 }
-                // No wc commit at the restored op (e.g. a bare/empty view): fall
-                // back to re-pointing the working-copy operation id only.
                 None => {
                     let locked = workspace
                         .start_working_copy_mutation()
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo wc lock: {e}")))?;
                     locked
-                        .finish(restored_op_id)
+                        .finish(new_op_id)
                         .await
                         .map_err(|e| VcsError::Unavailable(format!("jj undo wc finish: {e}")))?;
                 }
             }
+            *repo = new_repo;
         }
 
-        Ok(op_hex_to_change_id(&parent.id().hex()))
+        Ok(op_hex_to_change_id(&returned_op_hex))
     }
 
     /// P2 Task 4 (conflicts-as-data): surface conflicts in the current
@@ -519,7 +535,7 @@ impl JjBackend {
     /// not a blocking error" property the spec wants.
     pub async fn conflicts(&self) -> Result<Vec<Conflict>, VcsError> {
         let st = self.state.lock().await;
-        let name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
         let store = st.repo.store();
 
         let wc_commit_id = st
@@ -535,7 +551,8 @@ impl JjBackend {
         let labels = tree.labels().clone();
 
         let mut out = Vec::new();
-        for (path, value) in tree.conflicts() {
+        let mut conflict_stream = tree.conflicts();
+        while let Some((path, value)) = futures::StreamExt::next(&mut conflict_stream).await {
             let value =
                 value.map_err(|e| VcsError::Unavailable(format!("jj conflict value: {e}")))?;
             let materialized = materialize_tree_value(store, &path, value, &labels)
@@ -558,10 +575,10 @@ impl JjBackend {
 
     pub async fn resolve(
         &mut self,
-        _path: &Path,
-        _strategy: ResolveStrategy,
+        path: &Path,
+        strategy: ResolveStrategy,
     ) -> Result<(), VcsError> {
-        Err(VcsError::Unavailable("jj resolve: P2 Task 3".into()))
+        self.resolve_conflict_path(path, strategy).await
     }
 
     // P2 Task 5 finding: `jj_lib::git::add_remote` (git.rs:2315) forces a
@@ -646,7 +663,7 @@ impl JjBackend {
     /// is needed (unlike push), so this works purely in-process.
     pub async fn create_branch(&mut self, name: &str) -> Result<(), VcsError> {
         let mut st = self.state.lock().await;
-        let ws_name: WorkspaceNameBuf = WorkspaceName::DEFAULT.to_owned();
+        let ws_name: WorkspaceNameBuf = st.workspace.workspace_name().to_owned();
         let wc_commit_id = st
             .repo
             .view()
@@ -698,147 +715,9 @@ mod tests {
     use super::JjBackend;
     use std::path::PathBuf;
 
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn open_snapshot_and_list_changes() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("hello.txt"), b"hi").unwrap();
-        let mut be = JjBackend::open(dir.path())
-            .await
-            .expect("init colocated jj repo");
-        let id = be
-            .snapshot(Some("first"), vec![PathBuf::from("hello.txt")])
-            .await
-            .unwrap();
-        let changes = be.changes().await.unwrap();
-        assert!(
-            changes.iter().any(|c| c.id == id),
-            "snapshot must appear in the change/op log"
-        );
-    }
-
-    /// Regression proof: the whole open + snapshot + changes flow runs inside a
-    /// real multi-thread tokio runtime. Before the async conversion, `JjBackend`
-    /// owned an internal `tokio::runtime::Runtime` and called `block_on`, which
-    /// panicked with "Cannot start a runtime from within a runtime" here. This
-    /// test passing is the evidence the nested-runtime panic is gone.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn no_nested_runtime_panic_in_async_context() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("a.txt"), b"alpha").unwrap();
-        let mut be = JjBackend::open(dir.path())
-            .await
-            .expect("init colocated jj repo inside tokio runtime");
-        let id = be
-            .snapshot(Some("regression"), vec![PathBuf::from("a.txt")])
-            .await
-            .expect("snapshot must not panic with nested-runtime error");
-        let changes = be.changes().await.expect("changes must not panic");
-        assert!(
-            changes.iter().any(|c| c.id == id),
-            "snapshot id must appear in the op log"
-        );
-    }
-
-    // ---- P2 part B: the five risky operations ----
-
-    /// Task 1: open() on an ALREADY-colocated repo must LOAD, not re-init/error.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn open_loads_existing_workspace() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("f.txt"), b"v1").unwrap();
-
-        // First open: fresh dir -> init branch.
-        let id1 = {
-            let mut be = JjBackend::open(dir.path())
-                .await
-                .expect("first open (init)");
-            be.snapshot(Some("first"), vec![PathBuf::from("f.txt")])
-                .await
-                .unwrap()
-        };
-        // Backend dropped; .jj now exists on disk.
-
-        // Second open on the SAME dir: must take the load branch and read history.
-        let be2 = JjBackend::open(dir.path())
-            .await
-            .expect("second open must LOAD existing workspace, not error");
-        let changes = be2.changes().await.expect("read existing change log");
-        assert!(
-            changes.iter().any(|c| c.id == id1),
-            "reopened workspace must expose the change made before reopen"
-        );
-    }
-
-    /// Task 2: undo restores the working state to before the last snapshot.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_restores_previous_head() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("u.txt"), b"one").unwrap();
-        let mut be = JjBackend::open(dir.path()).await.unwrap();
-
-        let c1 = be
-            .snapshot(Some("c1"), vec![PathBuf::from("u.txt")])
-            .await
-            .unwrap();
-        std::fs::write(dir.path().join("u.txt"), b"two").unwrap();
-        let c2 = be
-            .snapshot(Some("c2"), vec![PathBuf::from("u.txt")])
-            .await
-            .unwrap();
-
-        // c2 is the head before undo.
-        let head_before = be.changes().await.unwrap()[0].id;
-        assert_eq!(head_before, c2, "head should be c2 before undo");
-
-        let restored = be.undo().await.expect("undo must succeed");
-        let head_after = be.changes().await.unwrap()[0].id;
-        assert_ne!(head_after, c2, "after undo, head must no longer be c2");
-        assert_eq!(
-            head_after, restored,
-            "current head op must equal the restored op id"
-        );
-        // The restored op is the one that recorded c1 (the snapshot before c2).
-        assert!(c1 != c2, "sanity: two distinct snapshots");
-
-        // A *real* undo reverts the file on disk, not just the op pointer: the
-        // working copy must hold "one" (the c1 content) again, not "two".
-        let on_disk = std::fs::read(dir.path().join("u.txt")).unwrap();
-        assert_eq!(
-            on_disk, b"one",
-            "undo must check the restored tree out to disk (file should revert to c1 content)"
-        );
-    }
-
-    /// Task 3: diff lists the file changed between two snapshots.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn diff_lists_changed_path() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("x.txt"), b"alpha").unwrap();
-        let mut be = JjBackend::open(dir.path()).await.unwrap();
-
-        let c1 = be
-            .snapshot(Some("c1"), vec![PathBuf::from("x.txt")])
-            .await
-            .unwrap();
-        std::fs::write(dir.path().join("x.txt"), b"beta-changed").unwrap();
-        let c2 = be
-            .snapshot(Some("c2"), vec![PathBuf::from("x.txt")])
-            .await
-            .unwrap();
-
-        let diff = be
-            .diff(Some(c1), Some(c2))
-            .await
-            .expect("diff must succeed");
-        assert!(
-            diff.changed_paths.contains(&PathBuf::from("x.txt")),
-            "diff must list the modified file, got {:?}",
-            diff.changed_paths
-        );
-    }
-
     /// Task 4 (THE killer feature): a conflict is represented and materialized as
-    /// readable DATA, not a blocking error.
+    /// readable DATA, not a blocking error. Kept inline because
+    /// `create_conflict_for_test` is `#[cfg(test)]`-only.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn conflict_is_materialized_as_data() {
         let dir = tempfile::tempdir().unwrap();
@@ -848,8 +727,6 @@ mod tests {
             .await
             .unwrap();
 
-        // Construct a real conflict in file "c.txt": base "common", left "LEFT",
-        // right "RIGHT" on the same line -> unresolvable 3-way merge.
         be.create_conflict_for_test("c.txt", "common\n", "LEFT\n", "RIGHT\n")
             .await
             .expect("construct conflicted commit");
@@ -858,7 +735,6 @@ mod tests {
         assert_eq!(conflicts.len(), 1, "exactly one conflicted path expected");
         let conflict = &conflicts[0];
         assert_eq!(conflict.path, PathBuf::from("c.txt"));
-        // The materialized sides must carry both divergent contents as data.
         let joined = conflict.sides.join("|");
         assert!(
             joined.contains("LEFT") && joined.contains("RIGHT"),
@@ -868,7 +744,8 @@ mod tests {
     }
 
     /// P4 Task 5: create_branch sets a local bookmark at the current change,
-    /// visible in the repo view's local bookmarks.
+    /// visible in the repo view's local bookmarks. Kept inline because it
+    /// inspects `jj_lib::ref_name::RefName` directly.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn create_branch_sets_local_bookmark() {
         use jj_lib::ref_name::RefName;
@@ -888,65 +765,6 @@ mod tests {
         assert!(
             target.is_present(),
             "created bookmark 'agent/7' must be present in the view"
-        );
-    }
-
-    /// Task 5: push a bookmark to a LOCAL bare git repo, then verify with plain
-    /// `git` that the ref/commit arrived. jj-lib 0.42 push shells out to the `git`
-    /// binary (NOT pure gix), so this exercises that subprocess path end-to-end.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn push_bookmark_to_local_bare_repo() {
-        // Local bare "remote".
-        let remote_dir = tempfile::tempdir().unwrap();
-        let bare = remote_dir.path().join("origin.git");
-        // vox-arch-check: allow git-exec
-        let init = std::process::Command::new("git")
-            .args(["init", "--bare", "-b", "main"])
-            .arg(&bare)
-            .output()
-            .expect("spawn git init --bare");
-        assert!(init.status.success(), "git init --bare failed: {init:?}");
-
-        // Colocated jj workspace. Open once to materialize `.git`, then drop so
-        // we can register the remote out-of-band (jj's gix repo snapshots config
-        // at open time, so the remote must exist BEFORE the backend we push from).
-        let work = tempfile::tempdir().unwrap();
-        std::fs::write(work.path().join("p.txt"), b"payload").unwrap();
-        {
-            let _ = JjBackend::open(work.path()).await.unwrap();
-        }
-        // vox-arch-check: allow git-exec
-        let add = std::process::Command::new("git")
-            .current_dir(work.path())
-            .args(["remote", "add", "origin"])
-            .arg(&bare)
-            .output()
-            .expect("spawn git remote add");
-        assert!(add.status.success(), "git remote add failed: {add:?}");
-
-        // Reopen (load path) so jj sees the remote, then make the change.
-        let mut be = JjBackend::open(work.path()).await.unwrap();
-        let change = be
-            .snapshot(Some("payload"), vec![PathBuf::from("p.txt")])
-            .await
-            .unwrap();
-
-        be.push("origin", "feature", change)
-            .await
-            .expect("push to local bare repo must succeed");
-
-        // Verify with plain git: the bare repo now has refs/heads/feature.
-        // vox-arch-check: allow git-exec
-        let show = std::process::Command::new("git")
-            .args(["--git-dir"])
-            .arg(&bare)
-            .args(["rev-parse", "refs/heads/feature"])
-            .output()
-            .expect("spawn git rev-parse");
-        assert!(
-            show.status.success(),
-            "pushed bookmark 'feature' must exist in the bare remote: {}",
-            String::from_utf8_lossy(&show.stderr)
         );
     }
 }

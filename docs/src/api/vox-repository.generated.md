@@ -50,8 +50,10 @@ Discover the logical repository root (Git work tree or fallback), compute a stab
 
 | Module | Description |
 |---|---|
+| `ephemeral_env` | — |
 | `gpu_inventory` | — |
 | `populi_toml` | — |
+| `project_capsule_store` | — |
 | `core` | Lightweight leaf discovery, root-resolution, and capability primitives (`STRUCT-DAG-SPEED-01`).  Downstream crates that only need workspace root discovery or capability hints can import from `vox_repository::core` without coupling to `repo_catalog`, `federation`, or `skill_scaffold`. |
 
 ### Structs
@@ -59,6 +61,12 @@ Discover the logical repository root (Git work tree or fallback), compute a stab
 | Struct | Description |
 |---|---|
 | `RepositoryContext` | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+
+### Functions
+
+| Function | Description |
+|---|---|
+| `workspace_fingerprint` | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
 
 ## Dependency Topology
 
@@ -120,7 +128,15 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L147-L162`](../../../crates/vox-repository/src/lib.rs#L147-L162) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `struct` | `RepositoryContext` | `pub struct RepositoryContext` | [`crates/vox-repository/src/lib.rs#L155-L170`](../../../crates/vox-repository/src/lib.rs#L155-L170) | Fully resolved repository context for tooling (MCP, sessions, affinity). |
+| `fn` | `workspace_fingerprint` | `pub fn workspace_fingerprint(&self) -> WorkspaceFingerprint` | [`crates/vox-repository/src/lib.rs#L175-L177`](../../../crates/vox-repository/src/lib.rs#L175-L177) | Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`). |
+| `struct` | `ephemeral_env::EphemeralSlotKey` | `pub struct EphemeralSlotKey` | [`crates/vox-repository/src/ephemeral_env.rs#L9-L13`](../../../crates/vox-repository/src/ephemeral_env.rs#L9-L13) | Key identifying one workspace slot owned by a Project Tab agent. |
+| `struct` | `ephemeral_env::SlotLease` | `pub struct SlotLease` | [`crates/vox-repository/src/ephemeral_env.rs#L17-L24`](../../../crates/vox-repository/src/ephemeral_env.rs#L17-L24) | Disjoint resource lease returned by [`EphemeralEnvAllocator`]. |
+| `struct` | `ephemeral_env::EphemeralEnvAllocator` | `pub struct EphemeralEnvAllocator` | [`crates/vox-repository/src/ephemeral_env.rs#L29-L37`](../../../crates/vox-repository/src/ephemeral_env.rs#L29-L37) | Bounded allocator preventing port, SQLite DB, and `target/` thrashing across concurrent multi-repo Project Tabs. |
+| `fn` | `ephemeral_env::new` | `pub fn new(` | [`crates/vox-repository/src/ephemeral_env.rs#L42`](../../../crates/vox-repository/src/ephemeral_env.rs#L42) | Construct a new allocator with explicit bounds. |
+| `fn` | `ephemeral_env::allocate` | `pub fn allocate(&mut self, key: EphemeralSlotKey) -> Result<SlotLease, String>` | [`crates/vox-repository/src/ephemeral_env.rs#L61-L117`](../../../crates/vox-repository/src/ephemeral_env.rs#L61-L117) | Allocate (or return existing idempotent lease for) `key`. |
+| `fn` | `ephemeral_env::release` | `pub fn release(&mut self, key: &EphemeralSlotKey) -> Option<SlotLease>` | [`crates/vox-repository/src/ephemeral_env.rs#L120-L124`](../../../crates/vox-repository/src/ephemeral_env.rs#L120-L124) | Release a slot back to the free pool for deterministic reuse. |
+| `fn` | `ephemeral_env::active_leases` | `pub fn active_leases(&self) -> Vec<(EphemeralSlotKey, SlotLease)>` | [`crates/vox-repository/src/ephemeral_env.rs#L128-L133`](../../../crates/vox-repository/src/ephemeral_env.rs#L128-L133) | Snapshot of currently leased slots. |
 | `struct` | `gpu_inventory::GpuInventorySnapshot` | `pub struct GpuInventorySnapshot` | [`crates/vox-repository/src/gpu_inventory.rs#L10-L19`](../../../crates/vox-repository/src/gpu_inventory.rs#L10-L19) | Driver-visible NVIDIA inventory snapshot (Layer A — probe-backed). |
 | `fn` | `gpu_inventory::probe_nvidia_gpu_inventory_best_effort` | `pub fn probe_nvidia_gpu_inventory_best_effort() -> Option<GpuInventorySnapshot>` | [`crates/vox-repository/src/gpu_inventory.rs#L27-L29`](../../../crates/vox-repository/src/gpu_inventory.rs#L27-L29) | Probe NVIDIA GPUs via NVML.  NVML probing has moved to `vox-plugin-nvml-probe`. This stub always returns `None`. Callers should migrate to plugin-host dispatch via `VoxPlugin::as_hardware_probe()` to get live GPU inventory. |
 | `struct` | `populi_toml::VoxMeshTransport` | `pub struct VoxMeshTransport` | [`crates/vox-repository/src/populi_toml.rs#L13-L24`](../../../crates/vox-repository/src/populi_toml.rs#L13-L24) | Mesh transport options (TLS, WireGuard hints). |
@@ -129,4 +145,16 @@ graph {
 | `type` | `populi_toml::MeshToml` | `pub type MeshToml = VoxMeshToml` | [`crates/vox-repository/src/populi_toml.rs#L66`](../../../crates/vox-repository/src/populi_toml.rs#L66) | English-first alias for [`VoxMeshToml`] (same type). |
 | `type` | `populi_toml::MeshTomlError` | `pub type MeshTomlError = VoxMeshTomlError` | [`crates/vox-repository/src/populi_toml.rs#L68`](../../../crates/vox-repository/src/populi_toml.rs#L68) | English-first alias for [`VoxMeshTomlError`] (same type). |
 | `fn` | `populi_toml::read_vox_populi_toml` | `pub fn read_vox_populi_toml(path: &Path) -> Result<Option<VoxMeshToml>, VoxMeshTomlError>` | [`crates/vox-repository/src/populi_toml.rs#L90-L124`](../../../crates/vox-repository/src/populi_toml.rs#L90-L124) | Read **`[mesh]`** or legacy **`[mens]`** from `path` (typically `.../Vox.toml`). Returns `None` if the file or both sections are missing / empty. |
+| `struct` | `project_capsule_store::RepoContextAssets` | `pub struct RepoContextAssets` | [`crates/vox-repository/src/project_capsule_store.rs#L14-L17`](../../../crates/vox-repository/src/project_capsule_store.rs#L14-L17) | Discovered project context files inside a mounted repository. |
+| `struct` | `project_capsule_store::RepoBindingRecord` | `pub struct RepoBindingRecord` | [`crates/vox-repository/src/project_capsule_store.rs#L21-L27`](../../../crates/vox-repository/src/project_capsule_store.rs#L21-L27) | Serde mirror of `ProjectRepoBinding` (validated at `vox-orchestrator` boundary). |
+| `struct` | `project_capsule_store::CapsuleManifestRecord` | `pub struct CapsuleManifestRecord` | [`crates/vox-repository/src/project_capsule_store.rs#L31-L41`](../../../crates/vox-repository/src/project_capsule_store.rs#L31-L41) | Serde mirror of `ProjectCapsuleV1` stored under `.vox/projects/<slug>.json`. |
+| `fn` | `project_capsule_store::discover_repo_context_files` | `pub fn discover_repo_context_files(root: &Path) -> RepoContextAssets` | [`crates/vox-repository/src/project_capsule_store.rs#L61-L68`](../../../crates/vox-repository/src/project_capsule_store.rs#L61-L68) | Discover `AGENTS.md` and `.vox/skills/` inside a mounted repository root. |
+| `struct` | `project_capsule_store::ProjectCapsuleStore` | `pub struct ProjectCapsuleStore` | [`crates/vox-repository/src/project_capsule_store.rs#L72-L74`](../../../crates/vox-repository/src/project_capsule_store.rs#L72-L74) | Filesystem store for Project Capsule JSON manifests. |
+| `fn` | `project_capsule_store::for_workspace_root` | `pub fn for_workspace_root(base: &Path) -> Self` | [`crates/vox-repository/src/project_capsule_store.rs#L79-L83`](../../../crates/vox-repository/src/project_capsule_store.rs#L79-L83) | Open (lazily created on write) a store rooted at `<base>/.vox/projects`. |
+| `fn` | `project_capsule_store::save` | `pub fn save(&self, record: &CapsuleManifestRecord) -> Result<PathBuf, String>` | [`crates/vox-repository/src/project_capsule_store.rs#L91-L123`](../../../crates/vox-repository/src/project_capsule_store.rs#L91-L123) | Atomically persist a capsule manifest (unique temp file + rename). |
+| `fn` | `project_capsule_store::load` | `pub fn load(&self, slug: &str) -> Result<CapsuleManifestRecord, String>` | [`crates/vox-repository/src/project_capsule_store.rs#L126-L130`](../../../crates/vox-repository/src/project_capsule_store.rs#L126-L130) | Load a capsule manifest by slug. |
+| `fn` | `project_capsule_store::list` | `pub fn list(&self) -> Result<Vec<CapsuleManifestRecord>, String>` | [`crates/vox-repository/src/project_capsule_store.rs#L133-L166`](../../../crates/vox-repository/src/project_capsule_store.rs#L133-L166) | List all valid capsule manifests sorted by slug. |
+| `fn` | `project_capsule_store::delete` | `pub fn delete(&self, slug: &str) -> Result<(), String>` | [`crates/vox-repository/src/project_capsule_store.rs#L169-L175`](../../../crates/vox-repository/src/project_capsule_store.rs#L169-L175) | Remove a capsule manifest by slug. |
+| `fn` | `project_capsule_store::mount_repo` | `pub fn mount_repo(` | [`crates/vox-repository/src/project_capsule_store.rs#L178`](../../../crates/vox-repository/src/project_capsule_store.rs#L178) | Dynamically attach or replace a repository binding inside a stored capsule. |
+| `fn` | `project_capsule_store::unmount_repo` | `pub fn unmount_repo(` | [`crates/vox-repository/src/project_capsule_store.rs#L199`](../../../crates/vox-repository/src/project_capsule_store.rs#L199) | Detach a repository binding from a stored capsule. |
 

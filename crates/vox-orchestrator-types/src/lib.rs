@@ -10,12 +10,15 @@ pub mod clutch;
 pub mod concilium;
 pub mod gsd;
 pub mod merge_outcome;
+pub mod pity_types;
 pub mod pricing;
+pub mod project_capsule;
 pub mod routing_values;
 pub mod socrates_policy;
 pub mod task_priority;
 pub mod trust;
 pub mod vcs_capability;
+pub mod workspace_context;
 
 pub use clutch::{BudgetAggressiveness, ClutchProfile, QualityLevel, ResolvedClutch};
 pub use concilium::{
@@ -29,7 +32,12 @@ pub use gsd::{
     GsdDocument, GsdDocumentKind, GsdMilestone, GsdMilestoneStatus, GsdPhase, GsdPhaseStatus,
     GsdPlanWave, GsdProgressSnapshot, GsdRequirement, GsdWaveTask,
 };
+pub use pity_types::{DispatchTargetKind, PitySchedulePolicy, PityScoreBreakdown};
 pub use pricing::PricingSource;
+pub use project_capsule::{
+    AgentSourceKind, CapsuleRepoMode, IntentLeaseSpec, IntentScopeKind, ProjectCapsuleV1,
+    ProjectId, ProjectPriorityTier, ProjectRepoBinding, validate_project_slug,
+};
 pub use routing_values::{CostPreference, RoutingProfile};
 pub use socrates_policy::{
     CragEscalationPolicy, EscalationReason, ResearchContinuumMode, ResearchContinuumTier,
@@ -37,6 +45,11 @@ pub use socrates_policy::{
 pub use task_priority::TaskPriority;
 pub use vcs_capability::{
     BranchCreate, BranchName, BranchNameError, RemoteId, WorkingTreeWrite, WorkspaceId,
+};
+pub use workspace_context::{
+    CodeLanguage, ContextDetectionTier, RepoContextHints, ResolvedWorkspaceContext,
+    SpokeRoutingPolicy, TurnContextInput, WorkspaceTargetProfile, detect_prompt_language_cue,
+    resolve_repo_baseline_profile, resolve_workspace_turn_context,
 };
 
 pub use agent_types::{
@@ -46,7 +59,6 @@ pub use agent_types::{
 };
 pub use merge_outcome::{DaemonId, MergeOutcome};
 pub use trust::{ContextTrustTier, FindingTier, tier_for_curated, tier_for_knowledge_node_type};
-
 include!(concat!(env!("OUT_DIR"), "/generated_providers.rs"));
 
 /// Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL.

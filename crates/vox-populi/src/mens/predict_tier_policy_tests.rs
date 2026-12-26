@@ -1,5 +1,6 @@
 use super::*;
-use crate::mens::predict_tier::{TIERS_REL, check_tiers, summarize};
+use crate::mens::predict_tier::tests::TIERS_REL;
+use crate::mens::predict_tier::{check_tiers, summarize};
 
 const NOW: u64 = 1_800_000_000_000;
 const HOUR_MS: u64 = 3_600_000;

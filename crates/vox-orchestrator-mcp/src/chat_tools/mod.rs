@@ -216,6 +216,77 @@ fn read_utf8_path_cached_by_mtime(path: &std::path::Path) -> Result<String, Stri
     Ok(content)
 }
 
+/// Project repository structural signals into orchestrator [`vox_orchestrator::mode::RepoContextHints`].
+#[must_use]
+pub fn repo_context_hints_from_repository(
+    repo: &vox_repository::RepositoryContext,
+) -> vox_orchestrator::mode::RepoContextHints {
+    let fp = repo.workspace_fingerprint();
+    vox_orchestrator::mode::RepoContextHints {
+        is_vox_monorepo: fp.is_vox_monorepo,
+        vox_project: fp.vox_project,
+        has_vox_sources: fp.has_vox_sources,
+        cargo_workspace: fp.cargo_workspace,
+        cargo_package: fp.cargo_package,
+        node_workspace: fp.node_workspace,
+        typescript_project: fp.typescript_project,
+        svelte_project: fp.svelte_project,
+        python_project: fp.python_project,
+        go_module: fp.go_module,
+    }
+}
+
+/// Day-stable workspace introduction paragraph for the static system prompt (`HARNESS-01`).
+///
+/// Keyed only on the workspace's baseline [`vox_orchestrator::mode::WorkspaceTargetProfile`] so
+/// provider KV-cache prefixes stay byte-identical across turns within the same repository.
+#[must_use]
+pub fn build_workspace_baseline_intro(
+    profile: vox_orchestrator::mode::WorkspaceTargetProfile,
+) -> &'static str {
+    use vox_orchestrator::mode::WorkspaceTargetProfile;
+    match profile {
+        WorkspaceTargetProfile::VoxApp => {
+            "You are assisting with a **Vox** application workspace (`.vox` source files). \
+             Vox is AI-native, full-stack, and compiles to Rust/TypeScript/WASM. \
+             Prefer `Option[T]` and explicit errors over null, and follow current Vox grammar \
+             (bare `table`, `query`, `mutation`, `server`, `tool`, `resource`, `form`, `index`, \
+             `component`, `actor`, `workflow`, `state_machine`; `@`-prefixed decorators).\n\n"
+        }
+        WorkspaceTargetProfile::VoxArch => {
+            "You are assisting with the **Vox monorepo** Rust architecture and workspace. \
+             Follow `docs/src/architecture/where-things-live.md` and `layers.toml`, route cryptography \
+             through `vox-crypto` and secrets through `vox-secrets` (Clavis), route LLM calls through \
+             `vox_actor_runtime::llm`, and write workspace automation scripts as `.vox` files.\n\n"
+        }
+        WorkspaceTargetProfile::RustExternal => {
+            "You are assisting with a **Rust** workspace. \
+             Write idiomatic, safe Rust matching the repository's existing crate layout, dependencies, \
+             and conventions without assuming Vox-monorepo-internal crates or `.vox` syntax.\n\n"
+        }
+        WorkspaceTargetProfile::TypeScript => {
+            "You are assisting with a **TypeScript / JavaScript** workspace. \
+             Write idiomatic, type-safe TypeScript matching the repository's existing framework, \
+             package manager, and conventions without assuming `.vox` syntax or Rust crates.\n\n"
+        }
+        WorkspaceTargetProfile::Python => {
+            "You are assisting with a **Python** workspace. \
+             Write idiomatic, well-typed Python matching the repository's existing tooling, \
+             test runner, and conventions without assuming `.vox` syntax or Rust crates.\n\n"
+        }
+        WorkspaceTargetProfile::Go => {
+            "You are assisting with a **Go** workspace. \
+             Write idiomatic Go with explicit error handling matching the repository's module structure \
+             and conventions without assuming `.vox` syntax or Rust crates.\n\n"
+        }
+        WorkspaceTargetProfile::General | WorkspaceTargetProfile::Auto => {
+            "You are assisting with a general software engineering workspace. \
+             Match the language, toolchain, and conventions of the files in this repository without \
+             assuming `.vox` syntax unless `.vox` files are explicitly targeted.\n\n"
+        }
+    }
+}
+
 /// Like `build_system_prompt`, but injects the full body of a user-pinned
 /// skill (by id or name) so prompt-only models honor it without a tool call.
 ///
@@ -234,12 +305,10 @@ pub async fn build_system_prompt_with_skill(
         .as_deref()
         .unwrap_or(std::path::Path::new("."));
 
-    let mut prompt = String::from(
-        "You are assisting with the **Vox** programming language and its ecosystem. \
-         Vox is AI-native, full-stack, and compiles to Rust/TypeScript/WASM. \
-         Prefer `Option[T]` and explicit errors over null.\n\n",
+    let baseline_profile = vox_orchestrator::mode::resolve_repo_baseline_profile(
+        repo_context_hints_from_repository(&state.repository),
     );
-
+    let mut prompt = String::from(build_workspace_baseline_intro(baseline_profile));
     let vox_md = ws_root.join("VOX.md");
     if let Ok(content) = read_utf8_path_cached_by_mtime(&vox_md) {
         prompt.push_str("## VOX.md\n\n");
@@ -355,13 +424,20 @@ pub async fn build_system_prompt_with_skill(
 
     prompt.push_str(params::ANTI_LAZINESS_RIDER);
 
-    prompt.push_str(
-        "\n\n## Premature completion / anti-skeleton (Vox SSOT)\n\
-         Do not treat plans or code as finished without **verifiable** evidence (tests passing, CI gates, or an explicit per-file audit). \
-         Plans must name concrete paths, impacted callers, and verification steps — avoid thin task lists. \
-         Repository policy: `contracts/operations/completion-policy.v1.yaml`; CI guard: `vox ci completion-audit` (TOESTUB victory-claim merge when built with `completion-toestub`).\n",
-    );
-
+    if baseline_profile == vox_orchestrator::mode::WorkspaceTargetProfile::VoxArch {
+        prompt.push_str(
+            "\n\n## Premature completion / anti-skeleton (Vox SSOT)\n\
+             Do not treat plans or code as finished without **verifiable** evidence (tests passing, CI gates, or an explicit per-file audit). \
+             Plans must name concrete paths, impacted callers, and verification steps — avoid thin task lists. \
+             Repository policy: `contracts/operations/completion-policy.v1.yaml`; CI guard: `vox ci completion-audit` (TOESTUB victory-claim merge when built with `completion-toestub`).\n",
+        );
+    } else {
+        prompt.push_str(
+            "\n\n## Verification discipline\n\
+             Do not treat plans or code as finished without **verifiable** evidence (tests passing, type checks, or an explicit per-file audit). \
+             Plans must name concrete paths, impacted callers, and verification steps — avoid thin task lists.\n",
+        );
+    }
     let ts = now_ts();
     let date_str = ts_to_date_str(ts);
 
@@ -521,6 +597,8 @@ mod routing_tests {
             grounding_check_enabled: None,
             cv_mode: None,
             cv_max_passes: None,
+            target_profile: None,
+            spoke_policy: None,
         };
         let rich = ChatMessageParams {
             prompt: "Hi".into(),
@@ -561,6 +639,8 @@ mod routing_tests {
             grounding_check_enabled: None,
             cv_mode: None,
             cv_max_passes: None,
+            target_profile: None,
+            spoke_policy: None,
         };
         let a = chat_grounding_score(&empty, 0);
         let b = chat_grounding_score(&rich, 3);
@@ -778,5 +858,343 @@ mod system_prefix_determinism_tests {
             super::build_system_prompt_with_skill(&b_state, Some("s2"), None, Some("m"), &[]).await;
         assert!(!a.is_empty());
         assert_eq!(a.as_bytes(), b.as_bytes());
+    }
+
+    #[test]
+    fn workspace_baseline_intro_is_polyglot_honest_and_repo_hints_map_cleanly() {
+        use vox_orchestrator::mode::WorkspaceTargetProfile;
+        use vox_repository::{RepoCapabilities, RepositoryContext};
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            tmp.path().join("pyproject.toml"),
+            "[project]\nname = \"demo\"\n",
+        )
+        .unwrap();
+        let repo = RepositoryContext {
+            root: tmp.path().to_path_buf(),
+            git_root: None,
+            repository_id: "py-demo".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: false,
+                node_workspace: false,
+                python_project: true,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        let hints = super::repo_context_hints_from_repository(&repo);
+        assert!(hints.python_project);
+        assert!(!hints.is_vox_monorepo);
+        assert!(!hints.vox_project);
+        let profile = vox_orchestrator::mode::resolve_repo_baseline_profile(hints);
+        assert_eq!(profile, WorkspaceTargetProfile::Python);
+
+        let py_intro = super::build_workspace_baseline_intro(WorkspaceTargetProfile::Python);
+        assert!(py_intro.contains("Python"));
+        assert!(!py_intro.contains("Option[T]"));
+        assert!(!py_intro.contains("Vox programming language"));
+
+        let ts_intro = super::build_workspace_baseline_intro(WorkspaceTargetProfile::TypeScript);
+        assert!(ts_intro.contains("TypeScript"));
+        assert!(!ts_intro.contains("Option[T]"));
+
+        let rs_intro = super::build_workspace_baseline_intro(WorkspaceTargetProfile::RustExternal);
+        assert!(rs_intro.contains("Rust"));
+        assert!(!rs_intro.contains("Option[T]"));
+        assert!(!rs_intro.contains("vox-crypto"));
+
+        let vox_app_intro = super::build_workspace_baseline_intro(WorkspaceTargetProfile::VoxApp);
+        assert!(vox_app_intro.contains("Option[T]"));
+        assert!(vox_app_intro.contains(".vox"));
+
+        let vox_arch_intro = super::build_workspace_baseline_intro(WorkspaceTargetProfile::VoxArch);
+        assert!(vox_arch_intro.contains("Vox monorepo"));
+        assert!(vox_arch_intro.contains("vox-crypto"));
+    }
+
+    /// VERIFY-01: 7-scenario end-to-end polyglot integration matrix across detection,
+    /// baseline intro, volatile rider, conversational spoke classification, preflight write
+    /// guards, model selection exclusion, and Oratio domain resolution.
+    #[test]
+    fn polyglot_seven_scenario_workspace_spoke_integration_matrix() {
+        use crate::chat_tools::chat::agent_loop::preflight_check_write_guards_for_repo;
+        use crate::chat_tools::chat::system_prompt_vars::{
+            build_live_runtime_vars, build_volatile_turn_system_rider,
+        };
+        use crate::llm_bridge::tool_selection::{
+            TurnContext, select_tools_for_turn_ranked_with_context,
+        };
+        use vox_orchestrator::mode::{
+            CodeLanguage, RepoContextHints, SpokeRoutingPolicy, TurnContextInput,
+            WorkspaceTargetProfile, resolve_repo_baseline_profile, resolve_workspace_turn_context,
+        };
+        use vox_orchestrator::models::{
+            CandidateScope, ModelCapabilities, ModelRegistry, ModelSelectionRequest, ModelSpec,
+            ProviderType, SelectionIntent, StrengthTag, TaskCategory, decide,
+        };
+
+        let make_spec = |id: &str| ModelSpec {
+            id: id.into(),
+            canonical_slug: id.into(),
+            provider: "vox-local".into(),
+            provider_type: ProviderType::VoxLocal,
+            max_tokens: 32_768,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            observed_cost_per_1k: None,
+            strengths: vec![StrengthTag::Codegen, StrengthTag::Generalist],
+            capabilities: ModelCapabilities::default(),
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: vox_orchestrator::mode::PricingSource::Bootstrap,
+            supported_parameters: vec![],
+        };
+        let mut reg = ModelRegistry::default();
+        reg.register(make_spec("mens/vox-lang-qwen3-4b"));
+        reg.register(make_spec("mens/vox-arch-qwen3-9b"));
+        reg.register(make_spec("qwen3-coder-30b-base"));
+        let skill_reg = vox_skills::new_registry_arc();
+        let turn_ctx = TurnContext::default();
+
+        // Scenario 1: Pure .vox application repository
+        let vox_app_repo = RepoContextHints {
+            vox_project: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_repo_baseline_profile(vox_app_repo),
+            WorkspaceTargetProfile::VoxApp
+        );
+        let ctx1 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add a table query for users",
+            active_file: Some("src/users.vox"),
+            repo_hints: vox_app_repo,
+            ..Default::default()
+        });
+        assert_eq!(ctx1.target, WorkspaceTargetProfile::VoxApp);
+        assert_eq!(ctx1.preferred_mens_spoke.as_deref(), Some("vox-lang"));
+        assert!(super::build_workspace_baseline_intro(ctx1.target).contains("Option[T]"));
+        let mut intent1 = SelectionIntent::for_task(TaskCategory::CodeGen);
+        intent1.prefer_local = true;
+        intent1.workspace_context = Some(ctx1.clone());
+        let mut req1 = ModelSelectionRequest::from_intent(intent1);
+        req1.candidate_scope = CandidateScope::LocalOnly;
+        let d1 = decide(&req1, &reg).expect("s1 model");
+        assert!(
+            d1.selected_model.contains("vox-lang"),
+            "got {}",
+            d1.selected_model
+        );
+
+        // Scenario 2: Vox monorepo editing Rust architecture (.rs)
+        let vox_monorepo = RepoContextHints {
+            is_vox_monorepo: true,
+            cargo_workspace: true,
+            node_workspace: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_repo_baseline_profile(vox_monorepo),
+            WorkspaceTargetProfile::VoxArch
+        );
+        let ctx2 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "refactor orchestrator router",
+            active_file: Some("crates/vox-orchestrator/src/models/select.rs"),
+            repo_hints: vox_monorepo,
+            ..Default::default()
+        });
+        assert_eq!(ctx2.target, WorkspaceTargetProfile::VoxArch);
+        assert_eq!(ctx2.preferred_mens_spoke.as_deref(), Some("vox-arch"));
+        assert!(super::build_workspace_baseline_intro(ctx2.target).contains("vox-crypto"));
+        let mut intent2 = SelectionIntent::for_task(TaskCategory::CodeGen);
+        intent2.prefer_local = true;
+        intent2.workspace_context = Some(ctx2.clone());
+        let mut req2 = ModelSelectionRequest::from_intent(intent2);
+        req2.candidate_scope = CandidateScope::LocalOnly;
+        let d2 = decide(&req2, &reg).expect("s2 model");
+        assert!(
+            d2.selected_model.contains("vox-arch"),
+            "got {}",
+            d2.selected_model
+        );
+
+        // Scenario 3: Vox monorepo editing a .vox file (turn-level override to VoxApp)
+        let ctx3 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "fix golden component",
+            active_file: Some("examples/golden/hello.vox"),
+            repo_hints: vox_monorepo,
+            ..Default::default()
+        });
+        assert_eq!(ctx3.target, WorkspaceTargetProfile::VoxApp);
+        assert_eq!(ctx3.preferred_mens_spoke.as_deref(), Some("vox-lang"));
+
+        // Scenario 4: Vox monorepo editing TypeScript UI (turn-level override to TypeScript)
+        let ctx4 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "fix toolbar layout",
+            active_file: Some("crates/vox-gui/ui/src/App.tsx"),
+            repo_hints: vox_monorepo,
+            ..Default::default()
+        });
+        assert_eq!(ctx4.target, WorkspaceTargetProfile::TypeScript);
+        assert_eq!(ctx4.language, CodeLanguage::TypeScript);
+        assert!(ctx4.preferred_mens_spoke.is_none());
+        assert!(ctx4.excluded_mens_spokes.iter().any(|s| s == "vox-lang"));
+        assert!(ctx4.excluded_mens_spokes.iter().any(|s| s == "vox-arch"));
+        let mut intent4 = SelectionIntent::for_task(TaskCategory::CodeGen);
+        intent4.prefer_local = true;
+        intent4.workspace_context = Some(ctx4.clone());
+        let mut req4 = ModelSelectionRequest::from_intent(intent4);
+        req4.candidate_scope = CandidateScope::LocalOnly;
+        let d4 = decide(&req4, &reg).expect("s4 model");
+        assert_eq!(d4.selected_model, "qwen3-coder-30b-base");
+
+        // Scenario 5: External Rust repository (excludes Vox adapters & skips monorepo write bans)
+        let ext_rust_repo = RepoContextHints {
+            cargo_package: true,
+            ..Default::default()
+        };
+        let ctx5 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "hash request body with sha2",
+            active_file: Some("src/hash.rs"),
+            repo_hints: ext_rust_repo,
+            ..Default::default()
+        });
+        assert_eq!(ctx5.target, WorkspaceTargetProfile::RustExternal);
+        assert!(ctx5.preferred_mens_spoke.is_none());
+        let ext_guard = preflight_check_write_guards_for_repo(
+            "src/hash.rs",
+            "use sha2::Sha256;\npub fn h() {}\n",
+            None,
+            ext_rust_repo.is_vox_monorepo,
+        );
+        assert!(ext_guard.banned_imports.is_empty());
+        let mono_guard = preflight_check_write_guards_for_repo(
+            "crates/foo/src/hash.rs",
+            "use sha2::Sha256;\npub fn h() {}\n",
+            None,
+            vox_monorepo.is_vox_monorepo,
+        );
+        assert!(!mono_guard.banned_imports.is_empty());
+
+        // Scenario 6: Pure Python repo (table/query SQL prompt must NOT misclassify as VoxLang)
+        let py_repo = RepoContextHints {
+            python_project: true,
+            ..Default::default()
+        };
+        let ctx6 = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "write a sqlalchemy table query for active orders",
+            active_file: Some("app/orders.py"),
+            repo_hints: py_repo,
+            ..Default::default()
+        });
+        assert_eq!(ctx6.target, WorkspaceTargetProfile::Python);
+        assert!(ctx6.preferred_mens_spoke.is_none());
+        let (_, spoke6, _) = select_tools_for_turn_ranked_with_context(
+            vox_mcp_registry::TOOL_REGISTRY,
+            &skill_reg,
+            &turn_ctx,
+            "write a sqlalchemy table query for active orders",
+            None,
+            Some(&ctx6),
+        );
+        assert_ne!(
+            spoke6,
+            Some(vox_corpus::training::contract::OrganicSpokeKind::VoxLang),
+            "Python SQL table/query prompt must never classify as VoxLang"
+        );
+        let mut vars6 = build_live_runtime_vars(std::path::Path::new("/tmp"), "2026-12-24", None);
+        vars6.workspace_target = ctx6.target.as_str().to_string();
+        vars6.code_language = ctx6.language.as_str().to_string();
+        vars6.detection_reason = ctx6.reason.clone();
+        vars6.spoke_policy = ctx6.spoke_policy.to_label();
+        let rider6 = build_volatile_turn_system_rider((), None, &vars6);
+        assert!(rider6.contains("Workspace Target: python"));
+        assert!(rider6.contains("Code Language: python"));
+
+        // Scenario 7: Pure Go repo + explicit overrides (target_profile & spoke_policy)
+        let go_repo = RepoContextHints {
+            go_module: true,
+            ..Default::default()
+        };
+        let ctx7_auto = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add http handler",
+            active_file: Some("cmd/api/main.go"),
+            repo_hints: go_repo,
+            ..Default::default()
+        });
+        assert_eq!(ctx7_auto.target, WorkspaceTargetProfile::Go);
+        assert_eq!(ctx7_auto.language, CodeLanguage::Go);
+        assert!(ctx7_auto.preferred_mens_spoke.is_none());
+
+        let pin_vox = SpokeRoutingPolicy::PinSpoke("vox-lang".into());
+        let ctx7_override = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "add http handler",
+            active_file: Some("cmd/api/main.go"),
+            explicit_target: Some(WorkspaceTargetProfile::VoxApp),
+            spoke_policy: Some(&pin_vox),
+            repo_hints: go_repo,
+            ..Default::default()
+        });
+        assert_eq!(ctx7_override.target, WorkspaceTargetProfile::VoxApp);
+        assert_eq!(
+            ctx7_override.preferred_mens_spoke.as_deref(),
+            Some("vox-lang")
+        );
+
+        let base_only = SpokeRoutingPolicy::BasePlusHarness;
+        let ctx7_base_only = resolve_workspace_turn_context(&TurnContextInput {
+            prompt: "write .vox actor",
+            active_file: Some("src/app.vox"),
+            spoke_policy: Some(&base_only),
+            repo_hints: vox_app_repo,
+            ..Default::default()
+        });
+        assert!(ctx7_base_only.preferred_mens_spoke.is_none());
+        assert!(
+            ctx7_base_only
+                .excluded_mens_spokes
+                .iter()
+                .any(|s| s == "vox-lang")
+        );
+        assert!(
+            ctx7_base_only
+                .excluded_mens_spokes
+                .iter()
+                .any(|s| s == "vox-arch")
+        );
+
+        #[cfg(feature = "oratio-rerank")]
+        {
+            use vox_speech::refine::DomainMode;
+            assert_eq!(
+                DomainMode::from_path("src/users.vox"),
+                Some(DomainMode::Vox)
+            );
+            assert_eq!(
+                DomainMode::from_path("crates/vox-orchestrator/src/models/select.rs"),
+                Some(DomainMode::Rust)
+            );
+            assert_eq!(
+                DomainMode::from_path("crates/vox-gui/ui/src/App.tsx"),
+                Some(DomainMode::TypeScript)
+            );
+            assert_eq!(
+                DomainMode::from_path("app/orders.py"),
+                Some(DomainMode::Python)
+            );
+            assert_eq!(
+                DomainMode::from_path("cmd/api/main.go"),
+                Some(DomainMode::Go)
+            );
+        }
     }
 }

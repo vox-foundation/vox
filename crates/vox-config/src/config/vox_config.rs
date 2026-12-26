@@ -43,6 +43,12 @@ pub struct VoxConfig {
     /// Max retry attempts on a 429 before surfacing the error.
     pub llm_retry_max_attempts: u32,
     pub agent_provider: String,
+    /// Workspace target profile (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`).
+    pub workspace_target_profile: String,
+    /// MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
+    pub spoke_routing_policy: String,
+    /// Oratio dictation domain mode (`auto|general|code|vox|vox_arch|rust|typescript|python|shell`).
+    pub oratio_domain_mode: String,
 }
 
 impl Default for VoxConfig {
@@ -89,6 +95,9 @@ impl Default for VoxConfig {
                 4
             },
             agent_provider: "openclaw".to_string(),
+            workspace_target_profile: "auto".to_string(),
+            spoke_routing_policy: "auto".to_string(),
+            oratio_domain_mode: "auto".to_string(),
         }
     }
 }
@@ -101,5 +110,25 @@ mod budget_warn_threshold_tests {
     fn default_budget_warn_threshold_is_80_percent() {
         let cfg = VoxConfig::default();
         assert!((cfg.budget_warn_threshold_pct - 0.8).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn workspace_context_and_spoke_policy_fields_default_to_auto_and_roundtrip_toml() {
+        let cfg = VoxConfig::default();
+        assert_eq!(cfg.workspace_target_profile, "auto");
+        assert_eq!(cfg.spoke_routing_policy, "auto");
+        assert_eq!(cfg.oratio_domain_mode, "auto");
+
+        let parsed: VoxConfig = toml::from_str(
+            r#"
+workspace_target_profile = "python"
+spoke_routing_policy = "base_plus_harness"
+oratio_domain_mode = "python"
+"#,
+        )
+        .expect("parse partial VoxConfig");
+        assert_eq!(parsed.workspace_target_profile, "python");
+        assert_eq!(parsed.spoke_routing_policy, "base_plus_harness");
+        assert_eq!(parsed.oratio_domain_mode, "python");
     }
 }

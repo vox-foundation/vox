@@ -334,6 +334,50 @@ fn decide_inner(
         candidates = healthy;
     }
 
+    // ROUTE-01 / ROUTE-02: Workspace-aware MENS domain adapter exclusion & explicit spoke pinning.
+    // On foreign-language or BasePlusHarness turns, exclude mismatched domain LoRAs (`vox-lang`,
+    // `vox-arch`) whenever non-excluded base/harness/cloud candidates exist.
+    if let Some(ref ws_ctx) = request.intent.workspace_context {
+        if !ws_ctx.excluded_mens_spokes.is_empty()
+            && candidates
+                .iter()
+                .any(|m| !model_excluded_by_workspace_context(m, ws_ctx))
+        {
+            let mut allowed = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if model_excluded_by_workspace_context(&m, ws_ctx) {
+                    rejection_reasons.push(format!(
+                        "{} excluded: MENS domain adapter mismatched for workspace target {} (policy={})",
+                        m.id,
+                        ws_ctx.target.as_str(),
+                        ws_ctx.spoke_policy.to_label()
+                    ));
+                } else {
+                    allowed.push(m);
+                }
+            }
+            candidates = allowed;
+        }
+        if let crate::mode::SpokeRoutingPolicy::PinSpoke(ref pinned_spoke) = ws_ctx.spoke_policy
+            && candidates
+                .iter()
+                .any(|m| model_matches_preferred_spoke(m, pinned_spoke))
+        {
+            let mut pinned = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if model_matches_preferred_spoke(&m, pinned_spoke) {
+                    pinned.push(m);
+                } else {
+                    rejection_reasons.push(format!(
+                        "{} demoted: explicit spoke pin `pin:{}` matched preferred adapter",
+                        m.id, pinned_spoke
+                    ));
+                }
+            }
+            candidates = pinned;
+        }
+    }
+
     // MODE-04: When `!request.intent.prefer_local`, do not let `ProviderType::VoxLocal` preempt
     // keyed cloud models unless a local VoxLocal endpoint is actually configured or reachable.
     // (`prefer_local == true` spoke/flywheel callers remain 100% untouched.)
@@ -1372,6 +1416,8 @@ pub struct SelectionIntent {
     /// A `supported_parameters` registry key that earns a score bonus (soft, never a filter).
     /// Callers needing a hard requirement check the selected spec themselves.
     pub required_param: Option<&'static str>,
+    /// Optional resolved workspace/turn target profile & MENS spoke routing policy (`ROUTE-01..02`).
+    pub workspace_context: Option<crate::mode::ResolvedWorkspaceContext>,
 }
 
 impl SelectionIntent {
@@ -1390,10 +1436,9 @@ impl SelectionIntent {
             allow_free_in_performance_mode: false,
             context_fill_ratio: None,
             required_param: None,
+            workspace_context: None,
         }
     }
-
-    /// Pre-baked intent for the `vox repair` 3-attempt LLM loop.
     #[must_use]
     pub fn repair_loop() -> Self {
         Self {
@@ -1684,6 +1729,49 @@ fn supports_intent_constraints(m: &ModelSpec, intent: &SelectionIntent) -> bool 
     true
 }
 
+/// Returns `true` when `m` is a MENS domain-specialized local model/adapter excluded by `ws_ctx` (`ROUTE-01`).
+pub(crate) fn model_excluded_by_workspace_context(
+    m: &ModelSpec,
+    ws_ctx: &crate::mode::ResolvedWorkspaceContext,
+) -> bool {
+    let is_mens_local = matches!(
+        m.provider_type,
+        ProviderType::VoxLocal | ProviderType::OmlxLocal
+    ) || m.id.to_ascii_lowercase().starts_with("mens/")
+        || m.canonical_slug.to_ascii_lowercase().starts_with("mens/");
+    if !is_mens_local {
+        return false;
+    }
+    if ws_ctx.excludes_mens_model_id(&m.id) || ws_ctx.excludes_mens_model_id(&m.canonical_slug) {
+        return true;
+    }
+    m.supported_parameters.iter().any(|p| {
+        p.strip_prefix("omlx_spoke:")
+            .is_some_and(|spoke| ws_ctx.excludes_mens_model_id(spoke))
+    })
+}
+
+/// Returns `true` when `m` matches `preferred_spoke` via model id, slug, or `omlx_spoke:` tag (`ROUTE-02`).
+pub(crate) fn model_matches_preferred_spoke(m: &ModelSpec, preferred_spoke: &str) -> bool {
+    let norm = preferred_spoke.trim().to_ascii_lowercase();
+    if norm.is_empty() {
+        return false;
+    }
+    let norm_us = norm.replace('-', "_");
+    let id_lower = m.id.to_ascii_lowercase();
+    let slug_lower = m.canonical_slug.to_ascii_lowercase();
+    id_lower.contains(&norm)
+        || id_lower.contains(&norm_us)
+        || slug_lower.contains(&norm)
+        || slug_lower.contains(&norm_us)
+        || m.supported_parameters.iter().any(|p| {
+            p.strip_prefix("omlx_spoke:").is_some_and(|s| {
+                let sl = s.trim().to_ascii_lowercase();
+                sl == norm || sl == norm_us
+            })
+        })
+}
+
 /// Lightweight scoring used by the `prefer_local` subset ranker.
 fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     let mut s = 1.0;
@@ -1697,12 +1785,28 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     if let Some(ref prior) = m.capabilities.quality_prior {
         s += prior.value * 0.4;
     }
-    if matches!(
-        m.provider_type,
-        ProviderType::VoxLocal | ProviderType::OmlxLocal
-    ) && m.capabilities.writes_vox
+    let vox_app_eligible = intent
+        .workspace_context
+        .as_ref()
+        .is_none_or(|ctx| ctx.target == crate::mode::WorkspaceTargetProfile::VoxApp);
+    if vox_app_eligible
+        && matches!(
+            m.provider_type,
+            ProviderType::VoxLocal | ProviderType::OmlxLocal
+        )
+        && m.capabilities.writes_vox
     {
         s += 0.1;
+    }
+    if let Some(ref ws_ctx) = intent.workspace_context {
+        if let Some(ref pref_spoke) = ws_ctx.preferred_mens_spoke
+            && model_matches_preferred_spoke(m, pref_spoke)
+        {
+            s += 0.35;
+        }
+        if model_excluded_by_workspace_context(m, ws_ctx) {
+            s -= 0.5;
+        }
     }
     if intent.caller_hint == Some("context_condense") {
         let lower_id = m.id.to_ascii_lowercase();
@@ -1748,7 +1852,6 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     s += (m.capabilities.max_context as f64).log10().max(0.0) / 100.0;
     s
 }
-
 /// Convenience: build a fresh registry from cache + run [`select`].
 pub fn select_with_default_registry(intent: &SelectionIntent) -> Option<SelectionOutcome> {
     let registry = ModelRegistry::from_cache();

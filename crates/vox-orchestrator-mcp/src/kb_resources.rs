@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use rmcp::model::{RawResourceTemplate, ResourceTemplate};
+use rmcp::model::ResourceTemplate;
 use vox_cli_core::daemon_ipc::orchestrator_daemon_ensure::OrchestratorDaemonEnsure;
 use vox_search::library::corpus::walk_corpus;
 
@@ -75,12 +75,9 @@ pub async fn read_kb_resource(
 /// The two URI templates a host can use to discover KB resources.
 pub fn kb_resource_templates() -> Vec<ResourceTemplate> {
     let t = |uri: &str, name: &str, what: &str| {
-        ResourceTemplate::new(
-            RawResourceTemplate::new(uri, name)
-                .with_description(format!("{what} from the curated KB Library (docs/src)"))
-                .with_mime_type(MIME),
-            None,
-        )
+        ResourceTemplate::new(uri, name)
+            .with_description(format!("{what} from the curated KB Library (docs/src)"))
+            .with_mime_type(MIME)
     };
     vec![
         t(

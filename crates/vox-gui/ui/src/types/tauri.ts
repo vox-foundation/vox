@@ -122,6 +122,8 @@ export interface SessionChatPostureDto {
   compaction_strategy?: 'balanced' | 'aggressive' | 'conservative' | string | null;
   research_mode?: 'off' | 'auto' | 'fast' | 'deep' | string | null;
   domain_mode?: string | null;
+  target_profile?: string | null;
+  spoke_policy?: string | null;
 }
 
 /** Turn-level BPE compaction audit receipt emitted by `vox_chat_message`. */
@@ -147,6 +149,11 @@ export interface PostureAuditDto {
   research_mode?: string | null;
   domain_mode?: string | null;
   classified_spoke?: string | null;
+  workspace_target?: string | null;
+  code_language?: string | null;
+  spoke_policy?: string | null;
+  detection_tier?: string | null;
+  detection_reason?: string | null;
   hydrated_from_session_posture: boolean;
 }
 
@@ -183,6 +190,10 @@ export interface ChatPayload {
   cv_mode?: 'off' | 'auto' | 'dom' | 'vlm' | 'deep_audit' | string | null;
   /** Chat In-Place CV Flywheel pass budget (`0..=5`). */
   cv_max_passes?: number | null;
+  /** Explicit workspace target profile override (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`). */
+  target_profile?: string | null;
+  /** Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`). */
+  spoke_policy?: string | null;
   /** Explicit model pick for this submit; maps to the model_override enqueue hint. */
   model_override?: string | null;
   /**

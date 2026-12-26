@@ -11,9 +11,9 @@
     "test:ingest": "tsx src/ingest/artifacts.test.ts"
   },
   "dependencies": {
-    "@xyflow/react": "^12.11.6",
-    "framer-motion": "^14.9.0",
-    "lucide-react": "^1.91.0",
+    "@xyflow/react": "^13.1.0",
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -27,9 +27,9 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "tsx": "^4.23.16",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.76.0",
-    "tsx": "^4.23.16",
-    "vite": "^8.4.3"
+    "vite": "^8.4.4"
   }
 }

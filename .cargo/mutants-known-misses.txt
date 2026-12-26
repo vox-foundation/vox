@@ -1,0 +1,629 @@
+# Missed mutants of vox-compiler accepted as existing test debt (#585).
+# The nightly fails only on a miss that is not listed here. One line per miss,
+# `path: mutation` (no line:column); a line repeated N times allows N of them.
+# Delete lines as tests are written (the job summary lists the caught ones).
+# Seeded 2026-12-25 from the logs of past nightlies: 41 of 128 shards. For the
+# rest, run the workflow with `seed: true` and add the mutants-missed-* artifacts.
+crates/vox-compiler/src/eval/builtins.rs: delete ! in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete ! in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "abs" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "abs" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "ceil" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "char_at" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "chars" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "chars_count" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "contains_key" | "has_key" | "has" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "count" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "ends_with" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "err" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "expect" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "floor" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "get" | "at" | "pointer" | "as_object" | "as_array" | "length" | "keys" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "get" | "get_or" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "has" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "index_of" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "insert" | "set" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_alnum" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_alpha" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_digit" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_empty" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_lower" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "is_upper" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "items" | "entries" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "len" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "max" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "min" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "ok" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "ord" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "remove" | "delete" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "repeat" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "round" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "slice" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "sqrt" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "starts_with" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_float" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_int" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_lower" | "to_lowercase" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_str" | "to_string" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_str" | "to_string" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_str" | "to_string" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "to_string" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "trim_end" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "trim_start" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "unwrap_or" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "unwrap_or_default" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "unwrap_or_default" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "update" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm "values" in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm (VoxValue::Str(x), VoxValue::Str(y)) in vox_value_cmp
+crates/vox-compiler/src/eval/builtins.rs: delete match arm Some("secrets") in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm Some(VoxValue::Int(m)) in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: delete match arm Some(VoxValue::Int(m)) in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace != with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace != with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace != with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace != with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace != with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace + with * in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace + with - in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace += with *= in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace += with -= in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace < with <= in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace < with == in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace < with > in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace == with != in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace == with != in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace == with != in call_builtin_method
+crates/vox-compiler/src/eval/builtins.rs: replace http_blocking_post_json -> Result<String, String> with Ok("xyzzy".into())
+crates/vox-compiler/src/eval/builtins.rs: replace http_blocking_post_json -> Result<String, String> with Ok(String::new())
+crates/vox-compiler/src/eval/builtins.rs: replace match guard n >= 0 with true in call_builtin_method
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("env", "none") in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("env", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("fs", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("io", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("net" | "http", "none") in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("net" | "http", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("process" | "secrets" | "agentos", "none") in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("process" | "secrets" | "agentos", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("random", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm ("time", _) in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: delete match arm (None, Some(b)) in CapabilitySet::merge
+crates/vox-compiler/src/eval/caps.rs: delete match arm (None, Some(b)) in CapabilitySet::merge
+crates/vox-compiler/src/eval/caps.rs: delete match arm (Some(a), Some(b)) in CapabilitySet::merge
+crates/vox-compiler/src/eval/caps.rs: replace && with || in CapabilitySet::allows_versioned_snapshot
+crates/vox-compiler/src/eval/caps.rs: replace < with <= in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: replace match guard r.starts_with("frozen=") with true in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: replace match guard r.starts_with("ro=") || r.starts_with("rw=") with true in CapabilitySet::parse
+crates/vox-compiler/src/eval/caps.rs: replace match guard self.allowed.contains("time") with true in CapabilitySet::to_tokens
+crates/vox-compiler/src/eval/caps.rs: replace |= with &= in CapabilitySet::merge
+crates/vox-compiler/src/eval/db.rs: delete ! in eval_predicate
+crates/vox-compiler/src/eval/db.rs: delete match arm "contains" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm "eq" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm "gt" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm "lt" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm "lte" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm "neq" in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm (Bool(x), Bool(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (Decimal(x), Decimal(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (Float(x), Float(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (Float(x), Int(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (Int(x), Float(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (Str(x), Str(y)) in vox_cmp
+crates/vox-compiler/src/eval/db.rs: delete match arm (VoxValue::List(items), w) in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm (VoxValue::Str(h), VoxValue::Str(w)) in apply_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Contains{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Eq{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Gt{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Lte{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Lt{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm HirDbPredicate::Neq{..} in predicate_op
+crates/vox-compiler/src/eval/db.rs: delete match arm VoxValue::Int(n) in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace != with == in apply_op
+crates/vox-compiler/src/eval/db.rs: replace != with == in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace += with *= in take
+crates/vox-compiler/src/eval/db.rs: replace == with != in apply_op
+crates/vox-compiler/src/eval/db.rs: replace == with != in apply_op
+crates/vox-compiler/src/eval/db.rs: replace == with != in apply_op
+crates/vox-compiler/src/eval/db.rs: replace == with != in apply_op
+crates/vox-compiler/src/eval/db.rs: replace == with != in eval_predicate
+crates/vox-compiler/src/eval/db.rs: replace == with != in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace == with != in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace == with != in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace == with != in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace match guard plan.has_limit with false in execute_db_plan
+crates/vox-compiler/src/eval/db.rs: replace match guard plan.has_limit with true in execute_db_plan
+crates/vox-compiler/src/eval/expr.rs: delete ! in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete ! in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete - in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete - in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm "workflow_wait_signal" in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::List(items), "all") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::List(items), "any") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::List(items), "for_each") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::Object(fields), VoxValue::Str(key)) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::Option(opt), "filter") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::Result(res), "and_then") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm (VoxValue::Result(res), "map") in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: delete match arm HirExpr::Ident(name, _) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm Some(VoxValue::Int(c)) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm Some(VoxValue::List(ls)) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm VoxValue::Constructor(name) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm VoxValue::_Break in eval_expr
+crates/vox-compiler/src/eval/expr.rs: delete match arm VoxValue::_Return(_) | VoxValue::_Panic(_) | VoxValue::_Denied(_) in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace && with || in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace && with || in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace && with || in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace * with + in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace * with + in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace * with / in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace * with / in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace + with * in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace + with * in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace + with - in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with + in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with + in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with + in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with / in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with / in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace - with / in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace -= with += in apply_closure
+crates/vox-compiler/src/eval/expr.rs: replace -= with += in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: replace -= with /= in apply_closure
+crates/vox-compiler/src/eval/expr.rs: replace -= with /= in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: replace / with % in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace / with % in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace / with * in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace / with * in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with <= in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with <= in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with == in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with == in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with > in apply_closure_method
+crates/vox-compiler/src/eval/expr.rs: replace < with > in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace < with > in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace <= with > in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace <= with > in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace == with != in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace == with != in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace == with != in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace == with != in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace == with != in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with < in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with < in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with == in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with == in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with >= in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace > with >= in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace >= with < in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace >= with < in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace match guard eval_args.is_empty() with false in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace match guard eval_args.is_empty() with true in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace match guard eval_args.len() == 1 with true in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace match guard eval_args.len() == 1 with true in eval_expr
+crates/vox-compiler/src/eval/expr.rs: replace || with && in eval_expr
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete - in interp_process_run_capture_lines
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "csv" in interp_io_open
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "csv" in interp_io_serialize
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "json" in interp_io_open
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "toml" in interp_io_open
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "toml" in interp_io_serialize
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "yaml" | "yml" in interp_io_open
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm "yaml" | "yml" in interp_io_serialize
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm serde_json::Value::Array(rows) in interp_csv_save_from_json
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm serde_json::Value::Bool(b) in json_scalar_to_string
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm serde_json::Value::Null in json_scalar_to_string
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm serde_json::Value::Number(n) in json_scalar_to_string
+crates/vox-compiler/src/eval/shell_stdlib.rs: delete match arm serde_json::Value::String(s) in json_scalar_to_string
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace != with == in interp_process_run_capture_lines
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace && with || in interp_toml_parse
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace == with != in interp_toml_parse
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_csv_parse_records -> Result<serde_json::Value, String> with Ok(Default::default())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_csv_render -> Result<String, String> with Ok("xyzzy".into())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_csv_render -> Result<String, String> with Ok(String::new())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_csv_save_from_json -> Result<String, String> with Ok("xyzzy".into())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_csv_save_from_json -> Result<String, String> with Ok(String::new())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_fs_list_dir_detailed -> Result<Vec<InterpFileRecord>, String> with Ok(vec![])
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_io_open -> Result<serde_json::Value, String> with Ok(Default::default())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_io_save -> Result<(), String> with Ok(())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_process_run_capture_json -> Result<serde_json::Value, String> with Ok(Default::default())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_process_run_capture_lines -> Result<Vec<String>, String> with Ok(vec!["xyzzy".into()])
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_process_run_capture_lines -> Result<Vec<String>, String> with Ok(vec![String::new()])
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_process_run_capture_lines -> Result<Vec<String>, String> with Ok(vec![])
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_toml_parse -> Result<serde_json::Value, String> with Ok(Default::default())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_toml_render -> Result<String, String> with Ok(String::new())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_yaml_parse -> Result<serde_json::Value, String> with Ok(Default::default())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_yaml_render -> Result<String, String> with Ok("xyzzy".into())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace interp_yaml_render -> Result<String, String> with Ok(String::new())
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace json_scalar_to_string -> String with "xyzzy".into()
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace json_scalar_to_string -> String with String::new()
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace match guard map.len() == 1 && map.contains_key(VOX_TOML_JSON_ROOT_KEY) with false in interp_toml_parse
+crates/vox-compiler/src/eval/shell_stdlib.rs: replace match guard map.len() == 1 && map.contains_key(VOX_TOML_JSON_ROOT_KEY) with true in interp_toml_parse
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::Object(_) in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::Str(_) in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::Str(key) in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::_Break in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::_Break in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::_Continue in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::_Continue in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: delete match arm VoxValue::_Return(r) in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: replace && with || in eval_pattern
+crates/vox-compiler/src/eval/stmt.rs: replace && with || in eval_pattern
+crates/vox-compiler/src/eval/stmt.rs: replace < with <= in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: replace == with != in eval_pattern
+crates/vox-compiler/src/eval/stmt.rs: replace == with != in eval_stmt
+crates/vox-compiler/src/eval/stmt.rs: replace apply_pop_side_effect with ()
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Constructor(a), Self::Constructor(b)) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Match(a), Self::Match(b)) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Null, Self::Null) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Object(a), Self::Object(b)) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Regex(a), Self::Regex(b)) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Tagged{name:na, fields:fa,}, Self::Tagged{name:nb, fields:fb,},) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: delete match arm (Self::Tuple(a), Self::Tuple(b)) in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace && with || in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/eval/value.rs: replace == with != in <impl PartialEq for VoxValue>::eq
+crates/vox-compiler/src/fmt/expr.rs: delete ! in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: delete match arm Expr::BoolLit{value, ..} in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: delete match arm Expr::Call{callee, args, ..} in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: delete match arm Expr::FloatLit{value, ..} in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: delete match arm Expr::If{condition, then_body, else_body, ..} in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: delete match arm TypeExpr::Generic{name, args, ..} in Printer::print_type
+crates/vox-compiler/src/fmt/expr.rs: replace > with < in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: replace > with < in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with < in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with < in Printer::print_type
+crates/vox-compiler/src/fmt/expr.rs: replace > with == in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: replace > with == in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with == in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with == in Printer::print_type
+crates/vox-compiler/src/fmt/expr.rs: replace > with >= in Printer::print_expr
+crates/vox-compiler/src/fmt/expr.rs: replace > with >= in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with >= in Printer::print_pattern
+crates/vox-compiler/src/fmt/expr.rs: replace > with >= in Printer::print_type
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_reactive_component
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_typedef
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_typedef
+crates/vox-compiler/src/fmt/printer.rs: delete ! in Printer::print_v0_component
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::AgentDef(a) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Config(c) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Const(c) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Environment(e) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Example(e) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Fragment(f) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::HttpRoute(h) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Import(i) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::McpResource(m) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::McpTool(m) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::ReactiveComponent(r) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::ReactiveModule(rm) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Routes(r) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Scheduled(s) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Skill(s) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Table(t) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::Test(t) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::TypeDef(t) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: delete match arm Decl::V0Component(v) in Printer::print_decl
+crates/vox-compiler/src/fmt/printer.rs: replace != with == in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: replace && with || in Printer::print_module
+crates/vox-compiler/src/fmt/printer.rs: replace += with *= in Printer::indent
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_fragment_decl
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_module
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_reactive_component
+crates/vox-compiler/src/fmt/printer.rs: replace > with < in Printer::print_typedef
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_fragment_decl
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_module
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_reactive_component
+crates/vox-compiler/src/fmt/printer.rs: replace > with == in Printer::print_typedef
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_environment
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_fragment_decl
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_import
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_module
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_reactive_component
+crates/vox-compiler/src/fmt/printer.rs: replace > with >= in Printer::print_typedef
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::dedent with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::indent with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_environment with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_fragment_decl with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_import with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_reactive_component with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_reactive_module_decl with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_typedef with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::print_v0_component with ()
+crates/vox-compiler/src/fmt/printer.rs: replace Printer::write_indent with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace for_each_hir_expr_in_module_mut with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_arg with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_arg_mut with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_expr_mut with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_reactive_member with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_reactive_member_mut with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_stmt_mut with ()
+crates/vox-compiler/src/hir/db_op_walk.rs: replace walk_stmts_mut with ()
+crates/vox-compiler/src/hir/def_map.rs: replace DefMap::lookup -> Option<DefId> with None
+crates/vox-compiler/src/hir/def_map.rs: replace DefMap::pop_scope with ()
+crates/vox-compiler/src/hir/def_map.rs: replace DefMap::push_scope with ()
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace == with != in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace has_async_expr -> bool with false
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace has_async_stmt -> bool with false
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace has_async_stmts -> bool with false
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_expr
+crates/vox-compiler/src/hir/lower/async_flags.rs: replace || with && in has_async_stmt
+crates/vox-compiler/src/hir/lower/contracts.rs: delete ! in LowerCtx::inject_contracts
+crates/vox-compiler/src/hir/lower/contracts.rs: delete match arm HirStmt::Assign{value, target, ..} in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: delete match arm HirStmt::Expr{expr, ..} in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: delete match arm HirStmt::Let{value, ..} in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: delete match arm HirStmt::Return{value, span} in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: delete match arm HirStmt::While{body:b, ..} | HirStmt::Loop{body:b, ..} in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with *= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace += with -= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace < with <= in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace < with == in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace < with > in LowerCtx::inject_postconditions_before_returns
+crates/vox-compiler/src/hir/lower/contracts.rs: replace LowerCtx::inject_postconditions_before_returns with ()
+crates/vox-compiler/src/hir/lower/contracts.rs: replace LowerCtx::inject_postconditions_into_expr with ()
+crates/vox-compiler/src/hir/lower/db_select_normalize.rs: replace == with != in reorder_db_select_cols
+crates/vox-compiler/src/hir/lower/db_select_normalize.rs: replace == with != in reorder_db_select_cols
+crates/vox-compiler/src/hir/lower/db_select_normalize.rs: replace normalize_db_select_projections with ()
+crates/vox-compiler/src/hir/lower/db_select_normalize.rs: replace normalize_select_at_expr with ()
+crates/vox-compiler/src/hir/lower/db_select_normalize.rs: replace reorder_db_select_cols with ()
+crates/vox-compiler/src/hir/lower/decl.rs: delete ! in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: delete match arm TypeExpr::Named{name, ..} in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace && with || in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace == with != in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace == with != in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace LowerCtx::lower_actor_handlers -> Vec<HirFn> with vec![]
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/decl.rs: replace || with && in LowerCtx::lower_fn
+crates/vox-compiler/src/hir/lower/expr.rs: delete ! in LowerCtx::lower_method_call_expr
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete ! in extract_db_query_chain
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "all" in db_table_op_from_field
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "all" in extract_count_chain_args
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "contains" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "eq" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "fts" | "search" in apply_using
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "gt" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "in" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "is_null" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "lt" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "lte" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "neq" in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "update" in db_table_op_from_field
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm "vector" in apply_using
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in apply_live
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in apply_order_by
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in apply_scope
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in apply_using
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in parse_select_columns
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in parse_select_columns
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::Ident{name, ..} in parse_select_columns
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::ListLit{elements, ..} in parse_select_columns
+crates/vox-compiler/src/hir/lower/expr_db.rs: delete match arm Expr::StringLit{value, ..} in parse_select_columns
+crates/vox-compiler/src/hir/lower/expr_db.rs: replace == with != in parse_where_object_predicate
+crates/vox-compiler/src/hir/lower/expr_db.rs: replace match guard args.is_empty() with true in extract_db_query_chain
+crates/vox-compiler/src/hir/lower/expr_db.rs: replace || with && in apply_order_by
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "bool" in as_method_for_type
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "bool" in scalar_zero
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "float" in as_method_for_type
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "float" in scalar_zero
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "int" in scalar_zero
+crates/vox-compiler/src/hir/lower/json_as.rs: delete match arm "str" in as_method_for_type
+crates/vox-compiler/src/hir/lower/json_as.rs: replace && with || in build_from_json
+crates/vox-compiler/src/hir/lower/json_as.rs: replace + with * in SynthSpans::fresh
+crates/vox-compiler/src/hir/lower/json_as.rs: replace + with * in SynthSpans::fresh
+crates/vox-compiler/src/hir/lower/json_as.rs: replace + with - in SynthSpans::fresh
+crates/vox-compiler/src/hir/lower/json_as.rs: replace == with != in inner_option_as_method
+crates/vox-compiler/src/hir/lower/json_as.rs: replace is_json_type -> bool with false
+crates/vox-compiler/src/hir/nodes/async_view.rs: replace HirAsyncView::is_exhaustive -> bool with false
+crates/vox-compiler/src/hir/nodes/async_view.rs: replace HirAsyncView::is_exhaustive -> bool with true
+crates/vox-compiler/src/hir/nodes/decl.rs: replace HirModule::to_semantic_hir -> SemanticHirModule with Default::default()
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "contains_key" | "has_key" | "has" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "count" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "delete" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "find" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "get" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "get_or" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "insert" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "insert" | "set" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "is_empty" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "items" | "entries" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "keys" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "keys" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "len" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "query" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "remove" | "delete" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "update" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "update" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm "values" in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm Ty::Bool in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm Ty::Float in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm Ty::Int in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm Ty::List(_) in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: delete match arm Ty::Str in BuiltinTypes::lookup_method
+crates/vox-compiler/src/typeck/builtins.rs: replace < with <= in array_op_fn_ty
+crates/vox-compiler/src/typeck/builtins.rs: replace < with == in array_op_fn_ty
+crates/vox-compiler/src/typeck/builtins.rs: replace == with != in BuiltinTypes::register_all
+crates/vox-compiler/src/typeck/builtins.rs: replace == with != in BuiltinTypes::register_all
+crates/vox-compiler/src/typeck/builtins.rs: replace == with != in BuiltinTypes::register_all
+crates/vox-compiler/src/typeck/builtins.rs: replace BuiltinTypes::lookup_var -> Option<Ty> with None
+crates/vox-compiler/src/typeck/checker/expr.rs: delete ! in Checker<'a>::check_db_select_projection
+crates/vox-compiler/src/typeck/checker/expr.rs: delete ! in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete ! in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete ! in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete ! in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdAgentosNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdCryptoNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdCsvNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdEnvNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdFsNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdHttpNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdIoNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdJsonNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdLogNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdMobileNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdPathNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdProcessNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdRegexNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdTimeNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdTomlNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm "StdYamlNs" in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Error in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Error in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Fn(params, ret) in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::List(inner) | Ty::Option(inner) in Checker<'a>::db_query_record_fields
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Map(k, v) in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Named(n) in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Record(fds) | Ty::Table(_, fds, _) | Ty::Collection(_, fds) in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: delete match arm Ty::Result(ok, _) in Checker<'a>::db_query_record_fields
+crates/vox-compiler/src/typeck/checker/expr.rs: replace != with == in Checker<'a>::check_db_select_projection
+crates/vox-compiler/src/typeck/checker/expr.rs: replace && with || in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace && with || in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace && with || in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace && with || in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace && with || in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace += with *= in Checker<'a>::validate_db_predicate
+crates/vox-compiler/src/typeck/checker/expr.rs: replace += with *= in Checker<'a>::validate_db_predicate
+crates/vox-compiler/src/typeck/checker/expr.rs: replace += with -= in Checker<'a>::validate_db_predicate
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace == with != in Checker<'a>::validate_db_predicate
+crates/vox-compiler/src/typeck/checker/expr.rs: replace > with < in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace >= with < in Checker<'a>::validate_db_predicate
+crates/vox-compiler/src/typeck/checker/expr.rs: replace Checker<'a>::check_db_select_projection -> bool with false
+crates/vox-compiler/src/typeck/checker/expr.rs: replace Checker<'a>::check_db_select_projection -> bool with true
+crates/vox-compiler/src/typeck/checker/expr.rs: replace || with && in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/expr.rs: replace || with && in Checker<'a>::check_expr
+crates/vox-compiler/src/typeck/checker/mod.rs: delete ! in Checker<'a>::check_endpoint_fn
+crates/vox-compiler/src/typeck/checker/mod.rs: delete ! in Checker<'a>::check_function
+crates/vox-compiler/src/typeck/checker/mod.rs: delete ! in Checker<'a>::check_function
+crates/vox-compiler/src/typeck/checker/mod.rs: delete ! in Checker<'a>::check_reactive_member
+crates/vox-compiler/src/typeck/checker/mod.rs: delete match arm Ty::List(inner) | Ty::Array(inner) | Ty::Option(inner) | Ty::Stream(inner) | Ty::Set(inner) in ty_contains_py_object
+crates/vox-compiler/src/typeck/checker/mod.rs: delete match arm Ty::Record(fields) in ty_contains_py_object
+crates/vox-compiler/src/typeck/checker/mod.rs: delete match arm Ty::Result(ok, err) | Ty::Map(ok, err) in ty_contains_py_object
+crates/vox-compiler/src/typeck/checker/mod.rs: delete match arm Ty::Tuple(items) in ty_contains_py_object
+crates/vox-compiler/src/typeck/checker/mod.rs: delete match arm crate::hir::HirReactiveMember::Derived(d) in Checker<'a>::check_reactive_component
+crates/vox-compiler/src/typeck/checker/mod.rs: replace += with *= in Checker<'a>::check_reactive_member
+crates/vox-compiler/src/typeck/checker/mod.rs: replace += with *= in Checker<'a>::check_reactive_member
+crates/vox-compiler/src/typeck/checker/mod.rs: replace += with -= in Checker<'a>::check_reactive_member
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_agent with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_agent_handler with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_db_scoped_handler with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_endpoint_fn with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_environment with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_migration_rule with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_reactive_component with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace Checker<'a>::check_reactive_member with ()
+crates/vox-compiler/src/typeck/checker/mod.rs: replace || with && in ty_contains_py_object
+crates/vox-compiler/src/typeck/determinism_lint.rs: delete match arm HirExpr::Call(_, _, _, s) in walk_expr
+crates/vox-compiler/src/typeck/determinism_lint.rs: delete match arm HirExpr::MethodCall(_, _, _, _, s) | HirExpr::Call(_, _, _, s) in walk_expr
+crates/vox-compiler/src/typeck/determinism_lint.rs: replace walk_arg with ()
+crates/vox-compiler/src/typeck/effect_deps_lint.rs: replace collect_unknown_calls_arg with ()
+crates/vox-compiler/src/typeck/form_check.rs: replace && with || in check_forms
+crates/vox-compiler/src/typeck/form_check.rs: replace display_hir_ty -> String with "xyzzy".into()
+crates/vox-compiler/src/typeck/form_check.rs: replace display_hir_ty -> String with String::new()
+crates/vox-compiler/src/typeck/placement.rs: replace is_native_capability -> bool with true
+crates/vox-compiler/src/typeck/placement.rs: replace match guard gui_culprit.is_none() with true in infer
+crates/vox-compiler/src/typeck/placement.rs: replace match guard native_culprit.is_none() with true in infer
+crates/vox-compiler/src/typeck/placement.rs: replace match guard needs_gui with false in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace match guard needs_gui with true in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace match guard needs_native with false in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace match guard needs_native with true in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace match guard needs_native with true in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace || with && in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace || with && in check_override
+crates/vox-compiler/src/typeck/placement.rs: replace || with && in seed_fn
+crates/vox-compiler/src/typeck/placement.rs: replace || with && in seed_fn
+crates/vox-compiler/src/typeck/stale_capture_lint.rs: delete ! in check_component
+crates/vox-compiler/src/typeck/stale_capture_lint.rs: replace && with || in find_stale_captures_in_expr
+crates/vox-compiler/src/typeck/stale_capture_lint.rs: replace match guard e.explicit_deps.is_none() with false in check_component
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::Array(a_inner), Ty::Array(b_inner)) in InferenceContext::unify
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::Float, Ty::Decimal) |(Ty::Decimal, Ty::Float) in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::Int, Ty::Decimal) |(Ty::Decimal, Ty::Int) in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::Int, Ty::Float) |(Ty::Float, Ty::Int) in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::List(ai), Ty::List(bi)) in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::Option(a_inner), Ty::Option(b_inner)) in InferenceContext::unify
+crates/vox-compiler/src/typeck/unify.rs: delete match arm (Ty::TypeVar(id), other) |(other, Ty::TypeVar(id)) in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Collection(name, fields) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Collection(name, fields) in InferenceContext::resolve
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Fn(params, ret) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::List(inner) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::List(inner) | Ty::Set(inner) | Ty::Stream(inner) | Ty::Option(inner) | Ty::Array(inner) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Map(k, v) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Map(k, v) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Option(inner) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Record(fields) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Record(fields) in InferenceContext::resolve
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Record(fields) | Ty::Table(_, fields, _) | Ty::Collection(_, fields) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Result(ok, err) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Set(inner) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Stream(inner) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Table(name, fields, primary_key) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Table(name, fields, primary_key) in InferenceContext::resolve
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Tuple(elems) in InferenceContext::instantiate_inner
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::Tuple(elems) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: delete match arm Ty::TypeVar(other_id) in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: replace == with != in InferenceContext::least_upper_bound
+crates/vox-compiler/src/typeck/unify.rs: replace == with != in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: replace InferenceContext::occurs -> bool with false
+crates/vox-compiler/src/typeck/unify.rs: replace || with && in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: replace || with && in InferenceContext::occurs
+crates/vox-compiler/src/typeck/unify.rs: replace || with && in InferenceContext::occurs

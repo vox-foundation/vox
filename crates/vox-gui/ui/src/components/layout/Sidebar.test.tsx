@@ -109,7 +109,7 @@ describe('Sidebar badges', () => {
 
   it('includes needs-you count in Runs nav aria-label', () => {
     renderSidebar({ needsYouCount: 3 });
-    expect(screen.getByLabelText('Review, 3 items need you')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Review, 3 items need you' })).toBeDefined();
   });
 
   it('uses default Runs aria-label when nothing needs attention', () => {

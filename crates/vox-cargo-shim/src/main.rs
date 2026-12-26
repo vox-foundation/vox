@@ -68,6 +68,7 @@ fn exec_real(
     toolchain: Option<&str>,
     extra_env: Option<&BTreeMap<String, String>>,
 ) -> ! {
+    resolve::restore_default_termination_signals();
     let mut c = Command::new(real);
     if let Some(env_map) = extra_env {
         c.env_clear();
@@ -186,7 +187,7 @@ fn main() {
         }
     };
 
-    let (rest, timeout_secs) = runner::strip_broker_flags(&raw_rest);
+    let (rest, cli_timeout_secs) = runner::strip_broker_flags(&raw_rest);
 
     if std::env::var_os("VOX_BROKER_DEBUG").is_some() {
         eprintln!(
@@ -212,11 +213,62 @@ fn main() {
         exec_real(&real, &rest, depth, tc, None);
     }
 
-    match run_global(&real, &rest, sub, depth, tc, timeout_secs) {
+    match run_global(&real, &rest, sub, depth, tc, cli_timeout_secs) {
         Ok(code) => std::process::exit(code),
         Err(e) => {
+            if let Some(sig) = resolve::received_termination_signal() {
+                std::process::exit(128 + sig);
+            }
             eprintln!("vox-broker: coordinator error ({e}); running cargo directly");
             exec_real(&real, &rest, depth, tc, None);
+        }
+    }
+}
+
+fn heartbeat_duration(env: &BTreeMap<String, String>) -> std::time::Duration {
+    let secs = env
+        .get("VOX_BROKER_HEARTBEAT_SECS")
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or(30);
+    std::time::Duration::from_secs(secs)
+}
+
+fn wait_for_external_cargo_lock(
+    target_dir: &Path,
+    args: &[String],
+    heartbeat: std::time::Duration,
+    sub: &str,
+    cwd: &Path,
+) -> bool {
+    let Some(mut lock_path) = resolve::is_external_cargo_lock_held(target_dir, args) else {
+        return true;
+    };
+    let start = Instant::now();
+    let mut last_log = start;
+    eprintln!(
+        "vox-broker: external/orphan cargo lock held at {} — waiting before claiming global slot ({sub} in {})",
+        lock_path.display(),
+        cwd.display()
+    );
+    loop {
+        if resolve::received_termination_signal().is_some() {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        match resolve::is_external_cargo_lock_held(target_dir, args) {
+            None => return true,
+            Some(p) => {
+                lock_path = p;
+                if !heartbeat.is_zero() && last_log.elapsed() >= heartbeat {
+                    last_log = Instant::now();
+                    eprintln!(
+                        "vox-broker: still waiting for external cargo lock {} (elapsed={}s) — {sub} in {}",
+                        lock_path.display(),
+                        start.elapsed().as_secs(),
+                        cwd.display()
+                    );
+                }
+            }
         }
     }
 }
@@ -247,8 +299,9 @@ fn run_global(
     sub: &str,
     depth: u32,
     toolchain: Option<&str>,
-    timeout_secs: Option<u64>,
+    cli_timeout_secs: Option<u64>,
 ) -> anyhow::Result<i32> {
+    resolve::install_termination_signal_handlers();
     let root = global::global_root();
     let n = global::effective_max_concurrent();
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -277,6 +330,9 @@ fn run_global(
         None => args,
     };
     let effective_sub = if build_args.is_some() { "build" } else { sub };
+    let lane = resolve::classify_build_lane(sub, run_cmd_args, &env);
+    let timeout_secs = runner::resolve_effective_timeout(cli_timeout_secs, lane);
+    let heartbeat = heartbeat_duration(&env);
     let argv_hash = env_filter::argv_hash(run_cmd_args);
     let env_hash = env_filter::env_hash(&env);
     let worktree = resolve::worktree_root_of(&cwd).unwrap_or_else(|| cwd.clone());
@@ -309,18 +365,10 @@ fn run_global(
     let parallelism = std::thread::available_parallelism()
         .map(|p| p.get())
         .unwrap_or(4);
-    let effective_jobs: u32 = if !adaptive_disabled
-        && !env.contains_key("CARGO_BUILD_JOBS")
-        && !resolve::has_explicit_jobs_flag(run_cmd_args)
-    {
-        let j = global::adaptive_build_jobs(parallelism, load_1m);
-        env.insert("CARGO_BUILD_JOBS".into(), j.to_string());
-        j as u32
-    } else {
-        env.get("CARGO_BUILD_JOBS")
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(parallelism as u32)
-    };
+    let caller_jobs = env
+        .get("CARGO_BUILD_JOBS")
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(parallelism as u32);
 
     // Stage A: Attach directly to an active in-flight leader without taking any lock or slot.
     if can_coalesce
@@ -349,12 +397,15 @@ fn run_global(
             code,
             metrics::ChildrenRusage::default(),
             load_1m_x100,
-            effective_jobs,
+            caller_jobs,
         );
         if build_args.is_some() && code == 0 {
             exec_real(real, args, depth, toolchain, Some(&env));
         }
         return Ok(code);
+    }
+    if let Some(sig) = resolve::received_termination_signal() {
+        return Ok(128 + sig);
     }
 
     // Stage B: Acquire per-target FairQueue BEFORE claiming a global adaptive slot.
@@ -366,7 +417,16 @@ fn run_global(
         .unwrap_or(arrival_ts_ms);
     let would_coalesce_q = fq.coalesce_opportunity(seq, &coalesce_key);
     let t_target = Instant::now();
-    let _target_ticket = fq.acquire(seq)?;
+    let Some(_target_ticket) = fq.acquire_with_progress(seq, heartbeat, |pos, elapsed| {
+        eprintln!(
+            "vox-broker: waiting for target lock (pos={pos}, elapsed={}s) — {sub} in {}",
+            elapsed.as_secs(),
+            cwd.display()
+        );
+    })?
+    else {
+        return Ok(128 + resolve::received_termination_signal().unwrap_or(15));
+    };
     let target_wait_ms = t_target.elapsed().as_millis() as u64;
     let src_mtime_post_wait = if can_coalesce {
         coalesce::latest_source_mtime_ms(&worktree)
@@ -402,7 +462,7 @@ fn run_global(
             code,
             metrics::ChildrenRusage::default(),
             load_1m_x100,
-            effective_jobs,
+            caller_jobs,
         );
         if build_args.is_some() && code == 0 {
             exec_real(real, args, depth, toolchain, Some(&env));
@@ -410,7 +470,13 @@ fn run_global(
         return Ok(code);
     }
 
-    // Stage C: Claim leader role + acquire machine-wide adaptive slot.
+    // Never hold a global slot hostage at 0% CPU while blocked on an external/orphan Cargo lock.
+    if !wait_for_external_cargo_lock(&effective_target, run_cmd_args, heartbeat, sub, &cwd) {
+        drop(_target_ticket);
+        return Ok(128 + resolve::received_termination_signal().unwrap_or(15));
+    }
+
+    // Stage C: Claim leader role + acquire FIFO pressure-aware lane slot.
     let leader = if can_coalesce {
         coalesce::claim_leader(&root, &coalesce_key, effective_sub, &effective_target)?
     } else {
@@ -418,14 +484,58 @@ fn run_global(
     };
     let (_inflight, would_coalesce_g) = global::register_inflight(&root, &coalesce_key)?;
     let t_slot = Instant::now();
-    let (_slot, _, busy) = global::acquire_slot_adaptive(&root, n)?;
+    let slot_meta = global::SlotMeta {
+        slot_name: String::new(),
+        pid: std::process::id(),
+        lane: lane.as_str().to_string(),
+        subcmd: sub.to_string(),
+        worktree: worktree.display().to_string(),
+        started_ms: 0, // Stamped atomically inside `write_slot_meta` when the slot is actually acquired.
+    };
+    let Some((_slot, _, busy)) = global::acquire_slot_for_lane(
+        &root,
+        n,
+        lane,
+        slot_meta,
+        heartbeat,
+        |global_pos, busy_now, active, elapsed| {
+            let holders = global::format_active_slots_brief(active, metrics::now_ms());
+            eprintln!(
+                "vox-broker: waiting for global {} slot (pos={global_pos}, busy={busy_now}/{n}, elapsed={}s, active=[{holders}]) — {sub} in {}",
+                lane.as_str(),
+                elapsed.as_secs(),
+                cwd.display()
+            );
+        },
+    )?
+    else {
+        drop(leader);
+        drop(_inflight);
+        drop(_target_ticket);
+        return Ok(128 + resolve::received_termination_signal().unwrap_or(15));
+    };
     let slot_wait_ms = t_slot.elapsed().as_millis() as u64;
-    if busy > 0 || target_wait_ms > 0 {
+    if busy > 0 || target_wait_ms > 0 || slot_wait_ms > 0 {
         eprintln!(
-            "vox-broker: queued (cap {n}, {busy} build(s) ahead, target_wait={target_wait_ms}ms) — {sub} in {}",
+            "vox-broker: admitted {} (lane={}, cap {n}, {busy} build(s) active, target_wait={target_wait_ms}ms, slot_wait={slot_wait_ms}ms) — {sub} in {}",
+            _slot.name(),
+            lane.as_str(),
             cwd.display()
         );
     }
+
+    let effective_jobs: u32 = if !adaptive_disabled
+        && !env.contains_key("CARGO_BUILD_JOBS")
+        && !resolve::has_explicit_jobs_flag(run_cmd_args)
+    {
+        let mem = global::sample_memory_pressure();
+        let total_active = global::inspect_active_slots(&root, n).len().max(1);
+        let j = global::slot_aware_build_jobs(parallelism, total_active, mem);
+        env.insert("CARGO_BUILD_JOBS".into(), j.to_string());
+        j as u32
+    } else {
+        caller_jobs
+    };
 
     // Stage D: Active execution with post-queue timeout supervision.
     let queue_wait_ms = target_wait_ms + slot_wait_ms;

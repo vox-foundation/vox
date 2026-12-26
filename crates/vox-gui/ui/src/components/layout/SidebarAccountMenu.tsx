@@ -170,13 +170,15 @@ export function SidebarAccountMenu({
         onClick={toggleOpen}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account: ${activeAccount.display_name} (${providerLabel})`}
         title={collapsed ? `${activeAccount.display_name} (${providerLabel})` : undefined}
         className={`vox-sidebar-identity flex w-full items-center ${
           collapsed ? 'justify-center px-1' : 'gap-2 px-2'
         } rounded-lg border border-(--color-nav-border) bg-(--color-nav-hover) py-1.5 text-left transition-colors hover:border-(--color-nav-border-strong) hover:bg-(--color-nav-active) cursor-pointer`}
       >
-        <div className="relative size-6 shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-active) grid place-items-center text-(--color-nav-accent) font-display text-[10px] font-bold">
+        <span className="sr-only">
+          {collapsed ? `Account: ${activeAccount.display_name} (${providerLabel})` : 'Account: '}
+        </span>
+        <div aria-hidden="true" className="relative size-6 shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-active) grid place-items-center text-(--color-nav-accent) font-display text-[10px] font-bold">
           {safeAvatarUrl ? (
             <img
               src={safeAvatarUrl}

@@ -26,8 +26,38 @@ fn normalize_speech_trace_failure_category(raw: &str) -> String {
     }
 }
 
+/// True when `vox_speech_to_code` should dispatch through the `.vox` compiler codegen loop
+/// (`compiler_tools::generate_vox_code`), and false when it should generate polyglot source
+/// directly in the resolved target language (`ORATIO-03`).
+#[must_use]
+pub fn should_use_vox_compiler_codegen(
+    domain: vox_speech::refine::DomainMode,
+    explicit_target_language: Option<&str>,
+    active_file: Option<&str>,
+) -> bool {
+    // Tier 0: explicit `target_language` always takes precedence over active file or workspace.
+    if let Some(lang) = explicit_target_language
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        return matches!(
+            lang.to_ascii_lowercase().as_str(),
+            "vox" | "vox_app" | "vox-lang" | "vox_lang"
+        );
+    }
+    // Tier 1: active file extension (case-insensitive via `DomainMode::from_path`).
+    if let Some(file) = active_file.map(str::trim).filter(|s| !s.is_empty())
+        && let Some(file_domain) = vox_speech::refine::DomainMode::from_path(file)
+    {
+        return file_domain == vox_speech::refine::DomainMode::Vox;
+    }
+    // Tier 2: resolved workspace/oratio domain (only explicit/resolved Vox triggers `.vox` compiler).
+    matches!(domain, vox_speech::refine::DomainMode::Vox)
+}
+
 /// `vox_speech_to_code`: exactly one of `path` (workspace-relative audio/transcript) or `prompt` (plain text).
-/// Runs Oratio when `path` is set, then invokes the same codegen path as `vox_generate_code`.
+/// Runs Oratio when `path` is set, then invokes `.vox` codegen or language-targeted codegen depending
+/// on the resolved workspace/file/domain context (`ORATIO-03`).
 /// Optionally emits one line of JSONL matching `speech_trace.schema.json` core fields to `emit_trace_path`.
 pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<String> {
     let path = args
@@ -50,6 +80,21 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
         .get("language_hint")
         .and_then(|v| v.as_str())
         .map(ToOwned::to_owned);
+    let explicit_target_language = args
+        .get("target_language")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    let rtc = vox_speech::OratioRuntimeConfig::resolve();
+    let (mut resolved_domain, ide_ctx) =
+        super::oratio_tools::resolve_oratio_domain_and_ide_context(state, &args, &rtc);
+    if let Some(ref lang) = explicit_target_language
+        && let Some(parsed) = vox_speech::refine::DomainMode::from_label(lang)
+    {
+        resolved_domain = parsed;
+    }
 
     let (raw_text, refined_text, confidence, n_best, from_path) = match (path, prompt_in) {
         (None, None) => {
@@ -60,16 +105,16 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
         }
         (Some(p), None) => {
             let full = resolve_audio_path(state, p);
-            let rtc = vox_speech::OratioRuntimeConfig::resolve();
             let debug_parser = args
                 .get("debug_parser_payload")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            let ctx = vox_speech::refine::CorrectionContext::from_runtime(
+            let mut ctx = vox_speech::refine::CorrectionContext::from_runtime(
                 &rtc,
                 parse_profile(&args),
                 debug_parser,
             );
+            ctx.domain = resolved_domain;
             let detail = super::oratio_tools::transcribe_path_via_plugin(
                 &full,
                 &ctx,
@@ -92,7 +137,6 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
         ),
     };
 
-    let rtc = vox_speech::OratioRuntimeConfig::resolve();
     let route = if from_path
         && args
             .get("include_route")
@@ -105,30 +149,76 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
             refined_text.as_str(),
             confidence,
             &rtc,
-            &vox_speech::routing::IdeContext::default(),
+            &ide_ctx,
         ))
     } else {
         None
     };
 
-    let mut gen_map = serde_json::Map::new();
-    gen_map.insert("prompt".to_string(), Value::String(refined_text.clone()));
-    if let Some(v) = args.get("validate") {
-        gen_map.insert("validate".to_string(), v.clone());
-    }
-    if let Some(v) = args.get("max_retries") {
-        gen_map.insert("max_retries".to_string(), v.clone());
-    }
-    if let Some(v) = args.get("session_id") {
-        gen_map.insert("session_id".to_string(), v.clone());
-    }
-    if let Some(v) = args.get("output_surface_mode") {
-        gen_map.insert("output_surface_mode".to_string(), v.clone());
-    }
+    let use_vox_compiler = should_use_vox_compiler_codegen(
+        resolved_domain,
+        explicit_target_language.as_deref(),
+        ide_ctx.active_file.as_deref(),
+    );
+    let target_lang_label = explicit_target_language
+        .as_deref()
+        .unwrap_or(resolved_domain.as_str())
+        .to_string();
 
-    let gen_json = compiler_tools::generate_vox_code(state, Value::Object(gen_map.clone())).await;
-    let gen_parsed: Value =
-        serde_json::from_str(&gen_json).unwrap_or_else(|_| json!({ "raw": gen_json }));
+    let gen_parsed: Value = if use_vox_compiler {
+        let mut gen_map = serde_json::Map::new();
+        gen_map.insert("prompt".to_string(), Value::String(refined_text.clone()));
+        if let Some(v) = args.get("validate") {
+            gen_map.insert("validate".to_string(), v.clone());
+        }
+        if let Some(v) = args.get("max_retries") {
+            gen_map.insert("max_retries".to_string(), v.clone());
+        }
+        if let Some(v) = args.get("session_id") {
+            gen_map.insert("session_id".to_string(), v.clone());
+        }
+        if let Some(v) = args.get("output_surface_mode") {
+            gen_map.insert("output_surface_mode".to_string(), v.clone());
+        }
+        let gen_json =
+            compiler_tools::generate_vox_code(state, Value::Object(gen_map.clone())).await;
+        serde_json::from_str(&gen_json).unwrap_or_else(|_| json!({ "raw": gen_json }))
+    } else {
+        let sys_prompt = format!(
+            "You are an expert {target_lang_label} engineer. Generate complete, idiomatic {target_lang_label} code for the user's dictated request. Do NOT emit `.vox` syntax. Output valid {target_lang_label} code directly."
+        );
+        match crate::llm_bridge::call_llm(
+            state,
+            &sys_prompt,
+            &refined_text,
+            Some(session_trace.as_str()),
+            Some(0.2),
+            None,
+            None,
+            Some(refined_text.as_str()),
+        )
+        .await
+        {
+            Ok((code, model_used, tokens)) => json!({
+                "success": true,
+                "data": {
+                    "code": code,
+                    "language": target_lang_label,
+                    "model_used": model_used,
+                    "tokens": tokens,
+                    "validated_with_vox_compiler": false,
+                }
+            }),
+            Err(e) => json!({
+                "success": false,
+                "error": e,
+                "data": {
+                    "language": target_lang_label,
+                    "validated_with_vox_compiler": false,
+                }
+            }),
+        }
+    };
 
     let compile_ok = gen_parsed
         .get("success")
@@ -176,6 +266,8 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
         "schema_version": "1",
         "session_id": session_trace,
         "correlation_id": correlation,
+        "domain_mode": resolved_domain.as_str(),
+        "target_language": target_lang_label,
         "raw_transcript": raw_text,
         "refined_transcript": refined_text,
         "transcript_alternatives": n_best,
@@ -211,6 +303,8 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
 
     let mut response = json!({
         "correlation_id": correlation,
+        "domain_mode": resolved_domain.as_str(),
+        "target_language": target_lang_label,
         "transcript": {
             "raw_text": raw_text,
             "refined_text": refined_text,
@@ -228,4 +322,71 @@ pub async fn speech_to_code(state: &ServerState, args: Value) -> anyhow::Result<
     }
 
     Ok(serde_json::to_string(&response)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_use_vox_compiler_codegen;
+    use vox_speech::refine::DomainMode;
+
+    #[test]
+    fn speech_to_code_only_forces_vox_compiler_for_vox_targets() {
+        assert!(should_use_vox_compiler_codegen(DomainMode::Vox, None, None));
+        assert!(should_use_vox_compiler_codegen(
+            DomainMode::Python,
+            None,
+            Some("src/app.vox")
+        ));
+        assert!(should_use_vox_compiler_codegen(
+            DomainMode::Python,
+            None,
+            Some("src/App.VOX")
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::Python,
+            None,
+            None
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::TypeScript,
+            None,
+            None
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::Rust,
+            None,
+            Some("src/lib.rs")
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::General,
+            Some("python"),
+            None
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::General,
+            None,
+            None
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::Auto,
+            None,
+            None
+        ));
+        assert!(should_use_vox_compiler_codegen(
+            DomainMode::General,
+            Some("vox"),
+            None
+        ));
+        // Explicit `target_language` beats non-Vox `active_file`
+        assert!(should_use_vox_compiler_codegen(
+            DomainMode::Vox,
+            Some("vox"),
+            Some("src/lib.rs")
+        ));
+        assert!(!should_use_vox_compiler_codegen(
+            DomainMode::Vox,
+            Some("python"),
+            Some("src/app.vox")
+        ));
+    }
 }

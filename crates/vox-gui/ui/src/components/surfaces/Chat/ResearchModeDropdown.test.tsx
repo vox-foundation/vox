@@ -38,7 +38,7 @@ describe('ResearchModeDropdown', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
     const optionBtn = screen.getByRole('button', {
-      name: new RegExp(`^Set research mode: ${label.replace(/[()]/g, '\\$&')}$`, 'i'),
+      name: new RegExp(`^Set research mode: ${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
     });
     expect(optionBtn).toHaveTextContent(label);
     await user.click(optionBtn);

@@ -7,6 +7,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const CHILD_POLL_MS: u64 = 50;
+const DEFAULT_FAST_RUN_TIMEOUT_SECS: u64 = 900;
+const DEFAULT_HEAVY_RUN_TIMEOUT_SECS: u64 = 1800;
 
 pub struct RunOutcome {
     pub exit_code: i32,
@@ -21,6 +23,7 @@ fn parse_secs_opt(raw: Option<&str>) -> Option<u64> {
         .and_then(|s| s.parse::<u64>().ok())
 }
 
+#[cfg(test)]
 fn resolve_timeout_secs_from(
     cli_secs: Option<u64>,
     run_env: Option<&str>,
@@ -32,14 +35,39 @@ fn resolve_timeout_secs_from(
         .filter(|&n| n > 0)
 }
 
-/// Strip `--broker-run-timeout <secs>` and `--broker-run-timeout=<secs>` before `--`
-/// and compute effective active-compile timeout seconds (`None` when disabled or `0`).
+/// Resolve active post-queue timeout with a sane per-lane default (`900s` fast, `1800s` heavy).
+/// An explicit `0` in CLI or env disables the timeout (`None`).
+pub fn resolve_timeout_secs_for_lane(
+    cli_secs: Option<u64>,
+    run_env: Option<&str>,
+    build_env: Option<&str>,
+    lane: vox_build_queue::resolve::BuildLane,
+) -> Option<u64> {
+    let default_secs = match lane {
+        vox_build_queue::resolve::BuildLane::Fast => DEFAULT_FAST_RUN_TIMEOUT_SECS,
+        vox_build_queue::resolve::BuildLane::Heavy => DEFAULT_HEAVY_RUN_TIMEOUT_SECS,
+    };
+    cli_secs
+        .or_else(|| parse_secs_opt(run_env))
+        .or_else(|| parse_secs_opt(build_env))
+        .or(Some(default_secs))
+        .filter(|&n| n > 0)
+}
+
+/// Strip `--broker-run-timeout <secs>` and `--broker-run-timeout=<secs>` before `--`,
+/// returning cleaned args and the raw optional CLI override (including `Some(0)` to disable).
 pub fn strip_broker_flags(args: &[String]) -> (Vec<String>, Option<u64>) {
-    let (out, cli_secs) = strip_broker_cli_args(args);
+    strip_broker_cli_args(args)
+}
+
+/// Compute effective active-compile timeout seconds for `lane` from CLI override + env + default.
+pub fn resolve_effective_timeout(
+    cli_secs: Option<u64>,
+    lane: vox_build_queue::resolve::BuildLane,
+) -> Option<u64> {
     let run_env = std::env::var("VOX_BROKER_RUN_TIMEOUT_SECS").ok();
     let build_env = std::env::var("VOX_BROKER_BUILD_TIMEOUT_SECS").ok();
-    let effective = resolve_timeout_secs_from(cli_secs, run_env.as_deref(), build_env.as_deref());
-    (out, effective)
+    resolve_timeout_secs_for_lane(cli_secs, run_env.as_deref(), build_env.as_deref(), lane)
 }
 
 fn strip_broker_cli_args(args: &[String]) -> (Vec<String>, Option<u64>) {
@@ -184,6 +212,7 @@ pub fn run_child_post_queue(
     let t_run = Instant::now();
     let mut child = cmd.spawn()?;
     drop(cmd);
+    let _pgid_guard = vox_build_queue::resolve::ChildPgidGuard::new(child.id());
 
     let deadline = timeout_secs.filter(|&s| s > 0).map(Duration::from_secs);
     let mut timed_out = false;
@@ -192,6 +221,26 @@ pub fn run_child_post_queue(
         if let Some((out_p, err_p)) = tee_files {
             out_off = tail_stream(out_p, out_off, false);
             err_off = tail_stream(err_p, err_off, true);
+        }
+        if let Some(sig) = vox_build_queue::resolve::received_termination_signal() {
+            vox_build_queue::resolve::send_sigterm_tree(child.id());
+            let grace = Instant::now();
+            let mut exited = false;
+            while grace.elapsed() < Duration::from_millis(300) {
+                if child.try_wait()?.is_some() {
+                    exited = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            // Always sweep the entire child process group so grandchildren cannot outlive a child
+            // that exited immediately on SIGTERM.
+            vox_build_queue::resolve::kill_process_tree(child.id());
+            if !exited {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            break 128 + sig;
         }
         if let Some(status) = child.try_wait()? {
             break status.code().unwrap_or(1);
@@ -275,6 +324,34 @@ mod tests {
             Some(300)
         );
         assert_eq!(resolve_timeout_secs_from(Some(0), Some("120"), None), None);
+
+        use vox_build_queue::resolve::BuildLane;
+        assert_eq!(
+            resolve_timeout_secs_for_lane(None, None, None, BuildLane::Fast),
+            Some(DEFAULT_FAST_RUN_TIMEOUT_SECS)
+        );
+        assert_eq!(
+            resolve_timeout_secs_for_lane(None, None, None, BuildLane::Heavy),
+            Some(DEFAULT_HEAVY_RUN_TIMEOUT_SECS)
+        );
+        assert_eq!(
+            resolve_timeout_secs_for_lane(Some(0), None, None, BuildLane::Heavy),
+            None,
+            "explicit CLI 0 disables default lane timeout"
+        );
+        assert_eq!(
+            resolve_timeout_secs_for_lane(None, Some("0"), None, BuildLane::Fast),
+            None,
+            "explicit env 0 disables default lane timeout"
+        );
+        assert_eq!(
+            resolve_timeout_secs_for_lane(Some(42), Some("120"), None, BuildLane::Fast),
+            Some(42)
+        );
+        assert_eq!(
+            resolve_effective_timeout(Some(77), BuildLane::Fast),
+            Some(77)
+        );
     }
 
     #[test]

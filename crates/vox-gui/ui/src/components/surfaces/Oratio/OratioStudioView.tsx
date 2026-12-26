@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { voxTransport, type ExecuteOutput } from '../../../transport';
+import { ORATIO_DOMAIN_OPTIONS, type OratioDomainId } from '../../../lib/driveConsole';
+import { invokeCmd, voxTransport, type ExecuteOutput } from '../../../transport';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 import type { TranscribeResult } from '../Loquela/oratioVoiceInput';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import { Slider } from '../../ui/Slider';
+import { VoxSelect } from '../../ui/Select';
 import { Icon } from '../../ui/Icons';
 import { DiegeticFxStage } from '../../fx/DiegeticFxStage';
 
@@ -76,6 +78,7 @@ function formatCapturedClock(ms: number): string {
 export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
   const [vadThreshold, setVadThreshold] = useState<number>(45);
   const [captureSeconds, setCaptureSeconds] = useState<number>(5);
+  const [oratioDomain, setOratioDomain] = useState<OratioDomainId>('auto');
   const [history, setHistory] = useState<TranscriptUtterance[]>([]);
   const [probes, setProbes] = useState<Partial<Record<ProbeKey, ProbeState>>>({});
   const [probing, setProbing] = useState<boolean>(false);
@@ -97,6 +100,17 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
+    void Promise.resolve(
+      invokeCmd<Array<{ key: string; currentValue?: string }>>('get_stt_config'),
+    )
+      .then((fields) => {
+        if (cancelled || !mountedRef.current || !Array.isArray(fields)) return;
+        const dm = fields.find((f) => f.key === 'VOX_ORATIO_DOMAIN_MODE')?.currentValue;
+        if (dm && ORATIO_DOMAIN_OPTIONS.some((o) => o.value === dm)) {
+          setOratioDomain(dm as OratioDomainId);
+        }
+      })
+      .catch(() => {});
     if (typeof voxTransport.getGuiPreference === 'function') {
       void Promise.all([
         voxTransport.getGuiPreference(PREF_VAD).catch(() => null),
@@ -129,6 +143,24 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
       mountedRef.current = false;
     };
   }, []);
+
+  const handleDomainChange = useCallback(
+    async (next: OratioDomainId) => {
+      setOratioDomain(next);
+      try {
+        await invokeCmd('set_stt_config', { key: 'VOX_ORATIO_DOMAIN_MODE', value: next });
+      } catch (err) {
+        if (!mountedRef.current) return;
+        pushToast({
+          tone: 'warn',
+          title: 'Oratio domain update failed',
+          body: sanitizeErrorForToast(err),
+          cause: 'backend-error',
+        });
+      }
+    },
+    [pushToast],
+  );
 
   const refreshProbes = useCallback(async () => {
     const reqId = ++probeSeqRef.current;
@@ -190,7 +222,7 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
     setCapturing(true);
     setCaptureError(null);
     try {
-      const res = (await voxTransport.oratioTranscribe(captureSeconds)) as TranscribeResult;
+      const res = (await voxTransport.oratioTranscribe(captureSeconds, oratioDomain)) as TranscribeResult;
       if (!mountedRef.current) return;
       const text = (res?.text ?? '').trim();
       const rawText = (res?.raw_text ?? text).trim();
@@ -230,7 +262,7 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
     } finally {
       if (mountedRef.current) setCapturing(false);
     }
-  }, [captureSeconds, pushToast]);
+  }, [captureSeconds, oratioDomain, pushToast]);
 
   const handleClearHistory = useCallback(async () => {
     const reqId = (writeSeqRef.current[PREF_HISTORY] ?? 0) + 1;
@@ -244,7 +276,6 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
         confirmedHistoryRef.current = [];
       }
     } catch (err) {
-      if (reqId !== writeSeqRef.current[PREF_HISTORY] || !mountedRef.current) return;
       committedHistoryRef.current = confirmedHistoryRef.current;
       setHistory(confirmedHistoryRef.current);
       pushToast({ tone: 'warn', title: 'Clear history failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
@@ -383,6 +414,25 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
                 <p className="text-[11px] text-text-muted">{k.desc}</p>
               </div>
             ))}
+          </div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3">
+            <div className="min-w-0">
+              <div className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase">
+                Code Domain
+              </div>
+              <p className="text-[11px] text-text-muted">
+                Scopes deterministic speech-to-code confusions, compiler reranking, and LLM polish (`VOX_ORATIO_DOMAIN_MODE`).
+              </p>
+            </div>
+            <VoxSelect
+              size="xs"
+              aria-label="Oratio dictation code domain"
+              data-testid="oratio-domain-mode-select"
+              value={oratioDomain}
+              onValueChange={(v) => void handleDomainChange(v as OratioDomainId)}
+              options={ORATIO_DOMAIN_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              className="h-7 w-52 shrink-0 font-mono text-[11px]"
+            />
           </div>
 
           <div data-testid="oratio-diagnostics-grid" className="grid grid-cols-1 gap-2.5 @xl/surface:grid-cols-2">

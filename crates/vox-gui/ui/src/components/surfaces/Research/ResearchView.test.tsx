@@ -1014,7 +1014,9 @@ describe('ResearchView', () => {
     });
 
     it('seeds synthesized session drafts into non-modal Doc Dock via vox://open-doc (v8.7)', async () => {
-      detailResponse = DETAIL_WITH_CLAIMS;
+      // Quotes and a backslash must survive into the YAML frontmatter title.
+      const query = 'What is "Vox\\"?';
+      detailResponse = { ...DETAIL_WITH_CLAIMS, session: { ...DETAIL_WITH_CLAIMS.session, query_text: query } };
       const docEvents: CustomEvent[] = [];
       const onOpenDoc = (e: Event) => docEvents.push(e as CustomEvent);
       window.addEventListener('vox://open-doc', onOpenDoc);
@@ -1030,6 +1032,7 @@ describe('ResearchView', () => {
         expect(docEvents[0]!.detail?.initialMode).toBe('split');
         expect(docEvents[0]!.detail?.initialContent).toContain('<!-- kb:summary -->');
         expect(docEvents[0]!.detail?.initialContent).toContain('The sky is blue.');
+        expect(docEvents[0]!.detail?.initialContent).toContain(`title: ${JSON.stringify(query)}\n`);
       } finally {
         window.removeEventListener('vox://open-doc', onOpenDoc);
       }

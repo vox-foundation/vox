@@ -23079,6 +23079,38 @@ curated:
   mcp_tool: vox_inline_edit
   cli_path: null
   parameters: null
+- id: mcp.vox_jj_op_restore
+  title: JJ Operation Restore
+  description_human: null
+  description_model: Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: repository
+  reversible: false
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: false
+  human_takeover_friendly: true
+  mens_planner_visible: false
+  mcp_tool: vox_jj_op_restore
+  cli_path: null
+  parameters: null
+- id: mcp.vox_jj_workspace_status
+  title: JJ Workspace Status
+  description_human: null
+  description_model: Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  mcp_tool: vox_jj_workspace_status
+  cli_path: null
+  parameters: null
 - id: mcp.vox_journey_canonical_steps
   title: Journey Canonical Steps
   description_human: null
@@ -24506,6 +24538,38 @@ curated:
   mcp_tool: vox_preference_set
   cli_path: null
   parameters: null
+- id: mcp.vox_project_capsule_list
+  title: Project Capsule List
+  description_human: null
+  description_model: List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  mcp_tool: vox_project_capsule_list
+  cli_path: null
+  parameters: null
+- id: mcp.vox_project_capsule_upsert
+  title: Project Capsule Upsert
+  description_human: null
+  description_model: Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: repository
+  reversible: true
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: false
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  mcp_tool: vox_project_capsule_upsert
+  cli_path: null
+  parameters: null
 - id: mcp.vox_project_init
   title: Project Init
   description_human: null
@@ -25121,6 +25185,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_run_tests
+  cli_path: null
+  parameters: null
+- id: mcp.vox_scheduler_queue_status
+  title: Scheduler Queue Status
+  description_human: null
+  description_model: Return read-only pity-timer scheduler policy and active queue score breakdowns.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: repository
+  reversible: true
+  requires_repo: false
+  requires_git: null
+  preferred_for_models: true
+  human_takeover_friendly: true
+  mens_planner_visible: true
+  mcp_tool: vox_scheduler_queue_status
   cli_path: null
   parameters: null
 - id: mcp.vox_schola_submit

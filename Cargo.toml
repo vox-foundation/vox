@@ -32,7 +32,7 @@ edition = "2024"
 license = "Apache-2.0"
 authors = ["Bert Brainerd"]
 repository = "https://github.com/vox-foundation/vox.git"
-rust-version = "1.96"
+rust-version = "1.97.1"
 keywords = ["vox", "language", "compilers"]
 categories = ["development-tools", "compilers"]
 
@@ -338,9 +338,9 @@ futures            = "0.3"
 chacha20poly1305   = "0.10"
 aead               = { version = "0.5", features = ["std"] }
 gix                = { version = "0.84", default-features = false }
-jj-lib             = { version = "0.42", default-features = false }
-wasmtime           = "49.0.2"
-wasmtime-wasi      = "49.0.2"
+jj-lib             = { version = "0.48", default-features = false }
+wasmtime           = "52.0.1"
+wasmtime-wasi      = "52.0.1"
 
 self_update        = "0.44"
 landlock           = "0.4.4"
@@ -375,7 +375,7 @@ zeroize            = { version = "1", features = ["derive"] }
 # a concrete arm so inference succeeds. Tracked upstream — remove once
 # wiremock activates a runtime explicitly.
 deadpool           = { version = "0.12", features = ["rt_tokio_1"] }
-rmcp               = "1.7"
+rmcp               = "3.9"
 opentelemetry      = "0.29"
 opentelemetry-otlp = { version = "0.29", default-features = false, features = ["http-proto", "reqwest-client"] }
 opentelemetry_sdk  = { version = "0.29", features = ["rt-tokio"] }
@@ -404,7 +404,7 @@ cpal               = "0.15"
 # Binary / stream utilities
 byteorder          = "1"
 tar                = "0.4"
-zip                = "2.1"
+zip                = "9"
 libc               = "0.2"
 # CLI UI
 dialoguer          = "0.11"
@@ -425,7 +425,7 @@ nanopub            = "0.2"
 askama             = { version = "0.12", default-features = false, features = ["config"] }
 objc2-metal        = { version = "0.3.2", default-features = false }
 rcgen              = { version = "0.14", default-features = false, features = ["ring", "pem"] }
-rusqlite           = { version = "0.32", default-features = false, features = ["bundled"] }
+rusqlite           = { version = "0.41", default-features = false, features = ["bundled"] }
 sqlx               = { version = "0.9.0", default-features = false }
 tauri-build        = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

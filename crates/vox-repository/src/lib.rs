@@ -4,12 +4,14 @@
 mod agent_scope;
 mod capabilities;
 mod discover;
+pub mod ephemeral_env;
 mod error;
 mod git_root;
 pub mod gpu_inventory;
 mod id;
 mod path_safety;
 pub mod populi_toml;
+pub mod project_capsule_store;
 mod repo_catalog;
 mod repo_query_trace;
 mod repo_workspace_status;
@@ -22,9 +24,11 @@ pub use agent_scope::{
     agents_dir, agents_glob_repo_relative, load_agent_scopes, normalize_task_path,
 };
 pub use capabilities::{
-    RepoCapabilities, TaskCapabilityHints, merge_agent_capabilities, probe_host_capabilities,
+    RepoCapabilities, TaskCapabilityHints, WorkspaceFingerprint, merge_agent_capabilities,
+    probe_host_capabilities, probe_workspace_fingerprint,
 };
 pub use discover::{discover_repository, discover_repository_or_fallback};
+pub use ephemeral_env::{EphemeralEnvAllocator, EphemeralSlotKey, SlotLease};
 pub use error::RepositoryError;
 pub use git_root::find_git_work_tree;
 pub use gpu_inventory::{GpuInventorySnapshot, probe_nvidia_gpu_inventory_best_effort};
@@ -35,6 +39,10 @@ pub use path_safety::{
 };
 pub use populi_toml::{
     MeshToml, MeshTomlError, VoxMeshToml, VoxMeshTomlError, read_vox_populi_toml,
+};
+pub use project_capsule_store::{
+    CapsuleManifestRecord, ProjectCapsuleStore, RepoBindingRecord, RepoContextAssets,
+    discover_repo_context_files,
 };
 pub use repo_catalog::{
     ActiveRepoContext, ContractDrift, ContractFileDigest, CrossRepoParityReport,
@@ -161,6 +169,14 @@ pub struct RepositoryContext {
     pub vox_toml: Option<PathBuf>,
 }
 
+impl RepositoryContext {
+    /// Probe the richer bounded workspace language/monorepo fingerprint (`DETECT-01`).
+    #[must_use]
+    pub fn workspace_fingerprint(&self) -> WorkspaceFingerprint {
+        probe_workspace_fingerprint(&self.root, self.capabilities)
+    }
+}
+
 /// Lightweight leaf discovery, root-resolution, and capability primitives (`STRUCT-DAG-SPEED-01`).
 ///
 /// Downstream crates that only need workspace root discovery or capability hints can import
@@ -168,8 +184,8 @@ pub struct RepositoryContext {
 pub mod core {
     pub use crate::RepositoryContext;
     pub use crate::capabilities::{
-        RepoCapabilities, TaskCapabilityHints, merge_agent_capabilities, probe_capabilities,
-        probe_host_capabilities,
+        RepoCapabilities, TaskCapabilityHints, WorkspaceFingerprint, merge_agent_capabilities,
+        probe_capabilities, probe_host_capabilities, probe_workspace_fingerprint,
     };
     pub use crate::discover::{discover_repository, discover_repository_or_fallback};
     pub use crate::error::RepositoryError;

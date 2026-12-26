@@ -59,6 +59,11 @@ jobs:
     name: Exercise loop + aggregate
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Same debuginfo setting as profile.test, so the later `cargo run` reuses
+    # the test build.
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
 
@@ -67,34 +72,21 @@ jobs:
 
       - name: Install system deps (dbus, required by wry/keyring on Linux)
         run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-      # ────────────────────────────────────────────────────────────────────
-      # Step 1: build the crates that emit and aggregate.
-      # ────────────────────────────────────────────────────────────────────
-      - name: Build vox-cli + vox-audit + vox-code-audit
-        run: |
-          cargo build \
-            -p vox-cli \
-            -p vox-audit \
-            -p vox-code-audit
-
-      # ────────────────────────────────────────────────────────────────────
-      # Step 2: run the integration tests that exercise the emit path. The
-      # tests run `init_telemetry_sinks` (or register their own recorder for
-      # in-binary capture), then drive ToestubEngine and `vox repair` flows.
-      # ────────────────────────────────────────────────────────────────────
+      # Steps 1+2: build once and run the integration tests that exercise the
+      # emit path. vox-cli's registers the production sink via
+      # `init_telemetry_sinks`; vox-audit's full-loop test captures in memory
+      # (BufferedRecorder); vox-code-audit's covers the engine emit-site shape.
+      #
+      # One `cargo test` invocation on purpose: a separate `cargo build` plus one
+      # `cargo test` per package (each with its own feature unification)
+      # compiled much of the graph repeatedly and pushed this job past its 30m cap.
       - name: Run telemetry-emitting tests (seeds JSONL events)
         run: |
-          # vox-cli integration tests register the production sink via
-          # `init_telemetry_sinks` and emit through the full pipeline.
-          cargo test -p vox-cli --test telemetry_corpus_feedback_e2e -- --nocapture
-
-          # vox-audit's full-loop test uses BufferedRecorder (in-memory
-          # capture) — it doesn't write JSONL itself, but it does prove the
-          # engine→aggregator wire is intact.
-          cargo test -p vox-audit --test cr_l8_loop_e2e -- --nocapture
-
-          # vox-code-audit emission tests cover the engine emit-site shape.
-          cargo test -p vox-code-audit --test telemetry_emission_test -- --nocapture
+          cargo test -p vox-cli -p vox-audit -p vox-code-audit \
+            --test telemetry_corpus_feedback_e2e \
+            --test cr_l8_loop_e2e \
+            --test telemetry_emission_test \
+            -- --nocapture
 
       # ────────────────────────────────────────────────────────────────────
       # Step 3: list any JSONL events that actually landed on disk. The

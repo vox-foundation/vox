@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/config/env-vars.v1.yaml).
 
-**Total variables:** 873
+**Total variables:** 877
 
 | Variable | Owner Crate | Type | Required | Introduced | Description |
 |---|---|---|---|---|---|
@@ -101,6 +101,10 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_BENCHMARK_TELEMETRY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_BENCH_WRITE` | `vox-terminal-core` | bool | No | 0.6.0 | When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists. |
 | `VOX_BROKER_ADAPTIVE_JOBS` | `vox-cargo-shim` | bool | No | 0.7.0 | Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load. |
+| `VOX_BROKER_FAST_LANE` | `vox-build-queue` | bool | No | 0.7.0 | Set to 0/false/no/off to disable the dedicated fast-lane slot (slot_fast) in vox-build-queue. |
+| `VOX_BROKER_HEARTBEAT_SECS` | `vox-cargo-shim` | int | No | 0.7.0 | Stderr wait-heartbeat interval in seconds while queued in vox-cargo-shim (0 disables periodic heartbeats). |
+| `VOX_BROKER_LANE` | `vox-build-queue` | string | No | 0.7.0 | Optional explicit scheduling lane override for vox-cargo-shim (fast or heavy). |
+| `VOX_BROKER_RUN_TIMEOUT_SECS` | `vox-cargo-shim` | int | No | 0.7.0 | Post-queue active execution timeout in seconds for vox-cargo-shim (defaults: 900s fast lane, 1800s heavy lane; 0 disables). |
 | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | string | No | 0.6.0 | Optional comma-separated browser navigation host allowlist; entries may be exact hosts or wildcard subdomains such as *.example.com. |
 | `VOX_BROWSER_LLM_CONTEXT_CHARS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_BROWSER_NO_SANDBOX` | `vox-browser` | string | No | 0.3.0 | TODO |

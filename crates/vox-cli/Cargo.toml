@@ -245,9 +245,7 @@ self_update = { workspace = true, features = [
     "reqwest",
     "rustls",
     "archive-tar",
-    "archive-zip",
     "compression-flate2",
-    "compression-zip-deflate",
 ] }
 semver = { workspace = true }
 keyring = { workspace = true, optional = true }

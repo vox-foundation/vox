@@ -602,12 +602,20 @@ fn archive_ext() -> &'static str {
     }
 }
 
-fn archive_kind_for_asset_name(name: &str) -> ArchiveKind {
-    if name.ends_with(".zip") {
-        ArchiveKind::Zip
+/// Writes `into/bin` from a release archive (`.zip`, otherwise `.tar.gz`). Zip goes
+/// through our own `zip` dependency: `self_update`'s is an older, vulnerable release.
+fn extract_binary(archive: &std::path::Path, into: &std::path::Path, bin: &str) -> Result<()> {
+    if archive.extension().is_some_and(|e| e == "zip") {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?)?;
+        let mut entry = zip.by_name(bin)?;
+        std::io::copy(&mut entry, &mut std::fs::File::create(into.join(bin))?)?;
     } else {
-        ArchiveKind::Tar(Some(Compression::Gz))
+        Extract::from_source(archive)
+            .archive(ArchiveKind::Tar(Some(Compression::Gz)))
+            .extract_file(into, bin)
+            .map_err(map_self_update)?;
     }
+    Ok(())
 }
 
 fn install_bin_dir() -> Result<PathBuf> {
@@ -679,10 +687,7 @@ fn install_candidate(
     std::fs::write(&archive_path, &asset_bytes).map_err(|e| anyhow!(e))?;
 
     let bin_in = bin_inside_archive();
-    let mut ex = Extract::from_source(&archive_path);
-    ex.archive(archive_kind_for_asset_name(&candidate.asset.name));
-    ex.extract_file(tmp.path(), bin_in)
-        .map_err(map_self_update)?;
+    extract_binary(&archive_path, tmp.path(), bin_in)?;
     let extracted = tmp.path().join(bin_in);
 
     let dest_dir = install_bin_dir()?;
@@ -759,9 +764,7 @@ fn maybe_install_openclaw_sidecar(
     } else {
         crate::utils::install_policy::OPENCLAW_SIDECAR_BIN_BASENAME.to_string()
     };
-    let mut ex = Extract::from_source(&archive_path);
-    ex.archive(archive_kind_for_asset_name(&sidecar_asset));
-    ex.extract_file(tmp.path(), &sidecar_bin)
+    extract_binary(&archive_path, tmp.path(), &sidecar_bin)
         .map_err(|e| anyhow!("Failed to extract OpenClaw sidecar: {e}"))?;
 
     let extracted = tmp.path().join(&sidecar_bin);
@@ -983,6 +986,23 @@ mod policy_tests {
                 true
             )
             .is_some()
+        );
+    }
+
+    #[test]
+    fn extract_binary_reads_named_entry_from_zip() {
+        use std::io::Write as _;
+        let tmp = TempDir::new().expect("tmp");
+        let archive = tmp.path().join("vox.zip");
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&archive).expect("create"));
+        w.start_file("vox.exe", zip::write::SimpleFileOptions::default())
+            .expect("start");
+        w.write_all(b"bin").expect("write");
+        w.finish().expect("finish");
+        extract_binary(&archive, tmp.path(), "vox.exe").expect("extract");
+        assert_eq!(
+            std::fs::read(tmp.path().join("vox.exe")).expect("read"),
+            b"bin"
         );
     }
 

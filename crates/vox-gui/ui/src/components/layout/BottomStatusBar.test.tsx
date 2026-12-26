@@ -319,7 +319,7 @@ describe('BottomStatusBar cards (chat-surfaces plan 3a)', () => {
 
   it('Routing reads "Auto" before any summary arrives', () => {
     renderBar();
-    expect(screen.getByTestId('bottom-status-bar-routing').textContent).toBe('RoutingAuto');
+    expect(screen.getByTestId('bottom-status-bar-routing').textContent).toBe('Open routing details: RoutingAuto');
   });
 
   it('Needs you counts approvals plus questions and opens Needs you', () => {
@@ -362,7 +362,7 @@ describe('BottomStatusBar cards (chat-surfaces plan 3a)', () => {
     it('is named "Open routing details" and opens Models', () => {
       const onNavigate = vi.fn();
       renderBar({ onNavigate });
-      fireEvent.click(screen.getByRole('button', { name: 'Open routing details' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Open routing details/ }));
       expect(onNavigate).toHaveBeenCalledWith('models');
     });
   });

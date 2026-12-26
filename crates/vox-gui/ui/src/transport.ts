@@ -865,10 +865,12 @@ class VoxTransport {
     return safeInvoke('mercatus_save_config', { config });
   }
 
-  async oratioTranscribe(seconds: number): Promise<{ text: string; raw_text?: string; refined_text?: string | null }> {
-    return safeInvoke('oratio_transcribe', { seconds });
+  async oratioTranscribe(
+    seconds: number,
+    domainMode?: string | null,
+  ): Promise<{ text: string; raw_text?: string; refined_text?: string | null }> {
+    return safeInvoke('oratio_transcribe', domainMode ? { seconds, domainMode } : { seconds });
   }
-
   /** Vox Urbs (gamify town): workspace crate/file scan for the town layout. */
   workspaceTownScan(): Promise<TownScan> {
     return safeInvoke<TownScan>('workspace_town_scan');
@@ -1009,6 +1011,8 @@ export interface HarnessHopperItemDto {
 }
 
 export const voxTransport = new VoxTransport();
+
+export const explainRouting = voxTransport.explainRouting.bind(voxTransport);
 
 // ---------------------------------------------------------------------------
 // Vox Console: discovery engine + PTY terminal transport wrappers.
@@ -2227,6 +2231,10 @@ export interface ChatTurnInput {
   cv_mode?: 'off' | 'auto' | 'dom' | 'vlm' | 'deep_audit' | string | null;
   /** Chat In-Place CV Flywheel pass budget (`0..=5`). */
   cv_max_passes?: number | null;
+  /** Explicit workspace target profile override (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`). */
+  target_profile?: string | null;
+  /** Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`). */
+  spoke_policy?: string | null;
   /** End-to-end ChatHop correlation (UUID minted once per send). */
   trace_id?: string | null;
   /** Per-submit turn id (UUID); pairs with Drive `last_turn_id`. */

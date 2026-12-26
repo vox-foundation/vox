@@ -21,7 +21,7 @@ fn two_builds_serialize_under_global_cap() {
     fs::create_dir_all(wt.join("src")).unwrap();
     fs::write(
         wt.join("Cargo.toml"),
-        "[package]\nname = \"qtest\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        "[workspace]\n[package]\nname = \"qtest\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
     )
     .unwrap();
     fs::write(wt.join("src/lib.rs"), "").unwrap();
@@ -31,6 +31,9 @@ fn two_builds_serialize_under_global_cap() {
             Command::new(shim_bin())
                 .args(["check"])
                 .current_dir(&wt)
+                .env_remove("CARGO_TARGET_DIR")
+                .env_remove("VOX_ISOLATED_TARGET")
+                .env_remove("VOX_WORKSTREAM")
                 .env("VOX_BROKER_HOME", &broker_home)
                 .env("VOX_BROKER_MAX_CONCURRENT", "1") // force serialization
                 .status()

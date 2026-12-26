@@ -93,6 +93,12 @@ pub struct ChatTurnInput {
     /// Chat In-Place CV Flywheel pass budget override (`0..=5`).
     #[serde(default)]
     pub cv_max_passes: Option<u8>,
+    /// Explicit workspace target profile override (`auto|vox_app|vox_arch|rust_external|typescript|python|go|general`).
+    #[serde(default)]
+    pub target_profile: Option<String>,
+    /// Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
+    #[serde(default)]
+    pub spoke_policy: Option<String>,
     /// End-to-end ChatHop / telemetry correlation (UUID). GUI mints once per send.
     #[serde(default)]
     pub trace_id: Option<String>,
@@ -100,7 +106,6 @@ pub struct ChatTurnInput {
     #[serde(default)]
     pub turn_id: Option<String>,
 }
-
 #[derive(Debug, Serialize)]
 pub struct ChatTurnDto {
     /// `0` on the background branch: that path persists no assistant row.
@@ -254,6 +259,8 @@ pub fn sync_tool_args(input: &ChatTurnInput) -> serde_json::Value {
         ("domain_mode", non_blank(&input.domain_mode)),
         ("site_scope", non_blank(&input.site_scope)),
         ("cv_mode", non_blank(&input.cv_mode)),
+        ("target_profile", non_blank(&input.target_profile)),
+        ("spoke_policy", non_blank(&input.spoke_policy)),
         ("trace_id", non_blank(&input.trace_id)),
         ("turn_id", non_blank(&input.turn_id)),
     ] {
@@ -306,9 +313,10 @@ pub fn background_input(input: &ChatTurnInput) -> SubmitTaskInput {
         skill_exclusions: input.skill_exclusions.clone(),
         cv_mode: input.cv_mode.clone(),
         cv_max_passes: input.cv_max_passes.map(|v| v.min(5)),
+        target_profile: input.target_profile.clone(),
+        spoke_policy: input.spoke_policy.clone(),
     }
 }
-
 /// The one place a raw backend error string becomes a typed [`ChatTurnError`]
 /// before crossing the Tauri IPC boundary — `run_sync`/`run_background` keep
 /// returning `Result<_, String>` internally (every `?` site inside them stays
@@ -639,8 +647,9 @@ mod tests {
         "skill_exclusions",
         "cv_mode",
         "cv_max_passes",
+        "target_profile",
+        "spoke_policy",
     ];
-
     fn keys_of<T: serde::Serialize>(v: &T) -> BTreeSet<String> {
         serde_json::to_value(v)
             .expect("serializes")
@@ -1051,6 +1060,8 @@ mod tests {
                             turn_id: Some(format!("turn-{tested}")),
                             cv_mode: Some("auto".into()),
                             cv_max_passes: Some(2),
+                            target_profile: Some("python".into()),
+                            spoke_policy: Some("base_plus_harness".into()),
                         };
 
                         let sync_args = sync_tool_args(&input);
@@ -1067,6 +1078,8 @@ mod tests {
                         assert_eq!(sync_args["waves"], 3);
                         assert_eq!(sync_args["cv_mode"], "auto");
                         assert_eq!(sync_args["cv_max_passes"], 2);
+                        assert_eq!(sync_args["target_profile"], "python");
+                        assert_eq!(sync_args["spoke_policy"], "base_plus_harness");
 
                         let bg = background_input(&input);
                         assert_eq!(bg.tier.as_deref(), Some(tier));

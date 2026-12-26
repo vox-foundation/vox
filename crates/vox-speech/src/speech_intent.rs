@@ -82,7 +82,18 @@ pub fn fill_slots_heuristic(
 
     for part in transcript.split('`') {
         let p = part.trim();
-        if p.contains('.') && (p.ends_with(".vox") || p.contains('/')) {
+        if p.contains('.')
+            && (p.contains('/')
+                || p.ends_with(".vox")
+                || p.ends_with(".rs")
+                || p.ends_with(".py")
+                || p.ends_with(".ts")
+                || p.ends_with(".tsx")
+                || p.ends_with(".js")
+                || p.ends_with(".jsx")
+                || p.ends_with(".svelte")
+                || p.ends_with(".go"))
+        {
             path = Some(p.to_string());
             break;
         }
@@ -177,13 +188,31 @@ pub fn missing_slot_ids(env: &SpeechIntentEnvelope) -> Vec<&'static str> {
 /// Suggested clarification when required slots are missing for a matched tool intent.
 #[must_use]
 pub fn clarification_prompt_for_slots(env: &SpeechIntentEnvelope) -> Option<&'static str> {
+    clarification_prompt_for_slots_in_domain(env, crate::refine::DomainMode::General)
+}
+
+/// Domain-aware slot clarification prompt (`ORATIO-02`): only mentions `.vox` when `domain` is
+/// [`crate::refine::DomainMode::Vox`].
+#[must_use]
+pub fn clarification_prompt_for_slots_in_domain(
+    env: &SpeechIntentEnvelope,
+    domain: crate::refine::DomainMode,
+) -> Option<&'static str> {
     if missing_slot_ids(env).is_empty() {
         return None;
     }
     match env.action {
-        SpeechIntentAction::CodeCreate | SpeechIntentAction::CodeEdit => Some(
-            "Say which `.vox` path or symbol name to create or edit (or wrap the path in backticks).",
-        ),
+        SpeechIntentAction::CodeCreate | SpeechIntentAction::CodeEdit => {
+            if domain == crate::refine::DomainMode::Vox {
+                Some(
+                    "Say which `.vox` path or symbol name to create or edit (or wrap the path in backticks).",
+                )
+            } else {
+                Some(
+                    "Say which file path or symbol name to create or edit (or wrap the path in backticks).",
+                )
+            }
+        }
         SpeechIntentAction::RunCheck => Some(
             "Say which crate, test filter, or path to run—or say 'workspace' to run the full suite.",
         ),
@@ -203,6 +232,9 @@ mod tests {
         let (p, s) = fill_slots_heuristic("open `src/foo.vox` and add code", None);
         assert_eq!(p.as_deref(), Some("src/foo.vox"));
         assert!(s.is_none());
+
+        let (p_py, _) = fill_slots_heuristic("edit `worker.py` to retry", None);
+        assert_eq!(p_py.as_deref(), Some("worker.py"));
     }
 
     #[test]
@@ -230,6 +262,18 @@ mod tests {
             0.85,
             None,
         );
-        assert!(clarification_prompt_for_slots(&env).is_some());
+        let gen_hint = clarification_prompt_for_slots(&env).expect("clarification expected");
+        assert!(
+            !gen_hint.contains(".vox"),
+            "general clarification must not hardcode .vox: {gen_hint}"
+        );
+        let py_hint =
+            clarification_prompt_for_slots_in_domain(&env, crate::refine::DomainMode::Python)
+                .expect("python clarification");
+        assert!(!py_hint.contains(".vox"));
+        let vox_hint =
+            clarification_prompt_for_slots_in_domain(&env, crate::refine::DomainMode::Vox)
+                .expect("vox clarification");
+        assert!(vox_hint.contains(".vox"));
     }
 }

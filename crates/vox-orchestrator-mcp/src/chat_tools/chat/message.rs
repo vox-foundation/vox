@@ -307,6 +307,40 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     // `active_file`, `session_id`, `model_id`, `cognitive_profile`, timestamp)
     // as a trailing turn rider instead of mutating `raw_system_prompt`.
     let system_prompt = raw_system_prompt;
+    let resolved_workspace_ctx = {
+        let env_target = std::env::var("VOX_WORKSPACE_TARGET_PROFILE").ok();
+        let env_spoke = std::env::var("VOX_SPOKE_ROUTING_POLICY").ok();
+        let explicit_target = params
+            .target_profile
+            .as_deref()
+            .and_then(vox_orchestrator::mode::WorkspaceTargetProfile::from_label)
+            .or_else(|| {
+                env_target
+                    .as_deref()
+                    .and_then(vox_orchestrator::mode::WorkspaceTargetProfile::from_label)
+            });
+        let explicit_spoke_policy = params
+            .spoke_policy
+            .as_deref()
+            .and_then(vox_orchestrator::mode::SpokeRoutingPolicy::from_label)
+            .or_else(|| {
+                env_spoke
+                    .as_deref()
+                    .and_then(vox_orchestrator::mode::SpokeRoutingPolicy::from_label)
+            });
+        let repo_hints = super::super::repo_context_hints_from_repository(&state.repository);
+        vox_orchestrator::mode::resolve_workspace_turn_context(
+            &vox_orchestrator::mode::TurnContextInput {
+                prompt: &params.prompt,
+                active_file: params.active_file.as_deref(),
+                context_files: &all_context_files,
+                open_files: &params.open_files,
+                explicit_target,
+                spoke_policy: explicit_spoke_policy.as_ref(),
+                repo_hints,
+            },
+        )
+    };
     let volatile_rider = {
         let mut sys_vars = super::system_prompt_vars::build_live_runtime_vars(
             &state.repository.root,
@@ -314,6 +348,10 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             params.active_file.as_deref(),
         );
         sys_vars.session_id = session_id.clone();
+        sys_vars.workspace_target = resolved_workspace_ctx.target.as_str().to_string();
+        sys_vars.code_language = resolved_workspace_ctx.language.as_str().to_string();
+        sys_vars.spoke_policy = resolved_workspace_ctx.spoke_policy.to_label();
+        sys_vars.detection_reason = resolved_workspace_ctx.reason.clone();
         if let Some(ref mk) = sticky_model_key {
             sys_vars.model_id = mk.clone();
         }
@@ -459,6 +497,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         params.risk.as_deref(),
                         web_evidence_or_local,
                         Some(cv_policy),
+                        Some(resolved_workspace_ctx.clone()),
                     )
                     .await
                 } else {
@@ -496,6 +535,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         &expanded_prompt,
                         session_id.as_str(),
                         web_evidence_or_local,
+                        Some(resolved_workspace_ctx.clone()),
                     )
                     .await
                     {
@@ -560,6 +600,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     // `tier: "local"` turns when web search yields zero offline hits.
                     web_evidence_or_local,
                     Some(cv_policy),
+                    Some(resolved_workspace_ctx.clone()),
                 )
                 .await
                 {
@@ -742,6 +783,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         llm_started,
         &intent,
         research_trace,
+        &resolved_workspace_ctx,
     )
     .await;
     let turn_outcome = if response_text.contains("cut off after")
@@ -791,6 +833,8 @@ fn merge_persisted_posture_into_params(
     merge_posture_opt!(grounding_check_enabled);
     merge_posture_opt!(cv_mode);
     merge_posture_opt!(cv_max_passes);
+    merge_posture_opt!(target_profile);
+    merge_posture_opt!(spoke_policy);
     posture_updated
 }
 

@@ -16,6 +16,7 @@ read_role_tools:
   - vox_gui_rules
   - vox_gui_tokens
   - vox_handoff_lineage
+  - vox_jj_workspace_status
   - vox_journey_canonical_steps
   - vox_kb_cite
   - vox_kb_get
@@ -26,12 +27,14 @@ read_role_tools:
   - vox_orchestrator_persistence_outbox_queue
   - vox_orchestrator_status
   - vox_plan_status
+  - vox_project_capsule_list
   - vox_repo_catalog_list
   - vox_repo_index_status
   - vox_repo_query_file
   - vox_repo_query_history
   - vox_repo_query_text
   - vox_repo_status
+  - vox_scheduler_queue_status
   - vox_search_compare
   - vox_search_neighbors
   - vox_search_path

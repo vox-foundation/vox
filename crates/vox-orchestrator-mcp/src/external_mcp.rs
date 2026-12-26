@@ -1,7 +1,7 @@
 //! RMCP client wiring for outbound connections to third-party MCP servers.
 
 use anyhow::{Context, Result, anyhow, bail};
-use rmcp::model::{ClientCapabilities, ClientInfo, Implementation, Tool};
+use rmcp::model::{ClientCapabilities, ClientConfig, Implementation, Tool};
 use rmcp::service::{RunningService, ServiceError};
 use rmcp::{RoleClient, ServiceExt};
 
@@ -21,7 +21,7 @@ pub struct ExternalMcpServer {
     /// Streamable HTTP transport endpoint (mutually exclusive with [`Self::command`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// BLAKE3 pin of the canonical `tools/list` (see [`compute_mcp_tools_list_blake3`]); `CTRL-04`.
+    /// BLAKE3 pin of the canonical `tools/list` (see `compute_mcp_tools_list_blake3`); `CTRL-04`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools_blake3: Option<String>,
     /// Explicit opt-out of the pin requirement (default `false`: unpinned servers fail closed).
@@ -56,8 +56,8 @@ impl ExternalMcpServer {
         }
     }
 
-    fn client_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn client_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::default(),
             Implementation::new("vox-external-mcp-client", env!("CARGO_PKG_VERSION"))
                 .with_title(format!("vox external MCP client ({})", self.name)),
@@ -128,7 +128,7 @@ pub fn check_egress(
         .map_err(|e| anyhow!("external MCP server '{}' blocked: {e}", config.name))
 }
 
-async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient, ClientInfo>> {
+async fn connect(config: &ExternalMcpServer) -> Result<RunningService<RoleClient, ClientConfig>> {
     config.validate()?;
     reject_unpinned_latest_args(config)?; // CTRL-04: fail closed before spawning anything
     // Egress allowlist + served privacy ledger (`CTRL-05`): client egress shows in `GET /v1/privacy/ledger`.

@@ -16,16 +16,29 @@
 
 pub mod backend;
 pub mod cas_fallback;
+pub mod ignore_rules;
 pub mod types;
+pub mod workspace_key;
 
 #[cfg(feature = "jj")]
 pub(crate) mod jj_actor;
 #[cfg(feature = "jj")]
 pub mod jj_backend;
+#[cfg(feature = "jj")]
+mod jj_curation;
+#[cfg(feature = "jj")]
+mod jj_git_sync;
+#[cfg(feature = "jj")]
+mod jj_workspace;
 
 pub use backend::{VcsBackend, VcsBackendKind, VcsError, boxed_for, detect};
 pub use cas_fallback::CasFallback;
-pub use types::{Change, ChangeId, Conflict, Diff, ResolveStrategy};
+pub use types::{
+    BookmarkFirewallPolicy, Change, ChangeId, Conflict, CurationReport, Diff, JjChangeId,
+    JjCommitId, JjOperationId, JjRevisionMeta, OpCheckpoint, PromotionGateProof, ResolveStrategy,
+    SnapshotPolicy, WorkspaceFreshnessStatus,
+};
+pub use workspace_key::WorkspaceKey;
 
 #[cfg(feature = "jj")]
 pub use jj_actor::{JjActorHandle, spawn_handle as spawn_jj_actor};

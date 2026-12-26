@@ -15,6 +15,12 @@
 #   3. checksums.txt is present.
 #
 # It never creates tags, never rebuilds, never touches a non-draft release.
+#
+# After a stable promote, `channels` starts the Homebrew, Scoop and WinGet
+# workflows by hand: GitHub does not fire their `release:` triggers for a release
+# published with GITHUB_TOKEN (workflow_dispatch is the exception to that rule).
+# Each channel re-checks that the release is public and stable. If only `channels`
+# fails, use "Re-run failed jobs"; `promote` refuses an already-published release.
 name: release-promote
 
 on:
@@ -107,6 +113,7 @@ jobs:
       - name: Publish the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         shell: bash
         run: |
@@ -117,5 +124,37 @@ jobs:
           else
             gh release edit "$TAG" --draft=false --prerelease=false --latest=true
           fi
-          gh release view "$TAG" --json isDraft,isPrerelease,isLatest,url \
-            --jq '{draft:.isDraft, prerelease:.isPrerelease, latest:.isLatest, url:.url}'
+          gh release view "$TAG" --json isDraft,isPrerelease,url \
+            --jq '{draft:.isDraft, prerelease:.isPrerelease, url:.url}'
+
+  channels:
+    name: Start package channels for ${{ inputs.tag }}
+    needs: promote
+    # Prereleases (hyphenated tags) never reach the package channels.
+    if: ${{ !contains(inputs.tag, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Homebrew, Scoop and WinGet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ github.event.repository.default_branch }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          # One channel failing to start must not block the others.
+          start() {
+            if ! gh workflow run "$1" --ref "$REF" -f "$2=$TAG"; then
+              echo "::error::could not start $1 for $TAG"
+              failed=1
+            fi
+          }
+          start release-homebrew.yml tag
+          start release-scoop.yml tag
+          start release-winget.yml release-tag
+          exit "$failed"
