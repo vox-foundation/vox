@@ -168,7 +168,7 @@ export function PoliciesView({
             : 'Click to filter policy tree to CI-blocking rules'
         }
         blocking_active={ruleFilter === 'blocking'}
-        cli_command={`$ vox audit code${selectedId ? ` --rule ${selectedId}` : ''}`}
+        cli_command={selectedId ? `$ vox policy show ${selectedId}` : '$ vox policy status'}
         on_toggle_attention={() => {
           setRailCollapsed(false);
           setRuleFilter((f) => (f === 'attention' ? 'all' : 'attention'));

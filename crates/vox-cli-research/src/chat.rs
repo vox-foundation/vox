@@ -14,11 +14,14 @@ use clap::Parser;
 use vox_actor_runtime::ActivityOptions;
 use vox_actor_runtime::llm::{LlmChatMessage, LlmConfig, llm_chat};
 
-/// `vox chat` arguments.
+/// `vox chat` arguments (preserves bare `vox chat "<message>"` while exposing session/posture subcommands).
 #[derive(Parser, Debug)]
+#[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
 pub struct ChatArgs {
+    #[command(subcommand)]
+    pub subcmd: Option<ChatSubcmd>,
     /// The message to send.
-    pub message: String,
+    pub message: Option<String>,
     /// Model id or SOTA routing mode to use:
     /// - `auto` (or default `openrouter/auto`): SOTA task-aware selector across all keyed providers
     /// - `free`: zero-cost routing across verified `:free` OpenRouter models and reachable local models
@@ -36,6 +39,43 @@ pub struct ChatArgs {
     /// When set to `<= 0.0`, routing automatically shifts to `--model free` / local MENS.
     #[arg(long)]
     pub budget_usd: Option<f64>,
+}
+
+/// Session and posture subcommands matching Vox Axis Loquela (`REV-04`).
+#[derive(clap::Subcommand, Debug, Clone)]
+pub enum ChatSubcmd {
+    /// List persisted chat sessions.
+    Sessions {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show message history for a session id.
+    History {
+        session_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Fork an existing chat session into a new branch.
+    Fork {
+        session_id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Rewind a chat session to a prior turn index.
+    Rewind {
+        session_id: String,
+        #[arg(long)]
+        turn: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show active session chat posture.
+    Posture {
+        #[arg(long)]
+        session_id: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// Canonical Anti-Sycophancy & Craft Directness Preamble (`HUMANE-03`).
@@ -213,14 +253,59 @@ pub fn verify_vox_snippet(source: &str) -> std::result::Result<(), String> {
     }
 }
 
+async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
+    let client = crate::daemon_tool::daemon_client().await?;
+    let (tool, payload, compact) = match sub {
+        ChatSubcmd::Sessions { json } => ("vox_chat_session_list", serde_json::json!({}), json),
+        ChatSubcmd::History { session_id, json } => (
+            "vox_chat_session_get",
+            serde_json::json!({ "session_id": session_id }),
+            json,
+        ),
+        ChatSubcmd::Fork { session_id, json } => (
+            "vox_chat_session_fork",
+            serde_json::json!({ "session_id": session_id }),
+            json,
+        ),
+        ChatSubcmd::Rewind {
+            session_id,
+            turn,
+            json,
+        } => (
+            "vox_chat_session_rewind",
+            serde_json::json!({ "session_id": session_id, "turn": turn }),
+            json,
+        ),
+        ChatSubcmd::Posture { session_id, json } => {
+            let mut body = serde_json::json!({});
+            if let Some(id) = session_id {
+                body["session_id"] = serde_json::json!(id);
+            }
+            ("vox_chat_posture_get", body, json)
+        }
+    };
+    let data = crate::daemon_tool::tool_call(&client, tool, payload).await?;
+    if compact {
+        println!("{}", serde_json::to_string(&data)?);
+    } else {
+        println!("{}", serde_json::to_string_pretty(&data)?);
+    }
+    Ok(())
+}
+
 /// Run `vox chat`: send `args.message` (with optional `args.system` prompt) to
-/// `args.model` via the shared `llm_chat` facade and print the reply.
+/// `args.model` via the shared `llm_chat` facade and print the reply, or dispatch session subcommands.
 pub async fn run(args: ChatArgs) -> Result<()> {
-    if args.message.trim().is_empty() {
+    if let Some(sub) = args.subcmd {
+        return run_subcmd(sub).await;
+    }
+    let message = args.message.unwrap_or_default();
+    if message.trim().is_empty() {
         bail!("vox chat: message must not be empty");
     }
+    let args_message = message;
 
-    let vox_mode = is_vox_script_request(&args.message);
+    let vox_mode = is_vox_script_request(&args_message);
     let mut messages = Vec::with_capacity(4);
     let system_prompt = build_chat_system_prompt(args.system.as_deref(), vox_mode);
     messages.push(LlmChatMessage {
@@ -230,7 +315,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
     });
     messages.push(LlmChatMessage {
         role: "user".to_string(),
-        content: args.message.clone(),
+        content: args_message.clone(),
         ..Default::default()
     });
 
@@ -260,7 +345,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
 
     let candidates: Vec<(LlmConfig, String, String)> =
         if let Some(mode) = SotaRoutingMode::parse(&effective_model_arg) {
-            let routed = route_sota_mode(mode, &args.message, args.budget_usd).await?;
+            let routed = route_sota_mode(mode, &args_message, args.budget_usd).await?;
             if let Some((_, primary_id, reason)) = routed.first() {
                 eprintln!("sota-route[{}]: {primary_id} ({reason})", mode.label());
             }
@@ -358,7 +443,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
                             find_404_failover_candidate_with_hint(
                                 &model_id,
                                 hint.as_deref(),
-                                &args.message,
+                                &args_message,
                                 &registry,
                             )
                         {
@@ -854,7 +939,7 @@ mod tests {
     fn chat_args_parse_defaults_and_overrides() {
         let default_args = ChatArgs::try_parse_from(["chat", "hello there"])
             .expect("default parse should succeed");
-        assert_eq!(default_args.message, "hello there");
+        assert_eq!(default_args.message.as_deref(), Some("hello there"));
         assert_eq!(default_args.model, "openrouter/auto");
         assert_eq!(default_args.system, None);
 
@@ -867,7 +952,7 @@ mod tests {
             "be terse",
         ])
         .expect("explicit parse should succeed");
-        assert_eq!(explicit_args.message, "hi");
+        assert_eq!(explicit_args.message.as_deref(), Some("hi"));
         assert_eq!(explicit_args.model, "anthropic/claude-3-7-sonnet");
         assert_eq!(explicit_args.system.as_deref(), Some("be terse"));
     }
@@ -1028,6 +1113,19 @@ mod tests {
         let args = ChatArgs::try_parse_from(["chat", "check budget", "--budget-usd", "0.0"])
             .expect("budget_usd flag should parse");
         assert_eq!(args.budget_usd, Some(0.0));
+        assert_eq!(args.message.as_deref(), Some("check budget"));
+        let sessions = ChatArgs::try_parse_from(["chat", "sessions", "--json"])
+            .expect("sessions subcommand should parse");
+        assert!(matches!(
+            sessions.subcmd,
+            Some(ChatSubcmd::Sessions { json: true })
+        ));
+        let rewind = ChatArgs::try_parse_from(["chat", "rewind", "s1", "--turn", "2"])
+            .expect("rewind subcommand should parse");
+        assert!(matches!(
+            rewind.subcmd,
+            Some(ChatSubcmd::Rewind { turn: 2, .. })
+        ));
     }
 
     #[test]

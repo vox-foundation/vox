@@ -986,8 +986,12 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `mcp` | `mcp-server` | `commands::mcp::run` — start the Model Context Protocol server; without the feature it fails with a rebuild instruction |
 | `serve` | default | `commands::serve::run` — foreground `vox-orchestrator-d` with the HTTP gateway enabled and no stdio MCP, scoped by `--profile` |
 | `add` | default | `commands::add` |
+| `approvals` | default | `commands::approvals` (CLI twin for `ApprovalsView`) |
 | `audit` | default | `commands::audit` |
 | `auth` | default | `commands::auth` |
+| `mesh` | default | delegated to `vox-ml-cli` (iroh peer pairing & trust allowlist, ADR-047) |
+| `status` | default | `commands::status` (repository status summary) |
+| `tasks` | default | `commands::tasks` (CLI twin for `TasksView` Hopper queue) |
 | `remove` | default | `commands::remove` |
 | `update` | default | `commands::update` |
 | `lock` | default | `commands::lock` |

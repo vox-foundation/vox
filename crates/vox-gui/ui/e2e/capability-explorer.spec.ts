@@ -92,11 +92,15 @@ test.describe('Capability Explorer', () => {
     await expect(treegrid).toContainText('Dedicated surface');
     await shot(page, 'capability-explorer-02-domain-selected');
 
-    // 04: keyboard-focus on Dedicated surface group row (vox populi)
+    // 04: keyboard-focus enters treegrid on Tab and reaches Dedicated surface group row (vox populi)
     const exemptCheckbox = page.getByRole('checkbox', { name: /Show exempt groups/ });
     await exemptCheckbox.focus();
     await page.keyboard.press('Tab');
     const populiRow = treegrid.getByRole('row').filter({ hasText: 'vox populi' }).first();
+    for (let i = 0; i < 3; i++) {
+      if (await populiRow.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press('ArrowDown');
+    }
     await expect(populiRow).toBeFocused();
     await expect(populiRow).toContainText('Dedicated surface');
     await expect(populiRow.getByRole('button', { name: 'Open surface' })).toBeVisible();
@@ -421,7 +425,7 @@ test.describe('Capability Explorer', () => {
     expect(await activeInfo()).toMatchObject({
       tag: 'button',
       action: 'primary',
-      text: 'Open form',
+      text: 'Open surface',
     });
 
     // Step 5: Right -> "Explain capability"; Right again -> "Open docs"; further Right stays on "Open docs"

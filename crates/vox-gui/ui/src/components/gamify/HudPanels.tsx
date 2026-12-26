@@ -96,7 +96,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
         >
           <button
             type="button"
-            onClick={() => onNavigate?.('mercatus')}
+            onClick={() => onNavigate?.('models')}
             className="flex shrink-0 items-center gap-1 border-r border-border-subtle pr-1.5 hover:text-brass transition"
           >
             <Icon.denariusCoin className="size-2.5 text-brass" aria-hidden="true" />
@@ -171,7 +171,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
               valueText={spendText}
               percent={rawSpend === null ? 12 : Math.min(100, Math.max(12, rawSpend * 20))}
               accent="gold"
-              onClick={() => onNavigate?.('mercatus')}
+              onClick={() => onNavigate?.('models')}
             />
           </div>
         </RomanTooltip>

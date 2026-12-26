@@ -153,7 +153,7 @@ describe('ImperiumInspector (Phase 263: Dependency Blast-Radius & Polyglot Archi
     // Triage buttons
     const testImpactedBtn = screen.getByRole('button', { name: /Test Impacted \(2\)/i });
     fireEvent.click(testImpactedBtn);
-    expect(screen.getByText(/Testing 3 impacted module\(s\): auth-engine, checkout-api, storefront-web/i)).toBeTruthy();
+    expect(screen.getByText(/Auditing impacted context \(3 module\(s\)\) via vox audit code/i)).toBeTruthy();
   });
 
   it('renders PORTA GIT Stone Milestone Checkpoints and triggers typed vcsCheckpointCapture / vcsCheckpointRestore', async () => {

@@ -168,7 +168,7 @@ export function TaskCockpit({
                 className="rounded px-1 text-[11px] text-text-muted hover:text-brass"
                 onClick={() => pinTask(n.node_id, n.description)}
               >
-                {registry[n.node_id]?.pinned || n.pinned ? 'Unpin' : 'Pin'}
+                {registry[n.node_id]?.pinned || (n as { pinned?: boolean }).pinned ? 'Unpin' : 'Pin'}
               </button>
               <button
                 type="button"

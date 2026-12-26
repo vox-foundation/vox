@@ -3,6 +3,7 @@
 mod binary_ssot;
 mod build_broker;
 mod build_health;
+mod cli_gui_parity;
 mod compile_target;
 mod disk_footprint;
 mod freshness;
@@ -64,6 +65,7 @@ pub async fn run_checks(
     vox_ignore::run(auto_heal, checks).await;
     web_frontend::run(checks).await;
     gui_sidecar::run(checks);
+    cli_gui_parity::run(checks);
     model_telemetry::run(checks).await;
     model_catalog::run(checks).await;
     build_broker::run(checks);

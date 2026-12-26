@@ -119,6 +119,9 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
         }
         CiCmd::CheckDocsSsot => check_docs_ssot(&root),
         CiCmd::GuiCatalogParity => super::gui_catalog_parity::run(&root),
+        CiCmd::GuiCliClaims { report_only, json } => {
+            super::gui_cli_claims::run(&root, report_only, json)
+        }
         CiCmd::GuiVersionSync { write } => vox_cli_ci::gui_version_sync::run(&root, write),
         CiCmd::CrateApiSync { write } => vox_cli_ci::crate_api_docs::run(&root, write),
         CiCmd::WikiSync {

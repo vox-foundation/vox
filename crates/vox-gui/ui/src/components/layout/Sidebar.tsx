@@ -63,10 +63,6 @@ const PARENT_NAV_PURPOSE: Record<string, { purpose: string; action: string }> = 
     purpose: 'MENS local QLoRA model training studio, model router policy, and Populi distributed compute nodes.',
     action: 'Click to configure MENS training & model routing',
   },
-  mercatus: {
-    purpose: 'Token spend analytics, prompt cache efficiency, provider cost breakdown, and budget thresholds.',
-    action: 'Click to inspect token budgets and cost telemetry',
-  },
   settings: {
     purpose: 'Global Vox Axis configuration, Clavis secret keys (Hugging Face, OpenRouter), and policy enforcement.',
     action: 'Click to configure keys, preferences & policies',
@@ -190,7 +186,6 @@ const TOP_NAV_ICON: Record<string, string> = {
   workspace: 'folder',
   commands: 'terminal',
   compute: 'cpu',
-  mercatus: 'scale',
   settings: 'settings',
 };
 
@@ -737,8 +732,8 @@ export function Sidebar({
                 railBadgeClass={policyBadge ? STATUS_RAIL_BADGE_CLASS[policyBadge.status] : undefined}
                 ariaLabel={
                   policyBadge && policyBadge.count > 0
-                    ? `Settings, ${policyBadge.count} policy failures`
-                    : 'Settings'
+                    ? `${labelFor('settings', lang)}, ${policyBadge.count} policy failures`
+                    : labelFor('settings', lang)
                 }
                 tooltipPurpose={PARENT_NAV_PURPOSE.settings.purpose}
                 tooltipAction={PARENT_NAV_PURPOSE.settings.action}

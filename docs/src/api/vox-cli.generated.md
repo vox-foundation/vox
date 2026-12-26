@@ -143,7 +143,6 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 | `frontend` | Vite/React scaffold helpers and shared **pnpm** executable resolution (`pnpm_executable`). |
 | `fs_utils` | — |
 | `fuzzy` | Fuzzy ranking for command catalog, MCP tool picker, and dashboard palette. Gated behind the `fuzzy-search` feature; falls back to identity ordering when disabled. |
-| `l10n_engine` | Unified localization engine (contracts, hashing, validation, delta sync, Markdown chunking). |
 | `pipeline` | — |
 | `process_supervision` | — |
 | `telemetry_corpus_feedback_sink` | — |
@@ -233,12 +232,12 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `enum` | `CompletionShell` | `pub enum CompletionShell` | [`crates/vox-cli/src/lib.rs#L93-L102`](../../../crates/vox-cli/src/lib.rs#L93-L102) | — |
-| `struct` | `VoxCliRoot` | `pub struct VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L128-L135`](../../../crates/vox-cli/src/lib.rs#L128-L135) | — |
-| `enum` | `Cli` | `pub enum Cli` | [`crates/vox-cli/src/lib.rs#L140`](../../../crates/vox-cli/src/lib.rs#L140) | Collection of subcommands exposing all features of the `vox` binary. |
-| `fn` | `init_telemetry_sinks` | `pub fn init_telemetry_sinks(db: Option<vox_db::VoxDb>)` | [`crates/vox-cli/src/lib.rs#L811-L814`](../../../crates/vox-cli/src/lib.rs#L811-L814) | Register the process-wide telemetry sinks.  `db` is `Some` when the workspace journey DB opened successfully at startup. |
-| `fn` | `run_vox_cli` | `pub async fn run_vox_cli() -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L901-L904`](../../../crates/vox-cli/src/lib.rs#L901-L904) | Run the `vox` CLI (parsed from `std::env::args`). |
-| `fn` | `run_vox_cli_from_parsed` | `pub async fn run_vox_cli_from_parsed(root: VoxCliRoot) -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L908-L932`](../../../crates/vox-cli/src/lib.rs#L908-L932) | Run after parsing a [`VoxCliRoot`]: global env hints (`VOX_CLI_*`, `RUST_LOG`), [`init_tracing_for_cli`], then dispatch. |
+| `enum` | `CompletionShell` | `pub enum CompletionShell` | [`crates/vox-cli/src/lib.rs#L91-L100`](../../../crates/vox-cli/src/lib.rs#L91-L100) | — |
+| `struct` | `VoxCliRoot` | `pub struct VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L126-L133`](../../../crates/vox-cli/src/lib.rs#L126-L133) | — |
+| `enum` | `Cli` | `pub enum Cli` | [`crates/vox-cli/src/lib.rs#L138`](../../../crates/vox-cli/src/lib.rs#L138) | Collection of subcommands exposing all features of the `vox` binary. |
+| `fn` | `init_telemetry_sinks` | `pub fn init_telemetry_sinks(db: Option<vox_db::VoxDb>)` | [`crates/vox-cli/src/lib.rs#L825-L828`](../../../crates/vox-cli/src/lib.rs#L825-L828) | Register the process-wide telemetry sinks.  `db` is `Some` when the workspace journey DB opened successfully at startup. |
+| `fn` | `run_vox_cli` | `pub async fn run_vox_cli() -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L915-L918`](../../../crates/vox-cli/src/lib.rs#L915-L918) | Run the `vox` CLI (parsed from `std::env::args`). |
+| `fn` | `run_vox_cli_from_parsed` | `pub async fn run_vox_cli_from_parsed(root: VoxCliRoot) -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L922-L946`](../../../crates/vox-cli/src/lib.rs#L922-L946) | Run after parsing a [`VoxCliRoot`]: global env hints (`VOX_CLI_*`, `RUST_LOG`), [`init_tracing_for_cli`], then dispatch. |
 | `enum` | `argv_normalize::RecoveryKind` | `pub enum RecoveryKind` | [`crates/vox-cli/src/argv_normalize.rs#L28-L34`](../../../crates/vox-cli/src/argv_normalize.rs#L28-L34) | — |
 | `struct` | `argv_normalize::RecoveryCandidate` | `pub struct RecoveryCandidate` | [`crates/vox-cli/src/argv_normalize.rs#L37-L44`](../../../crates/vox-cli/src/argv_normalize.rs#L37-L44) | — |
 | `enum` | `argv_normalize::RecoveryOutcome` | `pub enum RecoveryOutcome` | [`crates/vox-cli/src/argv_normalize.rs#L47-L51`](../../../crates/vox-cli/src/argv_normalize.rs#L47-L51) | — |

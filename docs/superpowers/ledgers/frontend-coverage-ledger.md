@@ -31,7 +31,6 @@ surface is added or removed without updating this table.
 | Browser | blocked:other | CDP frame mirror + native session commands |
 | Catalog | expressible | mostly static command catalog rendering |
 | Chat | blocked:reactive-streams | streamed tokens + secretary-proposed events |
-| CodeRabbit | expressible | review findings list, request-response |
 | Concilium | blocked:reactive-streams | live W3C traceparent causal swimlanes, #seq board, and agent-events / concilium snapshots |
 | Console | blocked:other | PTY streams + xterm.js terminal emulation |
 | Dashboard | blocked:reactive-streams | orch-status now `.vox`-expressible via `on stream` (Sub-project B); full surface migration pending (Sub-project G) |
@@ -46,7 +45,6 @@ surface is added or removed without updating this table.
 | Loquela | blocked:reactive-streams | live agent conversation stream |
 | Matrix | expressible | static matrix/grid rendering |
 | Memory | expressible | recall/reindex request-response |
-| Mercatus | expressible | request-response rendering |
 | Mesh | expressible | trusted-node list CRUD |
 | Models | expressible | model cards + routing request-response |
 | NeedsYou | expressible | static feedback card rendering |

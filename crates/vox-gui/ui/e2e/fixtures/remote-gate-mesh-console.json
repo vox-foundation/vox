@@ -25,11 +25,6 @@
       "reason": "not_in_profile"
     },
     {
-      "surface": "coderabbit",
-      "available": false,
-      "reason": "not_in_profile"
-    },
-    {
       "surface": "console",
       "available": false,
       "reason": "needs_local_machine"
@@ -61,11 +56,6 @@
     },
     {
       "surface": "harness-health",
-      "available": false,
-      "reason": "not_in_profile"
-    },
-    {
-      "surface": "mercatus",
       "available": false,
       "reason": "not_in_profile"
     },

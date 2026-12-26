@@ -203,10 +203,12 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
 
   const runCrateCommand = async (subcmd: 'check' | 'test', crateName: string) => {
     setBusy(true);
-    setStatusMsg(`Running cargo ${subcmd} -p ${crateName}…`);
+    setStatusMsg(`Running vox audit code (${subcmd} requested for ${crateName})…`);
     try {
-      await voxTransport.executeCommand([subcmd, '-p', crateName], {}).catch(() => {});
-      setStatusMsg(`CASTRVM: cargo ${subcmd} -p ${crateName} dispatched`);
+      await voxTransport.executeCommand(['audit', 'code'], {});
+      setStatusMsg(`CASTRVM: vox audit code completed (${crateName})`);
+    } catch (err) {
+      setStatusMsg(`CASTRVM: audit failed for ${crateName}: ${sanitizeErrorForToast(err)}`);
     } finally {
       setBusy(false);
     }
@@ -463,8 +465,10 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
               disabled={busy}
               onClick={() => {
                 const targets = [d.name, ...blast.impactedDependents];
-                setStatusMsg(`Testing ${targets.length} impacted module(s): ${targets.join(', ')}`);
-                void voxTransport.executeCommand(['test', ...targets], {}).catch(() => {});
+                setStatusMsg(`Auditing impacted context (${targets.length} module(s)) via vox audit code`);
+                void voxTransport.executeCommand(['audit', 'code'], {}).catch((err) => {
+                  setStatusMsg(`Impact audit failed: ${sanitizeErrorForToast(err)}`);
+                });
               }}
               className="rounded border border-amber-500/50 bg-amber-500/15 px-1.5 py-1 font-mono text-[9px] text-amber-200 hover:bg-amber-500/25"
             >
