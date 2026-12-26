@@ -94,7 +94,7 @@ function Segment({
   label: string;
   value: string;
   onClick: () => void;
-  /** Overrides the accessible name (the visible label and value stay as they are). */
+  /** Screen-reader text that leads the accessible name, before the visible label and value. */
   ariaLabel?: string;
   badge?: React.ReactNode;
   /** Set only on a card that opens a popover. */
@@ -110,11 +110,11 @@ function Segment({
       type="button"
       data-testid={testId}
       onClick={onClick}
-      aria-label={ariaLabel}
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       aria-expanded={expanded}
       className={`${displayClass ?? 'inline-flex'} shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition ${className}`}
     >
+      {ariaLabel && <span className="sr-only">{ariaLabel}: </span>}
       <span data-card-label className="uppercase tracking-[0.08em] text-text-muted">{label}</span>
       <span
         data-card-value
