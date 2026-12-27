@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "generated_by": "vox audit docs (vox-doc-pipeline)",
-  "updated_at": "2026-12-27T14:41:01.134729+00:00",
-  "head_commit": "6cade8eae1647fb0988dfec9d6c71cbd0bbe744b",
+  "updated_at": "2026-12-27T19:15:04.514467444+00:00",
+  "head_commit": "ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3",
   "pages": {
     "docs/src/AGENTS.md": {
       "title": "AGENTS.md",
@@ -45305,7 +45305,7 @@
           "id": "claim:docs/src/contributors/antigravity-driven-execution.md",
           "kind": "path",
           "target": "docs/src/contributors/antigravity-driven-execution.md",
-          "content_hash": "9d1f738dbee586f3c28004aa544244464f05053ae790e7a7a03acd735380c717",
+          "content_hash": "681da6a6da3afc4f2d6aabadb8ce67a708a8c57a4d18e068ec21393945ade8c7",
           "verified_hash": "f16313f161062c72f704511ce462d46d344d5a3c01bbaf7bbe6019a5d8d41c36",
           "source": "extracted_claim"
         },
@@ -49597,7 +49597,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
+          "content_hash": "c2a087e45cdde2b35cc9355751292ba968da478096e71f9fa7c69f961699bd67",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -64879,7 +64879,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
+          "content_hash": "c2a087e45cdde2b35cc9355751292ba968da478096e71f9fa7c69f961699bd67",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -100792,7 +100792,7 @@
           "id": "claim:contracts/reports/operations-catalog-inventory.v1.json",
           "kind": "path",
           "target": "contracts/reports/operations-catalog-inventory.v1.json",
-          "content_hash": "c89147da319ecf9807d2bc0d37d6224681dc1fb9c36c1bcef1647bd1484effcb",
+          "content_hash": "f1a198ef6bcff7fcf61a5c02e0a19610e4e21a348c7fd27c70f309db11f89cd3",
           "verified_hash": "54401db889bde39c3f50d9485502286983399125084789b05b8845bc1b20aa17",
           "source": "extracted_claim"
         },
@@ -112745,7 +112745,7 @@
           "id": "claim:contracts/reports/test-inventory.v1.json",
           "kind": "path",
           "target": "contracts/reports/test-inventory.v1.json",
-          "content_hash": "20e68bc655f5a839f6e63fe83958c79ec5055110605cd03b9a0ba6b7e86665cc",
+          "content_hash": "815951ad8d22cf11b7355ac067f95f738f5ac7ae822a3ed5e4fadd89fc3e2e71",
           "verified_hash": "14ecd6c8d014b78e163af799d466f13d40f5789e2e357d8b8142a77c688d9715",
           "source": "extracted_claim"
         },
@@ -114496,7 +114496,7 @@
           "id": "claim:contracts/reports/docs-freshness/findings.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/findings.v1.json",
-          "content_hash": "ccc1d4975d050dd7d14b0faf725e72b2cff13fc1ed3d108fe87ae6f100ba208d",
+          "content_hash": "475eb08aa44543c95d749e95d54eea0ebdc01f15d731affa1ab886a574387fc2",
           "verified_hash": "6aabe451b01532ff54451dd606405472d2ca4c7c2deb510e51806ff56adaf443",
           "source": "extracted_claim"
         },
@@ -114682,7 +114682,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
+          "content_hash": "c2a087e45cdde2b35cc9355751292ba968da478096e71f9fa7c69f961699bd67",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -114828,6 +114828,14 @@
           "target": "contracts/communication/protocol-catalog.yaml",
           "content_hash": "4aa6d3b54010ec01792191c018de100f30c897cbe8e747880d70783697029664",
           "verified_hash": "4aa6d3b54010ec01792191c018de100f30c897cbe8e747880d70783697029664",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox-doc-pipeline",
+          "kind": "crate",
+          "target": "vox-doc-pipeline",
+          "content_hash": "b343ca1d50f11912d8378454da2f118504449838148664ea9d516f3bb1f43ff3",
+          "verified_hash": "b343ca1d50f11912d8378454da2f118504449838148664ea9d516f3bb1f43ff3",
           "source": "extracted_claim"
         }
       ],
@@ -137573,7 +137581,7 @@
           "id": "claim:contracts/reports/operations-catalog-inventory.v1.json",
           "kind": "path",
           "target": "contracts/reports/operations-catalog-inventory.v1.json",
-          "content_hash": "c89147da319ecf9807d2bc0d37d6224681dc1fb9c36c1bcef1647bd1484effcb",
+          "content_hash": "f1a198ef6bcff7fcf61a5c02e0a19610e4e21a348c7fd27c70f309db11f89cd3",
           "verified_hash": "54401db889bde39c3f50d9485502286983399125084789b05b8845bc1b20aa17",
           "source": "extracted_claim"
         },
