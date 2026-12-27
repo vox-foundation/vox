@@ -19,10 +19,10 @@
 - [ ] **NLI-04**: Require lexical symbol/identifier overlap when inheriting enclosing section/frontmatter `code_anchors:` for inline-anchorless claims; achieve `>= 50%` decisive (`Verified` + `Drifted`) verdicts on the fixed anchored-claim denominator while preserving Golden Drift Eval v2 (`>= 80%` precision, `<= 10%` FPR, `>= 50` human-attested).
 
 ### Decoupled Blast-Radius Priority, Anti-Starvation Cursor & Bounded State Union (`BLAST`)
-- [ ] **BLAST-01**: Keep `vox-doc-pipeline` free of `vox-search` (`0` new crate edges) via `VerifyRunOptions` (`since_commit` git blast radius at Tier 0 + caller-computed `kb_staleness` priority scores at Tier 1 + round-robin cursor at Tier 2).
-- [ ] **BLAST-02**: Fail-closed bounded cache loading (`<= 8 MiB`, `<= 20,000` entries), `--paths` archive/generated exclusion enforcement, evidence-digest + `JUDGE_CACHE_SCHEMA_VERSION` cache key, dead-claim GC on full scans, and frozen cursor on `unconfigured_provider` / 100% transport outages.
-- [ ] **BLAST-03**: Read `origin/bot/docs-self-heal-state` `llm-verify-cache.v1.json` in Job 1 strictly via bounded `git show` (`<= 8 MiB`), union-merge valid entries with `main`, and re-extract claims at `HEAD` requiring exact `(doc_path, line, claim_hash, symbol_span_hash)` + deterministic citation match before `--write-patch-plan` synthesizes any patch.
-- [ ] **BLAST-04**: Wrap MCP `inspect_openwiki_summary` and `execute_openwiki_mcp_action` in `tokio::task::spawn_blocking`, short-circuit `repo_status` via cached manifest metadata, and reuse a single `PolyglotWikiSnapshot` across `execute_openwiki_mcp_action` and `run_canonical_wiki_sync`.
+- [x] **BLAST-01**: Keep `vox-doc-pipeline` free of `vox-search` (`0` new crate edges) via `VerifyRunOptions` (`since_commit` git blast radius at Tier 0 + caller-computed `kb_staleness` priority scores at Tier 1 + round-robin cursor at Tier 2).
+- [x] **BLAST-02**: Fail-closed bounded cache loading (`<= 8 MiB`, `<= 20,000` entries), `--paths` archive/generated exclusion enforcement, evidence-digest + `JUDGE_CACHE_SCHEMA_VERSION` cache key, dead-claim GC on full scans, and frozen cursor on `unconfigured_provider` / 100% transport outages.
+- [x] **BLAST-03**: Read `origin/bot/docs-self-heal-state` `llm-verify-cache.v1.json` in Job 1 strictly via bounded `git show` (`<= 8 MiB`), union-merge valid entries with `main`, and re-extract claims at `HEAD` requiring exact `(doc_path, line, claim_hash, symbol_span_hash)` + deterministic citation match before `--write-patch-plan` synthesizes any patch.
+- [x] **BLAST-04**: Wrap MCP `inspect_openwiki_summary` and `execute_openwiki_mcp_action` in `tokio::task::spawn_blocking`, short-circuit `repo_status` via cached manifest metadata, and reuse a single `PolyglotWikiSnapshot` across `execute_openwiki_mcp_action` and `run_canonical_wiki_sync`.
 
 ### Surgical Reader Enrollment & Fast Contract-Indexed `openwiki:auto` (`ENROLL`)
 - [ ] **ENROLL-01**: Switch `ledger.rs` to `vox_kb_facets::frontmatter_yaml`, initialize auto-enrolled anchors with `verified_hash = "unverified-enrolled"`, and build `vox ci wiki-enroll [--write]` (raw line-span YAML splice preserving BOM/CRLF/comments, kept out of `ssot_drift_stages()`, enrolling `>= 90 / 180` reader pages with `#Symbol`/CLI/MCP/env/contract anchors). Also align `documentation-governance.md` with `doctest.rs` (`vox:skip` ban).
@@ -48,7 +48,7 @@
 |---|---|---|
 | AUDIT-01..04 | Phase 723 | Pending |
 | NLI-01..04 | Phase 724 | Pending |
-| BLAST-01..04 | Phase 725 | Pending |
+| BLAST-01..04 | Phase 725 | Complete |
 | ENROLL-01..04 | Phase 726 | Pending |
 | TRIAGE-01..04 | Phase 727 | Pending |
 | LIVE-01..04 | Phase 728 | Pending |

@@ -484,35 +484,17 @@ pub fn find_symbol_span_in_file(
         }
     }
 
-    let conflicting_nodes = has_uppercase_container
-        && g.nodes.iter().any(|n| {
-            let base = n.id.split('#').next().unwrap_or(&n.id);
-            let leaf_matches = n.label == clean_sym || base.rsplit("::").next() == Some(clean_sym);
-            if !leaf_matches {
-                return false;
-            }
-            let n_parts: Vec<&str> = base.split("::").collect();
-            if n_parts.len() < 2 {
-                return false;
-            }
-            let node_container = n_parts[n_parts.len() - 2];
-            is_upper_container(node_container) && Some(node_container) != container
-        });
-
-    // Second pass: bare symbol fallback only when no conflicting uppercase container exists.
-    let allow_bare = !symbol.contains("::") || !has_uppercase_container || !conflicting_nodes;
-    if allow_bare
-        && let Some(node) = g.nodes.iter().find(|n| {
-            let base = n.id.split('#').next().unwrap_or(&n.id);
-            n.label == clean_sym || base.rsplit("::").next() == Some(clean_sym)
-        })
-        && let Some(span) = slice_from_node(node)
-    {
-        return Some(span);
+    if has_uppercase_container {
+        return None;
     }
 
-    if has_uppercase_container && conflicting_nodes {
-        return None;
+    // Second pass: bare symbol fallback for free functions / module-qualified symbols.
+    if let Some(node) = g.nodes.iter().find(|n| {
+        let base = n.id.split('#').next().unwrap_or(&n.id);
+        n.label == clean_sym || base.rsplit("::").next() == Some(clean_sym)
+    }) && let Some(span) = slice_from_node(node)
+    {
+        return Some(span);
     }
 
     // Fallback: heuristic scan if AST didn't capture or lacked line bounds
@@ -711,6 +693,24 @@ impl Beta {
         assert!(
             find_symbol_span_in_file(path, code, "Missing::validate").is_none(),
             "Missing::validate must not fall back to Alpha::validate"
+        );
+
+        let free_only_code = r#"
+pub fn validate() -> u32 {
+    303
+}
+"#;
+        assert!(
+            find_symbol_span_in_file(path, free_only_code, "Missing::validate").is_none(),
+            "Missing::validate must return None even when only a free pub fn validate() exists"
+        );
+        assert!(
+            find_symbol_span_in_file(path, free_only_code, "validate").is_some(),
+            "bare free validate() should still resolve"
+        );
+        assert!(
+            find_symbol_span_in_file(path, free_only_code, "validators::validate").is_some(),
+            "lowercase module-qualified free validate() should still resolve"
         );
     }
 

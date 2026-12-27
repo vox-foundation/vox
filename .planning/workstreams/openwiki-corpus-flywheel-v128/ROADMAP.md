@@ -13,7 +13,7 @@ Eliminate the live verification blind spots, `arch/god_object` blockers, trust-b
 
 - [ ] **Phase 723: Module Decomposition (`<400` LOC), Trust-Boundary Hardening, Snapshot Engine & Live Cloud "Before" Receipt** — `AUDIT-01..04`
 - [ ] **Phase 724: Fail-Closed Anchor Hasher, Cached 1-Hop AST/Contract Spans & Fenced NLI Judge** — `NLI-01..04`
-- [ ] **Phase 725: Decoupled Blast-Radius Priority, Anti-Starvation Cursor, Bounded State Union & Async MCP** — `BLAST-01..04` *(Mandatory scheduled `Carbon` review checkpoint after Phase 725 commits green)*
+- [x] **Phase 725: Decoupled Blast-Radius Priority, Anti-Starvation Cursor, Bounded State Union & Async MCP** — `BLAST-01..04` *(Mandatory scheduled `Carbon` review checkpoint completed after Phase 725 verification)*
 - [ ] **Phase 726: Surgical Reader Enrollment (`#Symbol` `code_anchors:` & Fast Contract-Indexed `openwiki:auto`)** — `ENROLL-01..04`
 - [ ] **Phase 727: Unified Starlight Slugs, Honest Active-Prose Ratchet Burn-Down (`< 150`), Lane-3 Triage, EOF Scaffolding & GUI Telemetry** — `TRIAGE-01..04`
 - [ ] **Phase 728: Final DDD Review, PR Merge, Live Cloud `workflow_dispatch` & `voxlang.org` E2E Confirmation** — `LIVE-01..04`

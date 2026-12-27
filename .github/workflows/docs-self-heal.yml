@@ -86,6 +86,42 @@ jobs:
             echo "promotion_eligible=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Fetch prior verification cache from bot/docs-self-heal-state (bounded)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rm -f /tmp/prior-state-verify-cache.json
+          gh auth setup-git
+          prior_ref="refs/heads/bot/docs-self-heal-state"
+          blob_spec="origin/bot/docs-self-heal-state:contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+          if [ -n "$(git ls-remote --heads origin "$prior_ref" 2>/dev/null || true)" ]; then
+            if git fetch --no-tags --depth=1 origin "+${prior_ref}:refs/remotes/origin/bot/docs-self-heal-state"; then
+              if [ "$(git cat-file -t "$blob_spec" 2>/dev/null || true)" = "blob" ]; then
+                blob_size="$(git cat-file -s "$blob_spec")"
+                if [ "$blob_size" -le 8388608 ]; then
+                  if git show "$blob_spec" > /tmp/prior-state-verify-cache.json \
+                    && jq -e '.entries | type == "object"' /tmp/prior-state-verify-cache.json >/dev/null 2>&1; then
+                    echo "Fetched prior verification cache (${blob_size} bytes) from bot/docs-self-heal-state."
+                  else
+                    echo "::warning::Prior verification cache on bot/docs-self-heal-state failed JSON validation; ignoring."
+                    rm -f /tmp/prior-state-verify-cache.json
+                  fi
+                else
+                  echo "::warning::Prior verification cache on bot/docs-self-heal-state exceeds 8388608 bytes (${blob_size}); ignoring."
+                fi
+              else
+                echo "No llm-verify-cache.v1.json blob on bot/docs-self-heal-state; starting fresh."
+              fi
+            else
+              echo "::warning::Could not fetch bot/docs-self-heal-state; continuing without prior cache."
+            fi
+          else
+            echo "Branch bot/docs-self-heal-state not found on origin; starting without prior cache."
+          fi
+
       - name: Verify OpenWiki claims with bounded spend (read-only)
         shell: bash
         env:
@@ -98,9 +134,17 @@ jobs:
           set -euo pipefail
           case "${RAW_VERIFY_MAX_CLAIMS:-}" in ''|null) VERIFY_MAX_CLAIMS=40;; *) VERIFY_MAX_CLAIMS="$RAW_VERIFY_MAX_CLAIMS";; esac
           case "${RAW_VERIFY_MAX_TOKENS:-}" in ''|null) VERIFY_MAX_TOKENS=25000;; *) VERIFY_MAX_TOKENS="$RAW_VERIFY_MAX_TOKENS";; esac
+          extra_args=()
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            extra_args+=(--verify-since-commit "$(git rev-parse HEAD~1)")
+          fi
+          if [ -s /tmp/prior-state-verify-cache.json ]; then
+            extra_args+=(--verify-merge-cache /tmp/prior-state-verify-cache.json)
+          fi
           ./target/debug/vox audit docs --verify-llm \
             --verify-max-claims "$VERIFY_MAX_CLAIMS" \
-            --verify-max-tokens "$VERIFY_MAX_TOKENS"
+            --verify-max-tokens "$VERIFY_MAX_TOKENS" \
+            ${extra_args[@]+"${extra_args[@]}"}
 
       - name: Synthesize verified Tier-2 patch plan (read-only)
         if: ${{ steps.golden_eval.outputs.promotion_eligible == 'true' }}
@@ -223,6 +267,7 @@ jobs:
         shell: bash
         env:
           DRY_RUN: ${{ inputs.dry_run == true }}
+          RESTORE_CACHE_OUTCOME: ${{ steps.restore_cache.outcome }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -232,14 +277,35 @@ jobs:
             exit 0
           fi
 
+          gh auth setup-git
           BASE_SHA="$(git rev-parse HEAD)"
           state_branch="bot/docs-self-heal-state"
           expected_state_sha="$(git ls-remote --heads origin "refs/heads/${state_branch}" | awk '{print $1}')"
           git switch -C "$state_branch" "$BASE_SHA"
 
-          if [ -f "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
-             jq -e '.entries | type == "object"' "contracts/reports/docs-freshness/llm-verify-cache.v1.json" >/dev/null; then
-            git add -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+          if [ "$RESTORE_CACHE_OUTCOME" = "success" ]; then
+            if [ -f "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
+               jq -e '.entries | type == "object"' "contracts/reports/docs-freshness/llm-verify-cache.v1.json" >/dev/null; then
+              git add -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+            fi
+          elif [ -n "$expected_state_sha" ]; then
+            prior_blob="origin/${state_branch}:contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+            if git fetch --no-tags --depth=1 origin "+refs/heads/${state_branch}:refs/remotes/origin/${state_branch}" \
+              && [ "$(git cat-file -t "$prior_blob" 2>/dev/null || true)" = "blob" ] \
+              && [ "$(git cat-file -s "$prior_blob")" -le 8388608 ]; then
+              git show "$prior_blob" > "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+              if jq -e '.entries | type == "object"' "contracts/reports/docs-freshness/llm-verify-cache.v1.json" >/dev/null 2>&1; then
+                git add -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+                echo "::notice::Job 1 did not upload a cache artifact; preserved existing llm-verify-cache.v1.json from ${state_branch}."
+              else
+                git checkout -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+                echo "::warning::Existing cache on ${state_branch} failed JSON validation; skipping cache overwrite."
+              fi
+            else
+              echo "::warning::Could not preserve prior cache blob from ${state_branch}; skipping cache staging."
+            fi
+          else
+            echo "::notice::No refreshed cache artifact and no existing ${state_branch}; skipping cache staging."
           fi
           if [ -f "contracts/reports/docs-freshness/bot-metrics.v1.json" ] && \
              jq -e '.open_draft_branches | type == "object"' "contracts/reports/docs-freshness/bot-metrics.v1.json" >/dev/null; then
@@ -265,7 +331,6 @@ jobs:
             exit 0
           fi
 
-          gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(docs): persist OpenWiki verification cache and bot metrics"

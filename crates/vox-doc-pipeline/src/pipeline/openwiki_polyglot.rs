@@ -2210,9 +2210,18 @@ pub fn openwiki_status(
     repo_root: &Path,
     output_override: Option<&Path>,
 ) -> Result<OpenWikiStatusReport, String> {
-    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
     let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let specs = render_polyglot_openwiki_pages_at(&snapshot, pages_up(repo_root, output_override))?;
+    openwiki_status_with_snapshot(repo_root, &snapshot, output_override)
+}
+
+/// Check live OpenWiki status without mutating disk files, reusing a pre-extracted `&PolyglotWikiSnapshot`.
+pub fn openwiki_status_with_snapshot(
+    repo_root: &Path,
+    snapshot: &PolyglotWikiSnapshot,
+    output_override: Option<&Path>,
+) -> Result<OpenWikiStatusReport, String> {
+    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
+    let specs = render_polyglot_openwiki_pages_at(snapshot, pages_up(repo_root, output_override))?;
     let mut pages = Vec::new();
     let mut stale_pages = 0usize;
 
@@ -2253,8 +2262,75 @@ pub fn openwiki_status(
         manifest_present: manifest_path.is_file(),
         wiki_dir: wiki_dir.display().to_string(),
         manifest_path: manifest_path.display().to_string(),
-        detected_stacks: snapshot.detected_stacks,
+        detected_stacks: snapshot.detected_stacks.clone(),
         total_pages: specs.len(),
+        pages,
+        stale_pages,
+    })
+}
+
+/// Check OpenWiki status quickly from the cached `manifest.v1.json` and on-disk wiki pages
+/// without walking or re-extracting the repository. Returns `None` when the manifest is absent,
+/// unreadable, or invalid so callers can fall back to [`openwiki_status`].
+pub fn openwiki_fast_manifest_status(
+    repo_root: &Path,
+    output_override: Option<&Path>,
+) -> Option<OpenWikiStatusReport> {
+    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
+    if !manifest_path.is_file() {
+        return None;
+    }
+    let raw_manifest = vox_bounded_fs::read_utf8_path_capped(&manifest_path).ok()?;
+    let manifest: OpenWikiManifest = serde_json::from_str(&raw_manifest).ok()?;
+
+    let mut pages = Vec::with_capacity(manifest.pages.len());
+    let mut stale_pages = 0usize;
+
+    for entry in &manifest.pages {
+        let target = wiki_dir.join(&entry.rel_path);
+        if !target.is_file() {
+            stale_pages += 1;
+            let expected_ids: Vec<String> = entry.region_hashes.keys().cloned().collect();
+            pages.push(OpenWikiPageStatus {
+                rel_path: entry.rel_path.clone(),
+                exists: false,
+                region_ids: expected_ids.clone(),
+                stale: true,
+                stale_regions: expected_ids,
+            });
+            continue;
+        }
+        let text = vox_bounded_fs::read_utf8_path_capped(&target).ok()?;
+        let regions = extract_openwiki_auto_regions(&text);
+        let mut stale_regions = Vec::new();
+        for (id, expected_hash) in &entry.region_hashes {
+            match regions.get(id) {
+                Some(body) if hash_normalized_code(body) == *expected_hash => {}
+                _ => stale_regions.push(id.clone()),
+            }
+        }
+        let stale = !stale_regions.is_empty();
+        if stale {
+            stale_pages += 1;
+        }
+        pages.push(OpenWikiPageStatus {
+            rel_path: entry.rel_path.clone(),
+            exists: true,
+            region_ids: regions.into_keys().collect(),
+            stale,
+            stale_regions,
+        });
+    }
+
+    let total_pages = pages.len();
+    let initialized = !pages.is_empty() && pages.iter().all(|p| p.exists);
+    Some(OpenWikiStatusReport {
+        initialized,
+        manifest_present: true,
+        wiki_dir: wiki_dir.display().to_string(),
+        manifest_path: manifest_path.display().to_string(),
+        detected_stacks: manifest.detected_stacks,
+        total_pages,
         pages,
         stale_pages,
     })
@@ -2380,5 +2456,93 @@ mod fence_merge_regression_tests {
             extract_openwiki_auto_regions(mismatched).is_empty(),
             "mismatched JSX end must not close HTML start in extract"
         );
+    }
+
+    #[test]
+    fn openwiki_fast_manifest_status_tracks_absence_clean_init_and_modified_pages() {
+        let root = std::env::temp_dir().join(format!(
+            "vox-openwiki-fast-manifest-status-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"fast-status-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/lib.rs"),
+            "/// Greeting helper.\npub fn greet() -> bool { true }\n",
+        )
+        .unwrap();
+
+        // 1. Before init, no manifest exists -> returns None.
+        assert!(openwiki_fast_manifest_status(&root, None).is_none());
+
+        // 2. Right after openwiki_init -> initialized with 0 stale pages.
+        openwiki_init(&root, None).expect("openwiki_init");
+        let clean = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status must return Some after openwiki_init");
+        assert!(clean.initialized, "{clean:?}");
+        assert!(clean.manifest_present, "{clean:?}");
+        assert_eq!(clean.stale_pages, 0, "{clean:?}");
+        assert_eq!(clean.total_pages, 6, "{clean:?}");
+        assert!(
+            clean
+                .pages
+                .iter()
+                .all(|p| p.exists && !p.stale && p.stale_regions.is_empty()),
+            "{clean:?}"
+        );
+
+        // Verify openwiki_status_with_snapshot agrees with clean state.
+        let snapshot = extract_polyglot_wiki_snapshot(&root);
+        let live = openwiki_status_with_snapshot(&root, &snapshot, None)
+            .expect("openwiki_status_with_snapshot");
+        assert!(live.initialized);
+        assert_eq!(live.stale_pages, 0);
+        assert_eq!(live.total_pages, clean.total_pages);
+
+        // 2b. Editing human prose outside `openwiki:auto` regions must NOT mark the page stale.
+        let readme_path = openwiki_pages_dir(&root).join("README.md");
+        let orig = fs::read_to_string(&readme_path).unwrap();
+        let human_edited =
+            format!("{orig}\nExtra human architecture commentary outside auto fences.\n");
+        fs::write(&readme_path, &human_edited).unwrap();
+        let after_human_edit = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status after human prose edit");
+        assert_eq!(
+            after_human_edit.stale_pages, 0,
+            "human prose edits outside openwiki:auto fences must not mark page stale: {after_human_edit:?}"
+        );
+
+        // 3. Mutate inside an `openwiki:auto` region -> fast status detects stale_pages >= 1.
+        let mutated = human_edited.replace("Repository:", "MutatedRepository:");
+        assert_ne!(human_edited, mutated);
+        fs::write(&readme_path, &mutated).unwrap();
+
+        let dirty = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status still Some when page is mutated");
+        assert!(
+            dirty.stale_pages >= 1,
+            "expected stale_pages >= 1 after modifying README.md: {dirty:?}"
+        );
+        let readme_status = dirty
+            .pages
+            .iter()
+            .find(|p| p.rel_path == "README.md")
+            .expect("README.md page entry");
+        assert!(readme_status.exists);
+        assert!(readme_status.stale);
+        assert!(
+            readme_status
+                .stale_regions
+                .contains(&"repo-overview".to_string()),
+            "expected repo-overview in stale_regions: {:?}",
+            readme_status.stale_regions
+        );
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

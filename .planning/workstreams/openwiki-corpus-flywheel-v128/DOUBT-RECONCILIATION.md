@@ -43,3 +43,25 @@
   - **Job 1 (`161046394901`, `verify-claims-readonly`):** `success`. Live OpenRouter + Clavis confirmed (`452` cached entries, `hits: 309`, `misses: 480`, `tokens: 7707`, `25` passing 4-gate prose heal candidates synthesized to `patch-plan.v1.json`; Golden Drift v2 `89` cases, `76` human, `precision=100.0%`, `recall=74.6%`, `fp_rate=0.0%`, `promotion_eligible=true`).
   - **Job 2 (`161051436028`, `open-self-heal-draft-prs`):** Caught a real live defect in step 10 (`scripts/docs-fix-drafts.vox` iterated `std.env.args()` starting at `i = 0`, treating `argv[0]` script path as an unknown flag). Checkout, artifact downloads, build, `--sync-bot-metrics --dry-run`, and state persistence step all succeeded.
 - **Action Taken (Wave 723-C):** Fixed `scripts/docs-fix-drafts.vox` (`i = 1`, skip `"--"`, added `--self-test` verified OK), wired `OpenWikiAuditSnapshot::same_semantic_content` in `docs_openwiki.rs`, and verified `clippy -D warnings`. Note: real cloud dispatch caught a defect that local Rust unit tests and future cron schedules would never have caught.
+
+## Cycle 3 — Phases 724–725 Fresh-Context Adversarial DDD Audit (`7736a0eb`)
+
+- **Lane:** Fresh-context `research` auditor (`7736a0eb`) across Phases `724–725`.
+- **Totals:** `17` findings (`3` Critical, `9` Required, `5` Consider) → **`16/17` fixed immediately** (all `3` Critical, all `9` Required, `4` Consider).
+- **Key Fixes Applied (`fa5f3df9`, `6843c9c1`, Coordinator):**
+  - #1 Symlink component `symlink_metadata` + canonical containment + `vox_bounded_fs::read_utf8_path_capped` across evidence span readers.
+  - #2 Preserved prior `llm-verify-cache.v1.json` from `origin/bot/docs-self-heal-state` in `docs-self-heal.yml` Job 2 whenever `steps.restore_cache.outcome != 'success'`.
+  - #3 `scan_and_stage_openwiki_heals` switched to `LlmVerifyCache::load_bounded` + live-`HEAD` `extract_doc_claims_at_head` & `verify_claim_grounded` citation verification.
+  - #4 `gh auth setup-git` before `git ls-remote`/`git fetch` in both `docs-self-heal.yml` jobs (`persist-credentials: false`), `+` refspec, and `git cat-file -t == "blob"`.
+  - #5 Unconditional `None` on missing uppercase container-qualified lookup (`Missing::validate`).
+  - #6 Updated cached `entry.line` & `entry.doc_path` (`dirty = true`) on line-shifted cache hits.
+  - #7 Froze `round_robin_cursor` past any Tier-2 doc recording a partial outage failure (`tier2_outage_seen`).
+  - #8 Enforced `MAX_VERIFY_CACHE_ENTRIES` in `LlmVerifyCache::insert` and `MAX_VERIFY_CACHE_BYTES` in `save_bounded`.
+  - #9 Adopted `prior.round_robin_cursor` (`adopt_cursor = true`) when merging `--verify-merge-cache`.
+  - #10 Rejected leading `/` and Windows drive prefixes before `./` stripping and added `"-wal"` / `"-shm"` to prohibited evidence paths.
+  - #11 Clavis-scrubbed `section.section_heading` in `openwiki_llm.rs` and moved `HEADING CONTEXT:` inside `<untrusted_prose nonce="...">`.
+  - #12 Wrapped `wiki_staleness_queue`, `wiki_heal_propose`, `wiki_heal_demote`, and `wiki_heal_scan` in `tokio::task::spawn_blocking`.
+  - #13 Eliminated duplicate `PolyglotWikiSnapshot` extraction in `run_canonical_wiki_sync`.
+  - #14 Fixed false-positive `TruncatedReasoning` when valid JSON rationale mentions `<think`.
+  - #16 Aligned `openwiki_fast_manifest_status` `stale = !stale_regions.is_empty()` so human prose edits outside `openwiki:auto` fences do not mark pages stale.
+- **Verification:** `vox-graph-reader` `99/99`, `vox-doc-pipeline` `255/255`, `vox-orchestrator-mcp` `17/17`, `ci_workflow_contract` `36/36`, `run_body` `49/49`, `vox-cli-research` `55/55`, `clippy --tests -D warnings` `0`, `vox ci crate-edges` OK, `vox ci secret-env-guard` OK.

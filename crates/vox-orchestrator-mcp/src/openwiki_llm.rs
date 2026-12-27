@@ -46,6 +46,7 @@ fn scrub_evidence_spans(evidence: &[EvidenceSpan]) -> Vec<EvidenceSpan> {
 
 fn scrub_section(section: &ProseSectionSlice) -> ProseSectionSlice {
     let mut scrubbed = section.clone();
+    scrubbed.section_heading = section.section_heading.as_deref().map(scrub_text);
     scrubbed.prose_text = scrub_text(&section.prose_text);
     scrubbed
 }
@@ -914,6 +915,30 @@ mod tests {
         assert_eq!(scrubbed.len(), 1);
         assert_eq!(scrubbed[0].citation, "[src/lib.rs:L1-L1]");
         assert_eq!(scrubbed[0].text, scrub_text(&spans[0].text));
+
+        let sec_with_heading = ProseSectionSlice {
+            line_start: 2,
+            line_end: 4,
+            section_heading: Some("## Auth Token Configuration".into()),
+            prose_text: "Timeout is 45 seconds.".into(),
+        };
+        let scrubbed_sec = scrub_section(&sec_with_heading);
+        assert_eq!(
+            scrubbed_sec.section_heading,
+            sec_with_heading.section_heading.as_deref().map(scrub_text)
+        );
+        assert_eq!(
+            scrubbed_sec.prose_text,
+            scrub_text(&sec_with_heading.prose_text)
+        );
+
+        let sec_no_heading = ProseSectionSlice {
+            line_start: 2,
+            line_end: 2,
+            section_heading: None,
+            prose_text: "Timeout is 45 seconds.".into(),
+        };
+        assert_eq!(scrub_section(&sec_no_heading).section_heading, None);
         assert_ne!(next_fence_nonce(), next_fence_nonce());
     }
 }

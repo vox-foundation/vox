@@ -413,13 +413,18 @@ pub(crate) fn is_gitignored(repo_root: &Path, rel: &str) -> bool {
 
 /// Security allowlist for repository-relative paths eligible to serve as ground-truth
 /// verification evidence (`NLI-01`, `NLI-02`). Rejects traversal, secrets, databases,
-/// generated reports, hidden files (except `.github` YAML), and circular Markdown prose.
+/// generated reports, hidden files (except `.github` YAML), symlinks, and circular Markdown prose.
 pub(crate) fn is_permitted_evidence_rel_path(repo_root: &Path, rel: &str) -> bool {
     if rel.contains('\0') {
         return false;
     }
     let replaced = rel.trim().replace('\\', "/");
-    if replaced.starts_with('/') {
+    let replaced_bytes = replaced.as_bytes();
+    if replaced.starts_with('/')
+        || (replaced_bytes.len() >= 2
+            && replaced_bytes[0].is_ascii_alphabetic()
+            && replaced_bytes[1] == b':')
+    {
         return false;
     }
     let mut norm = replaced.as_str();
@@ -481,7 +486,7 @@ pub(crate) fn is_permitted_evidence_rel_path(repo_root: &Path, rel: &str) -> boo
 
     // Reject key material and database files.
     for banned_ext in [
-        ".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3", ".wal",
+        ".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3", ".wal", "-wal", "-shm",
     ] {
         if lower_name.ends_with(banned_ext) {
             return false;
@@ -504,7 +509,41 @@ pub(crate) fn is_permitted_evidence_rel_path(repo_root: &Path, rel: &str) -> boo
         return false;
     }
 
-    repo_root.as_os_str().is_empty() || !is_gitignored(repo_root, norm)
+    if !repo_root.as_os_str().is_empty() {
+        if is_gitignored(repo_root, norm) {
+            return false;
+        }
+        let mut cur = repo_root.to_path_buf();
+        let mut all_exist = true;
+        for seg in &segments {
+            cur.push(seg);
+            match std::fs::symlink_metadata(&cur) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() {
+                        return false;
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    all_exist = false;
+                    break;
+                }
+                Err(_) => return false,
+            }
+        }
+        if all_exist {
+            let Ok(canon_root) = std::fs::canonicalize(repo_root) else {
+                return false;
+            };
+            let Ok(canon_target) = std::fs::canonicalize(&cur) else {
+                return false;
+            };
+            if !canon_target.starts_with(&canon_root) {
+                return false;
+            }
+        }
+    }
+
+    true
 }
 
 fn make_capped_block_span(
@@ -1272,7 +1311,8 @@ impl GroundTruthRegistry {
 
         let cargo_rel = format!("{rel_dir}/Cargo.toml");
         if is_permitted_evidence_rel_path(&self.repo_root, &cargo_rel)
-            && let Ok(content) = fs::read_to_string(crate_dir.join("Cargo.toml"))
+            && let Ok(content) =
+                vox_bounded_fs::read_utf8_path_capped(&crate_dir.join("Cargo.toml"))
         {
             let lines: Vec<&str> = content.lines().collect();
             if !lines.is_empty() {
@@ -1306,7 +1346,8 @@ impl GroundTruthRegistry {
 
         let lib_rel = format!("{rel_dir}/src/lib.rs");
         if is_permitted_evidence_rel_path(&self.repo_root, &lib_rel)
-            && let Ok(content) = fs::read_to_string(crate_dir.join("src/lib.rs"))
+            && let Ok(content) =
+                vox_bounded_fs::read_utf8_path_capped(&crate_dir.join("src/lib.rs"))
         {
             let lines: Vec<&str> = content.lines().collect();
             if lines
@@ -1351,7 +1392,7 @@ impl GroundTruthRegistry {
                 std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
                 std::collections::hash_map::Entry::Vacant(e) => {
                     let full = self.repo_root.join(&span.rel_path);
-                    let content = fs::read_to_string(&full).ok()?;
+                    let content = vox_bounded_fs::read_utf8_path_capped(&full).ok()?;
                     let vec_lines: Vec<String> = content.lines().map(ToString::to_string).collect();
                     e.insert(vec_lines)
                 }
@@ -1420,7 +1461,7 @@ impl GroundTruthRegistry {
 
             let full = self.repo_root.join(&rel);
             if full.is_file()
-                && let Ok(content) = fs::read_to_string(&full)
+                && let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full)
                 && let Some((start, end, _)) =
                     vox_graph_reader::ast::find_symbol_span_in_file(&full, &content, sym)
             {
@@ -2116,10 +2157,10 @@ fn build_crate_symbol_index(
         .flatten()
     {
         let path = entry.path();
-        if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("rs") {
+        if !entry.file_type().is_file() || path.extension().and_then(|e| e.to_str()) != Some("rs") {
             continue;
         }
-        let Ok(content) = fs::read_to_string(path) else {
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(path) else {
             continue;
         };
 
@@ -2282,8 +2323,11 @@ fn build_crate_ast_span_index(repo_root: &Path, src_dir: &Path) -> CrateAstSpanI
         .follow_links(false)
         .into_iter()
         .flatten()
+        .filter(|e| {
+            e.file_type().is_file()
+                && e.path().extension().and_then(|ext| ext.to_str()) == Some("rs")
+        })
         .map(|e| e.into_path())
-        .filter(|p| p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("rs"))
         .collect();
     rs_paths.sort();
 
@@ -2297,7 +2341,7 @@ fn build_crate_ast_span_index(repo_root: &Path, src_dir: &Path) -> CrateAstSpanI
     let mut files: Vec<FileRecord> = Vec::with_capacity(rs_paths.len());
 
     for path in rs_paths {
-        let Ok(content) = fs::read_to_string(&path) else {
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&path) else {
             continue;
         };
         let rel_path = path
@@ -2513,16 +2557,6 @@ fn build_crate_ast_span_index(repo_root: &Path, src_dir: &Path) -> CrateAstSpanI
     idx
 }
 
-fn node_has_conflicting_upper_container(node_id: &str, expected_container: Option<&str>) -> bool {
-    let base = node_id.split('#').next().unwrap_or(node_id);
-    let parts: Vec<&str> = base.split("::").collect();
-    if parts.len() < 3 {
-        return false;
-    }
-    let node_container = parts[parts.len() - 2];
-    is_upper_container_segment(node_container) && Some(node_container) != expected_container
-}
-
 fn pick_ast_node_in_file(idx: &CrateAstSpanIndex, rel: &str, sym: &str) -> Option<String> {
     let parts: Vec<&str> = sym
         .split("::")
@@ -2544,18 +2578,15 @@ fn pick_ast_node_in_file(idx: &CrateAstSpanIndex, rel: &str, sym: &str) -> Optio
         }
     }
 
+    if has_upper_container {
+        return None;
+    }
+
     let cands = idx.nodes_by_tail.get(leaf)?;
     let in_file: Vec<&String> = cands
         .iter()
         .filter(|id| idx.nodes_by_id.get(*id).is_some_and(|s| s.rel_path == rel))
         .collect();
-    if has_upper_container
-        && in_file
-            .iter()
-            .any(|id| node_has_conflicting_upper_container(id, container))
-    {
-        return None;
-    }
     in_file.first().map(|id| (*id).clone())
 }
 
@@ -2616,15 +2647,11 @@ fn pick_ast_node_in_crate(idx: &CrateAstSpanIndex, parts: &[&str]) -> Option<Str
         }
     }
 
-    let cands = idx.nodes_by_tail.get(leaf)?;
-    if has_upper_container
-        && cands
-            .iter()
-            .any(|id| node_has_conflicting_upper_container(id, container))
-    {
+    if has_upper_container {
         return None;
     }
 
+    let cands = idx.nodes_by_tail.get(leaf)?;
     let mod_hint = if parts.len() >= 3 {
         &parts[1..parts.len() - 1]
     } else {
@@ -3242,6 +3269,48 @@ pub fn execute_job(cfg: &SampleConfig) -> u32 {
             "expected multi-line env var block"
         );
         assert!(env_span.text.contains("Primary database connection URL."));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolve_symbol_evidence_spans_does_not_fall_back_for_missing_uppercase_container() {
+        let root = std::env::temp_dir().join(format!(
+            "vox-resolver-upper-container-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("crates/vox-container/src")).unwrap();
+        fs::write(
+            root.join("crates/vox-container/Cargo.toml"),
+            "[package]\nname = \"vox-container\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("crates/vox-container/src/lib.rs"),
+            "pub fn validate() -> u32 {\n    42\n}\n",
+        )
+        .unwrap();
+
+        let registry = GroundTruthRegistry::load(&root).expect("load temp registry");
+        assert!(
+            registry
+                .resolve_symbol_evidence_spans("vox_container::Missing::validate")
+                .is_empty(),
+            "crate-level lookup for Missing::validate must not fall back to free pub fn validate()"
+        );
+        assert!(
+            registry
+                .resolve_symbol_evidence_spans("crates/vox-container/src/lib.rs#Missing::validate")
+                .is_empty(),
+            "file-level lookup for Missing::validate must not fall back to free pub fn validate()"
+        );
+        assert!(
+            !registry
+                .resolve_symbol_evidence_spans("vox_container::validate")
+                .is_empty(),
+            "free pub fn validate() must still resolve when queried directly"
+        );
 
         let _ = fs::remove_dir_all(&root);
     }

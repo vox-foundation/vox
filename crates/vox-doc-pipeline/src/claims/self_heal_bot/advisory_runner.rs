@@ -1,7 +1,7 @@
 //! Grounded claim verification, advisory corpus verification runner, and bot promotion gate.
 
 use anyhow::Result;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -15,11 +15,146 @@ use crate::claims::golden_mine;
 use crate::claims::hasher;
 use crate::claims::llm_verifier::{
     ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, DocClaimVerdict, DocVerifyBudget,
-    EvidenceSpan, JudgeFailureKind, LlmVerifyCache, enforce_citation_requirement,
-    extract_claim_candidates_with_doc_anchors, is_doc_self_citation, is_prohibited_evidence_path,
+    EvidenceSpan, JudgeFailureKind, JudgeRunDiagnostics, LlmVerifyCache,
+    enforce_citation_requirement, extract_claim_candidates_with_doc_anchors, is_doc_self_citation,
+    is_prohibited_evidence_path,
 };
 use crate::claims::resolver::GroundTruthRegistry;
 use crate::claims::types::{MentionKind, MentionRole, ResolutionStatus};
+
+/// Options controlling blast-radius prioritization, staleness ordering, and prior-cache merging
+/// during an advisory verification run (`BLAST-01`, `BLAST-02`).
+#[derive(Debug, Clone, Default)]
+pub struct VerifyRunOptions {
+    pub since_commit: Option<String>,
+    pub staleness_priorities: BTreeMap<String, i64>,
+    pub merge_cache_from: Option<PathBuf>,
+}
+
+/// Summary report returned by [`run_advisory_claim_verification_with_options`] (`BLAST-01`, `BLAST-02`).
+#[derive(Debug, Clone, Default)]
+pub struct VerifyRunReport {
+    pub cache: LlmVerifyCache,
+    pub diagnostics: JudgeRunDiagnostics,
+    pub evaluated_claims: usize,
+    pub tier0_blast_docs: usize,
+    pub gc_purged_entries: usize,
+}
+
+fn normalize_rel_path(repo_root: &Path, path: &Path) -> String {
+    let stripped = path.strip_prefix(repo_root).unwrap_or(path);
+    let norm = stripped.to_string_lossy().replace('\\', "/");
+    let mut s = norm.as_str();
+    while let Some(rest) = s.strip_prefix("./") {
+        s = rest;
+    }
+    s.to_string()
+}
+
+fn is_eligible_verify_doc_rel(rel: &str) -> bool {
+    rel.starts_with("docs/src/")
+        && !rel.split('/').any(|seg| seg == "..")
+        && !rel.contains("/archive/")
+        && !rel.ends_with(".generated.md")
+        && !rel.ends_with(".generated.mdx")
+        && (rel.ends_with(".md") || rel.ends_with(".mdx"))
+}
+
+/// Resolve and memoize evidence-grounded symbol/anchor span hashes for a document (`BLAST-01`, `BLAST-03`).
+///
+/// Extracts frontmatter `code_anchors` and inline backtick tokens, hashes each anchor via
+/// [`hasher::hash_anchor`], and folds any resolved [`EvidenceSpan`] content from `registry`
+/// (1-hop AST callees/types, CLI/MCP/env contract blocks, and crate overview spans) into a single
+/// SHA-256 hex digest so downstream code/contract edits automatically invalidate stale cache keys.
+pub fn build_doc_symbol_span_hashes(
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+    content: &str,
+    memo: &mut HashMap<String, Option<String>>,
+) -> (BTreeMap<String, String>, Vec<String>) {
+    let doc_anchors = extract_frontmatter_code_anchors(content);
+    let mut symbol_hashes: BTreeMap<String, String> = BTreeMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for sym in inline_code_tokens(content)
+        .into_iter()
+        .chain(doc_anchors.iter().cloned())
+    {
+        if !seen.insert(sym.clone()) {
+            continue;
+        }
+        let computed = if let Some(cached) = memo.get(&sym) {
+            cached.clone()
+        } else {
+            let base_hash = hasher::hash_anchor(repo_root, &sym).ok();
+            let mut extra_spans: Vec<EvidenceSpan> = if sym.contains('#') || sym.contains("::") {
+                registry.resolve_symbol_evidence_spans(&sym)
+            } else if sym.starts_with("vox ") || sym.starts_with("cargo run -p vox-cli") {
+                registry
+                    .resolve_cli_command_span(&sym)
+                    .into_iter()
+                    .collect()
+            } else if sym.starts_with("vox_") && !sym.contains('/') {
+                registry.resolve_mcp_tool_span(&sym).into_iter().collect()
+            } else if sym.starts_with("VOX_") {
+                registry.resolve_env_var_span(&sym).into_iter().collect()
+            } else if sym.starts_with("vox-") && !sym.contains('/') {
+                registry.resolve_crate_overview_spans(&sym)
+            } else {
+                Vec::new()
+            };
+
+            let digest = if extra_spans.is_empty() {
+                base_hash
+            } else {
+                extra_spans.sort_by(|a, b| a.citation.cmp(&b.citation));
+                extra_spans.dedup_by(|a, b| a.citation == b.citation);
+                let mut buf = Vec::new();
+                buf.extend_from_slice(b"base:");
+                if let Some(ref h) = base_hash {
+                    buf.extend_from_slice(h.as_bytes());
+                }
+                buf.push(b'\n');
+                for span in &extra_spans {
+                    buf.extend_from_slice(b"span:");
+                    buf.extend_from_slice(span.citation.as_bytes());
+                    buf.push(b'\n');
+                    buf.extend_from_slice(span.text.as_bytes());
+                    buf.push(b'\n');
+                }
+                Some(vox_crypto::hex_encode(&vox_crypto::interop_sha256(&buf)))
+            };
+
+            memo.insert(sym.clone(), digest.clone());
+            digest
+        };
+        if let Some(h) = computed {
+            symbol_hashes.insert(sym, h);
+        }
+    }
+
+    (symbol_hashes, doc_anchors)
+}
+
+/// Extract live `HEAD` claim candidates for a document using the shared evidence-grounded
+/// symbol-span hasher (`BLAST-01`, `BLAST-03`).
+pub fn extract_doc_claims_at_head(
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+    doc_rel: &str,
+    content: &str,
+    memo: &mut HashMap<String, Option<String>>,
+) -> Vec<DocClaimCandidate> {
+    let (symbol_hashes, doc_anchors) =
+        build_doc_symbol_span_hashes(repo_root, registry, content, memo);
+    extract_claim_candidates_with_doc_anchors(
+        doc_rel,
+        content,
+        &symbol_hashes,
+        &doc_anchors,
+        inherit_relevant_doc_anchors,
+    )
+}
 
 /// Deterministic, offline claim verification grounded in repository ground truth
 /// (`LLM-HEAL-01`). Evidence always points into code or contracts, never into the document
@@ -48,6 +183,17 @@ pub fn verify_claim_grounded_with(
     claim: &DocClaimCandidate,
     judge: Option<&dyn ClaimEntailmentJudge>,
 ) -> DocClaimVerdict {
+    verify_claim_grounded_detailed(repo_root, registry, claim, judge).0
+}
+
+/// Like [`verify_claim_grounded_with`], but also returns the exact [`JudgeFailureKind`] when the
+/// entailment judge returned `Err(kind)` (`BLAST-02`).
+pub fn verify_claim_grounded_detailed(
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+    claim: &DocClaimCandidate,
+    judge: Option<&dyn ClaimEntailmentJudge>,
+) -> (DocClaimVerdict, Option<JudgeFailureKind>) {
     let mentions: Vec<_> = extract_mentions(Path::new(&claim.doc_path), &claim.claim_text)
         .into_iter()
         .map(|m| registry.resolve_mention(&m))
@@ -71,21 +217,24 @@ pub fn verify_claim_grounded_with(
                         &format!("\"{}\"", rm.extracted.normalized_target),
                     )
                 }) {
-                    return enforce_citation_requirement(DocClaimVerdict {
-                        doc_path: claim.doc_path.clone(),
-                        line: claim.line,
-                        verdict: ClaimVerdictKind::Drifted,
-                        evidence_citations: vec![c],
-                        rationale: format!(
-                            "`{}` is retired{}",
-                            rm.extracted.normalized_target,
-                            rm.replacement
-                                .as_ref()
-                                .map(|r| format!("; use `{r}`"))
-                                .unwrap_or_default()
-                        ),
-                        estimated_tokens: 0,
-                    });
+                    return (
+                        enforce_citation_requirement(DocClaimVerdict {
+                            doc_path: claim.doc_path.clone(),
+                            line: claim.line,
+                            verdict: ClaimVerdictKind::Drifted,
+                            evidence_citations: vec![c],
+                            rationale: format!(
+                                "`{}` is retired{}",
+                                rm.extracted.normalized_target,
+                                rm.replacement
+                                    .as_ref()
+                                    .map(|r| format!("; use `{r}`"))
+                                    .unwrap_or_default()
+                            ),
+                            estimated_tokens: 0,
+                        }),
+                        None,
+                    );
                 }
                 unresolved.push(rm.extracted.raw_text.clone());
             }
@@ -156,7 +305,9 @@ pub fn verify_claim_grounded_with(
                                     .trim_start_matches('L')
                                     .parse()
                                     .ok()?;
-                                let text = fs::read_to_string(repo_root.join(path)).ok()?;
+                                let text =
+                                    vox_bounded_fs::read_utf8_path_capped(&repo_root.join(path))
+                                        .ok()?;
                                 let line_content =
                                     text.lines().nth(line_num.saturating_sub(1))?.to_string();
                                 Some(EvidenceSpan {
@@ -259,14 +410,17 @@ pub fn verify_claim_grounded_with(
     {
         match j.judge_detailed(claim, &spans) {
             Ok(out) => {
-                return enforce_citation_requirement(DocClaimVerdict {
-                    doc_path: claim.doc_path.clone(),
-                    line: claim.line,
-                    verdict: out.verdict,
-                    evidence_citations: evidence,
-                    rationale: out.rationale,
-                    estimated_tokens: out.estimated_tokens,
-                });
+                return (
+                    enforce_citation_requirement(DocClaimVerdict {
+                        doc_path: claim.doc_path.clone(),
+                        line: claim.line,
+                        verdict: out.verdict,
+                        evidence_citations: evidence,
+                        rationale: out.rationale,
+                        estimated_tokens: out.estimated_tokens,
+                    }),
+                    None,
+                );
             }
             Err(kind) => {
                 judge_failure = Some(kind);
@@ -286,14 +440,17 @@ pub fn verify_claim_grounded_with(
         "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)"
             .to_string()
     };
-    DocClaimVerdict {
-        doc_path: claim.doc_path.clone(),
-        line: claim.line,
-        verdict: ClaimVerdictKind::Uncertain,
-        evidence_citations: evidence,
-        rationale,
-        estimated_tokens: 0,
-    }
+    (
+        DocClaimVerdict {
+            doc_path: claim.doc_path.clone(),
+            line: claim.line,
+            verdict: ClaimVerdictKind::Uncertain,
+            evidence_citations: evidence,
+            rationale,
+            estimated_tokens: 0,
+        },
+        judge_failure,
+    )
 }
 
 /// Run an advisory, budget-capped LLM/anchor claim verification pass over `docs/src/` (`OPENWIKI-VERIFY-01..03`).
@@ -314,98 +471,226 @@ pub fn run_advisory_claim_verification_with_judge(
     filter_paths: Option<&[PathBuf]>,
     judge: Option<&dyn ClaimEntailmentJudge>,
 ) -> Result<LlmVerifyCache> {
+    Ok(run_advisory_claim_verification_with_options(
+        repo_root,
+        cache_path,
+        budget,
+        filter_paths,
+        judge,
+        &VerifyRunOptions::default(),
+    )?
+    .cache)
+}
+
+/// Full-featured advisory verification runner with bounded fail-closed cache loading,
+/// prior-cache union merge, 3-tier priority ordering (AST blast radius -> staleness queue ->
+/// round-robin tail), memoized evidence-grounded hashing, dead-claim GC, and provider-outage
+/// cursor freeze (`BLAST-01`, `BLAST-02`).
+pub fn run_advisory_claim_verification_with_options(
+    repo_root: &Path,
+    cache_path: &Path,
+    budget: DocVerifyBudget,
+    filter_paths: Option<&[PathBuf]>,
+    judge: Option<&dyn ClaimEntailmentJudge>,
+    opts: &VerifyRunOptions,
+) -> Result<VerifyRunReport> {
     let cache_existed = cache_path.is_file();
-    let mut cache = if let Ok(raw) = fs::read_to_string(cache_path) {
-        serde_json::from_str::<LlmVerifyCache>(&raw).unwrap_or_default()
-    } else {
-        LlmVerifyCache::default()
-    };
+    let mut cache = LlmVerifyCache::load_bounded(cache_path)?;
     let mut dirty = !cache_existed;
+
+    if let Some(ref merge_path) = opts.merge_cache_from
+        && merge_path.is_file()
+    {
+        let prior = LlmVerifyCache::load_bounded(merge_path)?;
+        let cursor_before = cache.round_robin_cursor.clone();
+        if cache.union_merge_from_with_cursor(&prior, repo_root, true) > 0
+            || cache.round_robin_cursor != cursor_before
+        {
+            dirty = true;
+        }
+    }
     if cache.purge_invalid_or_self_citing(repo_root) > 0 {
         dirty = true;
     }
+
     let start_tokens = cache.tokens_spent;
     let registry = GroundTruthRegistry::load(repo_root)?;
     let docs_dir = repo_root.join("docs/src");
-    let mut md_paths = Vec::new();
+    let is_full_scan = filter_paths.is_none();
+
+    let mut tier0_blast_docs = 0usize;
+    let mut ordered_docs: Vec<(PathBuf, String, bool)> = Vec::new();
+
     if let Some(paths) = filter_paths {
+        let mut filtered: Vec<(PathBuf, String)> = Vec::new();
         for p in paths {
             let full = if p.is_absolute() {
                 p.clone()
             } else {
                 repo_root.join(p)
             };
-            if full.is_file() {
-                md_paths.push(full);
+            if !full.is_file() {
+                continue;
+            }
+            let rel = normalize_rel_path(repo_root, &full);
+            if is_eligible_verify_doc_rel(&rel) {
+                filtered.push((full, rel));
             }
         }
+        filtered.sort_by(|a, b| a.1.cmp(&b.1));
+        filtered.dedup_by(|a, b| a.1 == b.1);
+        for (full, rel) in filtered {
+            ordered_docs.push((full, rel, false));
+        }
     } else if docs_dir.is_dir() {
+        let mut active_docs: Vec<(PathBuf, String)> = Vec::new();
         for entry in walkdir::WalkDir::new(&docs_dir)
             .follow_links(false)
             .into_iter()
             .flatten()
         {
             let p = entry.path();
-            if p.is_file() && p.extension().is_some_and(|e| e == "md" || e == "mdx") {
-                let rel = p.strip_prefix(repo_root).unwrap_or(p).to_string_lossy();
-                if !rel.contains("/archive/") && !rel.ends_with(".generated.md") {
-                    md_paths.push(p.to_path_buf());
+            if !p.is_file() {
+                continue;
+            }
+            let rel = normalize_rel_path(repo_root, p);
+            if is_eligible_verify_doc_rel(&rel) {
+                active_docs.push((p.to_path_buf(), rel));
+            }
+        }
+
+        // Tier 0: AST blast-radius pages impacted since `opts.since_commit`.
+        let mut tier0_set: HashSet<String> = HashSet::new();
+        if let Some(sha) = opts
+            .since_commit
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let snapshot =
+                crate::pipeline::openwiki_polyglot::extract_polyglot_wiki_snapshot(repo_root);
+            if let Ok(blast) = crate::pipeline::openwiki_heal::resolve_blast_radius_with_snapshot(
+                repo_root,
+                &[],
+                Some(sha),
+                false,
+                &snapshot,
+            ) {
+                for target in blast.impacted_docs {
+                    let norm = target.doc_path.replace('\\', "/");
+                    let mut s = norm.as_str();
+                    while let Some(rest) = s.strip_prefix("./") {
+                        s = rest;
+                    }
+                    tier0_set.insert(s.to_string());
                 }
             }
         }
-    }
-    if filter_paths.is_none() {
-        md_paths.sort_by(|a, b| {
-            let rel_a = a
-                .strip_prefix(repo_root)
-                .unwrap_or(a)
-                .to_string_lossy()
-                .replace('\\', "/");
-            let rel_b = b
-                .strip_prefix(repo_root)
-                .unwrap_or(b)
-                .to_string_lossy()
-                .replace('\\', "/");
-            let eligible_a = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&rel_a);
-            let eligible_b = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&rel_b);
-            eligible_b.cmp(&eligible_a).then_with(|| rel_a.cmp(&rel_b))
+
+        let norm_priorities: BTreeMap<String, i64> = opts
+            .staleness_priorities
+            .iter()
+            .map(|(k, &v)| {
+                let norm = k.replace('\\', "/");
+                let mut s = norm.as_str();
+                while let Some(rest) = s.strip_prefix("./") {
+                    s = rest;
+                }
+                (s.to_string(), v)
+            })
+            .collect();
+
+        let mut tier0: Vec<(PathBuf, String)> = Vec::new();
+        let mut tier1: Vec<(PathBuf, String)> = Vec::new();
+        let mut tier2: Vec<(PathBuf, String)> = Vec::new();
+
+        for (full, rel) in active_docs {
+            if tier0_set.contains(&rel) {
+                tier0.push((full, rel));
+            } else if norm_priorities.contains_key(&rel) {
+                tier1.push((full, rel));
+            } else {
+                tier2.push((full, rel));
+            }
+        }
+
+        tier0.sort_by(|a, b| a.1.cmp(&b.1));
+        tier0_blast_docs = tier0.len();
+
+        tier1.sort_by(|a, b| {
+            let score_a = norm_priorities.get(&a.1).copied().unwrap_or(0);
+            let score_b = norm_priorities.get(&b.1).copied().unwrap_or(0);
+            let eligible_a = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&a.1);
+            let eligible_b = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&b.1);
+            score_b
+                .cmp(&score_a)
+                .then_with(|| eligible_b.cmp(&eligible_a))
+                .then_with(|| a.1.cmp(&b.1))
         });
-    } else {
-        md_paths.sort();
+
+        tier2.sort_by(|a, b| a.1.cmp(&b.1));
+        if let Some(ref cursor) = cache.round_robin_cursor {
+            let split_idx = tier2.partition_point(|(_, rel)| rel.as_str() <= cursor.as_str());
+            if split_idx < tier2.len() {
+                tier2.rotate_left(split_idx);
+            }
+        }
+
+        for (full, rel) in tier0 {
+            ordered_docs.push((full, rel, false));
+        }
+        for (full, rel) in tier1 {
+            ordered_docs.push((full, rel, false));
+        }
+        for (full, rel) in tier2 {
+            ordered_docs.push((full, rel, true));
+        }
     }
 
+    let mut memo: HashMap<String, Option<String>> = HashMap::new();
+    let orig_cursor = cache.round_robin_cursor.clone();
+    let mut diagnostics = JudgeRunDiagnostics::default();
+    let mut budget_exhausted = budget.max_claims_per_run == 0 || budget.max_tokens_per_run == 0;
     let mut evaluated = 0usize;
-    'outer: for full_path in md_paths {
+    let mut any_judge_succeeded = false;
+    let mut outage_failures = 0u64;
+    let mut tier2_outage_seen = false;
+    let mut last_completed_tier2_doc: Option<String> = None;
+    let mut live_keys: HashSet<String> = HashSet::new();
+
+    for (full_path, rel, is_tier2) in ordered_docs {
+        if budget_exhausted && !is_full_scan {
+            break;
+        }
         let Ok(content) = fs::read_to_string(&full_path) else {
             continue;
         };
-        let rel = full_path
-            .strip_prefix(repo_root)
-            .unwrap_or(&full_path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        let mut symbol_hashes: BTreeMap<String, String> = BTreeMap::new();
-        let doc_anchors = extract_frontmatter_code_anchors(&content);
-        for sym in inline_code_tokens(&content)
-            .into_iter()
-            .chain(doc_anchors.iter().cloned())
-        {
-            if let Ok(h) = hasher::hash_anchor(repo_root, &sym) {
-                symbol_hashes.insert(sym, h);
-            }
-        }
-        let claims = extract_claim_candidates_with_doc_anchors(
-            &rel,
-            &content,
-            &symbol_hashes,
-            &doc_anchors,
-            inherit_relevant_doc_anchors,
-        );
+        let claims = extract_doc_claims_at_head(repo_root, &registry, &rel, &content, &mut memo);
+        let mut doc_finished_in_budget = !budget_exhausted;
+        let mut outage_failures_in_doc = 0u64;
+
         for claim in claims {
+            if is_full_scan {
+                live_keys.insert(LlmVerifyCache::key_for_claim(&claim));
+            }
+            if budget_exhausted {
+                doc_finished_in_budget = false;
+                if is_full_scan {
+                    continue;
+                } else {
+                    break;
+                }
+            }
             if evaluated >= budget.max_claims_per_run
                 || cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run
             {
-                break 'outer;
+                budget_exhausted = true;
+                doc_finished_in_budget = false;
+                if is_full_scan {
+                    continue;
+                } else {
+                    break;
+                }
             }
             if let Some(existing) = cache.get(&claim) {
                 let should_retry_uncertain = judge.is_some()
@@ -415,11 +700,42 @@ pub fn run_advisory_claim_verification_with_judge(
                             .rationale
                             .contains("entailment judge gave no usable verdict"));
                 if !should_retry_uncertain {
+                    if existing.line != claim.line || existing.doc_path != claim.doc_path {
+                        let key = LlmVerifyCache::key_for_claim(&claim);
+                        if let Some(entry) = cache.entries.get_mut(&key) {
+                            entry.line = claim.line;
+                            entry.doc_path = claim.doc_path.clone();
+                            dirty = true;
+                        }
+                    }
                     continue;
                 }
             }
             evaluated += 1;
-            let verdict = verify_claim_grounded_with(repo_root, &registry, &claim, judge);
+            let (verdict, failure_kind) =
+                verify_claim_grounded_detailed(repo_root, &registry, &claim, judge);
+            if let Some(kind) = failure_kind {
+                diagnostics.record(kind);
+                if matches!(
+                    kind,
+                    JudgeFailureKind::HttpError
+                        | JudgeFailureKind::Timeout
+                        | JudgeFailureKind::UnconfiguredProvider
+                ) {
+                    outage_failures = outage_failures.saturating_add(1);
+                    outage_failures_in_doc = outage_failures_in_doc.saturating_add(1);
+                    if is_tier2 {
+                        tier2_outage_seen = true;
+                    }
+                    doc_finished_in_budget = false;
+                }
+            } else if judge.is_some()
+                && (verdict.estimated_tokens > 0
+                    || (verdict.verdict != ClaimVerdictKind::Uncertain
+                        && !verdict.rationale.contains("is retired")))
+            {
+                any_judge_succeeded = true;
+            }
             let is_failed_judge_fallback = verdict.verdict == ClaimVerdictKind::Uncertain
                 && verdict.estimated_tokens == 0
                 && verdict
@@ -429,17 +745,51 @@ pub fn run_advisory_claim_verification_with_judge(
                 dirty = true;
             }
             if cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run {
-                break 'outer;
+                budget_exhausted = true;
             }
         }
-    }
-    if dirty {
-        if let Some(parent) = cache_path.parent() {
-            fs::create_dir_all(parent)?;
+
+        if is_tier2
+            && doc_finished_in_budget
+            && !budget_exhausted
+            && !tier2_outage_seen
+            && outage_failures_in_doc == 0
+        {
+            last_completed_tier2_doc = Some(rel);
         }
-        fs::write(cache_path, serde_json::to_string_pretty(&cache)?)?;
     }
-    Ok(cache)
+
+    let mut gc_purged_entries = 0usize;
+    if is_full_scan {
+        let before_gc = cache.entries.len();
+        cache.entries.retain(|k, _| live_keys.contains(k));
+        gc_purged_entries = before_gc.saturating_sub(cache.entries.len());
+        if gc_purged_entries > 0 {
+            dirty = true;
+        }
+    }
+
+    let provider_outage = judge.is_some() && !any_judge_succeeded && outage_failures > 0;
+    if provider_outage {
+        cache.round_robin_cursor = orig_cursor;
+    } else if let Some(cur) = last_completed_tier2_doc
+        && cache.round_robin_cursor.as_deref() != Some(cur.as_str())
+    {
+        cache.round_robin_cursor = Some(cur);
+        dirty = true;
+    }
+
+    if dirty {
+        cache.save_bounded(cache_path)?;
+    }
+
+    Ok(VerifyRunReport {
+        cache,
+        diagnostics,
+        evaluated_claims: evaluated,
+        tier0_blast_docs,
+        gc_purged_entries,
+    })
 }
 
 /// Gate the bot on the v2 golden drift benchmark and persist advisory bot metrics

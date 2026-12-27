@@ -15,20 +15,55 @@ pub(super) fn run_openwiki_audit_extensions(
         let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
         let budget = verify_budget_from_args(args);
         let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
-        let cache =
-            vox_doc_pipeline::claims::self_heal_bot::run_advisory_claim_verification_with_judge(
+        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let staleness_priorities: std::collections::BTreeMap<String, i64> =
+            vox_search::kb_staleness::collect_repo_staleness_queue(
+                root,
+                &today,
+                &std::collections::BTreeMap::new(),
+                250,
+                100_000,
+            )
+            .into_iter()
+            .map(|item| (item.doc_path, item.priority_score as i64))
+            .collect();
+        let opts = vox_doc_pipeline::claims::self_heal_bot::VerifyRunOptions {
+            since_commit: args.verify_since_commit.clone(),
+            staleness_priorities,
+            merge_cache_from: args.verify_merge_cache.clone(),
+        };
+        let report =
+            vox_doc_pipeline::claims::self_heal_bot::run_advisory_claim_verification_with_options(
                 root,
                 &cache_path,
                 budget,
                 args.paths.as_deref(),
                 Some(&judge),
+                &opts,
             )?;
+        let cache = &report.cache;
+        let diag = &report.diagnostics;
         println!(
-            "LLM Claim Verifier OK: {} cached entries (hits: {}, misses: {}, tokens: {})",
+            "LLM Claim Verifier OK: {} cached entries (hits: {}, misses: {}, tokens: {}, evaluated: {}, tier0_blast: {}, gc_purged: {}, cursor: {})",
             cache.entries.len(),
             cache.cache_hits,
             cache.cache_misses,
-            cache.tokens_spent
+            cache.tokens_spent,
+            report.evaluated_claims,
+            report.tier0_blast_docs,
+            report.gc_purged_entries,
+            cache.round_robin_cursor.as_deref().unwrap_or("<none>"),
+        );
+        println!(
+            "judge_failures={} (http={}, timeout={}, unconfigured={}, malformed_json={}, truncated_reasoning={}, missing_anchor={}, unknown={})",
+            diag.total_failures(),
+            diag.http_error,
+            diag.timeout,
+            diag.unconfigured_provider,
+            diag.malformed_json,
+            diag.truncated_reasoning,
+            diag.missing_anchor_span,
+            diag.unknown,
         );
     }
     if let Some(patch_path) = &args.mine_golden_drift {

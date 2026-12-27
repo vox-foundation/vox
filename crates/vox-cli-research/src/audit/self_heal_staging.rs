@@ -251,17 +251,60 @@ pub struct SelfHealStagingOutcome {
 pub(super) fn load_llm_verify_cache_for_heal_plan(
     cache_path: &Path,
 ) -> Result<Option<vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache>> {
-    match std::fs::read_to_string(cache_path) {
-        Ok(raw) => {
-            let parsed = serde_json::from_str::<
-                vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache,
-            >(&raw)
-            .with_context(|| format!("failed to parse {}", cache_path.display()))?;
-            Ok(Some(parsed))
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e).with_context(|| format!("failed to read {}", cache_path.display())),
+    if !cache_path.exists() {
+        return Ok(None);
     }
+    let parsed = vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::load_bounded(cache_path)?;
+    Ok(Some(parsed))
+}
+
+/// Verify that a cached `Drifted` verdict still matches an exact live `HEAD` claim candidate
+/// (same line and composite cache key) and that every cached evidence citation is present in
+/// live `HEAD` deterministic resolution (`BLAST-03`).
+pub(super) fn match_live_head_drifted_claim(
+    root: &Path,
+    registry: &vox_doc_pipeline::claims::GroundTruthRegistry,
+    cache_key: &str,
+    verdict: &vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict,
+    live_claims: &[vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate],
+) -> std::result::Result<vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate, String> {
+    if verdict.verdict != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted {
+        return Err(format!("verdict is {:?}, not Drifted", verdict.verdict));
+    }
+    if verdict.evidence_citations.is_empty() {
+        return Err("verdict has empty evidence_citations".to_string());
+    }
+    let live_claim = live_claims
+        .iter()
+        .find(|c| {
+            c.line == verdict.line
+                && vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::key_for_claim(c)
+                    == cache_key
+        })
+        .ok_or_else(|| {
+            format!(
+                "no live HEAD claim matches line {} and cache key `{cache_key}`",
+                verdict.line
+            )
+        })?;
+
+    let det =
+        vox_doc_pipeline::claims::self_heal_bot::verify_claim_grounded(root, registry, live_claim);
+    if det.evidence_citations.is_empty() {
+        return Err(format!(
+            "live HEAD deterministic resolution produced no evidence citations for `{}`:L{}",
+            verdict.doc_path, verdict.line
+        ));
+    }
+    for cit in &verdict.evidence_citations {
+        if !det.evidence_citations.iter().any(|d| d == cit) {
+            return Err(format!(
+                "cached citation `{cit}` is not present in live HEAD deterministic citations {:?}",
+                det.evidence_citations
+            ));
+        }
+    }
+    Ok(live_claim.clone())
 }
 
 pub(super) fn is_ephemeral_ci_stage(from_patch_plan: bool) -> bool {
@@ -420,24 +463,68 @@ pub(super) fn collect_self_heal_candidates(
     args: &DocsAuditArgs,
 ) -> Result<Vec<SelfHealStagingCandidate>> {
     let mut candidates_to_stage = Vec::new();
+    let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
     // Synthesize and 4-gate-verify section/paragraph diffs from Drifted NLI cache entries
     let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
     let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
     let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
 
     if let Some(cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
-        for verdict in cache.entries.values() {
+        let mut memo: std::collections::HashMap<String, Option<String>> =
+            std::collections::HashMap::new();
+        let mut claims_by_doc: std::collections::HashMap<
+            String,
+            Vec<vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate>,
+        > = std::collections::HashMap::new();
+
+        for (cache_key, verdict) in &cache.entries {
             if verdict.verdict != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
                 || verdict.evidence_citations.is_empty()
             {
                 continue;
             }
-            if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+            let canon_doc = match vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
                 root,
                 &verdict.doc_path,
             ) {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!(
+                        "warning: {}:L{}: doc path rejected: {e}",
+                        verdict.doc_path, verdict.line
+                    );
+                    continue;
+                }
+            };
+            let live_claims = match claims_by_doc.entry(verdict.doc_path.clone()) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let disk_md = match vox_bounded_fs::read_utf8_path_capped(&canon_doc) {
+                        Ok(md) => md,
+                        Err(e) => {
+                            eprintln!(
+                                "warning: {}:L{}: failed to read on-disk doc: {e}",
+                                verdict.doc_path, verdict.line
+                            );
+                            continue;
+                        }
+                    };
+                    let extracted =
+                        vox_doc_pipeline::claims::self_heal_bot::extract_doc_claims_at_head(
+                            root,
+                            &registry,
+                            &verdict.doc_path,
+                            &disk_md,
+                            &mut memo,
+                        );
+                    entry.insert(extracted)
+                }
+            };
+            if let Err(reason) =
+                match_live_head_drifted_claim(root, &registry, cache_key, verdict, live_claims)
+            {
                 eprintln!(
-                    "warning: {}:L{}: doc path rejected: {e}",
+                    "warning: {}:L{}: refusing stale/poisoned Drifted cache entry: {reason}",
                     verdict.doc_path, verdict.line
                 );
                 continue;
@@ -481,7 +568,6 @@ pub(super) fn collect_self_heal_candidates(
     }
 
     // Also plan retired symbol fixes that are autofix eligible, preserving exact :Lstart-Lend citations
-    let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
     if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
         let mut checked_docs = std::collections::BTreeSet::new();
         for m in pages {
@@ -965,5 +1051,99 @@ mod tests {
         .expect("ephemeral CI tolerates single candidate staging error");
         assert_eq!(partial.staged_ids, vec!["p1"]);
         assert_eq!(partial.errors, vec!["p2 failed"]);
+    }
+
+    #[test]
+    fn match_live_head_drifted_claim_accepts_exact_match_and_rejects_stale_or_poisoned_entries() {
+        use vox_doc_pipeline::claims::llm_verifier::{
+            ClaimVerdictKind, DocClaimVerdict, LlmVerifyCache,
+        };
+        use vox_doc_pipeline::claims::self_heal_bot::extract_doc_claims_at_head;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        std::fs::create_dir_all(root.join("docs/src/guide")).unwrap();
+        std::fs::write(
+            root.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\n",
+        )
+        .unwrap();
+        let doc_rel = "docs/src/guide/timeouts.md";
+        let doc_md = "---\ntitle: \"Timeouts\"\nstatus: \"current\"\n---\n\nThe timeout in `crates/vox-demo/src/lib.rs` is 30 seconds.\n";
+        std::fs::write(root.join(doc_rel), doc_md).unwrap();
+
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root).expect("registry");
+        let mut memo = std::collections::HashMap::new();
+        let live_claims = extract_doc_claims_at_head(root, &registry, doc_rel, doc_md, &mut memo);
+        assert_eq!(live_claims.len(), 1, "{live_claims:?}");
+        let live_claim = &live_claims[0];
+        let live_key = LlmVerifyCache::key_for_claim(live_claim);
+
+        let valid_verdict = DocClaimVerdict {
+            doc_path: doc_rel.to_string(),
+            line: live_claim.line,
+            verdict: ClaimVerdictKind::Drifted,
+            evidence_citations: vec!["[crates/vox-demo/src/lib.rs:L1-L1]".to_string()],
+            rationale: "45 != 30".to_string(),
+            estimated_tokens: 20,
+        };
+
+        // 1. Exact matching live HEAD claim with compatible deterministic citation is accepted.
+        let matched =
+            match_live_head_drifted_claim(root, &registry, &live_key, &valid_verdict, &live_claims)
+                .expect("exact live HEAD claim match must succeed");
+        assert_eq!(matched.line, live_claim.line);
+
+        // 2. Poisoned/forged cache key is rejected.
+        let bad_key_err = match_live_head_drifted_claim(
+            root,
+            &registry,
+            "poisoned_claim_hash::deadbeef",
+            &valid_verdict,
+            &live_claims,
+        )
+        .expect_err("forged cache key must be rejected");
+        assert!(bad_key_err.contains("no live HEAD claim"), "{bad_key_err}");
+
+        // 3. Mismatched/injected citation not produced by live HEAD deterministic resolution is rejected.
+        let mut bad_cit_verdict = valid_verdict.clone();
+        bad_cit_verdict.evidence_citations = vec!["[crates/vox-demo/Cargo.toml:L1-L1]".to_string()];
+        let bad_cit_err = match_live_head_drifted_claim(
+            root,
+            &registry,
+            &live_key,
+            &bad_cit_verdict,
+            &live_claims,
+        )
+        .expect_err("incompatible cached citation must be rejected");
+        assert!(
+            bad_cit_err.contains("not present in live HEAD"),
+            "{bad_cit_err}"
+        );
+
+        // 4. After code changes on disk, the previously valid cache key becomes stale and is rejected.
+        std::fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 60;\n",
+        )
+        .unwrap();
+        let mut fresh_memo = std::collections::HashMap::new();
+        let updated_claims =
+            extract_doc_claims_at_head(root, &registry, doc_rel, doc_md, &mut fresh_memo);
+        let stale_err = match_live_head_drifted_claim(
+            root,
+            &registry,
+            &live_key,
+            &valid_verdict,
+            &updated_claims,
+        )
+        .expect_err("stale cache key after code edit must be rejected");
+        assert!(stale_err.contains("no live HEAD claim"), "{stale_err}");
     }
 }

@@ -19,7 +19,15 @@ pub async fn repo_status(state: &ServerState) -> String {
         .as_ref()
         .map(|c| std::path::PathBuf::from(&c.root_path))
         .unwrap_or_else(|| status.root.clone());
-    let openwiki = inspect_openwiki_summary(&target_root, is_ro);
+    let openwiki =
+        tokio::task::spawn_blocking(move || inspect_openwiki_summary_fast(&target_root, is_ro))
+            .await
+            .unwrap_or_else(|e| {
+                serde_json::json!({
+                    "initialized": false,
+                    "error": format!("openwiki status task failed: {e}")
+                })
+            });
     let mut value = serde_json::to_value(&status).unwrap_or_else(|_| serde_json::json!({}));
     if let Some(obj) = value.as_object_mut() {
         if let Some(ctx) = active_context
@@ -569,27 +577,11 @@ fn openwiki_override(target_root: &std::path::Path, read_only: bool) -> Option<s
     )
 }
 
-/// Status payload backed by the shared `vox-doc-pipeline` engine (same pages, same regions as
-/// `vox ci wiki-sync`). Keeps the legacy keys the Axis `OpenWikiHealStudio` reads.
-fn inspect_openwiki_summary(target_root: &std::path::Path, read_only: bool) -> serde_json::Value {
-    let ov = openwiki_override(target_root, read_only);
+fn format_openwiki_summary_report(
+    target_root: &std::path::Path,
+    rep: &vox_doc_pipeline::pipeline::openwiki::OpenWikiStatusReport,
+) -> serde_json::Value {
     let pages_rel = vox_doc_pipeline::pipeline::openwiki::openwiki_pages_rel(target_root);
-    let rep =
-        match vox_doc_pipeline::pipeline::openwiki::openwiki_status(target_root, ov.as_deref()) {
-            Ok(rep) => rep,
-            Err(e) => {
-                return serde_json::json!({
-                    "initialized": false,
-                    "page_count": 0,
-                    "total_pages": 0,
-                    "auto_region_count": 0,
-                    "legacy_mermaid_blocks": 0,
-                    "stale_pages": [],
-                    "pages": [],
-                    "error": e,
-                });
-            }
-        };
     let wiki_dir = std::path::PathBuf::from(&rep.wiki_dir);
     let mut page_count = 0usize;
     let mut auto_region_count = 0usize;
@@ -633,7 +625,58 @@ fn inspect_openwiki_summary(target_root: &std::path::Path, read_only: bool) -> s
     })
 }
 
-/// Run an OpenWiki action through the shared engine (no placeholder generator).
+fn openwiki_summary_error(err: String) -> serde_json::Value {
+    serde_json::json!({
+        "initialized": false,
+        "page_count": 0,
+        "total_pages": 0,
+        "auto_region_count": 0,
+        "legacy_mermaid_blocks": 0,
+        "stale_pages": [],
+        "pages": [],
+        "error": err,
+    })
+}
+
+/// Fast status payload backed by `manifest.v1.json` when present (zero polyglot repo walk),
+/// falling back to live `openwiki_status` when uninitialized. Keeps the legacy keys the Axis
+/// `OpenWikiHealStudio` reads.
+fn inspect_openwiki_summary_fast(
+    target_root: &std::path::Path,
+    read_only: bool,
+) -> serde_json::Value {
+    let ov = openwiki_override(target_root, read_only);
+    if let Some(rep) = vox_doc_pipeline::pipeline::openwiki::openwiki_fast_manifest_status(
+        target_root,
+        ov.as_deref(),
+    ) {
+        return format_openwiki_summary_report(target_root, &rep);
+    }
+    match vox_doc_pipeline::pipeline::openwiki::openwiki_status(target_root, ov.as_deref()) {
+        Ok(rep) => format_openwiki_summary_report(target_root, &rep),
+        Err(e) => openwiki_summary_error(e),
+    }
+}
+
+/// Status payload reusing an already-extracted `&PolyglotWikiSnapshot`.
+fn inspect_openwiki_summary_with_snapshot(
+    target_root: &std::path::Path,
+    snapshot: &vox_doc_pipeline::pipeline::openwiki::PolyglotWikiSnapshot,
+    read_only: bool,
+) -> serde_json::Value {
+    let ov = openwiki_override(target_root, read_only);
+    match vox_doc_pipeline::pipeline::openwiki::openwiki_status_with_snapshot(
+        target_root,
+        snapshot,
+        ov.as_deref(),
+    ) {
+        Ok(rep) => format_openwiki_summary_report(target_root, &rep),
+        Err(e) => openwiki_summary_error(e),
+    }
+}
+
+/// Run an OpenWiki action through the shared engine (no placeholder generator),
+/// extracting `PolyglotWikiSnapshot` at most once per call.
 fn execute_openwiki_mcp_action(
     action: &str,
     target_root: &std::path::Path,
@@ -642,20 +685,16 @@ fn execute_openwiki_mcp_action(
     use vox_doc_pipeline::pipeline::openwiki as ow;
     let ov = openwiki_override(target_root, read_only);
     let mut extra = serde_json::Map::new();
-    match action {
-        "wiki_init" => {
-            let rep = ow::openwiki_init(target_root, ov.as_deref())?;
+    let mut summary = match action {
+        "wiki_init" | "wiki_build" => {
+            let snapshot = ow::extract_polyglot_wiki_snapshot(target_root);
+            let rep =
+                ow::openwiki_build_with_snapshot(target_root, &snapshot, true, ov.as_deref())?;
             extra.insert(
                 "report".into(),
                 serde_json::to_value(rep).unwrap_or_default(),
             );
-        }
-        "wiki_build" => {
-            let rep = ow::openwiki_build(target_root, true, ov.as_deref())?;
-            extra.insert(
-                "report".into(),
-                serde_json::to_value(rep).unwrap_or_default(),
-            );
+            inspect_openwiki_summary_with_snapshot(target_root, &snapshot, read_only)
         }
         "wiki_sync" | "wiki_heal_tier1" => {
             let rep = ow::heal_tier1_deterministic(target_root, &[], true, ov.as_deref())?;
@@ -664,19 +703,24 @@ fn execute_openwiki_mcp_action(
                 "report".into(),
                 serde_json::to_value(rep).unwrap_or_default(),
             );
+            inspect_openwiki_summary_fast(target_root, read_only)
         }
         "wiki_diff" => {
-            let rep = ow::openwiki_diff(target_root, ov.as_deref())?;
+            let snapshot = ow::extract_polyglot_wiki_snapshot(target_root);
+            let rep = ow::openwiki_diff_with_snapshot(target_root, &snapshot, ov.as_deref())?;
             extra.insert("has_changes".into(), serde_json::json!(rep.has_changes));
             extra.insert(
                 "report".into(),
                 serde_json::to_value(rep).unwrap_or_default(),
             );
+            inspect_openwiki_summary_with_snapshot(target_root, &snapshot, read_only)
         }
-        "wiki_status" => {}
+        "wiki_status" => {
+            let snapshot = ow::extract_polyglot_wiki_snapshot(target_root);
+            inspect_openwiki_summary_with_snapshot(target_root, &snapshot, read_only)
+        }
         other => return Err(format!("Unsupported OpenWiki action `{other}`")),
-    }
-    let mut summary = inspect_openwiki_summary(target_root, read_only);
+    };
     if let Some(obj) = summary.as_object_mut() {
         obj.insert("action".to_string(), serde_json::json!(action));
         for (k, v) in extra {
@@ -700,6 +744,11 @@ fn grounded_backtick_symbols_from_spans(
     vox_doc_pipeline::claims::llm_verifier::grounded_backtick_symbols_from_spans(text, spans)
 }
 
+struct VerifiedScanCandidate {
+    verdict: vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict,
+    spans: Vec<vox_doc_pipeline::claims::llm_verifier::EvidenceSpan>,
+}
+
 async fn scan_and_stage_openwiki_heals(
     db: &vox_db::VoxDb,
     target_root: &std::path::Path,
@@ -707,76 +756,132 @@ async fn scan_and_stage_openwiki_heals(
     rewriter: &crate::openwiki_llm::LlmSectionProseRewriter,
     judge: Option<&crate::openwiki_llm::LlmEntailmentJudge>,
 ) -> Result<serde_json::Value, String> {
-    let cache_path = target_root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
-    let mut staged_count = 0usize;
-    let mut errors: Vec<String> = Vec::new();
+    let target_root_owned = target_root.to_path_buf();
+    let (verified_candidates, mut errors) = tokio::task::spawn_blocking(
+        move || -> Result<(Vec<VerifiedScanCandidate>, Vec<String>), String> {
+            use vox_doc_pipeline::claims::GroundTruthRegistry;
+            use vox_doc_pipeline::claims::llm_verifier::{
+                ClaimVerdictKind, DocClaimCandidate, LlmVerifyCache, load_evidence_spans_jailed,
+                validate_jailed_doc_path,
+            };
+            use vox_doc_pipeline::claims::self_heal_bot::{
+                extract_doc_claims_at_head, verify_claim_grounded,
+            };
 
-    let raw_cache = match std::fs::read_to_string(&cache_path) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(serde_json::json!({
-                "action": "wiki_heal_scan",
-                "scanned": true,
-                "proposals_staged": 0,
-                "errors": errors,
-            }));
-        }
-        Err(e) => {
-            errors.push(format!("failed to read {}: {e}", cache_path.display()));
-            return Ok(serde_json::json!({
-                "action": "wiki_heal_scan",
-                "scanned": true,
-                "proposals_staged": 0,
-                "errors": errors,
-            }));
-        }
-    };
+            let cache_path = target_root_owned
+                .join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+            let cache = LlmVerifyCache::load_bounded(&cache_path)
+                .map_err(|e| format!("failed to load verify cache: {e}"))?;
 
-    let cache = match serde_json::from_str::<vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache>(
-        &raw_cache,
-    ) {
-        Ok(c) => c,
-        Err(e) => {
-            errors.push(format!("failed to parse {}: {e}", cache_path.display()));
-            return Ok(serde_json::json!({
-                "action": "wiki_heal_scan",
-                "scanned": true,
-                "proposals_staged": 0,
-                "errors": errors,
-            }));
-        }
-    };
-
-    for verdict in cache.entries.values() {
-        if verdict.verdict != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
-            || verdict.evidence_citations.is_empty()
-        {
-            continue;
-        }
-        if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-            target_root,
-            &verdict.doc_path,
-        ) {
-            errors.push(format!(
-                "{}:L{}: doc path rejected: {e}",
-                verdict.doc_path, verdict.line
-            ));
-            continue;
-        }
-        let spans = match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-            target_root,
-            &verdict.doc_path,
-            &verdict.evidence_citations,
-        ) {
-            Ok(s) => s,
-            Err(e) => {
-                errors.push(format!(
-                    "{}:L{}: evidence load failed: {e}",
-                    verdict.doc_path, verdict.line
-                ));
-                continue;
+            let drifted_entries: Vec<(
+                String,
+                vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict,
+            )> = cache
+                .entries
+                .into_iter()
+                .filter(|(_, v)| {
+                    v.verdict == ClaimVerdictKind::Drifted && !v.evidence_citations.is_empty()
+                })
+                .collect();
+            if drifted_entries.is_empty() {
+                return Ok((Vec::new(), Vec::new()));
             }
-        };
+
+            let registry = GroundTruthRegistry::load(&target_root_owned)
+                .map_err(|e| format!("failed to load ground truth registry: {e}"))?;
+            let mut symbol_memo: std::collections::HashMap<String, Option<String>> =
+                std::collections::HashMap::new();
+            let mut doc_claims_cache: std::collections::HashMap<
+                String,
+                Result<Vec<DocClaimCandidate>, String>,
+            > = std::collections::HashMap::new();
+            let mut candidates: Vec<VerifiedScanCandidate> = Vec::new();
+            let mut errors: Vec<String> = Vec::new();
+
+            for (cache_key, verdict) in drifted_entries {
+                let claims_res =
+                    doc_claims_cache
+                        .entry(verdict.doc_path.clone())
+                        .or_insert_with(|| {
+                            let full_doc =
+                                validate_jailed_doc_path(&target_root_owned, &verdict.doc_path)?;
+                            let disk_md =
+                                vox_bounded_fs::read_utf8_path_capped(&full_doc).map_err(|e| {
+                                    format!("failed to read doc `{}`: {e}", verdict.doc_path)
+                                })?;
+                            Ok(extract_doc_claims_at_head(
+                                &target_root_owned,
+                                &registry,
+                                &verdict.doc_path,
+                                &disk_md,
+                                &mut symbol_memo,
+                            ))
+                        });
+
+                let live_claims = match claims_res {
+                    Ok(claims) => claims,
+                    Err(e) => {
+                        errors.push(format!(
+                            "{}:L{}: doc path rejected: {e}",
+                            verdict.doc_path, verdict.line
+                        ));
+                        continue;
+                    }
+                };
+
+                let Some(live_claim) = live_claims.iter().find(|c| {
+                    c.line == verdict.line && LlmVerifyCache::key_for_claim(c) == cache_key
+                }) else {
+                    errors.push(format!(
+                        "{}:L{}: skipped stale or poisoned cache entry `{cache_key}` (no matching live HEAD claim)",
+                        verdict.doc_path, verdict.line
+                    ));
+                    continue;
+                };
+
+                let grounded = verify_claim_grounded(&target_root_owned, &registry, live_claim);
+                if grounded.evidence_citations.is_empty()
+                    || !verdict
+                        .evidence_citations
+                        .iter()
+                        .all(|c| grounded.evidence_citations.contains(c))
+                {
+                    errors.push(format!(
+                        "{}:L{}: skipped cache entry `{cache_key}` (cached evidence citations {:?} not corroborated by live HEAD citations {:?})",
+                        verdict.doc_path,
+                        verdict.line,
+                        verdict.evidence_citations,
+                        grounded.evidence_citations
+                    ));
+                    continue;
+                }
+
+                let spans = match load_evidence_spans_jailed(
+                    &target_root_owned,
+                    &verdict.doc_path,
+                    &verdict.evidence_citations,
+                ) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        errors.push(format!(
+                            "{}:L{}: evidence load failed: {e}",
+                            verdict.doc_path, verdict.line
+                        ));
+                        continue;
+                    }
+                };
+
+                candidates.push(VerifiedScanCandidate { verdict, spans });
+            }
+
+            Ok((candidates, errors))
+        },
+    )
+    .await
+    .map_err(|e| format!("openwiki action `wiki_heal_scan` task failed: {e}"))??;
+
+    let mut staged_count = 0usize;
+    for VerifiedScanCandidate { verdict, spans } in verified_candidates {
         let cand = match crate::openwiki_llm::synthesize_section_scoped_prose_heal_async(
             target_root,
             &verdict.doc_path,
@@ -885,7 +990,15 @@ async fn execute_openwiki_heal_mcp_action(
     }
     match action {
         "wiki_init" | "wiki_build" | "wiki_status" | "wiki_diff" | "wiki_sync"
-        | "wiki_heal_tier1" => execute_openwiki_mcp_action(action, target_root, read_only),
+        | "wiki_heal_tier1" => {
+            let action_owned = action.to_string();
+            let target_root_owned = target_root.to_path_buf();
+            tokio::task::spawn_blocking(move || {
+                execute_openwiki_mcp_action(&action_owned, &target_root_owned, read_only)
+            })
+            .await
+            .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))?
+        }
         "wiki_heal_list" => {
             let db = state
                 .db
@@ -916,12 +1029,10 @@ async fn execute_openwiki_heal_mcp_action(
                 .db
                 .as_ref()
                 .ok_or_else(|| "VoxDb is not attached to MCP server state".to_string())?;
-            let repo = vox_repository::discover_repository_or_fallback(target_root);
-            let repository_id = args
+            let repository_id_arg = args
                 .get("repository_id")
                 .and_then(|v| v.as_str())
-                .unwrap_or(&repo.repository_id)
-                .to_string();
+                .map(str::to_string);
             let doc_path = args
                 .get("doc_path")
                 .and_then(|v| v.as_str())
@@ -929,10 +1040,6 @@ async fn execute_openwiki_heal_mcp_action(
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| "Missing `doc_path` for action `wiki_heal_propose`".to_string())?
                 .to_string();
-            let full_doc = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-                target_root,
-                &doc_path,
-            )?;
             let summary_claim_rewrite = args
                 .get("summary_claim_rewrite")
                 .and_then(|v| v.as_str())
@@ -950,13 +1057,7 @@ async fn execute_openwiki_heal_mcp_action(
                         .collect()
                 })
                 .unwrap_or_default();
-
-            // Run four gates
-            let orig_md = vox_bounded_fs::read_utf8_path_capped(&full_doc)
-                .map_err(|e| format!("failed to read doc {}: {e}", full_doc.display()))?;
-            let norm_orig = orig_md.replace("\r\n", "\n");
-            let orig_lines: Vec<&str> = norm_orig.lines().collect();
-            let section_target = if let Some(sec_val) =
+            let section_target_raw = if let Some(sec_val) =
                 args.get("section_target").filter(|v| !v.is_null())
             {
                 let start = sec_val
@@ -978,103 +1079,134 @@ async fn execute_openwiki_heal_mcp_action(
                 if repl.trim().is_empty() {
                     return Err("section_target.replacement_prose must not be empty".to_string());
                 }
-                if start < 1 || start > end || end > orig_lines.len() {
-                    return Err(format!(
-                        "section_target bounds L{start}-L{end} out of range for `{doc_path}` ({} lines)",
-                        orig_lines.len()
-                    ));
-                }
-                Some(vox_search::promotion::SectionRewriteTarget {
-                    line_start: start,
-                    line_end: end,
-                    replacement_prose: repl,
-                })
+                Some((start, end, repl))
             } else {
                 None
             };
-            let proposal_id = args
+            let proposal_id_arg = args
                 .get("proposal_id")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| {
-                    if let Some(ref sec) = section_target {
-                        format!(
-                            "heal:{}:{}:L{}-L{}",
-                            repository_id, doc_path, sec.line_start, sec.line_end
-                        )
+                .map(str::to_string);
+
+            let target_root_owned = target_root.to_path_buf();
+            let doc_path_owned = doc_path.clone();
+            let summary_claim_rewrite_owned = summary_claim_rewrite.clone();
+            let prose_note_owned = prose_note.clone();
+            let evidence_citations_owned = evidence_citations.clone();
+
+            let (repository_id, proposal_id, section_target, four_gate_verdict) =
+                tokio::task::spawn_blocking(move || -> Result<_, String> {
+                    let repository_id = repository_id_arg.unwrap_or_else(|| {
+                        vox_repository::discover_repository_or_fallback(&target_root_owned)
+                            .repository_id
+                    });
+                    let full_doc = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+                        &target_root_owned,
+                        &doc_path_owned,
+                    )?;
+                    let orig_md = vox_bounded_fs::read_utf8_path_capped(&full_doc)
+                        .map_err(|e| format!("failed to read doc {}: {e}", full_doc.display()))?;
+                    let norm_orig = orig_md.replace("\r\n", "\n");
+                    let orig_lines: Vec<&str> = norm_orig.lines().collect();
+                    let section_target = if let Some((start, end, repl)) = section_target_raw {
+                        if start < 1 || start > end || end > orig_lines.len() {
+                            return Err(format!(
+                                "section_target bounds L{start}-L{end} out of range for `{doc_path_owned}` ({} lines)",
+                                orig_lines.len()
+                            ));
+                        }
+                        Some(vox_search::promotion::SectionRewriteTarget {
+                            line_start: start,
+                            line_end: end,
+                            replacement_prose: repl,
+                        })
                     } else {
-                        format!("heal:{}:{}", repository_id, doc_path)
-                    }
-                });
+                        None
+                    };
+                    let proposal_id = proposal_id_arg.unwrap_or_else(|| {
+                        if let Some(ref sec) = section_target {
+                            format!(
+                                "heal:{}:{}:L{}-L{}",
+                                repository_id, doc_path_owned, sec.line_start, sec.line_end
+                            )
+                        } else {
+                            format!("heal:{}:{}", repository_id, doc_path_owned)
+                        }
+                    });
 
-            let patched_md = if let Some(ref sec) = section_target {
-                let prefix = &orig_lines[..sec.line_start - 1];
-                let suffix = &orig_lines[sec.line_end..];
-                let mut p = prefix.join("\n");
-                if !p.is_empty() {
-                    p.push('\n');
-                }
-                p.push_str(sec.replacement_prose.trim());
-                p.push('\n');
-                p.push_str(&suffix.join("\n"));
-                if norm_orig.ends_with('\n') && !p.ends_with('\n') {
-                    p.push('\n');
-                }
-                p
-            } else if let Some(ref new_sum) = summary_claim_rewrite {
-                let mut lines = Vec::new();
-                let mut in_sum = false;
-                for l in norm_orig.lines() {
-                    if l.trim() == "<!-- kb:summary -->" {
-                        lines.push(l.to_string());
-                        lines.push(new_sum.clone());
-                        in_sum = true;
-                    } else if l.trim() == "<!-- /kb:summary -->" {
-                        lines.push(l.to_string());
-                        in_sum = false;
-                    } else if !in_sum {
-                        lines.push(l.to_string());
-                    }
-                }
-                let mut p = lines.join("\n");
-                if norm_orig.ends_with('\n') && !p.ends_with('\n') {
-                    p.push('\n');
-                }
-                p
-            } else {
-                let mut p = norm_orig.clone();
-                if !p.ends_with('\n') {
-                    p.push('\n');
-                }
-                if let Some(ref note) = prose_note {
-                    p.push_str(&format!(
-                        "\n- Grounded heal note: {} ({})\n",
-                        note.trim(),
-                        evidence_citations.join(" ")
-                    ));
-                }
-                p
-            };
+                    let patched_md = if let Some(ref sec) = section_target {
+                        let prefix = &orig_lines[..sec.line_start - 1];
+                        let suffix = &orig_lines[sec.line_end..];
+                        let mut p = prefix.join("\n");
+                        if !p.is_empty() {
+                            p.push('\n');
+                        }
+                        p.push_str(sec.replacement_prose.trim());
+                        p.push('\n');
+                        p.push_str(&suffix.join("\n"));
+                        if norm_orig.ends_with('\n') && !p.ends_with('\n') {
+                            p.push('\n');
+                        }
+                        p
+                    } else if let Some(ref new_sum) = summary_claim_rewrite_owned {
+                        let mut lines = Vec::new();
+                        let mut in_sum = false;
+                        for l in norm_orig.lines() {
+                            if l.trim() == "<!-- kb:summary -->" {
+                                lines.push(l.to_string());
+                                lines.push(new_sum.clone());
+                                in_sum = true;
+                            } else if l.trim() == "<!-- /kb:summary -->" {
+                                lines.push(l.to_string());
+                                in_sum = false;
+                            } else if !in_sum {
+                                lines.push(l.to_string());
+                            }
+                        }
+                        let mut p = lines.join("\n");
+                        if norm_orig.ends_with('\n') && !p.ends_with('\n') {
+                            p.push('\n');
+                        }
+                        p
+                    } else {
+                        let mut p = norm_orig.clone();
+                        if !p.ends_with('\n') {
+                            p.push('\n');
+                        }
+                        if let Some(ref note) = prose_note_owned {
+                            p.push_str(&format!(
+                                "\n- Grounded heal note: {} ({})\n",
+                                note.trim(),
+                                evidence_citations_owned.join(" ")
+                            ));
+                        }
+                        p
+                    };
 
-            let gate_rep =
-                vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
-                    target_root,
-                    &doc_path,
-                    &norm_orig,
-                    &patched_md,
-                    &evidence_citations,
-                );
+                    let gate_rep =
+                        vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
+                            &target_root_owned,
+                            &doc_path_owned,
+                            &norm_orig,
+                            &patched_md,
+                            &evidence_citations_owned,
+                        );
 
-            let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
-                passed: gate_rep.passed,
-                rewrite_guard_passed: gate_rep.rewrite_guard_passed,
-                doc_lint_passed: gate_rep.doc_lint_passed,
-                diagram_check_passed: gate_rep.diagram_check_passed,
-                doctest_passed: gate_rep.doctest_passed,
-                diagnostics: gate_rep.diagnostics,
-            };
+                    let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
+                        passed: gate_rep.passed,
+                        rewrite_guard_passed: gate_rep.rewrite_guard_passed,
+                        doc_lint_passed: gate_rep.doc_lint_passed,
+                        diagram_check_passed: gate_rep.diagram_check_passed,
+                        doctest_passed: gate_rep.doctest_passed,
+                        diagnostics: gate_rep.diagnostics,
+                    };
+
+                    Ok((repository_id, proposal_id, section_target, four_gate_verdict))
+                })
+                .await
+                .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))??;
 
             let outcome = vox_search::promotion::stage_verified_prose_heal_proposal(
                 db,
@@ -1106,7 +1238,12 @@ async fn execute_openwiki_heal_mcp_action(
                 .db
                 .as_ref()
                 .ok_or_else(|| "VoxDb is not attached to MCP server state".to_string())?;
-            let repo = vox_repository::discover_repository_or_fallback(target_root);
+            let target_root_owned = target_root.to_path_buf();
+            let repo = tokio::task::spawn_blocking(move || {
+                vox_repository::discover_repository_or_fallback(&target_root_owned)
+            })
+            .await
+            .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))?;
             let rewriter = crate::openwiki_llm::LlmSectionProseRewriter::from_default_model();
             let judge = crate::openwiki_llm::LlmEntailmentJudge::from_default_model();
             scan_and_stage_openwiki_heals(
@@ -1158,13 +1295,19 @@ async fn execute_openwiki_heal_mcp_action(
         }
         "wiki_staleness_queue" => {
             let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-            let queue = vox_search::kb_staleness::collect_repo_staleness_queue(
-                target_root,
-                &today,
-                &std::collections::BTreeMap::new(),
-                100,
-                100_000,
-            );
+            let target_root_owned = target_root.to_path_buf();
+            let today_for_task = today.clone();
+            let queue = tokio::task::spawn_blocking(move || {
+                vox_search::kb_staleness::collect_repo_staleness_queue(
+                    &target_root_owned,
+                    &today_for_task,
+                    &std::collections::BTreeMap::new(),
+                    100,
+                    100_000,
+                )
+            })
+            .await
+            .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))?;
             Ok(serde_json::json!({
                 "action": action,
                 "today": today,
@@ -1255,12 +1398,19 @@ async fn execute_openwiki_heal_mcp_action(
                     .await
                     .map_err(|e| format!("kb_heal_proposal_get failed: {e}"))?
                     .ok_or_else(|| format!("Heal proposal `{id}` not found"))?;
-                vox_search::kb_staleness::demote_docs_batch(
-                    target_root,
-                    std::slice::from_ref(&row.doc_path),
-                    superseded_by,
-                )
-                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let target_root_owned = target_root.to_path_buf();
+                let doc_path_owned = row.doc_path.clone();
+                let superseded_by_owned = superseded_by.map(str::to_string);
+                tokio::task::spawn_blocking(move || {
+                    vox_search::kb_staleness::demote_docs_batch(
+                        &target_root_owned,
+                        std::slice::from_ref(&doc_path_owned),
+                        superseded_by_owned.as_deref(),
+                    )
+                    .map_err(|e| format!("demote_docs_batch failed: {e}"))
+                })
+                .await
+                .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))??;
                 let updated = db
                     .kb_heal_proposal_update_status(id, "demoted_to_legacy", Some(reviewer), note)
                     .await
@@ -1279,12 +1429,19 @@ async fn execute_openwiki_heal_mcp_action(
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                let demoted = vox_search::kb_staleness::demote_docs_batch(
-                    target_root,
-                    &[doc_path.to_string()],
-                    superseded_by,
-                )
-                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let target_root_owned = target_root.to_path_buf();
+                let doc_path_owned = doc_path.to_string();
+                let superseded_by_owned = superseded_by.map(str::to_string);
+                let demoted = tokio::task::spawn_blocking(move || {
+                    vox_search::kb_staleness::demote_docs_batch(
+                        &target_root_owned,
+                        &[doc_path_owned],
+                        superseded_by_owned.as_deref(),
+                    )
+                    .map_err(|e| format!("demote_docs_batch failed: {e}"))
+                })
+                .await
+                .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))??;
                 let _ = crate::kb_tools::library::ensure_kb_indexed_for_repo(db, target_root).await;
                 Ok(serde_json::json!({
                     "action": action,
@@ -1307,12 +1464,19 @@ async fn execute_openwiki_heal_mcp_action(
                 })
                 .filter(|v| !v.is_empty())
             {
-                let demoted = vox_search::kb_staleness::demote_docs_batch(
-                    target_root,
-                    &doc_paths,
-                    superseded_by,
-                )
-                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let target_root_owned = target_root.to_path_buf();
+                let doc_paths_owned = doc_paths.clone();
+                let superseded_by_owned = superseded_by.map(str::to_string);
+                let demoted = tokio::task::spawn_blocking(move || {
+                    vox_search::kb_staleness::demote_docs_batch(
+                        &target_root_owned,
+                        &doc_paths_owned,
+                        superseded_by_owned.as_deref(),
+                    )
+                    .map_err(|e| format!("demote_docs_batch failed: {e}"))
+                })
+                .await
+                .map_err(|e| format!("openwiki action `{action}` task failed: {e}"))??;
                 let _ = crate::kb_tools::library::ensure_kb_indexed_for_repo(db, target_root).await;
                 Ok(serde_json::json!({
                     "action": action,
@@ -1661,51 +1825,91 @@ mod tests {
             "pub const MAX_RETRIES: usize = 5;\npub const MAX_WORKERS: usize = 8;\n",
         )
         .unwrap();
-        std::fs::write(
-            tmp.path().join("docs/openwiki/limits.md"),
-            "---\ntitle: Limits\nstatus: \"current\"\n---\n\n# Limits\n\nRetries cap at 3 attempts.\n\nWorkers cap at 4 threads.\n",
-        )
-        .unwrap();
+        let doc_md = "---\ntitle: Limits\nstatus: \"current\"\n---\n\n# Limits\n\nRetries cap at 3 attempts. See `src/limits.rs`.\n\nWorkers cap at 4 threads. See `src/limits.rs`.\n\nTimeouts cap at 10 seconds. See `src/limits.rs`.\n";
+        std::fs::write(tmp.path().join("docs/openwiki/limits.md"), doc_md).unwrap();
+
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(tmp.path()).unwrap();
+        let mut memo = std::collections::HashMap::new();
+        let live_claims = vox_doc_pipeline::claims::self_heal_bot::extract_doc_claims_at_head(
+            tmp.path(),
+            &registry,
+            "docs/openwiki/limits.md",
+            doc_md,
+            &mut memo,
+        );
+        assert_eq!(live_claims.len(), 3, "{live_claims:?}");
+        assert_eq!(live_claims[0].line, 8);
+        assert_eq!(live_claims[1].line, 10);
+        assert_eq!(live_claims[2].line, 12);
+
+        let grounded0 = vox_doc_pipeline::claims::self_heal_bot::verify_claim_grounded(
+            tmp.path(),
+            &registry,
+            &live_claims[0],
+        );
+        let grounded1 = vox_doc_pipeline::claims::self_heal_bot::verify_claim_grounded(
+            tmp.path(),
+            &registry,
+            &live_claims[1],
+        );
+        assert!(
+            !grounded0.evidence_citations.is_empty() && !grounded1.evidence_citations.is_empty(),
+            "live claims must resolve deterministic citations: {grounded0:?} {grounded1:?}"
+        );
 
         let mut entries = std::collections::BTreeMap::new();
         entries.insert(
-            "k1".to_string(),
+            vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::key_for_claim(&live_claims[0]),
             vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict {
                 doc_path: "docs/openwiki/limits.md".into(),
-                line: 8,
+                line: live_claims[0].line,
                 verdict: vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted,
-                evidence_citations: vec!["[src/limits.rs:L1-L1]".into()],
+                evidence_citations: grounded0.evidence_citations.clone(),
                 rationale: "3 vs 5".into(),
                 estimated_tokens: 10,
             },
         );
         entries.insert(
-            "k2".to_string(),
+            vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::key_for_claim(&live_claims[1]),
             vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict {
                 doc_path: "docs/openwiki/limits.md".into(),
-                line: 10,
+                line: live_claims[1].line,
                 verdict: vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted,
-                evidence_citations: vec!["[src/limits.rs:L2-L2]".into()],
+                evidence_citations: grounded1.evidence_citations.clone(),
                 rationale: "4 vs 8".into(),
                 estimated_tokens: 10,
             },
         );
+        // Poisoned/OOB citation with an otherwise valid live HEAD cache key must be rejected.
         entries.insert(
-            "k3".to_string(),
+            vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::key_for_claim(&live_claims[2]),
             vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict {
                 doc_path: "docs/openwiki/limits.md".into(),
-                line: 8,
+                line: live_claims[2].line,
                 verdict: vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted,
                 evidence_citations: vec!["[src/limits.rs:L1-L999]".into()],
                 rationale: "oob span".into(),
                 estimated_tokens: 10,
             },
         );
+        // Stale/forged cache key with valid on-disk citation must be rejected.
+        entries.insert(
+            "stale-forged-key::0000".to_string(),
+            vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict {
+                doc_path: "docs/openwiki/limits.md".into(),
+                line: live_claims[0].line,
+                verdict: vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted,
+                evidence_citations: grounded0.evidence_citations.clone(),
+                rationale: "stale cache key".into(),
+                estimated_tokens: 10,
+            },
+        );
         let cache = vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache {
             entries,
             cache_hits: 0,
-            cache_misses: 3,
-            tokens_spent: 30,
+            cache_misses: 4,
+            tokens_spent: 40,
+            ..Default::default()
         };
         std::fs::write(
             tmp.path()
@@ -1752,7 +1956,21 @@ mod tests {
                 .expect("scan ok");
         assert_eq!(scan_val["proposals_staged"], 2, "{scan_val}");
         let errs = scan_val["errors"].as_array().expect("errors array");
-        assert_eq!(errs.len(), 1, "expected 1 surfaced OOB error: {scan_val}");
+        assert_eq!(
+            errs.len(),
+            2,
+            "expected 2 surfaced errors (poisoned citation + stale key): {scan_val}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.as_str().unwrap_or("").contains("not corroborated")),
+            "expected uncorroborated citation rejection in errors: {scan_val}"
+        );
+        assert!(
+            errs.iter()
+                .any(|e| e.as_str().unwrap_or("").contains("stale or poisoned")),
+            "expected stale cache key rejection in errors: {scan_val}"
+        );
 
         let id1 = format!("heal:{repo_id}:docs-openwiki-limits.md:L8-L8");
         let id2 = format!("heal:{repo_id}:docs-openwiki-limits.md:L10-L10");
@@ -1980,5 +2198,98 @@ mod tests {
                 "expected parent-dir rejection message for `{action}`, got: {err}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn inspect_openwiki_summary_fast_handles_uninitialized_clean_and_stale_states() {
+        let dir = std::env::temp_dir().join(format!(
+            "vox-mcp-openwiki-fast-summary-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"mcp-fast-wiki\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "pub fn ping() -> bool { true }\n").unwrap();
+
+        // 1. Before init: falls back to live openwiki_status with initialized == false.
+        let uninit = inspect_openwiki_summary_fast(&dir, false);
+        assert_eq!(uninit["initialized"], false, "{uninit}");
+        assert_eq!(uninit["manifest_present"], false, "{uninit}");
+        assert_eq!(uninit["page_count"], 0, "{uninit}");
+
+        // 2. After wiki_init via spawn_blocking path: fast manifest status reports clean.
+        let state = ServerState::new_test().await;
+        let init_str = repo_catalog_refresh(
+            &state,
+            serde_json::json!({
+                "action": "wiki_init",
+                "path": dir.display().to_string(),
+            }),
+        )
+        .await;
+        let init: serde_json::Value = serde_json::from_str(&init_str).unwrap();
+        assert_eq!(init["success"], true, "{init}");
+        assert_eq!(init["data"]["initialized"], true, "{init}");
+
+        let clean = inspect_openwiki_summary_fast(&dir, false);
+        assert_eq!(clean["initialized"], true, "{clean}");
+        assert_eq!(clean["manifest_present"], true, "{clean}");
+        assert_eq!(clean["page_count"], 6, "{clean}");
+        assert_eq!(clean["stale_pages"], serde_json::json!([]), "{clean}");
+
+        // 3. After modifying README.md: fast manifest summary flags it stale.
+        let readme = dir.join("docs/openwiki/README.md");
+        let orig = std::fs::read_to_string(&readme).unwrap();
+        std::fs::write(&readme, orig.replace("Repository:", "DriftedRepository:")).unwrap();
+        let stale = inspect_openwiki_summary_fast(&dir, false);
+        let stale_list = stale["stale_pages"].as_array().expect("stale_pages array");
+        assert!(
+            stale_list.iter().any(|v| v.as_str() == Some("README.md")),
+            "expected README.md in stale_pages: {stale}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn wiki_heal_scan_fails_closed_on_corrupt_or_oversized_cache() {
+        let (_gs, db) = crate::gui_ops::test_support::gateway_with_memory_db().await;
+        let tmp = tempfile::tempdir().unwrap();
+        let cache_dir = tmp.path().join("contracts/reports/docs-freshness");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        let cache_path = cache_dir.join("llm-verify-cache.v1.json");
+
+        let mut cfg = vox_actor_runtime::llm::LlmConfig::openai("test-model");
+        cfg.api_key = Some("test-key".into());
+        let rewriter = crate::openwiki_llm::LlmSectionProseRewriter::new(cfg.clone());
+        let judge = crate::openwiki_llm::LlmEntailmentJudge::new(cfg);
+
+        // 1. Corrupt JSON fails closed with Err
+        std::fs::write(&cache_path, "{not valid json").unwrap();
+        let corrupt_err =
+            scan_and_stage_openwiki_heals(&db, tmp.path(), "test-repo", &rewriter, Some(&judge))
+                .await
+                .expect_err("corrupt verify cache must fail closed");
+        assert!(
+            corrupt_err.contains("failed to load verify cache"),
+            "unexpected error: {corrupt_err}"
+        );
+
+        // 2. Oversized cache (> MAX_VERIFY_CACHE_BYTES) fails closed with Err
+        let oversize =
+            vec![b' '; vox_doc_pipeline::claims::llm_verifier::MAX_VERIFY_CACHE_BYTES + 1];
+        std::fs::write(&cache_path, oversize).unwrap();
+        let oversize_err =
+            scan_and_stage_openwiki_heals(&db, tmp.path(), "test-repo", &rewriter, Some(&judge))
+                .await
+                .expect_err("oversized verify cache must fail closed");
+        assert!(
+            oversize_err.contains("MAX_VERIFY_CACHE_BYTES"),
+            "unexpected error: {oversize_err}"
+        );
     }
 }

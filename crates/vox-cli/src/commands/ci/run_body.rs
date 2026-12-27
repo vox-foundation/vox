@@ -1460,22 +1460,8 @@ pub(crate) fn run_canonical_wiki_sync(
     since_commit: Option<&str>,
     strict: bool,
 ) -> Result<CanonicalWikiSyncReport> {
-    // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
-    // malformed marker never leaves partial edits behind.
-    let inplace_preflight =
-        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
-            target_root,
-            false,
-        );
-    if let Err(ref err) = inplace_preflight
-        && err.is_marker_syntax_error()
-    {
-        return Err(anyhow!(err.to_string()));
-    }
-
     let mut warnings = Vec::new();
-    let mut repaired_anchor_pages = Vec::new();
-    if let Some(sha) = since_commit {
+    let changed_sources = if let Some(sha) = since_commit {
         match vox_doc_pipeline::pipeline::openwiki_heal::resolve_git_changed_files_since(
             target_root,
             sha,
@@ -1485,42 +1471,62 @@ pub(crate) fn run_canonical_wiki_sync(
         {
             vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Skipped { warning } => {
                 warnings.push(warning);
+                Vec::new()
             }
-            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Files(files) => {
-                if !files.is_empty() {
-                    repaired_anchor_pages =
-                        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
-                            target_root,
-                            &files,
-                            None,
-                            strict,
-                            write,
-                        )
-                        .map_err(|e| anyhow!(e))?;
-                }
-            }
+            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Files(files) => files,
         }
     } else {
-        let changed_sources =
-            run_body_helpers::ssot_drift::git_modified_non_doc_sources(target_root);
-        if !changed_sources.is_empty() {
-            repaired_anchor_pages =
-                vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
-                    target_root,
-                    &changed_sources,
-                    None,
-                    strict,
-                    write,
-                )
-                .map_err(|e| anyhow!(e))?;
-        }
+        run_body_helpers::ssot_drift::git_modified_non_doc_sources(target_root)
+    };
+
+    let has_non_doc_source = changed_sources.iter().any(|f| {
+        let trimmed = f.trim().replace('\\', "/");
+        !trimmed.is_empty()
+            && !trimmed.starts_with("docs/")
+            && !trimmed.starts_with(".planning/")
+            && !trimmed.ends_with(".md")
+            && !trimmed.ends_with(".mdx")
+    });
+    let shared_snapshot = if has_non_doc_source {
+        Some(vox_doc_pipeline::pipeline::openwiki::extract_polyglot_wiki_snapshot(target_root))
+    } else {
+        None
+    };
+
+    // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
+    // malformed marker never leaves partial edits behind.
+    let inplace_preflight =
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
+            target_root,
+            shared_snapshot.as_ref(),
+            false,
+        );
+    if let Err(ref err) = inplace_preflight
+        && err.is_marker_syntax_error()
+    {
+        return Err(anyhow!(err.to_string()));
     }
+
+    let repaired_anchor_pages = if has_non_doc_source {
+        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors_with_snapshot(
+            target_root,
+            &changed_sources,
+            None,
+            strict,
+            write,
+            shared_snapshot.as_ref(),
+        )
+        .map_err(|e| anyhow!(e))?
+    } else {
+        Vec::new()
+    };
 
     let hubs = vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(target_root, write)
         .map_err(|e| anyhow!(e))?;
     let inplace = if write {
-        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
             target_root,
+            shared_snapshot.as_ref(),
             true,
         )
         .map_err(|e| anyhow!(e))?

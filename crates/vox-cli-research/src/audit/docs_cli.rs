@@ -96,6 +96,14 @@ pub struct DocsAuditArgs {
     #[arg(long, default_value_t = 50_000)]
     pub verify_max_tokens: u64,
 
+    /// Prioritize docs in the AST blast radius of `<REV>..HEAD` during `--verify-llm` (`BLAST-01`).
+    #[arg(long, value_name = "REV")]
+    pub verify_since_commit: Option<String>,
+
+    /// Union-merge a bounded prior `llm-verify-cache.v1.json` before running `--verify-llm` (`BLAST-01`).
+    #[arg(long, value_name = "FILE")]
+    pub verify_merge_cache: Option<PathBuf>,
+
     /// Plan surgical one-token fixes for prescriptive mentions of retired symbols that have a
     /// canonical replacement (`LLM-HEAL-03`). Dry-run unless `--apply` is also passed.
     #[arg(long)]
@@ -518,11 +526,20 @@ mod phase_721_budget_tests {
             "40",
             "--verify-max-tokens",
             "25000",
+            "--verify-since-commit",
+            "HEAD~1",
+            "--verify-merge-cache",
+            "/tmp/prior-cache.json",
         ])
         .expect("parse custom verify budget flags");
         assert!(custom.a.verify_llm);
         assert_eq!(custom.a.verify_max_claims, 40);
         assert_eq!(custom.a.verify_max_tokens, 25_000);
+        assert_eq!(custom.a.verify_since_commit.as_deref(), Some("HEAD~1"));
+        assert_eq!(
+            custom.a.verify_merge_cache.as_deref(),
+            Some(std::path::Path::new("/tmp/prior-cache.json"))
+        );
         assert_eq!(
             verify_budget_from_args(&custom.a),
             DocVerifyBudget {

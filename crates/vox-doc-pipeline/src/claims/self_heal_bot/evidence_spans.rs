@@ -1,7 +1,6 @@
 //! Ground-truth evidence span resolution for files, contracts, CLI operations, and Rust AST symbols.
 
 use std::collections::HashSet;
-use std::fs;
 use std::path::Path;
 
 use crate::claims::llm_verifier::EvidenceSpan;
@@ -155,7 +154,7 @@ pub(super) fn file_head(repo_root: &Path, rel: &str) -> Option<EvidenceSpan> {
     if !full.is_file() {
         return None;
     }
-    let text = fs::read_to_string(&full).ok()?;
+    let text = vox_bounded_fs::read_utf8_path_capped(&full).ok()?;
     let head: Vec<&str> = text.lines().take(25).collect();
     let end = head.len().max(1);
     Some(EvidenceSpan {
@@ -166,7 +165,10 @@ pub(super) fn file_head(repo_root: &Path, rel: &str) -> Option<EvidenceSpan> {
 
 /// Line of `needle` (case-insensitive) in a repo file, as a one-line citation.
 pub(crate) fn contract_line_citation(repo_root: &Path, rel: &str, needle: &str) -> Option<String> {
-    let text = fs::read_to_string(repo_root.join(rel)).ok()?;
+    if !is_permitted_evidence_rel_path(repo_root, rel) {
+        return None;
+    }
+    let text = vox_bounded_fs::read_utf8_path_capped(&repo_root.join(rel)).ok()?;
     let needle = needle.to_ascii_lowercase();
     let idx = text
         .lines()
@@ -218,7 +220,7 @@ pub(super) fn cli_command_contract_span(
         return file_head(repo_root, rel);
     }
 
-    let text = fs::read_to_string(repo_root.join(rel)).ok()?;
+    let text = vox_bounded_fs::read_utf8_path_capped(&repo_root.join(rel)).ok()?;
     let lines: Vec<&str> = text.lines().collect();
 
     struct OpBlock {
@@ -317,7 +319,7 @@ pub(super) fn symbol_ast_span(
     if !full.is_file() {
         return None;
     }
-    let text = fs::read_to_string(&full).ok()?;
+    let text = vox_bounded_fs::read_utf8_path_capped(&full).ok()?;
     if let Some((start, end, slice_text)) =
         vox_graph_reader::ast::find_symbol_span_in_file(&full, &text, symbol)
     {
@@ -376,12 +378,13 @@ pub(super) fn resolve_rust_symbol_span(
         candidate_files.push(src_dir.join("main.rs"));
     }
     for entry in walkdir::WalkDir::new(&src_dir)
+        .follow_links(false)
         .max_depth(4)
         .into_iter()
         .flatten()
     {
         let p = entry.path();
-        if p.is_file()
+        if entry.file_type().is_file()
             && p.extension().is_some_and(|e| e == "rs")
             && !candidate_files.contains(&p.to_path_buf())
         {
@@ -423,6 +426,7 @@ pub(super) fn resolve_rust_symbol_span(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn evidence_path_security_policy_allows_and_rejects_expected_paths() {
@@ -460,8 +464,12 @@ mod tests {
             "crates/vox-demo/cert.pem",
             "foo.db",
             "crates/vox-db/local.sqlite3",
+            "crates/vox-db/app.db-wal",
+            "crates/vox-db/app.sqlite3-shm",
             "../Cargo.toml",
             "/etc/passwd",
+            "C:/Windows/win.ini",
+            "C:\\Windows\\win.ini",
             ".github/workflows/run.sh",
             "crates/vox-ignored/src/lib.rs",
         ] {
@@ -472,6 +480,60 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn evidence_path_policy_and_file_head_reject_symlink_exfiltration() {
+        let base = std::env::temp_dir().join(format!(
+            "vox-evidence-symlink-reject-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        let outside = base.join("outside");
+        fs::create_dir_all(repo.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            outside.join("secret.rs"),
+            "pub const SECRET: &str = \"top-secret\";\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.join("crates/vox-demo/src/real.rs"),
+            "pub const OK: u32 = 1;\n",
+        )
+        .unwrap();
+
+        let leak_file = repo.join("crates/vox-demo/src/leak.rs");
+        std::os::unix::fs::symlink(outside.join("secret.rs"), &leak_file).unwrap();
+        let leak_dir = repo.join("crates/vox-link");
+        std::os::unix::fs::symlink(&outside, &leak_dir).unwrap();
+
+        assert!(is_permitted_evidence_rel_path(
+            &repo,
+            "crates/vox-demo/src/real.rs"
+        ));
+        assert!(file_head(&repo, "crates/vox-demo/src/real.rs").is_some());
+
+        assert!(
+            !is_permitted_evidence_rel_path(&repo, "crates/vox-demo/src/leak.rs"),
+            "symlink file pointing outside repo must be rejected"
+        );
+        assert!(
+            file_head(&repo, "crates/vox-demo/src/leak.rs").is_none(),
+            "file_head must not read symlinked file"
+        );
+        assert!(
+            !is_permitted_evidence_rel_path(&repo, "crates/vox-link/secret.rs"),
+            "path traversing symlinked directory must be rejected"
+        );
+        assert!(
+            file_head(&repo, "crates/vox-link/secret.rs").is_none(),
+            "file_head must not read through symlinked directory"
+        );
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
