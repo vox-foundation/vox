@@ -181,6 +181,15 @@ pub async fn toolchain_integrity(checks: &mut Vec<Check>) {
     .await;
 }
 
+fn docker_start_hint(os: &str) -> &'static str {
+    match os {
+        "linux" => "systemctl restart docker",
+        "macos" => "start Docker Desktop, or: colima start",
+        // WSL2-native Docker Engine (Docker Desktop is not used here).
+        _ => "wsl -d Ubuntu -u root -- service docker start",
+    }
+}
+
 pub async fn docker_health(checks: &mut Vec<Check>) {
     match quiet("docker").arg("info").output().await {
         Ok(o) if o.status.success() => {
@@ -205,12 +214,7 @@ pub async fn docker_health(checks: &mut Vec<Check>) {
                         "docker.daemon_down",
                         "error",
                         "Docker daemon not reachable",
-                        if cfg!(target_os = "linux") {
-                            "systemctl restart docker"
-                        } else {
-                            // WSL2-native Docker Engine (Docker Desktop is not used here).
-                            "wsl -d Ubuntu -u root -- service docker start"
-                        },
+                        docker_start_hint(std::env::consts::OS),
                         cfg!(target_os = "linux"),
                     ),
                 ),
@@ -660,6 +664,13 @@ fn cargo_config_rustc_wrapper() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn docker_hint_matches_the_platform() {
+        assert!(!docker_start_hint("macos").contains("wsl"));
+        assert!(docker_start_hint("linux").starts_with("systemctl"));
+        assert!(docker_start_hint("windows").starts_with("wsl"));
+    }
 
     #[test]
     fn classifies_shadowed_rustc() {
