@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileRestore {
     pub restored: Vec<String>,
-    /// Changed again since the rewound turns, so left as they are.
+    /// Changed again since the rewound turns, or locked, so left as they are.
     pub skipped: Vec<String>,
 }
 
@@ -109,8 +109,14 @@ fn entry(root: &Path, rev: &str, path: &str) -> Result<Option<String>, String> {
 }
 
 /// Walk `segments` (newest first) back over the snapshot `now`: a path moves to its
-/// `before` only while it still matches that segment's `after`.
-fn reverse(root: &Path, now: &str, segments: &[String]) -> Result<FileRestore, String> {
+/// `before` only while it still matches that segment's `after`. `locked` paths are
+/// never written or removed.
+fn reverse(
+    root: &Path,
+    now: &str,
+    segments: &[String],
+    locked: &dyn Fn(&str) -> bool,
+) -> Result<FileRestore, String> {
     let mut state: BTreeMap<String, Option<String>> = BTreeMap::new();
     let mut source: BTreeMap<String, String> = BTreeMap::new();
     let mut skipped = BTreeSet::new();
@@ -138,6 +144,10 @@ fn reverse(root: &Path, now: &str, segments: &[String]) -> Result<FileRestore, S
         let target = entry(root, &rev, &path)?;
         let current = entry(root, now, &path)?;
         if target == current {
+            continue;
+        }
+        if locked(&path) {
+            skipped.insert(path);
             continue;
         }
         let file = root.join(&path);
@@ -178,6 +188,7 @@ pub fn rewind_files(
     session_id: &str,
     message_id: i64,
     stamp: u128,
+    locked: &dyn Fn(&str) -> bool,
 ) -> Result<Option<FileRestore>, String> {
     let Ok(root) = toplevel(dir) else {
         return Ok(None);
@@ -203,7 +214,7 @@ pub fn rewind_files(
     let undo = format!("{refs}/undo/{stamp}");
     let before = format!("{undo}/before");
     snapshot(&root, session_id, &before)?;
-    let outcome = reverse(&root, &before, &segments)?;
+    let outcome = reverse(&root, &before, &segments, locked)?;
     snapshot(&root, session_id, &format!("{undo}/after"))?;
     for segment in segments {
         let retired = segment.replacen("/live/", &format!("/rewound/{stamp}/"), 1);
@@ -217,6 +228,7 @@ pub fn undo_rewind_files(
     dir: &Path,
     session_id: &str,
     stamp: u128,
+    locked: &dyn Fn(&str) -> bool,
 ) -> Result<Option<FileRestore>, String> {
     let Ok(root) = toplevel(dir) else {
         return Ok(None);
@@ -228,7 +240,7 @@ pub fn undo_rewind_files(
     }
     let now = format!("{refs}/undo-now");
     snapshot(&root, session_id, &now)?;
-    let outcome = reverse(&root, &now, std::slice::from_ref(&undo))?;
+    let outcome = reverse(&root, &now, std::slice::from_ref(&undo), locked)?;
     delete_ref(&root, &now)?;
     move_refs(
         &root,
@@ -243,6 +255,10 @@ pub fn undo_rewind_files(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn open(_: &str) -> bool {
+        false
+    }
 
     fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
@@ -290,7 +306,9 @@ mod tests {
         write("edited.txt", "by hand\n");
         write("ignored.txt", "secret\n");
 
-        let out = rewind_files(dir, "s1", 2, 7).unwrap().expect("checkpoints");
+        let out = rewind_files(dir, "s1", 2, 7, &open)
+            .unwrap()
+            .expect("checkpoints");
         assert_eq!(out.restored, ["a.txt", "gone.txt", "new.txt"]);
         assert_eq!(out.skipped, ["edited.txt"]);
         assert_eq!(read("a.txt").as_deref(), Some("a1\n"), "turn 1 is kept");
@@ -305,24 +323,29 @@ mod tests {
         );
         assert_eq!(status(), "", "the index is untouched");
 
-        let undone = undo_rewind_files(dir, "s1", 7).unwrap().expect("undo");
+        let undone = undo_rewind_files(dir, "s1", 7, &open)
+            .unwrap()
+            .expect("undo");
         assert_eq!(undone.restored, ["a.txt", "gone.txt", "new.txt"]);
         assert_eq!(read("a.txt").as_deref(), Some("a2\n"));
         assert_eq!(read("new.txt").as_deref(), Some("new\n"));
         assert_eq!(read("gone.txt"), None);
 
         // Undo made the turns rewindable again, all the way back.
-        rewind_files(dir, "s1", 0, 8).unwrap().expect("checkpoints");
+        rewind_files(dir, "s1", 0, 8, &|p: &str| p == "new.txt")
+            .unwrap()
+            .expect("checkpoints");
         assert_eq!(read("a.txt").as_deref(), Some("a0\n"));
+        assert_eq!(read("new.txt").as_deref(), Some("new\n"), "locked path");
     }
 
     #[test]
     fn no_checkpoint_means_no_file_changes() {
         let tmp = repo();
         turn(tmp.path(), 1, || {});
-        assert_eq!(rewind_files(tmp.path(), "s1", 0, 1).unwrap(), None);
+        assert_eq!(rewind_files(tmp.path(), "s1", 0, 1, &open).unwrap(), None);
         let plain = tempfile::tempdir().unwrap();
         assert!(begin(plain.path(), "s1", 1).is_none());
-        assert_eq!(rewind_files(plain.path(), "s1", 0, 1).unwrap(), None);
+        assert_eq!(rewind_files(plain.path(), "s1", 0, 1, &open).unwrap(), None);
     }
 }

@@ -207,9 +207,15 @@ fn file_outcome<T>(result: Result<Option<T>, String>) -> (Option<T>, Option<Stri
     }
 }
 
+/// Rewinding rewrites history and files, so only the person may ask for it.
+const AGENT_REFUSED: &str = "rewinding a chat is only available to the user (GUI or CLI)";
+
 /// `vox_chat_session_rewind`: keep messages up to `message_id`, set the rest aside, and
 /// reverse the file changes their turns made. Undo with `vox_chat_session_unrewind`.
 pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams) -> String {
+    if crate::floor_gate::in_agent_origin() {
+        return fail::<ChatRewindOutcomeDto>(AGENT_REFUSED, REM_CHAT_INPUT);
+    }
     let db = match require_db(state) {
         Ok(db) => db,
         Err(e) => return fail::<ChatRewindOutcomeDto>(e, REM_CHAT_DB),
@@ -232,6 +238,7 @@ pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams
                     &p.session_id,
                     p.message_id,
                     stamp,
+                    &|path| state.is_path_quarantined(path).is_some(),
                 ))
             } else {
                 (None, None)
@@ -259,6 +266,9 @@ pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams
 
 /// `vox_chat_session_unrewind`: undo the latest rewind, messages and files.
 pub async fn chat_session_unrewind(state: &ServerState, p: ChatSessionUnrewindParams) -> String {
+    if crate::floor_gate::in_agent_origin() {
+        return fail::<ChatUnrewindOutcomeDto>(AGENT_REFUSED, REM_CHAT_INPUT);
+    }
     let db = match require_db(state) {
         Ok(db) => db,
         Err(e) => return fail::<ChatUnrewindOutcomeDto>(e, REM_CHAT_DB),
@@ -272,6 +282,7 @@ pub async fn chat_session_unrewind(state: &ServerState, p: ChatSessionUnrewindPa
                 crate::chat_tools::checkpoint_root(state),
                 &p.session_id,
                 stamp,
+                &|path| state.is_path_quarantined(path).is_some(),
             ));
             ToolResult::ok(ChatUnrewindOutcomeDto {
                 session_id: p.session_id,
@@ -683,6 +694,10 @@ mod tests {
             message_id,
             restore_files: None,
         };
+        let refused =
+            crate::floor_gate::with_agent_origin(super::chat_session_rewind(st, params(ids[0])))
+                .await;
+        assert_eq!(tool_json(&refused)["success"], false, "{refused}");
         let out = tool_json(&super::chat_session_rewind(st, params(ids[0])).await);
         assert_eq!(out["data"]["dropped_messages"], 2, "{out}");
         assert_eq!(out["data"]["files"]["restored"][0], "f.txt", "{out}");
