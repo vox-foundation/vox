@@ -21705,7 +21705,7 @@ curated:
 - id: mcp.vox_chat_regenerate
   title: Chat Regenerate
   description_human: null
-  description_model: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description_model: Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.
   intent_tags: []
   side_effect_class: destructive
   scope_kind: null

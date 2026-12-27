@@ -776,6 +776,51 @@ impl VoxDb {
         }
     }
 
+    /// Id of the workspace-transcript message just before the turn `external_turn_id`
+    /// (0 when it is the first), or `None` when the session has no such turn.
+    pub async fn chat_workspace_id_before_turn(
+        &self,
+        repository_id: &str,
+        external_session_id: &str,
+        external_turn_id: &str,
+    ) -> Result<Option<i64>, StoreError> {
+        let Some(conversation_id) = self
+            .chat_find_workspace_conversation_id(repository_id, external_session_id)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let mut rows = self
+            .connection()
+            .query(
+                "SELECT id FROM conversation_messages
+                 WHERE conversation_id = ?1 AND external_turn_id = ?2
+                 ORDER BY id DESC LIMIT 1",
+                params![conversation_id, external_turn_id],
+            )
+            .await?;
+        let Some(row) = rows.next().await? else {
+            return Ok(None);
+        };
+        let id: i64 = row.get(0).map_err(|e| StoreError::Db(e.to_string()))?;
+        drop(rows);
+        let mut rows = self
+            .connection()
+            .query(
+                "SELECT COALESCE(MAX(id), 0) FROM conversation_messages
+                 WHERE conversation_id = ?1 AND id < ?2",
+                params![conversation_id, id],
+            )
+            .await?;
+        match rows.next().await? {
+            Some(row) => row
+                .get(0)
+                .map(Some)
+                .map_err(|e| StoreError::Db(e.to_string())),
+            None => Ok(Some(0)),
+        }
+    }
+
     /// Rewind a GUI session: every message after `message_id` is moved (not deleted) into
     /// `origin_surface = 'rewound'` conversations, from both the display transcript and
     /// the workspace transcript the model's context is hydrated from. Message ids are one

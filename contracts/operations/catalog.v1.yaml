@@ -5645,7 +5645,7 @@ operations:
   cli: null
 - id: chat.regenerate
   title: Chat Regenerate
-  description: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description: Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.
   description_human: null
   product_lane: ai
   intent_tags: []
