@@ -318,10 +318,10 @@ An example multi-service mens compose file lives at `examples/mens-compose.yml`.
 
 | Kind | Symbol | Source Anchor |
 |---|---|---|
-| `enum` | `CompletionShell` | [`crates/vox-cli/src/lib.rs#L91-L100`](../../../crates/vox-cli/src/lib.rs#L91-L100) |
-| `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L126-L133`](../../../crates/vox-cli/src/lib.rs#L126-L133) |
-| `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L138`](../../../crates/vox-cli/src/lib.rs#L138) |
-| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L825-L828`](../../../crates/vox-cli/src/lib.rs#L825-L828) |
-| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L915-L918`](../../../crates/vox-cli/src/lib.rs#L915-L918) |
-| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L922-L946`](../../../crates/vox-cli/src/lib.rs#L922-L946) |
+| `enum` | `CompletionShell` | [`crates/vox-cli/src/lib.rs#L93-L102`](../../../crates/vox-cli/src/lib.rs#L93-L102) |
+| `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L128-L135`](../../../crates/vox-cli/src/lib.rs#L128-L135) |
+| `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L140`](../../../crates/vox-cli/src/lib.rs#L140) |
+| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L833-L836`](../../../crates/vox-cli/src/lib.rs#L833-L836) |
+| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L923-L926`](../../../crates/vox-cli/src/lib.rs#L923-L926) |
+| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L930-L954`](../../../crates/vox-cli/src/lib.rs#L930-L954) |
 <!-- openwiki:auto:end -->

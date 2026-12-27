@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "generated_by": "vox audit docs (vox-doc-pipeline)",
-  "updated_at": "2026-12-27T14:17:53.267312+00:00",
-  "head_commit": "d0870d4b0e4bca159fd60a486278684c473f495b",
+  "updated_at": "2026-12-27T14:41:01.134729+00:00",
+  "head_commit": "6cade8eae1647fb0988dfec9d6c71cbd0bbe744b",
   "pages": {
     "docs/src/AGENTS.md": {
       "title": "AGENTS.md",
@@ -909,7 +909,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -1357,7 +1357,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -2439,7 +2439,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -2447,7 +2447,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -4539,7 +4539,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -5457,7 +5457,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -17945,7 +17945,7 @@
           "id": "claim:contracts/capability/model-manifest.generated.json",
           "kind": "path",
           "target": "contracts/capability/model-manifest.generated.json",
-          "content_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
+          "content_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
           "verified_hash": "46988bdeecedf2de082c66a4bfa2cec85f9cc254e62634db3f77fddd28726503",
           "source": "extracted_claim"
         },
@@ -19349,7 +19349,7 @@
           "id": "claim:crates/vox-cli/src/commands/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/mod.rs",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "42772091ec3f137813acef06a21a7bb0e85b166f4a24edf658a52c8990bee3cb",
           "source": "extracted_claim"
         },
@@ -20594,7 +20594,7 @@
           "id": "claim:docs/src/reference/cli-command-surface.generated.md",
           "kind": "path",
           "target": "docs/src/reference/cli-command-surface.generated.md",
-          "content_hash": "12a0417322402392638b996d35a120d8bf79d1ac5db3513b9dfcf7b59c611318",
+          "content_hash": "d571e6802c91f933f14cc31b1a6968f5065f3c716baaa2d611f656d999e754d2",
           "verified_hash": "7f1daa99d509baceba489287fb3b280ff5fe79caa7c9296c55e3847b4fbbaca8",
           "source": "extracted_claim"
         },
@@ -21076,7 +21076,7 @@
           "id": "claim:docs/src/reference/cli-command-surface.generated.md",
           "kind": "path",
           "target": "docs/src/reference/cli-command-surface.generated.md",
-          "content_hash": "12a0417322402392638b996d35a120d8bf79d1ac5db3513b9dfcf7b59c611318",
+          "content_hash": "d571e6802c91f933f14cc31b1a6968f5065f3c716baaa2d611f656d999e754d2",
           "verified_hash": "7f1daa99d509baceba489287fb3b280ff5fe79caa7c9296c55e3847b4fbbaca8",
           "source": "extracted_claim"
         },
@@ -21198,7 +21198,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -22421,7 +22421,7 @@
           "id": "claim:crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
           "kind": "path",
           "target": "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-          "content_hash": "2d03a31b5840b595c7d7e241aac272f2301938684855ccb8720d4e9eac81f381",
+          "content_hash": "0204476bacb5cb08b9242b008e65a61d57952bc2afb185c93b084db5c17833f8",
           "verified_hash": "4265a34895f48750ad193a8db040d462a28d9eb10077f3ad941fbab5ce4c262c",
           "source": "extracted_claim"
         },
@@ -23547,7 +23547,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -24039,7 +24039,7 @@
           "id": "claim:crates/vox-cli/src/commands/diagnostics/doctor/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/diagnostics/doctor/mod.rs",
-          "content_hash": "519ea6c434d973cf5fd3d1e4b2ec34e16871a5ad649cdf1725734bc090736395",
+          "content_hash": "55c6013e94676ab4789ff26b5eb515ec91e9ed539610c5530c8e75f2030e0760",
           "verified_hash": "519ea6c434d973cf5fd3d1e4b2ec34e16871a5ad649cdf1725734bc090736395",
           "source": "extracted_claim"
         },
@@ -24097,7 +24097,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -24105,7 +24105,7 @@
           "id": "claim:crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
           "kind": "path",
           "target": "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-          "content_hash": "2d03a31b5840b595c7d7e241aac272f2301938684855ccb8720d4e9eac81f381",
+          "content_hash": "0204476bacb5cb08b9242b008e65a61d57952bc2afb185c93b084db5c17833f8",
           "verified_hash": "4265a34895f48750ad193a8db040d462a28d9eb10077f3ad941fbab5ce4c262c",
           "source": "extracted_claim"
         },
@@ -24145,7 +24145,7 @@
           "id": "claim:contracts/reports/gui-surface-registry.v1.json",
           "kind": "path",
           "target": "contracts/reports/gui-surface-registry.v1.json",
-          "content_hash": "ddb3edd36412a874f1fac4b6349bc53b6156b05df1d08274987a8f5ce753b871",
+          "content_hash": "23dcc12554be63b711941cf7f9973d64ab55a9f4c77e65856e7e43333986fe9b",
           "verified_hash": "18bab77484e7d3b95bdc1fbaca9d3d3ce7afc5f8c8fafe7b890c7a6a6f2853b7",
           "source": "extracted_claim"
         },
@@ -24307,7 +24307,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -24347,7 +24347,7 @@
           "id": "claim:crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
           "kind": "path",
           "target": "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-          "content_hash": "2d03a31b5840b595c7d7e241aac272f2301938684855ccb8720d4e9eac81f381",
+          "content_hash": "0204476bacb5cb08b9242b008e65a61d57952bc2afb185c93b084db5c17833f8",
           "verified_hash": "4265a34895f48750ad193a8db040d462a28d9eb10077f3ad941fbab5ce4c262c",
           "source": "extracted_claim"
         },
@@ -25258,7 +25258,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "frontmatter"
         },
@@ -25370,7 +25370,7 @@
           "id": "claim:contracts/reports/gui-surface-coverage.v1.json",
           "kind": "path",
           "target": "contracts/reports/gui-surface-coverage.v1.json",
-          "content_hash": "c6eb9827e9fc104f078091d125ea9514fc0c7d43ae014d70d4403df4b6800895",
+          "content_hash": "66053453626850d77ac8ace1dc285f407f93f7e0b89b3c9ae0fb144a6af7220a",
           "verified_hash": "2711a563c434f699ede589c3a03876b9deffcc2eff67a6a3db3a38b6cdbe7310",
           "source": "extracted_claim"
         },
@@ -25570,7 +25570,7 @@
           "id": "claim:crates/vox-gui/ui/package.json",
           "kind": "path",
           "target": "crates/vox-gui/ui/package.json",
-          "content_hash": "87d15847a74e8ef152a983ace4d839c6e592f350cabbc55b8f84311403a55ff5",
+          "content_hash": "51a36fcd1e2bbfcbd567fa9b2a3a990eb99138b44375c21aecfeecc43bdca70f",
           "verified_hash": "73012a8c74b5c59e381b9d84f1451e5deabb3db37390fc41bdf4f6567578f3c5",
           "source": "extracted_claim"
         },
@@ -27466,7 +27466,7 @@
           "id": "claim:crates/vox-cli-ci/src/cmd_enums.rs",
           "kind": "path",
           "target": "crates/vox-cli-ci/src/cmd_enums.rs",
-          "content_hash": "853bb34cc536c02e614438b89cf14023ced505fe8151b29beacaecfdc48b56b0",
+          "content_hash": "254c79c169140d931e03f91ef97fbd7848e8ae5e76478afbf3de73bd3d991240",
           "verified_hash": "c363c0ae1a83b17f21cb62ec716a618264281cabdcfa633bf2fb2db5cdf4f95b",
           "source": "extracted_claim"
         },
@@ -27828,7 +27828,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -27844,7 +27844,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -28090,7 +28090,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "frontmatter"
         },
@@ -28186,7 +28186,7 @@
           "id": "fm:contracts/operations/catalog.v1.yaml",
           "kind": "contract",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "frontmatter"
         },
@@ -28194,7 +28194,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "frontmatter"
         },
@@ -28202,7 +28202,7 @@
           "id": "fm:contracts/capabilities/capability-index.v1.json",
           "kind": "contract",
           "target": "contracts/capabilities/capability-index.v1.json",
-          "content_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
+          "content_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
           "verified_hash": "98a9b434b409696c47971c5ba11662ffdf1184a72af9d91c22f20459a16fa681",
           "source": "frontmatter"
         },
@@ -29126,7 +29126,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -29142,7 +29142,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -29150,7 +29150,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -37476,7 +37476,7 @@
           "id": "claim:crates/vox-cli/src/commands/ci/run_body.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/ci/run_body.rs",
-          "content_hash": "0d60723f1de6fa9aabb98b8a0d69e7b27a63e1b96b1e2924fa509b2b211a997f",
+          "content_hash": "54430371527087c7b1b3c44a13c0b42599098b578c702ee103305f7a166e7b6a",
           "verified_hash": "d5bf14e4fb9d6e5145f9236880b00f3ac696aa4cf2ef2b695139bec07516d17c",
           "source": "extracted_claim"
         },
@@ -40169,7 +40169,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -41391,7 +41391,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -41399,7 +41399,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -41591,7 +41591,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -41599,7 +41599,7 @@
           "id": "claim:crates/vox-cli/src/cli_dispatch/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/cli_dispatch/mod.rs",
-          "content_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
+          "content_hash": "5d09220c6f366a831c5ddc72e0d74abe25d979cb5c5cad132adf77c42797eca7",
           "verified_hash": "97f1f7d5f6a4ad07c3851f82e5edec4fafb18e5730139b69018431128a90066b",
           "source": "extracted_claim"
         },
@@ -45145,7 +45145,7 @@
           "id": "claim:docs/src/how-to/how-to-code-signing.md",
           "kind": "path",
           "target": "docs/src/how-to/how-to-code-signing.md",
-          "content_hash": "59b05ac0d1d8be055ebfb36e767932d13357b460fe78b90561452a19459fb8c6",
+          "content_hash": "2e6b9db2dc6d3d517b357a256c2251e24f3cd4f8e499e9d4261e1c0dbe7f32bb",
           "verified_hash": "2eae51ab2e112e31adf3dffabd39e6d758179339b77148c72050974c405e1fbf",
           "source": "extracted_claim"
         },
@@ -48929,7 +48929,7 @@
           "id": "claim:docs/src/reference/cli-command-surface.generated.md",
           "kind": "path",
           "target": "docs/src/reference/cli-command-surface.generated.md",
-          "content_hash": "12a0417322402392638b996d35a120d8bf79d1ac5db3513b9dfcf7b59c611318",
+          "content_hash": "d571e6802c91f933f14cc31b1a6968f5065f3c716baaa2d611f656d999e754d2",
           "verified_hash": "7f1daa99d509baceba489287fb3b280ff5fe79caa7c9296c55e3847b4fbbaca8",
           "source": "extracted_claim"
         },
@@ -49401,7 +49401,7 @@
           "id": "claim:docs/src/reference/installation.md",
           "kind": "path",
           "target": "docs/src/reference/installation.md",
-          "content_hash": "bc2ccd7e69beb6d4f9ecc6cfcd10f34fb180f788faaea6287e7b8198d119b7af",
+          "content_hash": "f8c4e0fb531f24b05b36eb87e70bdee401bd3e1e1e9e75f953a29ac5b5e495a7",
           "verified_hash": "772493d3701d493ce63696e0a6d73f4029c4ea704be65053b395615485a5fa17",
           "source": "extracted_claim"
         },
@@ -49549,7 +49549,7 @@
           "id": "claim:docs-astro/src/utils/sidebar.mjs",
           "kind": "path",
           "target": "docs-astro/src/utils/sidebar.mjs",
-          "content_hash": "836793d34cca9e6906e0dd0966a2de3dfacb73c1bd3bdfa9c341e8260d705373",
+          "content_hash": "b3c9eae2ee31af7ceda03ee0cd4ff833e1251e2a7156293e165edbf90a470425",
           "verified_hash": "836793d34cca9e6906e0dd0966a2de3dfacb73c1bd3bdfa9c341e8260d705373",
           "source": "extracted_claim"
         },
@@ -49597,7 +49597,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "7c8d22ca75c7623f33ce18b9fadb0f845641021fe10fb1b7bc94a3d57e4b4c1e",
+          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -49621,7 +49621,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -50267,7 +50267,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         }
@@ -52204,7 +52204,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -55074,7 +55074,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -56366,7 +56366,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -59725,7 +59725,7 @@
           "id": "claim:crates/vox-cli/src/commands/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/mod.rs",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "42772091ec3f137813acef06a21a7bb0e85b166f4a24edf658a52c8990bee3cb",
           "source": "extracted_claim"
         }
@@ -60329,7 +60329,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -60337,7 +60337,7 @@
           "id": "claim:crates/vox-cli/src/commands/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/mod.rs",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "42772091ec3f137813acef06a21a7bb0e85b166f4a24edf658a52c8990bee3cb",
           "source": "extracted_claim"
         },
@@ -60723,7 +60723,7 @@
           "id": "claim:crates/vox-cli/src/commands/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/mod.rs",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "42772091ec3f137813acef06a21a7bb0e85b166f4a24edf658a52c8990bee3cb",
           "source": "extracted_claim"
         },
@@ -62622,7 +62622,7 @@
           "id": "claim:crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/secrets.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/secrets.rs",
-          "content_hash": "4be02ca2decdfd6c8e672b2c756357b37c24efed5eea4f67fb30b23e7aeb6a1b",
+          "content_hash": "ef3bced8cc4678540481e33db83b178f746f528442c69a80da582b36aaeffbbd",
           "verified_hash": "4be02ca2decdfd6c8e672b2c756357b37c24efed5eea4f67fb30b23e7aeb6a1b",
           "source": "extracted_claim"
         },
@@ -64759,7 +64759,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -64879,7 +64879,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "7c8d22ca75c7623f33ce18b9fadb0f845641021fe10fb1b7bc94a3d57e4b4c1e",
+          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -65503,7 +65503,7 @@
           "id": "claim:crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
           "kind": "path",
           "target": "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-          "content_hash": "2d03a31b5840b595c7d7e241aac272f2301938684855ccb8720d4e9eac81f381",
+          "content_hash": "0204476bacb5cb08b9242b008e65a61d57952bc2afb185c93b084db5c17833f8",
           "verified_hash": "4265a34895f48750ad193a8db040d462a28d9eb10077f3ad941fbab5ce4c262c",
           "source": "extracted_claim"
         },
@@ -67055,7 +67055,7 @@
           "id": "claim:docs/src/reference/cli-command-surface.generated.md",
           "kind": "path",
           "target": "docs/src/reference/cli-command-surface.generated.md",
-          "content_hash": "12a0417322402392638b996d35a120d8bf79d1ac5db3513b9dfcf7b59c611318",
+          "content_hash": "d571e6802c91f933f14cc31b1a6968f5065f3c716baaa2d611f656d999e754d2",
           "verified_hash": "7f1daa99d509baceba489287fb3b280ff5fe79caa7c9296c55e3847b4fbbaca8",
           "source": "extracted_claim"
         },
@@ -67425,7 +67425,7 @@
           "id": "claim:crates/vox-cli/src/commands/ci/run_body.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/ci/run_body.rs",
-          "content_hash": "0d60723f1de6fa9aabb98b8a0d69e7b27a63e1b96b1e2924fa509b2b211a997f",
+          "content_hash": "54430371527087c7b1b3c44a13c0b42599098b578c702ee103305f7a166e7b6a",
           "verified_hash": "d5bf14e4fb9d6e5145f9236880b00f3ac696aa4cf2ef2b695139bec07516d17c",
           "source": "extracted_claim"
         },
@@ -73210,7 +73210,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -74658,7 +74658,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -76647,7 +76647,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -76799,7 +76799,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -79365,7 +79365,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -79543,7 +79543,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -81265,7 +81265,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -81917,7 +81917,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -82119,7 +82119,7 @@
           "id": "claim:crates/vox-gui/ui/package.json",
           "kind": "path",
           "target": "crates/vox-gui/ui/package.json",
-          "content_hash": "87d15847a74e8ef152a983ace4d839c6e592f350cabbc55b8f84311403a55ff5",
+          "content_hash": "51a36fcd1e2bbfcbd567fa9b2a3a990eb99138b44375c21aecfeecc43bdca70f",
           "verified_hash": "73012a8c74b5c59e381b9d84f1451e5deabb3db37390fc41bdf4f6567578f3c5",
           "source": "extracted_claim"
         },
@@ -82912,7 +82912,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         }
@@ -82954,7 +82954,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -83042,7 +83042,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -83260,7 +83260,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -84090,7 +84090,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -84181,7 +84181,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -84627,7 +84627,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -86832,7 +86832,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -89404,7 +89404,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -91572,7 +91572,7 @@
           "id": "claim:crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/cli_gui_parity.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/cli_gui_parity.rs",
-          "content_hash": "aa21fd21b484d0830aa4baf27fb8f617f3da0b46f46b45caa136dfebe161c70d",
+          "content_hash": "37f362846450b6dfa9ede067617bbcfbfc38ebdcda847d0474946767b15c82a9",
           "verified_hash": "aa21fd21b484d0830aa4baf27fb8f617f3da0b46f46b45caa136dfebe161c70d",
           "source": "extracted_claim"
         },
@@ -91636,7 +91636,7 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "ce3c370e9b84577f21afc086700777db5f398ecece432081719299f83d6ea341",
           "source": "extracted_claim"
         },
@@ -92044,7 +92044,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -93316,7 +93316,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -93738,7 +93738,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -93754,7 +93754,7 @@
           "id": "claim:contracts/capability/model-manifest.generated.json",
           "kind": "path",
           "target": "contracts/capability/model-manifest.generated.json",
-          "content_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
+          "content_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
           "verified_hash": "46988bdeecedf2de082c66a4bfa2cec85f9cc254e62634db3f77fddd28726503",
           "source": "extracted_claim"
         },
@@ -93770,7 +93770,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -93906,7 +93906,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -95063,7 +95063,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -95845,7 +95845,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -97165,7 +97165,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -97173,7 +97173,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -97239,7 +97239,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -97255,7 +97255,7 @@
           "id": "claim:crates/vox-cli/src/cli_dispatch/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/cli_dispatch/mod.rs",
-          "content_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
+          "content_hash": "5d09220c6f366a831c5ddc72e0d74abe25d979cb5c5cad132adf77c42797eca7",
           "verified_hash": "97f1f7d5f6a4ad07c3851f82e5edec4fafb18e5730139b69018431128a90066b",
           "source": "extracted_claim"
         },
@@ -99440,7 +99440,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -99490,7 +99490,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -99522,7 +99522,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -100548,7 +100548,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -100744,7 +100744,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -100768,7 +100768,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -100776,7 +100776,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -105412,7 +105412,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -105492,7 +105492,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -106412,7 +106412,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -106436,7 +106436,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -106828,7 +106828,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -108501,7 +108501,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -108599,7 +108599,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -108691,7 +108691,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -108699,7 +108699,7 @@
           "id": "claim:crates/vox-cli/src/cli_dispatch/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/cli_dispatch/mod.rs",
-          "content_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
+          "content_hash": "5d09220c6f366a831c5ddc72e0d74abe25d979cb5c5cad132adf77c42797eca7",
           "verified_hash": "97f1f7d5f6a4ad07c3851f82e5edec4fafb18e5730139b69018431128a90066b",
           "source": "extracted_claim"
         },
@@ -108707,7 +108707,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -108909,7 +108909,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -109370,7 +109370,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -109378,7 +109378,7 @@
           "id": "claim:crates/vox-cli/src/commands/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/commands/mod.rs",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "42772091ec3f137813acef06a21a7bb0e85b166f4a24edf658a52c8990bee3cb",
           "source": "extracted_claim"
         },
@@ -109386,7 +109386,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -109442,7 +109442,7 @@
           "id": "claim:crates/vox-cli/src/commands",
           "kind": "path",
           "target": "crates/vox-cli/src/commands",
-          "content_hash": "5be1982ff87993dd50544f393a6d9707e4c429a1f2629d62ce53d371fc6be8ee",
+          "content_hash": "7599ead89c644102e40ed4133fe5b778994f5b0db525b1b0640d0fe248fce955",
           "verified_hash": "a33f269573367ad031af4646017911725c1adb2b8c533407c6a43e92023330b0",
           "source": "extracted_claim"
         },
@@ -109450,7 +109450,7 @@
           "id": "claim:crates/vox-cli/src/cli_dispatch/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/cli_dispatch/mod.rs",
-          "content_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
+          "content_hash": "5d09220c6f366a831c5ddc72e0d74abe25d979cb5c5cad132adf77c42797eca7",
           "verified_hash": "97f1f7d5f6a4ad07c3851f82e5edec4fafb18e5730139b69018431128a90066b",
           "source": "extracted_claim"
         },
@@ -110441,7 +110441,7 @@
           "id": "claim:docs-astro/src/utils/sidebar.mjs",
           "kind": "path",
           "target": "docs-astro/src/utils/sidebar.mjs",
-          "content_hash": "836793d34cca9e6906e0dd0966a2de3dfacb73c1bd3bdfa9c341e8260d705373",
+          "content_hash": "b3c9eae2ee31af7ceda03ee0cd4ff833e1251e2a7156293e165edbf90a470425",
           "verified_hash": "9e1372fc546cca6e05375b4f701eeb6eaa612269913ebb06911e5a78c2cda954",
           "source": "extracted_claim"
         },
@@ -112024,7 +112024,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -112032,7 +112032,7 @@
           "id": "claim:docs/src/reference/cli-command-surface.generated.md",
           "kind": "path",
           "target": "docs/src/reference/cli-command-surface.generated.md",
-          "content_hash": "12a0417322402392638b996d35a120d8bf79d1ac5db3513b9dfcf7b59c611318",
+          "content_hash": "d571e6802c91f933f14cc31b1a6968f5065f3c716baaa2d611f656d999e754d2",
           "verified_hash": "7f1daa99d509baceba489287fb3b280ff5fe79caa7c9296c55e3847b4fbbaca8",
           "source": "extracted_claim"
         },
@@ -112372,7 +112372,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         }
@@ -112503,7 +112503,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -112511,7 +112511,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -112519,7 +112519,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -112619,7 +112619,7 @@
           "id": "claim:crates/vox-gui/ui/package.json",
           "kind": "path",
           "target": "crates/vox-gui/ui/package.json",
-          "content_hash": "87d15847a74e8ef152a983ace4d839c6e592f350cabbc55b8f84311403a55ff5",
+          "content_hash": "51a36fcd1e2bbfcbd567fa9b2a3a990eb99138b44375c21aecfeecc43bdca70f",
           "verified_hash": "73012a8c74b5c59e381b9d84f1451e5deabb3db37390fc41bdf4f6567578f3c5",
           "source": "extracted_claim"
         }
@@ -113136,7 +113136,7 @@
       "title": "Rust pattern modernization — Wave 0 baseline",
       "category": "CI & Quality",
       "status": "current",
-      "state": "verified",
+      "state": "drifting",
       "last_verified_commit": "c2edb14aee6bba41c4bee98005be01cf1f968290",
       "anchors": [
         {
@@ -113159,7 +113159,7 @@
           "id": "claim:crates/vox-cli/src/cli_dispatch/mod.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/cli_dispatch/mod.rs",
-          "content_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
+          "content_hash": "5d09220c6f366a831c5ddc72e0d74abe25d979cb5c5cad132adf77c42797eca7",
           "verified_hash": "e874945b36c30af235de2e691a6c761b00530bfac1ad13f5bcfa531886b09a2c",
           "source": "extracted_claim"
         },
@@ -113516,7 +113516,7 @@
           "id": "claim:crates/vox-cli/tests/fixtures/command_catalog_paths_baseline.txt",
           "kind": "path",
           "target": "crates/vox-cli/tests/fixtures/command_catalog_paths_baseline.txt",
-          "content_hash": "c4c862a189a5774224705d671e0b11aaa302cef19a02207f29a0f46bffedb3dd",
+          "content_hash": "788da81586169e8fe9b5ed171fdf97eee59e719f2d3c53e1d17a57b436e91136",
           "verified_hash": "ce0596ff89161c3035325c53ca8cf9e51f4894a7a7c058d8946d7559ed7d6585",
           "source": "extracted_claim"
         },
@@ -114496,7 +114496,7 @@
           "id": "claim:contracts/reports/docs-freshness/findings.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/findings.v1.json",
-          "content_hash": "ae44238c7908d8201da548e883e0f33a403320751088fd34ed2e127acfa56db2",
+          "content_hash": "ccc1d4975d050dd7d14b0faf725e72b2cff13fc1ed3d108fe87ae6f100ba208d",
           "verified_hash": "6aabe451b01532ff54451dd606405472d2ca4c7c2deb510e51806ff56adaf443",
           "source": "extracted_claim"
         },
@@ -114682,7 +114682,7 @@
           "id": "claim:contracts/reports/docs-freshness/ledger.v1.json",
           "kind": "path",
           "target": "contracts/reports/docs-freshness/ledger.v1.json",
-          "content_hash": "7c8d22ca75c7623f33ce18b9fadb0f845641021fe10fb1b7bc94a3d57e4b4c1e",
+          "content_hash": "2fc8d225829d1133ddadfba032bc22557a52ce1c1471bdb861eb052731020bf9",
           "verified_hash": "8565e09b975d486fac567c1c4a5f11174ddc2e32abb1febf884c2837e1ec5033",
           "source": "extracted_claim"
         },
@@ -114690,7 +114690,7 @@
           "id": "claim:contracts/capabilities/capability-index.v1.json",
           "kind": "path",
           "target": "contracts/capabilities/capability-index.v1.json",
-          "content_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
+          "content_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
           "verified_hash": "98a9b434b409696c47971c5ba11662ffdf1184a72af9d91c22f20459a16fa681",
           "source": "extracted_claim"
         },
@@ -115104,7 +115104,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -115112,7 +115112,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -115602,7 +115602,7 @@
           "id": "claim:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "a7cf534b74baae1149535554bb0118d2f7fd93c9b50989fb679bca52f290ed7e",
           "source": "extracted_claim"
         },
@@ -115728,7 +115728,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -115818,7 +115818,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -116340,7 +116340,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -116390,7 +116390,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -116448,7 +116448,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -116864,7 +116864,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -116986,7 +116986,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117084,7 +117084,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117126,7 +117126,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117208,7 +117208,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117216,7 +117216,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117316,7 +117316,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117544,7 +117544,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117626,7 +117626,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117710,7 +117710,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117726,7 +117726,7 @@
           "id": "claim:docs/src/reference/installation.md",
           "kind": "path",
           "target": "docs/src/reference/installation.md",
-          "content_hash": "bc2ccd7e69beb6d4f9ecc6cfcd10f34fb180f788faaea6287e7b8198d119b7af",
+          "content_hash": "f8c4e0fb531f24b05b36eb87e70bdee401bd3e1e1e9e75f953a29ac5b5e495a7",
           "verified_hash": "772493d3701d493ce63696e0a6d73f4029c4ea704be65053b395615485a5fa17",
           "source": "extracted_claim"
         },
@@ -117874,7 +117874,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -117964,7 +117964,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118038,7 +118038,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118136,7 +118136,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118343,7 +118343,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118367,7 +118367,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118579,7 +118579,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118737,7 +118737,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -118875,7 +118875,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119129,7 +119129,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119203,7 +119203,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119657,7 +119657,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119665,7 +119665,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119766,14 +119766,14 @@
       "title": "How-To: Add a publication to your ORCID record",
       "category": "How-To Guides",
       "status": "current",
-      "state": "verified",
+      "state": "drifting",
       "last_verified_commit": "4f15b17a79785e7940b3ec5824715bd023be2add",
       "anchors": [
         {
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
           "source": "frontmatter"
         },
@@ -119911,7 +119911,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -119988,7 +119988,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -120631,7 +120631,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -120723,7 +120723,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -120797,7 +120797,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -120805,7 +120805,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -120978,7 +120978,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121342,7 +121342,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121400,7 +121400,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121474,7 +121474,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121566,7 +121566,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121672,7 +121672,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121852,7 +121852,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -121934,7 +121934,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -122703,7 +122703,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -122885,7 +122885,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -122975,7 +122975,7 @@
           "id": "fm:contracts/gui/surface-registry.v1.yaml",
           "kind": "contract",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -123353,7 +123353,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -123377,7 +123377,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -123385,7 +123385,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -123897,7 +123897,7 @@
           "id": "claim:contracts/capability/model-manifest.generated.json",
           "kind": "path",
           "target": "contracts/capability/model-manifest.generated.json",
-          "content_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
+          "content_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
           "verified_hash": "46988bdeecedf2de082c66a4bfa2cec85f9cc254e62634db3f77fddd28726503",
           "source": "extracted_claim"
         },
@@ -123931,7 +123931,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "78fbca852d82a407319291cb997e52608bb2eee735214ffbe50c93f186bb931a",
           "source": "extracted_claim"
         },
@@ -123939,7 +123939,7 @@
           "id": "claim:contracts/operations/catalog.v1.yaml",
           "kind": "path",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "89a083e3fc7b2421c9ca9402c31d2f9f258ffd2ef9ac992d990c24b1fa534fc0",
           "source": "extracted_claim"
         },
@@ -125877,6 +125877,14 @@
           "target": "vox ci knip-gui",
           "content_hash": "4fdbe192598a8d1f8bc22c4a166dbbdf148c7d7fdad6512e2df36a3e612464cf",
           "verified_hash": "4fdbe192598a8d1f8bc22c4a166dbbdf148c7d7fdad6512e2df36a3e612464cf",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox ci l10n-check",
+          "kind": "command",
+          "target": "vox ci l10n-check",
+          "content_hash": "177dddc0ec153b1f62c940d2490bc2594ba36c7dca8d89e69143a0cc3567018e",
+          "verified_hash": "177dddc0ec153b1f62c940d2490bc2594ba36c7dca8d89e69143a0cc3567018e",
           "source": "extracted_claim"
         },
         {
@@ -129944,6 +129952,30 @@
           "source": "extracted_claim"
         },
         {
+          "id": "claim:vox l10n",
+          "kind": "command",
+          "target": "vox l10n",
+          "content_hash": "8c1344844670adcd83e1cfe1f40a4bdf68a53d44146e2b2117422c6f6d4b0d36",
+          "verified_hash": "8c1344844670adcd83e1cfe1f40a4bdf68a53d44146e2b2117422c6f6d4b0d36",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox l10n status",
+          "kind": "command",
+          "target": "vox l10n status",
+          "content_hash": "9cf0ab97885aa67bf08bbcf91fc63a143d0908daa1dd7a8d8f4329c4bcbc09d9",
+          "verified_hash": "9cf0ab97885aa67bf08bbcf91fc63a143d0908daa1dd7a8d8f4329c4bcbc09d9",
+          "source": "extracted_claim"
+        },
+        {
+          "id": "claim:vox l10n sync",
+          "kind": "command",
+          "target": "vox l10n sync",
+          "content_hash": "eaf683d51c5f1b4e357c17ca389c6b39af55c44035e91ac6deafe82c0b93404a",
+          "verified_hash": "eaf683d51c5f1b4e357c17ca389c6b39af55c44035e91ac6deafe82c0b93404a",
+          "source": "extracted_claim"
+        },
+        {
           "id": "claim:vox learner",
           "kind": "command",
           "target": "vox learner",
@@ -132813,7 +132845,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -133023,7 +133055,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -133155,30 +133187,30 @@
       "category": "Language Reference",
       "status": "current",
       "state": "verified",
-      "last_verified_commit": "4f15b17a79785e7940b3ec5824715bd023be2add",
+      "last_verified_commit": "6cade8eae1647fb0988dfec9d6c71cbd0bbe744b",
       "anchors": [
         {
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
-          "verified_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
+          "verified_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "source": "frontmatter"
         },
         {
           "id": "fm:contracts/operations/catalog.v1.yaml",
           "kind": "contract",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
-          "verified_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
+          "verified_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "source": "frontmatter"
         },
         {
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
-          "verified_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
+          "verified_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "source": "frontmatter"
         },
         {
@@ -134225,8 +134257,8 @@
           "id": "claim:contracts/capabilities/capability-index.v1.json",
           "kind": "path",
           "target": "contracts/capabilities/capability-index.v1.json",
-          "content_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
-          "verified_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
+          "content_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
+          "verified_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
           "source": "extracted_claim"
         },
         {
@@ -134673,8 +134705,8 @@
           "id": "claim:contracts/capability/model-manifest.generated.json",
           "kind": "path",
           "target": "contracts/capability/model-manifest.generated.json",
-          "content_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
-          "verified_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
+          "content_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
+          "verified_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
           "source": "extracted_claim"
         },
         {
@@ -137317,7 +137349,7 @@
           "id": "fm:contracts/operations/catalog.v1.yaml",
           "kind": "contract",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -137325,7 +137357,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -137341,7 +137373,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -137493,7 +137525,7 @@
           "id": "claim:contracts/capability/capability-registry.yaml",
           "kind": "path",
           "target": "contracts/capability/capability-registry.yaml",
-          "content_hash": "59ad57aa9c6afbb77376230c640a627c32888acea30c3f546483adb659a3e702",
+          "content_hash": "a1cd8e22ad710febaaedd9700736f0077e6ea357e5b531bddc894f96013b9a56",
           "verified_hash": "d5ad3f10368fb7d27ee651ea31f7168b94abcef9cab21c4662c958e613171017",
           "source": "extracted_claim"
         },
@@ -137517,7 +137549,7 @@
           "id": "claim:contracts/capability/model-manifest.generated.json",
           "kind": "path",
           "target": "contracts/capability/model-manifest.generated.json",
-          "content_hash": "7d64724ad525212056787f13b12825f325ce950f851359110c037c0e63f052dd",
+          "content_hash": "6ed2986dff0bbbe9e75d8e7b379e29e55530f979bc5b9721bd935963833a2fdc",
           "verified_hash": "46988bdeecedf2de082c66a4bfa2cec85f9cc254e62634db3f77fddd28726503",
           "source": "extracted_claim"
         },
@@ -139349,7 +139381,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -139503,7 +139535,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -139555,7 +139587,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -139615,7 +139647,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -139689,7 +139721,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -146935,7 +146967,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -147073,7 +147105,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -147215,7 +147247,7 @@
       "category": "Language Reference",
       "status": "current",
       "state": "verified",
-      "last_verified_commit": "4f15b17a79785e7940b3ec5824715bd023be2add",
+      "last_verified_commit": "6cade8eae1647fb0988dfec9d6c71cbd0bbe744b",
       "anchors": [
         {
           "id": "fm:contracts/gui/dashboard-layout.v1.yaml",
@@ -147237,8 +147269,8 @@
           "id": "fm:contracts/capabilities/capability-index.v1.json",
           "kind": "contract",
           "target": "contracts/capabilities/capability-index.v1.json",
-          "content_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
-          "verified_hash": "d0a4b44877bfc91f46e22944974370d292a511adc9a70d46e925316c53ead1be",
+          "content_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
+          "verified_hash": "eb19b0fd0f740a9afe8ceaa210d196f77770ed4be5ba5c8e28519867d42320ed",
           "source": "frontmatter"
         },
         {
@@ -147309,8 +147341,8 @@
           "id": "claim:contracts/gui/surface-registry.v1.yaml",
           "kind": "path",
           "target": "contracts/gui/surface-registry.v1.yaml",
-          "content_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
-          "verified_hash": "258a40c8573ba7dd9835af268cf4bfca49e3ac7c0b4e8199bbb6a0f793b72146",
+          "content_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
+          "verified_hash": "5e8d9e037f8f9fc3356fc0f9596e3a56b7f7f935e5b6ec71c1769fb0d4da5380",
           "source": "extracted_claim"
         },
         {
@@ -147609,7 +147641,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -147765,7 +147797,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -147971,7 +148003,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -148025,7 +148057,7 @@
       "category": "Language Reference",
       "status": "current",
       "state": "verified",
-      "last_verified_commit": "4f15b17a79785e7940b3ec5824715bd023be2add",
+      "last_verified_commit": "6cade8eae1647fb0988dfec9d6c71cbd0bbe744b",
       "anchors": [
         {
           "id": "fm:contracts/mcp/tool-registry.canonical.yaml",
@@ -148055,8 +148087,8 @@
           "id": "fm:contracts/operations/catalog.v1.yaml",
           "kind": "contract",
           "target": "contracts/operations/catalog.v1.yaml",
-          "content_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
-          "verified_hash": "152209e11595982c4e9fa3d0770febe8da1ae4599b14f28ddfb69c5ee6e81d0c",
+          "content_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
+          "verified_hash": "27b3dc047a5ec33b6470f32285052bafb427a05ee3fcb97b182667b75f6059a8",
           "source": "frontmatter"
         },
         {
@@ -148395,7 +148427,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -148403,7 +148435,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -148712,7 +148744,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -148938,7 +148970,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -148974,7 +149006,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -149032,7 +149064,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -149224,7 +149256,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -150046,7 +150078,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -150146,7 +150178,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -150292,7 +150324,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -151635,7 +151667,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -151717,7 +151749,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -151775,7 +151807,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -152122,7 +152154,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -152598,7 +152630,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -152656,7 +152688,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -152680,7 +152712,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -152794,7 +152826,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -153396,7 +153428,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -153526,7 +153558,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -153714,7 +153746,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -153826,7 +153858,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -153872,7 +153904,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -154028,7 +154060,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -154129,7 +154161,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -154265,7 +154297,7 @@
           "id": "claim:crates/vox-cli/tests/fixtures/command_catalog_paths_baseline.txt",
           "kind": "path",
           "target": "crates/vox-cli/tests/fixtures/command_catalog_paths_baseline.txt",
-          "content_hash": "c4c862a189a5774224705d671e0b11aaa302cef19a02207f29a0f46bffedb3dd",
+          "content_hash": "788da81586169e8fe9b5ed171fdf97eee59e719f2d3c53e1d17a57b436e91136",
           "verified_hash": "ce0596ff89161c3035325c53ca8cf9e51f4894a7a7c058d8946d7559ed7d6585",
           "source": "extracted_claim"
         },
@@ -155081,7 +155113,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -155666,7 +155698,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -155734,7 +155766,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -155926,7 +155958,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156068,7 +156100,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156258,7 +156290,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156380,7 +156412,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156404,7 +156436,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156536,7 +156568,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156605,7 +156637,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156697,7 +156729,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -156755,7 +156787,7 @@
           "id": "fm:crates/vox-cli/src/lib.rs",
           "kind": "path",
           "target": "crates/vox-cli/src/lib.rs",
-          "content_hash": "742af8c63ed3a2414e329bea320b252422f90a2ee108a9ee5ccf6ba062dee301",
+          "content_hash": "85b9a33d711a5ec0c96e7429b3d66ab966a980c86fbab5c2483bb13c9bff04ba",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -157057,7 +157089,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -157141,7 +157173,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -157281,7 +157313,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -157403,7 +157435,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -157921,7 +157953,7 @@
           "id": "claim:contracts/cli/command-registry.yaml",
           "kind": "path",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
           "source": "extracted_claim"
         },
@@ -157987,7 +158019,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -158053,7 +158085,7 @@
           "id": "fm:contracts/cli/command-registry.yaml",
           "kind": "contract",
           "target": "contracts/cli/command-registry.yaml",
-          "content_hash": "fa458b60663ef82033a08bc8bfb287621aeb01cdbdde05c80b435d2f6bb3caf4",
+          "content_hash": "01536726dc6709d8ca139055513a792278229a24ef1a35d7564719d8d20aa2d5",
           "verified_hash": "unverified-enrolled",
           "source": "frontmatter"
         },
@@ -158153,8 +158185,8 @@
   },
   "metrics": {
     "total_pages": 1234,
-    "verified_count": 158,
-    "drifting_count": 276,
+    "verified_count": 156,
+    "drifting_count": 278,
     "broken_count": 77,
     "unanchored_count": 0,
     "historical_count": 723

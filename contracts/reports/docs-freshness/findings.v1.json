@@ -281,10 +281,41 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0139",
+      "id": "doc-deficit-0138",
       "claim_ids": [
-        "vox fabrica play",
-        "claim-mention-0139"
+        "vox-codegen-svelte",
+        "claim-mention-0138"
+      ],
+      "doc_paths": [
+        "docs/src/api/vox-cli.generated.md"
+      ],
+      "claim_type": "normative_requirement",
+      "classification": "DocDeficit",
+      "secondary_tags": [
+        "cratename"
+      ],
+      "scores": {
+        "impact": 2,
+        "blast_radius": 2,
+        "staleness": 2,
+        "enforcement_gap": 3,
+        "tractability": 3
+      },
+      "priority_score": 16,
+      "priority_band": "P1",
+      "recommended_action": "Update or remove missing mention 'vox-codegen-svelte' in docs/src/api/vox-cli.generated.md",
+      "owner_candidate": "docs-team",
+      "status": "new",
+      "notes": "Crate or bundle 'vox-codegen-svelte' not found in workspace Cargo.toml or catalog.toml",
+      "source": "mention_extractor",
+      "fingerprint": "134bcc3659fb9c73343e57f1a9837a5c60a6322d0dd206c355c9eae6da9c54c9",
+      "detector": "mention_extractor::cratename"
+    },
+    {
+      "id": "doc-deficit-0141",
+      "claim_ids": [
+        "vox mens stub-check",
+        "claim-mention-0141"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -303,12 +334,12 @@
       },
       "priority_score": 16,
       "priority_band": "P1",
-      "recommended_action": "Update or remove missing mention 'vox fabrica play' in docs/src/api/vox-cli.generated.md",
+      "recommended_action": "Update or remove missing mention 'vox mens stub-check' in docs/src/api/vox-cli.generated.md",
       "owner_candidate": "docs-team",
       "status": "new",
-      "notes": "CLI subcommand 'play' not found under 'fabrica'",
+      "notes": "CLI subcommand 'stub-check' not found under 'mens'",
       "source": "mention_extractor",
-      "fingerprint": "241e8c73db8debb9f9d20b94522c1bbe9f41a54043f69b5f5dce2d9630fd0816",
+      "fingerprint": "4a8271ea6477da1eddb9f0694953742a39db03c3bb50021879a26d1a1d989e37",
       "detector": "mention_extractor::clicommand"
     },
     {
@@ -339,14 +370,14 @@
       "status": "new",
       "notes": "CLI subcommand 'doctor' not found under 'mens'",
       "source": "mention_extractor",
-      "fingerprint": "3e41332b392c5567b6e5227382d1a5c39907f098d7027d364e07adebc6d79eff",
+      "fingerprint": "77d0675f01f605902e63167d84226941f57562ffe86f21cc974c667e0cabe7e0",
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0141",
+      "id": "doc-deficit-0139",
       "claim_ids": [
-        "vox mens stub-check",
-        "claim-mention-0141"
+        "vox fabrica play",
+        "claim-mention-0139"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -365,44 +396,13 @@
       },
       "priority_score": 16,
       "priority_band": "P1",
-      "recommended_action": "Update or remove missing mention 'vox mens stub-check' in docs/src/api/vox-cli.generated.md",
+      "recommended_action": "Update or remove missing mention 'vox fabrica play' in docs/src/api/vox-cli.generated.md",
       "owner_candidate": "docs-team",
       "status": "new",
-      "notes": "CLI subcommand 'stub-check' not found under 'mens'",
+      "notes": "CLI subcommand 'play' not found under 'fabrica'",
       "source": "mention_extractor",
-      "fingerprint": "7c51fb5819822ad8195ba70b107a4c650ef861ae46cc5b7900f065eff9376433",
+      "fingerprint": "d4f41b8690eb7112c4b9ffb64e98aabb73c69e9bac1f15c256b67bb25f97bb17",
       "detector": "mention_extractor::clicommand"
-    },
-    {
-      "id": "doc-deficit-0138",
-      "claim_ids": [
-        "vox-codegen-svelte",
-        "claim-mention-0138"
-      ],
-      "doc_paths": [
-        "docs/src/api/vox-cli.generated.md"
-      ],
-      "claim_type": "normative_requirement",
-      "classification": "DocDeficit",
-      "secondary_tags": [
-        "cratename"
-      ],
-      "scores": {
-        "impact": 2,
-        "blast_radius": 2,
-        "staleness": 2,
-        "enforcement_gap": 3,
-        "tractability": 3
-      },
-      "priority_score": 16,
-      "priority_band": "P1",
-      "recommended_action": "Update or remove missing mention 'vox-codegen-svelte' in docs/src/api/vox-cli.generated.md",
-      "owner_candidate": "docs-team",
-      "status": "new",
-      "notes": "Crate or bundle 'vox-codegen-svelte' not found in workspace Cargo.toml or catalog.toml",
-      "source": "mention_extractor",
-      "fingerprint": "b7741b04965381edd6feda1e6b211ae6919f6ee69523a61f4d61f6165a4c8211",
-      "detector": "mention_extractor::cratename"
     },
     {
       "id": "doc-deficit-0132",
@@ -6353,7 +6353,7 @@
       "status": "new",
       "notes": "Path examples/mens-compose.yml does not exist in repo",
       "source": "mention_extractor",
-      "fingerprint": "e5d8de8c905adefd62a41dd99fe7eda39e0d6ba6b2d636d31471dc1200831bd6",
+      "fingerprint": "630bc3c0adb40dcdcb4501d52f26910f172f7428717a4d38d0155dee492d3f39",
       "detector": "mention_extractor::filepath"
     },
     {
