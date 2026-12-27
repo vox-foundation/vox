@@ -209,6 +209,18 @@ pub struct DocsAuditArgs {
     /// Optional replacement doc path when demoting to status: "legacy".
     #[arg(long)]
     pub superseded_by: Option<String>,
+
+    /// Capture a schema-versioned OpenWiki corpus audit snapshot JSON file (`AUDIT-01`).
+    #[arg(long, value_name = "FILE")]
+    pub snapshot_out: Option<PathBuf>,
+
+    /// Pre-change OpenWiki audit snapshot JSON file for `--compare-after` (`AUDIT-01`).
+    #[arg(long, value_name = "FILE")]
+    pub compare_before: Option<PathBuf>,
+
+    /// Post-change OpenWiki audit snapshot JSON file for `--compare-before` (`AUDIT-01`).
+    #[arg(long, value_name = "FILE")]
+    pub compare_after: Option<PathBuf>,
 }
 
 pub(super) fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
@@ -304,7 +316,10 @@ pub(super) fn run_docs_audit_with_writer(
             || args.from_patch_plan.is_some()
             || args.sync_bot_metrics
             || args.staleness_queue
-            || args.demote_legacy.is_some());
+            || args.demote_legacy.is_some()
+            || args.snapshot_out.is_some()
+            || args.compare_before.is_some()
+            || args.compare_after.is_some());
     if only_light_openwiki {
         docs_openwiki::run_openwiki_audit_extensions(root, args, out)?;
         return Ok(());
@@ -340,7 +355,10 @@ pub(super) fn run_docs_audit_with_writer(
     let structured_owner_present = args.ratchet_report
         || args.triage_lifecycle
         || args.consolidate_duplicates
-        || args.audit_golden_set;
+        || args.audit_golden_set
+        || args.snapshot_out.is_some()
+        || args.compare_before.is_some()
+        || args.compare_after.is_some();
 
     if args.format == "jsonl" {
         if !structured_owner_present {
@@ -511,6 +529,31 @@ mod phase_721_budget_tests {
                 max_tokens_per_run: 25_000,
                 max_claims_per_run: 40,
             }
+        );
+
+        let snap = T::try_parse_from([
+            "docs",
+            "--snapshot-out",
+            "before.json",
+            "--compare-before",
+            "before.json",
+            "--compare-after",
+            "after.json",
+            "--format",
+            "json",
+        ])
+        .expect("parse snapshot/compare flags");
+        assert_eq!(
+            snap.a.snapshot_out.as_deref(),
+            Some(std::path::Path::new("before.json"))
+        );
+        assert_eq!(
+            snap.a.compare_before.as_deref(),
+            Some(std::path::Path::new("before.json"))
+        );
+        assert_eq!(
+            snap.a.compare_after.as_deref(),
+            Some(std::path::Path::new("after.json"))
         );
     }
 }

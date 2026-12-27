@@ -401,7 +401,7 @@ mod tests {
                 .await
                 .unwrap()
                 .verdict,
-            ClaimVerdictKind::Verified
+            vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Verified
         );
         let cand = synthesize_section_scoped_prose_heal_async(
             tmp.path(),

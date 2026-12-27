@@ -35,3 +35,11 @@
 | 22 | Valid + actionable | `docs-drift-refresh.yml` runs `vox-doc-pipeline --lint-only` before committing healed Tier-1 docs. | `AUDIT-03` |
 
 **Cycle 1 Stop Condition:** All 48 findings reconciled and folded into Phases `723–728`. Proceeding to Phase `723` execution.
+
+## Cycle 2 — Phase 723 Baseline Snapshot & Live Cloud Dry-Run (`52083775810`) Reconciliation
+
+- **Immutable Baseline (`contracts/reports/docs-freshness/audit-baseline-v128-before.v1.json`):** `authored_reader_pages=179`, `active_non_archive_pages=799`, `openwiki_auto_reader_pages=2`, `code_anchors_reader_pages=5`, `baseline_deficits=0`, `ratchet_deficits=317`, `open_p0=0`, `open_p1=872`, `redirects_rule_count=34`.
+- **Live Cloud Run (`https://github.com/vox-foundation/vox/actions/runs/52083775810`, `main` @ `a0f32ec8b`):**
+  - **Job 1 (`161046394901`, `verify-claims-readonly`):** `success`. Live OpenRouter + Clavis confirmed (`452` cached entries, `hits: 309`, `misses: 480`, `tokens: 7707`, `25` passing 4-gate prose heal candidates synthesized to `patch-plan.v1.json`; Golden Drift v2 `89` cases, `76` human, `precision=100.0%`, `recall=74.6%`, `fp_rate=0.0%`, `promotion_eligible=true`).
+  - **Job 2 (`161051436028`, `open-self-heal-draft-prs`):** Caught a real live defect in step 10 (`scripts/docs-fix-drafts.vox` iterated `std.env.args()` starting at `i = 0`, treating `argv[0]` script path as an unknown flag). Checkout, artifact downloads, build, `--sync-bot-metrics --dry-run`, and state persistence step all succeeded.
+- **Action Taken (Wave 723-C):** Fixed `scripts/docs-fix-drafts.vox` (`i = 1`, skip `"--"`, added `--self-test` verified OK), wired `OpenWikiAuditSnapshot::same_semantic_content` in `docs_openwiki.rs`, and verified `clippy -D warnings`. Note: real cloud dispatch caught a defect that local Rust unit tests and future cron schedules would never have caught.

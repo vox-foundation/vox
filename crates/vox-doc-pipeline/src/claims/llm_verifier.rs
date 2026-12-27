@@ -119,12 +119,81 @@ pub struct JudgeOutput {
     pub estimated_tokens: u64,
 }
 
+/// Categorized failure reason for an entailment judge invocation (`AUDIT-04`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum JudgeFailureKind {
+    HttpError,
+    Timeout,
+    UnconfiguredProvider,
+    MalformedJson,
+    TruncatedReasoning,
+    MissingAnchorSpan,
+    Unknown,
+}
+
+/// Per-run categorized failure counters for entailment judge invocations (`AUDIT-04`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JudgeRunDiagnostics {
+    pub http_error: u64,
+    pub timeout: u64,
+    pub unconfigured_provider: u64,
+    pub malformed_json: u64,
+    pub truncated_reasoning: u64,
+    pub missing_anchor_span: u64,
+    pub unknown: u64,
+}
+
+impl JudgeRunDiagnostics {
+    /// Increment the counter for `kind`.
+    pub fn record(&mut self, kind: JudgeFailureKind) {
+        match kind {
+            JudgeFailureKind::HttpError => self.http_error = self.http_error.saturating_add(1),
+            JudgeFailureKind::Timeout => self.timeout = self.timeout.saturating_add(1),
+            JudgeFailureKind::UnconfiguredProvider => {
+                self.unconfigured_provider = self.unconfigured_provider.saturating_add(1);
+            }
+            JudgeFailureKind::MalformedJson => {
+                self.malformed_json = self.malformed_json.saturating_add(1);
+            }
+            JudgeFailureKind::TruncatedReasoning => {
+                self.truncated_reasoning = self.truncated_reasoning.saturating_add(1);
+            }
+            JudgeFailureKind::MissingAnchorSpan => {
+                self.missing_anchor_span = self.missing_anchor_span.saturating_add(1);
+            }
+            JudgeFailureKind::Unknown => self.unknown = self.unknown.saturating_add(1),
+        }
+    }
+
+    /// Total recorded judge failures across all categories.
+    #[must_use]
+    pub fn total_failures(&self) -> u64 {
+        self.http_error
+            .saturating_add(self.timeout)
+            .saturating_add(self.unconfigured_provider)
+            .saturating_add(self.malformed_json)
+            .saturating_add(self.truncated_reasoning)
+            .saturating_add(self.missing_anchor_span)
+            .saturating_add(self.unknown)
+    }
+}
+
 /// Model-agnostic entailment judge. `vox-doc-pipeline` defines the seam; the CLI layer implements
 /// it over `vox_actor_runtime::llm`, so this crate takes no LLM dependency and hosts no vendor
 /// code. Returning `None` means "no judgement" (offline, error, unparsable), and the deterministic
 /// verdict stands.
 pub trait ClaimEntailmentJudge {
     fn judge(&self, claim: &DocClaimCandidate, evidence: &[EvidenceSpan]) -> Option<JudgeOutput>;
+
+    /// Detailed entailment evaluation that surfaces categorized failure kinds instead of
+    /// collapsing them to `None` (`AUDIT-04`). Defaults to delegating to [`Self::judge`].
+    fn judge_detailed(
+        &self,
+        claim: &DocClaimCandidate,
+        evidence: &[EvidenceSpan],
+    ) -> Result<JudgeOutput, JudgeFailureKind> {
+        self.judge(claim, evidence).ok_or(JudgeFailureKind::Unknown)
+    }
 }
 
 /// Path part of a `[path:Lstart-Lend]` citation.
@@ -1114,5 +1183,78 @@ mod tests {
             Some("The timeout is 45 seconds.".to_string())
         );
         assert_eq!(parse_rewrite_reply("   \n  "), None);
+    }
+
+    #[test]
+    fn judge_run_diagnostics_records_each_failure_kind_and_totals() {
+        let mut diag = JudgeRunDiagnostics::default();
+        assert_eq!(diag.total_failures(), 0);
+
+        diag.record(JudgeFailureKind::HttpError);
+        diag.record(JudgeFailureKind::HttpError);
+        diag.record(JudgeFailureKind::Timeout);
+        diag.record(JudgeFailureKind::UnconfiguredProvider);
+        diag.record(JudgeFailureKind::MalformedJson);
+        diag.record(JudgeFailureKind::TruncatedReasoning);
+        diag.record(JudgeFailureKind::MissingAnchorSpan);
+        diag.record(JudgeFailureKind::Unknown);
+
+        assert_eq!(diag.http_error, 2);
+        assert_eq!(diag.timeout, 1);
+        assert_eq!(diag.unconfigured_provider, 1);
+        assert_eq!(diag.malformed_json, 1);
+        assert_eq!(diag.truncated_reasoning, 1);
+        assert_eq!(diag.missing_anchor_span, 1);
+        assert_eq!(diag.unknown, 1);
+        assert_eq!(diag.total_failures(), 8);
+
+        let json = serde_json::to_string(&diag).expect("serialize diagnostics");
+        let roundtrip: JudgeRunDiagnostics =
+            serde_json::from_str(&json).expect("deserialize diagnostics");
+        assert_eq!(roundtrip, diag);
+    }
+
+    #[test]
+    fn claim_entailment_judge_default_judge_detailed_delegates_to_judge() {
+        struct StubJudge(Option<JudgeOutput>);
+
+        impl ClaimEntailmentJudge for StubJudge {
+            fn judge(
+                &self,
+                _claim: &DocClaimCandidate,
+                _evidence: &[EvidenceSpan],
+            ) -> Option<JudgeOutput> {
+                self.0.clone()
+            }
+        }
+
+        let claim = DocClaimCandidate {
+            doc_path: "docs/src/timeouts.md".to_string(),
+            line: 8,
+            claim_text: "Timeout is 45 seconds.".to_string(),
+            symbol_anchors: vec!["TIMEOUT_SECS".to_string()],
+            symbol_span_hash: "spanhash".to_string(),
+        };
+        let evidence = vec![EvidenceSpan {
+            citation: "[src/lib.rs:L1-L1]".to_string(),
+            text: "pub const TIMEOUT_SECS: u64 = 45;".to_string(),
+        }];
+
+        let expected = JudgeOutput {
+            verdict: ClaimVerdictKind::Verified,
+            rationale: "Matches constant.".to_string(),
+            estimated_tokens: 42,
+        };
+        let ok_judge = StubJudge(Some(expected.clone()));
+        assert_eq!(
+            ok_judge.judge_detailed(&claim, &evidence),
+            Ok(expected.clone())
+        );
+
+        let none_judge = StubJudge(None);
+        assert_eq!(
+            none_judge.judge_detailed(&claim, &evidence),
+            Err(JudgeFailureKind::Unknown)
+        );
     }
 }

@@ -295,21 +295,72 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ExistingPrStatus {
+    None,
+    Draft(u64),
+}
+
+/// Parse `gh pr list --base <base> --head <branch> --state open --json number,isDraft` output.
+/// Fails closed if any open PR on `branch_name` has `isDraft == false` (a human has marked it
+/// ready for review), if `isDraft` is omitted, or if the JSON is malformed.
+pub(super) fn parse_existing_open_pr_draft_guard(
+    raw_json: &str,
+    branch_name: &str,
+) -> Result<ExistingPrStatus> {
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct OpenPrDraftRecord {
+        number: u64,
+        is_draft: Option<bool>,
+    }
+    let records: Vec<OpenPrDraftRecord> = serde_json::from_str(raw_json)
+        .with_context(|| format!("parse existing open PR list JSON for `{branch_name}`"))?;
+    for rec in &records {
+        match rec.is_draft {
+            Some(false) => {
+                bail!(
+                    "refusing to force-push onto non-draft PR #{} for branch `{branch_name}` (isDraft=false; human has marked it ready for review)",
+                    rec.number
+                );
+            }
+            None => {
+                bail!(
+                    "refusing to force-push onto PR #{} for branch `{branch_name}`: missing `isDraft` field in GitHub CLI response",
+                    rec.number
+                );
+            }
+            Some(true) => {}
+        }
+    }
+    Ok(match records.first() {
+        Some(rec) => ExistingPrStatus::Draft(rec.number),
+        None => ExistingPrStatus::None,
+    })
+}
+
 pub(super) fn push_and_open_or_update_draft_pr(
     repo_root: &Path,
     spec: &vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
     live_open_branches: &mut std::collections::BTreeSet<String>,
 ) -> Result<bool> {
+    let base_ref = if spec.target_base.trim().is_empty() {
+        "main"
+    } else {
+        spec.target_base.trim()
+    };
     let existing_out = Command::new("gh")
         .args([
             "pr",
             "list",
-            "--state",
-            "open",
+            "--base",
+            base_ref,
             "--head",
             &spec.branch_name,
+            "--state",
+            "open",
             "--json",
-            "number",
+            "number,isDraft",
         ])
         .current_dir(repo_root)
         .output()
@@ -321,12 +372,12 @@ pub(super) fn push_and_open_or_update_draft_pr(
             String::from_utf8_lossy(&existing_out.stderr).trim()
         );
     }
-    let existing: Vec<serde_json::Value> =
-        serde_json::from_slice(&existing_out.stdout).unwrap_or_default();
-    let existing_pr_num = existing
-        .first()
-        .and_then(|v| v.get("number"))
-        .and_then(|v| v.as_u64());
+    let existing_raw = String::from_utf8_lossy(&existing_out.stdout);
+    let existing_pr_num =
+        match parse_existing_open_pr_draft_guard(&existing_raw, &spec.branch_name)? {
+            ExistingPrStatus::Draft(num) => Some(num),
+            ExistingPrStatus::None => None,
+        };
 
     if existing_pr_num.is_none() {
         let refreshed_live = fetch_live_open_bot_draft_branches(repo_root)?;
@@ -697,5 +748,42 @@ mod phase_717_heal_tests {
         assert!(!syms.contains("rs"));
         assert!(!syms.contains("src"));
         assert!(!syms.contains("fn"));
+    }
+
+    #[test]
+    fn existing_open_pr_draft_guard_refuses_non_draft_or_missing_flag() {
+        let branch = "bot/doc-self-heal-guide";
+
+        assert_eq!(
+            parse_existing_open_pr_draft_guard("[]", branch).expect("empty list"),
+            ExistingPrStatus::None
+        );
+        assert_eq!(
+            parse_existing_open_pr_draft_guard(r#"[{"number": 77, "isDraft": true}]"#, branch)
+                .expect("draft PR allowed"),
+            ExistingPrStatus::Draft(77)
+        );
+
+        let ready_err =
+            parse_existing_open_pr_draft_guard(r#"[{"number": 77, "isDraft": false}]"#, branch)
+                .unwrap_err();
+        assert!(
+            ready_err.to_string().contains("isDraft=false")
+                && ready_err.to_string().contains("#77"),
+            "unexpected error for isDraft=false: {ready_err:#}"
+        );
+
+        // Mixed list with one ready-for-review PR must still refuse
+        assert!(
+            parse_existing_open_pr_draft_guard(
+                r#"[{"number": 77, "isDraft": true}, {"number": 78, "isDraft": false}]"#,
+                branch,
+            )
+            .is_err()
+        );
+
+        // Missing isDraft or corrupt JSON must fail closed
+        assert!(parse_existing_open_pr_draft_guard(r#"[{"number": 77}]"#, branch).is_err());
+        assert!(parse_existing_open_pr_draft_guard("not-json", branch).is_err());
     }
 }

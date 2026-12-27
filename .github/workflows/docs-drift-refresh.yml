@@ -59,8 +59,8 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      - name: Build vox CLI
-        run: cargo build -p vox-cli --locked
+      - name: Build vox CLI and doc pipeline
+        run: cargo build -p vox-cli -p vox-doc-pipeline --locked
 
       - name: Capture prior ledger head commit and heal Tier-1 OpenWiki regions & shifted anchors
         shell: bash
@@ -127,6 +127,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          DEFAULT_GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
         run: |
@@ -250,6 +251,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Deterministic docs freshness ledgers, Tier-1 regions, and curated llms.txt are up to date."
           else
+            ./target/debug/vox-doc-pipeline --lint-only
             git commit -m "chore(docs): refresh daily drift ledgers and Tier-1 OpenWiki sync"
             git push --force-with-lease="refs/heads/${drift_branch}:${expected_drift_sha}" origin "HEAD:refs/heads/${drift_branch}"
 
@@ -285,6 +287,9 @@ jobs:
 
           # Lane 2: isolated .lycheeignore triage proposals on bot/docs-lychee-triage (human-reviewed --draft only).
           if [ -n "$lychee_state" ]; then
+            export GH_TOKEN="$DEFAULT_GH_TOKEN"
+            export GITHUB_TOKEN="$DEFAULT_GH_TOKEN"
+            gh auth setup-git
             triage_branch="bot/docs-lychee-triage"
             git switch -C "$triage_branch" "$BASE_SHA"
             if [ "$lychee_state" = "modified" ]; then

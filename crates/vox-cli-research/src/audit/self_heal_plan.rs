@@ -10,8 +10,9 @@ use super::self_heal_pr::{
 };
 use super::self_heal_staging::{
     SelfHealStagingCandidate, SelfHealStagingOutcome, collect_self_heal_candidates,
-    finalize_self_heal_staging_result, load_self_heal_patch_plan, stage_candidates_into_voxdb,
-    write_self_heal_patch_plan,
+    finalize_self_heal_staging_result, finalize_self_heal_staging_result_with_mode,
+    is_ephemeral_ci_stage, load_self_heal_patch_plan, stage_candidates_into_voxdb,
+    staging_proposal_id, write_self_heal_patch_plan,
 };
 
 /// Run `--self-heal-plan` / `--open-draft-prs` / `--write-patch-plan` / `--from-patch-plan`.
@@ -66,6 +67,9 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
             .count()
     );
 
+    let ephemeral_ci = is_ephemeral_ci_stage(args.from_patch_plan.is_some());
+    let mut candidates_for_prs = candidates_to_stage.clone();
+
     if !args.dry_run && !candidates_to_stage.is_empty() {
         let repo = vox_repository::discover_repository_or_fallback(root);
         let staging_result: Result<SelfHealStagingOutcome> = std::thread::scope(|s| {
@@ -75,9 +79,17 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
                     .build()
                     .context("build tokio runtime for VoxDb staging")?;
                 rt.block_on(async {
-                    let db = vox_db::VoxDb::connect_default()
-                        .await
-                        .context("connect VoxDb for staging self-heal proposals")?;
+                    let db = if ephemeral_ci {
+                        // In ephemeral CI runners, stage in memory so a missing host DB or
+                        // local sqlite file never dirties the repo working tree.
+                        vox_db::VoxDb::open_memory()
+                            .await
+                            .context("open ephemeral in-memory VoxDb for self-heal staging")?
+                    } else {
+                        vox_db::VoxDb::connect_default()
+                            .await
+                            .context("connect VoxDb for staging self-heal proposals")?
+                    };
                     Ok(stage_candidates_into_voxdb(
                         &db,
                         root,
@@ -90,11 +102,26 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
             .join()
             .map_err(|_| anyhow!("VoxDb staging worker thread panicked"))?
         });
-        let _ = finalize_self_heal_staging_result(staging_result)?;
+        let outcome = if ephemeral_ci {
+            finalize_self_heal_staging_result_with_mode(staging_result, true)?
+        } else {
+            finalize_self_heal_staging_result(staging_result)?
+        };
+        if ephemeral_ci && !outcome.errors.is_empty() && !outcome.staged_ids.is_empty() {
+            let staged_set: std::collections::BTreeSet<&str> =
+                outcome.staged_ids.iter().map(String::as_str).collect();
+            candidates_for_prs.retain(|item| {
+                item.candidate.section_edit.as_ref().is_some_and(|edit| {
+                    let id =
+                        staging_proposal_id(&repo.repository_id, &item.candidate.doc_path, edit);
+                    staged_set.contains(id.as_str())
+                })
+            });
+        }
     }
 
     if args.open_draft_prs {
-        let planned_specs = plan_deduplicated_draft_prs(&mut ledger, &candidates_to_stage)?;
+        let planned_specs = plan_deduplicated_draft_prs(&mut ledger, &candidates_for_prs)?;
 
         if args.dry_run {
             println!(

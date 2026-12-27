@@ -5,7 +5,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::claims::llm_verifier::{
-    is_valid_line_range_citation, is_valid_line_range_citation_on_disk,
+    contains_whole_identifier_token, is_valid_line_range_citation,
+    is_valid_line_range_citation_on_disk, load_evidence_spans_jailed,
 };
 use crate::claims::self_heal_bot::BotDraftPrSpec;
 use crate::pipeline::doctest::check_doctests;
@@ -113,18 +114,28 @@ pub fn verify_tier2_candidate_four_gates(
 ) -> Tier2GateReport {
     let mut diagnostics = Vec::new();
 
-    // Gate 1: Rewrite Guard invariants (preserved code fences, summary numbers & negations, zero retired symbols, citations)
+    // Gate 1: Rewrite Guard invariants (preserved code fences, summary + body numbers, negations,
+    // symbol grounding, rewrite-ratio bounds, zero retired symbols, on-disk citations)
     let mut rewrite_guard_passed = true;
-    if evidence_citations.is_empty()
+    let loaded_spans = if evidence_citations.is_empty()
         || !evidence_citations.iter().all(|c| {
             is_valid_line_range_citation(c) && is_valid_line_range_citation_on_disk(repo_root, c)
-        })
-    {
+        }) {
         rewrite_guard_passed = false;
         diagnostics.push(
             "rewrite_guard: missing or invalid on-disk [path:Lstart-Lend] citation".to_string(),
         );
-    }
+        Vec::new()
+    } else {
+        match load_evidence_spans_jailed(repo_root, doc_rel_path, evidence_citations) {
+            Ok(spans) => spans,
+            Err(e) => {
+                rewrite_guard_passed = false;
+                diagnostics.push(format!("rewrite_guard: evidence span load failed: {e}"));
+                Vec::new()
+            }
+        }
+    };
     if extract_fences(original_md) != extract_fences(patched_md) {
         rewrite_guard_passed = false;
         diagnostics.push("rewrite_guard: fenced code blocks were unexpectedly altered".to_string());
@@ -150,15 +161,19 @@ pub fn verify_tier2_candidate_four_gates(
         } else {
             let orig_nums = extract_numbers(&orig_summary);
             let new_nums = extract_numbers(&new_summary);
-            // Dropped numbers are allowed if justified by cited_numbers
-            let dropped_unjustified = orig_nums.difference(&new_nums).any(|dropped| {
-                let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
-                !has_cited_replacement && !cited_numbers.contains(dropped)
-            });
-            if dropped_unjustified {
+            let (dropped_nums, uncited_new_nums) =
+                check_numeric_grounding(&orig_nums, &new_nums, &cited_numbers);
+            if !dropped_nums.is_empty() {
                 rewrite_guard_passed = false;
-                diagnostics
-                    .push("rewrite_guard: numeric literal dropped from kb:summary without citation justification".to_string());
+                diagnostics.push(format!(
+                    "rewrite_guard: numeric literal(s) {dropped_nums:?} dropped from kb:summary without citation justification"
+                ));
+            }
+            if !uncited_new_nums.is_empty() {
+                rewrite_guard_passed = false;
+                diagnostics.push(format!(
+                    "rewrite_guard: uncited numeric literal(s) {uncited_new_nums:?} introduced in kb:summary"
+                ));
             }
             let orig_negs = extract_negations(&orig_summary);
             let new_negs = extract_negations(&new_summary);
@@ -167,6 +182,121 @@ pub fn verify_tier2_candidate_four_gates(
                 diagnostics
                     .push("rewrite_guard: negation polarity dropped from kb:summary".to_string());
             }
+        }
+    }
+
+    // Body-section rewrite guard on the edited diff slice (not just kb:summary):
+    // enforces rewrite-ratio, symbol-grounding, dropped-negation, and numeric-grounding invariants.
+    let norm_orig = original_md.replace("\r\n", "\n");
+    let norm_patched = patched_md.replace("\r\n", "\n");
+    let orig_lines: Vec<&str> = norm_orig.lines().collect();
+    let patched_lines: Vec<&str> = norm_patched.lines().collect();
+    let mut prefix = 0usize;
+    while prefix < orig_lines.len()
+        && prefix < patched_lines.len()
+        && orig_lines[prefix] == patched_lines[prefix]
+    {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix + prefix < orig_lines.len()
+        && suffix + prefix < patched_lines.len()
+        && orig_lines[orig_lines.len() - 1 - suffix]
+            == patched_lines[patched_lines.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    let orig_edited_lines = &orig_lines[prefix..orig_lines.len() - suffix];
+    let new_edited_lines = &patched_lines[prefix..patched_lines.len() - suffix];
+    let orig_edited = orig_edited_lines.join("\n");
+    let new_edited = new_edited_lines.join("\n");
+
+    if orig_edited != new_edited {
+        // 1. Rewrite-ratio guard (whole-doc blast radius + edited section expansion/shrinkage)
+        if orig_lines.len() >= 8 && orig_edited_lines.len() * 2 > orig_lines.len() {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: body edit exceeds maximum document rewrite ratio ({}/{} lines modified)",
+                orig_edited_lines.len(),
+                orig_lines.len()
+            ));
+        }
+        let orig_chars = orig_edited.trim().chars().count();
+        let new_chars = new_edited.trim().chars().count();
+        if orig_chars > 0 && new_chars == 0 {
+            rewrite_guard_passed = false;
+            diagnostics
+                .push("rewrite_guard: edited body section deleted without replacement".to_string());
+        } else if orig_chars >= 20 {
+            if new_chars * 4 < orig_chars {
+                rewrite_guard_passed = false;
+                diagnostics.push(format!(
+                    "rewrite_guard: body section rewrite ratio too small (orig={orig_chars}, new={new_chars})"
+                ));
+            } else if new_chars > orig_chars * 4 {
+                rewrite_guard_passed = false;
+                diagnostics.push(format!(
+                    "rewrite_guard: body section rewrite ratio exceeds maximum expansion (orig={orig_chars}, new={new_chars})"
+                ));
+            }
+        } else if orig_chars > 0 && new_chars > orig_chars.max(10) * 6 {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: body section rewrite ratio exceeds maximum expansion (orig={orig_chars}, new={new_chars})"
+            ));
+        } else if orig_chars == 0 && (new_edited_lines.len() > 10 || new_chars > 1200) {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: pure body insertion exceeds maximum surgical size ({} lines, {} chars)",
+                new_edited_lines.len(),
+                new_chars
+            ));
+        }
+
+        // 2. Symbol-grounding guard: every newly introduced backticked token must appear as a
+        // whole identifier token in on-disk evidence spans (or already exist in original_md).
+        let orig_backticks = extract_backtick_tokens(original_md);
+        let new_backticks = extract_backtick_tokens(&new_edited);
+        for tok in new_backticks {
+            if !orig_backticks.contains(&tok)
+                && !loaded_spans
+                    .iter()
+                    .any(|s| contains_whole_identifier_token(&s.text, &tok))
+            {
+                rewrite_guard_passed = false;
+                diagnostics.push(format!(
+                    "rewrite_guard: ungrounded backtick symbol `{tok}` introduced in edited body section"
+                ));
+            }
+        }
+
+        // 3. Dropped-negation guard on the edited body section
+        let orig_body_negs = extract_negations(&orig_edited);
+        let new_body_negs = extract_negations(&new_edited);
+        if !orig_body_negs.is_subset(&new_body_negs) {
+            let dropped: Vec<&String> = orig_body_negs.difference(&new_body_negs).collect();
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: negation polarity {dropped:?} dropped from edited body section"
+            ));
+        }
+
+        // 4. Numeric-grounding guard on the edited body section
+        let orig_body_nums = extract_numbers(&orig_edited);
+        let new_body_nums = extract_numbers(&new_edited);
+        let (dropped_body_nums, uncited_body_nums) =
+            check_numeric_grounding(&orig_body_nums, &new_body_nums, &cited_numbers);
+        if !dropped_body_nums.is_empty() {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: numeric literal(s) {dropped_body_nums:?} dropped from edited body section without citation justification"
+            ));
+        }
+        if !uncited_body_nums.is_empty() {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: uncited numeric literal(s) {uncited_body_nums:?} introduced in edited body section"
+            ));
         }
     }
     for retired in RETIRED_SURFACES {
@@ -282,12 +412,107 @@ fn extract_kb_summary(md: &str) -> String {
         .unwrap_or_default()
 }
 
+fn strip_line_range_citations(text: &str) -> String {
+    static CITATION_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = CITATION_RE.get_or_init(|| {
+        regex::Regex::new(r"(?:\[[^\s\[\]]+:L\d+(?:-L\d+)?\]|[^\s()\[\]]+#L\d+(?:-L\d+)?)")
+            .expect("valid line-range citation regex")
+    });
+    re.replace_all(text, " ").into_owned()
+}
+
 fn extract_numbers(s: &str) -> BTreeSet<String> {
-    s.split(|c: char| !c.is_ascii_digit() && c != '.')
+    let cleaned = strip_line_range_citations(s);
+    cleaned
+        .split(|c: char| !c.is_ascii_digit() && c != '.')
         .map(|w| w.trim_matches('.'))
         .filter(|w| !w.is_empty() && w.chars().any(|c| c.is_ascii_digit()))
         .map(str::to_string)
         .collect()
+}
+
+fn is_wildcard_number(n: &str) -> bool {
+    matches!(n, "0" | "1")
+}
+
+/// Evaluate numeric grounding between original and rewritten text against `cited_numbers`.
+/// Returns `(unjustified_dropped_numbers, uncited_new_numbers)`.
+///
+/// Every newly introduced number (`new_nums \ orig_nums`) MUST exist in `cited_numbers`, and
+/// `"0"` / `"1"` never act as universal wildcards excusing unrelated dropped numbers.
+fn check_numeric_grounding(
+    orig_nums: &BTreeSet<String>,
+    new_nums: &BTreeSet<String>,
+    cited_numbers: &BTreeSet<String>,
+) -> (Vec<String>, Vec<String>) {
+    let added: Vec<&String> = new_nums.difference(orig_nums).collect();
+    let uncited_new: Vec<String> = added
+        .iter()
+        .filter(|n| !cited_numbers.contains(**n))
+        .map(|n| (*n).clone())
+        .collect();
+
+    let non_wildcard_cited_added_count = added
+        .iter()
+        .filter(|n| cited_numbers.contains(**n) && !is_wildcard_number(n.as_str()))
+        .count();
+    let wildcard_cited_added = added
+        .iter()
+        .any(|n| cited_numbers.contains(*n) && is_wildcard_number(n.as_str()));
+
+    let mut non_wildcard_drops = Vec::new();
+    let mut wildcard_drops = Vec::new();
+    for d in orig_nums.difference(new_nums) {
+        if is_wildcard_number(d.as_str()) {
+            wildcard_drops.push(d.clone());
+        } else {
+            non_wildcard_drops.push(d.clone());
+        }
+    }
+
+    if non_wildcard_drops.is_empty() && wildcard_drops.is_empty() {
+        return (Vec::new(), uncited_new);
+    }
+
+    if !uncited_new.is_empty() {
+        let mut all_dropped = non_wildcard_drops;
+        all_dropped.extend(wildcard_drops);
+        all_dropped.sort();
+        return (all_dropped, uncited_new);
+    }
+
+    let mut dropped_numbers = Vec::new();
+    let non_wildcard_covered = non_wildcard_drops.len() <= non_wildcard_cited_added_count;
+    let remaining_non_wildcard_budget = if non_wildcard_covered {
+        non_wildcard_cited_added_count.saturating_sub(non_wildcard_drops.len())
+    } else {
+        dropped_numbers.extend(non_wildcard_drops);
+        0
+    };
+
+    if !wildcard_drops.is_empty()
+        && !wildcard_cited_added
+        && remaining_non_wildcard_budget < wildcard_drops.len()
+    {
+        dropped_numbers.extend(wildcard_drops);
+    }
+
+    dropped_numbers.sort();
+    (dropped_numbers, uncited_new)
+}
+
+fn extract_backtick_tokens(s: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut parts = s.split('`');
+    let _ = parts.next();
+    while let Some(code) = parts.next() {
+        let trimmed = code.trim();
+        if !trimmed.is_empty() {
+            out.insert(trimmed.to_string());
+        }
+        let _ = parts.next();
+    }
+    out
 }
 
 fn extract_negations(s: &str) -> BTreeSet<String> {
@@ -386,4 +611,157 @@ pub fn extract_cited_numbers_from_evidence(
         }
     }
     numbers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup_body_guard_fixture(name: &str) -> (std::path::PathBuf, String, String) {
+        let root = std::env::temp_dir().join(format!(
+            "vox-tier2-body-guard-{name}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join("docs/src")).unwrap();
+        fs::write(
+            root.join("src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\npub const FLAG_OFF: u8 = 0;\npub const FLAG_ON: u8 = 1;\npub fn real_helper() {}\n",
+        )
+        .unwrap();
+        let doc_rel = "docs/src/guide.md".to_string();
+        let orig_md = concat!(
+            "---\n",
+            "title: \"Guide\"\n",
+            "status: \"current\"\n",
+            "---\n\n",
+            "# Guide\n\n",
+            "Pipeline timeout must never exceed 30 seconds.\n\n",
+            "Keep this second paragraph intact for ratio checks.\n",
+        )
+        .to_string();
+        fs::write(root.join(&doc_rel), &orig_md).unwrap();
+        (root, doc_rel, orig_md)
+    }
+
+    #[test]
+    fn body_section_guard_enforces_ratio_symbols_negation_and_no_zero_one_wildcard() {
+        let (root, doc_rel, orig_md) = setup_body_guard_fixture("all");
+        let cit_all = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let cit_zero_one = vec!["[src/lib.rs:L2-L3]".to_string()];
+
+        // 1. Valid body edit: grounded number 45 + grounded symbol `real_helper` + preserved negation
+        let good_md = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout must never exceed 45 seconds via `real_helper`.",
+        );
+        let good = verify_tier2_candidate_four_gates(&root, &doc_rel, &orig_md, &good_md, &cit_all);
+        assert!(good.passed, "expected valid body edit to pass: {good:?}");
+
+        // 2. Dropped negation in body section (outside kb:summary) must fail
+        let dropped_neg = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout may exceed 45 seconds.",
+        );
+        let neg_rep =
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig_md, &dropped_neg, &cit_all);
+        assert!(!neg_rep.rewrite_guard_passed, "{neg_rep:?}");
+        assert!(
+            neg_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("negation polarity")),
+            "{neg_rep:?}"
+        );
+
+        // 3. Ungrounded backtick symbol introduced in body section must fail
+        let ungrounded_sym = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout must never exceed 45 seconds via `hallucinated_api`.",
+        );
+        let sym_rep =
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig_md, &ungrounded_sym, &cit_all);
+        assert!(!sym_rep.rewrite_guard_passed, "{sym_rep:?}");
+        assert!(
+            sym_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("hallucinated_api")),
+            "{sym_rep:?}"
+        );
+
+        // 4. Excessive rewrite expansion ratio in body section must fail
+        let bloated = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            &format!(
+                "Pipeline timeout must never exceed 45 seconds. {}",
+                "Extra unrequested verbose filler prose. ".repeat(12)
+            ),
+        );
+        let ratio_rep =
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig_md, &bloated, &cit_all);
+        assert!(!ratio_rep.rewrite_guard_passed, "{ratio_rep:?}");
+        assert!(
+            ratio_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("rewrite ratio")),
+            "{ratio_rep:?}"
+        );
+
+        // 5. Numeric wildcard bypass: "0" or "1" in cited code must NOT excuse dropping "30"
+        let zero_wildcard = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout must never exceed 0 seconds.",
+        );
+        let zero_rep = verify_tier2_candidate_four_gates(
+            &root,
+            &doc_rel,
+            &orig_md,
+            &zero_wildcard,
+            &cit_zero_one,
+        );
+        assert!(
+            !zero_rep.rewrite_guard_passed,
+            "0 in cited code must not act as wildcard excusing dropped 30: {zero_rep:?}"
+        );
+
+        let one_wildcard = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout must never exceed 1 second.",
+        );
+        let one_rep = verify_tier2_candidate_four_gates(
+            &root,
+            &doc_rel,
+            &orig_md,
+            &one_wildcard,
+            &cit_zero_one,
+        );
+        assert!(
+            !one_rep.rewrite_guard_passed,
+            "1 in cited code must not act as wildcard excusing dropped 30: {one_rep:?}"
+        );
+
+        // 6. Newly introduced uncited number (e.g. 999 alongside cited 45) must fail
+        let uncited_num = orig_md.replace(
+            "Pipeline timeout must never exceed 30 seconds.",
+            "Pipeline timeout must never exceed 45 seconds or 999 ms.",
+        );
+        let uncited_rep =
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig_md, &uncited_num, &cit_all);
+        assert!(
+            !uncited_rep.rewrite_guard_passed,
+            "uncited new number 999 must be rejected: {uncited_rep:?}"
+        );
+        assert!(
+            uncited_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("uncited numeric")),
+            "{uncited_rep:?}"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

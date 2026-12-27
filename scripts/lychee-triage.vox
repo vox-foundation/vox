@@ -88,6 +88,43 @@ fn sort_strs(xs: list[str]) to list[str] {
     return out
 }
 
+fn is_valid_dns_host(host: str) to bool {
+    if host is "" or not host.contains(".") {
+        return false
+    }
+    let labels = host.split(".")
+    if labels.len() < 2 {
+        return false
+    }
+    let mut li = 0
+    while li < labels.len() {
+        let label = labels.get(li).unwrap_or("")
+        if label is "" {
+            return false
+        }
+        let cs = label.chars()
+        let n = cs.len()
+        let first = cs.get(0).unwrap_or("").ord()
+        let last = cs.get(n - 1).unwrap_or("").ord()
+        if first is 45 or last is 45 {
+            return false
+        }
+        let mut ci = 0
+        while ci < n {
+            let o = cs.get(ci).unwrap_or("").ord()
+            let is_lower = o >= 97 and o <= 122
+            let is_digit = o >= 48 and o <= 57
+            let is_hyphen = o is 45
+            if not is_lower and not is_digit and not is_hyphen {
+                return false
+            }
+            ci = ci + 1
+        }
+        li = li + 1
+    }
+    return true
+}
+
 fn extract_host(url: str) to str {
     let mut rest = url
     if rest.starts_with("https://") {
@@ -98,10 +135,20 @@ fn extract_host(url: str) to str {
         return ""
     }
     let slash_parts = rest.split("/")
-    let authority = slash_parts.get(0).unwrap_or("")
+    let mut authority = slash_parts.get(0).unwrap_or("")
+    let query_parts = authority.split("?")
+    authority = query_parts.get(0).unwrap_or("")
+    let frag_parts = authority.split("#")
+    authority = frag_parts.get(0).unwrap_or("")
+    if authority.contains("@") {
+        return ""
+    }
     let port_parts = authority.split(":")
-    let host = port_parts.get(0).unwrap_or("")
-    return host.trim().to_lowercase()
+    let host = port_parts.get(0).unwrap_or("").trim().to_lowercase()
+    if not is_valid_dns_host(host) {
+        return ""
+    }
+    return host
 }
 
 fn escape_host_regex(host: str) to str {
@@ -451,6 +498,26 @@ fn test_report_deterministic_no_timestamp() to Unit {
     assert(json1.contains("\"schema_version\": 1") is true)
 }
 
+@test
+fn test_extract_host_rejects_userinfo_query_and_invalid_dns() to Unit {
+    assert(extract_host("https://user@evil.com/path") is "")
+    assert(extract_host("https://example.com?foo=bar") is "example.com")
+    assert(extract_host("https://example.com#section") is "example.com")
+    assert(extract_host("https://bad[host].com/path") is "")
+    assert(extract_host("https://localhost/path") is "")
+    assert(extract_host("https://-bad.example.com/path") is "")
+    assert(extract_host("https://bad-.example.com/path") is "")
+    assert(extract_host("https://a..b.com/path") is "")
+
+    let fixture = "{\"error_map\":{\"docs/a.md\":[{\"url\":\"https://user@evil.com/a\",\"status\":{\"text\":\"Forbidden\",\"code\":403}},{\"url\":\"https://bad[host].com/b\",\"status\":{\"text\":\"Forbidden\",\"code\":403}},{\"url\":\"https://example.com?foo=bar\",\"status\":{\"text\":\"Forbidden\",\"code\":403}}]}}"
+    let props = triage_proposals(fixture, "", "2026-11-13")
+    let joined = apply_ignore_proposals("", props)
+    assert(joined.contains("evil\\.com") is false)
+    assert(joined.contains("bad[host]") is false)
+    assert(joined.contains("foo=bar") is false)
+    assert(joined.contains("example\\.com") is true)
+}
+
 fn main() {
     let argv = env.args()
     if contains_str(argv, "--self-test") {
@@ -458,6 +525,7 @@ fn main() {
         test_existing_ignore_and_same_host_dedup()
         test_missing_failure_map_errors()
         test_report_deterministic_no_timestamp()
+        test_extract_host_rejects_userinfo_query_and_invalid_dns()
         print("lychee-triage: self-test OK")
         return
     }

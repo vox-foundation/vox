@@ -11,10 +11,13 @@ name: Docs Self-Heal
 #   Actions provider keys solely via Clavis `VOX_SECRETS_BACKEND=env_only`, runs
 #   bounded `--verify-llm`, and uploads `llm-verify-cache.v1.json` as an artifact.
 # - Job 2 (`open-self-heal-draft-prs`) is single writer of `bot-metrics.v1.json`
-#   and `llm-verify-cache.v1.json` (`bot/docs-self-heal-state` Draft PR) and runs
-#   `scripts/docs-fix-drafts.vox` (<= 3 `bot/doc-self-heal-*` Draft PRs) strictly
-#   when Golden Drift Benchmark `promotion_eligible == 'true'`.
-# - Draft PRs only; never auto-merged.
+#   and `llm-verify-cache.v1.json` (pushed directly to branch
+#   `bot/docs-self-heal-state` without opening a nightly Draft PR; Job 1 reads
+#   back via bounded `git show`) and runs `scripts/docs-fix-drafts.vox` (<= 3
+#   `bot/doc-self-heal-*` Draft PRs) strictly when Golden Drift Benchmark
+#   `promotion_eligible == 'true'`.
+# - Draft PRs only; never auto-merged. Uses `github.token` so draft pushes
+#   never stampede `pull_request` CI.
 
 on:
   schedule:
@@ -57,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -138,6 +142,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -178,7 +183,7 @@ jobs:
         id: sync_metrics
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
@@ -194,7 +199,7 @@ jobs:
         env:
           PROMOTION_ELIGIBLE: ${{ needs.verify-claims-readonly.outputs.promotion_eligible }}
           DRY_RUN: ${{ inputs.dry_run == true }}
-          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -218,12 +223,12 @@ jobs:
         shell: bash
         env:
           DRY_RUN: ${{ inputs.dry_run == true }}
-          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry-run enabled; skipping bot/docs-self-heal-state draft PR update."
+            echo "Dry-run enabled; skipping bot/docs-self-heal-state branch update."
             exit 0
           fi
 
@@ -256,7 +261,7 @@ jobs:
           fi
 
           if git diff --cached --quiet; then
-            echo "Verification cache and bot metrics are unchanged; no draft PR needed."
+            echo "Verification cache and bot metrics are unchanged; no state branch push needed."
             exit 0
           fi
 
@@ -265,12 +270,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(docs): persist OpenWiki verification cache and bot metrics"
           git push --force-with-lease="refs/heads/${state_branch}:${expected_state_sha}" origin "HEAD:refs/heads/${state_branch}"
-
-          existing_pr=$(gh pr list --base main --head "$state_branch" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$existing_pr" ]; then
-            gh pr create --draft --base main --head "$state_branch" \
-              --title "chore(docs): OpenWiki verification cache and bot metrics" \
-              --body "Automated draft PR persisting \`llm-verify-cache.v1.json\` and \`bot-metrics.v1.json\` from \`docs-self-heal.yml\`. Human review required."
-          else
-            echo "Updated existing draft PR #${existing_pr} on branch ${state_branch}."
-          fi
+          echo "::notice::Persisted llm-verify-cache.v1.json and bot-metrics.v1.json onto branch ${state_branch} without opening a nightly Draft PR (Job 1 reads back via bounded git show)."

@@ -215,6 +215,47 @@ async fn resolve_confined_wiki_target_root(
     ))
 }
 
+fn resolve_confined_catalog_target_path(
+    state: &ServerState,
+    raw: &str,
+    allow_outside_read_only: bool,
+) -> Result<(std::path::PathBuf, bool), String> {
+    if raw.contains('\0') {
+        return Err("Refusing `path` containing NUL byte".to_string());
+    }
+    let raw_path = std::path::PathBuf::from(raw);
+    if raw_path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(format!(
+            "Refusing `path` containing parent-directory traversal (`..`): `{raw}`"
+        ));
+    }
+    let candidate = if raw_path.is_absolute() {
+        raw_path
+    } else {
+        state.repository.root.join(raw_path)
+    };
+    let canon_target = std::fs::canonicalize(&candidate)
+        .map_err(|e| format!("Target repository path `{raw}` is invalid or inaccessible: {e}"))?;
+    if !canon_target.is_dir() {
+        return Err(format!("Target repository path `{raw}` is not a directory"));
+    }
+    let canon_state = std::fs::canonicalize(&state.repository.root)
+        .map_err(|e| format!("Workspace root is inaccessible: {e}"))?;
+    if canon_target.starts_with(&canon_state) {
+        return Ok((canon_target, false));
+    }
+    if allow_outside_read_only {
+        return Ok((canon_target, true));
+    }
+    Err(format!(
+        "Refusing `path` `{raw}` outside workspace root `{}`",
+        canon_state.display()
+    ))
+}
+
 pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) -> String {
     let action = args
         .get("action")
@@ -229,21 +270,24 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
 
     match action {
         "init" => {
-            let target_root = args
+            let (target_root, forced_ro) = if let Some(raw_path) = args
                 .get("path")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .map(|raw| {
-                    let p = std::path::PathBuf::from(raw);
-                    if p.is_absolute() {
-                        p
-                    } else {
-                        state.repository.root.join(p)
+            {
+                match resolve_confined_catalog_target_path(state, raw_path, false) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        return ToolResult::<String>::err_with_remediation(e, REM_REPO_CATALOG)
+                            .to_json();
                     }
-                })
-                .unwrap_or_else(|| state.repository.root.clone());
-            return match vox_repository::onboard_repository_harness(&target_root, read_only) {
+                }
+            } else {
+                (state.repository.root.clone(), false)
+            };
+            let eff_read_only = read_only || forced_ro;
+            return match vox_repository::onboard_repository_harness(&target_root, eff_read_only) {
                 Ok(summary) => {
                     *state.catalog_cache.write().await = None;
                     ToolResult::ok(summary).to_json()
@@ -267,14 +311,15 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
                 )
                 .to_json();
             };
-            let target_path = {
-                let p = std::path::PathBuf::from(raw_path);
-                if p.is_absolute() {
-                    p
-                } else {
-                    state.repository.root.join(p)
-                }
-            };
+            let (target_path, forced_ro) =
+                match resolve_confined_catalog_target_path(state, raw_path, true) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        return ToolResult::<String>::err_with_remediation(e, REM_REPO_CATALOG)
+                            .to_json();
+                    }
+                };
+            let eff_read_only = read_only || forced_ro;
             let display_name = args
                 .get("display_name")
                 .and_then(|v| v.as_str())
@@ -284,7 +329,7 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
                 &state.repository.root,
                 &target_path,
                 display_name,
-                read_only,
+                eff_read_only,
             ) {
                 Ok(catalog) => {
                     *state.catalog_cache.write().await = None;
@@ -1910,5 +1955,30 @@ mod tests {
         assert!(!syms.contains("rs"));
         assert!(!syms.contains("src"));
         assert!(!syms.contains("fn"));
+    }
+
+    #[tokio::test]
+    async fn repo_catalog_init_and_add_reject_parent_dir_traversal() {
+        let state = ServerState::new_test().await;
+        for action in ["init", "add"] {
+            let res_str = repo_catalog_refresh(
+                &state,
+                serde_json::json!({
+                    "action": action,
+                    "path": "../../etc",
+                }),
+            )
+            .await;
+            let res: serde_json::Value = serde_json::from_str(&res_str).unwrap();
+            assert_eq!(
+                res["success"], false,
+                "action `{action}` must reject `../../etc`: {res}"
+            );
+            let err = res["error"].as_str().unwrap_or("");
+            assert!(
+                err.contains(".."),
+                "expected parent-dir rejection message for `{action}`, got: {err}"
+            );
+        }
     }
 }

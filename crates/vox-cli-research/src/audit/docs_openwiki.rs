@@ -4,7 +4,7 @@ use anyhow::{Context, Result, anyhow};
 use std::path::Path;
 
 use super::docs_cli::{DocsAuditArgs, verify_budget_from_args};
-use super::{golden_cli, self_heal_metrics, self_heal_plan};
+use super::{golden_cli, self_heal_metrics, self_heal_plan, snapshot_compare};
 
 pub(super) fn run_openwiki_audit_extensions(
     root: &Path,
@@ -226,6 +226,80 @@ pub(super) fn run_openwiki_audit_extensions(
         )
         .map_err(|e| anyhow!("{e}"))?;
         println!("Demoted to legacy: {}", updated.join(", "));
+    }
+
+    if let Some(out_path) = &args.snapshot_out {
+        let snapshot = snapshot_compare::capture_openwiki_audit_snapshot(root)?;
+        let dest = if out_path.is_absolute() {
+            out_path.clone()
+        } else {
+            root.join(out_path)
+        };
+        let (effective_snapshot, json) = if dest.is_file()
+            && let Ok(existing) = snapshot_compare::load_openwiki_audit_snapshot(root, &dest)
+            && existing.same_semantic_content(&snapshot)
+        {
+            let existing_json = serde_json::to_string_pretty(&existing)?;
+            (existing, existing_json)
+        } else {
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let fresh_json = serde_json::to_string_pretty(&snapshot)?;
+            std::fs::write(&dest, &fresh_json)
+                .with_context(|| format!("write audit snapshot {}", dest.display()))?;
+            (snapshot, fresh_json)
+        };
+        if args.compare_before.is_none() && args.compare_after.is_none() {
+            if args.format == "json" {
+                writeln!(out, "{json}")?;
+            } else {
+                writeln!(
+                    out,
+                    "Wrote OpenWiki audit snapshot (schema v{}) to {}: authored_reader_pages={}, active_non_archive_pages={}, openwiki_auto_reader_pages={}, code_anchors_reader_pages={}, baseline_deficits={}, ratchet_deficits={}, open_p0={}, open_p1={}, redirects_rule_count={}",
+                    effective_snapshot.schema_version,
+                    dest.display(),
+                    effective_snapshot.authored_reader_pages,
+                    effective_snapshot.active_non_archive_pages,
+                    effective_snapshot.openwiki_auto_reader_pages,
+                    effective_snapshot.code_anchors_reader_pages,
+                    effective_snapshot.baseline_deficits,
+                    effective_snapshot.ratchet_deficits,
+                    effective_snapshot.open_p0,
+                    effective_snapshot.open_p1,
+                    effective_snapshot.redirects_rule_count
+                )?;
+            }
+        } else {
+            eprintln!(
+                "Wrote OpenWiki audit snapshot (schema v{}) to {}",
+                effective_snapshot.schema_version,
+                dest.display()
+            );
+        }
+    }
+
+    match (&args.compare_before, &args.compare_after) {
+        (Some(before_path), Some(after_path)) => {
+            let before = snapshot_compare::load_openwiki_audit_snapshot(root, before_path)?;
+            let after = snapshot_compare::load_openwiki_audit_snapshot(root, after_path)?;
+            let delta = snapshot_compare::compare_openwiki_audit_snapshots(&before, &after)?;
+            if args.format == "json" {
+                writeln!(out, "{}", serde_json::to_string_pretty(&delta)?)?;
+            } else {
+                writeln!(
+                    out,
+                    "{}",
+                    snapshot_compare::render_openwiki_audit_delta_markdown(&delta)
+                )?;
+            }
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            anyhow::bail!(
+                "both --compare-before and --compare-after are required for snapshot comparison"
+            );
+        }
+        (None, None) => {}
     }
     Ok(())
 }

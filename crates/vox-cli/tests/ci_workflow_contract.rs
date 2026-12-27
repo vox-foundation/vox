@@ -1386,6 +1386,11 @@ fn self_heal_has_no_write_job() {
                 "{job_name} must pin immutable actions/checkout SHA"
             );
             assert_eq!(
+                step["with"]["ref"].as_str(),
+                Some("${{ github.sha }}"),
+                "{job_name} checkout must pin ref: ${{{{ github.sha }}}}"
+            );
+            assert_eq!(
                 step["with"]["persist-credentials"].as_bool(),
                 Some(false),
                 "{job_name} checkout must set persist-credentials: false"
@@ -1518,6 +1523,10 @@ fn self_heal_has_no_write_job() {
         "open-self-heal-draft-prs must NOT hold OPENROUTER_API_KEY or GEMINI_API_KEY (CR-15)"
     );
     assert!(
+        !draft_job_str.contains("SSOT_AUTOREGEN_TOKEN") && draft_job_str.contains("github.token"),
+        "open-self-heal-draft-prs must use github.token and NEVER SSOT_AUTOREGEN_TOKEN so draft pushes do not stampede PR CI"
+    );
+    assert!(
         verify_steps.iter().any(|s| {
             s["run"]
                 .as_str()
@@ -1608,12 +1617,16 @@ fn self_heal_has_no_write_job() {
         !yml.contains("x-access-token:${GH_TOKEN}@"),
         "docs-self-heal.yml must NOT embed GH_TOKEN in git remote URL argv"
     );
+    let persist_run = persist_step["run"]
+        .as_str()
+        .expect("persist step must define run:");
     assert!(
         yml.contains("contracts/reports/docs-freshness/llm-verify-cache.v1.json")
             && yml.contains("contracts/reports/docs-freshness/bot-metrics.v1.json")
-            && yml.contains("bot/docs-self-heal-state")
-            && yml.contains("--draft"),
-        "open-self-heal-draft-prs must persist llm-verify-cache.v1.json + bot-metrics.v1.json onto --draft branch bot/docs-self-heal-state"
+            && persist_run.contains("bot/docs-self-heal-state")
+            && persist_run.contains("--force-with-lease")
+            && !persist_run.contains("gh pr create"),
+        "open-self-heal-draft-prs must persist llm-verify-cache.v1.json + bot-metrics.v1.json onto branch bot/docs-self-heal-state via --force-with-lease WITHOUT opening a nightly Draft PR"
     );
 
     let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
@@ -1623,4 +1636,61 @@ fn self_heal_has_no_write_job() {
             && nightly_report.contains("- Docs Self-Heal"),
         "nightly-report.yml must list both Docs Drift Refresh and Docs Self-Heal"
     );
+}
+
+#[test]
+fn setup_rust_and_docs_quality_pin_full_shas() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let setup_rust = std::fs::read_to_string(root.join(".github/actions/setup-rust/action.yml"))
+        .expect("read setup-rust/action.yml");
+    let setup_doc: serde_yaml::Value =
+        serde_yaml::from_str(&setup_rust).expect("setup-rust/action.yml must parse as YAML");
+    for step in setup_doc["runs"]["steps"]
+        .as_sequence()
+        .expect("setup-rust steps")
+    {
+        if let Some(uses) = step["uses"].as_str() {
+            if uses.starts_with("./") {
+                continue;
+            }
+            let (_, ref_part) = uses
+                .split_once('@')
+                .unwrap_or_else(|| panic!("setup-rust uses missing @ref: {uses}"));
+            assert!(
+                ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                "setup-rust/action.yml must pin full 40-char SHA, got `{uses}`"
+            );
+        }
+    }
+
+    let docs_quality = std::fs::read_to_string(root.join(".github/workflows/docs-quality.yml"))
+        .expect("read docs-quality.yml");
+    let dq_doc: serde_yaml::Value =
+        serde_yaml::from_str(&docs_quality).expect("docs-quality.yml must parse as YAML");
+    for (job_key, job_val) in dq_doc["jobs"].as_mapping().expect("docs-quality jobs") {
+        let Some(steps) = job_val["steps"].as_sequence() else {
+            continue;
+        };
+        for step in steps {
+            if let Some(uses) = step["uses"].as_str() {
+                if uses.starts_with("./") {
+                    continue;
+                }
+                let (_, ref_part) = uses.split_once('@').unwrap_or_else(|| {
+                    panic!("docs-quality.yml/{job_key:?} uses missing @ref: {uses}")
+                });
+                assert!(
+                    ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "docs-quality.yml/{job_key:?} must pin full 40-char SHA, got `{uses}`"
+                );
+                if uses.starts_with("actions/checkout@") {
+                    assert_eq!(
+                        step["with"]["persist-credentials"].as_bool(),
+                        Some(false),
+                        "docs-quality.yml/{job_key:?} actions/checkout must set persist-credentials: false"
+                    );
+                }
+            }
+        }
+    }
 }
