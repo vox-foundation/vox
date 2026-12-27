@@ -98,14 +98,18 @@ fn changed_paths(root: &Path, before: &str, after: &str) -> Result<Vec<String>, 
         .collect())
 }
 
-/// `"<mode> <type> <oid>"` of `path` in a snapshot; `None` when it is not there.
+/// `"<mode> <type> <oid>"` of the file at `path` in a snapshot; `None` when there is
+/// none. A directory is `None`, so it is never restored or removed as a whole.
 fn entry(root: &Path, rev: &str, path: &str) -> Result<Option<String>, String> {
     let out = Git::run_git(
         root,
         None,
         &["--literal-pathspecs", "ls-tree", "-z", rev, "--", path],
     )?;
-    Ok(out.split_once('\t').map(|(meta, _)| meta.to_string()))
+    Ok(out
+        .split_once('\t')
+        .map(|(meta, _)| meta.to_string())
+        .filter(|meta| !meta.starts_with("040000 ")))
 }
 
 /// Walk `segments` (newest first) back over the snapshot `now`: a path moves to its
@@ -139,24 +143,35 @@ fn reverse(
         }
     }
 
-    let mut restored = Vec::new();
+    let mut steps = Vec::new();
     for (path, rev) in source {
         let target = entry(root, &rev, &path)?;
         let current = entry(root, now, &path)?;
-        if target == current {
-            continue;
+        if target != current {
+            steps.push((path, rev, target.is_some(), current.is_some()));
         }
-        if locked(&path) {
-            skipped.insert(path);
-            continue;
-        }
+    }
+    // Removals first, so a directory that replaced a file is empty before the file returns.
+    steps.sort_by_key(|step| step.2);
+
+    let mut restored = Vec::new();
+    for (path, rev, writes, tracked) in steps {
         let file = root.join(&path);
-        // On disk but not in `now` means ignored: nothing holds a copy, so keep it.
-        if current.is_none() && file.symlink_metadata().is_ok() {
+        // A file or symlink where a parent directory should be: writing through it would
+        // replace it, or reach outside the workspace.
+        let blocked = file
+            .ancestors()
+            .skip(1)
+            .take_while(|dir| *dir != root)
+            .any(|dir| dir.symlink_metadata().is_ok_and(|meta| !meta.is_dir()));
+        // On disk but not a file in `now`: ignored (no copy exists) or a non-empty
+        // directory.
+        let uncaptured = !tracked && file.symlink_metadata().is_ok();
+        if locked(&path) || blocked || uncaptured {
             skipped.insert(path);
             continue;
         }
-        if target.is_some() {
+        if writes {
             let from = format!("--source={rev}");
             Git::run_git(
                 root,
@@ -172,9 +187,18 @@ fn reverse(
             )?;
         } else {
             std::fs::remove_file(&file).map_err(|e| format!("remove {path}: {e}"))?;
+            // `remove_dir` only removes empty directories.
+            let mut parent = file.parent();
+            while let Some(dir) = parent.filter(|dir| *dir != root) {
+                if std::fs::remove_dir(dir).is_err() {
+                    break;
+                }
+                parent = dir.parent();
+            }
         }
         restored.push(path);
     }
+    restored.sort();
     Ok(FileRestore {
         restored,
         skipped: skipped.into_iter().collect(),
@@ -337,6 +361,43 @@ mod tests {
             .expect("checkpoints");
         assert_eq!(read("a.txt").as_deref(), Some("a0\n"));
         assert_eq!(read("new.txt").as_deref(), Some("new\n"), "locked path");
+    }
+
+    #[test]
+    fn a_folder_that_replaced_a_file_keeps_what_it_cannot_restore() {
+        let tmp = repo();
+        let dir = tmp.path();
+        std::fs::write(dir.join(".gitignore"), "*.secret\n").unwrap();
+        std::fs::write(dir.join("d"), "file\n").unwrap();
+        Git::run_git(dir, None, &["add", "-A"]).unwrap();
+        Git::run_git(dir, None, &["commit", "-qm", "base"]).unwrap();
+        turn(dir, 1, || {
+            std::fs::remove_file(dir.join("d")).unwrap();
+            std::fs::create_dir_all(dir.join("d/sub")).unwrap();
+            std::fs::write(dir.join("d/sub/x"), "x\n").unwrap();
+        });
+
+        // A locked child stays, so the folder stays and the file cannot return.
+        let locked = |p: &str| p == "d/sub/x";
+        let out = rewind_files(dir, "s1", 0, 1, &locked).unwrap().unwrap();
+        assert_eq!(out.skipped, ["d", "d/sub/x"]);
+        assert!(dir.join("d/sub/x").exists());
+        undo_rewind_files(dir, "s1", 1, &open).unwrap().unwrap();
+
+        std::fs::write(dir.join("d/keep.secret"), "ignored\n").unwrap();
+        let out = rewind_files(dir, "s1", 0, 2, &open).unwrap().unwrap();
+        assert_eq!(out.skipped, ["d"]);
+        assert!(dir.join("d/keep.secret").exists());
+        undo_rewind_files(dir, "s1", 2, &open).unwrap().unwrap();
+
+        // With nothing to protect, the file comes back.
+        std::fs::remove_file(dir.join("d/keep.secret")).unwrap();
+        let out = rewind_files(dir, "s1", 0, 3, &open).unwrap().unwrap();
+        assert_eq!(out.restored, ["d", "d/sub/x"]);
+        assert_eq!(std::fs::read_to_string(dir.join("d")).unwrap(), "file\n");
+        let out = undo_rewind_files(dir, "s1", 3, &open).unwrap().unwrap();
+        assert_eq!(out.restored, ["d", "d/sub/x"]);
+        assert!(dir.join("d/sub/x").exists());
     }
 
     #[test]
