@@ -16,6 +16,7 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Args, Subcommand};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -232,6 +233,16 @@ pub struct DocsAuditArgs {
     /// for passing Tier-2 prose heal candidates (`HEAL-04`).
     #[arg(long)]
     pub open_draft_prs: bool,
+
+    /// Synthesize and 4-gate-verify Tier-2 self-heal candidate patches into a JSON plan file
+    /// without opening Draft PRs or calling GitHub write APIs (`CR-15`).
+    #[arg(long, value_name = "FILE")]
+    pub write_patch_plan: Option<PathBuf>,
+
+    /// Load pre-synthesized, 4-gate-verified Tier-2 self-heal candidate patches from a JSON plan
+    /// file without invoking any LLM provider (`CR-15`).
+    #[arg(long, value_name = "FILE")]
+    pub from_patch_plan: Option<PathBuf>,
 
     /// Reconcile `contracts/reports/docs-freshness/bot-metrics.v1.json` from GitHub
     /// `bot/doc-self-heal-*` PR outcomes (`HEAL-04`).
@@ -621,6 +632,8 @@ fn run_docs_audit_with_writer(
             || args.triage_lifecycle
             || args.self_heal_plan
             || args.open_draft_prs
+            || args.write_patch_plan.is_some()
+            || args.from_patch_plan.is_some()
             || args.sync_bot_metrics
             || args.staleness_queue
             || args.demote_legacy.is_some());
@@ -1360,7 +1373,14 @@ fn run_openwiki_audit_extensions(
         );
     }
 
-    if args.self_heal_plan || args.open_draft_prs {
+    if args.self_heal_plan
+        || args.open_draft_prs
+        || args.write_patch_plan.is_some()
+        || args.from_patch_plan.is_some()
+    {
+        if args.write_patch_plan.is_some() && args.from_patch_plan.is_some() {
+            bail!("--write-patch-plan and --from-patch-plan are mutually exclusive");
+        }
         let bot_path = root.join("contracts/reports/docs-freshness/bot-metrics.v1.json");
         let mut ledger =
             vox_doc_pipeline::claims::self_heal_bot::run_self_heal_bot_check(root, !args.dry_run)?;
@@ -1372,119 +1392,144 @@ fn run_openwiki_audit_extensions(
             ledger.is_auto_paused()
         );
 
-        // Synthesize and 4-gate-verify section/paragraph diffs from Drifted NLI cache entries
-        let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
-        let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
-        let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
         let mut candidates_to_stage: Vec<SelfHealStagingCandidate> = Vec::new();
+        if let Some(plan_in) = &args.from_patch_plan {
+            // CR-15: Job 2 loads pre-synthesized, 4-gate-verified candidates with zero LLM calls.
+            candidates_to_stage = load_self_heal_patch_plan(root, plan_in)?;
+            println!(
+                "Loaded {} pre-verified prose heal candidate(s) from patch plan `{}`.",
+                candidates_to_stage.len(),
+                plan_in.display()
+            );
+        } else {
+            // Synthesize and 4-gate-verify section/paragraph diffs from Drifted NLI cache entries
+            let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+            let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
+            let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
 
-        if let Some(cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
-            for verdict in cache.entries.values() {
-                if verdict.verdict
-                    != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
-                    || verdict.evidence_citations.is_empty()
-                {
-                    continue;
-                }
-                if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-                    root,
-                    &verdict.doc_path,
-                ) {
-                    eprintln!(
-                        "warning: {}:L{}: doc path rejected: {e}",
-                        verdict.doc_path, verdict.line
-                    );
-                    continue;
-                }
-                let spans = match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-                    root,
-                    &verdict.doc_path,
-                    &verdict.evidence_citations,
-                ) {
-                    Ok(s) => s,
-                    Err(e) => {
+            if let Some(cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
+                for verdict in cache.entries.values() {
+                    if verdict.verdict
+                        != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
+                        || verdict.evidence_citations.is_empty()
+                    {
+                        continue;
+                    }
+                    if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+                        root,
+                        &verdict.doc_path,
+                    ) {
                         eprintln!(
-                            "warning: {}:L{}: evidence load failed: {e}",
+                            "warning: {}:L{}: doc path rejected: {e}",
                             verdict.doc_path, verdict.line
                         );
                         continue;
                     }
-                };
-                match vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
-                    root,
-                    &verdict.doc_path,
-                    verdict.line,
-                    &verdict.evidence_citations,
-                    &spans,
-                    &rewriter,
-                    Some(&judge),
-                ) {
-                    Ok(cand) => candidates_to_stage.push(SelfHealStagingCandidate {
-                        candidate: cand,
-                        evidence_citations: verdict.evidence_citations.clone(),
-                        evidence_spans: spans,
-                    }),
-                    Err(e) => {
-                        eprintln!(
-                            "warning: {}:L{}: section prose heal skipped: {e}",
-                            verdict.doc_path, verdict.line
-                        );
+                    let spans =
+                        match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+                            root,
+                            &verdict.doc_path,
+                            &verdict.evidence_citations,
+                        ) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                eprintln!(
+                                    "warning: {}:L{}: evidence load failed: {e}",
+                                    verdict.doc_path, verdict.line
+                                );
+                                continue;
+                            }
+                        };
+                    match vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
+                        root,
+                        &verdict.doc_path,
+                        verdict.line,
+                        &verdict.evidence_citations,
+                        &spans,
+                        &rewriter,
+                        Some(&judge),
+                    ) {
+                        Ok(cand) => candidates_to_stage.push(SelfHealStagingCandidate {
+                            candidate: cand,
+                            evidence_citations: verdict.evidence_citations.clone(),
+                            evidence_spans: spans,
+                        }),
+                        Err(e) => {
+                            eprintln!(
+                                "warning: {}:L{}: section prose heal skipped: {e}",
+                                verdict.doc_path, verdict.line
+                            );
+                        }
+                    }
+                }
+            }
+
+            // Also plan retired symbol fixes that are autofix eligible, preserving exact :Lstart-Lend citations
+            let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
+            if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
+                let mut checked_docs = std::collections::BTreeSet::new();
+                for m in pages {
+                    if checked_docs.insert(m.extracted.source_file.clone()) {
+                        if let Err(e) =
+                            vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+                                root,
+                                &m.extracted.source_file,
+                            )
+                        {
+                            eprintln!(
+                                "warning: {}: doc path rejected: {e}",
+                                m.extracted.source_file
+                            );
+                            continue;
+                        }
+                        match vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
+                            root,
+                            &registry,
+                            &m.extracted.source_file,
+                        ) {
+                            Ok(fixes) => {
+                                for fix in fixes {
+                                    let citations = fix.evidence_citations.clone();
+                                    match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+                                        root,
+                                        &fix.doc_path,
+                                        &citations,
+                                    ) {
+                                        Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
+                                            candidate: fix,
+                                            evidence_citations: citations,
+                                            evidence_spans: spans,
+                                        }),
+                                        Err(e) => {
+                                            eprintln!(
+                                                "warning: {}: retired-symbol evidence load failed: {e}",
+                                                fix.doc_path
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                eprintln!(
+                                    "warning: {}: plan_retired_symbol_fixes failed: {e}",
+                                    m.extracted.source_file
+                                );
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Also plan retired symbol fixes that are autofix eligible, preserving exact :Lstart-Lend citations
-        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
-        if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
-            let mut checked_docs = std::collections::BTreeSet::new();
-            for m in pages {
-                if checked_docs.insert(m.extracted.source_file.clone()) {
-                    if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-                        root,
-                        &m.extracted.source_file,
-                    ) {
-                        eprintln!(
-                            "warning: {}: doc path rejected: {e}",
-                            m.extracted.source_file
-                        );
-                        continue;
-                    }
-                    match vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
-                        root,
-                        &registry,
-                        &m.extracted.source_file,
-                    ) {
-                        Ok(fixes) => {
-                            for fix in fixes {
-                                let citations = fix.evidence_citations.clone();
-                                match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-                                    root,
-                                    &fix.doc_path,
-                                    &citations,
-                                ) {
-                                    Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
-                                        candidate: fix,
-                                        evidence_citations: citations,
-                                        evidence_spans: spans,
-                                    }),
-                                    Err(e) => {
-                                        eprintln!(
-                                            "warning: {}: retired-symbol evidence load failed: {e}",
-                                            fix.doc_path
-                                        );
-                                    }
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            eprintln!(
-                                "warning: {}: plan_retired_symbol_fixes failed: {e}",
-                                m.extracted.source_file
-                            );
-                        }
-                    }
-                }
+        if let Some(plan_out) = &args.write_patch_plan {
+            let written = write_self_heal_patch_plan(plan_out, &candidates_to_stage)?;
+            println!(
+                "Wrote {} passing 4-gate prose heal candidate(s) to patch plan `{}`.",
+                written,
+                plan_out.display()
+            );
+            if !args.open_draft_prs {
+                return Ok(());
             }
         }
 
@@ -1908,11 +1953,80 @@ pub fn write_json_if_changed<T: serde::Serialize>(
 }
 
 /// Candidate bundle prepared for VoxDb staging (`HEAL-02`, `HEAL-03`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SelfHealStagingCandidate {
     pub candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate,
     pub evidence_citations: Vec<String>,
     pub evidence_spans: Vec<vox_doc_pipeline::claims::llm_verifier::EvidenceSpan>,
+}
+
+/// Versioned patch-plan handoff written by Job 1 (`--write-patch-plan`) and consumed by
+/// Job 2 (`--from-patch-plan`) so Draft-PR writers hold zero LLM API keys (`CR-15`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SelfHealPatchPlanFile {
+    pub schema_version: u32,
+    pub candidates: Vec<SelfHealStagingCandidate>,
+}
+
+const SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION: u32 = 1;
+
+fn write_self_heal_patch_plan(
+    path: &Path,
+    candidates: &[SelfHealStagingCandidate],
+) -> Result<usize> {
+    let passing: Vec<SelfHealStagingCandidate> = candidates
+        .iter()
+        .filter(|c| c.candidate.gate_report.passed && c.candidate.doc_path.starts_with("docs/src/"))
+        .cloned()
+        .collect();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("create parent dir for {}", path.display()))?;
+    }
+    let plan = SelfHealPatchPlanFile {
+        schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
+        candidates: passing,
+    };
+    let json = serde_json::to_string_pretty(&plan).context("serialize self-heal patch plan")?;
+    std::fs::write(path, json)
+        .with_context(|| format!("write self-heal patch plan to {}", path.display()))?;
+    Ok(plan.candidates.len())
+}
+
+fn load_self_heal_patch_plan(root: &Path, path: &Path) -> Result<Vec<SelfHealStagingCandidate>> {
+    let raw = std::fs::read_to_string(path)
+        .with_context(|| format!("read self-heal patch plan {}", path.display()))?;
+    let plan: SelfHealPatchPlanFile = serde_json::from_str(&raw)
+        .with_context(|| format!("parse self-heal patch plan {}", path.display()))?;
+    if plan.schema_version != SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION {
+        bail!(
+            "unsupported self-heal patch plan schema_version {} (expected {})",
+            plan.schema_version,
+            SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION
+        );
+    }
+    let mut validated = Vec::with_capacity(plan.candidates.len());
+    for item in plan.candidates {
+        if !item.candidate.gate_report.passed {
+            eprintln!(
+                "warning: patch plan candidate for `{}` rejected (gate_report.passed=false)",
+                item.candidate.doc_path
+            );
+            continue;
+        }
+        vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
+            root,
+            &item.candidate.doc_path,
+        )
+        .map_err(|e| {
+            anyhow!(
+                "patch plan candidate doc_path rejected: `{}`: {e}",
+                item.candidate.doc_path
+            )
+        })?;
+        validated.push(item);
+    }
+    Ok(validated)
 }
 
 /// Outcome of staging passing Tier-2 prose heal candidates into `kb_heal_proposals`.
@@ -4460,5 +4574,67 @@ mod phase_721_budget_tests {
                 max_claims_per_run: 40,
             }
         );
+    }
+
+    #[test]
+    fn self_heal_patch_plan_round_trips_and_rejects_bad_schema_or_jailed_escape() {
+        use crate::audit::{
+            SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION, SelfHealPatchPlanFile, SelfHealStagingCandidate,
+            load_self_heal_patch_plan, write_self_heal_patch_plan,
+        };
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("docs/src/guide")).expect("mkdir docs/src/guide");
+        std::fs::write(root.join("docs/src/guide/a.md"), "hello\n").expect("write a.md");
+
+        let valid = SelfHealStagingCandidate {
+            candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate {
+                doc_path: "docs/src/guide/a.md".into(),
+                summary: "test heal".into(),
+                unified_diff: "--- a\n+++ b\n".into(),
+                original_hash: "abc123".into(),
+                patched_markdown: "world\n".into(),
+                evidence_citations: vec!["crates/foo/src/lib.rs:L1-L1".into()],
+                gate_report: vox_doc_pipeline::pipeline::openwiki_heal::Tier2GateReport {
+                    passed: true,
+                    rewrite_guard_passed: true,
+                    doc_lint_passed: true,
+                    diagram_check_passed: true,
+                    doctest_passed: true,
+                    diagnostics: vec![],
+                },
+                draft_pr: None,
+                section_edit: None,
+            },
+            evidence_citations: vec!["crates/foo/src/lib.rs:L1-L1".into()],
+            evidence_spans: vec![],
+        };
+        let mut failing_gate = valid.clone();
+        failing_gate.candidate.gate_report.passed = false;
+
+        let plan_path = root.join("patch-plan.v1.json");
+        let count = write_self_heal_patch_plan(&plan_path, &[valid.clone(), failing_gate])
+            .expect("write patch plan");
+        assert_eq!(count, 1, "only passing gate candidates must be written");
+
+        let loaded = load_self_heal_patch_plan(root, &plan_path).expect("load patch plan");
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].candidate.doc_path, "docs/src/guide/a.md");
+
+        // Unsupported schema_version must fail closed.
+        let bad_schema = serde_json::json!({ "schema_version": 99, "candidates": [] });
+        std::fs::write(&plan_path, bad_schema.to_string()).expect("write bad schema");
+        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
+
+        // Path traversal outside docs/src/ must fail closed.
+        let mut escaped = valid;
+        escaped.candidate.doc_path = "docs/src/../../secret.md".into();
+        let bad_plan = SelfHealPatchPlanFile {
+            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
+            candidates: vec![escaped],
+        };
+        std::fs::write(&plan_path, serde_json::to_string(&bad_plan).unwrap())
+            .expect("write escaped plan");
+        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
     }
 }

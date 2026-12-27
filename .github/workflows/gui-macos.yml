@@ -127,20 +127,24 @@ jobs:
             rm -f "$RUNNER_TEMP/cert.p12"
           fi
           echo "ok=$ok" >> "$GITHUB_OUTPUT"
-          [[ "$ok" == true ]] || echo "::warning::No usable Apple signing certificate -- the macOS app in this release is UNSIGNED."
+          [[ "$ok" == true ]] || echo "::warning::No usable Apple signing certificate -- the macOS app in this release is only ad-hoc signed."
 
       # Two steps, not one with conditional env: tauri treats an APPLE_CERTIFICATE
       # that is merely DEFINED (even as an empty string, which is what an unset
       # secret expands to) as "sign this" and dies at `security import`. So the
       # unsigned build must not define the variables at all.
-      - name: Build Tauri Application (unsigned)
+      # No certificate: ad-hoc sign the whole bundle (free), so a quarantined
+      # download is "unidentified developer" (user can allow it), not "damaged".
+      # Hardened runtime is off because it would refuse to load the ad-hoc-signed
+      # plugin dylibs.
+      - name: Build Tauri Application (ad-hoc signed)
         if: steps.sign.outputs.ok != 'true'
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: ./crates/vox-gui
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} --config tauri.adhoc.conf.json
 
       - name: Build Tauri Application (signed)
         if: steps.sign.outputs.ok == 'true'
@@ -165,6 +169,7 @@ jobs:
           app="$bundle/macos/Vox.app"
           [[ -d "$app" ]] || { echo "::error::no Vox.app at $app"; find target -maxdepth 6 -name '*.app' | head; exit 1; }
           mkdir -p dist-axis/bin out
+          codesign --verify --deep --strict --verbose=2 "$app"
           bin=$(find "$app/Contents/MacOS" -type f -perm -u+x ! -name vox ! -name vox-ml-cli | head -1)
           [[ -n "$bin" ]] || { echo "::error::no vox-gui executable in $app"; ls -la "$app/Contents/MacOS"; exit 1; }
           cp "$bin" dist-axis/bin/vox-gui

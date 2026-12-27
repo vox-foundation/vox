@@ -34,7 +34,7 @@ pulldown-cmark = { workspace = true }
 regex = { workspace = true }
 walkdir = { workspace = true }
 ignore = { workspace = true }
-sha2 = { workspace = true }
+vox-crypto = { workspace = true }
 rayon = { workspace = true }
 chrono = { workspace = true }
 

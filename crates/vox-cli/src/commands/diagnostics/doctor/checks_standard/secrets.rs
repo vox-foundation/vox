@@ -2,7 +2,14 @@ use super::super::common::Check;
 use crate::commands::ci::run_body::run_body_helpers;
 
 pub async fn run(_auto_heal: bool, checks: &mut Vec<Check>) {
-    let cwd = std::env::current_dir().unwrap_or_default();
+    run_from(&std::env::current_dir().unwrap_or_default(), checks);
+}
+
+/// Both rows lint the Vox source tree, so they exist only inside a checkout.
+fn run_from(start: &std::path::Path, checks: &mut Vec<Check>) {
+    let Some(cwd) = crate::contributor_mode::locate_workspace_root_from(start) else {
+        return;
+    };
 
     // 1. Check Secrets Parity
     match run_body_helpers::run_secrets_parity(&cwd) {
@@ -37,5 +44,18 @@ pub async fn run(_auto_heal: bool, checks: &mut Vec<Check>) {
                 format!("{}. Migrate to secrets.resolve().", e),
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_tree_lints_are_absent_outside_a_checkout() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let mut checks = Vec::new();
+        run_from(tmp.path(), &mut checks);
+        assert!(checks.is_empty());
     }
 }
