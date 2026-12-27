@@ -267,8 +267,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v7
 
@@ -319,14 +317,6 @@ jobs:
           echo "Staged dist-release/:"
           ls -la dist-release
 
-      # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
-      - name: Attest build provenance
-        continue-on-error: true
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: |
-            dist-release/*
-
       - name: Create release with assets
         uses: softprops/action-gh-release@v3
         with:
@@ -341,3 +331,38 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
+  # A job of its own so the signing permissions are never held next to
+  # third-party actions or a freshly built binary.
+  attest:
+    name: Attest build provenance
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: gui-bundle-*
+          path: release-artifacts
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: axis-portable-*
+          path: release-artifacts
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            release-artifacts/**/*.msi
+            release-artifacts/**/*.exe
+            release-artifacts/**/*.deb
+            release-artifacts/**/*.AppImage
+            release-artifacts/**/*.tar.gz
+            release-artifacts/**/*.zip

@@ -761,8 +761,6 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' && needs.dist-verify.result == 'success' }}
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@v7
         # fetch-depth: 0 — vox-build-meta derives the build number from
@@ -842,16 +840,6 @@ jobs:
             release-artifacts/release-manifest.v1.json
           if-no-files-found: error
 
-      # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
-      - name: Attest build provenance
-        if: github.event_name == 'push'
-        continue-on-error: true
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: |
-            release-artifacts/release-*/*
-            release-artifacts/checksums.txt
-
       - name: Create release with assets
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
@@ -879,3 +867,28 @@ jobs:
           # a plain tag (v1.2.3) is a real release and becomes latest.
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ !contains(github.ref_name, '-') }}
+
+  # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
+  # A job of its own so the signing permissions are never held next to
+  # third-party actions or a freshly built binary.
+  attest:
+    name: Attest build provenance
+    needs: publish
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-artifacts
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            release-artifacts/release-*/*
