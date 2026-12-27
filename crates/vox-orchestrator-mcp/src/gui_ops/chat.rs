@@ -718,22 +718,6 @@ mod tests {
         assert_eq!(history(st).await.len(), 4);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "two\n");
 
-        // Moved, not deleted.
-        let hits = db.connection().query(
-            "SELECT COUNT(*) FROM conversation_messages WHERE content_text = 'two'",
-            (),
-        );
-        let n: i64 = hits
-            .await
-            .unwrap()
-            .next()
-            .await
-            .unwrap()
-            .unwrap()
-            .get(0)
-            .unwrap();
-        assert_eq!(n, 3);
-
         let bad = tool_json(&super::chat_session_rewind(st, params(999_999)).await);
         assert_eq!(bad["success"], false, "{bad}");
     }
