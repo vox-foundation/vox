@@ -761,6 +761,8 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build-apple.result == 'success' && needs.dist-verify.result == 'success' }}
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         # fetch-depth: 0 — vox-build-meta derives the build number from
@@ -840,6 +842,16 @@ jobs:
             release-artifacts/release-manifest.v1.json
           if-no-files-found: error
 
+      # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
+      - name: Attest build provenance
+        if: github.event_name == 'push'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            release-artifacts/release-*/*
+            release-artifacts/checksums.txt
+
       - name: Create release with assets
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
@@ -853,6 +865,9 @@ jobs:
             release-artifacts/sbom.spdx.json
             scripts/install.sh
             scripts/install.ps1
+          body: |
+            These builds are not signed with a paid Apple or Microsoft certificate.
+            See [opening unsigned downloads](https://github.com/vox-foundation/vox/blob/main/docs/src/reference/installation.md#opening-unsigned-downloads).
           generate_release_notes: true
           fail_on_unmatched_files: false
           # softprops defaults to make_latest: true with no prerelease flag --

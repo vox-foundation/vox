@@ -267,6 +267,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
 
@@ -316,6 +318,14 @@ jobs:
           cat "$out"
           echo "Staged dist-release/:"
           ls -la dist-release
+
+      # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
+      - name: Attest build provenance
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist-release/*
 
       - name: Create release with assets
         uses: softprops/action-gh-release@v3
