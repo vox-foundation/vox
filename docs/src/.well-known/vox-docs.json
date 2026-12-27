@@ -136,7 +136,7 @@
       {
         "id": "ci",
         "label": "CI & governance",
-        "cli": 242,
+        "cli": 243,
         "mcp": 0,
         "surfaces": 2
       },
@@ -192,7 +192,7 @@
       {
         "id": "platform",
         "label": "Platform (other)",
-        "cli": 60,
+        "cli": 63,
         "mcp": 149,
         "surfaces": 3
       }

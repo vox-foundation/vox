@@ -1060,6 +1060,7 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `harness` | default | `commands::harness` |
 | `import-types` | default | `commands::import_ui::run_import_types` |
 | `import-ui` | default | `commands::import_ui::run_import_ui` |
+| `l10n` | default | `commands::l10n` |
 | `learner` | default | `commands::learner` |
 | `llm` | default | `commands::llm` |
 | `new` | default | `commands::new` |

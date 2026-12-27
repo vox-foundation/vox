@@ -1,0 +1,3 @@
+{
+  "compiler.diag.summary": "오류 {errors}개, 경고 {warnings}개"
+}
