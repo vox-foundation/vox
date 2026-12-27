@@ -20,10 +20,10 @@ const LSP_CONTRIBUTOR_MISSING_DETAIL: &str = "not built — run: cargo build -p 
 
 /// `vox-lsp binary` detail for an installed, non-contributor user: must not
 /// name `cargo` or a repo-relative path (spec §9.1) — neither applies to
-/// someone without a source checkout. `vox-lsp` is not part of any standard
-/// distribution bundle today, so there is no install-side remedy to offer;
-/// state that honestly instead of fabricating a command.
-const LSP_INSTALLED_MISSING_DETAIL: &str = "not found — vox-lsp is not included in standard installs yet; it currently ships only from a source checkout";
+/// someone without a source checkout. `voxup` installs it next to `vox`
+/// (`contracts/distribution/profiles.v1.yaml`), and releases attach it too.
+const LSP_INSTALLED_MISSING_DETAIL: &str =
+    "not found next to vox — run: voxup update, or download vox-lsp from the GitHub release";
 
 /// Persona-aware `vox-lsp binary` missing-detail, evaluated from an explicit
 /// start path.

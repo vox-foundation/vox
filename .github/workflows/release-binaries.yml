@@ -853,6 +853,9 @@ jobs:
             release-artifacts/sbom.spdx.json
             scripts/install.sh
             scripts/install.ps1
+          body: |
+            These builds are not signed with a paid Apple or Microsoft certificate.
+            See [opening unsigned downloads](https://github.com/vox-foundation/vox/blob/main/docs/src/reference/installation.md#opening-unsigned-downloads).
           generate_release_notes: true
           fail_on_unmatched_files: false
           # softprops defaults to make_latest: true with no prerelease flag --
@@ -864,3 +867,28 @@ jobs:
           # a plain tag (v1.2.3) is a real release and becomes latest.
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ !contains(github.ref_name, '-') }}
+
+  # Free proof of origin: `gh attestation verify <file> -R vox-foundation/vox`.
+  # A job of its own so the signing permissions are never held next to
+  # third-party actions or a freshly built binary.
+  attest:
+    name: Attest build provenance
+    needs: publish
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-artifacts
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            release-artifacts/release-*/*
