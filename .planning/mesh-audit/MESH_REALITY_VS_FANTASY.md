@@ -107,3 +107,44 @@ To maximize parallel `Neon`/`Helium` throughput with zero Cargo lock contention 
 | **Slice 3 Track C (Phase 699)** | `Neon` | `crates/vox-orchestrator/src/a2a/**`, `crates/vox-orchestrator/src/orchestrator/{observer_loop,scaling,agent/lifecycle_ops,core/mod}.rs`, `crates/vox-orchestrator-d/src/daemon_steps/run.rs` | Adaptive per-task timeouts, `CancellationToken` graceful shutdown, `MissedTickBehavior::Skip`/`Delay`, idle-capacity backpressure, `lease_gate` wiring, and `fencing_epoch` result-commit rejection (even when `delegate` is `None`). |
 | **Slice 3 Track D (Phase 699)** | `Helium` | `crates/vox-orchestrator/src/models/select.rs`, `crates/vox-actor-runtime/src/llm/{cascade,chat}.rs`, `crates/vox-orchestrator-mcp/src/llm_bridge/model_route_policy/resolve.rs` | Unified Clutch hybrid policy table (`local-only`, `local-first/cloud-burst`, `balanced`, `cloud-priority`), busy-LAN queue/wait threshold hold, `CloudFallbackPolicy` live wiring, dedicated `402` quota classification, `FallbackHop` provenance. |
 | **Slice 4 (Phase 700 — Gate)** | `Carbon` | Multi-process chaos integration tests, `crates/vox-ml-cli/src/commands/mesh_cli.rs` (+ `contracts/operations/catalog.v1.yaml`), `docs/src/**` | 5 live-socket chaos scenarios + inline telemetry report, Clavis-redacted `vox mesh verify-live` (`<= 64` tokens), doc SSOT sync, `vox-arch-check` + `vox ci secret-env-guard`. |
+
+## Live 2-Machine Mac ↔ Windows Doubt-Driven Verification (2026-12-27)
+
+### Hardware Telemetry & Mutual-Trust Pairing Proof
+
+| Node | Host Triple | GPU / VRAM | CPU / Free RAM | Loaded Local LLMs | Cloud Key (Redacted) | Reachable Peers |
+|---|---|---|---|---|---|---|
+| **Mac (`f62d35ba...`, `mac-gpu`)** | `aarch64-apple-darwin` | `Apple Silicon GPU` (`110101` MB total / `53817` MB free) | `65.03%` / `101976817664` B (`~95.0 GiB`) | `gemma4:31b-it-q8_0`, `qwen3-vl:8b`, `qwen3.8:27b`, `qwen4:35b-a3b-q4_K_M` | `openrouter_key_configured: true` | **`1`** (`ab5b4ea7c490ab4d77420a70321ab0c066558833790396041de185b7d6453f6b`) |
+| **Windows (`ab5b4ea7...`, `win-cpu`)** | `x86_64-pc-windows-msvc` | `Intel(R) UHD Graphics 630` (`0` MB dedicated / `3462` MB shared) | `4.39%` / `7267016704` B (`~6.77 GiB`) | `[]` | `openrouter_key_configured: true` | **`1`** (`f62d35ba3fa6245b39df9e5d44ab2d40be1c55420ff94b33c2eab0fbd69b8702`) |
+
+Both nodes mutually trusted each other (`sandboxed`) via `vox-ml-cli mesh join <ticket> --yes --label <name>`, verified symmetric bidirectional reachability over real `iroh` QUIC (`Windows → Mac`: `reachable_peers_count: 1` for `f62d35ba...`; `Mac → Windows`: `reachable_peers_count: 1` for `ab5b4ea7...`), and verified **live dead-peer drop detection**: immediately after stopping the Mac listener (`task-705`), Windows `verify-live` dropped from `1` → `0` (`reachable_peers: []`, zero stale cached peer reporting).
+
+### Doubt-Driven Findings Caught Live
+
+1. **Ephemeral UDP port drift on `mesh join` restart (Live Bug / Fragility):** Each `vox-ml-cli mesh join` invocation binds a fresh ephemeral UDP port and `swarm_discovery::sender` logs `no addresses for peer, not announcing`. When Windows probed the Mac listener (`task-705`) using the older ticket's stored port, `verify-live` returned `reachable_peers_count: 0`; immediately after re-running `vox-ml-cli mesh join <active-mac-ticket> --yes --label mac-gpu`, `verify-live` returned `reachable_peers_count: 1`.
+2. **No standalone `vox mesh exec` CLI verb + missing `vox` on Windows `PATH`:** Windows `mesh join` warned `vox_bin=vox error=program not found` at `InterpExecutor` construction (`vox-cli` is not installed on Windows `PATH`). Furthermore, `crates/vox-ml-cli/src/commands/mesh_cli.rs` exposes only `join`, `id`, `list`, `untrust`, `rotate`, and `verify-live` — live cross-machine `.vox` execution dispatch is currently library/orchestrator-level via `vox-mesh-transport`, not a direct CLI verb.
+3. **Binary version drift caught during pairing:** `./target/release/vox-ml-cli` (`1f274a4d4`) lacked `--features populi` (`unrecognized subcommand 'mesh'`), requiring `/Users/brbrainerd/.cargo/bin/vox-ml-cli` (`65f2dbdb1`).
+
+### Automated Transport Verification (`cargo test --broker-run-timeout 900 -p vox-mesh-transport`)
+
+Executed on 2026-12-27 (`exit 0`, duration `6m14s`, **`92 passed; 0 failed; 11 ignored`**):
+
+- **Unit (`lib`):** `59 passed; 0 failed` (including `mailbox::tests::independent_processes_cannot_overbook_inbox_capacity`).
+- **`tests/interp_executor.rs`:** `3 passed; 0 failed; 11 ignored` (the 11 slow binary-spawning tests are ignored by default).
+- **`tests/mailbox.rs`:** `7 passed; 0 failed` (untrusted sender rejection, redelivery dedup after lost ack, mid-connection trust revocation, offline peer queueing/delivery).
+- **`tests/security.rs`:** `23 passed; 0 failed` (untrusted peer executor/queue isolation, dropped peer eviction, untrust/external store removal closing live connections, payload size-cap refusal before transfer).
+
+### Live Cross-OS Remote `.vox` Execution Proof (`mesh exec`, 2026-12-27)
+
+Added `DEFAULT_LISTENER_PORT = 41920` / `bind_on_port` (`vox-mesh-transport`, `--port` / `VOX_MESH_PORT` on `mesh join`) and the direct `vox-ml-cli mesh exec <peer> <script.vox>` verb (`vox-mesh-transport`: `bind_on_port_reuses_fixed_udp_port_across_restarts` **`1 passed; 0 failed`**; `vox-ml-cli --features populi --lib mesh_cli`: **`8 passed; 0 failed`**).
+
+Executed `mesh_ping.vox` (`fn main() { print("mesh-exec-ok") }`) from Mac (`aarch64-apple-darwin`) to Windows (`win-cpu`, `ab5b4ea7...`) over real `iroh` QUIC (`vox/job/1`):
+
+1. **Before `vox.exe` was installed on Windows (fail-closed DDD proof, `exit 1`):**
+   ```json
+   {"peer":"ab5b4ea7c490ab4d77420a70321ab0c066558833790396041de185b7d6453f6b","ok":false,"output":"spawn vox: program not found"}
+   ```
+2. **After `vox.exe` (`vox 0.7.0+build.7340 (e961c9902)`) was installed on Windows (`exit 0`):**
+   ```json
+   {"peer":"ab5b4ea7c490ab4d77420a70321ab0c066558833790396041de185b7d6453f6b","ok":true,"output":"mesh-exec-ok\n"}
+   ```
