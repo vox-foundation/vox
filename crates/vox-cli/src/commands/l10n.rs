@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -328,7 +328,7 @@ fn plan_docs_delta(
 
 /// Dispatch `vox l10n` subcommands.
 pub async fn run(cmd: L10nCmd, global_json: bool) -> anyhow::Result<()> {
-    let repo_root = PathBuf::from(std::env::current_dir()?);
+    let repo_root = std::env::current_dir()?;
     match cmd {
         L10nCmd::Status => run_status(&repo_root, global_json),
         L10nCmd::Sync {

@@ -139,7 +139,7 @@ async fn translate_item_with_retries<B: TranslationBackend + ?Sized>(
     glossary: &GlossaryV1,
     system_prompt: &str,
     backend: &B,
-) -> Result<(DeltaItem, String, LockEntry), (DeltaItem, String)> {
+) -> Result<(DeltaItem, String, LockEntry), Box<(DeltaItem, String)>> {
     let mut feedback: Option<String> = None;
     let mut last_err = String::new();
     for _attempt in 0..3 {
@@ -177,7 +177,7 @@ async fn translate_item_with_retries<B: TranslationBackend + ?Sized>(
             }
         }
     }
-    Err((item.clone(), last_err))
+    Err(Box::new((item.clone(), last_err)))
 }
 
 /// Execute every item with up to 2 corrective retries (3 total attempts); fail closed on invalid output.
@@ -191,7 +191,7 @@ pub async fn execute_delta_with_retries(
     for item in &plan.items {
         match translate_item_with_retries(item, glossary, system_prompt, backend).await {
             Ok(ok) => outcome.translations.push(ok),
-            Err(err) => outcome.failed.push(err),
+            Err(err) => outcome.failed.push(*err),
         }
     }
     outcome
@@ -216,7 +216,7 @@ where
             if let Some(joined) = set.join_next().await {
                 match joined {
                     Ok(Ok(ok)) => outcome.translations.push(ok),
-                    Ok(Err(err)) => outcome.failed.push(err),
+                    Ok(Err(err)) => outcome.failed.push(*err),
                     Err(join_err) => {
                         let dummy = DeltaItem {
                             namespace: "unknown".into(),
@@ -249,7 +249,7 @@ where
     while let Some(joined) = set.join_next().await {
         match joined {
             Ok(Ok(ok)) => outcome.translations.push(ok),
-            Ok(Err(err)) => outcome.failed.push(err),
+            Ok(Err(err)) => outcome.failed.push(*err),
             Err(join_err) => {
                 let dummy = DeltaItem {
                     namespace: "unknown".into(),
