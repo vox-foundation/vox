@@ -764,6 +764,84 @@ impl VoxDb {
             .await
     }
 
+    /// Rewind a GUI session: every message after `message_id` is moved (not deleted) into
+    /// an `origin_surface = 'rewound'` conversation, from both the display transcript and
+    /// the workspace transcript the model's context is hydrated from. Message ids are one
+    /// global sequence, so one id cuts both. Returns `(kept, dropped, archive_session_id)`
+    /// counted on the display transcript, or `None` when the session has no such message.
+    pub async fn chat_rewind_gui_session(
+        &self,
+        external_session_id: &str,
+        repository_id: &str,
+        message_id: i64,
+    ) -> Result<Option<(usize, usize, Option<String>)>, StoreError> {
+        let Some(gui) = self
+            .chat_find_gui_conversation_id(external_session_id)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let mut rows = self
+            .connection()
+            .query(
+                "SELECT COALESCE(SUM(id <= ?2), 0), COALESCE(SUM(id > ?2), 0),
+                        COALESCE(SUM(id = ?2), 0)
+                 FROM conversation_messages WHERE conversation_id = ?1",
+                params![gui, message_id],
+            )
+            .await?;
+        let db_err = |e: turso::Error| StoreError::Db(e.to_string());
+        let row = rows.next().await?;
+        let Some(row) = row else { return Ok(None) };
+        let kept: i64 = row.get(0).map_err(db_err)?;
+        let dropped: i64 = row.get(1).map_err(db_err)?;
+        let found: i64 = row.get(2).map_err(db_err)?;
+        drop(rows);
+        if found == 0 {
+            return Ok(None);
+        }
+
+        let archive = format!("{external_session_id}~rewound-after-{message_id}");
+        let (sid, repo, name) = (
+            external_session_id.to_string(),
+            repository_id.to_string(),
+            archive.clone(),
+        );
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        let moved = breaker
+            .call(|| async move {
+                conn.execute(
+                    "INSERT INTO conversations (title, external_session_id, origin_surface)
+                     VALUES ('Rewound messages', ?1, 'rewound')",
+                    params![name.as_str()],
+                )
+                .await?;
+                let target = conn.last_insert_rowid();
+                let moved = conn
+                    .execute(
+                        "UPDATE conversation_messages SET conversation_id = ?1
+                         WHERE id > ?2 AND conversation_id IN (
+                             SELECT id FROM conversations
+                             WHERE external_session_id = ?3
+                               AND (origin_surface = 'gui' OR repository_id = ?4))",
+                        params![target, message_id, sid.as_str(), repo.as_str()],
+                    )
+                    .await?;
+                if moved == 0 {
+                    conn.execute("DELETE FROM conversations WHERE id = ?1", params![target])
+                        .await?;
+                }
+                Ok::<u64, StoreError>(moved)
+            })
+            .await?;
+        Ok(Some((
+            kept as usize,
+            dropped as usize,
+            (moved > 0).then_some(archive),
+        )))
+    }
+
     /// Load messages for a GUI session (by external session id).
     pub async fn chat_get_gui_messages(
         &self,

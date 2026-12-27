@@ -1758,7 +1758,7 @@ operations:
   - rewind
   status: active
   latin_ns: null
-  product_lane: platform
+  product_lane: ai
   feature_gate: null
   catalog_group: null
   ref_cli_required: false
@@ -1770,7 +1770,7 @@ operations:
   - sessions
   status: active
   latin_ns: null
-  product_lane: platform
+  product_lane: ai
   feature_gate: null
   catalog_group: null
   ref_cli_required: false

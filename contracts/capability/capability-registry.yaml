@@ -2552,8 +2552,8 @@ curated:
   - fork
   parameters: null
 - id: cli.chat.history
-  title: Chat History
-  description_human: Retrieve the full chat history for the current session.
+  title: Chat Session Get
+  description_human: Read one GUI chat session's display transcript.
   description_model: null
   intent_tags: []
   side_effect_class: read_only
@@ -2589,8 +2589,8 @@ curated:
   parameters: null
 - id: cli.chat.rewind
   title: Chat Rewind
-  description_human: null
-  description_model: CLI operation `vox chat rewind`
+  description_human: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
+  description_model: null
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -2607,8 +2607,8 @@ curated:
   parameters: null
 - id: cli.chat.sessions
   title: Chat Sessions
-  description_human: null
-  description_model: CLI operation `vox chat sessions`
+  description_human: List GUI chat sessions, newest first.
+  description_model: null
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -21748,6 +21748,38 @@ curated:
   mcp_tool: vox_chat_session_create
   cli_path: null
   parameters: null
+- id: mcp.vox_chat_session_get
+  title: Chat Session Get
+  description_human: null
+  description_model: Read one GUI chat session's display transcript.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_session_get
+  cli_path: null
+  parameters: null
+- id: mcp.vox_chat_session_list
+  title: Chat Sessions
+  description_human: null
+  description_model: List GUI chat sessions, newest first.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_session_list
+  cli_path: null
+  parameters: null
 - id: mcp.vox_chat_session_rename
   title: Chat Session Rename
   description_human: null
@@ -21762,6 +21794,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_chat_session_rename
+  cli_path: null
+  parameters: null
+- id: mcp.vox_chat_session_rewind
+  title: Chat Rewind
+  description_human: null
+  description_model: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_session_rewind
   cli_path: null
   parameters: null
 - id: mcp.vox_chat_stream_cancel

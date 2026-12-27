@@ -109,14 +109,15 @@ pub struct ArenaVoteOutcomeDto {
     pub telemetry_queued: bool,
 }
 
-/// Outcome of rewinding a chat session to an earlier turn checkpoint (`BRANCH-REWIND-02`).
+/// Outcome of rewinding a chat session to an earlier message (`BRANCH-REWIND-02`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRewindOutcomeDto {
     pub session_id: String,
     pub rewound_to_message_id: i64,
     pub kept_messages: usize,
     pub dropped_messages: usize,
-    pub vcs_checkpoint_op_id: String,
+    /// Where the dropped messages were moved; `None` when nothing came after the target.
+    pub archive_session_id: Option<String>,
 }
 
 impl ChatMessageDto {

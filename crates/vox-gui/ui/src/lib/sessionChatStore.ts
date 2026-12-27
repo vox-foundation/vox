@@ -44,7 +44,7 @@ export type SessionChatAction =
   | { type: 'submitResolved'; sessionId: string; runId: string; taskId: string }
   | { type: 'failRun'; sessionId: string; runId: string; error: string }
   | { type: 'agentEvent'; event: AgentEventFrame }
-  | { type: 'hydrate'; sessionId: string; messages: ChatMessage[] }
+  | { type: 'hydrate'; sessionId: string; messages: ChatMessage[]; replace?: boolean }
   | { type: 'chatPending'; sessionId: string; tempId: string; userText: string }
   | {
       type: 'chatReplySettled';
@@ -233,7 +233,7 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
     case 'hydrate': {
       const sid = action.sessionId;
       const existing = store.sessions[sid];
-      if (existing && existing.messages.length > 0) return store;
+      if (!action.replace && existing && existing.messages.length > 0) return store;
       return withSession(store, sid, {
         ...initialChatState,
         messages: action.messages,

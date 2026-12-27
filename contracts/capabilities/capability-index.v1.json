@@ -6736,9 +6736,9 @@
     {
       "id": "cli.chat.history",
       "kind": "cli",
-      "title": "Chat History",
-      "summary": "Retrieve the full chat history for the current session.",
-      "op_id": "chat.history",
+      "title": "Chat Session Get",
+      "summary": "Read one GUI chat session's display transcript.",
+      "op_id": "chat.session.get",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -6773,7 +6773,7 @@
       ],
       "skills": [],
       "equivalents": [
-        "mcp.vox_chat_history"
+        "mcp.vox_chat_session_get"
       ],
       "refs": [],
       "coverage": {
@@ -6835,11 +6835,11 @@
       "id": "cli.chat.rewind",
       "kind": "cli",
       "title": "Chat Rewind",
-      "summary": "CLI operation `vox chat rewind`",
+      "summary": "Rewind a GUI chat session to a message; later messages leave history and model context but are kept.",
       "op_id": "chat.rewind",
       "status": "active",
       "domain": "orchestrator",
-      "product_lane": "platform",
+      "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
@@ -6870,7 +6870,9 @@
         }
       ],
       "skills": [],
-      "equivalents": [],
+      "equivalents": [
+        "mcp.vox_chat_session_rewind"
+      ],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -6883,11 +6885,11 @@
       "id": "cli.chat.sessions",
       "kind": "cli",
       "title": "Chat Sessions",
-      "summary": "CLI operation `vox chat sessions`",
+      "summary": "List GUI chat sessions, newest first.",
       "op_id": "chat.sessions",
       "status": "active",
       "domain": "orchestrator",
-      "product_lane": "platform",
+      "product_lane": "ai",
       "side_effect_class": "read_only",
       "tier": "advanced",
       "cli": {
@@ -6918,7 +6920,9 @@
         }
       ],
       "skills": [],
-      "equivalents": [],
+      "equivalents": [
+        "mcp.vox_chat_session_list"
+      ],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -57112,9 +57116,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.chat.history"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -57382,6 +57384,96 @@
       }
     },
     {
+      "id": "mcp.vox_chat_session_get",
+      "kind": "mcp_tool",
+      "title": "Chat Session Get",
+      "summary": "Read one GUI chat session's display transcript.",
+      "op_id": "chat.session.get",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_session_get"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.chat.history"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_chat_session_list",
+      "kind": "mcp_tool",
+      "title": "Chat Sessions",
+      "summary": "List GUI chat sessions, newest first.",
+      "op_id": "chat.sessions",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_session_list"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.chat.sessions"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_chat_session_rename",
       "kind": "mcp_tool",
       "title": "Chat Session Rename",
@@ -57416,6 +57508,51 @@
       ],
       "skills": [],
       "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_chat_session_rewind",
+      "kind": "mcp_tool",
+      "title": "Chat Rewind",
+      "summary": "Rewind a GUI chat session to a message; later messages leave history and model context but are kept.",
+      "op_id": "chat.rewind",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_session_rewind"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.chat.rewind"
+      ],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -71984,7 +72121,10 @@
         "mcp.vox_chat_session_append",
         "mcp.vox_chat_session_archive",
         "mcp.vox_chat_session_create",
+        "mcp.vox_chat_session_get",
+        "mcp.vox_chat_session_list",
         "mcp.vox_chat_session_rename",
+        "mcp.vox_chat_session_rewind",
         "mcp.vox_chat_stream_cancel",
         "mcp.vox_chat_stream_resume"
       ],

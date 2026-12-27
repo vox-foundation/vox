@@ -164,8 +164,8 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox chat fork` | active | — | — | platform | — |
 | `vox chat history` | active | — | — | ai | — |
 | `vox chat posture` | active | — | — | platform | — |
-| `vox chat rewind` | active | — | — | platform | — |
-| `vox chat sessions` | active | — | — | platform | — |
+| `vox chat rewind` | active | — | — | ai | — |
+| `vox chat sessions` | active | — | — | ai | — |
 | `vox check` | active | — | fabrica | app | — |
 | `vox ci` | active | — | ci | platform | — |
 | `vox ci affected-crates` | active | — | ci | platform | — |

@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::gui_ops::dto::chat::{ChatMessageDto, ChatSessionDto};
+use crate::gui_ops::dto::chat::{ChatMessageDto, ChatRewindOutcomeDto, ChatSessionDto};
 use crate::gui_ops::{api_db, enforce_dashboard_surface, require_db};
 use crate::http_gateway::GatewayState;
 use crate::http_gateway::dashboard_api::enforce_dashboard_read;
@@ -56,6 +56,28 @@ pub struct ChatSessionArchiveParams {
     pub archived: bool,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ChatSessionListParams {
+    #[serde(default)]
+    pub limit: Option<usize>,
+    #[serde(default)]
+    pub include_archived: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ChatSessionGetParams {
+    pub session_id: String,
+    #[serde(default)]
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ChatSessionRewindParams {
+    pub session_id: String,
+    /// Last message to keep; everything after it leaves the history and the model context.
+    pub message_id: i64,
+}
+
 fn fail<T: serde::Serialize>(msg: impl Into<String>, remediation: &str) -> String {
     ToolResult::<T>::err_with_remediation(msg.into(), remediation).to_json()
 }
@@ -90,6 +112,115 @@ pub async fn chat_session_create(state: &ServerState, p: ChatSessionCreateParams
         })
         .to_json(),
         Err(e) => fail::<ChatSessionDto>(e.to_string(), REM_CHAT_DB),
+    }
+}
+
+async fn list_sessions(
+    db: &vox_db::VoxDb,
+    limit: Option<usize>,
+    include_archived: Option<bool>,
+) -> Result<Vec<ChatSessionDto>, vox_db::StoreError> {
+    let rows = db
+        .chat_list_gui_sessions(
+            limit.unwrap_or(DEFAULT_SESSION_LIMIT),
+            include_archived.unwrap_or(false),
+        )
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(conversation_id, title, session_id, updated_at, message_count, repository_id)| {
+                ChatSessionDto {
+                    session_id,
+                    title,
+                    updated_at,
+                    message_count,
+                    conversation_id,
+                    repository_id,
+                    parent_session_id: None,
+                    fork_from_message_id: None,
+                }
+            },
+        )
+        .collect())
+}
+
+async fn session_messages(
+    db: &vox_db::VoxDb,
+    session_id: &str,
+    limit: Option<usize>,
+) -> Result<Vec<ChatMessageDto>, vox_db::StoreError> {
+    let rows = db
+        .chat_get_gui_messages(session_id, limit.unwrap_or(DEFAULT_MESSAGE_LIMIT))
+        .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, role, content, created_at, payload)| {
+            ChatMessageDto::from_row(id, role, content, created_at, payload.as_deref())
+        })
+        .collect())
+}
+
+/// `vox_chat_session_list`: GUI chat sessions, newest first.
+pub async fn chat_session_list(state: &ServerState, p: ChatSessionListParams) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return fail::<Vec<ChatSessionDto>>(e, REM_CHAT_DB),
+    };
+    match list_sessions(db, p.limit, p.include_archived).await {
+        Ok(sessions) => ToolResult::ok(sessions).to_json(),
+        Err(e) => fail::<Vec<ChatSessionDto>>(e.to_string(), REM_CHAT_DB),
+    }
+}
+
+/// `vox_chat_session_get`: one GUI session's transcript, oldest first.
+pub async fn chat_session_get(state: &ServerState, p: ChatSessionGetParams) -> String {
+    if p.session_id.trim().is_empty() {
+        return fail::<Vec<ChatMessageDto>>("session_id must not be empty", REM_CHAT_INPUT);
+    }
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return fail::<Vec<ChatMessageDto>>(e, REM_CHAT_DB),
+    };
+    match session_messages(db, &p.session_id, p.limit).await {
+        Ok(messages) => ToolResult::ok(messages).to_json(),
+        Err(e) => fail::<Vec<ChatMessageDto>>(e.to_string(), REM_CHAT_DB),
+    }
+}
+
+/// `vox_chat_session_rewind`: keep messages up to `message_id`, set the rest aside.
+/// Conversation only: workspace files are not touched.
+pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return fail::<ChatRewindOutcomeDto>(e, REM_CHAT_DB),
+    };
+    let repo = state.repository.repository_id.as_str();
+    match db
+        .chat_rewind_gui_session(&p.session_id, repo, p.message_id)
+        .await
+    {
+        Ok(Some((kept_messages, dropped_messages, archive_session_id))) => {
+            if let Err(e) = crate::chat_tools::forget_session_context(state, &p.session_id) {
+                return fail::<ChatRewindOutcomeDto>(e, REM_CHAT_DB);
+            }
+            ToolResult::ok(ChatRewindOutcomeDto {
+                session_id: p.session_id,
+                rewound_to_message_id: p.message_id,
+                kept_messages,
+                dropped_messages,
+                archive_session_id,
+            })
+            .to_json()
+        }
+        Ok(None) => fail::<ChatRewindOutcomeDto>(
+            format!(
+                "message {} not found in session {}",
+                p.message_id, p.session_id
+            ),
+            "Take a message id from the session history.",
+        ),
+        Err(e) => fail::<ChatRewindOutcomeDto>(e.to_string(), REM_CHAT_DB),
     }
 }
 
@@ -227,30 +358,8 @@ pub async fn get_chat_sessions(
         Ok(db) => db,
         Err(e) => return e,
     };
-    match db
-        .chat_list_gui_sessions(
-            q.limit.unwrap_or(DEFAULT_SESSION_LIMIT),
-            q.include_archived.unwrap_or(false),
-        )
-        .await
-    {
-        Ok(rows) => ok(rows
-            .into_iter()
-            .map(
-                |(conversation_id, title, session_id, updated_at, message_count, repository_id)| {
-                    ChatSessionDto {
-                        session_id,
-                        title,
-                        updated_at,
-                        message_count,
-                        conversation_id,
-                        repository_id,
-                        parent_session_id: None,
-                        fork_from_message_id: None,
-                    }
-                },
-            )
-            .collect::<Vec<_>>()),
+    match list_sessions(&db, q.limit, q.include_archived).await {
+        Ok(sessions) => ok(sessions),
         Err(e) => err("db_error", &e.to_string()),
     }
 }
@@ -270,16 +379,8 @@ pub async fn get_chat_messages(
         Ok(db) => db,
         Err(e) => return e,
     };
-    match db
-        .chat_get_gui_messages(&session_id, q.limit.unwrap_or(DEFAULT_MESSAGE_LIMIT))
-        .await
-    {
-        Ok(rows) => ok(rows
-            .into_iter()
-            .map(|(id, role, content, created_at, payload)| {
-                ChatMessageDto::from_row(id, role, content, created_at, payload.as_deref())
-            })
-            .collect::<Vec<_>>()),
+    match session_messages(&db, &session_id, q.limit).await {
+        Ok(messages) => ok(messages),
         Err(e) => err("db_error", &e.to_string()),
     }
 }
@@ -376,6 +477,29 @@ mod tests {
         assert_eq!(msgs[1]["model_id"], "m/x");
         assert_eq!(msgs[1]["latency_ms"], 7);
 
+        let tool = tool_json(
+            &super::chat_session_list(
+                st,
+                super::ChatSessionListParams {
+                    limit: None,
+                    include_archived: None,
+                },
+            )
+            .await,
+        );
+        assert!(listed(&tool, &sid), "{tool}");
+        let tool = tool_json(
+            &super::chat_session_get(
+                st,
+                super::ChatSessionGetParams {
+                    session_id: sid.clone(),
+                    limit: None,
+                },
+            )
+            .await,
+        );
+        assert_eq!(tool["data"].as_array().map(Vec::as_slice), Some(&msgs[..]));
+
         let renamed = tool_json(
             &super::chat_session_rename(
                 st,
@@ -412,6 +536,88 @@ mod tests {
             true
         );
         assert!(listed(&sessions(&gs, false).await, &sid));
+    }
+
+    #[tokio::test]
+    async fn rewind_removes_later_turns_from_history_and_model_context() {
+        let (gs, db) = gateway_with_memory_db().await;
+        let st = gs.server_state();
+        let sid = "rewind-me";
+        let repo = st.repository.repository_id.clone();
+        // Two turns, each in the display transcript and the model's workspace transcript.
+        let mut ids = Vec::new();
+        for turn in ["one", "two"] {
+            let append = |role: &str| super::ChatSessionAppendParams {
+                session_id: sid.into(),
+                role: role.into(),
+                content: turn.into(),
+                metadata_json: None,
+            };
+            tool_json(&super::chat_session_append(st, append("user")).await);
+            let conv = db
+                .chat_ensure_workspace_conversation(&repo, sid, None, "mcp")
+                .await
+                .unwrap();
+            db.chat_append_workspace_message(conv, turn, "user", turn, None, None, None, None)
+                .await
+                .unwrap();
+            let reply = tool_json(&super::chat_session_append(st, append("assistant")).await);
+            ids.push(reply["data"]["id"].as_i64().unwrap());
+        }
+        async fn history(st: &crate::server_state::ServerState) -> Vec<String> {
+            let p = super::ChatSessionGetParams {
+                session_id: "rewind-me".into(),
+                limit: None,
+            };
+            tool_json(&super::chat_session_get(st, p).await)["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m["content"].as_str().unwrap().to_string())
+                .collect()
+        }
+        async fn context(st: &crate::server_state::ServerState) -> String {
+            let p = crate::chat_tools::ChatHistoryParams {
+                session_id: "rewind-me".into(),
+                trace_id: None,
+            };
+            crate::chat_tools::chat_history(st, p).await
+        }
+        assert!(context(st).await.contains("two"));
+
+        let params = |message_id| super::ChatSessionRewindParams {
+            session_id: sid.into(),
+            message_id,
+        };
+        let out = tool_json(&super::chat_session_rewind(st, params(ids[0])).await);
+        assert_eq!(out["data"]["dropped_messages"], 2, "{out}");
+        assert!(out["data"]["archive_session_id"].is_string(), "{out}");
+
+        assert!(history(st).await.iter().all(|c| c == "one"));
+        let context = context(st).await;
+        assert!(
+            context.contains("one") && !context.contains("two"),
+            "{context}"
+        );
+
+        // Moved, not deleted.
+        let hits = db.connection().query(
+            "SELECT COUNT(*) FROM conversation_messages WHERE content_text = 'two'",
+            (),
+        );
+        let n: i64 = hits
+            .await
+            .unwrap()
+            .next()
+            .await
+            .unwrap()
+            .unwrap()
+            .get(0)
+            .unwrap();
+        assert_eq!(n, 3);
+
+        let bad = tool_json(&super::chat_session_rewind(st, params(999_999)).await);
+        assert_eq!(bad["success"], false, "{bad}");
     }
 
     #[tokio::test]

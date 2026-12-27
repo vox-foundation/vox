@@ -15,6 +15,7 @@ pub mod system_prompt_vars;
 pub mod term_mentions;
 mod turn_events;
 
+pub(crate) use history::forget_session_context;
 pub use history::{
     chat_compact_up_to, chat_edit_message_in_place, chat_history, chat_queue_steer,
     chat_regenerate, chat_stream_cancel, chat_stream_resume,

@@ -61,11 +61,13 @@ pub enum ChatSubcmd {
         #[arg(long)]
         json: bool,
     },
-    /// Rewind a chat session to a prior turn index.
+    /// Rewind a session: later messages leave the history and the model's context
+    /// (they are kept in the database). Files are not restored.
     Rewind {
         session_id: String,
-        #[arg(long)]
-        turn: usize,
+        /// Id of the last message to keep (see `vox chat history`).
+        #[arg(long = "to")]
+        message_id: i64,
         #[arg(long)]
         json: bool,
     },
@@ -253,44 +255,120 @@ pub fn verify_vox_snippet(source: &str) -> std::result::Result<(), String> {
     }
 }
 
+// Every daemon tool `vox chat` calls; a test checks this file names no tool the registry lacks.
+const LIST_TOOL: &str = "vox_chat_session_list";
+const GET_TOOL: &str = "vox_chat_session_get";
+const CREATE_TOOL: &str = "vox_chat_session_create";
+const APPEND_TOOL: &str = "vox_chat_session_append";
+const REWIND_TOOL: &str = "vox_chat_session_rewind";
+const PREF_GET_TOOL: &str = "vox_gui_preference_get";
+
 async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
-    let client = crate::daemon_tool::daemon_client().await?;
-    let (tool, payload, compact) = match sub {
-        ChatSubcmd::Sessions { json } => ("vox_chat_session_list", serde_json::json!({}), json),
+    use crate::daemon_tool::{daemon_client, tool_call};
+    let client = daemon_client().await?;
+    let (data, compact) = match sub {
+        ChatSubcmd::Sessions { json } => (
+            tool_call(&client, LIST_TOOL, serde_json::json!({})).await?,
+            json,
+        ),
         ChatSubcmd::History { session_id, json } => (
-            "vox_chat_session_get",
-            serde_json::json!({ "session_id": session_id }),
+            tool_call(
+                &client,
+                GET_TOOL,
+                serde_json::json!({ "session_id": session_id }),
+            )
+            .await?,
             json,
         ),
-        ChatSubcmd::Fork { session_id, json } => (
-            "vox_chat_session_fork",
-            serde_json::json!({ "session_id": session_id }),
-            json,
-        ),
+        // Client-side copy, as the GUI forks (`chat_arena_branch::fork_session_impl`).
+        ChatSubcmd::Fork { session_id, json } => {
+            // ponytail: one call per message; a server-side copy if long forks are slow.
+            let messages = tool_call(
+                &client,
+                GET_TOOL,
+                serde_json::json!({ "session_id": session_id, "limit": u32::MAX }),
+            )
+            .await?;
+            let messages = messages.as_array().context("transcript is not a list")?;
+            if messages.is_empty() {
+                bail!("no messages in session {session_id}");
+            }
+            let fork = tool_call(
+                &client,
+                CREATE_TOOL,
+                serde_json::json!({ "title": format!("Fork of {session_id}") }),
+            )
+            .await?;
+            for message in messages {
+                tool_call(
+                    &client,
+                    APPEND_TOOL,
+                    forked_append(&fork["session_id"], &session_id, message),
+                )
+                .await?;
+            }
+            (fork, json)
+        }
         ChatSubcmd::Rewind {
             session_id,
-            turn,
+            message_id,
             json,
         } => (
-            "vox_chat_session_rewind",
-            serde_json::json!({ "session_id": session_id, "turn": turn }),
+            tool_call(
+                &client,
+                REWIND_TOOL,
+                serde_json::json!({ "session_id": session_id, "message_id": message_id }),
+            )
+            .await?,
             json,
         ),
         ChatSubcmd::Posture { session_id, json } => {
-            let mut body = serde_json::json!({});
-            if let Some(id) = session_id {
-                body["session_id"] = serde_json::json!(id);
+            let mut posture = serde_json::json!({});
+            // Session key first, then the default, as the GUI reads it.
+            for id in session_id.as_deref().into_iter().chain(["default"]) {
+                let raw = tool_call(
+                    &client,
+                    PREF_GET_TOOL,
+                    serde_json::json!({ "key": format!("gui.chat_posture.{id}") }),
+                )
+                .await?;
+                if let Some(raw) = raw.as_str().filter(|s| !s.trim().is_empty()) {
+                    posture = serde_json::from_str(raw).context("stored chat posture")?;
+                    break;
+                }
             }
-            ("vox_chat_posture_get", body, json)
+            (posture, json)
         }
     };
-    let data = crate::daemon_tool::tool_call(&client, tool, payload).await?;
     if compact {
         println!("{}", serde_json::to_string(&data)?);
     } else {
         println!("{}", serde_json::to_string_pretty(&data)?);
     }
     Ok(())
+}
+
+/// Append arguments that copy `message` (a `ChatMessageDto`) into session `fork_id`.
+fn forked_append(
+    fork_id: &serde_json::Value,
+    source_id: &str,
+    message: &serde_json::Value,
+) -> serde_json::Value {
+    let mut meta = serde_json::json!({ "forked_from_session_id": source_id });
+    for key in [
+        "model_id",
+        "latency_ms",
+        "selection_reason",
+        "vcs_checkpoint_op_id",
+    ] {
+        meta[key] = message[key].clone();
+    }
+    serde_json::json!({
+        "session_id": fork_id,
+        "role": message["role"],
+        "content": message["content"],
+        "metadata_json": meta.to_string(),
+    })
 }
 
 /// Run `vox chat`: send `args.message` (with optional `args.system` prompt) to
@@ -1120,12 +1198,43 @@ mod tests {
             sessions.subcmd,
             Some(ChatSubcmd::Sessions { json: true })
         ));
-        let rewind = ChatArgs::try_parse_from(["chat", "rewind", "s1", "--turn", "2"])
+        let rewind = ChatArgs::try_parse_from(["chat", "rewind", "s1", "--to", "42"])
             .expect("rewind subcommand should parse");
         assert!(matches!(
             rewind.subcmd,
-            Some(ChatSubcmd::Rewind { turn: 2, .. })
+            Some(ChatSubcmd::Rewind { message_id: 42, .. })
         ));
+    }
+
+    #[test]
+    fn every_tool_name_in_chat_is_in_the_mcp_registry() {
+        let names: Vec<&str> = include_str!("chat.rs")
+            .split('"')
+            .filter(|s| {
+                s.strip_prefix("vox_").is_some_and(|r| {
+                    !r.is_empty() && r.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                })
+            })
+            .collect();
+        assert!(names.contains(&LIST_TOOL), "scan found nothing: {names:?}");
+        for name in names {
+            assert!(
+                vox_mcp_registry::registry_entry(name).is_some(),
+                "`{name}` is not in contracts/mcp/tool-registry.canonical.yaml"
+            );
+        }
+    }
+
+    #[test]
+    fn forked_append_keeps_content_and_records_the_source() {
+        let message = serde_json::json!({"role": "user", "content": "hi", "model_id": "m/x"});
+        let args = forked_append(&serde_json::json!("new"), "old", &message);
+        assert_eq!(args["session_id"], "new");
+        assert_eq!(args["content"], "hi");
+        let meta: serde_json::Value =
+            serde_json::from_str(args["metadata_json"].as_str().unwrap()).unwrap();
+        assert_eq!(meta["model_id"], "m/x");
+        assert_eq!(meta["forked_from_session_id"], "old");
     }
 
     #[test]

@@ -21,6 +21,12 @@ fn persist_history_to_context(
     Ok(())
 }
 
+/// Drop the cached model context for a session, so the next turn rehydrates from the DB.
+pub(crate) fn forget_session_context(state: &ServerState, session_id: &str) -> Result<(), String> {
+    let (session_id, _) = normalize_chat_session_id(Some(session_id));
+    persist_history_to_context(state, &format!("chat_history:{session_id}"), &[])
+}
+
 /// Resolve a transcript message index by exact `id`, stripped `:user`/`:asst` suffix, or 1-based GUI numeric row ID (`T3-GUI-PIPELINE-01`).
 fn find_transcript_message_index(
     history: &[ChatTranscriptEntry],

@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 438
+**Total tools:** 441
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -116,7 +116,10 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_chat_session_append` | ai |  | No | Append one message to a GUI chat session's display transcript, creating the session on first use. |
 | `vox_chat_session_archive` | ai |  | No | Archive a GUI chat session, or restore an archived one with archived=false. |
 | `vox_chat_session_create` | ai |  | No | Create a GUI chat session (display transcript) tagged with the server repository. |
+| `vox_chat_session_get` | ai |  | No | Read one GUI chat session's display transcript. |
+| `vox_chat_session_list` | ai |  | No | List GUI chat sessions, newest first. |
 | `vox_chat_session_rename` | ai |  | No | Rename a GUI chat session. |
+| `vox_chat_session_rewind` | ai |  | No | Rewind a GUI chat session to a message; later messages leave history and model context but are kept. |
 | `vox_chat_stream_cancel` | ai |  | No | Cancel the in-flight resumable turn stream for a chat session. |
 | `vox_chat_stream_resume` | ai |  | No | Return accumulated resumable turn-stream text and sequenced chunks after a char offset or sequence number for a chat session. |
 | `vox_check` | app |  | No | CLI operation `vox check` |

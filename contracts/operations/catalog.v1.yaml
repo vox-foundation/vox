@@ -5598,17 +5598,7 @@ operations:
     exposure: public
     requires:
     - db
-  cli:
-    path:
-    - chat
-    - history
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
+  cli: null
 - id: chat.message
   title: Chat Message
   description: Send a chat message to the Vox AI. Resolves @mentions, injects editor context, queries LLM, persists history.
@@ -5742,6 +5732,38 @@ operations:
     requires:
     - db
   cli: null
+- id: chat.session.get
+  title: Chat Session Get
+  description: Read one GUI chat session's display transcript.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_session_get
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - db
+  cli:
+    path:
+    - chat
+    - history
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: chat.session.rename
   title: Chat Session Rename
   description: Rename a GUI chat session.
@@ -5862,9 +5884,9 @@ operations:
     reachability_required: null
 - id: chat.rewind
   title: Chat Rewind
-  description: CLI operation `vox chat rewind`
+  description: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
   description_human: null
-  product_lane: platform
+  product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -5875,7 +5897,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_chat_session_rewind
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
   cli:
     path:
     - chat
@@ -5889,9 +5916,9 @@ operations:
     reachability_required: null
 - id: chat.sessions
   title: Chat Sessions
-  description: CLI operation `vox chat sessions`
+  description: List GUI chat sessions, newest first.
   description_human: null
-  product_lane: platform
+  product_lane: ai
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -5902,7 +5929,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_chat_session_list
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - db
   cli:
     path:
     - chat
