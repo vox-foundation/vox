@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T14:34:52.537411+00:00",
+  "generated_at": "2026-12-27T19:12:45.156011153+00:00",
   "inventory_claim_count": 241,
   "findings_total": 241,
   "findings_open": 241,
@@ -17,8 +17,8 @@
   "open_p0": 0,
   "open_p1": 241,
   "corpus_pages_scanned": 1119,
-  "total_mentions_extracted": 39003,
-  "resolved_mentions_count": 27044,
+  "total_mentions_extracted": 39005,
+  "resolved_mentions_count": 27046,
   "dead_mentions_count": 241,
   "health_status": "deficits_found"
 }

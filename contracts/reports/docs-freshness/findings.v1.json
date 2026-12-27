@@ -126,10 +126,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0119",
+      "id": "doc-deficit-0038",
       "claim_ids": [
         "vox-17a8c3f2d8b00000-0000000000000001",
-        "claim-mention-0119"
+        "claim-mention-0038"
       ],
       "doc_paths": [
         "docs/src/api/vox-actor-runtime.generated.md"
@@ -157,10 +157,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0112",
+      "id": "doc-deficit-0051",
       "claim_ids": [
         "docs/src/reference/lexicon.md",
-        "claim-mention-0112"
+        "claim-mention-0051"
       ],
       "doc_paths": [
         "docs/src/api/vox-ast.generated.md"
@@ -188,10 +188,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0122",
+      "id": "doc-deficit-0043",
       "claim_ids": [
         "vox audit all",
-        "claim-mention-0122"
+        "claim-mention-0043"
       ],
       "doc_paths": [
         "docs/src/api/vox-audit.generated.md"
@@ -219,10 +219,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0121",
+      "id": "doc-deficit-0042",
       "claim_ids": [
         "vox audit all",
-        "claim-mention-0121"
+        "claim-mention-0042"
       ],
       "doc_paths": [
         "docs/src/api/vox-audit.generated.md"
@@ -250,10 +250,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0114",
+      "id": "doc-deficit-0054",
       "claim_ids": [
         "tests/tsconfig.json",
-        "claim-mention-0114"
+        "claim-mention-0054"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli-tests.generated.md"
@@ -281,10 +281,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0138",
+      "id": "doc-deficit-0056",
       "claim_ids": [
         "vox-codegen-svelte",
-        "claim-mention-0138"
+        "claim-mention-0056"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -312,10 +312,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0141",
+      "id": "doc-deficit-0059",
       "claim_ids": [
         "vox mens stub-check",
-        "claim-mention-0141"
+        "claim-mention-0059"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -343,10 +343,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0140",
+      "id": "doc-deficit-0058",
       "claim_ids": [
         "vox mens doctor",
-        "claim-mention-0140"
+        "claim-mention-0058"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -374,10 +374,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0139",
+      "id": "doc-deficit-0057",
       "claim_ids": [
         "vox fabrica play",
-        "claim-mention-0139"
+        "claim-mention-0057"
       ],
       "doc_paths": [
         "docs/src/api/vox-cli.generated.md"
@@ -405,10 +405,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0132",
+      "id": "doc-deficit-0036",
       "claim_ids": [
         "vox audit stdlib-coverage",
-        "claim-mention-0132"
+        "claim-mention-0036"
       ],
       "doc_paths": [
         "docs/src/api/vox-code-audit.generated.md"
@@ -436,10 +436,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0118",
+      "id": "doc-deficit-0020",
       "claim_ids": [
         "vox-vuv-hybrid",
-        "claim-mention-0118"
+        "claim-mention-0020"
       ],
       "doc_paths": [
         "docs/src/api/vox-codegen.generated.md"
@@ -467,10 +467,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0134",
+      "id": "doc-deficit-0053",
       "claim_ids": [
         "vox_db_types::SaveSnippetParams",
-        "claim-mention-0134"
+        "claim-mention-0053"
       ],
       "doc_paths": [
         "docs/src/api/vox-db-types.generated.md"
@@ -498,10 +498,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0143",
+      "id": "doc-deficit-0021",
       "claim_ids": [
         "tests/grammar_card.rs",
-        "claim-mention-0143"
+        "claim-mention-0021"
       ],
       "doc_paths": [
         "docs/src/api/vox-diagram.generated.md"
@@ -529,10 +529,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0117",
+      "id": "doc-deficit-0026",
       "claim_ids": [
         "crates/vox-foo/src/lib.rs",
-        "claim-mention-0117"
+        "claim-mention-0026"
       ],
       "doc_paths": [
         "docs/src/api/vox-drift-check.generated.md"
@@ -560,10 +560,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0103",
+      "id": "doc-deficit-0048",
       "claim_ids": [
         "vox mens canary receipt",
-        "claim-mention-0103"
+        "claim-mention-0048"
       ],
       "doc_paths": [
         "docs/src/api/vox-eval.generated.md"
@@ -591,10 +591,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0126",
+      "id": "doc-deficit-0030",
       "claim_ids": [
         "vox-primitives",
-        "claim-mention-0126"
+        "claim-mention-0030"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -622,10 +622,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0131",
+      "id": "doc-deficit-0035",
       "claim_ids": [
         "vox-tracing-init",
-        "claim-mention-0131"
+        "claim-mention-0035"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -653,10 +653,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0129",
+      "id": "doc-deficit-0033",
       "claim_ids": [
         "vox-primitives",
-        "claim-mention-0129"
+        "claim-mention-0033"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -684,10 +684,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0128",
+      "id": "doc-deficit-0032",
       "claim_ids": [
         "vox-tracing-init",
-        "claim-mention-0128"
+        "claim-mention-0032"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -715,10 +715,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0127",
+      "id": "doc-deficit-0031",
       "claim_ids": [
         "vox-protocol",
-        "claim-mention-0127"
+        "claim-mention-0031"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -746,10 +746,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0130",
+      "id": "doc-deficit-0034",
       "claim_ids": [
         "vox-protocol",
-        "claim-mention-0130"
+        "claim-mention-0034"
       ],
       "doc_paths": [
         "docs/src/api/vox-foundation.generated.md"
@@ -777,10 +777,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0124",
+      "id": "doc-deficit-0044",
       "claim_ids": [
         "docs/src/architecture/outbound-http-policy.md",
-        "claim-mention-0124"
+        "claim-mention-0044"
       ],
       "doc_paths": [
         "docs/src/api/vox-http-client.generated.md"
@@ -808,10 +808,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0116",
+      "id": "doc-deficit-0023",
       "claim_ids": [
         "vox agent",
-        "claim-mention-0116"
+        "claim-mention-0023"
       ],
       "doc_paths": [
         "docs/src/api/vox-ml-cli.generated.md"
@@ -839,10 +839,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0142",
+      "id": "doc-deficit-0041",
       "claim_ids": [
         "vox-openai-sse",
-        "claim-mention-0142"
+        "claim-mention-0041"
       ],
       "doc_paths": [
         "docs/src/api/vox-openai.generated.md"
@@ -870,10 +870,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0104",
+      "id": "doc-deficit-0049",
       "claim_ids": [
         "vox skill eval",
-        "claim-mention-0104"
+        "claim-mention-0049"
       ],
       "doc_paths": [
         "docs/src/api/vox-openclaw-runtime.generated.md"
@@ -901,10 +901,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0115",
+      "id": "doc-deficit-0060",
       "claim_ids": [
         "vox-mcp",
-        "claim-mention-0115"
+        "claim-mention-0060"
       ],
       "doc_paths": [
         "docs/src/api/vox-orchestrator.generated.md"
@@ -932,10 +932,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0109",
+      "id": "doc-deficit-0040",
       "claim_ids": [
         "crates/vox-browser/src/engine.rs",
-        "claim-mention-0109"
+        "claim-mention-0040"
       ],
       "doc_paths": [
         "docs/src/api/vox-plugin-browser.generated.md"
@@ -963,10 +963,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0108",
+      "id": "doc-deficit-0039",
       "claim_ids": [
         "vox-browser",
-        "claim-mention-0108"
+        "claim-mention-0039"
       ],
       "doc_paths": [
         "docs/src/api/vox-plugin-browser.generated.md"
@@ -994,10 +994,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0113",
+      "id": "doc-deficit-0025",
       "claim_ids": [
         "docs/src/architecture/populi-ssot.md",
-        "claim-mention-0113"
+        "claim-mention-0025"
       ],
       "doc_paths": [
         "docs/src/api/vox-populi.generated.md"
@@ -1025,10 +1025,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0110",
+      "id": "doc-deficit-0028",
       "claim_ids": [
         "vox scientia syndication-export",
-        "claim-mention-0110"
+        "claim-mention-0028"
       ],
       "doc_paths": [
         "docs/src/api/vox-publisher.generated.md"
@@ -1056,10 +1056,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0111",
+      "id": "doc-deficit-0029",
       "claim_ids": [
         "vox-ops-syndication",
-        "claim-mention-0111"
+        "claim-mention-0029"
       ],
       "doc_paths": [
         "docs/src/api/vox-publisher.generated.md"
@@ -1087,10 +1087,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0107",
+      "id": "doc-deficit-0022",
       "claim_ids": [
         "vox_orchestrator::model_route",
-        "claim-mention-0107"
+        "claim-mention-0022"
       ],
       "doc_paths": [
         "docs/src/api/vox-research-shim.generated.md"
@@ -1118,10 +1118,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0125",
+      "id": "doc-deficit-0050",
       "claim_ids": [
         "vox_codegen::codegen_ts::reactive",
-        "claim-mention-0125"
+        "claim-mention-0050"
       ],
       "doc_paths": [
         "docs/src/api/vox-rn-codegen.generated.md"
@@ -1149,10 +1149,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0123",
+      "id": "doc-deficit-0037",
       "claim_ids": [
         "vox-mesh-policy",
-        "claim-mention-0123"
+        "claim-mention-0037"
       ],
       "doc_paths": [
         "docs/src/api/vox-scaling-policy.generated.md"
@@ -1180,10 +1180,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0106",
+      "id": "doc-deficit-0055",
       "claim_ids": [
         "vox secrets verify",
-        "claim-mention-0106"
+        "claim-mention-0055"
       ],
       "doc_paths": [
         "docs/src/api/vox-secrets.generated.md"
@@ -1211,10 +1211,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0105",
+      "id": "doc-deficit-0024",
       "claim_ids": [
         "Tier::MicroVm",
-        "claim-mention-0105"
+        "claim-mention-0024"
       ],
       "doc_paths": [
         "docs/src/api/vox-skill-runtime.generated.md"
@@ -1242,10 +1242,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0120",
+      "id": "doc-deficit-0052",
       "claim_ids": [
         "vox-lang",
-        "claim-mention-0120"
+        "claim-mention-0052"
       ],
       "doc_paths": [
         "docs/src/api/vox-term.generated.md"
@@ -1273,10 +1273,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0133",
+      "id": "doc-deficit-0027",
       "claim_ids": [
         "vox-lang",
-        "claim-mention-0133"
+        "claim-mention-0027"
       ],
       "doc_paths": [
         "docs/src/api/vox-terminal-core.generated.md"
@@ -1304,10 +1304,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0136",
+      "id": "doc-deficit-0046",
       "claim_ids": [
         "docs/src/architecture/orchestration-unified-ssot.md",
-        "claim-mention-0136"
+        "claim-mention-0046"
       ],
       "doc_paths": [
         "docs/src/api/vox-workflow-runtime.generated.md"
@@ -1335,10 +1335,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0135",
+      "id": "doc-deficit-0045",
       "claim_ids": [
         "vox_compiler::hir::HirModule",
-        "claim-mention-0135"
+        "claim-mention-0045"
       ],
       "doc_paths": [
         "docs/src/api/vox-workflow-runtime.generated.md"
@@ -1366,10 +1366,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0137",
+      "id": "doc-deficit-0047",
       "claim_ids": [
         "vox_codegen::emit_main_boot",
-        "claim-mention-0137"
+        "claim-mention-0047"
       ],
       "doc_paths": [
         "docs/src/api/vox-workflow-runtime.generated.md"
@@ -1397,10 +1397,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0064",
+      "id": "doc-deficit-0186",
       "claim_ids": [
         "crates/vox-layer-check",
-        "claim-mention-0064"
+        "claim-mention-0186"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1428,10 +1428,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0058",
+      "id": "doc-deficit-0180",
       "claim_ids": [
         "vox-ars-runtime",
-        "claim-mention-0058"
+        "claim-mention-0180"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1459,10 +1459,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0061",
+      "id": "doc-deficit-0183",
       "claim_ids": [
         "vox-ludus",
-        "claim-mention-0061"
+        "claim-mention-0183"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1490,10 +1490,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0059",
+      "id": "doc-deficit-0181",
       "claim_ids": [
         "vox-pm",
-        "claim-mention-0059"
+        "claim-mention-0181"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1521,10 +1521,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0060",
+      "id": "doc-deficit-0182",
       "claim_ids": [
         "vox-mens",
-        "claim-mention-0060"
+        "claim-mention-0182"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1552,10 +1552,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0056",
+      "id": "doc-deficit-0178",
       "claim_ids": [
         "vox-new",
-        "claim-mention-0056"
+        "claim-mention-0178"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1583,10 +1583,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0055",
+      "id": "doc-deficit-0177",
       "claim_ids": [
         "vox-old",
-        "claim-mention-0055"
+        "claim-mention-0177"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1614,10 +1614,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0062",
+      "id": "doc-deficit-0184",
       "claim_ids": [
         "vox-clavis",
-        "claim-mention-0062"
+        "claim-mention-0184"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1645,10 +1645,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0057",
+      "id": "doc-deficit-0179",
       "claim_ids": [
         "vox-toestub",
-        "claim-mention-0057"
+        "claim-mention-0179"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1676,10 +1676,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0054",
+      "id": "doc-deficit-0176",
       "claim_ids": [
         "vox-toestub",
-        "claim-mention-0054"
+        "claim-mention-0176"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1707,10 +1707,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0063",
+      "id": "doc-deficit-0185",
       "claim_ids": [
         "vox-compiler-emit",
-        "claim-mention-0063"
+        "claim-mention-0185"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-naming-and-guards-design.md"
@@ -1738,10 +1738,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0087",
+      "id": "doc-deficit-0213",
       "claim_ids": [
         "docs/architecture/build-time-log.md",
-        "claim-mention-0087"
+        "claim-mention-0213"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1769,10 +1769,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0075",
+      "id": "doc-deficit-0201",
       "claim_ids": [
         "vox-cli-thin",
-        "claim-mention-0075"
+        "claim-mention-0201"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1800,10 +1800,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0070",
+      "id": "doc-deficit-0196",
       "claim_ids": [
         "vox-primitives",
-        "claim-mention-0070"
+        "claim-mention-0196"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1831,10 +1831,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0082",
+      "id": "doc-deficit-0208",
       "claim_ids": [
         "docs/architecture/layers.toml",
-        "claim-mention-0082"
+        "claim-mention-0208"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1862,10 +1862,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0085",
+      "id": "doc-deficit-0211",
       "claim_ids": [
         "vox-orchestrator-runtime",
-        "claim-mention-0085"
+        "claim-mention-0211"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1893,10 +1893,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0088",
+      "id": "doc-deficit-0214",
       "claim_ids": [
         "vox-hack-core",
-        "claim-mention-0088"
+        "claim-mention-0214"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1924,10 +1924,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0077",
+      "id": "doc-deficit-0203",
       "claim_ids": [
         "vox-hack-async",
-        "claim-mention-0077"
+        "claim-mention-0203"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1955,10 +1955,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0078",
+      "id": "doc-deficit-0204",
       "claim_ids": [
         "vox-hack-net",
-        "claim-mention-0078"
+        "claim-mention-0204"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -1986,10 +1986,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0069",
+      "id": "doc-deficit-0195",
       "claim_ids": [
         "vox-skill-types",
-        "claim-mention-0069"
+        "claim-mention-0195"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2017,10 +2017,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0084",
+      "id": "doc-deficit-0210",
       "claim_ids": [
         "vox-db-stores",
-        "claim-mention-0084"
+        "claim-mention-0210"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2048,10 +2048,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0079",
+      "id": "doc-deficit-0205",
       "claim_ids": [
         "vox-hack-codegen",
-        "claim-mention-0079"
+        "claim-mention-0205"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2079,10 +2079,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0073",
+      "id": "doc-deficit-0199",
       "claim_ids": [
         "vox-db-stores",
-        "claim-mention-0073"
+        "claim-mention-0199"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2110,10 +2110,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0081",
+      "id": "doc-deficit-0207",
       "claim_ids": [
         "vox-cli-thin",
-        "claim-mention-0081"
+        "claim-mention-0207"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2141,10 +2141,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0086",
+      "id": "doc-deficit-0212",
       "claim_ids": [
         "vox-cli-thin",
-        "claim-mention-0086"
+        "claim-mention-0212"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2172,10 +2172,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0071",
+      "id": "doc-deficit-0197",
       "claim_ids": [
         "vox-checksum-manifest",
-        "claim-mention-0071"
+        "claim-mention-0197"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2203,10 +2203,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0083",
+      "id": "doc-deficit-0209",
       "claim_ids": [
         "vox-skill-types",
-        "claim-mention-0083"
+        "claim-mention-0209"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2234,10 +2234,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0074",
+      "id": "doc-deficit-0200",
       "claim_ids": [
         "vox-orchestrator-runtime",
-        "claim-mention-0074"
+        "claim-mention-0200"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2265,10 +2265,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0072",
+      "id": "doc-deficit-0198",
       "claim_ids": [
         "vox-db-core",
-        "claim-mention-0072"
+        "claim-mention-0198"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2296,10 +2296,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0076",
+      "id": "doc-deficit-0202",
       "claim_ids": [
         "vox-hack-core",
-        "claim-mention-0076"
+        "claim-mention-0202"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2327,10 +2327,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0080",
+      "id": "doc-deficit-0206",
       "claim_ids": [
         "vox-hack-ml",
-        "claim-mention-0080"
+        "claim-mention-0206"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2358,10 +2358,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0089",
+      "id": "doc-deficit-0215",
       "claim_ids": [
         "vox-cli-thin",
-        "claim-mention-0089"
+        "claim-mention-0215"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2389,10 +2389,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0068",
+      "id": "doc-deficit-0194",
       "claim_ids": [
         "vox-protocol",
-        "claim-mention-0068"
+        "claim-mention-0194"
       ],
       "doc_paths": [
         "docs/src/architecture/2026-05-08-workspace-reorg-design.md"
@@ -2420,10 +2420,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0065",
+      "id": "doc-deficit-0187",
       "claim_ids": [
         "vox-mental-tracker",
-        "claim-mention-0065"
+        "claim-mention-0187"
       ],
       "doc_paths": [
         "docs/src/architecture/adr-NNN-scope-tauri-desktop-only.md"
@@ -2451,10 +2451,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0066",
+      "id": "doc-deficit-0188",
       "claim_ids": [
         "vox-emit",
-        "claim-mention-0066"
+        "claim-mention-0188"
       ],
       "doc_paths": [
         "docs/src/architecture/adr-NNN-scope-tauri-desktop-only.md"
@@ -2482,10 +2482,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0067",
+      "id": "doc-deficit-0189",
       "claim_ids": [
         "docs/src/architecture/rn-tauri-mobile-maturity-tracker.md",
-        "claim-mention-0067"
+        "claim-mention-0189"
       ],
       "doc_paths": [
         "docs/src/architecture/adr-NNN-scope-tauri-desktop-only.md"
@@ -2513,10 +2513,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0052",
+      "id": "doc-deficit-0171",
       "claim_ids": [
         "vox-ars",
-        "claim-mention-0052"
+        "claim-mention-0171"
       ],
       "doc_paths": [
         "docs/src/architecture/canonical-runtime-names.md"
@@ -2544,10 +2544,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0047",
+      "id": "doc-deficit-0191",
       "claim_ids": [
         "contracts/portability/surface-registry.v1.yaml",
-        "claim-mention-0047"
+        "claim-mention-0191"
       ],
       "doc_paths": [
         "docs/src/architecture/cross-platform-guarantees-audit-and-enforcement-2026-06-15.md"
@@ -2575,10 +2575,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0051",
+      "id": "doc-deficit-0190",
       "claim_ids": [
         "crates/voxup/tests/distribution_parity.rs",
-        "claim-mention-0051"
+        "claim-mention-0190"
       ],
       "doc_paths": [
         "docs/src/architecture/distribution-ssot.md"
@@ -2606,10 +2606,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0092",
+      "id": "doc-deficit-0165",
       "claim_ids": [
         "vox doctest",
-        "claim-mention-0092"
+        "claim-mention-0165"
       ],
       "doc_paths": [
         "docs/src/architecture/docs-bot-evaluation-and-pivot-rule-2026.md"
@@ -2637,10 +2637,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0093",
+      "id": "doc-deficit-0172",
       "claim_ids": [
         "VOX_AUTO_HEAL",
-        "claim-mention-0093"
+        "claim-mention-0172"
       ],
       "doc_paths": [
         "docs/src/architecture/docs-system-ssot.md"
@@ -2668,10 +2668,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0050",
+      "id": "doc-deficit-0170",
       "claim_ids": [
         "crates/vox-codegen/tests/main_boot_hir_roundtrip.rs",
-        "claim-mention-0050"
+        "claim-mention-0170"
       ],
       "doc_paths": [
         "docs/src/architecture/generated-project-runtime-deps.md"
@@ -2699,10 +2699,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0053",
+      "id": "doc-deficit-0192",
       "claim_ids": [
         "vox_mcp_registry::TOOL_REGISTRY",
-        "claim-mention-0053"
+        "claim-mention-0192"
       ],
       "doc_paths": [
         "docs/src/architecture/mcp-vox-language-exposure.md"
@@ -2730,10 +2730,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0102",
+      "id": "doc-deficit-0163",
       "claim_ids": [
         "crates/vox-cli/src/commands/model/eval.rs",
-        "claim-mention-0102"
+        "claim-mention-0163"
       ],
       "doc_paths": [
         "docs/src/architecture/mens-continuous-training-flywheel-ssot-2026.md"
@@ -2761,10 +2761,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0096",
+      "id": "doc-deficit-0166",
       "claim_ids": [
         "assets/mobile-proof-2026/home-screen.png",
-        "claim-mention-0096"
+        "claim-mention-0166"
       ],
       "doc_paths": [
         "docs/src/architecture/mobile-eas-ci-and-emulator-run-2026.md"
@@ -2792,10 +2792,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0097",
+      "id": "doc-deficit-0167",
       "claim_ids": [
         "assets/mobile-proof-2026/home-counter-3.png",
-        "claim-mention-0097"
+        "claim-mention-0167"
       ],
       "doc_paths": [
         "docs/src/architecture/mobile-eas-ci-and-emulator-run-2026.md"
@@ -2823,10 +2823,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0098",
+      "id": "doc-deficit-0168",
       "claim_ids": [
         "assets/mobile-proof-2026/timeline-screen.png",
-        "claim-mention-0098"
+        "claim-mention-0168"
       ],
       "doc_paths": [
         "docs/src/architecture/mobile-eas-ci-and-emulator-run-2026.md"
@@ -2854,10 +2854,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0101",
+      "id": "doc-deficit-0193",
       "claim_ids": [
         "contracts/orchestration/catalog-fallback.v1.json",
-        "claim-mention-0101"
+        "claim-mention-0193"
       ],
       "doc_paths": [
         "docs/src/architecture/model-autonomic-system-2026.md"
@@ -2885,10 +2885,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0095",
+      "id": "doc-deficit-0161",
       "claim_ids": [
         "crates/vox-cli/src/commands/model.rs",
-        "claim-mention-0095"
+        "claim-mention-0161"
       ],
       "doc_paths": [
         "docs/src/architecture/model-catalog-ssot-2026.md"
@@ -2916,10 +2916,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0094",
+      "id": "doc-deficit-0160",
       "claim_ids": [
         "vox model catalog status",
-        "claim-mention-0094"
+        "claim-mention-0160"
       ],
       "doc_paths": [
         "docs/src/architecture/model-catalog-ssot-2026.md"
@@ -2947,10 +2947,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0090",
+      "id": "doc-deficit-0164",
       "claim_ids": [
         "vox-plugin-cloud",
-        "claim-mention-0090"
+        "claim-mention-0164"
       ],
       "doc_paths": [
         "docs/src/architecture/monorepo-to-multirepo-flywheel-ssot-2026.md"
@@ -2978,10 +2978,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0091",
+      "id": "doc-deficit-0169",
       "claim_ids": [
         "vox-dei",
-        "claim-mention-0091"
+        "claim-mention-0169"
       ],
       "doc_paths": [
         "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md"
@@ -3009,10 +3009,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0049",
+      "id": "doc-deficit-0175",
       "claim_ids": [
         "crates/vox-orchestrator/src/mcp_tools/memory_tools/retrieval.rs",
-        "claim-mention-0049"
+        "claim-mention-0175"
       ],
       "doc_paths": [
         "docs/src/architecture/search-retrieval-ssot-2026.md"
@@ -3040,10 +3040,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0048",
+      "id": "doc-deficit-0174",
       "claim_ids": [
         "vox_crypto::signing::PublicKey",
-        "claim-mention-0048"
+        "claim-mention-0174"
       ],
       "doc_paths": [
         "docs/src/architecture/telemetry-routing-arena-and-axis-harness-v33-2026.md"
@@ -3071,10 +3071,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0046",
+      "id": "doc-deficit-0162",
       "claim_ids": [
         "vox ci terminal-policy-sync",
-        "claim-mention-0046"
+        "claim-mention-0162"
       ],
       "doc_paths": [
         "docs/src/architecture/terminal-exec-policy-ssot.md"
@@ -3102,10 +3102,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0100",
+      "id": "doc-deficit-0159",
       "claim_ids": [
         "vox-mens",
-        "claim-mention-0100"
+        "claim-mention-0159"
       ],
       "doc_paths": [
         "docs/src/architecture/v0.5-core-ssot.md"
@@ -3133,10 +3133,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0099",
+      "id": "doc-deficit-0173",
       "claim_ids": [
         ".planning/workstreams/voxdiagram/phases/85-graph-layout-deterministic-svg/85-CONTACT-SHEET.html",
-        "claim-mention-0099"
+        "claim-mention-0173"
       ],
       "doc_paths": [
         "docs/src/architecture/voxdiagram-layout-go-no-go-2026.md"
@@ -3164,10 +3164,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0010",
+      "id": "doc-deficit-0011",
       "claim_ids": [
         "crates/vox-install-policy",
-        "claim-mention-0010"
+        "claim-mention-0011"
       ],
       "doc_paths": [
         "docs/src/ci/binary-release-contract.md"
@@ -3195,10 +3195,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0015",
+      "id": "doc-deficit-0008",
       "claim_ids": [
         "scripts/check_cuda_feature_builds.sh",
-        "claim-mention-0015"
+        "claim-mention-0008"
       ],
       "doc_paths": [
         "docs/src/ci/command-surface-duals.md"
@@ -3226,10 +3226,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0014",
+      "id": "doc-deficit-0007",
       "claim_ids": [
         "scripts/check_vox_cli_no_vox_orchestrator.sh",
-        "claim-mention-0014"
+        "claim-mention-0007"
       ],
       "doc_paths": [
         "docs/src/ci/command-surface-duals.md"
@@ -3257,10 +3257,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0016",
+      "id": "doc-deficit-0010",
       "claim_ids": [
         "vox-mens",
-        "claim-mention-0016"
+        "claim-mention-0010"
       ],
       "doc_paths": [
         "docs/src/ci/crate-hardening-matrix.md"
@@ -3288,10 +3288,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0017",
+      "id": "doc-deficit-0012",
       "claim_ids": [
         "VOX_TELEMETRY_INGEST_TOKEN",
-        "claim-mention-0017"
+        "claim-mention-0012"
       ],
       "doc_paths": [
         "docs/src/ci/deploy-contract.md"
@@ -3319,10 +3319,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0018",
+      "id": "doc-deficit-0013",
       "claim_ids": [
         "vox telemetry dev",
-        "claim-mention-0018"
+        "claim-mention-0013"
       ],
       "doc_paths": [
         "docs/src/ci/deploy-contract.md"
@@ -3350,10 +3350,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0011",
+      "id": "doc-deficit-0009",
       "claim_ids": [
         "scripts/knip-schemas.ts",
-        "claim-mention-0011"
+        "claim-mention-0009"
       ],
       "doc_paths": [
         "docs/src/ci/knip-gui-deepen-backlog.md"
@@ -3381,10 +3381,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0012",
+      "id": "doc-deficit-0006",
       "claim_ids": [
         "vox ci queue",
-        "claim-mention-0012"
+        "claim-mention-0006"
       ],
       "doc_paths": [
         "docs/src/ci/runner-contract.md"
@@ -3412,10 +3412,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0019",
+      "id": "doc-deficit-0014",
       "claim_ids": [
         "vox-sccache",
-        "claim-mention-0019"
+        "claim-mention-0014"
       ],
       "doc_paths": [
         "docs/src/ci/shared-compile-cache.md"
@@ -3443,10 +3443,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0013",
+      "id": "doc-deficit-0005",
       "claim_ids": [
         "vox corpus eval --print-summary",
-        "claim-mention-0013"
+        "claim-mention-0005"
       ],
       "doc_paths": [
         "docs/src/ci/workflow-enumeration.md"
@@ -3474,10 +3474,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0144",
+      "id": "doc-deficit-0230",
       "claim_ids": [
         "vox-ops-ludus",
-        "claim-mention-0144"
+        "claim-mention-0230"
       ],
       "doc_paths": [
         "docs/src/community/leaderboard.mdx"
@@ -3505,10 +3505,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0145",
+      "id": "doc-deficit-0231",
       "claim_ids": [
         "vox-ops-ludus",
-        "claim-mention-0145"
+        "claim-mention-0231"
       ],
       "doc_paths": [
         "docs/src/community/leaderboard.mdx"
@@ -3536,10 +3536,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0037",
+      "id": "doc-deficit-0232",
       "claim_ids": [
         "VOX_WORKSTREAM",
-        "claim-mention-0037"
+        "claim-mention-0232"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3567,10 +3567,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0041",
+      "id": "doc-deficit-0236",
       "claim_ids": [
         "vox ci dev-loop-guard",
-        "claim-mention-0041"
+        "claim-mention-0236"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3598,10 +3598,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0043",
+      "id": "doc-deficit-0238",
       "claim_ids": [
         "VOX_WORKSTREAM",
-        "claim-mention-0043"
+        "claim-mention-0238"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3629,10 +3629,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0042",
+      "id": "doc-deficit-0237",
       "claim_ids": [
         "VOX_BROKER_BUILD_TIMEOUT_SECS",
-        "claim-mention-0042"
+        "claim-mention-0237"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3660,10 +3660,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0040",
+      "id": "doc-deficit-0235",
       "claim_ids": [
         "VOX_BROKER_SCCACHE",
-        "claim-mention-0040"
+        "claim-mention-0235"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3691,10 +3691,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0039",
+      "id": "doc-deficit-0234",
       "claim_ids": [
         "VOX_BROKER_DEBUG",
-        "claim-mention-0039"
+        "claim-mention-0234"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3722,10 +3722,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0038",
+      "id": "doc-deficit-0233",
       "claim_ids": [
         "VOX_BROKER_DEPTH",
-        "claim-mention-0038"
+        "claim-mention-0233"
       ],
       "doc_paths": [
         "docs/src/contributors/build-broker-usage.md"
@@ -3753,10 +3753,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0044",
+      "id": "doc-deficit-0241",
       "claim_ids": [
         "crates/vox-arch-check/layers.toml",
-        "claim-mention-0044"
+        "claim-mention-0241"
       ],
       "doc_paths": [
         "docs/src/contributors/claude-code-sonnet-handoff-limitations.md"
@@ -3784,10 +3784,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0036",
+      "id": "doc-deficit-0239",
       "claim_ids": [
         "cargo run -p vox-cli -- corpus eval --mode ast examples/golden/",
-        "claim-mention-0036"
+        "claim-mention-0239"
       ],
       "doc_paths": [
         "docs/src/contributors/coding-agents.md"
@@ -3815,10 +3815,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0045",
+      "id": "doc-deficit-0240",
       "claim_ids": [
         "VOX_PREPUSH_SINCE_CHUNK_SIZE",
-        "claim-mention-0045"
+        "claim-mention-0240"
       ],
       "doc_paths": [
         "docs/src/contributors/local-ci-pre-push.md"
@@ -3846,10 +3846,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0007",
+      "id": "doc-deficit-0017",
       "claim_ids": [
         "vox-reqwest-defaults",
-        "claim-mention-0007"
+        "claim-mention-0017"
       ],
       "doc_paths": [
         "docs/src/explanation/expl-capabilities.md"
@@ -3877,10 +3877,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0008",
+      "id": "doc-deficit-0018",
       "claim_ids": [
         "vox_skills::OpenClawClient",
-        "claim-mention-0008"
+        "claim-mention-0018"
       ],
       "doc_paths": [
         "docs/src/explanation/expl-openclaw-analysis.md"
@@ -3908,10 +3908,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0009",
+      "id": "doc-deficit-0019",
       "claim_ids": [
         "crates/vox-compiler/src/codegen_rust/emit/http.rs",
-        "claim-mention-0009"
+        "claim-mention-0019"
       ],
       "doc_paths": [
         "docs/src/explanation/expl-runtime.md"
@@ -3939,10 +3939,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0006",
+      "id": "doc-deficit-0016",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0006"
+        "claim-mention-0016"
       ],
       "doc_paths": [
         "docs/src/explanation/expl-security.md"
@@ -3970,10 +3970,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0005",
+      "id": "doc-deficit-0015",
       "claim_ids": [
         "vox deploy-infra",
-        "claim-mention-0005"
+        "claim-mention-0015"
       ],
       "doc_paths": [
         "docs/src/explanation/zig-inspired-deployment.md"
@@ -4001,10 +4001,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0033",
+      "id": "doc-deficit-0217",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0033"
+        "claim-mention-0217"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-axis-drive-openrouter-e2e.md"
@@ -4032,10 +4032,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0034",
+      "id": "doc-deficit-0218",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0034"
+        "claim-mention-0218"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-axis-drive-openrouter-e2e.md"
@@ -4063,10 +4063,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0027",
+      "id": "doc-deficit-0223",
       "claim_ids": [
         "vox corpus eval --mode ast examples/golden/",
-        "claim-mention-0027"
+        "claim-mention-0223"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-contribute-parser-hir.md"
@@ -4094,10 +4094,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0030",
+      "id": "doc-deficit-0221",
       "claim_ids": [
         "crates/vox-populi/src/transport/handlers.rs",
-        "claim-mention-0030"
+        "claim-mention-0221"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-contribute-populi.md"
@@ -4125,10 +4125,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0023",
+      "id": "doc-deficit-0220",
       "claim_ids": [
         "vox-run",
-        "claim-mention-0023"
+        "claim-mention-0220"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-database.md"
@@ -4156,10 +4156,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0035",
+      "id": "doc-deficit-0219",
       "claim_ids": [
         "vox_actor_runtime::model_resolution::resolve_chat_provider_route",
-        "claim-mention-0035"
+        "claim-mention-0219"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-model-routing.md"
@@ -4187,10 +4187,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0022",
+      "id": "doc-deficit-0222",
       "claim_ids": [
         "vox-cloud-only",
-        "claim-mention-0022"
+        "claim-mention-0222"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-pick-a-vox-bundle.md"
@@ -4218,10 +4218,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0028",
+      "id": "doc-deficit-0224",
       "claim_ids": [
         "vox container init",
-        "claim-mention-0028"
+        "claim-mention-0224"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-pytorch.md"
@@ -4249,10 +4249,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0029",
+      "id": "doc-deficit-0225",
       "claim_ids": [
         "vox container init",
-        "claim-mention-0029"
+        "claim-mention-0225"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-pytorch.md"
@@ -4280,10 +4280,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0031",
+      "id": "doc-deficit-0228",
       "claim_ids": [
         "crates/vox-compiler/src/codegen_rust/pipeline.rs",
-        "claim-mention-0031"
+        "claim-mention-0228"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-rust-crate-imports.md"
@@ -4311,10 +4311,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0032",
+      "id": "doc-deficit-0229",
       "claim_ids": [
         "crates/vox-compiler/src/codegen_rust/emit/mod.rs",
-        "claim-mention-0032"
+        "claim-mention-0229"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-rust-crate-imports.md"
@@ -4342,10 +4342,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0025",
+      "id": "doc-deficit-0226",
       "claim_ids": [
         "vox ci mens-gate",
-        "claim-mention-0025"
+        "claim-mention-0226"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-train-mens-4080.md"
@@ -4373,10 +4373,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0026",
+      "id": "doc-deficit-0227",
       "claim_ids": [
         "vox schola merge-qlora",
-        "claim-mention-0026"
+        "claim-mention-0227"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-train-mens-4080.md"
@@ -4404,10 +4404,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0024",
+      "id": "doc-deficit-0216",
       "claim_ids": [
         "vox mens eval-collateral-damage \\",
-        "claim-mention-0024"
+        "claim-mention-0216"
       ],
       "doc_paths": [
         "docs/src/how-to/how-to-train-mens-macos-metal.md"
@@ -4435,10 +4435,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0021",
+      "id": "doc-deficit-0062",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0021"
+        "claim-mention-0062"
       ],
       "doc_paths": [
         "docs/src/operations/populi-remote-execution-rollout-checklist.md"
@@ -4466,10 +4466,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0020",
+      "id": "doc-deficit-0061",
       "claim_ids": [
         "docs/architecture/news_syndication_security.md",
-        "claim-mention-0020"
+        "claim-mention-0061"
       ],
       "doc_paths": [
         "docs/src/operations/voxdb-cutover-runbook.md"
@@ -4497,10 +4497,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0193",
+      "id": "doc-deficit-0121",
       "claim_ids": [
         "vox ci clavis-parity",
-        "claim-mention-0193"
+        "claim-mention-0121"
       ],
       "doc_paths": [
         "docs/src/reference/agent-quick-reference.md"
@@ -4528,10 +4528,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0176",
+      "id": "doc-deficit-0092",
       "claim_ids": [
         "scripts/run_mens_pipeline.ps1",
-        "claim-mention-0176"
+        "claim-mention-0092"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4559,10 +4559,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0186",
+      "id": "doc-deficit-0102",
       "claim_ids": [
         "docs/architecture/opencode-bridge.md",
-        "claim-mention-0186"
+        "claim-mention-0102"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4590,10 +4590,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0181",
+      "id": "doc-deficit-0097",
       "claim_ids": [
         "vox opencode doctor",
-        "claim-mention-0181"
+        "claim-mention-0097"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4621,10 +4621,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0179",
+      "id": "doc-deficit-0095",
       "claim_ids": [
         "vox opencode",
-        "claim-mention-0179"
+        "claim-mention-0095"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4652,10 +4652,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0166",
+      "id": "doc-deficit-0082",
       "claim_ids": [
         "vox-ci-guards",
-        "claim-mention-0166"
+        "claim-mention-0082"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4683,10 +4683,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0159",
+      "id": "doc-deficit-0075",
       "claim_ids": [
         "vox audit aci-default",
-        "claim-mention-0159"
+        "claim-mention-0075"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4714,10 +4714,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0190",
+      "id": "doc-deficit-0106",
       "claim_ids": [
         "scripts/check_codex_ssot.sh",
-        "claim-mention-0190"
+        "claim-mention-0106"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4745,10 +4745,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0165",
+      "id": "doc-deficit-0081",
       "claim_ids": [
         "vox ci no-vox-dei-import",
-        "claim-mention-0165"
+        "claim-mention-0081"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4776,10 +4776,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0192",
+      "id": "doc-deficit-0108",
       "claim_ids": [
         "crates/vox-mcp/src/tools/tool_aliases.rs",
-        "claim-mention-0192"
+        "claim-mention-0108"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4807,10 +4807,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0174",
+      "id": "doc-deficit-0090",
       "claim_ids": [
         "docs/src/architecture/vox-cli-build-feature-inventory.md",
-        "claim-mention-0174"
+        "claim-mention-0090"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4838,10 +4838,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0173",
+      "id": "doc-deficit-0089",
       "claim_ids": [
         "vox-oratio",
-        "claim-mention-0173"
+        "claim-mention-0089"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4869,10 +4869,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0182",
+      "id": "doc-deficit-0098",
       "claim_ids": [
         "vox opencode dashboard",
-        "claim-mention-0182"
+        "claim-mention-0098"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4900,10 +4900,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0170",
+      "id": "doc-deficit-0086",
       "claim_ids": [
         "vox-codex",
-        "claim-mention-0170"
+        "claim-mention-0086"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4931,10 +4931,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0178",
+      "id": "doc-deficit-0094",
       "claim_ids": [
         "vox doc",
-        "claim-mention-0178"
+        "claim-mention-0094"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4962,10 +4962,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0164",
+      "id": "doc-deficit-0080",
       "claim_ids": [
         "vox-py",
-        "claim-mention-0164"
+        "claim-mention-0080"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -4993,10 +4993,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0162",
+      "id": "doc-deficit-0078",
       "claim_ids": [
         "vox-mcp",
-        "claim-mention-0162"
+        "claim-mention-0078"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5024,10 +5024,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0183",
+      "id": "doc-deficit-0099",
       "claim_ids": [
         "vox mcp-docs",
-        "claim-mention-0183"
+        "claim-mention-0099"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5055,10 +5055,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0188",
+      "id": "doc-deficit-0104",
       "claim_ids": [
         "docs/troubleshooting-faq.md",
-        "claim-mention-0188"
+        "claim-mention-0104"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5086,10 +5086,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0184",
+      "id": "doc-deficit-0100",
       "claim_ids": [
         "vox opencode doctor",
-        "claim-mention-0184"
+        "claim-mention-0100"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5117,10 +5117,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0167",
+      "id": "doc-deficit-0083",
       "claim_ids": [
         "examples/actor.vox",
-        "claim-mention-0167"
+        "claim-mention-0083"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5148,10 +5148,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0161",
+      "id": "doc-deficit-0077",
       "claim_ids": [
         "vox-mcp",
-        "claim-mention-0161"
+        "claim-mention-0077"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5179,10 +5179,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0177",
+      "id": "doc-deficit-0093",
       "claim_ids": [
         "vox-ci-guards",
-        "claim-mention-0177"
+        "claim-mention-0093"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5210,10 +5210,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0191",
+      "id": "doc-deficit-0107",
       "claim_ids": [
         "vox-dei",
-        "claim-mention-0191"
+        "claim-mention-0107"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5241,10 +5241,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0158",
+      "id": "doc-deficit-0074",
       "claim_ids": [
         "vox mens prompt",
-        "claim-mention-0158"
+        "claim-mention-0074"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5272,10 +5272,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0172",
+      "id": "doc-deficit-0088",
       "claim_ids": [
         "vox-oratio",
-        "claim-mention-0172"
+        "claim-mention-0088"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5303,10 +5303,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0171",
+      "id": "doc-deficit-0087",
       "claim_ids": [
         "vox-ludus",
-        "claim-mention-0171"
+        "claim-mention-0087"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5334,10 +5334,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0163",
+      "id": "doc-deficit-0079",
       "claim_ids": [
         "vox-dei",
-        "claim-mention-0163"
+        "claim-mention-0079"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5365,10 +5365,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0187",
+      "id": "doc-deficit-0103",
       "claim_ids": [
         "docs/mcp-tool-reference.md",
-        "claim-mention-0187"
+        "claim-mention-0103"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5396,10 +5396,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0180",
+      "id": "doc-deficit-0096",
       "claim_ids": [
         "vox opencode install",
-        "claim-mention-0180"
+        "claim-mention-0096"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5427,10 +5427,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0189",
+      "id": "doc-deficit-0105",
       "claim_ids": [
         "vox opencode",
-        "claim-mention-0189"
+        "claim-mention-0105"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5458,10 +5458,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0168",
+      "id": "doc-deficit-0084",
       "claim_ids": [
         "examples/mcp_tool.vox",
-        "claim-mention-0168"
+        "claim-mention-0084"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5489,10 +5489,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0160",
+      "id": "doc-deficit-0076",
       "claim_ids": [
         "crates/vox-cli/src/commands/ci/constants.rs",
-        "claim-mention-0160"
+        "claim-mention-0076"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5520,10 +5520,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0169",
+      "id": "doc-deficit-0085",
       "claim_ids": [
         "vox-ludus",
-        "claim-mention-0169"
+        "claim-mention-0085"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5551,10 +5551,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0185",
+      "id": "doc-deficit-0101",
       "claim_ids": [
         "docs/opencode-integration.md",
-        "claim-mention-0185"
+        "claim-mention-0101"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5582,10 +5582,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0175",
+      "id": "doc-deficit-0091",
       "claim_ids": [
         "docs/src/architecture/crate-topology-buckets.md",
-        "claim-mention-0175"
+        "claim-mention-0091"
       ],
       "doc_paths": [
         "docs/src/reference/changelog.md"
@@ -5613,10 +5613,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0227",
+      "id": "doc-deficit-0073",
       "claim_ids": [
         "crates/vox-cli/src/command_contract.rs",
-        "claim-mention-0227"
+        "claim-mention-0073"
       ],
       "doc_paths": [
         "docs/src/reference/command-compliance.md"
@@ -5644,10 +5644,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0222",
+      "id": "doc-deficit-0122",
       "claim_ids": [
         "vox-cloud-only",
-        "claim-mention-0222"
+        "claim-mention-0122"
       ],
       "doc_paths": [
         "docs/src/reference/distribution-bundles.md"
@@ -5675,10 +5675,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0214",
+      "id": "doc-deficit-0151",
       "claim_ids": [
         "vox-spool",
-        "claim-mention-0214"
+        "claim-mention-0151"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5706,10 +5706,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0215",
+      "id": "doc-deficit-0152",
       "claim_ids": [
         "VOX_TURSO_TOKEN",
-        "claim-mention-0215"
+        "claim-mention-0152"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5737,10 +5737,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0202",
+      "id": "doc-deficit-0139",
       "claim_ids": [
         "vox-share",
-        "claim-mention-0202"
+        "claim-mention-0139"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5768,10 +5768,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0206",
+      "id": "doc-deficit-0143",
       "claim_ids": [
         "vox-claim-extractor",
-        "claim-mention-0206"
+        "claim-mention-0143"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5799,10 +5799,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0210",
+      "id": "doc-deficit-0147",
       "claim_ids": [
         "vox-audio-ingress",
-        "claim-mention-0210"
+        "claim-mention-0147"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5830,10 +5830,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0204",
+      "id": "doc-deficit-0141",
       "claim_ids": [
         "vox-audio-ingress",
-        "claim-mention-0204"
+        "claim-mention-0141"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5861,10 +5861,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0200",
+      "id": "doc-deficit-0137",
       "claim_ids": [
         "vox-browser",
-        "claim-mention-0200"
+        "claim-mention-0137"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5892,10 +5892,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0205",
+      "id": "doc-deficit-0142",
       "claim_ids": [
         "vox-audio-ingress",
-        "claim-mention-0205"
+        "claim-mention-0142"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5923,10 +5923,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0203",
+      "id": "doc-deficit-0140",
       "claim_ids": [
         "vox audit corpus-feedback",
-        "claim-mention-0203"
+        "claim-mention-0140"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5954,10 +5954,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0208",
+      "id": "doc-deficit-0145",
       "claim_ids": [
         "vox-install-policy",
-        "claim-mention-0208"
+        "claim-mention-0145"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -5985,10 +5985,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0201",
+      "id": "doc-deficit-0138",
       "claim_ids": [
         "vox-browser",
-        "claim-mention-0201"
+        "claim-mention-0138"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6016,10 +6016,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0212",
+      "id": "doc-deficit-0149",
       "claim_ids": [
         "vox git pre-push-check",
-        "claim-mention-0212"
+        "claim-mention-0149"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6047,10 +6047,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0199",
+      "id": "doc-deficit-0136",
       "claim_ids": [
         "TURSO_URL",
-        "claim-mention-0199"
+        "claim-mention-0136"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6078,10 +6078,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0213",
+      "id": "doc-deficit-0150",
       "claim_ids": [
         "vox-share",
-        "claim-mention-0213"
+        "claim-mention-0150"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6109,10 +6109,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0211",
+      "id": "doc-deficit-0148",
       "claim_ids": [
         "crates/vox-orchestrator/tests/stress_test.rs",
-        "claim-mention-0211"
+        "claim-mention-0148"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6140,10 +6140,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0209",
+      "id": "doc-deficit-0146",
       "claim_ids": [
         "vox-audio-ingress",
-        "claim-mention-0209"
+        "claim-mention-0146"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6171,10 +6171,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0207",
+      "id": "doc-deficit-0144",
       "claim_ids": [
         "vox-install-policy",
-        "claim-mention-0207"
+        "claim-mention-0144"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6202,10 +6202,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0216",
+      "id": "doc-deficit-0153",
       "claim_ids": [
         "VOX_TURSO_URL",
-        "claim-mention-0216"
+        "claim-mention-0153"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6233,10 +6233,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0217",
+      "id": "doc-deficit-0154",
       "claim_ids": [
         "vox-webhook",
-        "claim-mention-0217"
+        "claim-mention-0154"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6264,10 +6264,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0198",
+      "id": "doc-deficit-0135",
       "claim_ids": [
         "TURSO_AUTH_TOKEN",
-        "claim-mention-0198"
+        "claim-mention-0135"
       ],
       "doc_paths": [
         "docs/src/reference/env-vars.generated.md"
@@ -6295,10 +6295,10 @@
       "detector": "mention_extractor::envvar"
     },
     {
-      "id": "doc-deficit-0197",
+      "id": "doc-deficit-0119",
       "claim_ids": [
         "crates/vox-populi/src/mens/tensor/lora.rs",
-        "claim-mention-0197"
+        "claim-mention-0119"
       ],
       "doc_paths": [
         "docs/src/reference/hf-finetune-gap-matrix.md"
@@ -6326,10 +6326,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0237",
+      "id": "doc-deficit-0157",
       "claim_ids": [
         "examples/mens-compose.yml",
-        "claim-mention-0237"
+        "claim-mention-0157"
       ],
       "doc_paths": [
         "docs/src/reference/installation.md"
@@ -6357,10 +6357,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0220",
+      "id": "doc-deficit-0115",
       "claim_ids": [
         "crates/vox-populi/src/mens/tensor/lora.rs",
-        "claim-mention-0220"
+        "claim-mention-0115"
       ],
       "doc_paths": [
         "docs/src/reference/mens-lora-ownership.md"
@@ -6388,10 +6388,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0219",
+      "id": "doc-deficit-0114",
       "claim_ids": [
         "crates/vox-tensor/src/lora.rs",
-        "claim-mention-0219"
+        "claim-mention-0114"
       ],
       "doc_paths": [
         "docs/src/reference/mens-lora-ownership.md"
@@ -6419,10 +6419,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0225",
+      "id": "doc-deficit-0067",
       "claim_ids": [
         "crates/vox-cli/src/training/datagen.rs",
-        "claim-mention-0225"
+        "claim-mention-0067"
       ],
       "doc_paths": [
         "docs/src/reference/mens-qlora-data-strategy.md"
@@ -6450,10 +6450,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0218",
+      "id": "doc-deficit-0120",
       "claim_ids": [
         "vox train",
-        "claim-mention-0218"
+        "claim-mention-0120"
       ],
       "doc_paths": [
         "docs/src/reference/mens-training.md"
@@ -6481,10 +6481,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0157",
+      "id": "doc-deficit-0123",
       "claim_ids": [
         "docs/src/architecture/v0.6-core-ssot.md",
-        "claim-mention-0157"
+        "claim-mention-0123"
       ],
       "doc_paths": [
         "docs/src/reference/migration-0.5-to-0.6.md"
@@ -6512,10 +6512,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0239",
+      "id": "doc-deficit-0069",
       "claim_ids": [
         "crates/vox-cli/src/process_supervision.rs",
-        "claim-mention-0239"
+        "claim-mention-0069"
       ],
       "doc_paths": [
         "docs/src/reference/openclaw-discovery-sidecar-ssot.md"
@@ -6543,10 +6543,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0238",
+      "id": "doc-deficit-0068",
       "claim_ids": [
         "crates/vox-skills/src/openclaw_discovery.rs",
-        "claim-mention-0238"
+        "claim-mention-0068"
       ],
       "doc_paths": [
         "docs/src/reference/openclaw-discovery-sidecar-ssot.md"
@@ -6574,10 +6574,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0234",
+      "id": "doc-deficit-0117",
       "claim_ids": [
         "vox mens train-uv",
-        "claim-mention-0234"
+        "claim-mention-0117"
       ],
       "doc_paths": [
         "docs/src/reference/pm-migration-2026.md"
@@ -6605,10 +6605,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0233",
+      "id": "doc-deficit-0116",
       "claim_ids": [
         "vox install",
-        "claim-mention-0233"
+        "claim-mention-0116"
       ],
       "doc_paths": [
         "docs/src/reference/pm-migration-2026.md"
@@ -6636,10 +6636,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0235",
+      "id": "doc-deficit-0118",
       "claim_ids": [
         "vox install",
-        "claim-mention-0235"
+        "claim-mention-0118"
       ],
       "doc_paths": [
         "docs/src/reference/pm-migration-2026.md"
@@ -6667,10 +6667,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0223",
+      "id": "doc-deficit-0133",
       "claim_ids": [
         "crates/vox-orchestrator/src/locks.rs",
-        "claim-mention-0223"
+        "claim-mention-0133"
       ],
       "doc_paths": [
         "docs/src/reference/populi-coordination.md"
@@ -6698,10 +6698,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0224",
+      "id": "doc-deficit-0134",
       "claim_ids": [
         "crates/vox-orchestrator/src/a2a.rs",
-        "claim-mention-0224"
+        "claim-mention-0134"
       ],
       "doc_paths": [
         "docs/src/reference/populi-coordination.md"
@@ -6729,10 +6729,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0150",
+      "id": "doc-deficit-0112",
       "claim_ids": [
         "docs/src/architecture/interop-tier-policy.md",
-        "claim-mention-0150"
+        "claim-mention-0112"
       ],
       "doc_paths": [
         "docs/src/reference/rust-ecosystem-support-contract.md"
@@ -6760,10 +6760,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0149",
+      "id": "doc-deficit-0111",
       "claim_ids": [
         "docs/src/architecture/rust-ecosystem-support-ssot.md",
-        "claim-mention-0149"
+        "claim-mention-0111"
       ],
       "doc_paths": [
         "docs/src/reference/rust-ecosystem-support-contract.md"
@@ -6791,10 +6791,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0151",
+      "id": "doc-deficit-0113",
       "claim_ids": [
         "docs/src/architecture/vox-bell-curve-strategy.md",
-        "claim-mention-0151"
+        "claim-mention-0113"
       ],
       "doc_paths": [
         "docs/src/reference/rust-ecosystem-support-contract.md"
@@ -6822,10 +6822,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0221",
+      "id": "doc-deficit-0124",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0221"
+        "claim-mention-0124"
       ],
       "doc_paths": [
         "docs/src/reference/scientia-publication-playbook.md"
@@ -6853,10 +6853,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0153",
+      "id": "doc-deficit-0064",
       "claim_ids": [
         "crates/vox-publisher/src/scientia_evidence.rs",
-        "claim-mention-0153"
+        "claim-mention-0064"
       ],
       "doc_paths": [
         "docs/src/reference/scientia-publication-worthiness-rules.md"
@@ -6884,10 +6884,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0152",
+      "id": "doc-deficit-0063",
       "claim_ids": [
         "docs/src/architecture/scientia-publication-automation-ssot.md",
-        "claim-mention-0152"
+        "claim-mention-0063"
       ],
       "doc_paths": [
         "docs/src/reference/scientia-publication-worthiness-rules.md"
@@ -6915,10 +6915,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0148",
+      "id": "doc-deficit-0127",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0148"
+        "claim-mention-0127"
       ],
       "doc_paths": [
         "docs/src/reference/secrets-ssot.md"
@@ -6946,10 +6946,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0147",
+      "id": "doc-deficit-0126",
       "claim_ids": [
         "vox_cli_research::trial_core",
-        "claim-mention-0147"
+        "claim-mention-0126"
       ],
       "doc_paths": [
         "docs/src/reference/secrets-ssot.md"
@@ -6977,10 +6977,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0146",
+      "id": "doc-deficit-0125",
       "claim_ids": [
         "tests/common/mod.rs",
-        "claim-mention-0146"
+        "claim-mention-0125"
       ],
       "doc_paths": [
         "docs/src/reference/secrets-ssot.md"
@@ -7008,10 +7008,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0240",
+      "id": "doc-deficit-0155",
       "claim_ids": [
         "crates/vox-cli/src/commands/extras/ars/registry.rs",
-        "claim-mention-0240"
+        "claim-mention-0155"
       ],
       "doc_paths": [
         "docs/src/reference/skill_marketplace.md"
@@ -7039,10 +7039,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0228",
+      "id": "doc-deficit-0065",
       "claim_ids": [
         "crates/vox-db/src/retrieval.rs",
-        "claim-mention-0228"
+        "claim-mention-0065"
       ],
       "doc_paths": [
         "docs/src/reference/socrates-protocol.md"
@@ -7070,10 +7070,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0229",
+      "id": "doc-deficit-0066",
       "claim_ids": [
         "vox_socrates_policy::RiskDecision",
-        "claim-mention-0229"
+        "claim-mention-0066"
       ],
       "doc_paths": [
         "docs/src/reference/socrates-protocol.md"
@@ -7101,10 +7101,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0154",
+      "id": "doc-deficit-0156",
       "claim_ids": [
         "vox_oratio::trace::new_correlation_id()",
-        "claim-mention-0154",
+        "claim-mention-0156",
         "vox_oratio::trace::new_correlation_id"
       ],
       "doc_paths": [
@@ -7133,10 +7133,10 @@
       "detector": "mention_extractor::rustsymbol"
     },
     {
-      "id": "doc-deficit-0236",
+      "id": "doc-deficit-0158",
       "claim_ids": [
         "crates/vox-corpus/src/corpus/mix.rs",
-        "claim-mention-0236"
+        "claim-mention-0158"
       ],
       "doc_paths": [
         "docs/src/reference/speech-to-code-pipeline.md"
@@ -7164,10 +7164,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0231",
+      "id": "doc-deficit-0129",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0231"
+        "claim-mention-0129"
       ],
       "doc_paths": [
         "docs/src/reference/tavily-integration-ssot.md"
@@ -7195,10 +7195,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0232",
+      "id": "doc-deficit-0130",
       "claim_ids": [
         "vox secrets doctor",
-        "claim-mention-0232"
+        "claim-mention-0130"
       ],
       "doc_paths": [
         "docs/src/reference/tavily-integration-ssot.md"
@@ -7226,10 +7226,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0230",
+      "id": "doc-deficit-0128",
       "claim_ids": [
         "vox ci clavis-parity",
-        "claim-mention-0230"
+        "claim-mention-0128"
       ],
       "doc_paths": [
         "docs/src/reference/tavily-integration-ssot.md"
@@ -7257,10 +7257,10 @@
       "detector": "mention_extractor::clicommand"
     },
     {
-      "id": "doc-deficit-0226",
+      "id": "doc-deficit-0131",
       "claim_ids": [
         "vox-app",
-        "claim-mention-0226"
+        "claim-mention-0131"
       ],
       "doc_paths": [
         "docs/src/reference/vox-fullstack-artifacts.md"
@@ -7288,10 +7288,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0155",
+      "id": "doc-deficit-0109",
       "claim_ids": [
         "crates/vox-compiler/tests/ir_emission_test.rs",
-        "claim-mention-0155"
+        "claim-mention-0109"
       ],
       "doc_paths": [
         "docs/src/reference/vox-ir-specification.md"
@@ -7319,10 +7319,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0156",
+      "id": "doc-deficit-0110",
       "claim_ids": [
         "crates/vox-compiler/tests/golden_vox_examples.rs",
-        "claim-mention-0156"
+        "claim-mention-0110"
       ],
       "doc_paths": [
         "docs/src/reference/vox-ir-specification.md"
@@ -7350,10 +7350,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0241",
+      "id": "doc-deficit-0132",
       "claim_ids": [
         "crates/vox-install-policy/src/lib.rs",
-        "claim-mention-0241"
+        "claim-mention-0132"
       ],
       "doc_paths": [
         "docs/src/reference/vox-portability-ssot.md"
@@ -7381,10 +7381,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0194",
+      "id": "doc-deficit-0070",
       "claim_ids": [
         "vox-vuv-hybrid",
-        "claim-mention-0194"
+        "claim-mention-0070"
       ],
       "doc_paths": [
         "docs/src/reference/vox-web-stack.md"
@@ -7412,10 +7412,10 @@
       "detector": "mention_extractor::cratename"
     },
     {
-      "id": "doc-deficit-0195",
+      "id": "doc-deficit-0071",
       "claim_ids": [
         "crates/vox-cli/src/templates.rs",
-        "claim-mention-0195"
+        "claim-mention-0071"
       ],
       "doc_paths": [
         "docs/src/reference/vox-web-stack.md"
@@ -7443,10 +7443,10 @@
       "detector": "mention_extractor::filepath"
     },
     {
-      "id": "doc-deficit-0196",
+      "id": "doc-deficit-0072",
       "claim_ids": [
         "vox-ssg",
-        "claim-mention-0196"
+        "claim-mention-0072"
       ],
       "doc_paths": [
         "docs/src/reference/vox-web-stack.md"
