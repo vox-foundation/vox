@@ -1600,7 +1600,7 @@ mod tests {
         );
 
         let registry = GroundTruthRegistry::empty();
-        // Public API smoke check: min_age_days=0 runs without git; min_age_days>0 fails closed without git.
+        // Smoke check: age gate disabled runs without git; positive age gate fails closed without git.
         let report_zero =
             triage_corpus_lifecycle_with_min_age(&repo.0, &registry, 0).expect("triage age 0");
         assert_eq!(report_zero.demote_to_research_count, 3);

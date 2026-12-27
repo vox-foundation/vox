@@ -37,6 +37,8 @@ fn run_from(start: &std::path::Path, checks: &mut Vec<Check>) {
         },
     ));
 
+    // Rationale: Read local git HEAD SHA to compare against graph-coverage built_at commit.
+    // vox-arch-check: allow git-exec
     let head_sha = std::process::Command::new("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(&root)

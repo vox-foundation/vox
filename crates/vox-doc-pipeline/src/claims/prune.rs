@@ -241,14 +241,14 @@ fn is_substantive_commit_subject(subject_lower: &str) -> bool {
 /// Strips inherited `GIT_*` env vars, disables `core.quotePath`, and falls back to the newest
 /// non-substantive commit timestamp when a file has no substantive commits (matching `git-dates.mjs`).
 pub fn try_get_substantive_git_dates(repo_root: &Path) -> Result<HashMap<String, u64>, String> {
+    // Rationale: Required to batch-fetch commit dates to compute days_since_substantive_edit for documentation freshness.
+    // vox-arch-check: allow git-exec
     let mut cmd = Command::new("git");
     for (k, _) in std::env::vars_os() {
         if k.to_string_lossy().starts_with("GIT_") {
             cmd.env_remove(k);
         }
     }
-    // // vox-arch-check: allow git-exec
-    // Rationale: Required to batch-fetch commit dates to compute days_since_substantive_edit for documentation freshness.
     let output = cmd
         .current_dir(repo_root)
         .args([
