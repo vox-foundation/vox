@@ -41,5 +41,10 @@
     "test-results/**",
     "tokens/**"
   ],
-  "ignoreDependencies": ["@tauri-apps/api", "postcss", "tw-animate-css"]
+  "ignoreDependencies": [
+    "@inlang/plugin-message-format",
+    "@tauri-apps/api",
+    "postcss",
+    "tw-animate-css"
+  ]
 }

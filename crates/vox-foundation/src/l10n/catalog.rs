@@ -51,10 +51,10 @@ pub fn lookup_from_map<'a>(
     english: &'a BTreeMap<String, String>,
     key: &str,
 ) -> Option<&'a str> {
-    if let Some(map) = target {
-        if let Some(value) = map.get(key) {
-            return Some(value.as_str());
-        }
+    if let Some(map) = target
+        && let Some(value) = map.get(key)
+    {
+        return Some(value.as_str());
     }
     english.get(key).map(String::as_str)
 }

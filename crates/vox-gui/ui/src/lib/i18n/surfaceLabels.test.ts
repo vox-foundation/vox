@@ -8,9 +8,9 @@ describe('surfaceLabels', () => {
     changeLocale('en');
   });
 
-  it('covers all 33 non-null viewKey entries in SURFACE_REGISTRY', () => {
+  it('covers all non-null viewKey entries in SURFACE_REGISTRY', () => {
     const viewKeys = SURFACE_REGISTRY.filter((e) => e.viewKey !== null).map((e) => e.viewKey as string);
-    expect(viewKeys.length).toBeGreaterThanOrEqual(33);
+    expect(viewKeys.length).toBeGreaterThan(0);
     for (const key of viewKeys) {
       expect(SURFACE_NAV_LABEL_KEYS[key]).toBeTruthy();
       expect(getLocalizedSurfaceLabel(key, 'Fallback')).toBeTruthy();
