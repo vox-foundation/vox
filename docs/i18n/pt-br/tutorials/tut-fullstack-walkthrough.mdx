@@ -1,0 +1,216 @@
+---
+title: "Guia interativo full-stack: um arquivo .vox para SQL, Rust e React"
+description: "Guia passo a passo em Starlight MDX mostrando como um único módulo .vox é compilado em DDL SQL do Turso, handlers Rust Axum, componentes React TSX e ferramentas de agente MCP."
+category: "Tutorials"
+status: "current"
+sort_order: 7
+topic: "language-grammar"
+domain: "language"
+authorship: "llm-assisted"
+authorship_model: "claude-opus-4-6"
+schema_type: "HowTo"
+keywords: ["Vox full-stack tutorial", "Vox SQL Rust React codegen", "Starlight MDX interactive tutorial", "MCP tool declaration"]
+code_anchors:
+  - "examples/golden/getting_started.vox"
+  - "crates/vox-compiler/src/lib.rs"
+---
+
+import { Steps, Tabs, TabItem, CardGrid, Card, Aside } from '@astrojs/starlight/components';
+import VoxPlayground from '../../../../docs-astro/src/components/VoxPlayground.astro';
+
+# Passo a Passo Interativo Full-Stack: Um Arquivo .vox para SQL, Rust e React
+
+{/* kb:summary */}
+Este tutorial interativo guia você pela construção de um módulo full-stack completo em um único arquivo `.vox` e pela inspeção das quatro saídas do compilador que ele gera em sincronia: definições de esquema Turso/SQLite, handlers de rota Rust Axum tipados com propagação de erro `Result[T]`, componentes TypeScript/React reativos e ferramentas de agente do Model Context Protocol (MCP) em JSON-Schema.
+{/* /kb:summary */}
+
+<Aside type="tip" title="Single-Source Schema Projection">
+Uma declaração `table` compila diretamente para SQL DDL, structs Rust, handlers HTTP e clientes TypeScript sem cópias de DTO mantidas manualmente.
+</Aside>
+
+## Caminho de build passo a passo
+
+<Steps>
+
+1. **Declare o Esquema Tipado (`table`)**
+
+Todo bloco `table` provisiona automaticamente uma chave primária (`Id[Ticket]`) e mapeia campos tanto para afinidades de coluna SQLite/Turso quanto para tipos Rust/TypeScript:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+   ```
+
+2. **Adicione consultas de leitura e mutações de escrita (`query` / `mutation` / `server`)**
+
+Consultas são somente leitura; mutações e funções de servidor retornam `Result[T]`, então erros de banco de dados ou de validação devem ser tratados explicitamente com `?` ou `match`:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   query open_ticket_count() to int {
+       return len(db.Ticket.all())
+   }
+
+   server create_ticket(title: str, priority: int) to Result[str] {
+       if priority < 1 {
+           return Error("Priority must be at least 1")
+       }
+       let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+       return Ok("Created ticket: " + title)
+   }
+   ```
+
+3. **Exponha uma ferramenta de agente de IA (`tool`) e uma UI reativa (`component`)**
+
+A palavra-chave `tool` gera um esquema de ferramenta MCP com verificação de recibo HMAC, enquanto `component` emite uma visualização `.tsx` reativa:
+
+   ```vox
+   table Ticket {
+       title: str
+       priority: int
+       resolved: bool
+   }
+
+   tool "Resolve a support ticket by ID" resolve_ticket(id: Id[Ticket]) to Result[str] {
+       db.Ticket.delete(id)?
+       return Ok("resolved")
+   }
+
+   component TicketHeader() {
+       view: column(raw_class="ticket-header") {
+           heading(level=2) { "Support Queue" }
+           text() { "Typed across SQL, Axum, React, and MCP" }
+       }
+   }
+   ```
+
+</Steps>
+
+---
+
+## Saída do Compilador Lado a Lado (`vox build`)
+
+Alterne entre as abas abaixo para comparar o único módulo-fonte `.vox` com o DDL SQLite/Turso, o handler Rust Axum e o componente React TSX gerados:
+
+<Tabs>
+  <TabItem label="1. Source (.vox)">
+```vox
+table Ticket {
+    title: str
+    priority: int
+    resolved: bool
+}
+
+query open_ticket_count() to int {
+    return len(db.Ticket.all())
+}
+
+server create_ticket(title: str, priority: int) to Result[str] {
+    let _id = db.Ticket.insert({ title: title, priority: priority, resolved: false })?
+    return Ok("Created: " + title)
+}
+
+component TicketHeader() {
+    view: column(raw_class="ticket-header") {
+        heading(level=2) { "Support Queue" }
+        text() { "Synchronized schema and UI" }
+    }
+}
+```
+  </TabItem>
+  <TabItem label="2. Turso / SQLite DDL">
+```sql
+CREATE TABLE IF NOT EXISTS ticket (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    resolved BOOLEAN NOT NULL DEFAULT 0
+);
+```
+  </TabItem>
+  <TabItem label="3. Rust Axum Handler">
+```rust
+pub async fn create_ticket(
+    State(db): State<VoxDb>,
+    Json(req): Json<CreateTicketReq>,
+) -> Result<Json<String>, AppError> {
+    let _id = db.insert_ticket(&req.title, req.priority, false).await?;
+    Ok(Json(format!("Created: {}", req.title)))
+}
+```
+  </TabItem>
+  <TabItem label="4. React / TypeScript (.tsx)">
+```tsx
+export function TicketHeader(): JSX.Element {
+  return (
+    <div className="vox-column ticket-header">
+      <h2>Support Queue</h2>
+      <span>Synchronized schema and UI</span>
+    </div>
+  );
+}
+```
+  </TabItem>
+</Tabs>
+
+---
+
+## Sandbox Interativo ao Vivo
+
+Edite e execute o programa `.vox` abaixo para testar alterações de esquema e inspecionar os alvos gerados em tempo real:
+
+<VoxPlayground initialCode={`table Ticket {
+title: str
+priority: int
+resolved: bool
+}
+
+query open_ticket_count() to int {
+return len(db.Ticket.all())
+}
+
+tool "Resolve ticket" resolve_ticket(id: Id[Ticket]) to Result[str] {
+db.Ticket.delete(id)?
+return Ok("resolved")
+}
+
+fn main() to Result[str] {
+let id = db.Ticket.insert({ title: "Atualizar KB para Starlight MDX", priority: 1, resolved: false })?
+print("Tickets abertos: " + str(open_ticket_count()))
+let status = resolve_ticket(id)?
+print("Após resolver: " + str(open_ticket_count()))
+return Ok(status)
+}`} />
+
+---
+
+## Mantenha Código &amp; Documentação Sincronizados com o OpenWiki
+
+Quando seu app `.vox` full-stack crescer além de um único módulo, execute `vox ci wiki-sync --polyglot --write` para projetar seus esquemas `table Ticket`, handlers `server`, superfícies `component` React e endpoints MCP `tool` em uma OpenWiki de 5 camadas dentro da raiz de documentação do seu repositório (`docs/openwiki/`, ou `docs/src/openwiki/` quando `docs/src/` existir). As tabelas de interface geradas automaticamente permanecem dentro dos delimitadores `<!-- openwiki:auto:start -->` para que seus documentos narrativos de design sejam preservados entre refatorações, enquanto a autorrecuperação de nível 1 (`--heal`) mantém cada âncora de linha `#Lstart-Lend` precisa.
+
+---
+
+## Para onde ir a seguir
+
+<CardGrid>
+  <Card title="Knowledgebases &amp; OpenWiki" icon="open-book">
+Sincronize hubs OpenWiki de 5 camadas e crie documentos lado a lado em [Bases de Conhecimento &amp; OpenWiki](tut-knowledgebase-and-openwiki.mdx).
+  </Card>
+  <Card title="Deep Research &amp; Scientia" icon="magnifier">
+Execute o Prior-Art Preflight, direcione ondas e prepare pacotes do `arXiv.org` em [Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx).
+  </Card>
+  <Card title="Task-List App Tutorial" icon="rocket">
+Construa mutações e rotas passo a passo em [Primeiro App Full-Stack](tut-first-app.md) ou revisite [Primeiros Passos](tut-getting-started.md).
+  </Card>
+  <Card title="Durable Workflows" icon="setting">
+Registre no journal ordinais de atividade, sinais e temporizadores de forma limpa em [Fluxos de Trabalho Duráveis](tut-workflow-durability.md) e [Referência de Sintaxe](../reference/ref-syntax.md).
+  </Card>
+</CardGrid>

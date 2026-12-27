@@ -5,7 +5,7 @@
 #   x86_64-pc-windows-msvc
 # voxup installer — Windows
 # Usage (production):
-#   Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; .\voxup.ps1
+#   Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; powershell -ExecutionPolicy Bypass -File .\voxup.ps1
 # Usage (local dev):
 #   .\scripts\install.ps1
 [CmdletBinding()]

@@ -60,12 +60,18 @@ const latestBaseUrl = 'https://github.com/vox-foundation/vox/releases/latest/dow
 
       <div class="vox-dl-card">
         <h3>Windows (PowerShell)</h3>
-        <pre class="vox-dl-code"><code>Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; .\voxup.ps1</code></pre>
+        <pre class="vox-dl-code"><code>Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; powershell -ExecutionPolicy Bypass -File .\voxup.ps1</code></pre>
         <p class="vox-dl-note">
           Targets <code>x86_64-pc-windows-msvc</code> (also runs under x64 emulation on Windows ARM64).
         </p>
       </div>
     </div>
+
+    <p>
+      Vox builds are not signed with a paid Apple or Microsoft certificate. If you download a file
+      in a browser, see
+      <a href="https://github.com/vox-foundation/vox/blob/main/docs/src/reference/installation.md#opening-unsigned-downloads">opening unsigned downloads</a>.
+    </p>
 
     <h2 id="channels">2. Release Channels &amp; Opt-In ML Bundle</h2>
     <p>

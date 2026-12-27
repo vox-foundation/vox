@@ -113,6 +113,21 @@ vox axis
 
 The `minimal` tier stays headless (no Axis). The `full` tier includes Axis plus ML binaries.
 
+## Opening unsigned downloads
+
+Vox builds are not signed with a paid Apple or Microsoft certificate. The
+`voxup` one-liner avoids most warnings because files it fetches are not marked
+as browser downloads. If you download from the Releases page yourself:
+
+- **macOS:** open the file once, then choose **System Settings > Privacy &
+  Security > Open Anyway**. In a terminal, `xattr -dr com.apple.quarantine
+  <file or app>` does the same.
+- **Windows:** on "Windows protected your PC", choose **More info > Run
+  anyway**, or run `Unblock-File <file>` in PowerShell first.
+
+To check a file came from this repository's CI, compare it with `checksums.txt`,
+or run `gh attestation verify <file> -R vox-foundation/vox`.
+
 ## Building from source (development)
 
 For a development build without installing:
