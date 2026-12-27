@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: false
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli-ci/src/mens_scorecard.rs"
+  - "crates/vox-cli/src/commands/generate.rs"
+  - "crates/vox-orchestrator-mcp/src/compiler_tools.rs"
+  - "crates/vox-orchestrator-mcp/src/speech_constraints.rs"
+  - "crates/vox-orchestrator-mcp/src/text_normalization.rs"
 ---
 # Mens laziness and accuracy audit
 

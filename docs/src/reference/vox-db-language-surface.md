@@ -5,6 +5,8 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Vox database language surface (canonical)

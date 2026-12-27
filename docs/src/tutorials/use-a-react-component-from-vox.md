@@ -4,6 +4,9 @@ description: "Import an external React (or React Native) component or hook into 
 category: "Tutorials"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/react_interop.vox"
 ---
 
 # Use a React component from Vox
@@ -109,3 +112,15 @@ would behave. A misspelled prop surfaces when you build the emitted TypeScript.
 
 - [Phase 5 Sub-Spec: Native React / React Native Component Interop](../architecture/external-frontend-interop-phase5-component-interop-subspec-2026.md)
 - [External Frontend Interop Plan (2026)](../architecture/external-frontend-interop-plan-2026.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-rn-codegen" -->
+- **Crate:** `vox-rn-codegen` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-rn-codegen/Cargo.toml`](../../../crates/vox-rn-codegen/Cargo.toml) · **API:** [`vox-rn-codegen`](../api/vox-rn-codegen.generated.md)
+- **Description:** React Native + Expo TypeScript codegen extracted from vox-codegen.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `struct` | `RnCodegenOutput` | [`crates/vox-rn-codegen/src/lib.rs#L43-L48`](../../../crates/vox-rn-codegen/src/lib.rs#L43-L48) |
+| `fn` | `generate_rn` | [`crates/vox-rn-codegen/src/lib.rs#L54`](../../../crates/vox-rn-codegen/src/lib.rs#L54) |
+<!-- openwiki:auto:end -->

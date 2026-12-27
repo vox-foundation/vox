@@ -493,7 +493,9 @@ async fn v127_openwiki_autonomous_closed_loop_proof() {
 
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
-        .and(body_string_contains("You audit documentation against code"))
+        .and(body_string_contains(
+            "You are a strict NLI documentation auditor.",
+        ))
         .and(body_string_contains("30 seconds"))
         .respond_with(ResponseTemplate::new(200).set_body_json(nli_drifted_reply))
         .with_priority(1)
@@ -503,7 +505,9 @@ async fn v127_openwiki_autonomous_closed_loop_proof() {
 
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
-        .and(body_string_contains("You audit documentation against code"))
+        .and(body_string_contains(
+            "You are a strict NLI documentation auditor.",
+        ))
         .and(body_string_contains("45 seconds"))
         .respond_with(ResponseTemplate::new(200).set_body_json(nli_verified_reply))
         .with_priority(2)

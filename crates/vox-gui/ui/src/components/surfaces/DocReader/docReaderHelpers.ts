@@ -45,6 +45,12 @@ export interface OpenWikiStatusDto {
   legacy_mermaid_blocks?: number;
   stale_pages?: string[];
   pages?: OpenWikiPageSummaryDto[];
+  reader_enrolled_anchors_pct?: number | null;
+  reader_auto_regions_pct?: number | null;
+  nli_decisive_rate_pct?: number | null;
+  blast_radius_tier0_count?: number | null;
+  scaffold_candidate_count?: number | null;
+  open_draft_pr_count?: number | null;
 }
 
 export interface HealGateReportDto {
@@ -77,6 +83,7 @@ export interface KbHealProposalDto {
   evidence_citations: string[];
   gate_report_json: HealGateReportDto;
   model_id?: string | null;
+  proposal_kind?: 'tier2-heal' | 'scaffold' | string | null;
 }
 
 export const TOPIC_OPTIONS = [

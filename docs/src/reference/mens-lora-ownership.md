@@ -5,6 +5,9 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-tensor/src/lib.rs"
+  - "crates/vox-populi/src/lib.rs"
 ---
 
 # Mens LoRA / adapter ownership (vox-tensor vs vox-populi)

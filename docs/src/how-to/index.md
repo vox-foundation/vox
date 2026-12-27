@@ -7,6 +7,8 @@ topic: "doc-governance"
 domain: "documentation"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # How-To Guides
 

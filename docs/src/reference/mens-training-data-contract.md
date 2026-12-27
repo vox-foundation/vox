@@ -4,6 +4,10 @@ description: "Contract for Mens JSONL: preflight rules, loader policies (VOX_MEN
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-corpus/src/corpus/extract_docs.rs"
+  - "crates/vox-ml-cli/src/commands/mens/pipeline.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Mens training data (JSONL) contract

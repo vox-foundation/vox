@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveDocLink, remarkDocLinks } from '../../src/plugins/remark-doc-links.mjs';
+import { resolveDocLink, rewriteImageUrl, remarkDocLinks } from '../../src/plugins/remark-doc-links.mjs';
 
 const thisDir = fileURLToPath(new URL('.', import.meta.url));
 const repoRoot = resolve(thisDir, '../../..');
@@ -130,7 +132,10 @@ test('wrapper base path: mounted_from frontmatter resolves links relative to rep
     docsSrc,
     repoUrl,
     strict: true,
-    mountsMap: new Map([['AGENTS.md', 'agents-md']]),
+    mountsMap: new Map([
+      ['AGENTS.md', 'agents-md'],
+      ['crates/vox-cli/README.md', 'crates-vox-cli-readme-md'],
+    ]),
   });
 
   const fakeTree = {
@@ -175,4 +180,86 @@ test('repo escape path throws in strict mode', () => {
     () => resolveDocLink('../../../../../../../etc/passwd', fromFile, ctx),
     /resolves outside repository root/
   );
+});
+
+test('mounted_from outside repoRoot or unlisted in mountsMap is ignored and cannot bypass strict mode', () => {
+  const plugin = remarkDocLinks({
+    repoRoot,
+    docsSrc,
+    repoUrl,
+    mountsMap: new Map([['AGENTS.md', 'agents-md']]),
+  });
+
+  for (const badMountedFrom of ['../../outside', '/etc/passwd', 'crates/vox-cli/README.md']) {
+    const fakeTree = {
+      type: 'root',
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            {
+              type: 'link',
+              url: '../reference/nonexistent-file-404.md',
+              children: [{ type: 'text', value: 'broken' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const fakeFile = {
+      path: join(docsSrc, 'tutorials/tut-getting-started.md'),
+      data: {
+        astro: {
+          frontmatter: {
+            mounted_from: badMountedFrom,
+          },
+        },
+      },
+    };
+
+    assert.throws(
+      () => plugin(fakeTree, fakeFile),
+      /remark-doc-links: Target not found/,
+      `mounted_from='${badMountedFrom}' must be ignored so strict mode stays enforced`
+    );
+  }
+});
+
+test('symlink escape target throws in strict mode for links and images', { skip: process.platform === 'win32' }, () => {
+  const tmpRepo = mkdtempSync(join(tmpdir(), 'remark-doc-links-repo-'));
+  const tmpOutside = mkdtempSync(join(tmpdir(), 'remark-doc-links-out-'));
+  try {
+    const tmpDocsDir = join(tmpRepo, 'docs/src/tutorials');
+    mkdirSync(tmpDocsDir, { recursive: true });
+    const fromFile = join(tmpDocsDir, 'page.md');
+    writeFileSync(fromFile, '# Page\n');
+
+    const outsideSecret = join(tmpOutside, 'secret.txt');
+    const outsideImg = join(tmpOutside, 'secret.png');
+    writeFileSync(outsideSecret, 'secret');
+    writeFileSync(outsideImg, 'png');
+
+    symlinkSync(outsideSecret, join(tmpDocsDir, 'escape-link.md'));
+    symlinkSync(outsideImg, join(tmpDocsDir, 'escape-img.png'));
+
+    const tmpCtx = {
+      repoRoot: tmpRepo,
+      docsSrc: join(tmpRepo, 'docs/src'),
+      repoUrl,
+      strict: true,
+    };
+
+    assert.throws(
+      () => resolveDocLink('./escape-link.md', fromFile, tmpCtx),
+      /resolves outside repository root via symlink/
+    );
+    assert.throws(
+      () => rewriteImageUrl('./escape-img.png', fromFile, tmpCtx),
+      /resolves outside repository root via symlink/
+    );
+  } finally {
+    rmSync(tmpRepo, { recursive: true, force: true });
+    rmSync(tmpOutside, { recursive: true, force: true });
+  }
 });

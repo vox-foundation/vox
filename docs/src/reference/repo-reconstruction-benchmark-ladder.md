@@ -4,6 +4,9 @@ description: "Progressive benchmark tiers, KPI examples, and pointers to the rec
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/orchestration/repo-reconstruction.schema.json"
+  - "contracts/index.yaml"
 ---
 
 # Repo reconstruction benchmark ladder

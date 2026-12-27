@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/parser/descent/mod.rs"
+  - "examples/parser-inventory/top-level-garbage.vox"
+  - "examples/parser-inventory/nested-unclosed.vox"
+  - "examples/parser-inventory/pub-bogus.vox"
+  - "crates/vox-compiler/tests/it/parser_corpus_no_panic_test.rs"
 ---
 
 # Parser ambiguity and robustness inventory

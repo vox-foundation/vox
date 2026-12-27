@@ -7,6 +7,10 @@ topic: "installer"
 domain: "platform"
 authorship: "llm-assisted"
 authorship_model: "claude-sonnet-5-5"
+code_anchors:
+  - "crates/vox-lsp/src/lib.rs"
+  - "crates/vox-langtool/src/lib.rs"
+  - "crates/vox-ml-cli/src/lib.rs"
 ---
 
 # Installing Vox with Scoop (Windows)
@@ -43,3 +47,10 @@ Proof level: `ruby packaging/scoop/render_test.rb` covers the JSON/hash logic an
 1. Done: the public repository `vox-foundation/scoop-vox` exists with a README, `LICENSE` and empty `bucket/`.
 2. Done: a token with contents:write on that repo only is stored as the `SCOOP_BUCKET_TOKEN` secret in `vox-foundation/vox` (renew before December 2027).
 3. Publish the v0.7.0 release (it is still a draft). The workflow then fills the bucket; for an already-published release, run it manually with the tag.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-package" -->
+- **Crate:** `vox-package` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-package/Cargo.toml`](../../../crates/vox-package/Cargo.toml) · **API:** [`vox-package`](../api/vox-package.generated.md)
+- **Description:** Vox package manager: Vox.toml manifests, vox.lock, content-addressed artifact cache, registry client, dependency resolver.
+<!-- openwiki:auto:end -->

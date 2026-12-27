@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-codegen/src/lib.rs"
+  - "crates/vox-http-client/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Vox full-stack build artifacts — single source of truth

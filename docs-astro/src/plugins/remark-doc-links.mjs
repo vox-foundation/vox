@@ -1,8 +1,115 @@
-import { existsSync, realpathSync, statSync } from 'node:fs';
-import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { docSlug } from '../utils/doc-slug.mjs';
 import { discoverMounts, loadMountContract, DEFAULT_REPO_ROOT, DEFAULT_DOCS_SRC } from '../utils/repo-mounts.mjs';
+
+const MANAGED_REDIRECTS_START = '# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS';
+const MANAGED_REDIRECTS_END = '# END OPENWIKI-CONSOLIDATED-REDIRECTS';
+const MAX_REDIRECT_HOPS = 5;
+
+function normalizeRedirectRoute(raw) {
+  const trimmed = String(raw || '').trim().toLowerCase();
+  if (!trimmed) return '';
+  if (trimmed === '/') return '/';
+  return `/${trimmed.replace(/^\/+|\/+$/g, '')}/`;
+}
+
+/**
+ * Loads the managed `# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS ... # END OPENWIKI-CONSOLIDATED-REDIRECTS`
+ * `from -> to` redirect map from `docs-astro/public/_redirects`, normalizing routes to `/foo/` lowercase.
+ *
+ * @param {string} repoRoot
+ * @returns {Map<string, string>}
+ */
+export function loadManagedRedirects(repoRoot) {
+  const map = new Map();
+  if (!repoRoot) return map;
+  const redirectsPath = join(repoRoot, 'docs-astro', 'public', '_redirects');
+  let content;
+  try {
+    content = readFileSync(redirectsPath, 'utf8');
+  } catch {
+    return map;
+  }
+  let inManaged = false;
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed === MANAGED_REDIRECTS_START) {
+      inManaged = true;
+      continue;
+    }
+    if (trimmed === MANAGED_REDIRECTS_END) {
+      inManaged = false;
+      continue;
+    }
+    if (!inManaged || !trimmed || trimmed.startsWith('#')) continue;
+    const parts = trimmed.split(/\s+/);
+    if (parts.length >= 2) {
+      const rawFrom = parts[0].trim();
+      const rawTo = parts[1].trim();
+      if (!rawFrom || rawFrom.endsWith('*') || !rawTo) continue;
+      const fromNorm = normalizeRedirectRoute(rawFrom);
+      const toNorm = normalizeRedirectRoute(rawTo);
+      if (fromNorm && toNorm && fromNorm !== toNorm) {
+        map.set(fromNorm, toNorm);
+      }
+    }
+  }
+  return map;
+}
+
+function resolveManagedRedirect(route, managedRedirects) {
+  let current = normalizeRedirectRoute(route);
+  if (!current || !managedRedirects.has(current)) {
+    return route;
+  }
+  const visited = new Set([current]);
+  for (let hops = 0; hops < MAX_REDIRECT_HOPS; hops++) {
+    const rawNext = managedRedirects.get(current);
+    if (!rawNext) break;
+    const next = normalizeRedirectRoute(rawNext);
+    if (!next || next === current || visited.has(next)) {
+      break;
+    }
+    visited.add(next);
+    current = next;
+    if (!managedRedirects.has(current)) {
+      break;
+    }
+  }
+  return current;
+}
+
+/**
+ * Verifies that an existing target path's resolved realpath stays inside the realpath of `ctx.repoRoot`.
+ * Throws in strict mode on symlink escape; warns and returns false in non-strict mode.
+ */
+function checkRealpathInsideRepo(absTarget, url, fromFile, ctx, kind) {
+  let realRepoRoot;
+  let realTarget;
+  try {
+    realRepoRoot = realpathSync(ctx.repoRoot);
+    realTarget = realpathSync(absTarget);
+  } catch (err) {
+    const msg = `remark-doc-links: Failed to resolve realpath for ${kind} '${url}' in '${fromFile}': ${err.message}`;
+    if (ctx.strict) {
+      throw new Error(msg);
+    }
+    console.warn(`[${msg}]`);
+    return false;
+  }
+  const realRel = relative(realRepoRoot, realTarget).replace(/\\/g, '/');
+  if (realRel.startsWith('..') || isAbsolute(realRel)) {
+    const msg = `remark-doc-links: ${kind} '${url}' in '${fromFile}' resolves outside repository root via symlink: '${realTarget}'`;
+    if (ctx.strict) {
+      throw new Error(msg);
+    }
+    console.warn(`[${msg}]`);
+    return false;
+  }
+  return true;
+}
 
 /**
  * Rewrites a relative image URL in an out-of-tree mounted page to GitHub raw URL.
@@ -59,6 +166,8 @@ export function rewriteImageUrl(url, fromFile, ctx) {
 
   if (!existsSync(absTarget)) {
     console.warn(`[remark-doc-links] Mounted page image target not found: '${url}' in '${fromFile}'`);
+  } else if (!checkRealpathInsideRepo(absTarget, url, fromFile, ctx, 'Image')) {
+    return url;
   }
 
   const cleanRepoRel = relToRepo.replace(/^\/+/, '');
@@ -70,7 +179,7 @@ export function rewriteImageUrl(url, fromFile, ctx) {
  *
  * @param {string} url - Link URL from Markdown AST
  * @param {string} fromFile - Absolute path to the source file
- * @param {{ repoRoot: string, docsSrc: string, repoUrl: string, strict: boolean, mountsMap?: Map<string, string> }} ctx
+ * @param {{ repoRoot: string, docsSrc: string, repoUrl: string, strict: boolean, mountsMap?: Map<string, string>, managedRedirects?: Map<string, string> }} ctx
  * @returns {{ href: string } | null}
  */
 export function resolveDocLink(url, fromFile, ctx) {
@@ -164,6 +273,10 @@ export function resolveDocLink(url, fromFile, ctx) {
     return null;
   }
 
+  if (!checkRealpathInsideRepo(absTarget, url, fromFile, ctx, 'Link')) {
+    return null;
+  }
+
   const stat = statSync(absTarget);
   const isDir = stat.isDirectory();
 
@@ -172,7 +285,11 @@ export function resolveDocLink(url, fromFile, ctx) {
     const ext = extname(absTarget).toLowerCase();
     if (ext === '.md' || ext === '.mdx') {
       const slug = docSlug(relToDocs);
-      let href = slug ? `/${slug}/` : '/';
+      let route = slug ? `/${slug}/` : '/';
+      if (ctx.managedRedirects && ctx.managedRedirects.size > 0) {
+        route = resolveManagedRedirect(route, ctx.managedRedirects);
+      }
+      let href = route;
       if (queryString) href += queryString;
       if (fragment) href += `#${fragment}`;
       return { href };
@@ -247,6 +364,8 @@ export function remarkDocLinks(options = {}) {
     }
   }
 
+  const managedRedirects = options.managedRedirects ?? loadManagedRedirects(repoRoot);
+
   return function transformer(tree, file) {
     let filePath = file.path;
     if (!filePath && file.history && file.history.length > 0) {
@@ -264,10 +383,37 @@ export function remarkDocLinks(options = {}) {
       // Fallback
     }
 
+    let realRepoRoot = repoRoot;
+    try {
+      realRepoRoot = realpathSync(repoRoot);
+    } catch {
+      // Fallback
+    }
+
     let effectiveFile = realFilePath;
     const frontmatter = file?.data?.astro?.frontmatter;
     if (frontmatter && typeof frontmatter.mounted_from === 'string' && frontmatter.mounted_from.trim()) {
-      effectiveFile = resolve(repoRoot, frontmatter.mounted_from);
+      const candidate = resolve(repoRoot, frontmatter.mounted_from.trim());
+      const rel = relative(repoRoot, candidate).replace(/\\/g, '/');
+      const withinRepo = rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+      const allowedByMounts = !mountsMap || mountsMap.size === 0 || mountsMap.has(rel);
+      if (withinRepo && allowedByMounts) {
+        let symlinkSafe = true;
+        if (existsSync(candidate)) {
+          try {
+            const realCandidate = realpathSync(candidate);
+            const realRel = relative(realRepoRoot, realCandidate).replace(/\\/g, '/');
+            if (realRel.startsWith('..') || isAbsolute(realRel)) {
+              symlinkSafe = false;
+            }
+          } catch {
+            symlinkSafe = false;
+          }
+        }
+        if (symlinkSafe) {
+          effectiveFile = candidate;
+        }
+      }
     } else {
       const normalizedPath = filePath.replace(/\\/g, '/');
       const relMatch = normalizedPath.match(/\/repo\/([^/]+)\.(md|mdx)$/);
@@ -282,7 +428,7 @@ export function remarkDocLinks(options = {}) {
     const isArchive = relToDocs === 'archive' || relToDocs.startsWith('archive/');
 
     const strict = options.strict ?? (isInsideDocs && !isArchive);
-    const ctx = { repoRoot, docsSrc, repoUrl, strict, mountsMap };
+    const ctx = { repoRoot, docsSrc, repoUrl, strict, mountsMap, managedRedirects };
     const isOutsideDocs = !isInsideDocs;
 
     visit(tree, ['link', 'definition', 'html', 'image'], (node) => {

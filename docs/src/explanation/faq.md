@@ -9,6 +9,10 @@ authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "FAQPage"
 keywords: ["Vox FAQ", "Vox language questions", "AI native language runtime", "null safety programming", "OpenWiki federated knowledge base"]
+code_anchors:
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Vox Frequently Asked Questions (FAQ)

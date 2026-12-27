@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/tokens/tokens.v1.json"
+  - "crates/vox-compiler/src/tokens/mod.rs"
+  - "crates/vox-compiler/src/tokens/contrast.rs"
 ---
 
 # Design token system
@@ -90,3 +94,10 @@ Draft 2020-12).
 
 - [`LANGUAGE_DESIGN_PRIORITIES.md`](../../../LANGUAGE_DESIGN_PRIORITIES.md) — P0 priority that motivates compile-time token enforcement (C2: GUI wedge)
 - [GUI-native roadmap status](../architecture/gui-native-roadmap-status-2026.md) — TASK-4.4
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

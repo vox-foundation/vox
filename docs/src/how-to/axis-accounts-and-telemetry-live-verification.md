@@ -8,6 +8,12 @@ domain: "security"
 authorship: "llm-assisted"
 authorship_model: "gemini-3.1-pro"
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-secrets/src/spec/registry/identity.rs"
+  - "contracts/accounts/sync.v1.schema.json"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Axis accounts, auth relay, and pseudonymous telemetry verification
@@ -67,3 +73,11 @@ Verify OTP entry signs into an isolated `email_relay` account, and `--magic-link
 ## 4. Optional Client-Side Encrypted Sync Verification
 
 Keep sync off by default (`sync_enabled = false`). After opting an account into encrypted sync via `contracts/accounts/sync.v1.schema.json`, confirm pending files on disk under `<data_dir>/accounts/<id>/sync-outbox/` contain `cipher = "chacha20poly1305-v1"` ciphertext, inspect `GET /v1/sync/blobs?account_id=<id>` on `vox-ops-auth-relay`, and verify toggling sync off immediately halts outbound requests.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="env-vars:VOX_ACCOUNT" -->
+| Env Var | Description | Default / Notes |
+|---|---|---|
+| `VOX_ACCOUNT_ID` | TODO | kind: `string` · owner: `vox-secrets` |
+<!-- openwiki:auto:end -->

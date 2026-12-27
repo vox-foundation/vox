@@ -3,6 +3,10 @@ title: Vox Feature Builds & Capabilities
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-build-meta/src/lib.rs"
+  - "crates/vox-code-audit/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Vox Feature Builds & Capabilities
 

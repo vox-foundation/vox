@@ -5,6 +5,11 @@ category: "Language Reference"
 status: "current"
 training_eligible: true
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "crates/vox-lsp/src/lib.rs"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Stability Matrix
@@ -47,3 +52,21 @@ Vox is marching toward a production-hardened v1.0 release. Surfaces are graded b
 - 🔬 **Research**: Internal prototypes; not yet exposed in the standard CLI surface.
 
 v1.0 criteria: [`docs/src/architecture/v1-release-criteria.md`](../architecture/v1-release-criteria.md). Roadmap: [GUI-native phases](../architecture/gui-native-roadmap-status-2026.md). History: [`CHANGELOG.md`](https://github.com/vox-foundation/vox/blob/main/CHANGELOG.md).
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-lsp" -->
+- **Crate:** `vox-lsp` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-lsp/Cargo.toml`](../../../crates/vox-lsp/Cargo.toml) · **API:** [`vox-lsp`](../api/vox-lsp.generated.md)
+- **Description:** Vox Language Server Protocol implementation (stdio JSON-RPC).
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `byte_index_to_line_col` | [`crates/vox-lsp/src/lib.rs#L25-L27`](../../../crates/vox-lsp/src/lib.rs#L25-L27) |
+| `fn` | `validate_document` | [`crates/vox-lsp/src/lib.rs#L126-L128`](../../../crates/vox-lsp/src/lib.rs#L126-L128) |
+| `fn` | `validate_document_with_hir` | [`crates/vox-lsp/src/lib.rs#L135-L137`](../../../crates/vox-lsp/src/lib.rs#L135-L137) |
+| `fn` | `quickfixes_for_diagnostics` | [`crates/vox-lsp/src/lib.rs#L142`](../../../crates/vox-lsp/src/lib.rs#L142) |
+| `fn` | `word_at_position` | [`crates/vox-lsp/src/lib.rs#L335-L354`](../../../crates/vox-lsp/src/lib.rs#L335-L354) |
+| `fn` | `line_has_speech_transcribe` | [`crates/vox-lsp/src/lib.rs#L358-L386`](../../../crates/vox-lsp/src/lib.rs#L358-L386) |
+| `fn` | `builtin_hover_markdown_in_line` | [`crates/vox-lsp/src/lib.rs#L390-L401`](../../../crates/vox-lsp/src/lib.rs#L390-L401) |
+| `fn` | `builtin_hover_markdown` | [`crates/vox-lsp/src/lib.rs#L405-L433`](../../../crates/vox-lsp/src/lib.rs#L405-L433) |
+<!-- openwiki:auto:end -->

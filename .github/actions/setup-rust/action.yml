@@ -158,7 +158,7 @@ runs:
     # with no install step ("no such command: `nextest`"). Every Rust job goes
     # through this action, so install it once here (prebuilt binary, seconds).
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@v2
+      uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
       with:
         tool: cargo-nextest
 

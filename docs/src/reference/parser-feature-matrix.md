@@ -5,6 +5,8 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/parser/mod.rs"
 ---
 
 # Parser feature matrix

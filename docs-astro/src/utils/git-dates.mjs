@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 export const DEFAULT_IGNORE_SUBJECTS = [
   /^chore\(ssot\): auto-regenerate/i,
+  /^chore\(docs\): enroll openwiki/i,
+  /^chore\(docs\): refresh daily drift ledgers/i,
   /^style(\([^)]*\))?:/i,
   /^chore(\([^)]*\))?: (cargo )?(fmt|format|rustfmt)\b/i,
 ];

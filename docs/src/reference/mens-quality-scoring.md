@@ -3,6 +3,9 @@ title: "MENS Quality Scoring System"
 description: "Quality scoring system for MENS training data — per-pair ratings, AST diversity, and domain thresholds."
 category: "Language Reference"
 status: "current"
+code_anchors:
+  - "crates/vox-corpus/src/flywheel.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # MENS Quality Scoring System
 
@@ -179,3 +182,10 @@ Quality metrics are tracked via:
 - Domain Profiles: `mens/config/domain-profiles.yaml`
 - Mix Configuration: `mens/config/mix.yaml`
 - Evaluation Gates: `mens/config/eval-gates-post-train.yaml`
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-corpus" -->
+- **Crate:** `vox-corpus` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-corpus/Cargo.toml`](../../../crates/vox-corpus/Cargo.toml) · **API:** [`vox-corpus`](../api/vox-corpus.generated.md)
+- **Description:** Training data contracts, preflight, corpus SSOT, and Mens dataset metadata
+<!-- openwiki:auto:end -->

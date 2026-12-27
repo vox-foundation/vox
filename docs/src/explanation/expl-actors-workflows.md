@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/ref_actors.vox"
 ---
 # Actors & Workflows
 
@@ -219,3 +223,10 @@ Understanding the types of durability is crucial when reasoning about failure re
    When running via `vox run` or `vox mens` workflow, the engine tracks execution steps natively in the database. If the process dies and restarts, completed activities are short-circuited.
 
 **There is currently one `workflow` codegen path, and it is the durable/interpreted one above** — verified against `emit_durable_body` in `codegen_rust/emit/durability_lower.rs` (2026-08-23). An earlier version of this page described a second, separately-compiled "strictly Rust async" workflow path lacking step-level durability as a "future parity" gap tracked by ADR-021; no such second path exists in the current emitter. AGENTS.md's own Implementation Status note (§Grammar Unification) already records `workflow`/`activity` as stable, backed by a real durable runtime — this page's taxonomy had not caught up to that.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-actor-runtime" -->
+- **Crate:** `vox-actor-runtime` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-actor-runtime/Cargo.toml`](../../../crates/vox-actor-runtime/Cargo.toml) · **API:** [`vox-actor-runtime`](../api/vox-actor-runtime.generated.md)
+- **Description:** Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives.
+<!-- openwiki:auto:end -->

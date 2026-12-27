@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-db/src/socrates_telemetry.rs"
+  - "crates/vox-orchestrator/src/handoff.rs"
+  - "crates/vox-eval/src/lib.rs"
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "crates/vox-code-audit/src/lib.rs"
 ---
 
 # Socrates protocol — single source of truth

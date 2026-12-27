@@ -7,6 +7,9 @@ training_eligible: true
 
 schema_type: "TechArticle"
 keywords: ["Vox syntax reference", "Vox language keywords", "Vox grammar specification", "full-stack syntax guide"]
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/ref_orchestrator.vox"
 ---
 
 # Reference: Language Syntax
@@ -238,3 +241,10 @@ import rust:uuid(version: "1") as uuid_rs
 - [Getting Started tutorial](../tutorials/tut-getting-started.md)
 - [Managing Knowledgebases & OpenWiki](../tutorials/tut-knowledgebase-and-openwiki.mdx)
 - [Deep Research & Scientia Publication](../tutorials/tut-deep-research-and-scientia.mdx)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

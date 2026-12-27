@@ -67,12 +67,12 @@ regrowth in one week is the standout signal.
 |---|---:|---:|---|
 | `vox-bounded-fs` | 86 | 17 | L1 |
 | `vox-http-client` | 129 | 14 | L1 |
-| `vox-primitives` | 172 | 6 | L0 |
+| *vox-primitives* (folded into `vox-foundation`) | 172 | 6 | L0 |
 | `vox-grammar-export` | 1,581 | 6 | L1 |
 | `vox-jsonschema-util` | 160 | 5 | L1 |
 | `vox-scaling-policy` | (small) | 5 | L1 |
-| `vox-tracing-init` | 52 | 4 | L1 |
-| `vox-protocol` | 112 | 4 | L0 |
+| *vox-tracing-init* (folded into `vox-foundation`) | 52 | 4 | L1 |
+| *vox-protocol* (folded into `vox-foundation`) | 112 | 4 | L0 |
 | `vox-build-meta` | 46 | 4 | L0 |
 
 These are the foundation-umbrella candidates (§4.3).
@@ -84,10 +84,10 @@ These are the foundation-umbrella candidates (§4.3).
 | # | Direction | Item | What's happening |
 |---|---|---|---|
 | 1 | disk → layers.toml | `vox-audit` | 3.1K-LoC crate exists on disk and in `Cargo.toml` workspace members, but is **missing from `layers.toml`**. `vox-arch-check` flags it on every CI run today: `vox-arch-check: 1 workspace crate(s) missing from layers.toml: vox-audit`. |
-| 2 | layers.toml → disk | `vox-agentos-mutation` (L0) | Row exists in `layers.toml`; no directory on disk. Listed in WTL too. |
-| 3 | layers.toml → disk | `vox-dashboard` (L3) | Row exists in `layers.toml`; no directory on disk. |
-| 4 | layers.toml → disk | `vox-mens-eval` (L2) | Row exists in `layers.toml`; no directory on disk. |
-| 5 | doc-only artifact | `crates/_frozen.md` | "Core 10" April 2026 charter naming `vox-runtime` and `vox-toestub` (neither exists); prescribes feature-gating regime that was never implemented; contradicts the active layer model. |
+| 2 | layers.toml → disk | *vox-agentos-mutation* (L0, planned) | Row exists in `layers.toml`; no directory on disk. Listed in WTL too. |
+| 3 | layers.toml → disk | *vox-dashboard* (L3, retired → `vox-gui`) | Row exists in `layers.toml`; no directory on disk. |
+| 4 | layers.toml → disk | *vox-mens-eval* (L2, planned) | Row exists in `layers.toml`; no directory on disk. |
+| 5 | doc-only artifact | `crates/_frozen.md` | "Core 10" April 2026 charter naming `vox-runtime` and *vox-toestub* (renamed to `vox-code-audit`); prescribes feature-gating regime that was never implemented; contradicts the active layer model. |
 
 `vox-audit` is the only entry that fails arch-check. The other three pass
 because arch-check only verifies disk-→-layers.toml, not the reverse direction.
@@ -100,11 +100,11 @@ Cargo entry. Categorized:
 | Category | Count | Crates |
 |---|---:|---|
 | SCIENTIA aspirational | 7 | `vox-claim-extractor`, `vox-inspect-bridge`, `vox-nanopub`, `vox-prereg`, `vox-ro-crate`, `vox-scientia-ingest`, `vox-mesh-models` |
-| Orchestrator extractions never landed | 3 | `vox-cli-ci`, `vox-orchestrator-core`, `vox-orchestrator-cap-mint` |
+| Orchestrator extractions never landed | 3 | `vox-cli-ci`, *vox-orchestrator-core*, *vox-orchestrator-cap-mint* |
 | MENS aspirational | 2 | `vox-distributed-training`, `vox-inference` |
 | Release/packaging aspirational | 3 | `vox-checksum-manifest`, `vox-release-artifacts`, `vox-assets` |
-| OpenAI/HTTP split never landed | 3 | `vox-openai-sse`, `vox-openai-wire`, `vox-http-envelope` |
-| Misc aspirational | 6 | `vox-share`, `vox-ssg`, `vox-exec-grammar`, `vox-install-policy`, `vox-mesh-policy`, `vox-agentos-mutation` |
+| OpenAI/HTTP split never landed | 3 | *vox-openai-sse* (in `vox-openai`), *vox-openai-wire* (in `vox-openai`), *vox-http-envelope* (planned) |
+| Misc aspirational | 6 | `vox-share`, `vox-ssg`, `vox-exec-grammar`, `vox-install-policy`, `vox-mesh-policy`, *vox-agentos-mutation* |
 
 These are not failures — most come from in-flight plans in
 [`docs/src/architecture/`](.) (mesh SSOT, SCIENTIA phases, MENS Mn-T*) — but
@@ -134,9 +134,9 @@ deps invalidates `vox-cli`.
 ### 3.2 `vox-orchestrator` known inversion regrowth
 
 The documented inversion `vox-cli → vox-orchestrator` is load-bearing for
-runtime/observability surfaces (`vox status`, `vox attention`, `vox model *`,
+runtime/observability surfaces (*vox status*, *vox attention*, `vox model *`,
 `vox dei`, `vox live`). It was tolerable post-reorg at 52K orchestrator LoC.
-At 65K, every CLI build pays the regrowth. Phase 6 (`vox-orchestrator-runtime`)
+At 65K, every CLI build pays the regrowth. Phase 6 (*vox-orchestrator-runtime*, proposed)
 was deferred specifically because it required a 40-method trait facade; the
 calculus changes now that the cost is back.
 
@@ -149,14 +149,14 @@ work — each SCIENTIA phase (A through H) lives in its own L1/L2/L3 leaf:
 |---|---:|---:|---|
 | `vox-scientia` | 2,469 | 4 | Cluster crate, mostly empty |
 | `vox-research-events` | 11,061 | 3 | L1 typed event bus |
-| `vox-scientia-producers` | 1,838 | 1 | Phase A signal producers |
-| `vox-replay-runner` | (medium) | 1 | Phase B re-executor |
-| `vox-manuscript-scaffold` | (small) | 2 | Phase C scaffolder |
-| `vox-manuscript-latex` | 803 | 1 | Phase 3+4 LaTeX renderer |
-| `vox-critic-gate` | (small) | 1 | Phase D gate evaluator |
-| `vox-class-routing` | 441 | 2 | Phase E venue routing |
-| `vox-findings-site` | 536 | 1 | Phase G HTML builder |
-| `vox-scientia-dashboard` | 480 | 1 | Phase H JSON builders |
+| *vox-scientia-producers* | 1,838 | 1 | Phase A signal producers (folded into `vox-scientia::producers`) |
+| *vox-replay-runner* | (medium) | 1 | Phase B re-executor (folded into `vox-scientia::replay`) |
+| *vox-manuscript-scaffold* | (small) | 2 | Phase C scaffolder (folded into `vox-scientia::manuscript::scaffold`) |
+| *vox-manuscript-latex* | 803 | 1 | Phase 3+4 LaTeX renderer (folded into `vox-scientia::manuscript::latex`) |
+| *vox-critic-gate* | (small) | 1 | Phase D gate evaluator (folded into `vox-scientia::critic_gate`) |
+| *vox-class-routing* | 441 | 2 | Phase E venue routing (folded into `vox-scientia::class_routing`) |
+| *vox-findings-site* | 536 | 1 | Phase G HTML builder (folded into `vox-scientia::findings_site`) |
+| *vox-scientia-dashboard* | 480 | 1 | Phase H JSON builders (folded into `vox-scientia::dashboard`) |
 
 Each is pure (no DB, no network); the layer model would tolerate folding them
 into 1–2 crates with zero inversion risk. Total: ~18K LoC across 10 crates
@@ -169,10 +169,10 @@ with avg reverse-dep count of ~1.7.
 **Goal:** make the three sources of truth agree, retire stale documents.
 
 1. Add `vox-audit` row to `layers.toml`. Layer: 5 (binary surface) or 3 (umbrella library) — needs a quick design call on whether `vox-audit` is "another `vox-arch-check`-style L0 binary" or "library + thin binary". The Cargo.toml currently makes it a binary depending on `vox-code-audit` + `vox-telemetry`, suggesting L5 binary.
-2. Delete `vox-agentos-mutation`, `vox-dashboard`, `vox-mens-eval` rows from `layers.toml`. They are bookkeeping ghosts; arch-check tolerates them today but they mislead. (If any are intended as planned crates, move to a new `[planned]` table — see §5.3.)
+2. Delete *vox-agentos-mutation*, *vox-dashboard*, *vox-mens-eval* rows from `layers.toml`. They are bookkeeping ghosts; arch-check tolerates them today but they mislead. (If any are intended as planned crates, move to a new `[planned]` table — see §5.3.)
 3. Move `crates/_frozen.md` to `docs/src/architecture/history/2026-04-core-ten-charter.md` (or delete). The "Core 10" framing is dead.
 4. Edit `where-things-live.md`: move the 24 ghost rows to a new **"Planned but not landed"** section at the bottom, each with a one-line pointer to the plan doc that owns the work. **Don't delete the rows** — they prevent re-invention and surface the gap.
-5. Document the 9 skill-only plugins (`vox-plugin-skill-*`, `vox-plugin-noop-skill`) in a new WTL section so disk-vs-WTL diff is clean.
+5. Document the 9 skill-only plugins (`vox-plugin-skill-*`, *vox-plugin-noop-skill* — now test fixture `crates/vox-plugin-host/tests/fixtures/noop-skill/`) in a new WTL section so disk-vs-WTL diff is clean.
 
 **Cost:** ~2h. **Build impact:** none. **CI impact:** removes the persistent `vox-audit` warning.
 
@@ -184,11 +184,11 @@ Merge candidates:
 
 | Merge | Into | Rationale |
 |---|---|---|
-| `vox-scientia-producers` | `vox-scientia` (new `producers` mod) | 1 reverse dep; pure Rust |
-| `vox-replay-runner` | `vox-scientia` (new `replay` mod) | 1 reverse dep; uses tokio process — keep at L3 |
-| `vox-manuscript-scaffold` + `vox-manuscript-latex` | `vox-scientia` (new `manuscript` mod) | Both pure renderers; combined ~1.5K LoC |
-| `vox-critic-gate` + `vox-class-routing` | `vox-scientia` (new `gate` + `routing` mods) | Both pure evaluators |
-| `vox-findings-site` + `vox-scientia-dashboard` | `vox-scientia` (new `views` mod) | Both pure JSON/HTML builders |
+| *vox-scientia-producers* | `vox-scientia` (new `producers` mod) | 1 reverse dep; pure Rust |
+| *vox-replay-runner* | `vox-scientia` (new `replay` mod) | 1 reverse dep; uses tokio process — keep at L3 |
+| *vox-manuscript-scaffold* + *vox-manuscript-latex* | `vox-scientia` (new `manuscript` mod) | Both pure renderers; combined ~1.5K LoC |
+| *vox-critic-gate* + *vox-class-routing* | `vox-scientia` (new `gate` + `routing` mods) | Both pure evaluators |
+| *vox-findings-site* + *vox-scientia-dashboard* | `vox-scientia` (new `views` mod) | Both pure JSON/HTML builders |
 | `vox-scientia-jsonschema-codegen` | Keep separate | Already a separate `kind = "binary"` codegen tool |
 | `vox-research-events` | Keep separate | L1 with 3 downstream deps including `vox-orchestrator`; promoting to L2/L3 via fold would create an inversion |
 
@@ -205,11 +205,11 @@ User-confirmed scope: **open to a small-utility umbrella crate**.
 | Folded crate | LoC | Reverse deps |
 |---|---:|---:|
 | `vox-build-meta` | 46 | 4 |
-| `vox-tracing-init` | 52 | 4 |
-| `vox-primitives` | 172 | 6 |
+| *vox-tracing-init* | 52 | 4 |
+| *vox-primitives* | 172 | 6 |
 | `vox-bounded-fs` | 86 | 17 |
 | `vox-jsonschema-util` | 160 | 5 |
-| `vox-protocol` | 112 | 4 |
+| *vox-protocol* | 112 | 4 |
 
 **Total LoC absorbed:** ~628 across 6 crates → one crate.
 
@@ -218,12 +218,12 @@ leaves as separate crates so `workspace-hack` exclusion gave them a 0.53s
 incremental floor. Folding them into `vox-foundation` (L1) loses that floor —
 any change to one utility invalidates all six consumers. **However**:
 
-- The 6 candidates change rarely (`vox-build-meta` is `staleness_exempt`; `vox-tracing-init` is 52 lines that rarely change).
+- The 6 candidates change rarely (`vox-build-meta` is `staleness_exempt`; *vox-tracing-init* is 52 lines that rarely change).
 - The 17 consumers of `vox-bounded-fs` already pay a workspace-hack cost (they're not leaves), so folding it has limited cost.
-- The biggest leaf consumer of the foundation crate would be `vox-primitives` (6 reverse-deps).
+- The biggest leaf consumer of the foundation crate would be *vox-primitives* (6 reverse-deps).
 
-**Recommendation:** fold `vox-build-meta`, `vox-tracing-init`, `vox-primitives`,
-`vox-protocol`, `vox-jsonschema-util` (5 crates). **Leave `vox-bounded-fs`
+**Recommendation:** fold `vox-build-meta`, *vox-tracing-init*, *vox-primitives*,
+*vox-protocol*, `vox-jsonschema-util` (5 crates). **Leave `vox-bounded-fs`
 separate** — 17 reverse-deps is too much fan-out to risk on a leaf collapse.
 Add `vox-foundation` to the hakari exclusion list so it stays a fast leaf
 itself.
@@ -236,8 +236,8 @@ itself.
 
 Two paths:
 
-1. **Phase 6 as originally scoped** — extract `vox-orchestrator-runtime` (`runtime.rs`, `orch_daemon/`, parts of `dei_shim/`). Blocked by needing a 40-method trait facade over `Orchestrator`.
-2. **Vertical-slice extraction** — split `agentos/` (D1–D10 policy modules in WTL §"Common tasks") into `vox-orchestrator-policy`. Each policy module is already file-level isolated; the bulk of the cross-cuts in §1.2 of the deferred-phases analysis come from `runtime.rs`, not `agentos/`.
+1. **Phase 6 as originally scoped** — extract *vox-orchestrator-runtime* (proposed; `runtime.rs`, `orch_daemon/`, parts of `dei_shim/`). Blocked by needing a 40-method trait facade over `Orchestrator`.
+2. **Vertical-slice extraction** — split `agentos/` (D1–D10 policy modules in WTL §"Common tasks") into *vox-orchestrator-policy* (proposed). Each policy module is already file-level isolated; the bulk of the cross-cuts in §1.2 of the deferred-phases analysis come from `runtime.rs`, not `agentos/`.
 
 Path 2 is cheaper and addresses the regrowth (the agentos/ subdir is where most of the +13K LoC came from per quick grep — verify before scoping). Path 1 captures the bigger long-term build win.
 
@@ -301,7 +301,7 @@ catch new orphans on the PR that introduces them.
 |---|---|---|---|---|
 | A | Drift reconciliation + Rule 12 + `[planned]` table | Low | None | **Landed 2026-05-15** — `vox-audit` added to `layers.toml` (L5); ghost rows pruned; Rule 12 (WTL↔layers↔disk three-way parity) enforced in `vox-arch-check`; `orphan` promoted to `error`. |
 | B | SCIENTIA fold | Medium | Neutral | **Landed 2026-05-15** — 8 SCIENTIA sub-crates merged into `vox-scientia` as sub-modules; `vox-scientia` `max_loc = 15_000`; all `crate::` sibling refs corrected to `super::`. |
-| C | `vox-foundation` umbrella (5 utilities) | Medium | -0.2s to +0.5s cold; neutral incremental | **Landed 2026-05-15** — `vox-primitives` + `vox-protocol` + `vox-tracing-init` folded into `vox-foundation`; added to hakari `traversal-excludes` + `final-excludes`; `staleness_exempt = true`. |
+| C | `vox-foundation` umbrella (5 utilities) | Medium | -0.2s to +0.5s cold; neutral incremental | **Landed 2026-05-15** — *vox-primitives* + *vox-protocol* + *vox-tracing-init* folded into `vox-foundation`; added to hakari `traversal-excludes` + `final-excludes`; `staleness_exempt = true`. |
 | D | Orchestrator re-split | High | -1 to -2s on CLI incremental (estimated) | **Not started** — see [`2026-05-15-orchestrator-tier-d-plan.md`](2026-05-15-orchestrator-tier-d-plan.md). Vertical-slice (agentos/) is only 358 LoC — not a meaningful target. Phase 6 runtime extraction is the correct path. |
 
 **Strict-order dependency:** A → (B and C, parallel) → D. Tier A's WTL parity
@@ -310,9 +310,9 @@ catches stale references.
 
 ## 7. Open questions for human review
 
-1. **`vox-audit` placement** — L5 binary (matches its current Cargo shape) or split into L3 `vox-audit-core` + L5 `vox-audit` binary (mirror of `vox-arch-check` pattern)?
+1. **`vox-audit` placement** — L5 binary (matches its current Cargo shape) or split into L3 *vox-audit-core* (proposed) + L5 `vox-audit` binary (mirror of `vox-arch-check` pattern)?
 2. **`[planned]` table semantics** — should planned rows have layer + intended-size budgets, or are they purely documentation hooks?
-3. **SCIENTIA fold layer** — keep `vox-scientia` at L3 (current), or split the pure-data subset (manuscript/gate/routing/views) into a new L2 `vox-scientia-types`?
+3. **SCIENTIA fold layer** — keep `vox-scientia` at L3 (current), or split the pure-data subset (manuscript/gate/routing/views) into a new L2 *vox-scientia-types* (proposed)?
 4. **Orchestrator re-split path** — vertical-slice (agentos/ extraction) or finish Phase 6 (runtime extraction)?
 
 ## 8. Methodology and re-run commands

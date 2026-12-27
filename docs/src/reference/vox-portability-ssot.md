@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-package/src/lib.rs"
+  - "crates/vox-container/src/lib.rs"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 This page defines the normative portability contract for deployed `.vox` applications.

@@ -5,6 +5,10 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "crates/vox-doc-pipeline/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Golden Examples Corpus

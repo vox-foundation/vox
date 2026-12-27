@@ -5,6 +5,8 @@ category: "Language Reference"
 status: "current"
 training_eligible: true
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # Reference: `vox` CLI machine-readable `--json` output
 
@@ -163,3 +165,19 @@ documented here rather than silently normalized:
 - **`vox doctor --json` without `--diag`** (the full audit) requires the extended
   `codex`-feature build and emits a different, pretty-printed `Vec<Check>` array; only the
   `--diag` path is part of the compact-envelope contract above.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="cli-subcommand:audit" -->
+| Command | Status | Product Lane | Feature Gate |
+|---|---|---|---|
+| `vox audit` | `active` | `platform` | — |
+| `vox audit arch` | `active` | `platform` | — |
+| `vox audit code` | `active` | `platform` | — |
+| `vox audit core` | `active` | `platform` | — |
+| `vox audit docs` | `active` | `platform` | — |
+| `vox audit effort` | `active` | `platform` | — |
+| `vox audit effort-route` | `active` | `platform` | — |
+| `vox audit research-parity` | `active` | `platform` | — |
+| `vox audit retirement` | `active` | `platform` | — |
+<!-- openwiki:auto:end -->
