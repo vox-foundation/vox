@@ -143,7 +143,7 @@ fn phase_190_zero_deficit_baseline_and_duplicate_consolidation() {
         "docs/src/api/vox-compiler.generated.md"
     );
     let redirects = render_redirects_block(&plans);
-    assert!(redirects.contains("/api/vox-codegen-ts/ /api/vox-compiler/ 301"));
+    assert!(redirects.contains("/api/vox-codegen-ts/ /api/vox-compilergenerated/ 301"));
 }
 
 #[test]

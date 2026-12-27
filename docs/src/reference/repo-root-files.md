@@ -3,6 +3,8 @@ title: "repo-root-files"
 category: "Language Reference"
 status: "current"
 training_eligible: false
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # Repository Root Files
 

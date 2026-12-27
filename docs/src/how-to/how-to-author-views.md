@@ -5,6 +5,11 @@ category: "How-To Guides"
 status: "current"
 training_eligible: true
 training_rationale: "Canonical authoring guide for VUV — what MENS should learn to emit."
+code_anchors:
+  - "crates/vox-codegen-ts/src/hir_emit/compat.rs"
+  - "crates/vox-rn-codegen/src/lib.rs"
+  - "crates/vox-codegen/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # How to author Vox views (VUV)
@@ -383,3 +388,10 @@ vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/workbench
 - [Svelte 5 + Tauri 2 Full-Stack Codegen Research](../architecture/svelte5-tauri2-fullstack-codegen-research-2026.md)
 - [GUI Authoring Syntax 2026 (design rationale)](../architecture/gui-authoring-syntax-2026.md)
 - [Token registry and contrast validation](../reference/token-system.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-codegen" -->
+- **Crate:** `vox-codegen` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-codegen/Cargo.toml`](../../../crates/vox-codegen/Cargo.toml) · **API:** [`vox-codegen`](../api/vox-codegen.generated.md)
+- **Description:** Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler.
+<!-- openwiki:auto:end -->

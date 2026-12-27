@@ -9,6 +9,9 @@ domain: "runtime"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-codegen/src/codegen_rust/emit/workflow.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Tutorial: Persistent Actors & State
@@ -111,5 +114,12 @@ When you run `vox build`, the compiler lowers actor declarations into structured
 - [Deep Research & Scientia Publication](tut-deep-research-and-scientia.mdx) — Apply durable actor/workflow orchestration to verifiable multi-wave research.
 - [Managing Knowledgebases & Self-Healing OpenWiki](tut-knowledgebase-and-openwiki.mdx) — Auto-document actor/workflow pipelines in Layer 5 OpenWiki hubs.
 - [CLI Reference: vox run](../reference/cli.md#vox-run-file----args) — Run your actor-based applications.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-actor-runtime" -->
+- **Crate:** `vox-actor-runtime` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-actor-runtime/Cargo.toml`](../../../crates/vox-actor-runtime/Cargo.toml) · **API:** [`vox-actor-runtime`](../api/vox-actor-runtime.generated.md)
+- **Description:** Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives.
+<!-- openwiki:auto:end -->
 
 

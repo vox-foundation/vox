@@ -7,6 +7,12 @@ topic: "desktop-app"
 domain: "gui"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
+code_anchors:
+  - "contracts/gui/dashboard-layout.v1.yaml"
+  - "contracts/capabilities/side-effect-ratchet.v1.json"
+  - "contracts/capabilities/capability-index.v1.json"
+  - "contracts/gui/omnisearch-index.v1.yaml"
+  - "crates/vox-gui/ui/src/config/generatedSettingsIndex.ts"
 ---
 
 # GUI navigation
@@ -196,3 +202,10 @@ cd crates/vox-gui/ui && pnpm install && pnpm build
 cargo run -p vox-gui
 vox ci gui-smoke
 ```
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-gui" -->
+- **Crate:** `vox-gui` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-gui/Cargo.toml`](../../../crates/vox-gui/Cargo.toml) · **API:** [`vox-gui`](../api/vox-gui.generated.md)
+- **Description:** Native Tauri GUI for Vox
+<!-- openwiki:auto:end -->

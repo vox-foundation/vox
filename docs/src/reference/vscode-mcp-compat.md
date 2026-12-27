@@ -4,6 +4,12 @@ description: "Maps canonical MCP registry, VS Code parity scripts, activation mo
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "crates/vox-orchestrator-mcp/src/tool_aliases.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-mcp-registry/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # VS Code extension ↔ `vox-orchestrator-mcp` compatibility

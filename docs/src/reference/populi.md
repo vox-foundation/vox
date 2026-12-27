@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-populi/Cargo.toml"
+  - "crates/vox-orchestrator-mcp/src/populi_startup.rs"
+  - "crates/vox-cli/src/commands/run.rs"
+  - "contracts/populi/control-plane.openapi.yaml"
+  - "contracts/communication/protocol-catalog.yaml"
 ---
 
 # Mesh / Populi SSOT (CPU-first)

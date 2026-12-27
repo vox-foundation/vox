@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/communication/a2a-clarification-payload.schema.json"
+  - "contracts/communication/interruption-decision.schema.json"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Information-theoretic questioning protocol

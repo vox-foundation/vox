@@ -9,6 +9,10 @@ domain: "language"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/list_accumulator_idioms.vox"
 ---
 # Tutorial: Building a Collaborative Task List
 
@@ -99,3 +103,19 @@ Visit `http://localhost:3000` to see your collaborative task list in action!
 - [Durable Workflows](tut-workflow-durability.md) — Automate task reminders.
 - [Managing Knowledgebases & Self-Healing OpenWiki](tut-knowledgebase-and-openwiki.mdx) — Generate 5-layer OpenWiki hubs from your schema and routes automatically.
 - [Deep Research & Scientia Publication](tut-deep-research-and-scientia.mdx) — Connect empirical benchmarks into the research-to-publication flywheel.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-cli" -->
+- **Crate:** `vox-cli` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-cli/Cargo.toml`](../../../crates/vox-cli/Cargo.toml) · **API:** [`vox-cli`](../api/vox-cli.generated.md)
+- **Description:** Vox command-line interface: compile, run, bundle, and workspace diagnostics.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `enum` | `CompletionShell` | [`crates/vox-cli/src/lib.rs#L93-L102`](../../../crates/vox-cli/src/lib.rs#L93-L102) |
+| `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L128-L135`](../../../crates/vox-cli/src/lib.rs#L128-L135) |
+| `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L140`](../../../crates/vox-cli/src/lib.rs#L140) |
+| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L833-L836`](../../../crates/vox-cli/src/lib.rs#L833-L836) |
+| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L923-L926`](../../../crates/vox-cli/src/lib.rs#L923-L926) |
+| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L930-L954`](../../../crates/vox-cli/src/lib.rs#L930-L954) |
+<!-- openwiki:auto:end -->

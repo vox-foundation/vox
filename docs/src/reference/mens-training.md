@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mens/training-presets.v1.yaml"
+  - "contracts/eval/external-serving-handoff.schema.json"
+  - "contracts/mens/training-preflight.schema.json"
+  - "crates/vox-populi/src/mens/tensor/train_backend.rs"
+  - "crates/vox-cli/src/argv_normalize.rs"
 ---
 # Mens native training SSOT (Candle QLoRA–first)
 

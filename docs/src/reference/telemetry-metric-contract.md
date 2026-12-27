@@ -4,6 +4,11 @@ description: "research_metrics row shape, write validation, session_id prefix co
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/eval/syntax-k-event.schema.json"
+  - "crates/vox-populi/src/mens/tensor/telemetry_schema.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # Telemetry & `research_metrics` contract

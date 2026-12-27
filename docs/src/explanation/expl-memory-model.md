@@ -4,6 +4,10 @@ description: "How Vox manages memory — pure value semantics with copy-on-write
 category: "Concepts"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "crates/vox-compiler/src/eval/value.rs"
+  - "crates/vox-compiler/src/eval/env.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Explanation: The Vox Memory Model
@@ -88,3 +92,10 @@ The runtime value type `VoxValue` lives in `crates/vox-compiler/src/eval/value.r
 compile-time tripwire enforces it), since the interpreter is single-threaded. The design rationale, audit, and
 benchmarks are in
 [`vox-memory-model-audit-and-value-optimization-2026-06-05.md`](../architecture/vox-memory-model-audit-and-value-optimization-2026-06-05.md).
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

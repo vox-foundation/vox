@@ -329,6 +329,51 @@ mod tests {
     }
 
     #[test]
+    fn doc_slug_matches_generated_and_dotted_parity() {
+        assert_eq!(doc_slug("index.generated.md"), "indexgenerated");
+        assert_eq!(doc_slug("api/index.generated.md"), "api/indexgenerated");
+        assert_eq!(
+            doc_slug("architecture/subsystems/index.generated.md"),
+            "architecture/subsystems/indexgenerated"
+        );
+        assert_eq!(doc_slug("vox-cli.generated.md"), "vox-cligenerated");
+        assert_eq!(doc_slug("api/vox-cli.generated.md"), "api/vox-cligenerated");
+        assert_eq!(doc_slug("qwen-3.7-eval.md"), "qwen-37-eval");
+        assert_eq!(
+            doc_slug("architecture/qwen-3.7-eval.md"),
+            "architecture/qwen-37-eval"
+        );
+        assert_eq!(doc_slug("index.md"), "");
+        assert_eq!(doc_slug("tutorials/index.md"), "tutorials");
+
+        let generated_ledger = json!({"pages": {
+            "docs/src/api/index.generated.md": {"state": "verified"},
+            "docs/src/api/vox-cli.generated.md": {"state": "verified"},
+            "docs/src/architecture/subsystems/index.generated.md": {"state": "verified"},
+        }});
+        assert_eq!(
+            state_of(&generated_ledger, "https://voxlang.org/api/indexgenerated/").as_deref(),
+            Some("verified")
+        );
+        assert_eq!(
+            state_of(
+                &generated_ledger,
+                "https://voxlang.org/api/vox-cligenerated/"
+            )
+            .as_deref(),
+            Some("verified")
+        );
+        assert_eq!(
+            state_of(
+                &generated_ledger,
+                "https://voxlang.org/architecture/subsystems/indexgenerated/"
+            )
+            .as_deref(),
+            Some("verified")
+        );
+    }
+
+    #[test]
     fn write_moves_out_and_tags_origin() {
         let out = rewrite(LLMS_OK, &ledger("verified", "drifting"));
         assert!(out.contains("- [CLI](https://voxlang.org/reference/cli/): x\n"));

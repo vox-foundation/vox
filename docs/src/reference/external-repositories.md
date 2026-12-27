@@ -8,6 +8,12 @@ domain: "platform"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-config/src/lib.rs"
+  - "crates/vox-repository/src/lib.rs#repository_id"
+  - "crates/vox-cli/src/lib.rs"
 ---
 
 # External repositories & workspace SSOT
@@ -85,3 +91,14 @@ See also: [Universal Multi-Repo Knowledgebase & Self-Healing OpenWiki](../archit
 - `AGENTS.md` §2.2.2 — short agent-oriented summary.
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-repository" -->
+- **Crate:** `vox-repository` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-repository/Cargo.toml`](../../../crates/vox-repository/Cargo.toml) · **API:** [`vox-repository`](../api/vox-repository.generated.md)
+- **Description:** Repository discovery, stable identity, layout probes, and agent scope helpers for external and internal Vox workspaces
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `struct` | `RepositoryContext` | [`crates/vox-repository/src/lib.rs#L155-L170`](../../../crates/vox-repository/src/lib.rs#L155-L170) |
+| `fn` | `workspace_fingerprint` | [`crates/vox-repository/src/lib.rs#L175-L177`](../../../crates/vox-repository/src/lib.rs#L175-L177) |
+<!-- openwiki:auto:end -->

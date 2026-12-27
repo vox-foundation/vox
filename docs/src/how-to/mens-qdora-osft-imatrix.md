@@ -8,6 +8,8 @@ domain: "ml"
 authorship: "llm-assisted"
 authorship_model: "claude-sonnet-5-5"
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-ml-cli/src/lib.rs"
 ---
 
 # QDoRA, OSFT and calibrated GGUF quantization (Mens v11.8)
@@ -83,3 +85,10 @@ and load it with `Imatrix::load_llama_file("merged.imatrix")` (GGUF names such
 as `blk.3.ffn_down.weight` are mapped to `model.layers.3.mlp.down_proj.weight`).
 The quantize command in `vox-ml-cli` also accepts `--imatrix <file>` and uses the
 loaded matrix to calibrate each tensor.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-ml-cli" -->
+- **Crate:** `vox-ml-cli` · **Layer:** `L3` · **Kind:** `binary` · **Manifest:** [`crates/vox-ml-cli/Cargo.toml`](../../../crates/vox-ml-cli/Cargo.toml) · **API:** [`vox-ml-cli`](../api/vox-ml-cli.generated.md)
+- **Description:** Vox ML, AI, and Telemetry command-line interface.
+<!-- openwiki:auto:end -->

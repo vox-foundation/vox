@@ -86,6 +86,23 @@ test('git-dates parser unit tests', async (t) => {
     assert.equal(res.has('docs/src/deleted.md'), false);
   });
 
+  await t.test('(h) chore(docs): enroll openwiki and refresh daily drift ledgers are skipped', () => {
+    const log = [
+      'C|sha1|2026-12-27T12:00:00Z|chore(docs): enroll openwiki pages',
+      'M\tdocs/src/page-a.md',
+      'C|sha2|2026-12-26T12:00:00Z|chore(docs): refresh daily drift ledgers',
+      'M\tdocs/src/page-b.md',
+      'C|sha3|2026-12-20T12:00:00Z|docs: substantive edit a',
+      'M\tdocs/src/page-a.md',
+      'C|sha4|2026-12-19T12:00:00Z|docs: substantive edit b',
+      'M\tdocs/src/page-b.md',
+    ].join('\n');
+
+    const res = parseGitLog(log, { bulkThreshold: 100 });
+    assert.equal(res.get('docs/src/page-a.md'), '2026-12-20T12:00:00Z');
+    assert.equal(res.get('docs/src/page-b.md'), '2026-12-19T12:00:00Z');
+  });
+
   await t.test('smoke test against real repo', () => {
     const dates = getGitDates();
     assert.ok(dates.size > 300, `expected >300 dates, got ${dates.size}`);

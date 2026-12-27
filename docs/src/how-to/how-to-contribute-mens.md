@@ -4,6 +4,8 @@ description: "Onboarding for vox-populi tensor, vox mens train paths, and the go
 category: "How-To Guides"
 
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Contributing — Mens training (native)
@@ -30,13 +32,13 @@ MENS training relies on high-quality `.vox` examples. When you add or modify cod
 
 The flow is:
 1. `examples/golden/*.vox` (human or agent written)
-2. `vox corpus validate-batch` (CI pipeline check)
+2. `vox mens corpus` validation (CI pipeline check)
 3. Output: `golden_validated.jsonl` (ready for training)
 
 ## What Training-Eligible Code Looks Like
 
 To ensure your code becomes a positive training example:
-- **Parse Rate:** The code must pass the parser 100% cleanly. `vox corpus eval --mode ast` must succeed.
+- **Parse Rate:** The code must pass the parser 100% cleanly via `vox mens corpus`.
 - **Test Blocks:** Use `@test` blocks to validate logic. The AST coverage and test pass rates will be used in future GRPO reward shaping.
 - **No Stubs:** Zero `todo!()`, `unimplemented!()`, or empty function bodies.
 - **Rich Constructs:** Use idiomatically correct Vox patterns.
@@ -51,7 +53,7 @@ cargo test -p vox-populi --features mens-train execution_planner
 
 **Validate the golden corpus locally:**
 ```bash
-cargo run -p vox-cli -- corpus eval --mode ast examples/golden/
+cargo run -p vox-cli -- mens corpus eval --mode ast examples/golden/
 ```
 
 ## Definition of Done

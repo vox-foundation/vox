@@ -5,6 +5,9 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Package management migration (2026)

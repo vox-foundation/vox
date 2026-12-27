@@ -4,6 +4,9 @@ description: "How to wire Vox into Neovim, Helix, Zed, JetBrains, Sublime, and V
 category: "How-To Guides"
 training_eligible: true
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-lsp/src/lib.rs#validate_document"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Editor integrations (LSP & grammar)

@@ -283,7 +283,7 @@ Use this lightweight review matrix for high-drift surfaces:
 
 Before committing documentation to the repository, verify the following constraints:
 
-1. **Syntax correctness**: All code snippets must parse and type-check cleanly. You must write raw, inline ````vox``` code blocks within the document. The `vox-doc-pipeline` will dynamically extract and validate all inline Vox blocks. Only use `{{#include}}` for legacy files, or use `// vox:skip` inside the block to explicitly disable dynamic validation for pseudo-code.
+1. **Syntax correctness**: All code snippets must parse and type-check cleanly. You must write raw, inline `vox` code blocks within the document. The `vox-doc-pipeline` will dynamically extract and validate all inline Vox blocks. Only use `{{#include}}` for legacy files; never use `// vox:skip` (prohibited by `vox-doc-pipeline` doctests); use a `text` code fence for non-compiling pseudo-code.
 2. **Authority registration**: New canonical pages must be reflected in `contracts/documentation/canonical-map.v1.yaml`; aliases must remain link-only.
 3. **Status marker**: Use `status` only when needed (`current`, `experimental`, `legacy`, `research`, `roadmap`, `deprecated`).
 4. **Terminology**: Use established nomenclature (Codex vs Arca, Mens vs Populi, Islands vs Components).

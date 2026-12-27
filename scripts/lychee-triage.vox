@@ -88,6 +88,43 @@ fn sort_strs(xs: list[str]) to list[str] {
     return out
 }
 
+fn is_valid_dns_host(host: str) to bool {
+    if host is "" or not host.contains(".") {
+        return false
+    }
+    let labels = host.split(".")
+    if labels.len() < 2 {
+        return false
+    }
+    let mut li = 0
+    while li < labels.len() {
+        let label = labels.get(li).unwrap_or("")
+        if label is "" {
+            return false
+        }
+        let cs = label.chars()
+        let n = cs.len()
+        let first = cs.get(0).unwrap_or("").ord()
+        let last = cs.get(n - 1).unwrap_or("").ord()
+        if first is 45 or last is 45 {
+            return false
+        }
+        let mut ci = 0
+        while ci < n {
+            let o = cs.get(ci).unwrap_or("").ord()
+            let is_lower = o >= 97 and o <= 122
+            let is_digit = o >= 48 and o <= 57
+            let is_hyphen = o is 45
+            if not is_lower and not is_digit and not is_hyphen {
+                return false
+            }
+            ci = ci + 1
+        }
+        li = li + 1
+    }
+    return true
+}
+
 fn extract_host(url: str) to str {
     let mut rest = url
     if rest.starts_with("https://") {
@@ -98,22 +135,86 @@ fn extract_host(url: str) to str {
         return ""
     }
     let slash_parts = rest.split("/")
-    let authority = slash_parts.get(0).unwrap_or("")
+    let mut authority = slash_parts.get(0).unwrap_or("")
+    let query_parts = authority.split("?")
+    authority = query_parts.get(0).unwrap_or("")
+    let frag_parts = authority.split("#")
+    authority = frag_parts.get(0).unwrap_or("")
+    if authority.contains("@") {
+        return ""
+    }
     let port_parts = authority.split(":")
-    let host = port_parts.get(0).unwrap_or("")
-    return host.trim().to_lowercase()
+    let host = port_parts.get(0).unwrap_or("").trim().to_lowercase()
+    if not is_valid_dns_host(host) {
+        return ""
+    }
+    return host
 }
 
 fn escape_host_regex(host: str) to str {
     return host.replace(".", "\\.")
 }
 
+fn is_ascii_digit(ch: str) to bool {
+    let o = ch.ord()
+    return o >= 48 and o <= 57
+}
+
+fn sanitize_triage_date(raw: str) to str {
+    let cs = raw.chars()
+    if cs.len() isnt 10 {
+        return "1970-01-01"
+    }
+    if cs.get(4).unwrap_or("") isnt "-" or cs.get(7).unwrap_or("") isnt "-" {
+        return "1970-01-01"
+    }
+    let mut i = 0
+    while i < 10 {
+        if i isnt 4 and i isnt 7 {
+            if not is_ascii_digit(cs.get(i).unwrap_or("")) {
+                return "1970-01-01"
+            }
+        }
+        i = i + 1
+    }
+    return raw
+}
+
+fn hex_digit(n: int) to str {
+    let hex: list[str] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+    return hex.get(n).unwrap_or("0")
+}
+
 fn json_escape_str(s: str) to str {
-    let mut out = s.replace("\\", "\\\\")
-    out = out.replace("\"", "\\\"")
-    out = out.replace("\n", "\\n")
-    out = out.replace("\r", "")
-    out = out.replace("\t", " ")
+    let cs = s.chars()
+    let mut out = ""
+    let mut i = 0
+    while i < cs.len() {
+        let ch = cs.get(i).unwrap_or("")
+        let o = ch.ord()
+        if ch is "\\" {
+            out = out + "\\\\"
+        } else if ch is "\"" {
+            out = out + "\\\""
+        } else if o is 8 {
+            out = out + "\\b"
+        } else if o is 9 {
+            out = out + "\\t"
+        } else if o is 10 {
+            out = out + "\\n"
+        } else if o is 12 {
+            out = out + "\\f"
+        } else if o is 13 {
+            out = out + "\\r"
+        } else if o >= 0 and o < 32 {
+            let hi = if o >= 16 { 1 } else { 0 }
+            let lo = if o >= 16 { o - 16 } else { o }
+            out = out + "\\u00" + hex_digit(hi) + hex_digit(lo)
+        } else {
+            out = out + ch
+        }
+        i = i + 1
+    }
     return out
 }
 
@@ -229,6 +330,7 @@ fn jitems(failure_map: Json, src: str) to list[Json] {
 }
 
 fn triage_proposals(json_text: str, existing_ignore: str, triage_date: str) to list[str] {
+    let safe_date = sanitize_triage_date(triage_date)
     let root = json.parse(json_text).unwrap()
     let failure_map = get_failure_map(root)
     let source_keys = sort_strs(object_keys(failure_map))
@@ -252,8 +354,8 @@ fn triage_proposals(json_text: str, existing_ignore: str, triage_date: str) to l
                     let escaped = escape_host_regex(host)
                     if not existing_ignore.contains(escaped) and not contains_str(prop_hosts, escaped) {
                         prop_hosts = prop_hosts.push(escaped)
-                        prop_lines = prop_lines.push("# " + host + " returned " + str(code) + " to the CI link checker on " + triage_date + "; proposed by Docs Drift Refresh, verify before merging")
-                        prop_lines = prop_lines.push(".*" + escaped + "/.*")
+                        prop_lines = prop_lines.push("# " + host + " returned " + str(code) + " to the CI link checker on " + safe_date + "; proposed by Docs Drift Refresh, verify before merging")
+                        prop_lines = prop_lines.push("^https?://([a-z0-9-]+\\.)?" + escaped + "(/|$)")
                     }
                 }
             }
@@ -380,7 +482,11 @@ fn write_text_if_changed(path: str, content: str) to bool {
             return false
         }
     }
-    let _ = fs.write(path, content)
+    let write_res = fs.write(path, content)
+    if write_res.is_err() {
+        print("lychee-triage: could not write " + path + ": " + write_res.unwrap_err())
+        process.exit(1)
+    }
     return true
 }
 
@@ -411,9 +517,9 @@ fn test_triage_separates_403_429_5xx_from_404_and_dns() to Unit {
     let props = triage_proposals(fixture, "", "2026-11-13")
     assert(props.len() is 6)
     let joined = apply_ignore_proposals("", props)
-    assert(joined.contains("example\\.org") is true)
-    assert(joined.contains("rate\\.example") is true)
-    assert(joined.contains("flaky\\.example") is true)
+    assert(joined.contains("^https?://([a-z0-9-]+\\.)?example\\.org(/|$)") is true)
+    assert(joined.contains("^https?://([a-z0-9-]+\\.)?rate\\.example(/|$)") is true)
+    assert(joined.contains("^https?://([a-z0-9-]+\\.)?flaky\\.example(/|$)") is true)
     assert(joined.contains("gone\\.example") is false)
     assert(joined.contains("nxdomain\\.example") is false)
 
@@ -451,6 +557,39 @@ fn test_report_deterministic_no_timestamp() to Unit {
     assert(json1.contains("\"schema_version\": 1") is true)
 }
 
+@test
+fn test_extract_host_rejects_userinfo_query_and_invalid_dns() to Unit {
+    assert(extract_host("https://user@evil.com/path") is "")
+    assert(extract_host("https://example.com?foo=bar") is "example.com")
+    assert(extract_host("https://example.com#section") is "example.com")
+    assert(extract_host("https://bad[host].com/path") is "")
+    assert(extract_host("https://localhost/path") is "")
+    assert(extract_host("https://-bad.example.com/path") is "")
+    assert(extract_host("https://bad-.example.com/path") is "")
+    assert(extract_host("https://a..b.com/path") is "")
+
+    let fixture = "{\"error_map\":{\"docs/a.md\":[{\"url\":\"https://user@evil.com/a\",\"status\":{\"text\":\"Forbidden\",\"code\":403}},{\"url\":\"https://bad[host].com/b\",\"status\":{\"text\":\"Forbidden\",\"code\":403}},{\"url\":\"https://example.com?foo=bar\",\"status\":{\"text\":\"Forbidden\",\"code\":403}}]}}"
+    let props = triage_proposals(fixture, "", "2026-11-13")
+    let joined = apply_ignore_proposals("", props)
+    assert(joined.contains("evil\\.com") is false)
+    assert(joined.contains("bad[host]") is false)
+    assert(joined.contains("foo=bar") is false)
+    assert(joined.contains("example\\.com") is true)
+}
+
+@test
+fn test_sanitize_triage_date_and_json_escape_control_chars() to Unit {
+    assert(sanitize_triage_date("2026-11-13") is "2026-11-13")
+    assert(sanitize_triage_date("2026-11-13\n.*") is "1970-01-01")
+    assert(sanitize_triage_date("2026/11/13") is "1970-01-01")
+    assert(sanitize_triage_date("abcd-ef-gh") is "1970-01-01")
+    assert(sanitize_triage_date("") is "1970-01-01")
+
+    assert(json_escape_str("a\\b\"c\nd\re\tf") is "a\\\\b\\\"c\\nd\\re\\tf")
+    let ctrl_sample = json.parse("\"\\u0001\\u001b\\u001f\"").unwrap().as_str().unwrap_or("")
+    assert(json_escape_str(ctrl_sample) is "\\u0001\\u001b\\u001f")
+}
+
 fn main() {
     let argv = env.args()
     if contains_str(argv, "--self-test") {
@@ -458,6 +597,8 @@ fn main() {
         test_existing_ignore_and_same_host_dedup()
         test_missing_failure_map_errors()
         test_report_deterministic_no_timestamp()
+        test_extract_host_rejects_userinfo_query_and_invalid_dns()
+        test_sanitize_triage_date_and_json_escape_control_chars()
         print("lychee-triage: self-test OK")
         return
     }
@@ -465,7 +606,7 @@ fn main() {
     let lychee_json_path = env_or("LYCHEE_JSON", "lychee.json")
     let ignore_path = env_or("LYCHEEIGNORE", ".lycheeignore")
     let report_path = env_or("EXTERNAL_LINKS_OUT", "contracts/reports/docs-freshness/external-links.v1.json")
-    let triage_date = env_or("TRIAGE_DATE", "2026-11-13")
+    let triage_date = sanitize_triage_date(env_or("TRIAGE_DATE", "1970-01-01"))
 
     if not fs.exists(lychee_json_path) {
         print("lychee-triage: missing LYCHEE_JSON file: " + lychee_json_path)
@@ -488,7 +629,11 @@ fn main() {
     let new_lines = triage_proposals(json_text, existing_ignore, triage_date)
     let updated_ignore = apply_ignore_proposals(existing_ignore, new_lines)
     if updated_ignore isnt existing_ignore {
-        let _ = fs.write(ignore_path, updated_ignore)
+        let ignore_write_res = fs.write(ignore_path, updated_ignore)
+        if ignore_write_res.is_err() {
+            print("lychee-triage: could not write " + ignore_path + ": " + ignore_write_res.unwrap_err())
+            process.exit(1)
+        }
     }
 
     let report_json = triage_dead_links_json(json_text)

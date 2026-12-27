@@ -6,6 +6,9 @@ status: "current"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/nested_types.vox"
 ---
 # How-To: Model Complex Domain Logic
 
@@ -80,3 +83,10 @@ fn create_user_account(username: str, password: str) to UserAccount {
 ## Related
 - [Language Syntax](../reference/ref-syntax.md) — Full type system syntax.
 - [Database Schema](../reference/ref-db-surface.md) — Modeling domain with tables.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-ast" -->
+- **Crate:** `vox-ast` · **Layer:** `L0` · **Kind:** `library` · **Manifest:** [`crates/vox-ast/Cargo.toml`](../../../crates/vox-ast/Cargo.toml) · **API:** [`vox-ast`](../api/vox-ast.generated.md)
+- **Description:** Pure-data Vox AST: declarations, expressions, statements, patterns, type-syntax, scalar mapping, and source spans. serde-only L0 leaf extracted from vox-compiler (re-exported there as `vox_compiler::ast`).
+<!-- openwiki:auto:end -->

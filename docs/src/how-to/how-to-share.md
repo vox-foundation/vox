@@ -7,6 +7,8 @@ training_eligible: true
 
 schema_type: "HowTo"
 keywords: ["vox share", "share Vox app", "public URL", "Cloudflare tunnel", "localhost.run", "Tailscale Funnel", "LAN share"]
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # How-To: Share a Vox App
 
@@ -65,3 +67,10 @@ If your app uses Server-Sent Events (SSE, e.g., streaming LLM responses), `vox s
 Shared URLs are accessible to anyone who has the link. For demos with sensitive data, use `--auth basic:user:pass`, or use `--auth none` and share the link only over a trusted channel. The shared session terminates automatically after the configured duration.
 
 See [share-policy-2026](../architecture/share-policy-2026.md) for ToS references, abuse contacts, and privacy details.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-package" -->
+- **Crate:** `vox-package` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-package/Cargo.toml`](../../../crates/vox-package/Cargo.toml) · **API:** [`vox-package`](../api/vox-package.generated.md)
+- **Description:** Vox package manager: Vox.toml manifests, vox.lock, content-addressed artifact cache, registry client, dependency resolver.
+<!-- openwiki:auto:end -->

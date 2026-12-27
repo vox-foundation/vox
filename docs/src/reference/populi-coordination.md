@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator/src/occ.rs"
+  - "crates/vox-db/src/circuit_breaker.rs"
+  - "crates/vox-db/src/schema/domains/sql/coordination.sql"
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Mens Coordination & Database Write Safety

@@ -5,6 +5,9 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/typeck/diagnostics.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Diagnostic taxonomy

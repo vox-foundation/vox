@@ -4,6 +4,8 @@ description: "What Vox bundles are, how to pick one, and how to roll your own."
 category: "Language Reference"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Distribution Bundles
@@ -36,3 +38,20 @@ Bundles are reproducible from the catalog: the same Vox version + same catalog S
 External users add a bundle entry in their own catalog overlay (mechanism deferred to a follow-up sub-project) or assemble plugins manually with `vox plugin install <id>` after starting from `vox-base`.
 
 For the first-party bundle list, see the auto-generated [distribution-bundles.generated.md](distribution-bundles.generated.md).
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-plugin-catalog" -->
+- **Crate:** `vox-plugin-catalog` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-plugin-catalog/Cargo.toml`](../../../crates/vox-plugin-catalog/Cargo.toml) · **API:** [`vox-plugin-catalog`](../api/vox-plugin-catalog.generated.md)
+- **Description:** SSOT catalog of all first-party Vox plugins and distribution bundles.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `all_plugins` | [`crates/vox-plugin-catalog/src/lib.rs#L36-L38`](../../../crates/vox-plugin-catalog/src/lib.rs#L36-L38) |
+| `fn` | `all_bundles` | [`crates/vox-plugin-catalog/src/lib.rs#L41-L43`](../../../crates/vox-plugin-catalog/src/lib.rs#L41-L43) |
+| `fn` | `all_components` | [`crates/vox-plugin-catalog/src/lib.rs#L48-L50`](../../../crates/vox-plugin-catalog/src/lib.rs#L48-L50) |
+| `fn` | `all_skill_bundles` | [`crates/vox-plugin-catalog/src/lib.rs#L53-L55`](../../../crates/vox-plugin-catalog/src/lib.rs#L53-L55) |
+| `enum` | `ResolveError` | [`crates/vox-plugin-catalog/src/lib.rs#L60-L67`](../../../crates/vox-plugin-catalog/src/lib.rs#L60-L67) |
+| `fn` | `bundle_resolved` | [`crates/vox-plugin-catalog/src/lib.rs#L72-L108`](../../../crates/vox-plugin-catalog/src/lib.rs#L72-L108) |
+| `fn` | `bundle_profiles` | [`crates/vox-plugin-catalog/src/lib.rs#L111-L117`](../../../crates/vox-plugin-catalog/src/lib.rs#L111-L117) |
+<!-- openwiki:auto:end -->

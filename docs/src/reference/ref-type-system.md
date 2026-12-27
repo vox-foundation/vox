@@ -6,6 +6,9 @@ training_eligible: true
 
 schema_type: "TechArticle"
 keywords: ["Vox type system", "Option type Vox", "Result type Vox", "null-free language types"]
+code_anchors:
+  - "crates/vox-compiler/src/typeck/ast_decl_lints.rs"
+  - "crates/vox-compiler/src/typeck/unify.rs"
 ---
 
 # Reference: Type System

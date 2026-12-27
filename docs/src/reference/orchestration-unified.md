@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/orchestration/journey-envelope.v1.schema.json"
+  - "contracts/journeys/limitations.v1.yaml"
+  - "crates/vox-orchestrator-d/src/daemon_steps/mod.rs"
+  - "crates/vox-orchestrator-d/src/boot_plan.rs"
+  - "crates/vox-orchestrator/src/orchestrator/agent/doubt.rs"
 ---
 
 # Unified orchestration — SSOT

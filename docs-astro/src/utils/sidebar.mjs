@@ -96,6 +96,7 @@ const DOMAIN_GROUP_ORDER = [
 // Curated high-value Architecture pages users look for first (Pinned at top of Architecture SSOTs)
 const PINNED_ARCHITECTURE_LINKS = new Map([
   ['architecture/where-things-live',                    { order: 1, label: 'Where Things Live (Crate Map)' }],
+  ['architecture/subsystems/indexgenerated',            { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/subsystems/index.generated',           { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/subsystems',                           { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/agentos-ssot-2026',                    { order: 3, label: 'AgentOS & Orchestrator SSOT' }],
@@ -169,7 +170,12 @@ function parseCrateLayers(repoRoot) {
 
 function cleanSidebarTitle(title, link) {
   let cleaned = String(title || '').trim();
-  if (link && link.startsWith('api/') && link !== 'api/index.generated') {
+  if (
+    link &&
+    link.startsWith('api/') &&
+    link !== 'api/indexgenerated' &&
+    link !== 'api/index.generated'
+  ) {
     cleaned = cleaned.replace(/\s+API Reference\s*\(generated\)$/i, '');
   }
   cleaned = cleaned.replace(/\s*\(Generated\)$/i, '');
@@ -244,7 +250,7 @@ function collectPages(dir, root, repoRoot, ledger, excludedRoutes) {
           title:          cleanSidebarTitle(data.title || entry.replace(/\.mdx?$/i, ''), rel),
           link:           rel,
           fileBase:       entry.replace(/\.mdx?$/i, ''),
-          isGenerated:    entry.endsWith('.generated.md'),
+          isGenerated:    /\.generated\.mdx?$/i.test(entry),
           category:       data.category || null,
           domain:         data.domain || null,
           topic:          data.topic || null,
@@ -278,11 +284,15 @@ function buildApiCratesSection(items, crateLayers, sortFn) {
   const byLayer = new Map([[0, []], [1, []], [2, []], [3, []], [4, []], [5, []]]);
 
   for (const p of items) {
-    if (p.link === 'api/index.generated' || p.fileBase === 'index.generated') {
+    if (
+      p.link === 'api/indexgenerated' ||
+      p.link === 'api/index.generated' ||
+      p.fileBase.toLowerCase() === 'index.generated'
+    ) {
       overviewItems.push(makeItem(p, true, 'Crate API Overview & Index'));
       continue;
     }
-    const crateName = p.fileBase.replace(/\.generated$/, '');
+    const crateName = p.fileBase.replace(/\.generated$/i, '');
     const layer = crateLayers.get(crateName) ?? 3;
     const bucket = byLayer.get(layer) ?? byLayer.get(3);
     bucket.push(makeItem(p, true));

@@ -8,6 +8,12 @@ domain: "language"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-ml-cli/src/main.rs"
+  - "crates/vox-compiler/src/parser/descent/mod.rs"
+  - "crates/vox-codegen/src/projection_bundle.rs"
+  - "crates/vox-compiler/src/lexer/token.rs"
+  - "crates/vox-ast/src/lib.rs"
 ---
 
 # Compiler Architecture

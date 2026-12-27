@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 training_rationale: "One navigation page for std.fs/process vs compiler builtins."
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Reference: standard library index

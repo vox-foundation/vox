@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/rust/ecosystem-support.yaml"
+  - "contracts/rust/ecosystem-support.schema.json"
+  - "crates/vox-compiler/build.rs"
+  - "crates/vox-compiler/src/rust_interop_support.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 Machine-readable Rust crate-family support metadata for Vox lives in:

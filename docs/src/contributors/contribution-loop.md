@@ -25,7 +25,7 @@ Every quality gate in this repository has two jobs: (1) keep the codebase sound,
   vox corpus eval     — .vox parse_rate ≥ 99.5%
   │                    ↓ fails here → negative example pool
 ③ INGEST
-  examples/golden/**/*.vox  ─→  vox corpus validate-batch
+  examples/golden/**/*.vox  ─→  vox mens corpus (validate)
   synthetic.jsonl           ─→  synthetic_valid.jsonl
                             ─→  golden_validated.jsonl
   │
@@ -50,7 +50,7 @@ To land in the positive training pool, a `.vox` file or Rust change must:
 | Zero stubs and hollow fns | `vox stub-check --path <dir>` | No `Error` findings |
 | Compiler clean | `cargo check -p <crate>` | Zero errors |
 | Tests present and passing | `cargo test -p <crate>` | Green |
-| `.vox` parse rate | `vox corpus eval --mode ast` | ≥ 99.5% |
+| `.vox` parse rate | `vox mens corpus` | ≥ 99.5% |
 | No CRLF line endings | `vox ci line-endings` | Zero CRLF |
 | Docs code blocks valid | `// vox:skip` or `{{#include}}` | No bare snippets |
 | `@test` block exists for new `.vox` capability | written before the implementation | One `@test` per new exported fn |
@@ -72,7 +72,7 @@ The system generates negative training examples from:
 
 - `stub/todo`, `stub/unimplemented`, `skeleton/hollow-fn` findings
 - Missing `@test` for new exported `.vox` functions in `examples/golden/` (flagged by `skeleton/no-test-for-pub-fn`)
-- `.vox` parse failures during `vox corpus validate-batch`
+- `.vox` parse failures during corpus batch validation (under `vox mens corpus`)
 - MCP pre-emit validation failures (planned — see roadmap section)
 - Replans triggered by failed victory-condition tiers
 
@@ -108,7 +108,7 @@ cargo check -p your-crate
 cargo test -p your-crate
 
 # 3. .vox corpus quality (if you touched .vox files)
-cargo run -p vox-cli -- corpus eval --mode ast examples/golden/
+cargo run -p vox-cli -- mens corpus eval --mode ast examples/golden/
 
 # 4. Push-ready parity (single command — mirrors merge-blocking CI subset)
 cargo run -p vox-cli -- ci pre-push

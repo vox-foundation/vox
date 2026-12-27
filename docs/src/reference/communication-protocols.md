@@ -6,6 +6,12 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/communication/protocol-catalog.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/mcp/http-gateway.openapi.yaml"
+  - "contracts/populi/control-plane.openapi.yaml"
+  - "contracts/orchestration/a2a-agent-card.v1.json"
 ---
 
 # Communication protocols
@@ -78,3 +84,15 @@ Protocol families marked `evaluate` in the catalog should only be merged or remo
 - [MCP HTTP gateway contract](mcp-http-gateway-contract.md)
 - [Vox Webhook Integration](webhook_integration.md)
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="mcp-tools:vox_a2a_" -->
+| Tool | Description | Subsystem / Lane |
+|---|---|---|
+| `vox_a2a_ack` | Acknowledge a message in an agent's inbox. | `ai` |
+| `vox_a2a_broadcast` | Broadcast an A2A message to all agents. | `ai` |
+| `vox_a2a_history` | Query the A2A message audit trail. | `ai` |
+| `vox_a2a_inbox` | Read unacknowledged messages in an agent's inbox. | `ai` |
+| `vox_a2a_send` | Send a targeted A2A message from one agent to another. | `ai` |
+| `vox_a2a_tasks` | Returns the full DAG of current orchestrator tasks. | `ai` |
+<!-- openwiki:auto:end -->

@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: false
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-populi/src/mens/tensor/telemetry_schema.rs"
+  - "crates/vox-populi/src/mens/tensor/backend_candle_qlora.rs"
+  - "crates/vox-db/src/training_run.rs"
+  - "crates/vox-cli/src/commands/ci/run_body_helpers/corpus_decl_coverage.rs"
+  - "crates/vox-ml-cli/src/commands/mens/eval_local.rs"
 ---
 # Mens measurement gap analysis
 

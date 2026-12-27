@@ -6,6 +6,12 @@ status: "current"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-lsp/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Troubleshooting FAQ — Vox ↔ AI Agents Integration
@@ -153,3 +159,20 @@ The Vox compiler provides structured diagnostic codes to help you (and AI agents
 - [Contributor Hub](../contributors/contributor-hub.md) — If you've found a compiler bug.
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-lsp" -->
+- **Crate:** `vox-lsp` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-lsp/Cargo.toml`](../../../crates/vox-lsp/Cargo.toml) · **API:** [`vox-lsp`](../api/vox-lsp.generated.md)
+- **Description:** Vox Language Server Protocol implementation (stdio JSON-RPC).
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `byte_index_to_line_col` | [`crates/vox-lsp/src/lib.rs#L25-L27`](../../../crates/vox-lsp/src/lib.rs#L25-L27) |
+| `fn` | `validate_document` | [`crates/vox-lsp/src/lib.rs#L126-L128`](../../../crates/vox-lsp/src/lib.rs#L126-L128) |
+| `fn` | `validate_document_with_hir` | [`crates/vox-lsp/src/lib.rs#L135-L137`](../../../crates/vox-lsp/src/lib.rs#L135-L137) |
+| `fn` | `quickfixes_for_diagnostics` | [`crates/vox-lsp/src/lib.rs#L142`](../../../crates/vox-lsp/src/lib.rs#L142) |
+| `fn` | `word_at_position` | [`crates/vox-lsp/src/lib.rs#L335-L354`](../../../crates/vox-lsp/src/lib.rs#L335-L354) |
+| `fn` | `line_has_speech_transcribe` | [`crates/vox-lsp/src/lib.rs#L358-L386`](../../../crates/vox-lsp/src/lib.rs#L358-L386) |
+| `fn` | `builtin_hover_markdown_in_line` | [`crates/vox-lsp/src/lib.rs#L390-L401`](../../../crates/vox-lsp/src/lib.rs#L390-L401) |
+| `fn` | `builtin_hover_markdown` | [`crates/vox-lsp/src/lib.rs#L405-L433`](../../../crates/vox-lsp/src/lib.rs#L405-L433) |
+<!-- openwiki:auto:end -->

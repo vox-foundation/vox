@@ -4,6 +4,12 @@ description: "Official documentation for the `vox` CLI — compiler driver, pack
 category: "Language Reference"
 training_eligible: true
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "contracts/operations/catalog.v1.yaml"
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-cli/src/commands/generate.rs"
+  - "contracts/retrieval/vox-graph-corpora.v1.yaml"
 ---
 # Reference: `vox` CLI (minimal compiler binary)
 

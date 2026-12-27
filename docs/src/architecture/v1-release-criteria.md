@@ -42,7 +42,7 @@ drive it to completion without human interpretation:
 - **`if_failing`** — the pointer to the plan section / fixture dir to build next.
 
 **[CR-META]** The criteria doc fails its own CI lint
-(`crates/vox-arch-check/src/evidence_ledger_check.rs`, extended) if any
+(`crates/vox-arch-check/src/evidence_ledger.rs`, extended) if any
 `[CR-*]` block is missing a `verify_cmd`, a resolvable `artifact_path` that maps
 to a registered gate, or a non-empty `if_failing` pointer.
 - `verify_cmd`: `cargo run -p vox-arch-check -- --lint criteria-format`
@@ -65,7 +65,7 @@ CR-F gate before any CR-K/CR-U/CR-P/A/E/D/L gate, and reports downstream gates
 as `blocked_by_foundation` (never `met: true`) whenever any `CR-F.met == false`.
 - `verify_cmd`: `cargo run -p vox-cli -- audit --gate all --strict-block-ga`
 - `artifact_path`: `contracts/reports/_snapshot/<UTC>.json` (`tier:"foundation"` rows first)
-- `if_failing`: implement gate ordering in `crates/vox-audit/src/registry.rs`; add a `vox-arch-check` rule asserting foundation gates sort first.
+- `if_failing`: implement gate ordering in `crates/vox-audit/src/core_gates.rs`; add a `vox-arch-check` rule asserting foundation gates sort first.
 
 **[CR-F1] Behavioral goldens.** Every `.vox` under `examples/golden/` that
 produces output must **execute** and match a committed `// EXPECT:` block (or an
@@ -181,7 +181,7 @@ exists and `cargo-semver-checks` runs in CI for the public set, blocking
 unannounced breaking changes.
 - `verify_cmd`: `cargo semver-checks check-release` over `crates/_public.toml`
 - `artifact_path`: `contracts/reports/semver/<UTC>.json`
-- `if_failing`: author `docs/src/contributors/semver-policy.md` (with frontmatter); add the CI gate.
+- `if_failing`: author *docs/src/contributors/semver-policy.md* (planned, with frontmatter); add the CI gate.
 
 **[CR-K6] Publish workflow.** A `.github/workflows/publish-crates.yml` publishes
 the public set in reverse-topological order on `v*` tags, gated on CR-K1.
@@ -190,7 +190,7 @@ the public set in reverse-topological order on `v*` tags, gated on CR-K1.
 - `if_failing`: add the workflow; order jobs by dependency topology.
 
 **[CR-K7] Signed/verifiable binary artifacts.** Release binaries ship a
-SHA-256 checksum/provenance manifest; `vox-checksum-manifest` and
+SHA-256 checksum/provenance manifest; *vox-checksum-manifest* (planned, unshipped) and
 `vox-release-artifacts` are landed (not `[planned]`) and wired into the release
 workflows.
 - `verify_cmd`: `cargo run -p vox-cli -- audit --gate release-provenance`

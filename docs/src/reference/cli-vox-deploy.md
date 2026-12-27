@@ -4,6 +4,11 @@ description: "Ship a Vox app via container, compose, kubernetes, bare-metal, fly
 category: "Language Reference"
 status: "current"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/tests/it/cr_l7_new_deploy_doctor_e2e.rs"
+  - "crates/vox-secrets/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # `vox deploy` — ship a Vox app to a runtime
@@ -195,3 +200,10 @@ lane described in
   [`crates/vox-cli/tests/it/cr_l7_new_deploy_doctor_e2e.rs`](../../../crates/vox-cli/tests/it/cr_l7_new_deploy_doctor_e2e.rs) —
   the contract test that exercises `vox new web → vox deploy --dry-run →
   vox doctor --project` end-to-end.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-deploy-codegen" -->
+- **Crate:** `vox-deploy-codegen` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-deploy-codegen/Cargo.toml`](../../../crates/vox-deploy-codegen/Cargo.toml) · **API:** [`vox-deploy-codegen`](../api/vox-deploy-codegen.generated.md)
+- **Description:** Deployment artifact codegen: Dockerfile, Compose, K8s, Fly, Coolify, systemd. Pure text generation.
+<!-- openwiki:auto:end -->

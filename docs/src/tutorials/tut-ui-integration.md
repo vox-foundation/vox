@@ -9,6 +9,10 @@ domain: "gui"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/typeck/ast_decl_lints.rs"
+  - "examples/golden/svelte_tauri_workbench/workbench.vox"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Tutorial: Building UI with VUV view-calls
 
@@ -190,3 +194,10 @@ For `@uses(...)` Tauri 2 capability ACL projection, `@live` `Stream[T]` `Channel
 - [Dynamic GUI Auto-Tour & `BLAKE3` CV Pipeline](../architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026.md)
 - [First App](tut-first-app.md): Apply these UI patterns to a collaborative task list.
 - [Managing Knowledgebases & Self-Healing OpenWiki](tut-knowledgebase-and-openwiki.mdx): Keep UI surface documentation synchronized inside `openwiki:auto` fences.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-codegen" -->
+- **Crate:** `vox-codegen` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-codegen/Cargo.toml`](../../../crates/vox-codegen/Cargo.toml) · **API:** [`vox-codegen`](../api/vox-codegen.generated.md)
+- **Description:** Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler.
+<!-- openwiki:auto:end -->

@@ -8,6 +8,12 @@ domain: "language"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-secrets/src/lib.rs#resolve_secret"
+  - "crates/vox-graph-reader/src/lib.rs"
+  - "crates/vox-search/src/lib.rs"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Glossary: Vox Terminology

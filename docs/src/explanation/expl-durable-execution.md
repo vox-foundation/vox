@@ -5,6 +5,8 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # Explanation: Durable Execution
 

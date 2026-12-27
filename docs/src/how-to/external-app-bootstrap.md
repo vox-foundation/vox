@@ -3,6 +3,11 @@ title: "Bootstrap a Vox application outside the monorepo"
 description: "Install the toolchain, scaffold a project, and choose how to depend on platform crates like vox-db."
 category: "How-To Guides"
 status: "current"
+code_anchors:
+  - "crates/vox-db/Cargo.toml"
+  - "crates/vox-db/src/lib.rs"
+  - "crates/vox-compiler/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Bootstrap a Vox application outside the monorepo
@@ -59,3 +64,27 @@ Project automation must be **`.vox` scripts** executed with **`vox run`** (see *
 
 - **`examples/oratio/codexAudioTranscribe.ts`** — HTTP Oratio client example (`Speech.transcribe` remains server-side on TS builds).
 - **`std.mobile.transcribe_microphone()`** / **`Speech.transcribe_microphone()`** — on-device STT hook; requires a **`VoxSherpaTranscribe`** Capacitor plugin at runtime (see codegen **`mobile-utils.ts`**).
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-db" -->
+- **Crate:** `vox-db` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-db/Cargo.toml`](../../../crates/vox-db/Cargo.toml) · **API:** [`vox-db`](../api/vox-db.generated.md)
+- **Description:** Codex / VoxDb facade: schema migrations, store ops, Turso/libSQL access for the Vox workspace.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `type` | `MemoryParams` | [`crates/vox-db/src/lib.rs#L120`](../../../crates/vox-db/src/lib.rs#L120) |
+| `type` | `Codex` | [`crates/vox-db/src/lib.rs#L303`](../../../crates/vox-db/src/lib.rs#L303) |
+| `enum` | `ReadConsistency` | [`crates/vox-db/src/lib.rs#L307-L312`](../../../crates/vox-db/src/lib.rs#L307-L312) |
+| `struct` | `VoxDb` | [`crates/vox-db/src/lib.rs#L323-L335`](../../../crates/vox-db/src/lib.rs#L323-L335) |
+| `fn` | `in_memory` | [`crates/vox-db/src/lib.rs#L355-L357`](../../../crates/vox-db/src/lib.rs#L355-L357) |
+| `fn` | `in_memory` | [`crates/vox-db/src/lib.rs#L361-L365`](../../../crates/vox-db/src/lib.rs#L361-L365) |
+| `struct` | `GuardedConnection` | [`crates/vox-db/src/lib.rs#L419-L422`](../../../crates/vox-db/src/lib.rs#L419-L422) |
+| `fn` | `query` | [`crates/vox-db/src/lib.rs#L446`](../../../crates/vox-db/src/lib.rs#L446) |
+| `fn` | `execute` | [`crates/vox-db/src/lib.rs#L464`](../../../crates/vox-db/src/lib.rs#L464) |
+| `fn` | `execute_batch` | [`crates/vox-db/src/lib.rs#L475-L478`](../../../crates/vox-db/src/lib.rs#L475-L478) |
+| `fn` | `pragma_update` | [`crates/vox-db/src/lib.rs#L482`](../../../crates/vox-db/src/lib.rs#L482) |
+| `fn` | `transaction` | [`crates/vox-db/src/lib.rs#L494`](../../../crates/vox-db/src/lib.rs#L494) |
+
+_Showing top 12 of 14 exported symbols from [`crates/vox-db/src/lib.rs`](../../../crates/vox-db/src/lib.rs)._
+<!-- openwiki:auto:end -->

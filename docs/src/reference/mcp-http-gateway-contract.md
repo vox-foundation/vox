@@ -4,6 +4,10 @@ description: OpenAPI contract and operational guardrails for the optional MCP HT
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mcp/http-gateway.openapi.yaml"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # MCP HTTP gateway contract
