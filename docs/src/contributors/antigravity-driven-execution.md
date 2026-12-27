@@ -44,9 +44,9 @@ node .agents/scripts/agent-guard.mjs --self-test
 | `.agents/scripts/agent-guard.mjs` | Mechanical guard. Denies index/history git commands, `cargo fmt`/`fmt.vox`, dependency changes, `pre-push`, network, inline code, `.env`, and writes to `.agents/`, `.planning/`, `Cargo.lock`, the crate-edge and fan-in ledgers and `layers.toml`, and any absolute path into another checkout. 49 self-test cases. |
 | `.agents/rules/00-core.md` | Always-on contract (scope, order, proof, stop conditions, git, foreground-only, big contract files). |
 | `.agents/skills/drive-task/SKILL.md` | `/drive-task <plan> <task>`: preconditions, steps, `DRIVE: READY` / `DRIVE: STOPPED …`. |
-| local drive.mjs helper _(not checked into `scripts/`)_ | Driver: runs `agy -p`, saves the JSON log, reports changed files, out-of-scope files and any file with more than 400 changed lines. Takes a phase id (`05-03`) or a repo-relative plan path. |
-| local agy-watchdog.sh helper _(not checked into `scripts/`)_ | Emits `STALL:` when the agent's own log shows no model call for 12 minutes. |
-| local drift-fix.sh helper _(not checked into `scripts/`)_ | Runs `vox ci ssot-drift`, executes each `--write` fix it names, repeats. |
+| local drive.mjs helper *(not checked into `scripts/`)* | Driver: runs `agy -p`, saves the JSON log, reports changed files, out-of-scope files and any file with more than 400 changed lines. Takes a phase id (`05-03`) or a repo-relative plan path. |
+| local agy-watchdog.sh helper *(not checked into `scripts/`)* | Emits `STALL:` when the agent's own log shows no model call for 12 minutes. |
+| local drift-fix.sh helper *(not checked into `scripts/`)* | Runs `vox ci ssot-drift`, executes each `--write` fix it names, repeats. |
 
 ## The loop (per task)
 

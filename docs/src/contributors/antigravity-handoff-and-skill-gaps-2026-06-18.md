@@ -60,7 +60,7 @@ These five skills are now native (paths in §4). The summaries below are a fast 
 ### 5.1 brainstorming
 
 **Use when:** a task requires a design choice the plan did not fully specify.
-**Do:** (1) State the decision in one sentence. (2) List 2–3 concrete options with one-line trade-offs. (3) Pick one and record *why* in a comment or commit message. **Do NOT** start coding until the choice is written down. For Gemini 3.5 Flash: never invent a fourth "clever" option that requires APIs you have not verified exist.
+**Do:** (1) State the decision in one sentence. (2) List 2–3 concrete options with one-line trade-offs. (3) Pick one and record _why_ in a comment or commit message. **Do NOT** start coding until the choice is written down. For Gemini 3.5 Flash: never invent a fourth "clever" option that requires APIs you have not verified exist.
 
 ### 5.2 dispatching-parallel-agents
 
