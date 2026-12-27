@@ -26,10 +26,10 @@ pub use crate::pipeline::openwiki_polyglot::{
     OpenWikiBuildReport, OpenWikiDiffReport, OpenWikiPageDiff, OpenWikiPageSpec,
     OpenWikiPageStatus, OpenWikiStatusReport, PolyglotModuleRecord, PolyglotSymbolAnchor,
     PolyglotWikiSnapshot, extract_openwiki_auto_regions, extract_polyglot_wiki_snapshot,
-    merge_openwiki_auto_regions, openwiki_build, openwiki_build_with_snapshot, openwiki_diff,
-    openwiki_diff_with_snapshot, openwiki_fast_manifest_status, openwiki_init, openwiki_pages_dir,
-    openwiki_pages_rel, openwiki_status, openwiki_status_with_snapshot,
-    render_polyglot_openwiki_pages,
+    extract_polyglot_wiki_snapshot_for_paths, merge_openwiki_auto_regions, openwiki_build,
+    openwiki_build_with_snapshot, openwiki_diff, openwiki_diff_with_snapshot,
+    openwiki_fast_manifest_status, openwiki_init, openwiki_pages_dir, openwiki_pages_rel,
+    openwiki_status, openwiki_status_with_snapshot, render_polyglot_openwiki_pages,
 };
 
 /// Canonical subsystem layer descriptor (`L0..L5`) from `docs/src/architecture/layers.toml` (`WIKI-01`).

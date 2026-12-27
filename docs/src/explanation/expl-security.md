@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
 ---
 
 # Explanation: Security Model
@@ -67,3 +69,10 @@ The core type system intrinsically blocks entire classes of errors:
 **Related Topics**:
 - [Reference: Decorators](../reference/ref-decorators.md)
 - [Explanation: The Runtime](expl-runtime.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-crypto" -->
+- **Crate:** `vox-crypto` · **Layer:** `L1` · **Kind:** `library` · **Manifest:** [`crates/vox-crypto/Cargo.toml`](../../../crates/vox-crypto/Cargo.toml) · **API:** [`vox-crypto`](../api/vox-crypto.generated.md)
+- **Description:** Pure-Rust crypto primitives (chacha20poly1305 AEAD, ed25519, x25519); sole crypto SSOT per AGENTS.md §Cryptography Policy.
+<!-- openwiki:auto:end -->

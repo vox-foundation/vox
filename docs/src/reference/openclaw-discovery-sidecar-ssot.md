@@ -4,6 +4,9 @@ description: "SSOT for OpenClaw endpoint resolution order, discovery env vars an
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # OpenClaw Discovery + Sidecar SSOT

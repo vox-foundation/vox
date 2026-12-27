@@ -209,3 +209,11 @@ Each link owns one job. Stay on that page for that job.
 - **[Vox Axis Desktop Workbench](../how-to/how-to-axis-workbench.md)** — Loquela posture controls, `@kb` pins, non-modal Doc Dock, and panel layout.
 - **Published adapters** — [Qwen3 0.6B](https://huggingface.co/vox-foundation/vox-mens-qwen3-0.6b), [1.7B](https://huggingface.co/vox-foundation/vox-mens-qwen3-1.7b), [4B](https://huggingface.co/vox-foundation/vox-mens-qwen3-4b), and the [index](https://huggingface.co/vox-foundation/vox-mens-index). `vox mens hub download --repo vox-foundation/vox-mens-qwen3-4b --output-dir <dir>` fetches a card when `vox-ml-cli` is built with `mens-hf-hub`. The 8B adapter is not public.
 - **[Language Syntax Reference](../reference/ref-syntax.md)** — types, pattern matching, and decorators.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="cli-subcommand:check" -->
+| Command | Status | Product Lane | Feature Gate |
+|---|---|---|---|
+| `vox check` | `active` | `app` | — |
+<!-- openwiki:auto:end -->

@@ -3,6 +3,8 @@ title: "Grand Network Quickstart (Volunteer Compute)"
 description: "How to join or host a federated Vox volunteer compute node using vox populi join and vox populi attest."
 category: "How-To Guides"
 status: "current"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Grand Network Quickstart
@@ -134,3 +136,27 @@ observations every 5 minutes and publishes them to your attestation URL.
 - [Mesh and language distribution SSOT](../architecture/mesh-and-language-distribution-ssot-2026.md)
 - `vox populi attest --help`
 - `vox populi join --help`
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-populi" -->
+- **Crate:** `vox-populi` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-populi/Cargo.toml`](../../../crates/vox-populi/Cargo.toml) · **API:** [`vox-populi`](../api/vox-populi.generated.md)
+- **Description:** Vox Populi: multi-node worker registry, HTTP control plane, and Mens native ML (Burn / Candle QLoRA).
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `populi_enabled_from_env` | [`crates/vox-populi/src/lib.rs#L17-L25`](../../../crates/vox-populi/src/lib.rs#L17-L25) |
+| `struct` | `PopuliEnv` | [`crates/vox-populi/src/lib.rs#L29-L50`](../../../crates/vox-populi/src/lib.rs#L29-L50) |
+| `fn` | `populi_env_resolved` | [`crates/vox-populi/src/lib.rs#L55-L98`](../../../crates/vox-populi/src/lib.rs#L55-L98) |
+| `fn` | `populi_advertise_gpu_effective` | [`crates/vox-populi/src/lib.rs#L102-L120`](../../../crates/vox-populi/src/lib.rs#L102-L120) |
+| `fn` | `normalize_http_control_base` | [`crates/vox-populi/src/lib.rs#L127-L143`](../../../crates/vox-populi/src/lib.rs#L127-L143) |
+| `fn` | `populi_env` | [`crates/vox-populi/src/lib.rs#L165-L207`](../../../crates/vox-populi/src/lib.rs#L165-L207) |
+| `fn` | `populi_scope_id_from_env` | [`crates/vox-populi/src/lib.rs#L211-L216`](../../../crates/vox-populi/src/lib.rs#L211-L216) |
+| `fn` | `wall_clock_unix_ms` | [`crates/vox-populi/src/lib.rs#L220-L222`](../../../crates/vox-populi/src/lib.rs#L220-L222) |
+| `fn` | `resolve_vox_toml_best_effort` | [`crates/vox-populi/src/lib.rs#L241-L247`](../../../crates/vox-populi/src/lib.rs#L241-L247) |
+| `fn` | `node_record_for_current_process` | [`crates/vox-populi/src/lib.rs#L251-L329`](../../../crates/vox-populi/src/lib.rs#L251-L329) |
+| `fn` | `publish_local_registry_best_effort` | [`crates/vox-populi/src/lib.rs#L332-L339`](../../../crates/vox-populi/src/lib.rs#L332-L339) |
+| `fn` | `populi_registration_record_for_process` | [`crates/vox-populi/src/lib.rs#L343-L352`](../../../crates/vox-populi/src/lib.rs#L343-L352) |
+
+_Showing top 12 of 14 exported symbols from [`crates/vox-populi/src/lib.rs`](../../../crates/vox-populi/src/lib.rs)._
+<!-- openwiki:auto:end -->

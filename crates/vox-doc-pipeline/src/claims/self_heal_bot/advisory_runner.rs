@@ -566,12 +566,21 @@ pub fn run_advisory_claim_verification_with_options(
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
+            && let Ok(crate::pipeline::openwiki_heal::GitRangeResolution::Files(changed)) =
+                crate::pipeline::openwiki_heal::resolve_git_changed_files_since(
+                    repo_root, sha, false,
+                )
+            && !changed.is_empty()
         {
+            let changed_set: std::collections::BTreeSet<String> = changed.iter().cloned().collect();
             let snapshot =
-                crate::pipeline::openwiki_polyglot::extract_polyglot_wiki_snapshot(repo_root);
+                crate::pipeline::openwiki_polyglot::extract_polyglot_wiki_snapshot_for_paths(
+                    repo_root,
+                    Some(&changed_set),
+                );
             if let Ok(blast) = crate::pipeline::openwiki_heal::resolve_blast_radius_with_snapshot(
                 repo_root,
-                &[],
+                &changed,
                 Some(sha),
                 false,
                 &snapshot,
@@ -656,11 +665,19 @@ pub fn run_advisory_claim_verification_with_options(
     let mut outage_failures = 0u64;
     let mut tier2_outage_seen = false;
     let mut last_completed_tier2_doc: Option<String> = None;
-    let mut live_keys: HashSet<String> = HashSet::new();
+    let cached_docs: HashSet<String> = cache
+        .entries
+        .values()
+        .map(|e| e.doc_path.replace('\\', "/"))
+        .collect();
+    let mut live_doc_keys: HashSet<(String, String)> = HashSet::new();
 
     for (full_path, rel, is_tier2) in ordered_docs {
-        if budget_exhausted && !is_full_scan {
-            break;
+        if budget_exhausted && (!is_full_scan || !cached_docs.contains(&rel)) {
+            if !is_full_scan {
+                break;
+            }
+            continue;
         }
         let Ok(content) = fs::read_to_string(&full_path) else {
             continue;
@@ -671,7 +688,10 @@ pub fn run_advisory_claim_verification_with_options(
 
         for claim in claims {
             if is_full_scan {
-                live_keys.insert(LlmVerifyCache::key_for_claim(&claim));
+                live_doc_keys.insert((
+                    claim.doc_path.replace('\\', "/"),
+                    LlmVerifyCache::key_for_claim(&claim),
+                ));
             }
             if budget_exhausted {
                 doc_finished_in_budget = false;
@@ -762,7 +782,9 @@ pub fn run_advisory_claim_verification_with_options(
     let mut gc_purged_entries = 0usize;
     if is_full_scan {
         let before_gc = cache.entries.len();
-        cache.entries.retain(|k, _| live_keys.contains(k));
+        cache
+            .entries
+            .retain(|k, v| live_doc_keys.contains(&(v.doc_path.replace('\\', "/"), k.clone())));
         gc_purged_entries = before_gc.saturating_sub(cache.entries.len());
         if gc_purged_entries > 0 {
             dirty = true;

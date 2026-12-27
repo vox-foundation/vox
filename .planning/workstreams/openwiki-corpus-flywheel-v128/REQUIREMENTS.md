@@ -25,10 +25,10 @@
 - [x] **BLAST-04**: Wrap MCP `inspect_openwiki_summary` and `execute_openwiki_mcp_action` in `tokio::task::spawn_blocking`, short-circuit `repo_status` via cached manifest metadata, and reuse a single `PolyglotWikiSnapshot` across `execute_openwiki_mcp_action` and `run_canonical_wiki_sync`.
 
 ### Surgical Reader Enrollment & Fast Contract-Indexed `openwiki:auto` (`ENROLL`)
-- [ ] **ENROLL-01**: Switch `ledger.rs` to `vox_kb_facets::frontmatter_yaml`, initialize auto-enrolled anchors with `verified_hash = "unverified-enrolled"`, and build `vox ci wiki-enroll [--write]` (raw line-span YAML splice preserving BOM/CRLF/comments, kept out of `ssot_drift_stages()`, enrolling `>= 90 / 180` reader pages with `#Symbol`/CLI/MCP/env/contract anchors). Also align `documentation-governance.md` with `doctest.rs` (`vox:skip` ban).
-- [ ] **ENROLL-02**: Add fast contract-indexed (`needs_polyglot = false`) parameterized `openwiki:auto` region families (`crate-overview:<crate>` via `vox_graph_reader`, `cli-subcommand:<prefix>`, `mcp-tools:<prefix>`, `env-vars:<prefix>` allowing uppercase prefixes), escape `{`/`}`/`<`/`>` for `.mdx` cells, and summarize `openwiki-canonical-regions-catalog` above `25` regions.
-- [ ] **ENROLL-03**: Declare `code_anchors` + facets in `docs-astro/src/content.config.ts`, ignore enrollment commit subjects in `git-dates.mjs` & `prune.rs`, and embed `openwiki:auto` regions across `>= 60 / 180` reader pages.
-- [ ] **ENROLL-04**: Verify `vox ci pre-push` fast-tier `< 60s`, `vox-doc-pipeline --lint-only`, `llms.spec.ts`, `dates.spec.ts`, and `pnpm --dir docs-astro build` all green.
+- [x] **ENROLL-01**: Switch `ledger.rs` to `vox_kb_facets::frontmatter_yaml`, initialize auto-enrolled anchors with `verified_hash = "unverified-enrolled"`, and build `vox ci wiki-sync --enroll-anchors [--write]` (zero-contract-churn flag on `CiCmd::WikiSync`, raw line-span YAML splice preserving BOM/CRLF/comments, kept out of `ssot_drift_stages()`, enrolling `>= 90 / 180` reader pages — achieved `162 / 179`). Also align `documentation-governance.md` with `doctest.rs` (`vox:skip` ban).
+- [x] **ENROLL-02**: Add fast contract-indexed (`needs_polyglot = false`) parameterized `openwiki:auto` region families (`crate-overview:<crate>`, `cli-subcommand:<prefix>`, `mcp-tools:<prefix>`, `env-vars:<prefix>` allowing uppercase prefixes), escape `{`/`}`/`<`/`>` for `.mdx` cells, and summarize `openwiki-canonical-regions-catalog` above `25` regions.
+- [x] **ENROLL-03**: Declare `code_anchors` + facets in `docs-astro/src/content.config.ts`, ignore enrollment commit subjects in `git-dates.mjs` & `prune.rs`, and embed `openwiki:auto` regions across `>= 60 / 180` reader pages (achieved `80 / 179`).
+- [x] **ENROLL-04**: Verify `vox ci pre-push` fast-tier `< 60s` (`52.7s`), `vox-doc-pipeline --lint-only`, `llms.spec.ts`, `dates.spec.ts`, and `pnpm --dir docs-astro build` all green.
 
 ### Unified Starlight Slugs, Active-Prose Ratchet Burn-Down, Lane-3 Triage & EOF Scaffolding (`TRIAGE`)
 - [ ] **TRIAGE-01**: Unify `.generated` slugs across `consolidation.rs`, `llms_verified.rs`, `doc-slug.mjs`, and `sidebar.mjs`; rewrite managed `_redirects` links in `remark-doc-links.mjs`, exclude them in `gate.rs`, demote retired duplicates (`<= 1,500` CF rule cap + collision check), route `apply_lifecycle_demotions` through `validate_jailed_doc_path`, fix `honesty.spec.ts` / `llms.spec.ts`, and rename misleading `docs-deploy.yml:112` step.
@@ -49,6 +49,6 @@
 | AUDIT-01..04 | Phase 723 | Pending |
 | NLI-01..04 | Phase 724 | Pending |
 | BLAST-01..04 | Phase 725 | Complete |
-| ENROLL-01..04 | Phase 726 | Pending |
+| ENROLL-01..04 | Phase 726 | Complete |
 | TRIAGE-01..04 | Phase 727 | Pending |
 | LIVE-01..04 | Phase 728 | Pending |

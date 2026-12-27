@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-actor-runtime/src/lib.rs"
+  - "crates/vox-actor-runtime/src/builtins/mod.rs"
+  - "crates/vox-compiler/src/app_contract.rs"
 ---
 # Explanation: The Vox Runtime
 
@@ -53,3 +57,10 @@ While actors handle live state and passing messages, **Workflows** provide durab
 **Related Reference**:
 - [Actors & Workflows Explanation](expl-actors-workflows.md) — Dive deeper into the runtime behavior of actors and workflows.
 - [Language Reference](../reference/ref-syntax.md) — The core syntax for actors and state.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-runtime" -->
+- **Crate:** `vox-runtime` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-runtime/Cargo.toml`](../../../crates/vox-runtime/Cargo.toml) · **API:** [`vox-runtime`](../api/vox-runtime.generated.md)
+- **Description:** Umbrella runtime crate for Vox — declares the RuntimeProfile (Desktop vs Mobile) + lifecycle traits + VoxConfig that downstream runtime crates (vox-workflow-runtime, vox-actor-runtime) and the uniffi-bindgen-react-native bridge consume. Foundation for `@vox/runtime-rn` on device.
+<!-- openwiki:auto:end -->

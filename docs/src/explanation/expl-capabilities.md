@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
 ---
 
 # Explanation: Capability-Gated Execution
@@ -52,3 +54,10 @@ upload_telemetry(data: str) to Result[str] {
 **Related Content**:
 - [Explanation: Security Model](expl-security.md)
 - [How-To: System IO](../how-to/how-to-system-io.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-capability-registry" -->
+- **Crate:** `vox-capability-registry` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-capability-registry/Cargo.toml`](../../../crates/vox-capability-registry/Cargo.toml) · **API:** [`vox-capability-registry`](../api/vox-capability-registry.generated.md)
+- **Description:** Transport-independent capability registry (YAML SSOT) + Mens chat tool descriptors
+<!-- openwiki:auto:end -->

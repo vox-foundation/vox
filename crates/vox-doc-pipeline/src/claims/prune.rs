@@ -227,6 +227,16 @@ fn extract_frontmatter_metadata(content: &str) -> (String, String, String) {
     (title, status, category)
 }
 
+fn is_substantive_commit_subject(subject_lower: &str) -> bool {
+    !subject_lower.contains("chore(docs): regenerate")
+        && !subject_lower.contains("chore(docs): enroll openwiki")
+        && !subject_lower.contains("chore(docs): refresh daily drift ledgers")
+        && !subject_lower.contains("ssot-autoregen")
+        && !subject_lower.contains("style: fmt")
+        && !subject_lower.contains("ci: sync")
+        && !subject_lower.contains("fix(#")
+}
+
 /// Fetch last substantive commit date per doc file using git log.
 pub fn get_substantive_git_dates(repo_root: &Path) -> HashMap<String, u64> {
     let mut dates = HashMap::new();
@@ -259,11 +269,7 @@ pub fn get_substantive_git_dates(repo_root: &Path) -> HashMap<String, u64> {
                 let ts_str = parts.next().unwrap_or("0");
                 let subject = parts.next().unwrap_or("").to_lowercase();
 
-                is_substantive = !subject.contains("chore(docs): regenerate")
-                    && !subject.contains("ssot-autoregen")
-                    && !subject.contains("style: fmt")
-                    && !subject.contains("ci: sync")
-                    && !subject.contains("fix(#");
+                is_substantive = is_substantive_commit_subject(&subject);
 
                 current_ts = ts_str.parse::<u64>().ok();
             } else if !trimmed.is_empty()
@@ -534,6 +540,20 @@ pub fn generate_prune_report(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_is_substantive_commit_subject() {
+        assert!(!is_substantive_commit_subject(
+            "chore(docs): enroll openwiki pages"
+        ));
+        assert!(!is_substantive_commit_subject(
+            "chore(docs): refresh daily drift ledgers"
+        ));
+        assert!(!is_substantive_commit_subject("chore(docs): regenerate"));
+        assert!(is_substantive_commit_subject(
+            "docs: update architecture overview"
+        ));
+    }
 
     #[test]
     fn test_jaccard_and_tokenization() {

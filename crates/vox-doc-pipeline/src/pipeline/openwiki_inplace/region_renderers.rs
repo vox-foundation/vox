@@ -1,5 +1,6 @@
 //! Region ID registry, validation, shared link/diagram helpers, and region renderer dispatch.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use crate::pipeline::openwiki_polyglot::{
@@ -7,10 +8,23 @@ use crate::pipeline::openwiki_polyglot::{
 };
 
 use super::CanonicalAutoSyncError;
+use super::contract_renderers::{try_render_contract_region, try_validate_contract_region};
 use super::vox_renderers::{
     render_compiler_pipeline_inventory, render_docs_ssot_generator_inventory,
     render_openwiki_engine_anchors, render_workspace_layer_summary,
 };
+
+pub(super) fn escape_region_cell(text: &str, doc_rel: &str) -> String {
+    let base = escape_cell(text);
+    if doc_rel.ends_with(".mdx") {
+        base.replace('{', "&#123;")
+            .replace('}', "&#125;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    } else {
+        base
+    }
+}
 
 const FAST_VOX_REGION_IDS: &[&str] = &[
     "compiler-pipeline-inventory",
@@ -125,6 +139,9 @@ pub(super) fn validate_region_id(
     if FAST_VOX_REGION_IDS.contains(&id) || POLYGLOT_REGION_IDS.contains(&id) {
         return Ok(());
     }
+    if let Some(result) = try_validate_contract_region(repo_root, id, rel_path, line) {
+        return result;
+    }
     if let Some(target_rel) = id.strip_prefix("file-symbols:") {
         validate_file_symbols_target(repo_root, target_rel, rel_path, line)?;
         return Ok(());
@@ -210,8 +227,44 @@ fn describe_region_ssot(region_id: &str) -> String {
             "Polyglot Layer-5 workflow, actor, CI pipeline, and runbook inventory".to_string()
         }
         other => {
-            if let Some(target) = other.strip_prefix("file-symbols:") {
-                format!("Source-scoped symbol table extracted from `{target}`")
+            if let Some(crate_name) = other.strip_prefix("crate-overview:") {
+                if crate_name == "*" {
+                    "Crate layer, Cargo.toml description, and top exported symbols from `docs/src/architecture/layers.toml` and `crates/<crate>/`".to_string()
+                } else {
+                    format!(
+                        "Crate layer, Cargo.toml description, and top exported symbols for `{crate_name}`"
+                    )
+                }
+            } else if let Some(prefix) = other.strip_prefix("cli-subcommand:") {
+                if prefix == "*" {
+                    "Active `vox-cli` commands filtered by subcommand prefix from `contracts/cli/command-registry.yaml`".to_string()
+                } else {
+                    format!(
+                        "Active `vox {prefix}` CLI commands from `contracts/cli/command-registry.yaml`"
+                    )
+                }
+            } else if let Some(prefix) = other.strip_prefix("mcp-tools:") {
+                if prefix == "*" {
+                    "Active MCP tools filtered by name prefix from `contracts/mcp/tool-registry.canonical.yaml`".to_string()
+                } else {
+                    format!(
+                        "Active MCP tools matching `{prefix}` from `contracts/mcp/tool-registry.canonical.yaml`"
+                    )
+                }
+            } else if let Some(prefix) = other.strip_prefix("env-vars:") {
+                if prefix == "*" {
+                    "Environment variable reference filtered by prefix from `contracts/config/env-vars.v1.yaml`".to_string()
+                } else {
+                    format!(
+                        "Environment variables matching `{prefix}` from `contracts/config/env-vars.v1.yaml`"
+                    )
+                }
+            } else if let Some(target) = other.strip_prefix("file-symbols:") {
+                if target == "*" {
+                    "Source-scoped symbol tables extracted from repository source files".to_string()
+                } else {
+                    format!("Source-scoped symbol table extracted from `{target}`")
+                }
             } else {
                 "Deterministic OpenWiki living region".to_string()
             }
@@ -219,10 +272,58 @@ fn describe_region_ssot(region_id: &str) -> String {
     }
 }
 
-fn render_canonical_regions_catalog(doc_rel: &str, catalog_entries: &[(String, String)]) -> String {
+fn region_family_key(region_id: &str) -> String {
+    for prefix in [
+        "crate-overview:",
+        "cli-subcommand:",
+        "mcp-tools:",
+        "env-vars:",
+        "file-symbols:",
+    ] {
+        if region_id.starts_with(prefix) {
+            return format!("{prefix}*");
+        }
+    }
+    region_id.to_string()
+}
+
+pub(super) fn render_canonical_regions_catalog(
+    doc_rel: &str,
+    catalog_entries: &[(String, String)],
+) -> String {
     if catalog_entries.is_empty() {
         return "No active in-place `openwiki:auto` regions discovered under `docs/src/`."
             .to_string();
+    }
+    if catalog_entries.len() > 25 {
+        let distinct_docs: BTreeSet<&str> = catalog_entries
+            .iter()
+            .map(|(doc, _)| doc.as_str())
+            .collect();
+        let mut by_family: BTreeMap<String, (usize, BTreeSet<&str>)> = BTreeMap::new();
+        for (target_doc, region_id) in catalog_entries {
+            let entry = by_family
+                .entry(region_family_key(region_id))
+                .or_insert_with(|| (0, BTreeSet::new()));
+            entry.0 += 1;
+            entry.1.insert(target_doc.as_str());
+        }
+        let mut out = format!(
+            "Active in-place `openwiki:auto` regions: **{}** across **{}** canonical documents under `docs/src/`.\n\n",
+            catalog_entries.len(),
+            distinct_docs.len()
+        );
+        out.push_str("| Region Family | Region Count | Hosting Pages | SSOT Input |\n");
+        out.push_str("|---|---|---|---|\n");
+        for (family, (count, docs)) in by_family {
+            out.push_str(&format!(
+                "| `{}` | {count} | {} | {} |\n",
+                escape_region_cell(&family, doc_rel),
+                docs.len(),
+                escape_region_cell(&describe_region_ssot(&family), doc_rel)
+            ));
+        }
+        return out.trim_end().to_string();
     }
     let mut out = String::new();
     out.push_str("| Document | Region ID | SSOT Input |\n");
@@ -230,8 +331,9 @@ fn render_canonical_regions_catalog(doc_rel: &str, catalog_entries: &[(String, S
     for (target_doc, region_id) in catalog_entries {
         let href = relative_link_path(doc_rel, target_doc);
         out.push_str(&format!(
-            "| [`{target_doc}`]({href}) | `{region_id}` | {} |\n",
-            escape_cell(&describe_region_ssot(region_id))
+            "| [`{target_doc}`]({href}) | `{}` | {} |\n",
+            escape_region_cell(region_id, doc_rel),
+            escape_region_cell(&describe_region_ssot(region_id), doc_rel)
         ));
     }
     out.trim_end().to_string()
@@ -362,7 +464,9 @@ pub(super) fn render_region(
             .to_string())
         }
         other => {
-            if let Some(target_rel) = other.strip_prefix("file-symbols:") {
+            if let Some(result) = try_render_contract_region(repo_root, doc_rel, other) {
+                result
+            } else if let Some(target_rel) = other.strip_prefix("file-symbols:") {
                 let snap = snapshot.ok_or_else(|| {
                     CanonicalAutoSyncError::Io(format!(
                         "missing PolyglotWikiSnapshot for `{other}`"

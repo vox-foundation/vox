@@ -267,3 +267,10 @@ VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci gui-vuv-sync --check
 
 1. **`vox ci gui-vuv-sync --check`** verifies zero-warning typechecking, 35-check WebIR validation, byte-for-byte parity with `crates/vox-gui/ui/src/generated/vuv/*VuvDeck.tsx`, and live JSX host wiring.
 2. **`BLAKE3` Tour & CV Manifest (`tour-manifest.v1.json` & `cv-before-after.v1.json`):** `frontpage-tour-capture.spec.ts` renders every tour slide and the `#view=harness-health` Pass-1/Pass-2 pair at `2880×1800` physical pixels (manifest `capture.dpr` of 2 with `--disable-partial-raster` and canvas `Image.decode()` waits), Sharp-encodes `1280w` and `2560w` Light & Dark `.webp` assets plus `axis_hero_tour.webp` (`<= 480 KiB`), and stamps per-asset `BLAKE3` digests checked in `.github/workflows/docs-deploy.yml`. Every shot is declared once in `tour-manifest.v1.json` `shots[]`; recapture one with `vox run scripts/docs/refresh-axis-tour.vox -- --only <shot-id>`.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-gui" -->
+- **Crate:** `vox-gui` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-gui/Cargo.toml`](../../../crates/vox-gui/Cargo.toml) · **API:** [`vox-gui`](../api/vox-gui.generated.md)
+- **Description:** Native Tauri GUI for Vox
+<!-- openwiki:auto:end -->

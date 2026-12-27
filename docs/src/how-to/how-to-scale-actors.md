@@ -6,6 +6,9 @@ status: "current"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/ref_actors.vox"
 ---
 
 # How-To: Scale Actors
@@ -71,3 +74,10 @@ Actors in Vox are designed for "Let it Crash" reliability. If an actor panics or
 - **Prefer Workflows**: For long-running business logic, `workflow` is safer than a long-lived actor because it provides step-level journaling.
 - **Stateless handlers**: Keep actor handlers as pure as possible between `state_load` and `state_save`.
 - **Avoid Large State**: Keep actor state small (under 1MB) to ensure rapid re-hydration across nodes.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-actor-runtime" -->
+- **Crate:** `vox-actor-runtime` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-actor-runtime/Cargo.toml`](../../../crates/vox-actor-runtime/Cargo.toml) · **API:** [`vox-actor-runtime`](../api/vox-actor-runtime.generated.md)
+- **Description:** Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives.
+<!-- openwiki:auto:end -->

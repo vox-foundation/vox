@@ -3,6 +3,9 @@ title: "How To: Prove Axis Drive OpenRouter Chat"
 description: "Run the live Axis Drive OpenRouter proof and diagnose honest failure states."
 category: "How-To Guides"
 status: "current"
+code_anchors:
+  - "crates/vox-orchestrator-d/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Axis Drive OpenRouter e2e
@@ -51,3 +54,10 @@ non-error assistant bubble, and a `submit_ok` event for the final turn.
 - `reply_ok` is intentional: bare `reply` means only that a turn settled and
   can also match an error response.
 - Stop an orphaned session with `vox gui drive stop`.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-orchestrator-d" -->
+- **Crate:** `vox-orchestrator-d` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-orchestrator-d/Cargo.toml`](../../../crates/vox-orchestrator-d/Cargo.toml) · **API:** [`vox-orchestrator-d`](../api/vox-orchestrator-d.generated.md)
+- **Description:** Vox orchestrator daemon binary. Extracted from vox-orchestrator in 2026-05-08 reorg Phase 4.
+<!-- openwiki:auto:end -->

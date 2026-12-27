@@ -50,6 +50,24 @@ fn is_valid_id_chars(id: &str) -> bool {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '.' | '_' | '/' | '-'));
     }
+    if let Some(prefix) = id
+        .strip_prefix("env-vars:")
+        .or_else(|| id.strip_prefix("mcp-tools:"))
+    {
+        return !prefix.is_empty()
+            && prefix
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '-'));
+    }
+    if let Some(prefix) = id.strip_prefix("cli-subcommand:") {
+        let Some(&first) = prefix.as_bytes().first() else {
+            return false;
+        };
+        return (first.is_ascii_lowercase() || first.is_ascii_digit())
+            && prefix.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ' ' | '_' | ':' | '-')
+            });
+    }
     id.chars().all(|c| {
         c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ':' | '.' | '_' | '/' | '-')
     })
@@ -106,7 +124,7 @@ fn parse_quoted_id_attr(
             rel_path: rel_path.to_string(),
             line,
             message: format!(
-                "invalid openwiki:auto region id `{id}` (allowed: `[a-z0-9:._/-]+` or `file-symbols:<path>`)"
+                "invalid openwiki:auto region id `{id}` (allowed: `[a-z0-9:._/-]+`, `file-symbols:<path>`, `crate-overview:<crate>`, `cli-subcommand:<prefix>`, `mcp-tools:<prefix>`, or `env-vars:<prefix>`)"
             ),
         });
     }

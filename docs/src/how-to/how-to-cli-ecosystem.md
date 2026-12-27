@@ -5,6 +5,11 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-lsp/src/lib.rs"
+  - "crates/vox-package/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Ecosystem & Tooling
 

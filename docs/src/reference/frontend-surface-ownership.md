@@ -5,6 +5,11 @@ category: "Language Reference"
 status: "current"
 training_eligible: true
 training_rationale: "Defines canonical frontend ownership and lifecycle boundaries used for maintenance and CI."
+code_anchors:
+  - "contracts/frontend/surface-ownership.v1.yaml"
+  - "contracts/frontend/gui-compatibility.v1.yaml"
+  - "contracts/frontend/dependency-policy.v1.yaml"
+  - "crates/vox-gui/src/main.rs"
 ---
 
 # Frontend Surface Ownership
@@ -51,3 +56,10 @@ Frontend dependency drift limits are versioned in [`contracts/frontend/dependenc
 - [`vox-web-stack.md`](vox-web-stack.md)
 - [`external-frontend-interop-plan-2026.md`](../architecture/external-frontend-interop-plan-2026.md)
 - [`031-deprecate-vox-vscode.md`](../adr/031-deprecate-vox-vscode.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-gui" -->
+- **Crate:** `vox-gui` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-gui/Cargo.toml`](../../../crates/vox-gui/Cargo.toml) · **API:** [`vox-gui`](../api/vox-gui.generated.md)
+- **Description:** Native Tauri GUI for Vox
+<!-- openwiki:auto:end -->

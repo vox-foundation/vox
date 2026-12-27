@@ -4,6 +4,8 @@ description: "Onboarding for vox-populi tensor, vox mens train paths, and the go
 category: "How-To Guides"
 
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Contributing — Mens training (native)

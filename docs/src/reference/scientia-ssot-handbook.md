@@ -8,6 +8,12 @@ domain: "knowledge"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/scientia/discovery-signal.schema.json"
+  - "contracts/scientia/machine-suggestion-block.schema.json"
+  - "crates/vox-db/src/schema/domains/publish_cloud.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # SCIENTIA SSOT handbook

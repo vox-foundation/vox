@@ -6,6 +6,12 @@ status: "current"
 training_eligible: true
 training_rationale: "Prevents duplicate IDs across vox-compiler and vox-code-audit."
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/diagnostics/registry.v1.yaml"
+  - "crates/vox-compiler/tests/it/audit_rule_collision.rs"
+  - "crates/vox-compiler/src/typeck/diagnostics.rs"
+  - "crates/vox-cli/src/pipeline.rs"
+  - "crates/vox-lsp/src/lib.rs"
 ---
 
 # Reference: diagnostic ID policy
@@ -30,3 +36,10 @@ Machine-readable registry: [`contracts/diagnostics/registry.v1.yaml`](../../../c
 
 - [Diagnostic UX research](../architecture/vox-diagnostic-ux-ssot-2026.md)
 - [Language rules Phase 2](../architecture/vox-language-rules-phase2-lint-extension-2026.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-code-audit" -->
+- **Crate:** `vox-code-audit` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-code-audit/Cargo.toml`](../../../crates/vox-code-audit/Cargo.toml) · **API:** [`vox-code-audit`](../api/vox-code-audit.generated.md)
+- **Description:** AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations
+<!-- openwiki:auto:end -->

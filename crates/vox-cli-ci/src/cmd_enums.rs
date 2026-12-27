@@ -153,6 +153,9 @@ pub enum CiCmd {
         /// Reject a specific staged `kb_heal_proposals` id.
         #[arg(long = "reject-proposal", value_name = "ID")]
         reject_proposal: Option<String>,
+        /// Enroll unanchored current reader-facing docs with inferred frontmatter `code_anchors:` (pass `--write` to apply).
+        #[arg(long = "enroll-anchors")]
+        enroll_anchors: bool,
     },
     /// Generate or verify machine-readable GUI coverage classification report.
     #[command(name = "gui-surface-coverage")]

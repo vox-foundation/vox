@@ -2,6 +2,11 @@
 title: "Migrating from Cargo Feature Flags"
 description: "Mapping from `cargo --features` invocations to the runtime plugin system."
 category: "How-To Guides"
+code_anchors:
+  - "crates/vox-skills/src/lib.rs"
+  - "crates/vox-plugin-host/src/lib.rs"
+  - "crates/vox-build-meta/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Migrating from Cargo Feature Flags

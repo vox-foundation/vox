@@ -5,6 +5,12 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/parser/descent/decl/head.rs"
+  - "crates/vox-ast/src/decl/types.rs"
+  - "crates/vox-compiler/src/hir/lower/mod.rs"
+  - "crates/vox-compiler/src/hir/validate.rs"
+  - "crates/vox-compiler/src/typeck/registration.rs"
 ---
 
 # How-To: Rust crate imports in Vox scripts

@@ -5,6 +5,11 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-tensor/src/lib.rs"
+  - "crates/vox-compiler/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Native ML Training Pipeline

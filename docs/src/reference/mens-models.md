@@ -7,6 +7,12 @@ topic: "mens-training"
 domain: "ml"
 authorship: "llm-assisted"
 authorship_model: "claude-sonnet-5-5"
+code_anchors:
+  - "crates/vox-ml-cli/src/commands/mens/item_checkpoint.rs"
+  - "crates/vox-eval/src/reasoning_slice.rs"
+  - "crates/vox-eval/src/qwen_reasoning.rs"
+  - "crates/vox-search/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Reference: MENS models, spokes and gating
@@ -294,3 +300,27 @@ Vox Mens follows standard Hugging Face Git-native versioning so continuously ret
 - [The `vox-mens-playground` Space](https://huggingface.co/spaces/vox-foundation/vox-mens-playground) on the Hugging Face Hub: the interactive browser explorer and local server runner synced automatically alongside `vox-mens-index`.
 
 This page links to those pages and does not copy their content.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-eval" -->
+- **Crate:** `vox-eval` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-eval/Cargo.toml`](../../../crates/vox-eval/Cargo.toml) · **API:** [`vox-eval`](../api/vox-eval.generated.md)
+- **Description:** Evaluation metrics for model outputs and Vox code samples: deterministic scoring heuristics (format/safety/quality/parse) + MENS CompileVerdict. Not the interpreter — the `--interp` evaluator lives in vox-compiler/src/eval/.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `struct` | `EvalMetrics` | [`crates/vox-eval/src/lib.rs#L36-L47`](../../../crates/vox-eval/src/lib.rs#L36-L47) |
+| `fn` | `format_validity_score` | [`crates/vox-eval/src/lib.rs#L58-L68`](../../../crates/vox-eval/src/lib.rs#L58-L68) |
+| `fn` | `is_safety_rejection` | [`crates/vox-eval/src/lib.rs#L71-L74`](../../../crates/vox-eval/src/lib.rs#L71-L74) |
+| `fn` | `detect_constructs` | [`crates/vox-eval/src/lib.rs#L205-L213`](../../../crates/vox-eval/src/lib.rs#L205-L213) |
+| `fn` | `construct_coverage_score` | [`crates/vox-eval/src/lib.rs#L220-L224`](../../../crates/vox-eval/src/lib.rs#L220-L224) |
+| `fn` | `scope_compliance_score` | [`crates/vox-eval/src/lib.rs#L234-L249`](../../../crates/vox-eval/src/lib.rs#L234-L249) |
+| `struct` | `CollateralDamageReport` | [`crates/vox-eval/src/lib.rs#L273-L286`](../../../crates/vox-eval/src/lib.rs#L273-L286) |
+| `struct` | `CollateralDamageConfig` | [`crates/vox-eval/src/lib.rs#L290-L293`](../../../crates/vox-eval/src/lib.rs#L290-L293) |
+| `fn` | `eval_collateral_damage` | [`crates/vox-eval/src/lib.rs#L311`](../../../crates/vox-eval/src/lib.rs#L311) |
+| `fn` | `eval_collateral_damage_suite` | [`crates/vox-eval/src/lib.rs#L337`](../../../crates/vox-eval/src/lib.rs#L337) |
+| `fn` | `cargo_build_reward` | [`crates/vox-eval/src/lib.rs#L355-L392`](../../../crates/vox-eval/src/lib.rs#L355-L392) |
+| `fn` | `cargo_test_reward` | [`crates/vox-eval/src/lib.rs#L397-L434`](../../../crates/vox-eval/src/lib.rs#L397-L434) |
+
+_Showing top 12 of 15 exported symbols from [`crates/vox-eval/src/lib.rs`](../../../crates/vox-eval/src/lib.rs)._
+<!-- openwiki:auto:end -->

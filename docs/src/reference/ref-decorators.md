@@ -6,6 +6,12 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "examples/golden/ai_fixtures/llm_dispatch_endpoint.vox"
+  - "crates/vox-compiler/src/typeck/ast_decl_lints.rs"
+  - "crates/vox-compiler/src/parser/descent/decl/head.rs"
+  - "crates/vox-codegen/src/codegen_rust/emit/workflow.rs"
+  - "contracts/orchestration/permission-modes.v2.yaml"
 ---
 # Reference: Decorator Registry
 
@@ -236,3 +242,10 @@ resource "notes://recent" "Recent system notes" get_recent_notes() to str {
     return "This is a note from the system."
 }
 ```
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

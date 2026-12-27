@@ -5,6 +5,10 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-populi/src/mens/tensor/finetune_contract.rs"
+  - "crates/vox-tensor/src/lib.rs"
+  - "crates/vox-populi/src/lib.rs"
 ---
 # HF fine-tune gap matrix (SSOT ↔ code)
 

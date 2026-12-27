@@ -316,3 +316,19 @@ fn main() to Result[str] {
     Explore keybinds (`Cmd/Ctrl+K`, `Alt+1..4`), `VRBS ROMA` spatial navigation, and all 33 GUI views in [Vox Axis Desktop Workbench](../how-to/how-to-axis-workbench.md).
   </Card>
 </CardGrid>
+
+## Live Reference (Auto-Synced)
+
+{/* openwiki:auto:start id="mcp-tools:vox_kb_" */}
+| Tool | Description | Subsystem / Lane |
+|---|---|---|
+| `vox_kb_cite` | Build a citation (heading path, doc link with anchor, kb:// URI, indexed commit) for an indexed KB Library chunk by chunk_hash. | `ai` |
+| `vox_kb_get` | Fetch one indexed KB Library document by docs/src rel_path (frontmatter, chunk list, reconstructed markdown) or one chunk by 64-hex chunk_hash; reads only the index, never the file system. | `ai` |
+| `vox_kb_import_research_session` | Persist a research session's citations and report into the knowledge base. | `data` |
+| `vox_kb_ingest_text` | Ingest pasted text into the knowledge base as a document node keyed by content hash. | `data` |
+| `vox_kb_ingest_url` | Scrape a web page (honouring robots.txt) and ingest it into the knowledge base. | `data` |
+| `vox_kb_node_delete` | Delete one knowledge-base node and its incident edges (Axis Memory surface). | `data` |
+| `vox_kb_reindex` | Rebuild the KB Library index from the repository docs/src tree (takes no path arguments; single-flight); returns the index report. | `ai` |
+| `vox_kb_search` | Search the curated KB Library (Vox docs plus docs/src/library) by BM25 over heading chunks; returns ranked hits with chunk_hash, heading_path, anchor, snippet and kb:// URIs. | `ai` |
+| `vox_kb_status` | Report KB Library index state, covering corpus root and commit, doc/chunk/card counts, chunker version, lexical backend, embed model, trust tier, per-file errors and index consistency. | `ai` |
+{/* openwiki:auto:end */}

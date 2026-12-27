@@ -4,6 +4,12 @@ description: Canonical MCP tool registry contract, metadata, and compliance chec
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/mcp/tool-registry.schema.json"
+  - "crates/vox-mcp-registry/src/lib.rs"
+  - "contracts/operations/catalog.v1.yaml"
+  - "crates/vox-mcp-registry/src/lib.rs"
 ---
 
 # MCP tool registry (contract SSOT)

@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 training_rationale: "Prevents incorrect parentheses assumptions in generated and hand-written Vox."
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/parser/descent/expr/pratt_ops.rs"
 ---
 
 # Reference: operator precedence
@@ -38,3 +40,10 @@ Unary `not` and primary expressions are parsed before binary operators (see pars
 
 - [Language syntax](./ref-syntax.md)
 - [Literals](./ref-literals.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

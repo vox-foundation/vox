@@ -5,6 +5,11 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-container/src/lib.rs"
+  - "crates/vox-package/src/lib.rs"
+  - "crates/vox-cli/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Zig-Inspired Deployment Architecture
 

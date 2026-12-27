@@ -5,6 +5,12 @@ category: "Getting Started"
 status: "current"
 training_eligible: true
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/src/utils/install_policy/mod.rs"
+  - "crates/vox-cli/src/commands/lsp.rs"
+  - "crates/vox-ml-cli/src/lib.rs"
+  - "crates/vox-lsp/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Installing Vox
@@ -288,3 +294,19 @@ An example multi-service mens compose file lives at `examples/mens-compose.yml`.
 
 - **C compiler:** `sudo apt-get install build-essential` (Debian / Ubuntu).
 - **clang (recommended for Turso):** `sudo apt-get install clang`.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-cli" -->
+- **Crate:** `vox-cli` · **Layer:** `L5` · **Kind:** `binary` · **Manifest:** [`crates/vox-cli/Cargo.toml`](../../../crates/vox-cli/Cargo.toml) · **API:** [`vox-cli`](../api/vox-cli.generated.md)
+- **Description:** Vox command-line interface: compile, run, bundle, and workspace diagnostics.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `enum` | `CompletionShell` | [`crates/vox-cli/src/lib.rs#L91-L100`](../../../crates/vox-cli/src/lib.rs#L91-L100) |
+| `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L126-L133`](../../../crates/vox-cli/src/lib.rs#L126-L133) |
+| `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L138`](../../../crates/vox-cli/src/lib.rs#L138) |
+| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L825-L828`](../../../crates/vox-cli/src/lib.rs#L825-L828) |
+| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L915-L918`](../../../crates/vox-cli/src/lib.rs#L915-L918) |
+| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L922-L946`](../../../crates/vox-cli/src/lib.rs#L922-L946) |
+<!-- openwiki:auto:end -->

@@ -6,6 +6,9 @@ status: "current"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/error_propagation.vox"
 ---
 # How-To: Handle Errors Gracefully
 
@@ -101,3 +104,10 @@ If the condition fails during instantiation, a panic is triggered (or an error r
 ## Related
 - [Language Syntax](../reference/ref-syntax.md) — Syntax for `match` and `?`.
 - [Durable Workflows](../tutorials/tut-workflow-durability.md) — Automatic error recovery in long-running tasks.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

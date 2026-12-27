@@ -5,6 +5,10 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-codegen/src/lib.rs"
+  - "crates/vox-arch-check/src/lib.rs"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 # Explanation: Compiler Lowering Phases
 

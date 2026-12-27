@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/eval/syntax-k-event.schema.json"
+  - "crates/vox-codegen/src/syntax_k.rs"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Syntax K complexity telemetry (WebIR + emit)

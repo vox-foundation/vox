@@ -17,6 +17,7 @@ pub mod reverse_index;
 pub mod self_heal_bot;
 pub mod suppressions;
 pub mod types;
+pub mod wiki_enroll;
 
 pub use consolidation::{
     ClusterConsolidationPlan, DuplicateCluster, MANAGED_REDIRECTS_END, MANAGED_REDIRECTS_START,
@@ -41,7 +42,8 @@ pub use hasher::{
 };
 pub use ledger::{
     AnchorKind, AnchorRecord, AnchorSource, DocState, FreshnessLedger, LedgerMetrics,
-    PageLedgerRecord, generate_freshness_ledger, write_ledger_if_changed,
+    PageLedgerRecord, UNVERIFIED_ENROLLED_HASH, generate_freshness_ledger,
+    parse_frontmatter_anchors, seed_unverified_enrolled_anchors_in_ledger, write_ledger_if_changed,
 };
 pub use lifecycle::{
     CategoryBurndownStats, LifecycleDisposition, LifecycleTriageReport, PageLifecycleRecord,
@@ -54,6 +56,9 @@ pub use resolver::GroundTruthRegistry;
 pub use reverse_index::{DocPageReference, PR_IMPACT_COMMENT_MARKER, PrImpactReport, ReverseIndex};
 pub use suppressions::{DocSuppression, SuppressionsFile};
 pub use types::{ExtractedMention, MentionKind, MentionRole, ResolutionStatus, ResolvedMention};
+pub use wiki_enroll::{
+    EnrollReport, enroll_reader_code_anchors, splice_code_anchors_into_frontmatter,
+};
 
 use anyhow::{Context, Result};
 use std::fs;

@@ -5,6 +5,11 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "scripts/mens/train_dogfood.vox"
+  - "crates/vox-cli/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # How To: Train Mens on RTX 4080 Super

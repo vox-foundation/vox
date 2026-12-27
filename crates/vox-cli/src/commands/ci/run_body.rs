@@ -139,8 +139,30 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             auto_apply,
             apply_proposal,
             reject_proposal,
+            enroll_anchors,
         } => {
             let target_root = repo_root.unwrap_or_else(|| root.clone());
+            if enroll_anchors {
+                let apply_write = write && !read_only;
+                let rep = vox_doc_pipeline::claims::wiki_enroll::enroll_reader_code_anchors(
+                    &target_root,
+                    apply_write,
+                )?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "wiki-sync enroll-anchors OK (write={}, scanned={}, already_anchored={}, enrolled={}, skipped={}, anchors_added={})",
+                        apply_write,
+                        rep.scanned_reader_pages,
+                        rep.already_anchored_pages,
+                        rep.enrolled_pages,
+                        rep.skipped_no_high_confidence_anchor,
+                        rep.total_anchors_added
+                    );
+                }
+                return Ok(());
+            }
             let ext_override = if read_only {
                 let ctx = vox_repository::discover_repository_or_fallback(&target_root);
                 vox_repository::vox_user_home_dir().ok().map(|h| {
@@ -1487,18 +1509,14 @@ pub(crate) fn run_canonical_wiki_sync(
             && !trimmed.ends_with(".md")
             && !trimmed.ends_with(".mdx")
     });
-    let shared_snapshot = if has_non_doc_source {
-        Some(vox_doc_pipeline::pipeline::openwiki::extract_polyglot_wiki_snapshot(target_root))
-    } else {
-        None
-    };
-
     // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
-    // malformed marker never leaves partial edits behind.
+    // malformed marker never leaves partial edits behind. `None` lets `sync_canonical_docs_auto_regions`
+    // lazily extract a snapshot only when a page uses a polyglot region, and lets
+    // `check_or_heal_git_diff_anchors_with_snapshot` extract only `changed_sources`.
     let inplace_preflight =
         vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
             target_root,
-            shared_snapshot.as_ref(),
+            None,
             false,
         );
     if let Err(ref err) = inplace_preflight
@@ -1514,7 +1532,7 @@ pub(crate) fn run_canonical_wiki_sync(
             None,
             strict,
             write,
-            shared_snapshot.as_ref(),
+            None,
         )
         .map_err(|e| anyhow!(e))?
     } else {
@@ -1526,7 +1544,7 @@ pub(crate) fn run_canonical_wiki_sync(
     let inplace = if write {
         vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
             target_root,
-            shared_snapshot.as_ref(),
+            None,
             true,
         )
         .map_err(|e| anyhow!(e))?

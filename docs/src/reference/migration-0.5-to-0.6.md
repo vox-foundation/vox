@@ -5,6 +5,12 @@ category: "Language Reference"
 status: "current"
 training_eligible: true
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-db/src/lib.rs"
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "crates/vox-telemetry/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Migration: Vox 0.5 → 0.6
@@ -183,3 +189,10 @@ These don't affect Vox-language source but matter for tool/IDE/integrator code:
 - [`ref-decorators.md`](./ref-decorators.md) — current decorator registry.
 - [`vox-stdlib-gap-audit-2026-05-23.md §Phase H`](../architecture/vox-stdlib-gap-audit-2026-05-23.md) — the soak-gated retirement procedure for `@endpoint`.
 - [`session-handoff-2026-05-25-finalization-pass.md`](../architecture/session-handoff-2026-05-25-finalization-pass.md) — v0.6 acceptance criteria, fully green at tag time.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-openclaw-runtime" -->
+- **Crate:** `vox-openclaw-runtime` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-openclaw-runtime/Cargo.toml`](../../../crates/vox-openclaw-runtime/Cargo.toml) · **API:** [`vox-openclaw-runtime`](../api/vox-openclaw-runtime.generated.md)
+- **Description:** OpenClaw client + ARS runtime adapter, executor, context bundles, hooks. Extracted from vox-skills::ars_shim.
+<!-- openwiki:auto:end -->

@@ -400,6 +400,15 @@ fn finish_diagram(mut body: String) -> Result<String, String> {
 
 /// Extract polyglot 5-layer architectural facts from any repository root deterministically.
 pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot {
+    extract_polyglot_wiki_snapshot_for_paths(repo_root, None)
+}
+
+/// Extract polyglot 5-layer architectural facts, optionally restricted to an explicit set of
+/// normalized repo-relative paths (`only_rel_paths`). When `Some`, skips walking the whole tree.
+pub fn extract_polyglot_wiki_snapshot_for_paths(
+    repo_root: &Path,
+    only_rel_paths: Option<&BTreeSet<String>>,
+) -> PolyglotWikiSnapshot {
     let repo_name = repo_root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -413,7 +422,11 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
     let mut gui_surfaces: Vec<PolyglotSymbolAnchor> = Vec::new();
     let mut workflows: Vec<PolyglotSymbolAnchor> = Vec::new();
 
-    if let Ok(raw_layers) = fs::read_to_string(repo_root.join("docs/src/architecture/layers.toml"))
+    let parse_layers =
+        only_rel_paths.is_none_or(|allowed| allowed.contains("docs/src/architecture/layers.toml"));
+    if parse_layers
+        && let Ok(raw_layers) =
+            fs::read_to_string(repo_root.join("docs/src/architecture/layers.toml"))
     {
         stacks.insert("Rust/Cargo".to_string());
         for entry in parse_layers_toml(&raw_layers) {
@@ -433,29 +446,43 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
 
     let pages_rel = format!("{}/", openwiki_pages_rel(repo_root));
     let mut files: Vec<(String, PathBuf)> = Vec::new();
-    let walker = ignore::WalkBuilder::new(repo_root)
-        .hidden(false)
-        .git_ignore(true)
-        .git_global(false)
-        .git_exclude(false)
-        .parents(false)
-        .follow_links(false)
-        .filter_entry(|e| !is_ignored_dir_name(e.depth(), e.file_type(), e.file_name()))
-        .build();
-    for entry in walker.flatten() {
-        if !entry.file_type().is_some_and(|t| t.is_file()) {
-            continue;
+    if let Some(allowed) = only_rel_paths {
+        for raw_rel in allowed {
+            let rel = raw_rel.trim().replace('\\', "/");
+            if rel.is_empty() || rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/")
+            {
+                continue;
+            }
+            let path = repo_root.join(&rel);
+            if path.is_file() {
+                files.push((rel, path));
+            }
         }
-        let path = entry.path().to_path_buf();
-        let rel = path
-            .strip_prefix(repo_root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        if rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
-            continue;
+    } else {
+        let walker = ignore::WalkBuilder::new(repo_root)
+            .hidden(false)
+            .git_ignore(true)
+            .git_global(false)
+            .git_exclude(false)
+            .parents(false)
+            .follow_links(false)
+            .filter_entry(|e| !is_ignored_dir_name(e.depth(), e.file_type(), e.file_name()))
+            .build();
+        for entry in walker.flatten() {
+            if !entry.file_type().is_some_and(|t| t.is_file()) {
+                continue;
+            }
+            let path = entry.path().to_path_buf();
+            let rel = path
+                .strip_prefix(repo_root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
+                continue;
+            }
+            files.push((rel, path));
         }
-        files.push((rel, path));
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
 

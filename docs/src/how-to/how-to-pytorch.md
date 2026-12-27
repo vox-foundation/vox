@@ -5,6 +5,9 @@ category: "How-To Guides"
 training_eligible: false
 training_rationale: "Retired surface; do not train models to emit @py.import."
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-deploy-codegen/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Python Library Integration (Retired)
 

@@ -7,6 +7,11 @@ topic: "language-tooling"
 domain: "language"
 authorship: "llm-assisted"
 authorship_model: "claude-sonnet-5-5"
+code_anchors:
+  - "contracts/documentation/legacy-mermaid-baseline.v1.yaml"
+  - "crates/vox-diagram/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # Reference: VoxDiagram
@@ -257,3 +262,10 @@ Import is fail-closed. It converts a block only when every line maps onto VoxDia
 ## Legacy Mermaid fences
 
 Existing fences with the `mermaid` info string under `docs/src` are recorded per file in `contracts/documentation/legacy-mermaid-baseline.v1.yaml`. The baseline only shrinks: the doc lint rejects a new Mermaid fence. New diagrams use a `vox-diagram` fence, which the doc lint validates with the same checker as this tool. VoxDiagram has no Gantt kind, so Gantt charts stay Mermaid. Since the Phase 90 migration the baseline allows exactly one fence, the Gantt chart in the [deep-research full-surface audit](../architecture/deep-research-full-surface-audit-and-roadmap-2026.md), kept because VoxDiagram has no Gantt kind.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-diagram" -->
+- **Crate:** `vox-diagram` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-diagram/Cargo.toml`](../../../crates/vox-diagram/Cargo.toml) · **API:** [`vox-diagram`](../api/vox-diagram.generated.md)
+- **Description:** Pure VoxDiagram core: graph DSL lexer, error-recovering parser, resolved IR, diagnostics with machine-applicable fixes, canonical formatter, markdown fence scanner, dagre graph layout and a deterministic SVG renderer.
+<!-- openwiki:auto:end -->

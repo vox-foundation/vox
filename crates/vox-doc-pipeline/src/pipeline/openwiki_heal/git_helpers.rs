@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use crate::pipeline::openwiki_polyglot::{PolyglotWikiSnapshot, extract_polyglot_wiki_snapshot};
+use crate::pipeline::openwiki_polyglot::{
+    PolyglotWikiSnapshot, extract_polyglot_wiki_snapshot_for_paths,
+};
 
 use super::anchor_repair::{AnchorIndex, repair_shifted_line_anchors_with_index};
 use super::blast_radius::resolve_blast_radius_with_snapshot;
@@ -221,11 +223,13 @@ pub fn check_or_heal_git_diff_anchors_with_snapshot(
         return Ok(Vec::new());
     }
 
+    let allowed_files: BTreeSet<String> = effective_changed.iter().cloned().collect();
     let owned_snapshot;
     let snapshot = match snapshot_opt {
         Some(s) => s,
         None => {
-            owned_snapshot = extract_polyglot_wiki_snapshot(repo_root);
+            owned_snapshot =
+                extract_polyglot_wiki_snapshot_for_paths(repo_root, Some(&allowed_files));
             &owned_snapshot
         }
     };
@@ -238,7 +242,6 @@ pub fn check_or_heal_git_diff_anchors_with_snapshot(
         candidate_docs.push((imp.doc_path.clone(), repo_root.join(&imp.doc_path)));
     }
 
-    let allowed_files: BTreeSet<String> = effective_changed.iter().cloned().collect();
     let mut anchor_index: Option<Option<AnchorIndex>> = None;
     let mut repaired_pages = Vec::new();
     let mut drift_errors = Vec::new();

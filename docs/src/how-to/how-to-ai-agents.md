@@ -9,6 +9,10 @@ authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
 keywords: ["MCP tools Vox", "AI agents tutorial", "Model Context Protocol programming", "build AI agents Rust"]
+code_anchors:
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # How-To: Build AI Agents and MCP Tools
@@ -113,3 +117,20 @@ See the hands-on walkthroughs:
 - [CLI Reference: vox mcp](../reference/cli.md)
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="mcp-tools:vox_agent_" -->
+| Tool | Description | Subsystem / Lane |
+|---|---|---|
+| `vox_agent_assess` | Evaluates remaining work, returns completion estimate. | `ai` |
+| `vox_agent_continue` | Triggers auto-continuation for idle agents. | `ai` |
+| `vox_agent_events` | Streams event history for agents. | `ai` |
+| `vox_agent_gateway_call` | Invoke an arbitrary agent Gateway method with JSON params. | `interop` |
+| `vox_agent_handoff` | Passes plan/context from one agent to another. | `ai` |
+| `vox_agent_list_remote` | List remote agent skills through the native agent runtime adapter. | `interop` |
+| `vox_agent_notify` | Send a domain-scoped notification over the agent gateway. | `interop` |
+| `vox_agent_status` | Returns current agent state, activity, mood, queue depth. | `ai` |
+| `vox_agent_subscribe` | Subscribe the agent gateway session to a domain. | `interop` |
+| `vox_agent_subscriptions` | List active agent gateway subscriptions for the current session. | `interop` |
+| `vox_agent_unsubscribe` | Unsubscribe the agent gateway session from a domain. | `interop` |
+<!-- openwiki:auto:end -->

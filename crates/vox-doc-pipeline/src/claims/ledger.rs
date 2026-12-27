@@ -2,10 +2,20 @@ use super::extractor::extract_mentions;
 use super::hasher::hash_anchor;
 use super::resolver::GroundTruthRegistry;
 use super::types::{MentionKind, ResolutionStatus};
+use anyhow::Result;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
+
+/// Sentinel `verified_hash` written when a frontmatter anchor is newly enrolled
+/// automatically and has not yet been human- or agent-verified against code.
+pub const UNVERIFIED_ENROLLED_HASH: &str = "unverified-enrolled";
+
+static RE_MD_LINK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\(([^)]+)\)").unwrap());
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -153,7 +163,7 @@ pub fn write_ledger_if_changed(path: &Path, ledger: &FreshnessLedger) -> std::io
 }
 
 /// Parse optional frontmatter code_anchors, owner, review_cadence, mounted_from.
-fn parse_frontmatter_anchors(
+pub fn parse_frontmatter_anchors(
     content: &str,
 ) -> (
     String,
@@ -170,9 +180,7 @@ fn parse_frontmatter_anchors(
     let mut review_cadence = None;
     let mut anchors = Vec::new();
 
-    let normalized = content.replace("\r\n", "\n");
-    if let Some(stripped) = normalized.strip_prefix("---\n")
-        && let Some((fm, _)) = stripped.split_once("\n---\n")
+    if let Some(fm) = vox_kb_facets::frontmatter_yaml(content)
         && let Ok(val) = serde_yaml::from_str::<serde_yaml::Value>(fm)
     {
         if let Some(t) = val.get("title").and_then(|v| v.as_str()) {
@@ -424,6 +432,157 @@ pub fn generate_freshness_ledger(
     }
 }
 
+/// Slugify a `docs/src/`-relative path to match `vox ci llms-verified` and Starlight routes.
+fn llms_doc_slug(rel: &str) -> String {
+    let rel = rel.replace('\\', "/");
+    let lower = rel.to_lowercase();
+    let no_ext = ["mdx", "md"]
+        .iter()
+        .find_map(|e| lower.strip_suffix(&format!(".{e}")))
+        .unwrap_or(&lower);
+    let mut seen: HashMap<String, u32> = HashMap::new();
+    let segs: Vec<String> = no_ext
+        .split('/')
+        .map(|seg| {
+            let base: String = seg
+                .chars()
+                .filter(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ' '))
+                .collect::<String>()
+                .replace(' ', "-");
+            let mut slug = base.clone();
+            while seen.contains_key(&slug) {
+                let n = seen.get_mut(&base).map(|n| {
+                    *n += 1;
+                    *n
+                });
+                slug = format!("{base}-{}", n.unwrap_or(1));
+            }
+            seen.insert(slug.clone(), 0);
+            slug
+        })
+        .collect();
+    let slug = segs.join("/");
+    if slug == "index" {
+        String::new()
+    } else {
+        slug.strip_suffix("/index")
+            .map(str::to_string)
+            .unwrap_or(slug)
+    }
+}
+
+/// Collect `docs/src/...` ledger keys already linked in curated `docs/src/.well-known/llms.txt`
+/// whose current ledger state is `DocState::Verified`, so anchor enrollment never demotes them.
+fn curated_verified_llms_pages(repo_root: &Path, ledger: &FreshnessLedger) -> HashSet<String> {
+    let llms_path = repo_root.join("docs/src/.well-known/llms.txt");
+    let Ok(llms_text) = fs::read_to_string(&llms_path) else {
+        return HashSet::new();
+    };
+    let mut slugs = HashSet::new();
+    for cap in RE_MD_LINK.captures_iter(&llms_text) {
+        let url = cap[2].trim();
+        if let Some(rest) = url.strip_prefix("https://voxlang.org/") {
+            let clean = rest
+                .split('#')
+                .next()
+                .unwrap_or(rest)
+                .split('?')
+                .next()
+                .unwrap_or(rest)
+                .trim_matches('/');
+            slugs.insert(clean.to_string());
+        }
+    }
+    if slugs.is_empty() {
+        return HashSet::new();
+    }
+    let mut protected = HashSet::new();
+    for (k, page) in &ledger.pages {
+        if page.state != DocState::Verified {
+            continue;
+        }
+        let rel = k.strip_prefix("docs/src/").unwrap_or(k);
+        let k_clean = rel
+            .strip_suffix(".mdx")
+            .or_else(|| rel.strip_suffix(".md"))
+            .unwrap_or(rel);
+        if slugs.contains(&llms_doc_slug(rel)) || slugs.contains(k_clean) || slugs.contains(k) {
+            protected.insert(k.clone());
+        }
+    }
+    protected
+}
+
+/// Seed newly enrolled frontmatter anchors into an existing freshness ledger with
+/// `verified_hash = "unverified-enrolled"` while sparing pre-existing `Verified`
+/// pages curated in `docs/src/.well-known/llms.txt`.
+pub fn seed_unverified_enrolled_anchors_in_ledger(
+    ledger_path: &Path,
+    repo_root: &Path,
+    newly_enrolled: &BTreeMap<String, Vec<String>>,
+) -> Result<usize> {
+    let Some(mut ledger) = FreshnessLedger::load_from_file(ledger_path) else {
+        return Ok(0);
+    };
+    let protected = curated_verified_llms_pages(repo_root, &ledger);
+    let mut seeded = 0usize;
+
+    for (doc_rel, anchors) in newly_enrolled {
+        let doc_key = doc_rel.replace('\\', "/");
+        if protected.contains(&doc_key) {
+            continue;
+        }
+        let Some(page) = ledger.pages.get_mut(&doc_key) else {
+            continue;
+        };
+        let mut page_changed = false;
+        for target in anchors {
+            if let Some(existing) = page.anchors.iter_mut().find(|a| a.target == *target) {
+                if existing.verified_hash == existing.content_hash {
+                    existing.verified_hash = UNVERIFIED_ENROLLED_HASH.to_string();
+                    seeded += 1;
+                    page_changed = true;
+                }
+            } else if let Ok(hash) = hash_anchor(repo_root, target) {
+                let kind = if target.contains('#') {
+                    AnchorKind::Symbol
+                } else if target.starts_with("contracts/") {
+                    AnchorKind::Contract
+                } else {
+                    AnchorKind::Path
+                };
+                page.anchors.push(AnchorRecord {
+                    id: format!("fm:{target}"),
+                    kind,
+                    target: target.clone(),
+                    content_hash: hash,
+                    verified_hash: UNVERIFIED_ENROLLED_HASH.to_string(),
+                    source: AnchorSource::Frontmatter,
+                });
+                seeded += 1;
+                page_changed = true;
+            }
+        }
+        if page_changed
+            && page.state != DocState::Historical
+            && page.state != DocState::Broken
+            && page
+                .anchors
+                .iter()
+                .any(|a| a.content_hash != a.verified_hash)
+        {
+            page.state = DocState::Drifting;
+        }
+    }
+
+    if seeded > 0 {
+        ledger.recompute_metrics();
+        ledger.save_to_file(ledger_path)?;
+    }
+
+    Ok(seeded)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -633,5 +792,88 @@ code_anchors:
         assert_eq!(drifted_page.state, DocState::Drifting);
         assert_eq!(drifted_page.anchors[0].verified_hash, "old");
         assert_ne!(drifted_page.anchors[0].content_hash, "old");
+    }
+
+    #[test]
+    fn test_parse_frontmatter_anchors_bom_and_crlf() {
+        let content = "\u{feff}---\r\ntitle: \"BOM Page\"\r\ncategory: \"Tutorials\"\r\nstatus: \"current\"\r\nowner: \"team-docs\"\r\nreview_cadence: \"60d\"\r\ncode_anchors:\r\n  - \"crates/vox-cli/src/main.rs\"\r\n---\r\n# Body\r\n";
+        let (title, category, status, owner, cadence, anchors) = parse_frontmatter_anchors(content);
+        assert_eq!(title, "BOM Page");
+        assert_eq!(category, "Tutorials");
+        assert_eq!(status, "current");
+        assert_eq!(owner.as_deref(), Some("team-docs"));
+        assert_eq!(cadence.as_deref(), Some("60d"));
+        assert_eq!(anchors, vec!["crates/vox-cli/src/main.rs"]);
+    }
+
+    #[test]
+    fn test_seed_unverified_enrolled_anchors_spares_llms_verified_and_preserves_on_regen() {
+        let dir = ScopedTempDir::new("seed-unverified-enrolled");
+        let root = &dir.0;
+        fs::create_dir_all(root.join("docs/src/.well-known")).unwrap();
+        fs::create_dir_all(root.join("docs/src/reference")).unwrap();
+        fs::create_dir_all(root.join("docs/src/tutorials")).unwrap();
+        fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub fn demo() -> u32 { 1 }\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/.well-known/llms.txt"),
+            "# Index\n- [Curated](https://voxlang.org/reference/curated/): verified page\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/reference/curated.md"),
+            "---\ntitle: \"Curated\"\ncategory: \"Language Reference\"\nstatus: \"current\"\ncode_anchors:\n  - \"crates/vox-demo/src/lib.rs\"\n---\n# Curated\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/tutorials/enrolled.md"),
+            "---\ntitle: \"Enrolled\"\ncategory: \"Tutorials\"\nstatus: \"current\"\ncode_anchors:\n  - \"crates/vox-demo/src/lib.rs\"\n---\n# Enrolled\n",
+        )
+        .unwrap();
+
+        let ledger_path = root.join("contracts/reports/docs-freshness/ledger.v1.json");
+        let initial = generate_freshness_ledger(root, "head1", None);
+        initial.save_to_file(&ledger_path).unwrap();
+
+        let mut newly_enrolled = BTreeMap::new();
+        newly_enrolled.insert(
+            "docs/src/reference/curated.md".to_string(),
+            vec!["crates/vox-demo/src/lib.rs".to_string()],
+        );
+        newly_enrolled.insert(
+            "docs/src/tutorials/enrolled.md".to_string(),
+            vec!["crates/vox-demo/src/lib.rs".to_string()],
+        );
+
+        let seeded =
+            seed_unverified_enrolled_anchors_in_ledger(&ledger_path, root, &newly_enrolled)
+                .unwrap();
+        assert_eq!(seeded, 1);
+
+        let reloaded = FreshnessLedger::load_from_file(&ledger_path).unwrap();
+        assert_eq!(
+            reloaded.pages["docs/src/reference/curated.md"].state,
+            DocState::Verified
+        );
+        let enrolled_rec = &reloaded.pages["docs/src/tutorials/enrolled.md"];
+        assert_eq!(enrolled_rec.state, DocState::Drifting);
+        assert_eq!(
+            enrolled_rec.anchors[0].verified_hash,
+            UNVERIFIED_ENROLLED_HASH
+        );
+        assert_eq!(reloaded.metrics.verified_count, 1);
+        assert_eq!(reloaded.metrics.drifting_count, 1);
+
+        let regen = generate_freshness_ledger(root, "head2", Some(&reloaded));
+        let regen_enrolled = &regen.pages["docs/src/tutorials/enrolled.md"];
+        assert_eq!(regen_enrolled.state, DocState::Drifting);
+        assert_eq!(
+            regen_enrolled.anchors[0].verified_hash,
+            UNVERIFIED_ENROLLED_HASH
+        );
     }
 }

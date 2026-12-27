@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-populi/src/mens/tensor/preset_schema.rs"
+  - "crates/vox-populi/src/mens/tensor/vram_autodetect.rs"
+  - "crates/vox-cli/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Mens Cloud GPU Training Strategy

@@ -4,6 +4,8 @@ description: "Capability grammar, execution budgets, and exit codes for vox run 
 category: "Language Reference"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Interpreter isolation
@@ -67,3 +69,19 @@ The mesh receiver always supplies `--max-disk` and `--max-files`. A local `devel
 ## Filesystem TOCTOU residual
 
 Roots are canonicalised at parse time. The check returns the resolved path and the syscall uses that path, so check and operation name the same file. This is not `openat`-based like WASI preopens: directory components are resolved twice, and a script that also holds `process:allow` can race the final component. Relative paths resolve against the process CWD; over the mesh that is the job directory, always an rw root.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-bounded-fs" -->
+- **Crate:** `vox-bounded-fs` · **Layer:** `L1` · **Kind:** `library` · **Manifest:** [`crates/vox-bounded-fs/Cargo.toml`](../../../crates/vox-bounded-fs/Cargo.toml) · **API:** [`vox-bounded-fs`](../api/vox-bounded-fs.generated.md)
+- **Description:** Sandboxed, bounded filesystem operations from the Vox project.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `max_file_bytes_hint` | [`crates/vox-bounded-fs/src/lib.rs#L16-L18`](../../../crates/vox-bounded-fs/src/lib.rs#L16-L18) |
+| `fn` | `read_utf8_path_capped` | [`crates/vox-bounded-fs/src/lib.rs#L21-L35`](../../../crates/vox-bounded-fs/src/lib.rs#L21-L35) |
+| `fn` | `normalize_text` | [`crates/vox-bounded-fs/src/lib.rs#L42-L63`](../../../crates/vox-bounded-fs/src/lib.rs#L42-L63) |
+| `fn` | `read_utf8_path_capped_or_empty` | [`crates/vox-bounded-fs/src/lib.rs#L67-L69`](../../../crates/vox-bounded-fs/src/lib.rs#L67-L69) |
+| `fn` | `read_utf8_path_capped_opt` | [`crates/vox-bounded-fs/src/lib.rs#L73-L75`](../../../crates/vox-bounded-fs/src/lib.rs#L73-L75) |
+| `fn` | `read_utf8_path_capped_async` | [`crates/vox-bounded-fs/src/lib.rs#L79-L84`](../../../crates/vox-bounded-fs/src/lib.rs#L79-L84) |
+<!-- openwiki:auto:end -->

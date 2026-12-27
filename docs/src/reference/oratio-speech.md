@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-ml-cli/src/commands/oratio_cmd.rs"
+  - "crates/vox-orchestrator-mcp/src/oratio_tools.rs"
+  - "crates/vox-lsp/src/lib.rs"
+  - "contracts/speech-to-code/lexicon.schema.json"
+  - "crates/vox-speech/src/runtime_config.rs"
 ---
 # Oratio & speech SSOT (Candle Whisper, no whisper.cpp)
 

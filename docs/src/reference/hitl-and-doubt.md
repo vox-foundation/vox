@@ -6,6 +6,9 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-gamify/src/lib.rs"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # Human-In-The-Loop (HITL) & Doubt
@@ -38,3 +41,13 @@ To combat AI obsequiousness (the tendency to always say "yes" even when wrong), 
 When the `ResolutionAgent` concludes a doubt session, it submits an audit report. If the doubt was raised due to genuine ambiguity rather than simple capability failure, it triggers an `internal_affairs` achievement in the `vox-gamify` gamification engine. This reinforces a behavior model where safe, clarified execution is paramount.
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-gamify" -->
+- **Crate:** `vox-gamify` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-gamify/Cargo.toml`](../../../crates/vox-gamify/Cargo.toml) · **API:** [`vox-gamify`](../api/vox-gamify.generated.md)
+- **Description:** Gamification layer for Vox — companions, quests, battles, and free AI integration
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `type` | `GamifyProfile` | [`crates/vox-gamify/src/lib.rs#L74`](../../../crates/vox-gamify/src/lib.rs#L74) |
+<!-- openwiki:auto:end -->

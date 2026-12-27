@@ -9,6 +9,12 @@ domain: "knowledge"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/scientia/machine-suggestion-block.schema.json"
+  - "contracts/scientia/publication-worthiness.default.yaml"
+  - "contracts/scientia/distribution.schema.json"
+  - "contracts/scientia/distribution.default.yaml"
+  - "contracts/scientia/distribution.topic-packs.yaml"
 ---
 
 # How-To: Publish Scientia findings
@@ -222,3 +228,13 @@ Add `--json` for machine-readable stdout (one structured object per invocation).
 **Retry-failed idempotency:** `publication-retry-failed` / MCP `vox_scientia_publication_retry_failed` pick candidates from the latest **digest-bound** attempt. Channels that already have a `Success` outcome for that digest are **not** republished (they appear as `skipped_success_channels`). Explicit `--channel` / `channel` follows the same planner so operators cannot accidentally duplicate a succeeded post when retrying a subset.
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="env-vars:VOX_ARXIV" -->
+| Env Var | Description | Default / Notes |
+|---|---|---|
+| `VOX_ARXIV_ACCESS_TOKEN` | Referenced from workspace sources; locate callsites with rg. | kind: `string` · owner: `vox-secrets` |
+| `VOX_ARXIV_API_KEY` | Referenced from workspace sources; locate callsites with rg. | kind: `string` · owner: `vox-secrets` |
+| `VOX_ARXIV_ASSIST_HANDOFF_SECRET` | TODO | kind: `string` · owner: `vox-secrets` |
+| `VOX_ARXIV_STAGING_DIR` | Referenced from workspace sources; locate callsites with rg. | kind: `string` · owner: `vox-cli` |
+<!-- openwiki:auto:end -->

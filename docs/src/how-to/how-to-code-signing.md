@@ -5,6 +5,8 @@ category: "How-To Guides"
 
 schema_type: "HowTo"
 keywords: ["code signing", "Tauri code signing", "Apple Developer ID", "Windows EV certificate", "SmartScreen bypass", "Gatekeeper bypass"]
+code_anchors:
+  - "crates/vox-gui/src/main.rs"
 ---
 # How to Configure Code Signing for Releases
 

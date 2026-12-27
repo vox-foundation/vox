@@ -6,6 +6,7 @@
 //! fails loudly with `rel_path:line` diagnostics on malformed markers, and replaces inner
 //! region bodies in full while preserving 100% of surrounding bytes.
 
+mod contract_renderers;
 mod fence_tracker;
 mod marker_parser;
 mod region_renderers;
