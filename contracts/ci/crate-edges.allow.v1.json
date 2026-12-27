@@ -2574,6 +2574,20 @@
       "reason": "v11.8: vox-ml-cli drives the merged Candle plugin (quantize, QDoRA/OSFT, imatrix) directly; layer exception L3 to L4",
       "date": "2026-12-18",
       "authorized_by": "owner (brbrainerd), approved in chat 2026-12-18: crate-edge exceptions for the v11.8 merge"
+    },
+    {
+      "from": "vox-doc-pipeline",
+      "to": "vox-crypto",
+      "reason": "T-722-07: vox-doc-pipeline SHA-256 doc/claim digests go through vox-crypto::interop_sha256 per the cryptography SSOT",
+      "date": "2026-12-26",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-26 ('do all next' for T-722-07)"
+    },
+    {
+      "from": "vox-search",
+      "to": "vox-crypto",
+      "reason": "T-722-07: vox-search BLAKE3 content/proposal hashing goes through vox-crypto::secure_hash per the cryptography SSOT",
+      "date": "2026-12-26",
+      "authorized_by": "owner (brbrainerd), approved in chat 2026-12-26 ('do all next' for T-722-07)"
     }
   ]
 }

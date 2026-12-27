@@ -231,7 +231,7 @@
       "compile_s": 0.3,
       "dependents": 69,
       "blast_s": 604.0,
-      "fan_in": 19,
+      "fan_in": 20,
       "touches_90d": 5,
       "churn_compile_pain_score": 1.5
     },

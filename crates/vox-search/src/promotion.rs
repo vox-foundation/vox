@@ -778,7 +778,7 @@ pub async fn stage_verified_prose_heal_proposal(
     }
 
     let unified_diff = compact_unified_diff(&original_md, &patched_md, &doc_rel);
-    let original_hash = blake3::hash(original_md.as_bytes()).to_hex().to_string();
+    let original_hash = vox_crypto::hex_encode(&vox_crypto::secure_hash(original_md.as_bytes()));
     let gate_report_json = if let Some(ref v) = input.four_gate_verdict {
         serde_json::json!({
             "mechanical_verification": mechanical_verification,
@@ -898,7 +898,7 @@ pub async fn apply_staged_heal_proposal(
     }
     let target = validate_jailed_docs_path(repo_root, &row.doc_path)?;
     let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
-    let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
+    let current_hash = vox_crypto::hex_encode(&vox_crypto::secure_hash(current_text.as_bytes()));
     if current_hash != row.original_hash {
         bail!(
             "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",

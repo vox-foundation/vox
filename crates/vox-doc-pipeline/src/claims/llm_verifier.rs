@@ -13,18 +13,11 @@
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    vox_crypto::hex_encode(&vox_crypto::interop_sha256(bytes))
 }
 
 /// Execution mode for the LLM claim verifier (`VERIFY-03`).
@@ -110,7 +103,7 @@ pub fn is_valid_line_range_citation(citation: &str) -> bool {
 }
 
 /// A slice of real code/contract text offered to an entailment judge as evidence.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EvidenceSpan {
     /// `[path:Lstart-Lend]` citation of this span (never the document being verified).
     pub citation: String,

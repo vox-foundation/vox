@@ -18565,9 +18565,9 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha2 0.11.0",
  "vox-bounded-fs",
  "vox-compiler",
+ "vox-crypto",
  "vox-diagram",
  "vox-graph-reader",
  "vox-kb-facets",
@@ -20196,7 +20196,6 @@ name = "vox-search"
 version = "0.7.0"
 dependencies = [
  "anyhow",
- "blake3",
  "ctor 1.0.13",
  "deadpool",
  "futures 0.3.32",

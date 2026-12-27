@@ -36,7 +36,7 @@ strsim = { workspace = true }
 regex = { workspace = true }
 walkdir = { workspace = true }
 tracing = { workspace = true }
-blake3 = { workspace = true }
+vox-crypto = { workspace = true }
 tantivy = { workspace = true, optional = true, features = ["mmap"] }
 text-splitter = { workspace = true }
 reqwest = { workspace = true }
@@ -53,9 +53,6 @@ tokio = { workspace = true, features = ["test-util"] }
 wiremock = { workspace = true }
 # Test egress guard ctor (tests/common/mod.rs, src/lib.rs `test_egress_guard`).
 ctor = { workspace = true }
-# Test-only content hasher for the Library index (IndexDeps.hasher); a dev-dependency adds no
-# `vox ci crate-edges` edge.
-vox-crypto = { workspace = true }
 # Force deadpool's `rt_tokio_1` feature (see root Cargo.toml).
 deadpool = { workspace = true }
 

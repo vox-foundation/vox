@@ -1,5 +1,4 @@
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -65,10 +64,7 @@ pub fn hash_normalized_code(code: &str) -> String {
     }
 
     let trimmed = normalized.trim();
-    let mut hasher = Sha256::new();
-    hasher.update(trimmed.as_bytes());
-    let hash = hasher.finalize();
-    hash.iter().map(|b| format!("{:02x}", b)).collect()
+    vox_crypto::hex_encode(&vox_crypto::interop_sha256(trimmed.as_bytes()))
 }
 
 /// Strip both line (`//`, `#`) and block (`/* ... */`) comments.

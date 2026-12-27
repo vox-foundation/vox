@@ -41,6 +41,7 @@ Documentation linter: scans `docs/src/` for frontmatter, code fence, and doctest
 |---|---|
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
+| [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-diagram`](./vox-diagram.generated.md) | Normal |
 | [`vox-graph-reader`](./vox-graph-reader.generated.md) | Normal |
 | [`vox-kb-facets`](./vox-kb-facets.generated.md) | Normal |
@@ -64,6 +65,8 @@ graph {
     vox_doc_pipeline -> vox_bounded_fs
     node vox_compiler: "vox-compiler"
     vox_doc_pipeline -> vox_compiler
+    node vox_crypto: "vox-crypto"
+    vox_doc_pipeline -> vox_crypto
     node vox_diagram: "vox-diagram"
     vox_doc_pipeline -> vox_diagram
     node vox_graph_reader: "vox-graph-reader"
