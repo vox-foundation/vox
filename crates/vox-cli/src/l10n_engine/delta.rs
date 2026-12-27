@@ -209,7 +209,9 @@ where
     B: TranslationBackend + Send + Sync + 'static,
 {
     let permits = concurrency.clamp(1, 64);
-    let mut set = tokio::task::JoinSet::new();
+    let mut set: tokio::task::JoinSet<
+        Result<(DeltaItem, String, LockEntry), Box<(DeltaItem, String)>>,
+    > = tokio::task::JoinSet::new();
     let mut outcome = ExecutionOutcome::default();
     for item in plan.items.iter().cloned() {
         while set.len() >= permits {
