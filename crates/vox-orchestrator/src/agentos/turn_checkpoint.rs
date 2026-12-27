@@ -98,8 +98,34 @@ fn changed_paths(root: &Path, before: &str, after: &str) -> Result<Vec<String>, 
         .collect())
 }
 
+/// Move the files under `dir` to the snapshot `target`, saving the replaced state as
+/// `{undo}/after` first.
+pub(super) fn restore_snapshot(
+    dir: &Path,
+    thread_id: &str,
+    target: &str,
+    undo: &str,
+) -> Result<FileRestore, String> {
+    let root = toplevel(dir)?;
+    let prefix = Git::run_git(dir, None, &["rev-parse", "--show-prefix"])?;
+    let target = format!("{target}^{{commit}}");
+    Git::run_git(&root, None, &["rev-parse", "--verify", &target])?;
+    let after = format!("{undo}/after");
+    snapshot(&root, thread_id, &after)?;
+    // `reverse` walks one before → after change backwards: target → now.
+    Git::run_git(
+        &root,
+        None,
+        &["update-ref", &format!("{undo}/before"), &target],
+    )?;
+    let outside = |path: &str| !path.starts_with(&prefix);
+    let mut outcome = reverse(&root, &after, &[undo.to_string()], &outside)?;
+    outcome.skipped.retain(|path| !outside(path));
+    Ok(outcome)
+}
+
 /// `"<mode> <type> <oid>"` of the file at `path` in a snapshot; `None` when there is
-/// none. A directory is `None`, so it is never restored or removed as a whole.
+/// none. A directory or submodule is `None`, so it is never restored or removed as a whole.
 fn entry(root: &Path, rev: &str, path: &str) -> Result<Option<String>, String> {
     let out = Git::run_git(
         root,
@@ -109,7 +135,7 @@ fn entry(root: &Path, rev: &str, path: &str) -> Result<Option<String>, String> {
     Ok(out
         .split_once('\t')
         .map(|(meta, _)| meta.to_string())
-        .filter(|meta| !meta.starts_with("040000 ")))
+        .filter(|meta| !meta.starts_with("040000 ") && !meta.starts_with("160000 ")))
 }
 
 /// Walk `segments` (newest first) back over the snapshot `now`: a path moves to its

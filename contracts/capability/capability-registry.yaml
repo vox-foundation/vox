@@ -21977,7 +21977,7 @@ curated:
 - id: mcp.vox_checkpoint_restore
   title: Checkpoint Restore
   description_human: null
-  description_model: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description_model: Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.
   intent_tags: []
   side_effect_class: destructive
   scope_kind: null

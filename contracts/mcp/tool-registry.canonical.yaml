@@ -783,7 +783,7 @@ tools:
   side_effect_class: read_only
   requires: []
 - name: vox_checkpoint_restore
-  description: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description: Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
