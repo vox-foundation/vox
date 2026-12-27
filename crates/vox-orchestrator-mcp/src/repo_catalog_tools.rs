@@ -153,18 +153,59 @@ async fn resolve_confined_wiki_target_root(
     state: &ServerState,
     args: &serde_json::Value,
     allow_temp_dir: bool,
-) -> Result<std::path::PathBuf, String> {
+) -> Result<(std::path::PathBuf, bool), String> {
+    let is_ro_mode = |mode: &vox_repository::RepoAccessMode| {
+        !matches!(mode, vox_repository::RepoAccessMode::Local)
+    };
+    let catalog_match_for = |catalog: &vox_repository::ResolvedRepoCatalog,
+                             canon_target: &std::path::Path|
+     -> (bool, bool) {
+        let mut matched = false;
+        let mut matched_ro = false;
+        for desc in &catalog.repositories {
+            let desc_ro = desc.read_only || is_ro_mode(&desc.access_mode);
+            for root_opt in [&desc.resolved_root, &desc.root_path] {
+                if let Some(root_str) = root_opt.as_deref()
+                    && let Ok(canon_entry) = std::fs::canonicalize(root_str)
+                    && canon_target.starts_with(&canon_entry)
+                {
+                    matched = true;
+                    if desc_ro {
+                        matched_ro = true;
+                    }
+                }
+            }
+        }
+        (matched, matched_ro)
+    };
+
     let Some(raw) = args
         .get("path")
         .and_then(|v| v.as_str())
         .map(str::trim)
         .filter(|s| !s.is_empty())
     else {
-        return Ok(
-            vox_repository::get_active_repository_context(&state.repository.root)
-                .map(|c| std::path::PathBuf::from(c.root_path))
-                .unwrap_or_else(|_| state.repository.root.clone()),
+        let active = vox_repository::get_active_repository_context(&state.repository.root).ok();
+        let target = active
+            .as_ref()
+            .map(|c| std::path::PathBuf::from(&c.root_path))
+            .unwrap_or_else(|| state.repository.root.clone());
+        let canon_state = std::fs::canonicalize(&state.repository.root).ok();
+        let canon_target = std::fs::canonicalize(&target).ok();
+        let in_state = matches!(
+            (&canon_state, &canon_target),
+            (Some(cs), Some(ct)) if ct.starts_with(cs)
         );
+        let active_ro = active
+            .as_ref()
+            .is_some_and(|c| c.read_only || is_ro_mode(&c.access_mode));
+        let catalog_ro =
+            if let (Some(ct), Ok(catalog)) = (canon_target.as_deref(), get_catalog(state).await) {
+                catalog_match_for(&catalog, ct).1
+            } else {
+                false
+            };
+        return Ok((target, !in_state || active_ro || catalog_ro));
     };
     if raw.contains('\0') {
         return Err("Refusing `path` containing NUL byte".to_string());
@@ -189,34 +230,30 @@ async fn resolve_confined_wiki_target_root(
         return Err(format!("Target repository path `{raw}` is not a directory"));
     }
 
-    if let Ok(canon_state) = std::fs::canonicalize(&state.repository.root)
-        && canon_target.starts_with(&canon_state)
-    {
-        return Ok(canon_target);
+    let in_state = std::fs::canonicalize(&state.repository.root)
+        .is_ok_and(|canon_state| canon_target.starts_with(&canon_state));
+    let (in_catalog, catalog_ro) = match get_catalog(state).await {
+        Ok(catalog) => catalog_match_for(&catalog, &canon_target),
+        Err(_) => (false, false),
+    };
+
+    if in_state {
+        return Ok((canon_target, catalog_ro));
     }
     if let Ok(active) = vox_repository::get_active_repository_context(&state.repository.root)
         && let Ok(canon_active) = std::fs::canonicalize(&active.root_path)
         && canon_target.starts_with(&canon_active)
     {
-        return Ok(canon_target);
+        return Ok((canon_target, true));
     }
-    if let Ok(catalog) = get_catalog(state).await {
-        for desc in &catalog.repositories {
-            for root_opt in [&desc.resolved_root, &desc.root_path] {
-                if let Some(root_str) = root_opt.as_deref()
-                    && let Ok(canon_entry) = std::fs::canonicalize(root_str)
-                    && canon_target.starts_with(&canon_entry)
-                {
-                    return Ok(canon_target);
-                }
-            }
-        }
+    if in_catalog {
+        return Ok((canon_target, true));
     }
     if allow_temp_dir
         && let Ok(canon_tmp) = std::fs::canonicalize(std::env::temp_dir())
         && canon_target.starts_with(&canon_tmp)
     {
-        return Ok(canon_target);
+        return Ok((canon_target, false));
     }
     Err(format!(
         "Refusing `path` `{raw}` outside workspace root and registered repository catalog"
@@ -256,6 +293,12 @@ fn resolve_confined_catalog_target_path(
         return Ok((canon_target, false));
     }
     if allow_outside_read_only {
+        if !canon_target.join(".git").exists() {
+            return Err(format!(
+                "Refusing external `path` `{raw}` outside workspace root `{}`: target directory must be a git repository (missing `.git`)",
+                canon_state.display()
+            ));
+        }
         return Ok((canon_target, true));
     }
     Err(format!(
@@ -423,15 +466,16 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
         | "wiki_heal_reject"
         | "wiki_heal_demote"
         | "wiki_staleness_queue" => {
-            let target_root =
+            let (target_root, forced_target_ro) =
                 match resolve_confined_wiki_target_root(state, &args, cfg!(test)).await {
-                    Ok(p) => p,
+                    Ok(res) => res,
                     Err(e) => {
                         return ToolResult::<String>::err_with_remediation(e, REM_REPO_CATALOG)
                             .to_json();
                     }
                 };
-            let eff_read_only = read_only
+            let eff_read_only = forced_target_ro
+                || read_only
                 || vox_repository::get_active_repository_context(&target_root)
                     .is_ok_and(|c| c.read_only)
                 || vox_repository::get_active_repository_context(&state.repository.root)
@@ -650,7 +694,14 @@ fn inspect_openwiki_summary_fast(
         target_root,
         ov.as_deref(),
     ) {
-        return format_openwiki_summary_report(target_root, &rep);
+        let mut val = format_openwiki_summary_report(target_root, &rep);
+        if let Some(obj) = val.as_object_mut() {
+            obj.insert(
+                "status_mode".to_string(),
+                serde_json::json!("manifest_cache"),
+            );
+        }
+        return val;
     }
     match vox_doc_pipeline::pipeline::openwiki::openwiki_status(target_root, ov.as_deref()) {
         Ok(rep) => format_openwiki_summary_report(target_root, &rep),
@@ -684,6 +735,18 @@ fn execute_openwiki_mcp_action(
 ) -> Result<serde_json::Value, String> {
     use vox_doc_pipeline::pipeline::openwiki as ow;
     let ov = openwiki_override(target_root, read_only);
+    if read_only
+        && ov.is_none()
+        && matches!(
+            action,
+            "wiki_init" | "wiki_build" | "wiki_sync" | "wiki_heal_tier1"
+        )
+    {
+        return Err(format!(
+            "Refusing `{action}` on read-only repository `{}`: unable to resolve external OpenWiki cache directory",
+            target_root.display()
+        ));
+    }
     let mut extra = serde_json::Map::new();
     let mut summary = match action {
         "wiki_init" | "wiki_build" => {
@@ -828,7 +891,10 @@ fn count_reader_auto_regions_pct(repo_root: &std::path::Path) -> Option<f64> {
     let docs_src = repo_root.join("docs/src");
     for subdir in READER_FACING_SUBDIRS {
         let base = docs_src.join(subdir);
-        if !base.is_dir() {
+        let Ok(base_meta) = std::fs::symlink_metadata(&base) else {
+            continue;
+        };
+        if base_meta.file_type().is_symlink() || !base_meta.is_dir() {
             continue;
         }
         let mut stack = vec![base];
@@ -837,13 +903,22 @@ fn count_reader_auto_regions_pct(repo_root: &std::path::Path) -> Option<f64> {
                 continue;
             };
             for entry in entries.flatten() {
+                let Ok(ft) = entry.file_type() else {
+                    continue;
+                };
+                if ft.is_symlink() {
+                    continue;
+                }
                 let path = entry.path();
-                if path.is_dir() {
+                if ft.is_dir() {
                     let dname = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                     if dname == "archive" || dname == ".well-known" {
                         continue;
                     }
                     stack.push(path);
+                    continue;
+                }
+                if !ft.is_file() {
                     continue;
                 }
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -2582,6 +2657,7 @@ mod tests {
         let clean = inspect_openwiki_summary_fast(&dir, false);
         assert_eq!(clean["initialized"], true, "{clean}");
         assert_eq!(clean["manifest_present"], true, "{clean}");
+        assert_eq!(clean["status_mode"], "manifest_cache", "{clean}");
         assert_eq!(clean["page_count"], 6, "{clean}");
         assert_eq!(clean["stale_pages"], serde_json::json!([]), "{clean}");
 
@@ -2766,5 +2842,146 @@ mod tests {
         assert_eq!(t["open_draft_pr_count"], 2, "{t}");
         assert_eq!(t["blast_radius_tier0_count"], 1, "{t}");
         assert_eq!(t["scaffold_candidate_count"], 1, "{t}");
+    }
+
+    #[tokio::test]
+    async fn external_catalog_repos_require_git_marker_and_enforce_forced_read_only() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("workspace");
+        let non_git = tmp.path().join("not-a-repo");
+        let ext_repo = tmp.path().join("ext-repo");
+        std::fs::create_dir_all(ws.join(".git")).unwrap();
+        std::fs::create_dir_all(&non_git).unwrap();
+        std::fs::create_dir_all(ext_repo.join(".git")).unwrap();
+        std::fs::create_dir_all(ext_repo.join("docs/src")).unwrap();
+        std::fs::create_dir_all(ext_repo.join("src")).unwrap();
+        std::fs::write(
+            ext_repo.join("Cargo.toml"),
+            "[package]\nname = \"ext-repo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            ext_repo.join("src/lib.rs"),
+            "pub fn ext_fn() -> bool { true }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            ext_repo.join("docs/src/guide.md"),
+            "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n# Guide\nBody.\n",
+        )
+        .unwrap();
+
+        let mut state = ServerState::new_test().await;
+        state.repository = vox_repository::discover_repository_or_fallback(&ws);
+
+        // 1. action == "add" rejects external non-git directories (e.g. ~/.ssh, /etc)
+        let rej_str = repo_catalog_refresh(
+            &state,
+            serde_json::json!({
+                "action": "add",
+                "path": non_git.display().to_string(),
+            }),
+        )
+        .await;
+        let rej: serde_json::Value = serde_json::from_str(&rej_str).unwrap();
+        assert_eq!(
+            rej["success"], false,
+            "non-git external dir must fail: {rej}"
+        );
+        assert!(
+            rej["error"].as_str().unwrap_or("").contains(".git"),
+            "expected .git error, got: {rej}"
+        );
+
+        // 2. action == "add" accepts external git repo and forces read_only
+        let add_str = repo_catalog_refresh(
+            &state,
+            serde_json::json!({
+                "action": "add",
+                "path": ext_repo.display().to_string(),
+                "display_name": "ext-repo",
+            }),
+        )
+        .await;
+        let add: serde_json::Value = serde_json::from_str(&add_str).unwrap();
+        assert_eq!(add["success"], true, "{add}");
+
+        // 3. resolve_confined_wiki_target_root forces read_only=true for external catalog repo
+        let (resolved, forced_ro) = resolve_confined_wiki_target_root(
+            &state,
+            &serde_json::json!({"path": ext_repo.display().to_string()}),
+            false,
+        )
+        .await
+        .expect("external catalog repo must resolve");
+        assert_eq!(resolved, std::fs::canonicalize(&ext_repo).unwrap());
+        assert!(forced_ro, "external catalog repo must force read_only=true");
+
+        // 4. wiki_init redirects to external cache and NEVER mutates ext_repo on disk
+        let init_str = repo_catalog_refresh(
+            &state,
+            serde_json::json!({
+                "action": "wiki_init",
+                "path": ext_repo.display().to_string(),
+            }),
+        )
+        .await;
+        let init: serde_json::Value = serde_json::from_str(&init_str).unwrap();
+        assert_eq!(init["success"], true, "{init}");
+        assert!(
+            !ext_repo.join("docs/src/openwiki").exists()
+                && !ext_repo.join("docs/openwiki").exists(),
+            "wiki_init must never write into external catalog repository"
+        );
+
+        // 5. Mutating wiki_heal_* actions are refused on external catalog repo even without read_only=true
+        let demote_str = repo_catalog_refresh(
+            &state,
+            serde_json::json!({
+                "action": "wiki_heal_demote",
+                "path": ext_repo.display().to_string(),
+                "doc_path": "docs/src/guide.md",
+            }),
+        )
+        .await;
+        let demote: serde_json::Value = serde_json::from_str(&demote_str).unwrap();
+        assert_eq!(
+            demote["success"], false,
+            "wiki_heal_demote must refuse external catalog repo: {demote}"
+        );
+        assert!(
+            demote["error"].as_str().unwrap_or("").contains("read-only"),
+            "expected read-only refusal, got: {demote}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn count_reader_auto_regions_pct_ignores_symlink_loops_and_symlinked_files() {
+        use std::os::unix::fs::symlink;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let tut = tmp.path().join("docs/src/tutorials");
+        std::fs::create_dir_all(&tut).unwrap();
+        std::fs::write(
+            tut.join("real.md"),
+            "---\ntitle: \"Real\"\nstatus: \"current\"\n---\n# Real\n<!-- openwiki:auto:start id=x -->\n",
+        )
+        .unwrap();
+        let outside = tmp.path().join("outside.md");
+        std::fs::write(
+            &outside,
+            "---\ntitle: \"Outside\"\nstatus: \"current\"\n---\n# Outside\nNo region.\n",
+        )
+        .unwrap();
+        symlink(&tut, tut.join("loop_self")).unwrap();
+        symlink(&outside, tut.join("linked.md")).unwrap();
+
+        let pct = count_reader_auto_regions_pct(tmp.path());
+        assert_eq!(
+            pct,
+            Some(100.0),
+            "symlink loop must not hang and symlinked file must not be counted"
+        );
     }
 }

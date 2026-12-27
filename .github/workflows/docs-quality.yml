@@ -73,12 +73,14 @@ env:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   docs-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -145,22 +147,26 @@ jobs:
         if: ${{ !cancelled() && steps.build_tools.outcome == 'success' && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
         run: |
           mkdir -p target
           ./target/debug/vox audit docs pr-impact \
-            --diff-base ${{ github.event.pull_request.base.sha }} \
-            --diff-head ${{ github.event.pull_request.head.sha }} \
+            --diff-base "$PR_BASE_SHA" \
+            --diff-head "$PR_HEAD_SHA" \
             --diff-out target/pr-impact.md || true
           ./target/debug/vox audit docs dod \
-            --diff-base ${{ github.event.pull_request.base.sha }} \
-            --diff-head ${{ github.event.pull_request.head.sha }} || true
-          if [ -f target/pr-impact.md ] && [ -n "${{ github.event.pull_request.number }}" ]; then
-            COMMENT_ID=$(gh api repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments \
+            --diff-base "$PR_BASE_SHA" \
+            --diff-head "$PR_HEAD_SHA" || true
+          if [ -f target/pr-impact.md ] && [ -n "$PR_NUMBER" ]; then
+            COMMENT_ID=$(gh api "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" \
               --jq '.[] | select(.body | contains("<!-- vox-docs-freshness-pr-impact -->")) | .id' 2>/dev/null | head -n 1 || true)
             if [ -n "$COMMENT_ID" ]; then
-              gh api --method PATCH repos/${{ github.repository }}/issues/comments/$COMMENT_ID -F body=@target/pr-impact.md 2>/dev/null || true
+              gh api --method PATCH "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" -F body=@target/pr-impact.md 2>/dev/null || true
             else
-              gh pr comment ${{ github.event.pull_request.number }} -F target/pr-impact.md 2>/dev/null || true
+              gh pr comment "$PR_NUMBER" -F target/pr-impact.md 2>/dev/null || true
             fi
           fi
 
@@ -187,7 +193,7 @@ jobs:
       - name: Markdown lint
         id: markdownlint
         if: ${{ !cancelled() }}   # needs no cargo-built binary
-        run: pnpm dlx markdownlint-cli2 "docs/src/contributors/**/*.md"
+        run: pnpm dlx markdownlint-cli2@0.25.0 "docs/src/contributors/**/*.md"
 
       - name: Install docs-astro deps
         id: docs_deps
@@ -220,7 +226,7 @@ jobs:
           lycheeVersion: v0.24.2
           fail: false
           output: lychee/selftest.md
-          args: --offline --no-progress --root-dir ${{ github.workspace }}/docs-astro/dist --include-fragments --index-files index.html docs-astro/tests/fixtures/broken-link/index.html
+          args: --offline --no-progress --root-dir "${{ github.workspace }}/docs-astro/dist" --include-fragments --index-files index.html docs-astro/tests/fixtures/broken-link/index.html
 
       - name: Verify link checker self-test
         id: lychee_selftest_verify
@@ -245,7 +251,7 @@ jobs:
         with:
           lycheeVersion: v0.24.2
           fail: true
-          args: --offline --no-progress --root-dir ${{ github.workspace }}/docs-astro/dist --include-fragments --index-files index.html 'docs-astro/dist/**/*.html'
+          args: --offline --no-progress --root-dir "${{ github.workspace }}/docs-astro/dist" --include-fragments --index-files index.html 'docs-astro/dist/**/*.html'
 
       - name: Build-output checks
         id: build_output

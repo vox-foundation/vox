@@ -1,7 +1,6 @@
 //! Shared Clavis-gated async-safe OpenWiki entailment judge & prose rewriter (`HEAL-01`, `NLI-03`, `NLI-04`).
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use vox_actor_runtime::llm::{LlmChatMessage, LlmConfig, LlmResponse, llm_chat};
 use vox_actor_runtime::{ActivityError, ActivityOptions, ActivityResult};
 use vox_doc_pipeline::claims::llm_verifier::{
@@ -51,20 +50,10 @@ fn scrub_section(section: &ProseSectionSlice) -> ProseSectionSlice {
     scrubbed
 }
 
-/// Generate a fresh 128-bit (32 lowercase hex chars) per-call nonce for XML prompt fencing.
+/// Generate a fresh 128-bit (32 lowercase hex chars) per-call CSPRNG nonce for XML prompt fencing.
 fn next_fence_nonce() -> String {
-    static NONCE_CTR: AtomicU64 = AtomicU64::new(1);
-    let seq = NONCE_CTR.fetch_add(1, Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0u128, |d| d.as_nanos());
-    let pid = std::process::id();
-    let mut seed = Vec::with_capacity(28);
-    seed.extend_from_slice(&seq.to_le_bytes());
-    seed.extend_from_slice(&nanos.to_le_bytes());
-    seed.extend_from_slice(&pid.to_le_bytes());
-    let digest = vox_crypto::interop_sha256(&seed);
-    vox_crypto::hex_encode(&digest[..16])
+    let key = vox_crypto::generate_sym_key();
+    vox_crypto::hex_encode(&key.0[..16])
 }
 
 /// True when `model` is a `:free` prompt-logging endpoint or listed in `FREE_FLOOR` (`NLI-04`).

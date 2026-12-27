@@ -1,26 +1,19 @@
-//! Grounded claim verification, advisory corpus verification runner, and bot promotion gate.
+//! Advisory corpus verification runner (3-tier priority queue) and bot promotion gate.
 
 use anyhow::Result;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::bot_ledger::BotMetricsLedger;
-use super::evidence_spans::{
-    cli_command_contract_span, contract_line_citation, extract_frontmatter_code_anchors, file_head,
-    inherit_relevant_doc_anchors, inline_code_tokens, resolve_rust_symbol_span, symbol_ast_span,
-};
-use crate::claims::extractor::extract_mentions;
+use super::verify_grounded::{extract_doc_claims_at_head, verify_claim_grounded_detailed};
 use crate::claims::golden_mine;
-use crate::claims::hasher;
 use crate::claims::llm_verifier::{
-    ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, DocClaimVerdict, DocVerifyBudget,
-    EvidenceSpan, JudgeFailureKind, JudgeRunDiagnostics, LlmVerifyCache,
-    enforce_citation_requirement, extract_claim_candidates_with_doc_anchors, is_doc_self_citation,
-    is_prohibited_evidence_path,
+    ClaimEntailmentJudge, ClaimVerdictKind, DocVerifyBudget, JudgeFailureKind, JudgeRunDiagnostics,
+    LlmVerifyCache, validate_jailed_doc_path,
 };
 use crate::claims::resolver::GroundTruthRegistry;
-use crate::claims::types::{MentionKind, MentionRole, ResolutionStatus};
+use crate::pipeline::openwiki_heal as heal;
+use crate::pipeline::openwiki_polyglot::extract_polyglot_wiki_snapshot_for_paths;
 
 /// Options controlling blast-radius prioritization, staleness ordering, and prior-cache merging
 /// during an advisory verification run (`BLAST-01`, `BLAST-02`).
@@ -62,399 +55,6 @@ fn is_eligible_verify_doc_rel(rel: &str) -> bool {
         && !rel.ends_with(".generated.md")
         && !rel.ends_with(".generated.mdx")
         && (rel.ends_with(".md") || rel.ends_with(".mdx"))
-}
-
-/// Resolve and memoize evidence-grounded symbol/anchor span hashes for a document (`BLAST-01`, `BLAST-03`).
-///
-/// Extracts frontmatter `code_anchors` and inline backtick tokens, hashes each anchor via
-/// [`hasher::hash_anchor`], and folds any resolved [`EvidenceSpan`] content from `registry`
-/// (1-hop AST callees/types, CLI/MCP/env contract blocks, and crate overview spans) into a single
-/// SHA-256 hex digest so downstream code/contract edits automatically invalidate stale cache keys.
-pub fn build_doc_symbol_span_hashes(
-    repo_root: &Path,
-    registry: &GroundTruthRegistry,
-    content: &str,
-    memo: &mut HashMap<String, Option<String>>,
-) -> (BTreeMap<String, String>, Vec<String>) {
-    let doc_anchors = extract_frontmatter_code_anchors(content);
-    let mut symbol_hashes: BTreeMap<String, String> = BTreeMap::new();
-    let mut seen: HashSet<String> = HashSet::new();
-
-    for sym in inline_code_tokens(content)
-        .into_iter()
-        .chain(doc_anchors.iter().cloned())
-    {
-        if !seen.insert(sym.clone()) {
-            continue;
-        }
-        let computed = if let Some(cached) = memo.get(&sym) {
-            cached.clone()
-        } else {
-            let base_hash = hasher::hash_anchor(repo_root, &sym).ok();
-            let mut extra_spans: Vec<EvidenceSpan> = if sym.contains('#') || sym.contains("::") {
-                registry.resolve_symbol_evidence_spans(&sym)
-            } else if sym.starts_with("vox ") || sym.starts_with("cargo run -p vox-cli") {
-                registry
-                    .resolve_cli_command_span(&sym)
-                    .into_iter()
-                    .collect()
-            } else if sym.starts_with("vox_") && !sym.contains('/') {
-                registry.resolve_mcp_tool_span(&sym).into_iter().collect()
-            } else if sym.starts_with("VOX_") {
-                registry.resolve_env_var_span(&sym).into_iter().collect()
-            } else if sym.starts_with("vox-") && !sym.contains('/') {
-                registry.resolve_crate_overview_spans(&sym)
-            } else {
-                Vec::new()
-            };
-
-            let digest = if extra_spans.is_empty() {
-                base_hash
-            } else {
-                extra_spans.sort_by(|a, b| a.citation.cmp(&b.citation));
-                extra_spans.dedup_by(|a, b| a.citation == b.citation);
-                let mut buf = Vec::new();
-                buf.extend_from_slice(b"base:");
-                if let Some(ref h) = base_hash {
-                    buf.extend_from_slice(h.as_bytes());
-                }
-                buf.push(b'\n');
-                for span in &extra_spans {
-                    buf.extend_from_slice(b"span:");
-                    buf.extend_from_slice(span.citation.as_bytes());
-                    buf.push(b'\n');
-                    buf.extend_from_slice(span.text.as_bytes());
-                    buf.push(b'\n');
-                }
-                Some(vox_crypto::hex_encode(&vox_crypto::interop_sha256(&buf)))
-            };
-
-            memo.insert(sym.clone(), digest.clone());
-            digest
-        };
-        if let Some(h) = computed {
-            symbol_hashes.insert(sym, h);
-        }
-    }
-
-    (symbol_hashes, doc_anchors)
-}
-
-/// Extract live `HEAD` claim candidates for a document using the shared evidence-grounded
-/// symbol-span hasher (`BLAST-01`, `BLAST-03`).
-pub fn extract_doc_claims_at_head(
-    repo_root: &Path,
-    registry: &GroundTruthRegistry,
-    doc_rel: &str,
-    content: &str,
-    memo: &mut HashMap<String, Option<String>>,
-) -> Vec<DocClaimCandidate> {
-    let (symbol_hashes, doc_anchors) =
-        build_doc_symbol_span_hashes(repo_root, registry, content, memo);
-    extract_claim_candidates_with_doc_anchors(
-        doc_rel,
-        content,
-        &symbol_hashes,
-        &doc_anchors,
-        inherit_relevant_doc_anchors,
-    )
-}
-
-/// Deterministic, offline claim verification grounded in repository ground truth
-/// (`LLM-HEAL-01`). Evidence always points into code or contracts, never into the document
-/// being checked.
-///
-/// - A prescriptive mention of a retired symbol is `Drifted`, cited to the retired-symbols
-///   contract line that retires it.
-/// - Mentions that all resolve to real files/crates are `Uncertain`: the anchors exist, but
-///   whether the prose is *entailed* by the code needs an NLI judge, which this offline path
-///   does not run, so it never claims `Verified`.
-/// - Anything missing or ambiguous is `Uncertain` and left to the reality audit.
-pub fn verify_claim_grounded(
-    repo_root: &Path,
-    registry: &GroundTruthRegistry,
-    claim: &DocClaimCandidate,
-) -> DocClaimVerdict {
-    verify_claim_grounded_with(repo_root, registry, claim, None)
-}
-
-/// [`verify_claim_grounded`] with an optional entailment judge. The judge only runs when every
-/// anchor resolved and there is real evidence; its `Verified`/`Drifted` verdicts still pass
-/// through [`enforce_citation_requirement`], so they cannot stand without a non-self citation.
-pub fn verify_claim_grounded_with(
-    repo_root: &Path,
-    registry: &GroundTruthRegistry,
-    claim: &DocClaimCandidate,
-    judge: Option<&dyn ClaimEntailmentJudge>,
-) -> DocClaimVerdict {
-    verify_claim_grounded_detailed(repo_root, registry, claim, judge).0
-}
-
-/// Like [`verify_claim_grounded_with`], but also returns the exact [`JudgeFailureKind`] when the
-/// entailment judge returned `Err(kind)` (`BLAST-02`).
-pub fn verify_claim_grounded_detailed(
-    repo_root: &Path,
-    registry: &GroundTruthRegistry,
-    claim: &DocClaimCandidate,
-    judge: Option<&dyn ClaimEntailmentJudge>,
-) -> (DocClaimVerdict, Option<JudgeFailureKind>) {
-    let mentions: Vec<_> = extract_mentions(Path::new(&claim.doc_path), &claim.claim_text)
-        .into_iter()
-        .map(|m| registry.resolve_mention(&m))
-        .collect();
-
-    let mut spans: Vec<EvidenceSpan> = Vec::new();
-    let mut evidence: Vec<String> = Vec::new();
-    let mut unresolved: Vec<String> = Vec::new();
-    for rm in &mentions {
-        match rm.status {
-            ResolutionStatus::Retired if rm.extracted.role == MentionRole::Prescribes => {
-                if let Some(c) = contract_line_citation(
-                    repo_root,
-                    "contracts/documentation/retired-symbols.v1.yaml",
-                    &rm.extracted.normalized_target,
-                )
-                .or_else(|| {
-                    contract_line_citation(
-                        repo_root,
-                        "crates/vox-doc-pipeline/src/claims/resolver.rs",
-                        &format!("\"{}\"", rm.extracted.normalized_target),
-                    )
-                }) {
-                    return (
-                        enforce_citation_requirement(DocClaimVerdict {
-                            doc_path: claim.doc_path.clone(),
-                            line: claim.line,
-                            verdict: ClaimVerdictKind::Drifted,
-                            evidence_citations: vec![c],
-                            rationale: format!(
-                                "`{}` is retired{}",
-                                rm.extracted.normalized_target,
-                                rm.replacement
-                                    .as_ref()
-                                    .map(|r| format!("; use `{r}`"))
-                                    .unwrap_or_default()
-                            ),
-                            estimated_tokens: 0,
-                        }),
-                        None,
-                    );
-                }
-                unresolved.push(rm.extracted.raw_text.clone());
-            }
-            ResolutionStatus::Resolved => {
-                let mut resolved_spans: Vec<EvidenceSpan> = match rm.extracted.kind {
-                    MentionKind::FilePath => {
-                        let target = &rm.extracted.normalized_target;
-                        if let Some((f, sym)) = target.split_once('#') {
-                            let cached = registry.resolve_symbol_evidence_spans(target);
-                            if !cached.is_empty() {
-                                cached
-                            } else {
-                                symbol_ast_span(repo_root, f.trim(), sym.trim())
-                                    .or_else(|| file_head(repo_root, f.trim()))
-                                    .into_iter()
-                                    .collect()
-                            }
-                        } else {
-                            file_head(repo_root, target).into_iter().collect()
-                        }
-                    }
-                    MentionKind::CrateName => {
-                        let overview =
-                            registry.resolve_crate_overview_spans(&rm.extracted.normalized_target);
-                        if !overview.is_empty() {
-                            overview
-                        } else {
-                            file_head(
-                                repo_root,
-                                &format!("crates/{}/Cargo.toml", rm.extracted.normalized_target),
-                            )
-                            .into_iter()
-                            .collect()
-                        }
-                    }
-                    MentionKind::RustSymbol => {
-                        let cached =
-                            registry.resolve_symbol_evidence_spans(&rm.extracted.normalized_target);
-                        if !cached.is_empty() {
-                            cached
-                        } else {
-                            resolve_rust_symbol_span(repo_root, &rm.extracted.normalized_target)
-                                .into_iter()
-                                .collect()
-                        }
-                    }
-                    MentionKind::CliCommand => registry
-                        .resolve_cli_command_span(&rm.extracted.normalized_target)
-                        .or_else(|| {
-                            cli_command_contract_span(repo_root, &rm.extracted.normalized_target)
-                        })
-                        .into_iter()
-                        .collect(),
-                    MentionKind::EnvVar => registry
-                        .resolve_env_var_span(&rm.extracted.normalized_target)
-                        .or_else(|| {
-                            contract_line_citation(
-                                repo_root,
-                                "contracts/config/env-vars.v1.yaml",
-                                &rm.extracted.normalized_target,
-                            )
-                            .and_then(|cit| {
-                                let (path, range) =
-                                    cit.trim().trim_matches(&['[', ']'][..]).rsplit_once(":L")?;
-                                let line_num: usize = range
-                                    .split('-')
-                                    .next()?
-                                    .trim_start_matches('L')
-                                    .parse()
-                                    .ok()?;
-                                let text =
-                                    vox_bounded_fs::read_utf8_path_capped(&repo_root.join(path))
-                                        .ok()?;
-                                let line_content =
-                                    text.lines().nth(line_num.saturating_sub(1))?.to_string();
-                                Some(EvidenceSpan {
-                                    citation: cit,
-                                    text: line_content,
-                                })
-                            })
-                        })
-                        .into_iter()
-                        .collect(),
-                    _ => registry
-                        .resolve_mcp_tool_span(&rm.extracted.normalized_target)
-                        .into_iter()
-                        .collect(),
-                };
-                for s in resolved_spans.drain(..) {
-                    let cit_path = s
-                        .citation
-                        .trim()
-                        .trim_start_matches('[')
-                        .trim_end_matches(']')
-                        .rsplit_once(":L")
-                        .map(|(p, _)| p.trim())
-                        .unwrap_or("");
-                    // Reject doc-to-self and prohibited non-code/cross-doc/report/secret citations
-                    if !is_doc_self_citation(&claim.doc_path, &s.citation)
-                        && !is_prohibited_evidence_path(cit_path)
-                    {
-                        evidence.push(s.citation.clone());
-                        spans.push(s);
-                    }
-                }
-            }
-            _ => unresolved.push(rm.extracted.raw_text.clone()),
-        }
-    }
-    if spans.is_empty() && unresolved.is_empty() && !claim.symbol_anchors.is_empty() {
-        for anc in &claim.symbol_anchors {
-            let anc_spans: Vec<EvidenceSpan> = if let Some((f, sym)) = anc.split_once('#') {
-                let cached = registry.resolve_symbol_evidence_spans(anc);
-                if !cached.is_empty() {
-                    cached
-                } else {
-                    symbol_ast_span(repo_root, f.trim(), sym.trim())
-                        .or_else(|| file_head(repo_root, f.trim()))
-                        .into_iter()
-                        .collect()
-                }
-            } else if anc.contains("::") {
-                let cached = registry.resolve_symbol_evidence_spans(anc);
-                if !cached.is_empty() {
-                    cached
-                } else {
-                    resolve_rust_symbol_span(repo_root, anc)
-                        .into_iter()
-                        .collect()
-                }
-            } else if anc.starts_with("vox ") || anc.starts_with("cargo run -p vox-cli") {
-                registry
-                    .resolve_cli_command_span(anc)
-                    .or_else(|| cli_command_contract_span(repo_root, anc))
-                    .into_iter()
-                    .collect()
-            } else if anc.starts_with("vox_") && !anc.contains('/') {
-                registry.resolve_mcp_tool_span(anc).into_iter().collect()
-            } else if anc.starts_with("VOX_") {
-                registry.resolve_env_var_span(anc).into_iter().collect()
-            } else if anc.starts_with("vox-") && !anc.contains('/') {
-                registry.resolve_crate_overview_spans(anc)
-            } else {
-                file_head(repo_root, anc).into_iter().collect()
-            };
-            for s in anc_spans {
-                let cit_path = s
-                    .citation
-                    .trim()
-                    .trim_start_matches('[')
-                    .trim_end_matches(']')
-                    .rsplit_once(":L")
-                    .map(|(p, _)| p.trim())
-                    .unwrap_or("");
-                if !is_doc_self_citation(&claim.doc_path, &s.citation)
-                    && !is_prohibited_evidence_path(cit_path)
-                {
-                    evidence.push(s.citation.clone());
-                    spans.push(s);
-                }
-            }
-        }
-    }
-    evidence.sort();
-    evidence.dedup();
-    spans.sort_by(|a, b| a.citation.cmp(&b.citation));
-    spans.dedup_by(|a, b| a.citation == b.citation);
-
-    let mut judge_failure: Option<JudgeFailureKind> = None;
-    if unresolved.is_empty()
-        && !spans.is_empty()
-        && let Some(j) = judge
-    {
-        match j.judge_detailed(claim, &spans) {
-            Ok(out) => {
-                return (
-                    enforce_citation_requirement(DocClaimVerdict {
-                        doc_path: claim.doc_path.clone(),
-                        line: claim.line,
-                        verdict: out.verdict,
-                        evidence_citations: evidence,
-                        rationale: out.rationale,
-                        estimated_tokens: out.estimated_tokens,
-                    }),
-                    None,
-                );
-            }
-            Err(kind) => {
-                judge_failure = Some(kind);
-            }
-        }
-    }
-
-    let rationale = if !unresolved.is_empty() {
-        format!("anchors not resolvable to evidence: {unresolved:?}; see reality audit")
-    } else if evidence.is_empty() {
-        "no file/crate anchors to ground; semantic entailment not evaluated".to_string()
-    } else if let Some(kind) = judge_failure {
-        format!(
-            "anchors resolve to real files/crates; entailment judge gave no usable verdict ({kind:?})"
-        )
-    } else {
-        "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)"
-            .to_string()
-    };
-    (
-        DocClaimVerdict {
-            doc_path: claim.doc_path.clone(),
-            line: claim.line,
-            verdict: ClaimVerdictKind::Uncertain,
-            evidence_citations: evidence,
-            rationale,
-            estimated_tokens: 0,
-        },
-        judge_failure,
-    )
 }
 
 /// Run an advisory, budget-capped LLM/anchor claim verification pass over `docs/src/` (`OPENWIKI-VERIFY-01..03`).
@@ -526,26 +126,31 @@ pub fn run_advisory_claim_verification_with_options(
     let mut ordered_docs: Vec<(PathBuf, String, bool)> = Vec::new();
 
     if let Some(paths) = filter_paths {
+        let canon_root = std::fs::canonicalize(repo_root).ok();
         let mut filtered: Vec<(PathBuf, String)> = Vec::new();
         for p in paths {
-            let full = if p.is_absolute() {
-                p.clone()
+            let rel = if p.is_absolute() {
+                let Some(stripped) = p
+                    .strip_prefix(repo_root)
+                    .ok()
+                    .or_else(|| canon_root.as_ref().and_then(|cr| p.strip_prefix(cr).ok()))
+                else {
+                    continue;
+                };
+                normalize_doc_path_str(&stripped.to_string_lossy())
             } else {
-                repo_root.join(p)
+                normalize_doc_path_str(&p.to_string_lossy())
             };
-            if !full.is_file() {
+            if !is_eligible_verify_doc_rel(&rel) {
                 continue;
             }
-            let rel = normalize_rel_path(repo_root, &full);
-            if is_eligible_verify_doc_rel(&rel) {
-                filtered.push((full, rel));
+            if let Ok(canon_full) = validate_jailed_doc_path(repo_root, &rel) {
+                filtered.push((canon_full, rel));
             }
         }
         filtered.sort_by(|a, b| a.1.cmp(&b.1));
         filtered.dedup_by(|a, b| a.1 == b.1);
-        for (full, rel) in filtered {
-            ordered_docs.push((full, rel, false));
-        }
+        ordered_docs.extend(filtered.into_iter().map(|(f, r)| (f, r, false)));
     } else if docs_dir.is_dir() {
         let mut active_docs: Vec<(PathBuf, String)> = Vec::new();
         for entry in walkdir::WalkDir::new(&docs_dir)
@@ -553,13 +158,14 @@ pub fn run_advisory_claim_verification_with_options(
             .into_iter()
             .flatten()
         {
-            let p = entry.path();
-            if !p.is_file() {
+            if !entry.file_type().is_file() {
                 continue;
             }
-            let rel = normalize_rel_path(repo_root, p);
-            if is_eligible_verify_doc_rel(&rel) {
-                active_docs.push((p.to_path_buf(), rel));
+            let rel = normalize_rel_path(repo_root, entry.path());
+            if is_eligible_verify_doc_rel(&rel)
+                && let Ok(canon_full) = validate_jailed_doc_path(repo_root, &rel)
+            {
+                active_docs.push((canon_full, rel));
             }
         }
 
@@ -570,32 +176,21 @@ pub fn run_advisory_claim_verification_with_options(
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            && let Ok(crate::pipeline::openwiki_heal::GitRangeResolution::Files(changed)) =
-                crate::pipeline::openwiki_heal::resolve_git_changed_files_since(
-                    repo_root, sha, false,
-                )
+            && let Ok(heal::GitRangeResolution::Files(changed)) =
+                heal::resolve_git_changed_files_since(repo_root, sha, false)
             && !changed.is_empty()
         {
             let changed_set: std::collections::BTreeSet<String> = changed.iter().cloned().collect();
-            let snapshot =
-                crate::pipeline::openwiki_polyglot::extract_polyglot_wiki_snapshot_for_paths(
-                    repo_root,
-                    Some(&changed_set),
-                );
-            if let Ok(blast) = crate::pipeline::openwiki_heal::resolve_blast_radius_with_snapshot(
+            let snap = extract_polyglot_wiki_snapshot_for_paths(repo_root, Some(&changed_set));
+            if let Ok(blast) = heal::resolve_blast_radius_with_snapshot(
                 repo_root,
                 &changed,
                 Some(sha),
                 false,
-                &snapshot,
+                &snap,
             ) {
                 for target in blast.impacted_docs {
-                    let norm = target.doc_path.replace('\\', "/");
-                    let mut s = norm.as_str();
-                    while let Some(rest) = s.strip_prefix("./") {
-                        s = rest;
-                    }
-                    tier0_set.insert(s.to_string());
+                    tier0_set.insert(normalize_doc_path_str(&target.doc_path));
                 }
             }
         }
@@ -603,27 +198,17 @@ pub fn run_advisory_claim_verification_with_options(
         let norm_priorities: BTreeMap<String, i64> = opts
             .staleness_priorities
             .iter()
-            .map(|(k, &v)| {
-                let norm = k.replace('\\', "/");
-                let mut s = norm.as_str();
-                while let Some(rest) = s.strip_prefix("./") {
-                    s = rest;
-                }
-                (s.to_string(), v)
-            })
+            .map(|(k, &v)| (normalize_doc_path_str(k), v))
             .collect();
 
-        let mut tier0: Vec<(PathBuf, String)> = Vec::new();
-        let mut tier1: Vec<(PathBuf, String)> = Vec::new();
-        let mut tier2: Vec<(PathBuf, String)> = Vec::new();
-
-        for (full, rel) in active_docs {
-            if tier0_set.contains(&rel) {
-                tier0.push((full, rel));
-            } else if norm_priorities.contains_key(&rel) {
-                tier1.push((full, rel));
+        let (mut tier0, mut tier1, mut tier2) = (Vec::new(), Vec::new(), Vec::new());
+        for doc in active_docs {
+            if tier0_set.contains(&doc.1) {
+                tier0.push(doc);
+            } else if norm_priorities.contains_key(&doc.1) {
+                tier1.push(doc);
             } else {
-                tier2.push((full, rel));
+                tier2.push(doc);
             }
         }
 
@@ -633,11 +218,11 @@ pub fn run_advisory_claim_verification_with_options(
         tier1.sort_by(|a, b| {
             let score_a = norm_priorities.get(&a.1).copied().unwrap_or(0);
             let score_b = norm_priorities.get(&b.1).copied().unwrap_or(0);
-            let eligible_a = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&a.1);
-            let eligible_b = crate::pipeline::openwiki_heal::is_autofix_eligible_path(&b.1);
             score_b
                 .cmp(&score_a)
-                .then_with(|| eligible_b.cmp(&eligible_a))
+                .then_with(|| {
+                    heal::is_autofix_eligible_path(&b.1).cmp(&heal::is_autofix_eligible_path(&a.1))
+                })
                 .then_with(|| a.1.cmp(&b.1))
         });
 
@@ -649,15 +234,8 @@ pub fn run_advisory_claim_verification_with_options(
             }
         }
 
-        for (full, rel) in tier0 {
-            ordered_docs.push((full, rel, false));
-        }
-        for (full, rel) in tier1 {
-            ordered_docs.push((full, rel, false));
-        }
-        for (full, rel) in tier2 {
-            ordered_docs.push((full, rel, true));
-        }
+        ordered_docs.extend(tier0.into_iter().chain(tier1).map(|(f, r)| (f, r, false)));
+        ordered_docs.extend(tier2.into_iter().map(|(f, r)| (f, r, true)));
     }
 
     let mut memo: HashMap<String, Option<String>> = HashMap::new();
@@ -683,12 +261,14 @@ pub fn run_advisory_claim_verification_with_options(
             }
             continue;
         }
-        let Ok(content) = fs::read_to_string(&full_path) else {
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full_path) else {
             continue;
         };
         let claims = extract_doc_claims_at_head(repo_root, &registry, &rel, &content, &mut memo);
         let mut doc_finished_in_budget = !budget_exhausted;
         let mut outage_failures_in_doc = 0u64;
+        let mut evaluated_in_doc = 0usize;
+        let mut non_outage_fallback_in_doc = 0usize;
 
         for claim in claims {
             if is_full_scan {
@@ -697,24 +277,18 @@ pub fn run_advisory_claim_verification_with_options(
                     LlmVerifyCache::key_for_claim(&claim),
                 ));
             }
+            if !budget_exhausted
+                && (evaluated >= budget.max_claims_per_run
+                    || cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run)
+            {
+                budget_exhausted = true;
+            }
             if budget_exhausted {
                 doc_finished_in_budget = false;
                 if is_full_scan {
                     continue;
-                } else {
-                    break;
                 }
-            }
-            if evaluated >= budget.max_claims_per_run
-                || cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run
-            {
-                budget_exhausted = true;
-                doc_finished_in_budget = false;
-                if is_full_scan {
-                    continue;
-                } else {
-                    break;
-                }
+                break;
             }
             if let Some(existing) = cache.get(&claim) {
                 let should_retry_uncertain = judge.is_some()
@@ -724,11 +298,13 @@ pub fn run_advisory_claim_verification_with_options(
                             .rationale
                             .contains("entailment judge gave no usable verdict"));
                 if !should_retry_uncertain {
-                    if existing.line != claim.line || existing.doc_path != claim.doc_path {
+                    if normalize_doc_path_str(&existing.doc_path)
+                        == normalize_doc_path_str(&claim.doc_path)
+                        && existing.line != claim.line
+                    {
                         let key = LlmVerifyCache::key_for_claim(&claim);
                         if let Some(entry) = cache.entries.get_mut(&key) {
                             entry.line = claim.line;
-                            entry.doc_path = claim.doc_path.clone();
                             dirty = true;
                         }
                     }
@@ -736,8 +312,10 @@ pub fn run_advisory_claim_verification_with_options(
                 }
             }
             evaluated += 1;
+            evaluated_in_doc += 1;
             let (verdict, failure_kind) =
                 verify_claim_grounded_detailed(repo_root, &registry, &claim, judge);
+            let mut is_outage_failure = false;
             if let Some(kind) = failure_kind {
                 diagnostics.record(kind);
                 if matches!(
@@ -746,6 +324,7 @@ pub fn run_advisory_claim_verification_with_options(
                         | JudgeFailureKind::Timeout
                         | JudgeFailureKind::UnconfiguredProvider
                 ) {
+                    is_outage_failure = true;
                     outage_failures = outage_failures.saturating_add(1);
                     outage_failures_in_doc = outage_failures_in_doc.saturating_add(1);
                     if is_tier2 {
@@ -765,6 +344,9 @@ pub fn run_advisory_claim_verification_with_options(
                 && verdict
                     .rationale
                     .contains("entailment judge gave no usable verdict");
+            if is_failed_judge_fallback && !is_outage_failure {
+                non_outage_fallback_in_doc = non_outage_fallback_in_doc.saturating_add(1);
+            }
             if !is_failed_judge_fallback && cache.insert(&claim, verdict) {
                 dirty = true;
             }
@@ -773,12 +355,12 @@ pub fn run_advisory_claim_verification_with_options(
             }
         }
 
-        if is_tier2
-            && doc_finished_in_budget
-            && !budget_exhausted
-            && !tier2_outage_seen
-            && outage_failures_in_doc == 0
-        {
+        let advance_cursor = (doc_finished_in_budget && !budget_exhausted)
+            || (budget_exhausted
+                && evaluated_in_doc >= 1
+                && last_completed_tier2_doc.is_none()
+                && non_outage_fallback_in_doc >= 1);
+        if is_tier2 && !tier2_outage_seen && outage_failures_in_doc == 0 && advance_cursor {
             last_completed_tier2_doc = Some(rel);
         }
     }
@@ -849,7 +431,10 @@ pub fn run_self_heal_bot_check(repo_root: &Path, write_metrics: bool) -> Result<
 #[cfg(test)]
 mod gc_norm_tests {
     use super::*;
-    use crate::claims::llm_verifier::JUDGE_CACHE_SCHEMA_VERSION;
+    use crate::claims::llm_verifier::{
+        DocClaimCandidate, DocClaimVerdict, EvidenceSpan, JUDGE_CACHE_SCHEMA_VERSION, JudgeOutput,
+    };
+    use std::fs;
 
     #[test]
     fn full_scan_gc_preserves_live_cache_entries_with_dot_slash_prefix() {
@@ -913,6 +498,175 @@ mod gc_norm_tests {
             "dot-slash live entry must not be purged"
         );
         assert_eq!(report.cache.entries.len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cache_hit_does_not_overwrite_doc_path_across_different_docs_sharing_prose() {
+        let ns = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "vox-cache-hit-cross-doc-{}-{ns}",
+            std::process::id()
+        ));
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src/guides")).unwrap();
+        fs::write(
+            root.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("crates/demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+        let doc_a = root.join("docs/src/guides/a.md");
+        let doc_b = root.join("docs/src/guides/b.md");
+        fs::write(&doc_a, "Shared claim about `crates/demo/src/lib.rs`.\n").unwrap();
+        fs::write(
+            &doc_b,
+            "# Heading\n\nShared claim about `crates/demo/src/lib.rs`.\n",
+        )
+        .unwrap();
+
+        struct VerifyAll;
+        impl ClaimEntailmentJudge for VerifyAll {
+            fn judge(&self, _: &DocClaimCandidate, _: &[EvidenceSpan]) -> Option<JudgeOutput> {
+                Some(JudgeOutput {
+                    verdict: ClaimVerdictKind::Verified,
+                    rationale: "ok".into(),
+                    estimated_tokens: 5,
+                })
+            }
+        }
+
+        let cache_path = root.join("llm-verify-cache.v1.json");
+        let r1 = run_advisory_claim_verification_with_options(
+            &root,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_a)),
+            Some(&VerifyAll),
+            &VerifyRunOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(r1.cache.entries.len(), 1);
+        let orig = r1.cache.entries.values().next().unwrap();
+        assert_eq!(orig.doc_path, "docs/src/guides/a.md");
+        assert_eq!(orig.line, 1);
+
+        let r2 = run_advisory_claim_verification_with_options(
+            &root,
+            &cache_path,
+            DocVerifyBudget::default(),
+            Some(std::slice::from_ref(&doc_b)),
+            Some(&VerifyAll),
+            &VerifyRunOptions::default(),
+        )
+        .unwrap();
+        let after = r2.cache.entries.values().next().unwrap();
+        assert_eq!(
+            after.doc_path, "docs/src/guides/a.md",
+            "cache hit from doc_b must never overwrite doc_a's doc_path"
+        );
+        assert_eq!(
+            after.line, 1,
+            "cache hit from doc_b must never overwrite doc_a's line"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn tier2_malformed_doc_exceeding_budget_advances_cursor_to_prevent_starvation() {
+        let ns = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "vox-tier2-malformed-cursor-{}-{ns}",
+            std::process::id()
+        ));
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src/guides")).unwrap();
+        fs::write(
+            root.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("crates/demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+        fs::write(
+            root.join("docs/src/guides/a_bad.md"),
+            concat!(
+                "First claim about `crates/demo/src/lib.rs`.\n",
+                "Second claim about `crates/demo/src/lib.rs`.\n",
+                "Third claim about `crates/demo/src/lib.rs`.\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/guides/b_good.md"),
+            "Good claim about `crates/demo/src/lib.rs`.\n",
+        )
+        .unwrap();
+
+        struct MalformedOnBadDoc;
+        impl ClaimEntailmentJudge for MalformedOnBadDoc {
+            fn judge(&self, _: &DocClaimCandidate, _: &[EvidenceSpan]) -> Option<JudgeOutput> {
+                None
+            }
+            fn judge_detailed(
+                &self,
+                claim: &DocClaimCandidate,
+                _: &[EvidenceSpan],
+            ) -> Result<JudgeOutput, JudgeFailureKind> {
+                if claim.doc_path.ends_with("a_bad.md") {
+                    Err(JudgeFailureKind::MalformedJson)
+                } else {
+                    Ok(JudgeOutput {
+                        verdict: ClaimVerdictKind::Verified,
+                        rationale: "ok".into(),
+                        estimated_tokens: 5,
+                    })
+                }
+            }
+        }
+
+        let cache_path = root.join("llm-verify-cache.v1.json");
+        let budget = DocVerifyBudget {
+            max_claims_per_run: 2,
+            max_tokens_per_run: 5_000,
+        };
+        let r1 = run_advisory_claim_verification_with_options(
+            &root,
+            &cache_path,
+            budget,
+            None,
+            Some(&MalformedOnBadDoc),
+            &VerifyRunOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(r1.diagnostics.malformed_json, 2);
+        assert_eq!(
+            r1.cache.round_robin_cursor.as_deref(),
+            Some("docs/src/guides/a_bad.md"),
+            "cursor must advance past a_bad.md after exhausting budget on non-outage fallbacks"
+        );
+
+        let r2 = run_advisory_claim_verification_with_options(
+            &root,
+            &cache_path,
+            budget,
+            None,
+            Some(&MalformedOnBadDoc),
+            &VerifyRunOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            r2.cache
+                .entries
+                .values()
+                .any(|v| v.doc_path == "docs/src/guides/b_good.md"),
+            "subsequent run must reach b_good.md instead of starving on a_bad.md"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

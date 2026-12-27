@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
@@ -18,26 +18,20 @@ const CRATE_SYMBOL_CAP: usize = 12;
 const CONTRACT_ROW_CAP: usize = 40;
 
 type FileStamp = (u64, Option<SystemTime>);
-static CACHE: OnceLock<Mutex<HashMap<PathBuf, (FileStamp, Arc<Value>)>>> = OnceLock::new();
-static LAYERS_CACHE: OnceLock<
-    Mutex<HashMap<PathBuf, (FileStamp, Arc<HashMap<String, (u8, String)>>)>>,
-> = OnceLock::new();
-static SYMBOLS_CACHE: OnceLock<Mutex<HashMap<PathBuf, (FileStamp, Arc<Vec<DeepCrateSymbol>>)>>> =
-    OnceLock::new();
+type FileCache<T> = OnceLock<Mutex<HashMap<PathBuf, (FileStamp, Arc<T>)>>>;
+static CACHE: FileCache<Value> = OnceLock::new();
+static LAYERS_CACHE: FileCache<HashMap<String, (u8, String)>> = OnceLock::new();
+static SYMBOLS_CACHE: FileCache<Vec<DeepCrateSymbol>> = OnceLock::new();
 
 fn jailed_canon(root: &Path, rel: &str) -> Result<PathBuf, String> {
     let p = Path::new(rel);
-    if rel.is_empty()
-        || p.is_absolute()
-        || p.components().any(|c| {
-            matches!(
-                c,
-                std::path::Component::ParentDir
-                    | std::path::Component::RootDir
-                    | std::path::Component::Prefix(_)
-            )
-        })
-    {
+    let bad = |c| {
+        matches!(
+            c,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    };
+    if rel.is_empty() || p.is_absolute() || p.components().any(bad) {
         return Err(format!("unsafe relative path `{rel}`"));
     }
     let root_canon = root
@@ -53,58 +47,53 @@ fn jailed_canon(root: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(canon)
 }
 
-fn load_layers_map(root: &Path) -> Arc<HashMap<String, (u8, String)>> {
-    let Ok(canon) = jailed_canon(root, "docs/src/architecture/layers.toml") else {
-        return Arc::new(HashMap::new());
-    };
-    let Ok(meta) = fs::metadata(&canon) else {
-        return Arc::new(HashMap::new());
-    };
+fn cached_file<T>(
+    slot: &'static FileCache<T>,
+    root: &Path,
+    rel: &str,
+    load: impl FnOnce(&Path) -> Result<T, String>,
+) -> Result<Arc<T>, String> {
+    let canon = jailed_canon(root, rel)?;
+    let meta = fs::metadata(&canon).map_err(|e| format!("stat: {e}"))?;
     let stamp = (meta.len(), meta.modified().ok());
-    let lock = LAYERS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let lock = slot.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(g) = lock.lock()
         && let Some((prev, val)) = g.get(&canon)
         && *prev == stamp
     {
-        return Arc::clone(val);
+        return Ok(Arc::clone(val));
     }
-    let map: HashMap<String, (u8, String)> = read_utf8_path_capped(&canon)
-        .ok()
-        .map(|r| {
-            parse_layers_toml(&r)
-                .into_iter()
-                .map(|e| (e.name, (e.layer, e.kind)))
-                .collect()
-        })
-        .unwrap_or_default();
-    let arc = Arc::new(map);
+    let arc = Arc::new(load(&canon)?);
     if let Ok(mut g) = lock.lock() {
         g.insert(canon, (stamp, Arc::clone(&arc)));
     }
-    arc
+    Ok(arc)
+}
+
+fn load_layers_map(root: &Path) -> Arc<HashMap<String, (u8, String)>> {
+    cached_file(
+        &LAYERS_CACHE,
+        root,
+        "docs/src/architecture/layers.toml",
+        |c| {
+            let raw = read_utf8_path_capped(c).unwrap_or_default();
+            Ok(parse_layers_toml(&raw)
+                .into_iter()
+                .map(|e| (e.name, (e.layer, e.kind)))
+                .collect())
+        },
+    )
+    .unwrap_or_default()
 }
 
 fn load_crate_symbols(root: &Path, rel: &str) -> Arc<Vec<DeepCrateSymbol>> {
-    let Ok(canon) = jailed_canon(root, rel) else {
-        return Arc::new(Vec::new());
-    };
-    let Ok(meta) = fs::metadata(&canon) else {
-        return Arc::new(Vec::new());
-    };
-    let stamp = (meta.len(), meta.modified().ok());
-    let lock = SYMBOLS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(g) = lock.lock()
-        && let Some((prev, val)) = g.get(&canon)
-        && *prev == stamp
-    {
-        return Arc::clone(val);
-    }
-    let syms = extract_deep_crate_symbols(&read_utf8_path_capped(&canon).unwrap_or_default(), rel);
-    let arc = Arc::new(syms);
-    if let Ok(mut g) = lock.lock() {
-        g.insert(canon, (stamp, Arc::clone(&arc)));
-    }
-    arc
+    cached_file(&SYMBOLS_CACHE, root, rel, |c| {
+        Ok(extract_deep_crate_symbols(
+            &read_utf8_path_capped(c).unwrap_or_default(),
+            rel,
+        ))
+    })
+    .unwrap_or_default()
 }
 
 #[derive(Clone, Copy)]
@@ -123,23 +112,10 @@ fn syn_err(f: &str, line: usize, msg: String) -> CanonicalAutoSyncError {
 }
 
 fn load_yaml(root: &Path, rel: &str) -> Result<Arc<Value>, String> {
-    let canon = jailed_canon(root, rel)?;
-    let meta = fs::metadata(&canon).map_err(|e| format!("stat: {e}"))?;
-    let stamp = (meta.len(), meta.modified().ok());
-    let lock = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(g) = lock.lock()
-        && let Some((prev, val)) = g.get(&canon)
-        && *prev == stamp
-    {
-        return Ok(Arc::clone(val));
-    }
-    let raw = read_utf8_path_capped(&canon).map_err(|e| format!("read: {e}"))?;
-    let val: Value = serde_yaml::from_str(&raw).map_err(|e| format!("parse: {e}"))?;
-    let arc = Arc::new(val);
-    if let Ok(mut g) = lock.lock() {
-        g.insert(canon, (stamp, Arc::clone(&arc)));
-    }
-    Ok(arc)
+    cached_file(&CACHE, root, rel, |c| {
+        let raw = read_utf8_path_capped(c).map_err(|e| format!("read: {e}"))?;
+        serde_yaml::from_str(&raw).map_err(|e| format!("parse: {e}"))
+    })
 }
 
 fn yseq<'a>(v: &'a Value, k: &str) -> &'a [Value] {
@@ -202,19 +178,10 @@ fn check_crate(root: &Path, name: &str, f: &str, ln: usize) -> Result<(), Canoni
         return Err(err(format!("invalid `crate-overview:` crate `{name}`")));
     }
     let rel = format!("crates/{name}/Cargo.toml");
-    let man = root.join(&rel);
-    if !man.is_file() {
+    if !root.join(&rel).is_file() {
         return Err(err(format!("`crate-overview:{name}` missing `{rel}`")));
     }
-    let rc = root
-        .canonicalize()
-        .map_err(|e| CanonicalAutoSyncError::Io(format!("canonicalize: {e}")))?;
-    let mc = man
-        .canonicalize()
-        .map_err(|e| err(format!("resolve `{rel}`: {e}")))?;
-    if !mc.starts_with(&rc) {
-        return Err(err(format!("`crate-overview:{name}` escapes root")));
-    }
+    jailed_canon(root, &rel).map_err(err)?;
     Ok(())
 }
 
@@ -225,14 +192,8 @@ fn render_crate(root: &Path, d: &str, name: &str) -> Result<String, CanonicalAut
         .map_err(|e| CanonicalAutoSyncError::Io(format!("read `{man_rel}`: {e}")))?;
     let layers = load_layers_map(root);
     let le = layers.get(name);
-    let layer = le
-        .as_ref()
-        .map_or_else(|| "—".into(), |(l, _)| format!("`L{l}`"));
-    let kind = cell(
-        Some(le.as_ref().map_or("library", |(_, k)| k.as_str())),
-        d,
-        true,
-    );
+    let layer = le.map_or_else(|| "—".into(), |(l, _)| format!("`L{l}`"));
+    let kind = cell(Some(le.map_or("library", |(_, k)| k.as_str())), d, true);
     let api_rel = format!("docs/src/api/{name}.generated.md");
     let api = if root.join(&api_rel).is_file() {
         format!(" · **API:** [`{name}`]({})", rel_link(d, &api_rel))
@@ -246,11 +207,11 @@ fn render_crate(root: &Path, d: &str, name: &str) -> Result<String, CanonicalAut
     if let Some(desc) = cargo_description(&man_raw) {
         out.push_str(&format!("- **Description:** {}\n", esc(&desc, d)));
     }
-    let entry = ["lib.rs", "main.rs"]
+    let Some(rel) = ["lib.rs", "main.rs"]
         .iter()
         .map(|f| format!("crates/{name}/src/{f}"))
-        .find(|r| root.join(r).is_file());
-    let Some(rel) = entry else {
+        .find(|r| root.join(r).is_file())
+    else {
         return Ok(out.trim_end().into());
     };
     let syms = load_crate_symbols(root, &rel);
@@ -265,10 +226,9 @@ fn render_crate(root: &Path, d: &str, name: &str) -> Result<String, CanonicalAut
         } else {
             format!("L{}", s.start_line)
         };
+        let (k, n) = (esc(&s.kind, d), esc(&s.name, d));
         out.push_str(&format!(
-            "| `{}` | `{}` | [`{rel}#{rng}`]({href}#{rng}) |\n",
-            esc(&s.kind, d),
-            esc(&s.name, d)
+            "| `{k}` | `{n}` | [`{rel}#{rng}`]({href}#{rng}) |\n"
         ));
     }
     if syms.len() > CRATE_SYMBOL_CAP {
@@ -333,10 +293,8 @@ fn format_item(kind: Kind, item: &Value, np: &str, p: &str, d: &str) -> Option<(
             }
             let desc = cell(ystr(item, "description"), d, false);
             let lane = cell(ystr(item, "product_lane"), d, true);
-            Some((
-                name.into(),
-                format!("| `{}` | {desc} | {lane} |\n", esc(name, d)),
-            ))
+            let row = format!("| `{}` | {desc} | {lane} |\n", esc(name, d));
+            Some((name.into(), row))
         }
         Kind::Env => {
             let name = ystr(item, "name").filter(|n| n.starts_with(p))?;
@@ -357,16 +315,14 @@ fn format_item(kind: Kind, item: &Value, np: &str, p: &str, d: &str) -> Option<(
                     notes.push(format!("{lbl}: `{}`", esc(s, d)));
                 }
             }
-            let n = if !notes.is_empty() {
-                notes.join(" · ")
-            } else {
+            let n = if notes.is_empty() {
                 "—".into()
+            } else {
+                notes.join(" · ")
             };
             let desc = cell(ystr(item, "description"), d, false);
-            Some((
-                name.into(),
-                format!("| `{}` | {desc} | {n} |\n", esc(name, d)),
-            ))
+            let row = format!("| `{}` | {desc} | {n} |\n", esc(name, d));
+            Some((name.into(), row))
         }
     }
 }

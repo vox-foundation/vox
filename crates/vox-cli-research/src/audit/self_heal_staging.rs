@@ -1,245 +1,25 @@
-//! Self-heal candidate synthesis, patch-plan handoff (`CR-15`), and VoxDb staging (`HEAL-02..03`).
+//! Self-heal candidate synthesis and VoxDb staging (`HEAL-02..03`).
 
-use anyhow::{Context, Result, anyhow, bail};
-use serde::{Deserialize, Serialize};
-use std::path::Path;
+use anyhow::{Context, Result, bail};
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use vox_doc_pipeline::claims::llm_verifier::{
+    ClaimVerdictKind, DocClaimCandidate, DocClaimVerdict, EvidenceSpan, LlmVerifyCache,
+    load_evidence_spans_jailed, validate_jailed_doc_path,
+};
+use vox_doc_pipeline::claims::{GroundTruthRegistry, self_heal_bot};
+use vox_doc_pipeline::pipeline::openwiki_heal::{
+    Tier2SectionEdit, plan_retired_symbol_fixes, synthesize_section_scoped_prose_heal,
+};
 
 use super::docs_cli::DocsAuditArgs;
 
-/// Candidate bundle prepared for VoxDb staging (`HEAL-02`, `HEAL-03`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SelfHealStagingCandidate {
-    pub candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate,
-    pub evidence_citations: Vec<String>,
-    pub evidence_spans: Vec<vox_doc_pipeline::claims::llm_verifier::EvidenceSpan>,
-}
-
-/// Versioned patch-plan handoff written by Job 1 (`--write-patch-plan`) and consumed by
-/// Job 2 (`--from-patch-plan`) so Draft-PR writers hold zero LLM API keys (`CR-15`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SelfHealPatchPlanFile {
-    pub schema_version: u32,
-    pub candidates: Vec<SelfHealStagingCandidate>,
-}
-
-pub(super) const SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION: u32 = 1;
-
-pub(super) fn write_self_heal_patch_plan(
-    path: &Path,
-    candidates: &[SelfHealStagingCandidate],
-) -> Result<usize> {
-    let passing: Vec<SelfHealStagingCandidate> = candidates
-        .iter()
-        .filter(|c| {
-            c.candidate.gate_report.passed
-                && c.candidate.doc_path.starts_with("docs/src/")
-                && c.candidate.section_edit.is_some()
-                && !c.candidate.original_hash.trim().is_empty()
-                && !c.evidence_citations.is_empty()
-        })
-        .cloned()
-        .collect();
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("create parent dir for {}", path.display()))?;
-    }
-    let plan = SelfHealPatchPlanFile {
-        schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-        candidates: passing,
-    };
-    let json = serde_json::to_string_pretty(&plan).context("serialize self-heal patch plan")?;
-    std::fs::write(path, json)
-        .with_context(|| format!("write self-heal patch plan to {}", path.display()))?;
-    Ok(plan.candidates.len())
-}
-
-/// Apply a 1-based inclusive `Tier2SectionEdit` onto `disk_md`, preserving the original
-/// LF/CRLF line-ending convention and rejecting out-of-range line spans or empty replacements.
-pub(super) fn apply_section_edit_preserving_eol(
-    doc_path: &str,
-    disk_md: &str,
-    edit: &vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit,
-) -> Result<String> {
-    let uses_crlf = disk_md.contains("\r\n");
-    let eol = if uses_crlf { "\r\n" } else { "\n" };
-    let norm_disk = disk_md.replace("\r\n", "\n");
-    let had_trailing_nl = norm_disk.ends_with('\n');
-    let orig_lines: Vec<&str> = norm_disk.lines().collect();
-
-    if edit.line_start == 0 || edit.line_end < edit.line_start || edit.line_end > orig_lines.len() {
-        bail!(
-            "section_edit line range L{}-L{} is out of bounds for `{doc_path}` ({} lines)",
-            edit.line_start,
-            edit.line_end,
-            orig_lines.len()
-        );
-    }
-
-    let norm_repl = edit.replacement_prose.replace("\r\n", "\n");
-    let repl_trimmed = norm_repl.trim_end_matches('\n');
-    if repl_trimmed.trim().is_empty() {
-        bail!("section_edit replacement_prose for `{doc_path}` must not be empty");
-    }
-
-    let mut new_lines: Vec<&str> = Vec::with_capacity(orig_lines.len());
-    new_lines.extend_from_slice(&orig_lines[..edit.line_start - 1]);
-    new_lines.extend(repl_trimmed.split('\n'));
-    new_lines.extend_from_slice(&orig_lines[edit.line_end..]);
-
-    let mut patched = new_lines.join(eol);
-    if had_trailing_nl {
-        patched.push_str(eol);
-    }
-    Ok(patched)
-}
-
-pub(super) fn load_self_heal_patch_plan(
-    root: &Path,
-    path: &Path,
-) -> Result<Vec<SelfHealStagingCandidate>> {
-    let raw = std::fs::read_to_string(path)
-        .with_context(|| format!("read self-heal patch plan {}", path.display()))?;
-    let plan: SelfHealPatchPlanFile = serde_json::from_str(&raw)
-        .with_context(|| format!("parse self-heal patch plan {}", path.display()))?;
-    if plan.schema_version != SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION {
-        bail!(
-            "unsupported self-heal patch plan schema_version {} (expected {})",
-            plan.schema_version,
-            SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION
-        );
-    }
-    let mut validated = Vec::with_capacity(plan.candidates.len());
-    for mut item in plan.candidates {
-        // CR-15 trust boundary: NEVER trust serialized `gate_report.passed`, verbatim
-        // `patched_markdown`, or serialized `evidence_spans` from the Job 1 JSON artifact.
-        if !item.candidate.doc_path.starts_with("docs/src/") {
-            bail!(
-                "patch plan candidate doc_path rejected (must start with `docs/src/`): `{}`",
-                item.candidate.doc_path
-            );
-        }
-        let canon_doc = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-            root,
-            &item.candidate.doc_path,
-        )
-        .map_err(|e| {
-            anyhow!(
-                "patch plan candidate doc_path rejected: `{}`: {e}",
-                item.candidate.doc_path
-            )
-        })?;
-
-        let edit = item.candidate.section_edit.clone().ok_or_else(|| {
-            anyhow!(
-                "patch plan candidate for `{}` missing required section_edit",
-                item.candidate.doc_path
-            )
-        })?;
-        if item.candidate.original_hash.trim().is_empty() {
-            bail!(
-                "patch plan candidate for `{}` missing required original_hash",
-                item.candidate.doc_path
-            );
-        }
-        if item.evidence_citations.is_empty() {
-            bail!(
-                "patch plan candidate for `{}` missing required evidence_citations",
-                item.candidate.doc_path
-            );
-        }
-        if !item.candidate.evidence_citations.is_empty()
-            && item.candidate.evidence_citations != item.evidence_citations
-        {
-            bail!(
-                "patch plan candidate for `{}` has mismatched evidence_citations between wrapper and candidate",
-                item.candidate.doc_path
-            );
-        }
-
-        let disk_md = vox_bounded_fs::read_utf8_path_capped(&canon_doc).with_context(|| {
-            format!(
-                "read on-disk doc `{}` for patch plan verification",
-                item.candidate.doc_path
-            )
-        })?;
-        let disk_hash = vox_doc_pipeline::claims::hasher::hash_normalized_code(&disk_md);
-        if item.candidate.original_hash.trim() != disk_hash {
-            bail!(
-                "patch plan candidate for `{}` failed original_hash verification (plan={}, disk={})",
-                item.candidate.doc_path,
-                item.candidate.original_hash.trim(),
-                disk_hash
-            );
-        }
-
-        let recomputed_patched =
-            apply_section_edit_preserving_eol(&item.candidate.doc_path, &disk_md, &edit)?;
-
-        let fresh_spans = vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-            root,
-            &item.candidate.doc_path,
-            &item.evidence_citations,
-        )
-        .map_err(|e| {
-            anyhow!(
-                "patch plan candidate for `{}` failed on-disk evidence span reload: {e}",
-                item.candidate.doc_path
-            )
-        })?;
-
-        let fresh_gate_report =
-            vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
-                root,
-                &item.candidate.doc_path,
-                &disk_md,
-                &recomputed_patched,
-                &item.evidence_citations,
-            );
-        if !fresh_gate_report.passed {
-            bail!(
-                "patch plan candidate for `{}` rejected by fresh 4-gate verification: {}",
-                item.candidate.doc_path,
-                fresh_gate_report.diagnostics.join("; ")
-            );
-        }
-
-        let allowed_refs =
-            grounded_backtick_symbols_from_spans(&edit.replacement_prose, &fresh_spans);
-        let cited_numbers =
-            vox_doc_pipeline::pipeline::openwiki_heal::extract_cited_numbers_from_evidence(
-                root,
-                &item.evidence_citations,
-            );
-        let section_guard = vox_search::kb_rewrite_guard::verify_section_rewrite(
-            &disk_md,
-            &recomputed_patched,
-            edit.line_start,
-            edit.line_end,
-            &allowed_refs,
-            &cited_numbers,
-        );
-        if !section_guard.passed {
-            bail!(
-                "patch plan candidate for `{}` rejected by fresh section rewrite guard: {:?}",
-                item.candidate.doc_path,
-                section_guard
-            );
-        }
-
-        item.candidate.unified_diff =
-            vox_doc_pipeline::pipeline::openwiki_heal::render_unified_diff(
-                &disk_md,
-                &recomputed_patched,
-                &item.candidate.doc_path,
-            );
-        item.candidate.patched_markdown = recomputed_patched;
-        item.candidate.gate_report = fresh_gate_report;
-        item.candidate.evidence_citations = item.evidence_citations.clone();
-        item.evidence_spans = fresh_spans;
-        validated.push(item);
-    }
-    Ok(validated)
-}
+#[cfg(test)]
+pub(super) use super::self_heal_patch_plan::SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION;
+pub use super::self_heal_patch_plan::{SelfHealPatchPlanFile, SelfHealStagingCandidate};
+pub(super) use super::self_heal_patch_plan::{
+    load_self_heal_patch_plan, write_self_heal_patch_plan,
+};
 
 /// Outcome of staging passing Tier-2 prose heal candidates into `kb_heal_proposals`.
 #[derive(Debug, Clone, Default)]
@@ -250,50 +30,30 @@ pub struct SelfHealStagingOutcome {
 
 pub(super) fn load_llm_verify_cache_for_heal_plan(
     cache_path: &Path,
-) -> Result<Option<vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache>> {
+) -> Result<Option<LlmVerifyCache>> {
     if !cache_path.exists() {
         return Ok(None);
     }
-    let parsed = vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::load_bounded(cache_path)?;
-    Ok(Some(parsed))
+    Ok(Some(LlmVerifyCache::load_bounded(cache_path)?))
 }
 
-/// Verify that a cached `Drifted` verdict still matches an exact live `HEAD` claim candidate
-/// (same line and composite cache key) and that every cached evidence citation is present in
-/// live `HEAD` deterministic resolution (`BLAST-03`).
-pub(super) fn match_live_head_drifted_claim(
+fn corroborate_drifted_verdict_citations(
     root: &Path,
-    registry: &vox_doc_pipeline::claims::GroundTruthRegistry,
-    cache_key: &str,
-    verdict: &vox_doc_pipeline::claims::llm_verifier::DocClaimVerdict,
-    live_claims: &[vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate],
-) -> std::result::Result<vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate, String> {
-    if verdict.verdict != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted {
+    registry: &GroundTruthRegistry,
+    claim: &DocClaimCandidate,
+    verdict: &DocClaimVerdict,
+) -> std::result::Result<(), String> {
+    if verdict.verdict != ClaimVerdictKind::Drifted {
         return Err(format!("verdict is {:?}, not Drifted", verdict.verdict));
     }
     if verdict.evidence_citations.is_empty() {
         return Err("verdict has empty evidence_citations".to_string());
     }
-    let live_claim = live_claims
-        .iter()
-        .find(|c| {
-            c.line == verdict.line
-                && vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache::key_for_claim(c)
-                    == cache_key
-        })
-        .ok_or_else(|| {
-            format!(
-                "no live HEAD claim matches line {} and cache key `{cache_key}`",
-                verdict.line
-            )
-        })?;
-
-    let det =
-        vox_doc_pipeline::claims::self_heal_bot::verify_claim_grounded(root, registry, live_claim);
+    let det = self_heal_bot::verify_claim_grounded(root, registry, claim);
     if det.evidence_citations.is_empty() {
         return Err(format!(
             "live HEAD deterministic resolution produced no evidence citations for `{}`:L{}",
-            verdict.doc_path, verdict.line
+            claim.doc_path, claim.line
         ));
     }
     for cit in &verdict.evidence_citations {
@@ -304,7 +64,118 @@ pub(super) fn match_live_head_drifted_claim(
             ));
         }
     }
-    Ok(live_claim.clone())
+    Ok(())
+}
+
+fn is_eligible_self_heal_doc_rel(rel: &str) -> bool {
+    rel.starts_with("docs/src/")
+        && !rel.split('/').any(|seg| seg == "..")
+        && !rel.contains("/archive/")
+        && !rel.contains("/.well-known/")
+        && !rel.ends_with(".generated.md")
+        && !rel.ends_with(".generated.mdx")
+        && (rel.ends_with(".md") || rel.ends_with(".mdx"))
+}
+
+fn normalize_doc_rel(root: &Path, path: &Path) -> Option<String> {
+    let rel_path = if path.is_absolute() {
+        path.strip_prefix(root).ok()?
+    } else {
+        path
+    };
+    let norm = rel_path.to_string_lossy().replace('\\', "/");
+    Some(norm.trim_start_matches("./").to_string())
+}
+
+fn walk_eligible_self_heal_docs(root: &Path, filter_paths: Option<&[PathBuf]>) -> Vec<String> {
+    let mut docs = Vec::new();
+    if let Some(paths) = filter_paths {
+        for p in paths {
+            if let Some(rel) = normalize_doc_rel(root, p)
+                && is_eligible_self_heal_doc_rel(&rel)
+            {
+                docs.push(rel);
+            }
+        }
+    } else if root.join("docs/src").is_dir() {
+        for entry in walkdir::WalkDir::new(root.join("docs/src"))
+            .follow_links(false)
+            .into_iter()
+            .flatten()
+        {
+            if !entry.path_is_symlink()
+                && entry.file_type().is_file()
+                && let Some(rel) = normalize_doc_rel(root, entry.path())
+                && is_eligible_self_heal_doc_rel(&rel)
+            {
+                docs.push(rel);
+            }
+        }
+    }
+    docs.sort();
+    docs.dedup();
+    docs
+}
+
+/// Walk live-`HEAD` eligible docs and look up every extracted claim in `cache` via `cache.get`
+/// so shared content-addressed cache entries across multiple docs are never dropped (`CR-#8`).
+pub(super) fn collect_live_head_drifted_claims(
+    root: &Path,
+    registry: &GroundTruthRegistry,
+    cache: &mut LlmVerifyCache,
+    filter_paths: Option<&[PathBuf]>,
+) -> Vec<(DocClaimCandidate, Vec<String>)> {
+    let has_drifted = cache
+        .entries
+        .values()
+        .any(|v| v.verdict == ClaimVerdictKind::Drifted && !v.evidence_citations.is_empty());
+    if !has_drifted {
+        return Vec::new();
+    }
+
+    let mut memo: HashMap<String, Option<String>> = HashMap::new();
+    let mut matched = Vec::new();
+
+    for doc_rel in walk_eligible_self_heal_docs(root, filter_paths) {
+        let canon_doc = match validate_jailed_doc_path(root, &doc_rel) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("warning: {doc_rel}: doc path rejected: {e}");
+                continue;
+            }
+        };
+        let disk_md = match vox_bounded_fs::read_utf8_path_capped(&canon_doc) {
+            Ok(md) => md,
+            Err(e) => {
+                eprintln!("warning: {doc_rel}: failed to read on-disk doc: {e}");
+                continue;
+            }
+        };
+        let live_claims = self_heal_bot::extract_doc_claims_at_head(
+            root, registry, &doc_rel, &disk_md, &mut memo,
+        );
+        for claim in live_claims {
+            let Some(verdict) = cache.get(&claim) else {
+                continue;
+            };
+            if verdict.verdict != ClaimVerdictKind::Drifted || verdict.evidence_citations.is_empty()
+            {
+                continue;
+            }
+            if let Err(reason) =
+                corroborate_drifted_verdict_citations(root, registry, &claim, &verdict)
+            {
+                eprintln!(
+                    "warning: {}:L{}: refusing stale/poisoned Drifted cache entry: {reason}",
+                    claim.doc_path, claim.line
+                );
+                continue;
+            }
+            matched.push((claim, verdict.evidence_citations));
+        }
+    }
+
+    matched
 }
 
 pub(super) fn is_ephemeral_ci_stage(from_patch_plan: bool) -> bool {
@@ -314,7 +185,7 @@ pub(super) fn is_ephemeral_ci_stage(from_patch_plan: bool) -> bool {
 pub(super) fn staging_proposal_id(
     repository_id: &str,
     doc_path: &str,
-    edit: &vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit,
+    edit: &Tier2SectionEdit,
 ) -> String {
     let slug = doc_path.trim_matches('/').replace('/', "-");
     format!(
@@ -368,8 +239,8 @@ pub(super) fn finalize_self_heal_staging_result_with_mode(
 
 pub(super) fn grounded_backtick_symbols_from_spans(
     prose: &str,
-    spans: &[vox_doc_pipeline::claims::llm_verifier::EvidenceSpan],
-) -> std::collections::BTreeSet<String> {
+    spans: &[EvidenceSpan],
+) -> BTreeSet<String> {
     vox_doc_pipeline::claims::llm_verifier::grounded_backtick_symbols_from_spans(prose, spans)
 }
 
@@ -399,7 +270,7 @@ pub async fn stage_candidates_into_voxdb(
             ));
             continue;
         };
-        let loaded_spans = match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
+        let loaded_spans = match load_evidence_spans_jailed(
             root,
             &item.candidate.doc_path,
             &item.evidence_citations,
@@ -413,11 +284,9 @@ pub async fn stage_candidates_into_voxdb(
                 continue;
             }
         };
-        let spans = &loaded_spans[..];
-
         let prop_id = staging_proposal_id(repository_id, &item.candidate.doc_path, edit);
         let resolved_graph_symbols =
-            grounded_backtick_symbols_from_spans(&edit.replacement_prose, spans);
+            grounded_backtick_symbols_from_spans(&edit.replacement_prose, &loaded_spans);
         let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
             passed: item.candidate.gate_report.passed,
             rewrite_guard_passed: item.candidate.gate_report.rewrite_guard_passed,
@@ -463,158 +332,79 @@ pub(super) fn collect_self_heal_candidates(
     args: &DocsAuditArgs,
 ) -> Result<Vec<SelfHealStagingCandidate>> {
     let mut candidates_to_stage = Vec::new();
-    let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
-    // Synthesize and 4-gate-verify section/paragraph diffs from Drifted NLI cache entries
+    let registry = GroundTruthRegistry::load(root)?;
     let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
     let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
     let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
 
-    if let Some(cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
-        let mut memo: std::collections::HashMap<String, Option<String>> =
-            std::collections::HashMap::new();
-        let mut claims_by_doc: std::collections::HashMap<
-            String,
-            Vec<vox_doc_pipeline::claims::llm_verifier::DocClaimCandidate>,
-        > = std::collections::HashMap::new();
-
-        for (cache_key, verdict) in &cache.entries {
-            if verdict.verdict != vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
-                || verdict.evidence_citations.is_empty()
-            {
-                continue;
-            }
-            let canon_doc = match vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-                root,
-                &verdict.doc_path,
-            ) {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!(
-                        "warning: {}:L{}: doc path rejected: {e}",
-                        verdict.doc_path, verdict.line
-                    );
-                    continue;
-                }
-            };
-            let live_claims = match claims_by_doc.entry(verdict.doc_path.clone()) {
-                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-                std::collections::hash_map::Entry::Vacant(entry) => {
-                    let disk_md = match vox_bounded_fs::read_utf8_path_capped(&canon_doc) {
-                        Ok(md) => md,
-                        Err(e) => {
-                            eprintln!(
-                                "warning: {}:L{}: failed to read on-disk doc: {e}",
-                                verdict.doc_path, verdict.line
-                            );
-                            continue;
-                        }
-                    };
-                    let extracted =
-                        vox_doc_pipeline::claims::self_heal_bot::extract_doc_claims_at_head(
-                            root,
-                            &registry,
-                            &verdict.doc_path,
-                            &disk_md,
-                            &mut memo,
-                        );
-                    entry.insert(extracted)
-                }
-            };
-            if let Err(reason) =
-                match_live_head_drifted_claim(root, &registry, cache_key, verdict, live_claims)
-            {
-                eprintln!(
-                    "warning: {}:L{}: refusing stale/poisoned Drifted cache entry: {reason}",
-                    verdict.doc_path, verdict.line
-                );
-                continue;
-            }
-            let spans = match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-                root,
-                &verdict.doc_path,
-                &verdict.evidence_citations,
-            ) {
+    if let Some(mut cache) = load_llm_verify_cache_for_heal_plan(&cache_path)? {
+        for (claim, citations) in
+            collect_live_head_drifted_claims(root, &registry, &mut cache, args.paths.as_deref())
+        {
+            let spans = match load_evidence_spans_jailed(root, &claim.doc_path, &citations) {
                 Ok(s) => s,
                 Err(e) => {
                     eprintln!(
                         "warning: {}:L{}: evidence load failed: {e}",
-                        verdict.doc_path, verdict.line
+                        claim.doc_path, claim.line
                     );
                     continue;
                 }
             };
-            match vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
+            match synthesize_section_scoped_prose_heal(
                 root,
-                &verdict.doc_path,
-                verdict.line,
-                &verdict.evidence_citations,
+                &claim.doc_path,
+                claim.line,
+                &citations,
                 &spans,
                 &rewriter,
                 Some(&judge),
             ) {
                 Ok(cand) => candidates_to_stage.push(SelfHealStagingCandidate {
                     candidate: cand,
-                    evidence_citations: verdict.evidence_citations.clone(),
+                    evidence_citations: citations,
                     evidence_spans: spans,
                 }),
-                Err(e) => {
-                    eprintln!(
-                        "warning: {}:L{}: section prose heal skipped: {e}",
-                        verdict.doc_path, verdict.line
-                    );
-                }
+                Err(e) => eprintln!(
+                    "warning: {}:L{}: section prose heal skipped: {e}",
+                    claim.doc_path, claim.line
+                ),
             }
         }
     }
 
-    // Also plan retired symbol fixes that are autofix eligible, preserving exact :Lstart-Lend citations
     if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
-        let mut checked_docs = std::collections::BTreeSet::new();
+        let mut checked_docs = BTreeSet::new();
         for m in pages {
             if checked_docs.insert(m.extracted.source_file.clone()) {
-                if let Err(e) = vox_doc_pipeline::claims::llm_verifier::validate_jailed_doc_path(
-                    root,
-                    &m.extracted.source_file,
-                ) {
+                if let Err(e) = validate_jailed_doc_path(root, &m.extracted.source_file) {
                     eprintln!(
                         "warning: {}: doc path rejected: {e}",
                         m.extracted.source_file
                     );
                     continue;
                 }
-                match vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
-                    root,
-                    &registry,
-                    &m.extracted.source_file,
-                ) {
+                match plan_retired_symbol_fixes(root, &registry, &m.extracted.source_file) {
                     Ok(fixes) => {
                         for fix in fixes {
                             let citations = fix.evidence_citations.clone();
-                            match vox_doc_pipeline::claims::llm_verifier::load_evidence_spans_jailed(
-                                root,
-                                &fix.doc_path,
-                                &citations,
-                            ) {
+                            match load_evidence_spans_jailed(root, &fix.doc_path, &citations) {
                                 Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
                                     candidate: fix,
                                     evidence_citations: citations,
                                     evidence_spans: spans,
                                 }),
-                                Err(e) => {
-                                    eprintln!(
-                                        "warning: {}: retired-symbol evidence load failed: {e}",
-                                        fix.doc_path
-                                    );
-                                }
+                                Err(e) => eprintln!(
+                                    "warning: {}: retired-symbol evidence load failed: {e}",
+                                    fix.doc_path
+                                ),
                             }
                         }
                     }
-                    Err(e) => {
-                        eprintln!(
-                            "warning: {}: plan_retired_symbol_fixes failed: {e}",
-                            m.extracted.source_file
-                        );
-                    }
+                    Err(e) => eprintln!(
+                        "warning: {}: plan_retired_symbol_fixes failed: {e}",
+                        m.extracted.source_file
+                    ),
                 }
             }
         }
@@ -634,6 +424,32 @@ mod tests {
         ProseSectionSlice, SectionProseRewriter, plan_retired_symbol_fixes,
         synthesize_section_scoped_prose_heal,
     };
+
+    fn match_live_head_drifted_claim(
+        root: &Path,
+        registry: &GroundTruthRegistry,
+        cache_key: &str,
+        verdict: &DocClaimVerdict,
+        live_claims: &[DocClaimCandidate],
+    ) -> std::result::Result<DocClaimCandidate, String> {
+        if verdict.verdict != ClaimVerdictKind::Drifted {
+            return Err(format!("verdict is {:?}, not Drifted", verdict.verdict));
+        }
+        if verdict.evidence_citations.is_empty() {
+            return Err("verdict has empty evidence_citations".to_string());
+        }
+        let live_claim = live_claims
+            .iter()
+            .find(|c| c.line == verdict.line && LlmVerifyCache::key_for_claim(c) == cache_key)
+            .ok_or_else(|| {
+                format!(
+                    "no live HEAD claim matches line {} and cache key `{cache_key}`",
+                    verdict.line
+                )
+            })?;
+        corroborate_drifted_verdict_citations(root, registry, live_claim, verdict)?;
+        Ok(live_claim.clone())
+    }
 
     #[tokio::test]
     async fn stage_candidates_into_voxdb_uses_section_targets_preserves_retired_line_citations_and_surfaces_errors()
@@ -806,251 +622,63 @@ mod tests {
     }
 
     #[test]
-    fn self_heal_patch_plan_round_trips_and_rejects_bad_schema_or_jailed_escape() {
-        use crate::audit::{
-            SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION, SelfHealPatchPlanFile, SelfHealStagingCandidate,
-            load_self_heal_patch_plan, write_self_heal_patch_plan,
+    fn collect_live_head_drifted_claims_preserves_shared_cache_entry_across_multiple_docs() {
+        use vox_doc_pipeline::claims::llm_verifier::{
+            ClaimVerdictKind, DocClaimVerdict, LlmVerifyCache,
         };
-        use vox_doc_pipeline::claims::hasher::hash_normalized_code;
-        use vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit;
+        use vox_doc_pipeline::claims::self_heal_bot::extract_doc_claims_at_head;
 
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path();
-        std::fs::create_dir_all(root.join("docs/src/guide")).expect("mkdir docs/src/guide");
-        std::fs::create_dir_all(root.join("crates/foo/src")).expect("mkdir crates/foo/src");
-        std::fs::write(
-            root.join("crates/foo/src/lib.rs"),
-            "pub const TIMEOUT_SECS: u64 = 45;\npub fn valid_fn() {}\n",
-        )
-        .expect("write lib.rs");
-        let disk_md = "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nPipeline timeout must never exceed 30 seconds.\n";
-        std::fs::write(root.join("docs/src/guide/a.md"), disk_md).expect("write a.md");
-        let disk_hash = hash_normalized_code(disk_md);
-
-        let valid = SelfHealStagingCandidate {
-            candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate {
-                doc_path: "docs/src/guide/a.md".into(),
-                summary: "test heal".into(),
-                unified_diff: "--- a\n+++ b\n".into(),
-                original_hash: disk_hash.clone(),
-                patched_markdown: "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nPipeline timeout must never exceed 45 seconds.\n".into(),
-                evidence_citations: vec!["[crates/foo/src/lib.rs:L1-L2]".into()],
-                gate_report: vox_doc_pipeline::pipeline::openwiki_heal::Tier2GateReport {
-                    passed: true,
-                    rewrite_guard_passed: true,
-                    doc_lint_passed: true,
-                    diagram_check_passed: true,
-                    doctest_passed: true,
-                    diagnostics: vec![],
-                },
-                draft_pr: None,
-                section_edit: Some(Tier2SectionEdit {
-                    line_start: 8,
-                    line_end: 8,
-                    replacement_prose: "Pipeline timeout must never exceed 45 seconds.".into(),
-                }),
-            },
-            evidence_citations: vec!["[crates/foo/src/lib.rs:L1-L2]".into()],
-            evidence_spans: vec![],
-        };
-        let mut failing_gate = valid.clone();
-        failing_gate.candidate.gate_report.passed = false;
-
-        let plan_path = root.join("patch-plan.v1.json");
-        let count = write_self_heal_patch_plan(&plan_path, &[valid.clone(), failing_gate])
-            .expect("write patch plan");
-        assert_eq!(count, 1, "only passing gate candidates must be written");
-
-        let loaded = load_self_heal_patch_plan(root, &plan_path).expect("load patch plan");
-        assert_eq!(loaded.len(), 1);
-        assert_eq!(loaded[0].candidate.doc_path, "docs/src/guide/a.md");
-        assert_eq!(loaded[0].evidence_spans.len(), 1);
-        assert!(loaded[0].evidence_spans[0].text.contains("TIMEOUT_SECS"));
-
-        // Unsupported schema_version must fail closed.
-        let bad_schema = serde_json::json!({ "schema_version": 99, "candidates": [] });
-        std::fs::write(&plan_path, bad_schema.to_string()).expect("write bad schema");
-        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
-
-        // Path traversal outside docs/src/ must fail closed.
-        let mut escaped = valid;
-        escaped.candidate.doc_path = "docs/src/../../secret.md".into();
-        let bad_plan = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![escaped],
-        };
-        std::fs::write(&plan_path, serde_json::to_string(&bad_plan).unwrap())
-            .expect("write escaped plan");
-        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
-    }
-
-    #[test]
-    fn load_self_heal_patch_plan_recomputes_tampered_markdown_rejects_bad_hash_and_reruns_four_gates()
-     {
-        use vox_doc_pipeline::claims::hasher::hash_normalized_code;
-        use vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit;
-
-        let dir = tempfile::tempdir().expect("tempdir");
-        let root = dir.path();
+        std::fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
         std::fs::create_dir_all(root.join("docs/src/guide")).unwrap();
-        std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::write(
-            root.join("src/lib.rs"),
-            "pub const TIMEOUT_SECS: u64 = 45;\npub const ZERO: u8 = 0;\npub fn real_api() {}\n",
+            root.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
         )
         .unwrap();
+        std::fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            "pub const TIMEOUT_SECS: u64 = 45;\n",
+        )
+        .unwrap();
+        let doc_a = "docs/src/guide/a.md";
+        let doc_b = "docs/src/guide/b.md";
+        let md_a = "---\ntitle: \"A\"\nstatus: \"current\"\n---\n\nThe timeout in `crates/vox-demo/src/lib.rs` is 30 seconds.\n";
+        let md_b = "---\ntitle: \"B\"\nstatus: \"current\"\n---\n\n# Guide B\n\nIntro line.\n\nThe timeout in `crates/vox-demo/src/lib.rs` is 30 seconds.\n";
+        std::fs::write(root.join(doc_a), md_a).unwrap();
+        std::fs::write(root.join(doc_b), md_b).unwrap();
 
-        // Use CRLF on disk to verify LF/CRLF preservation during recomputation.
-        let disk_md = "---\r\ntitle: \"Guide\"\r\nstatus: \"current\"\r\n---\r\n\r\n# Guide\r\n\r\nPipeline timeout must never exceed 30 seconds.\r\n";
-        std::fs::write(root.join("docs/src/guide/a.md"), disk_md).unwrap();
-        let disk_hash = hash_normalized_code(disk_md);
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root).expect("registry");
+        let mut memo = std::collections::HashMap::new();
+        let claims_a = extract_doc_claims_at_head(root, &registry, doc_a, md_a, &mut memo);
+        assert_eq!(claims_a.len(), 1);
 
-        let base_candidate = || SelfHealStagingCandidate {
-            candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate {
-                doc_path: "docs/src/guide/a.md".into(),
-                summary: "heal timeout".into(),
-                unified_diff: "tampered diff".into(),
-                original_hash: disk_hash.clone(),
-                patched_markdown: "COMPLETELY TAMPERED ARBITRARY CONTENT\n".into(),
-                evidence_citations: vec!["[src/lib.rs:L1-L3]".into()],
-                gate_report: vox_doc_pipeline::pipeline::openwiki_heal::Tier2GateReport {
-                    passed: true,
-                    rewrite_guard_passed: true,
-                    doc_lint_passed: true,
-                    diagram_check_passed: true,
-                    doctest_passed: true,
-                    diagnostics: vec![],
-                },
-                draft_pr: None,
-                section_edit: Some(Tier2SectionEdit {
-                    line_start: 8,
-                    line_end: 8,
-                    replacement_prose:
-                        "Pipeline timeout must never exceed 45 seconds (`real_api`).".into(),
-                }),
+        // Single content-addressed cache entry recorded under doc_a only.
+        let mut cache = LlmVerifyCache::default();
+        cache.insert(
+            &claims_a[0],
+            DocClaimVerdict {
+                doc_path: doc_a.to_string(),
+                line: claims_a[0].line,
+                verdict: ClaimVerdictKind::Drifted,
+                evidence_citations: vec!["[crates/vox-demo/src/lib.rs:L1-L1]".to_string()],
+                rationale: "45 != 30".to_string(),
+                estimated_tokens: 15,
             },
-            evidence_citations: vec!["[src/lib.rs:L1-L3]".into()],
-            evidence_spans: vec![EvidenceSpan {
-                citation: "[src/lib.rs:L1-L3]".into(),
-                text: "forged_symbol_not_on_disk".into(),
-            }],
-        };
-
-        let plan_path = root.join("plan.json");
-
-        // 1. Tampered patched_markdown and tampered evidence_spans are ignored & recomputed from disk + section_edit
-        let plan_tampered_md = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![base_candidate()],
-        };
-        std::fs::write(
-            &plan_path,
-            serde_json::to_string(&plan_tampered_md).unwrap(),
-        )
-        .unwrap();
-        let loaded = load_self_heal_patch_plan(root, &plan_path).expect("recompute tampered md");
-        assert_eq!(loaded.len(), 1);
-        assert!(
-            !loaded[0]
-                .candidate
-                .patched_markdown
-                .contains("COMPLETELY TAMPERED")
         );
-        assert!(
-            loaded[0]
-                .candidate
-                .patched_markdown
-                .contains("Pipeline timeout must never exceed 45 seconds (`real_api`).\r\n"),
-            "recomputed markdown must preserve CRLF: {:?}",
-            loaded[0].candidate.patched_markdown
-        );
-        assert!(
-            !loaded[0].evidence_spans[0]
-                .text
-                .contains("forged_symbol_not_on_disk"),
-            "serialized evidence_spans must be ignored and reloaded from disk"
-        );
-        assert!(loaded[0].evidence_spans[0].text.contains("TIMEOUT_SECS"));
+        assert_eq!(cache.entries.len(), 1);
 
-        // 2. Mismatched original_hash fails closed
-        let mut bad_hash = base_candidate();
-        bad_hash.candidate.original_hash = "0000deadbeef".into();
-        let plan_bad_hash = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![bad_hash],
-        };
-        std::fs::write(&plan_path, serde_json::to_string(&plan_bad_hash).unwrap()).unwrap();
-        let hash_err = load_self_heal_patch_plan(root, &plan_path).unwrap_err();
-        assert!(
-            hash_err.to_string().contains("original_hash"),
-            "expected original_hash error, got: {hash_err:#}"
+        let matched = collect_live_head_drifted_claims(root, &registry, &mut cache, None);
+        assert_eq!(
+            matched.len(),
+            2,
+            "both docs sharing the content-addressed Drifted claim must be matched: {matched:?}"
         );
-
-        // 3. Missing section_edit or out-of-range section_edit fails closed
-        let mut missing_edit = base_candidate();
-        missing_edit.candidate.section_edit = None;
-        let plan_missing_edit = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![missing_edit],
-        };
-        std::fs::write(
-            &plan_path,
-            serde_json::to_string(&plan_missing_edit).unwrap(),
-        )
-        .unwrap();
-        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
-
-        let mut oob_edit = base_candidate();
-        oob_edit.candidate.section_edit = Some(Tier2SectionEdit {
-            line_start: 8,
-            line_end: 99,
-            replacement_prose: "Pipeline timeout must never exceed 45 seconds.".into(),
-        });
-        let plan_oob = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![oob_edit],
-        };
-        std::fs::write(&plan_path, serde_json::to_string(&plan_oob).unwrap()).unwrap();
-        assert!(load_self_heal_patch_plan(root, &plan_path).is_err());
-
-        // 4. Tampered/failing body rewrite (dropped negation + ungrounded symbol) rejected even when
-        //    serialized gate_report.passed == true!
-        let mut bad_rewrite = base_candidate();
-        bad_rewrite.candidate.section_edit = Some(Tier2SectionEdit {
-            line_start: 8,
-            line_end: 8,
-            replacement_prose:
-                "Pipeline timeout may exceed 45 seconds (`forged_symbol_not_on_disk`).".into(),
-        });
-        let plan_bad_rewrite = SelfHealPatchPlanFile {
-            schema_version: SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION,
-            candidates: vec![bad_rewrite],
-        };
-        std::fs::write(
-            &plan_path,
-            serde_json::to_string(&plan_bad_rewrite).unwrap(),
-        )
-        .unwrap();
-        let gate_err = load_self_heal_patch_plan(root, &plan_path).unwrap_err();
-        assert!(
-            gate_err.to_string().contains("4-gate"),
-            "expected 4-gate rejection, got: {gate_err:#}"
-        );
-
-        // 5. Ephemeral CI staging mode tolerates DB failure and partial errors without aborting
-        assert!(
-            finalize_self_heal_staging_result_with_mode(Err(anyhow!("no host db")), true).is_ok()
-        );
-        let partial = finalize_self_heal_staging_result_with_mode(
-            Ok(SelfHealStagingOutcome {
-                staged_ids: vec!["p1".into()],
-                errors: vec!["p2 failed".into()],
-            }),
-            true,
-        )
-        .expect("ephemeral CI tolerates single candidate staging error");
-        assert_eq!(partial.staged_ids, vec!["p1"]);
-        assert_eq!(partial.errors, vec!["p2 failed"]);
+        assert_eq!(matched[0].0.doc_path, doc_a);
+        assert_eq!(matched[0].0.line, 6);
+        assert_eq!(matched[1].0.doc_path, doc_b);
+        assert_eq!(matched[1].0.line, 10);
     }
 
     #[test]

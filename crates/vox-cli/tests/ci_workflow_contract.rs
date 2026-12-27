@@ -991,6 +991,16 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "refresh-drift-reports must set timeout-minutes: 30"
     );
     assert_eq!(
+        job["concurrency"]["group"].as_str(),
+        Some("openwiki-bot-draft-pr-writer"),
+        "refresh-drift-reports must serialize PR writes via job-level openwiki-bot-draft-pr-writer"
+    );
+    assert_eq!(
+        job["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(false),
+        "refresh-drift-reports job concurrency must set cancel-in-progress: false"
+    );
+    assert_eq!(
         job["permissions"]["contents"].as_str(),
         Some("write"),
         "refresh-drift-reports requires contents: write"
@@ -1021,6 +1031,11 @@ fn docs_drift_refresh_opens_draft_pr_only() {
             step["uses"].as_str(),
             Some("actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"),
             "docs-drift-refresh.yml must pin immutable actions/checkout SHA"
+        );
+        assert_eq!(
+            step["with"]["ref"].as_str(),
+            Some("${{ github.sha }}"),
+            "docs-drift-refresh.yml checkout must pin ref: ${{{{ github.sha }}}}"
         );
         assert_eq!(
             step["with"]["fetch-depth"].as_u64(),
@@ -1463,6 +1478,16 @@ fn self_heal_has_no_write_job() {
             .is_some_and(|v| v.contains("secrets.GEMINI_API_KEY")),
         "verify-llm step must pass secrets.GEMINI_API_KEY"
     );
+    let verify_llm_run = verify_llm_step["run"]
+        .as_str()
+        .expect("verify-llm step must define run:");
+    assert!(
+        verify_llm_run.contains("contracts/reports/docs-freshness/ledger.v1.json")
+            && verify_llm_run.contains(".head_commit")
+            && verify_llm_run.contains("git merge-base --is-ancestor")
+            && verify_llm_run.contains("--verify-since-commit"),
+        "verify-claims-readonly must validate ledger.v1.json head_commit ancestry for --verify-since-commit"
+    );
     assert!(
         verify_steps.iter().any(|s| {
             s["uses"]
@@ -1498,6 +1523,16 @@ fn self_heal_has_no_write_job() {
         Some("write"),
         "open-self-heal-draft-prs requires pull-requests: write"
     );
+    assert_eq!(
+        draft_job["concurrency"]["group"].as_str(),
+        Some("openwiki-bot-draft-pr-writer"),
+        "open-self-heal-draft-prs must serialize PR writes via job-level openwiki-bot-draft-pr-writer"
+    );
+    assert_eq!(
+        draft_job["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(false),
+        "open-self-heal-draft-prs job concurrency must set cancel-in-progress: false"
+    );
     let draft_steps = draft_job["steps"].as_sequence().unwrap();
     assert!(
         draft_steps.iter().any(|s| {
@@ -1510,13 +1545,30 @@ fn self_heal_has_no_write_job() {
         }),
         "open-self-heal-draft-prs must download the refreshed llm-verify-cache.v1.json artifact from Job 1"
     );
-    assert!(
-        draft_steps.iter().any(|s| {
+    let hydrate_metrics_idx = draft_steps
+        .iter()
+        .position(|s| {
+            s["run"].as_str().is_some_and(|r| {
+                r.contains(
+                    "origin/bot/docs-self-heal-state:contracts/reports/docs-freshness/bot-metrics.v1.json",
+                ) && r.contains("1048576")
+                    && r.contains(".open_draft_branches | type == \"object\"")
+            })
+        })
+        .expect(
+            "open-self-heal-draft-prs must hydrate prior bot-metrics.v1.json from bot/docs-self-heal-state (bounded <= 1048576 bytes)",
+        );
+    let sync_metrics_idx = draft_steps
+        .iter()
+        .position(|s| {
             s["run"]
                 .as_str()
                 .is_some_and(|r| r.contains("audit docs --sync-bot-metrics"))
-        }),
-        "open-self-heal-draft-prs must run audit docs --sync-bot-metrics"
+        })
+        .expect("open-self-heal-draft-prs must run audit docs --sync-bot-metrics");
+    assert!(
+        hydrate_metrics_idx < sync_metrics_idx,
+        "open-self-heal-draft-prs must hydrate prior bot-metrics.v1.json before running --sync-bot-metrics"
     );
     let fix_drafts_step = draft_steps
         .iter()
@@ -1677,6 +1729,33 @@ fn setup_rust_and_docs_quality_pin_full_shas() {
         .expect("read docs-quality.yml");
     let dq_doc: serde_yaml::Value =
         serde_yaml::from_str(&docs_quality).expect("docs-quality.yml must parse as YAML");
+    assert_eq!(
+        dq_doc["permissions"]["contents"].as_str(),
+        Some("read"),
+        "docs-quality.yml top-level permissions.contents must be read"
+    );
+    assert!(
+        dq_doc["permissions"]["pull-requests"].is_null(),
+        "docs-quality.yml must NOT grant pull-requests permission at workflow top level"
+    );
+    assert_eq!(
+        dq_doc["jobs"]["docs-quality"]["permissions"]["contents"].as_str(),
+        Some("read"),
+        "docs-quality job must set permissions.contents: read"
+    );
+    assert_eq!(
+        dq_doc["jobs"]["docs-quality"]["permissions"]["pull-requests"].as_str(),
+        Some("write"),
+        "docs-quality job must set permissions.pull-requests: write"
+    );
+    assert!(
+        dq_doc["jobs"]["generator-drift"]["permissions"]["pull-requests"].is_null(),
+        "generator-drift job must stay strictly read-only without pull-requests: write"
+    );
+    assert!(
+        docs_quality.contains("pnpm dlx markdownlint-cli2@0.25.0"),
+        "docs-quality.yml must pin markdownlint-cli2@0.25.0"
+    );
     for (job_key, job_val) in dq_doc["jobs"].as_mapping().expect("docs-quality jobs") {
         let Some(steps) = job_val["steps"].as_sequence() else {
             continue;

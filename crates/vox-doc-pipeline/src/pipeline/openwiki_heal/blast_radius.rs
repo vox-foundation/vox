@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -194,7 +193,7 @@ pub fn resolve_blast_radius_with_snapshot(
     let mut impacted: Vec<ImpactedDocTarget> = Vec::new();
     for doc_rel in doc_files {
         let full = repo_root.join(&doc_rel);
-        let Ok(md) = fs::read_to_string(&full) else {
+        let Ok(md) = vox_bounded_fs::read_utf8_path_capped(&full) else {
             continue;
         };
         let mut reasons: BTreeSet<String> = BTreeSet::new();
@@ -312,7 +311,9 @@ fn gather_doc_candidates(dir: &Path, repo_root: &Path, out: &mut Vec<String>) {
         .flatten()
     {
         let p = entry.path();
-        if !p.is_file() || !matches!(p.extension().and_then(|e| e.to_str()), Some("md" | "mdx")) {
+        if !entry.file_type().is_file()
+            || !matches!(p.extension().and_then(|e| e.to_str()), Some("md" | "mdx"))
+        {
             continue;
         }
         let rel = p

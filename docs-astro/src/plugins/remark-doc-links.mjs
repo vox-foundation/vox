@@ -82,6 +82,36 @@ function resolveManagedRedirect(route, managedRedirects) {
 }
 
 /**
+ * Verifies that an existing target path's resolved realpath stays inside the realpath of `ctx.repoRoot`.
+ * Throws in strict mode on symlink escape; warns and returns false in non-strict mode.
+ */
+function checkRealpathInsideRepo(absTarget, url, fromFile, ctx, kind) {
+  let realRepoRoot;
+  let realTarget;
+  try {
+    realRepoRoot = realpathSync(ctx.repoRoot);
+    realTarget = realpathSync(absTarget);
+  } catch (err) {
+    const msg = `remark-doc-links: Failed to resolve realpath for ${kind} '${url}' in '${fromFile}': ${err.message}`;
+    if (ctx.strict) {
+      throw new Error(msg);
+    }
+    console.warn(`[${msg}]`);
+    return false;
+  }
+  const realRel = relative(realRepoRoot, realTarget).replace(/\\/g, '/');
+  if (realRel.startsWith('..') || isAbsolute(realRel)) {
+    const msg = `remark-doc-links: ${kind} '${url}' in '${fromFile}' resolves outside repository root via symlink: '${realTarget}'`;
+    if (ctx.strict) {
+      throw new Error(msg);
+    }
+    console.warn(`[${msg}]`);
+    return false;
+  }
+  return true;
+}
+
+/**
  * Rewrites a relative image URL in an out-of-tree mounted page to GitHub raw URL.
  */
 export function rewriteImageUrl(url, fromFile, ctx) {
@@ -136,6 +166,8 @@ export function rewriteImageUrl(url, fromFile, ctx) {
 
   if (!existsSync(absTarget)) {
     console.warn(`[remark-doc-links] Mounted page image target not found: '${url}' in '${fromFile}'`);
+  } else if (!checkRealpathInsideRepo(absTarget, url, fromFile, ctx, 'Image')) {
+    return url;
   }
 
   const cleanRepoRel = relToRepo.replace(/^\/+/, '');
@@ -238,6 +270,10 @@ export function resolveDocLink(url, fromFile, ctx) {
       }
       return { href: `${ctx.repoUrl}/tree/main/${cleanRepoRel}${queryString}${finalFragment}` };
     }
+    return null;
+  }
+
+  if (!checkRealpathInsideRepo(absTarget, url, fromFile, ctx, 'Link')) {
     return null;
   }
 
@@ -347,10 +383,37 @@ export function remarkDocLinks(options = {}) {
       // Fallback
     }
 
+    let realRepoRoot = repoRoot;
+    try {
+      realRepoRoot = realpathSync(repoRoot);
+    } catch {
+      // Fallback
+    }
+
     let effectiveFile = realFilePath;
     const frontmatter = file?.data?.astro?.frontmatter;
     if (frontmatter && typeof frontmatter.mounted_from === 'string' && frontmatter.mounted_from.trim()) {
-      effectiveFile = resolve(repoRoot, frontmatter.mounted_from);
+      const candidate = resolve(repoRoot, frontmatter.mounted_from.trim());
+      const rel = relative(repoRoot, candidate).replace(/\\/g, '/');
+      const withinRepo = rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+      const allowedByMounts = !mountsMap || mountsMap.size === 0 || mountsMap.has(rel);
+      if (withinRepo && allowedByMounts) {
+        let symlinkSafe = true;
+        if (existsSync(candidate)) {
+          try {
+            const realCandidate = realpathSync(candidate);
+            const realRel = relative(realRepoRoot, realCandidate).replace(/\\/g, '/');
+            if (realRel.startsWith('..') || isAbsolute(realRel)) {
+              symlinkSafe = false;
+            }
+          } catch {
+            symlinkSafe = false;
+          }
+        }
+        if (symlinkSafe) {
+          effectiveFile = candidate;
+        }
+      }
     } else {
       const normalizedPath = filePath.replace(/\\/g, '/');
       const relMatch = normalizedPath.match(/\/repo\/([^/]+)\.(md|mdx)$/);

@@ -2664,7 +2664,7 @@
       "status": "new",
       "notes": "Env var VOX_AUTO_HEAL not found in env-vars contract",
       "source": "mention_extractor",
-      "fingerprint": "745e46787af378909021668ab4bbc61716a626059a2326fc1e194f2911ac1877",
+      "fingerprint": "ed6c13e633a294bb3f1ee1ec82c6192abe85f63cb2839a13958d95780bb966fb",
       "detector": "mention_extractor::envvar"
     },
     {

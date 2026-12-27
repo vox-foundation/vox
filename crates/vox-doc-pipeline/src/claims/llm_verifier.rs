@@ -853,6 +853,11 @@ pub fn load_evidence_spans_jailed(
                 "prohibited non-code/cross-doc/report/secret evidence path `{norm_rel}` in `{citation}`"
             ));
         }
+        if !crate::claims::resolver::is_permitted_evidence_rel_path(repo_root, &norm_rel) {
+            return Err(format!(
+                "prohibited/unpermitted evidence path `{norm_rel}` (gitignored or outside allowlist) in `{citation}`"
+            ));
+        }
         if !canon_file.is_file() {
             return Err(format!("evidence path `{norm_rel}` is not a regular file"));
         }
@@ -1308,9 +1313,17 @@ pub fn build_rewrite_prompt(
     p
 }
 
-/// Strip optional markdown code fences and whitespace from a prose rewrite reply.
+/// Strip closed `<think>...</think>` blocks, fail closed on unclosed `<think`, and strip
+/// optional outer markdown code fences and whitespace from a prose rewrite reply.
 pub fn parse_rewrite_reply(reply: &str) -> Option<String> {
-    let t = reply.trim();
+    static THINK_CLOSED_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let think_re = THINK_CLOSED_RE
+        .get_or_init(|| Regex::new(r"(?is)<think>.*?</think>").expect("valid think regex"));
+    let cleaned = think_re.replace_all(reply, "");
+    if cleaned.to_ascii_lowercase().contains("<think") {
+        return None;
+    }
+    let t = cleaned.trim();
     let s = t
         .strip_prefix("```markdown")
         .or_else(|| t.strip_prefix("```"));
@@ -1752,7 +1765,80 @@ mod tests {
             parse_rewrite_reply("```markdown\nThe timeout is 45 seconds.\n```"),
             Some("The timeout is 45 seconds.".to_string())
         );
+        assert_eq!(
+            parse_rewrite_reply(
+                "<think>Checking evidence line 1.\nValue is 45.</think>\n```markdown\nThe timeout is 45 seconds.\n```"
+            ),
+            Some("The timeout is 45 seconds.".to_string())
+        );
+        assert_eq!(
+            parse_rewrite_reply("<THINK>reasoning</THINK>The timeout is 45 seconds."),
+            Some("The timeout is 45 seconds.".to_string())
+        );
+        assert_eq!(
+            parse_rewrite_reply("<think>truncated reasoning without closing tag"),
+            None
+        );
+        assert_eq!(
+            parse_rewrite_reply("<think>ok</think>The timeout is 45s. <THINK>unclosed"),
+            None
+        );
+        assert_eq!(parse_rewrite_reply("<think>only reasoning</think>"), None);
         assert_eq!(parse_rewrite_reply("   \n  "), None);
+    }
+
+    #[test]
+    fn load_evidence_spans_jailed_rejects_gitignored_and_non_allowlisted_files() {
+        let ns = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "vox-llm-verifier-allowlist-{}-{ns}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("crates/demo/src")).unwrap();
+        std::fs::create_dir_all(base.join("scratch")).unwrap();
+        std::fs::create_dir_all(base.join("docs/src")).unwrap();
+        std::fs::write(base.join(".gitignore"), "crates/demo/src/ignored.rs\n").unwrap();
+        std::fs::write(base.join("crates/demo/src/ok.rs"), "pub fn ok() {}\n").unwrap();
+        std::fs::write(
+            base.join("crates/demo/src/ignored.rs"),
+            "pub const SECRET: &str = \"x\";\n",
+        )
+        .unwrap();
+        std::fs::write(base.join("scratch/local.txt"), "private notes\n").unwrap();
+        std::fs::write(base.join("docs/src/guide.md"), "# Guide\n").unwrap();
+
+        assert!(
+            load_evidence_spans_jailed(
+                &base,
+                "docs/src/guide.md",
+                &["[crates/demo/src/ok.rs:L1-L1]".to_string()],
+            )
+            .is_ok()
+        );
+        assert!(
+            load_evidence_spans_jailed(
+                &base,
+                "docs/src/guide.md",
+                &["[crates/demo/src/ignored.rs:L1-L1]".to_string()],
+            )
+            .is_err(),
+            "gitignored file must be rejected by load_evidence_spans_jailed"
+        );
+        assert!(
+            load_evidence_spans_jailed(
+                &base,
+                "docs/src/guide.md",
+                &["[scratch/local.txt:L1-L1]".to_string()],
+            )
+            .is_err(),
+            "non-allowlisted file must be rejected by load_evidence_spans_jailed"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

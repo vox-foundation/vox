@@ -5,7 +5,7 @@ use super::types::{MentionKind, ResolutionStatus};
 use anyhow::Result;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -434,45 +434,6 @@ pub fn generate_freshness_ledger(
     }
 }
 
-/// Slugify a `docs/src/`-relative path to match `vox ci llms-verified` and Starlight routes.
-fn llms_doc_slug(rel: &str) -> String {
-    let rel = rel.replace('\\', "/");
-    let lower = rel.to_lowercase();
-    let no_ext = ["mdx", "md"]
-        .iter()
-        .find_map(|e| lower.strip_suffix(&format!(".{e}")))
-        .unwrap_or(&lower);
-    let mut seen: HashMap<String, u32> = HashMap::new();
-    let segs: Vec<String> = no_ext
-        .split('/')
-        .map(|seg| {
-            let base: String = seg
-                .chars()
-                .filter(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ' '))
-                .collect::<String>()
-                .replace(' ', "-");
-            let mut slug = base.clone();
-            while seen.contains_key(&slug) {
-                let n = seen.get_mut(&base).map(|n| {
-                    *n += 1;
-                    *n
-                });
-                slug = format!("{base}-{}", n.unwrap_or(1));
-            }
-            seen.insert(slug.clone(), 0);
-            slug
-        })
-        .collect();
-    let slug = segs.join("/");
-    if slug == "index" {
-        String::new()
-    } else {
-        slug.strip_suffix("/index")
-            .map(str::to_string)
-            .unwrap_or(slug)
-    }
-}
-
 /// Collect `docs/src/...` ledger keys already linked in curated `docs/src/.well-known/llms.txt`
 /// whose current ledger state is `DocState::Verified`, so anchor enrollment never demotes them.
 fn curated_verified_llms_pages(repo_root: &Path, ledger: &FreshnessLedger) -> HashSet<String> {
@@ -508,7 +469,10 @@ fn curated_verified_llms_pages(repo_root: &Path, ledger: &FreshnessLedger) -> Ha
             .strip_suffix(".mdx")
             .or_else(|| rel.strip_suffix(".md"))
             .unwrap_or(rel);
-        if slugs.contains(&llms_doc_slug(rel)) || slugs.contains(k_clean) || slugs.contains(k) {
+        if slugs.contains(&super::consolidation::starlight_doc_slug(rel))
+            || slugs.contains(k_clean)
+            || slugs.contains(k)
+        {
             protected.insert(k.clone());
         }
     }

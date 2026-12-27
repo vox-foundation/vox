@@ -48,12 +48,16 @@ jobs:
   refresh-drift-reports:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: openwiki-bot-draft-pr-writer
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -266,20 +270,33 @@ jobs:
             exit 1
           fi
 
+          skip_lane1="false"
+          existing_pr=""
+          pr_num=""
+          pr_is_draft="false"
           if git diff --cached --quiet; then
             echo "Deterministic docs freshness ledgers, Tier-1 regions, and curated llms.txt are up to date."
+            skip_lane1="true"
           else
-            ./target/debug/vox-doc-pipeline --lint-only
-            git commit -m "chore(docs): refresh daily drift ledgers and Tier-1 OpenWiki sync"
-            git push --force-with-lease="refs/heads/${drift_branch}:${expected_drift_sha}" origin "HEAD:refs/heads/${drift_branch}"
-
             existing_pr=$(gh pr list --base main --head "$drift_branch" --state open --json number,isDraft --jq '.[0] // empty')
-            pr_num=""
-            pr_is_draft="false"
             if [ -n "$existing_pr" ]; then
               pr_num=$(jq -r '.number // empty' <<< "$existing_pr")
               pr_is_draft=$(jq -r '.isDraft // false' <<< "$existing_pr")
             fi
+            if [ "$HAS_PAT" != "true" ] && [ -z "$pr_num" ]; then
+              global_draft_count="$(count_global_bot_draft_prs)"
+              if [ "${global_draft_count:-0}" -ge 3 ]; then
+                echo "::notice::Global open bot Draft PR cap (3) reached (open=${global_draft_count}); skipping Lane 1 fallback draft PR (${drift_branch}) without pushing."
+                git reset --hard "$BASE_SHA"
+                skip_lane1="true"
+              fi
+            fi
+          fi
+
+          if [ "$skip_lane1" != "true" ]; then
+            ./target/debug/vox-doc-pipeline --lint-only
+            git commit -m "chore(docs): refresh daily drift ledgers and Tier-1 OpenWiki sync"
+            git push --force-with-lease="refs/heads/${drift_branch}:${expected_drift_sha}" origin "HEAD:refs/heads/${drift_branch}"
 
             if [ "$HAS_PAT" = "true" ]; then
               if [ -z "$pr_num" ]; then
@@ -294,14 +311,9 @@ jobs:
             else
               echo "::warning::SSOT_AUTOREGEN_TOKEN is not set; opening --draft PR with GITHUB_TOKEN (does not trigger required checks or docs-deploy.yml)."
               if [ -z "$pr_num" ]; then
-                global_draft_count="$(count_global_bot_draft_prs)"
-                if [ "${global_draft_count:-0}" -ge 3 ]; then
-                  echo "::notice::Global open bot Draft PR cap (3) reached (open=${global_draft_count}); skipping Lane 1 fallback draft PR (${drift_branch})."
-                else
-                  gh pr create --draft --base main --head "$drift_branch" \
-                    --title "chore(docs): daily docs drift refresh" \
-                    --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Opened as draft because \`SSOT_AUTOREGEN_TOKEN\` is unavailable."
-                fi
+                gh pr create --draft --base main --head "$drift_branch" \
+                  --title "chore(docs): daily docs drift refresh" \
+                  --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Opened as draft because \`SSOT_AUTOREGEN_TOKEN\` is unavailable."
               else
                 echo "Updated existing PR #${pr_num} on branch ${drift_branch}."
               fi

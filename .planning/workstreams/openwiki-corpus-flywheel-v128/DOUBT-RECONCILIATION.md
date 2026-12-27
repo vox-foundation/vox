@@ -84,3 +84,24 @@
 | 9 | Consider | Case-insensitive `.generated.md`/`.generated.mdx` exclusions across `consolidation.rs`, `lifecycle.rs`, `scaffold_cli.rs`, and `docs-drift-refresh.yml`. |
 
 - **Verification:** `clippy --tests -D warnings` (`vox-doc-pipeline`, `vox-cli-ci`, `vox-cli-research`, `vox-orchestrator-mcp`, `vox-cli`), `vox-doc-pipeline --lib`, `vox-cli-research --lib audit`, `vox-orchestrator-mcp --lib`, `ci_workflow_contract`, `static_contracts`, `typecheck`, Vitest (`53/53`), `tutorial-verify.vox` (`7/7`), `tutorial-record.test.mjs` + `remark-doc-links.test.mjs` (`17/17`), `--lint-only`, `check-links` (`9932`), `--check-drift`, `pre-push` (`41.8s`), `docs-astro build` (`956` pages).
+
+## Cycle 5 — Phase 728 Final 3-Lane Adversarial Audit (`code-reviewer` + `security-auditor` + `codex exec`)
+
+- **Lanes (fresh context, read-only over `origin/main..HEAD`):**
+  1. `code-reviewer` (`1774cb7c`, `Gemini Neon High`): `4` Critical, `6` Required, `5` Consider
+  2. `security-auditor` (`e7cd2f3a`, `Gemini Neon High`): `1` Critical, `7` Required, `3` Consider (`threats_open: 11 -> 0`)
+  3. `codex exec` (`task-3075`, `gpt-6-luna`, `--ephemeral --sandbox read-only`): `1` Required (cross-workflow Draft PR cap race), `1` Consider (`origin/main` drift note on `release-binaries/gui.yml`, not from branch diff)
+- **Execution:** Fixed via 4 disjoint parallel workers (`5A` `719b6763`, `5B` `2b5119c6`, `5C` `a78c4976`, `5D` `b25ce12d`) covering `T-01..T-11`, `CR-#1..#15`, and `Codex-#1`:
+  - `T-01` (`repo_catalog_tools.rs`): forced `read_only = true` for external/read-only catalog repos + `.git` requirement on `action: "add"`.
+  - `T-02` / `CR-#1` / `CR-#7` (`hasher.rs`): `is_safe_jailed_anchor_rel_path`, `::` identifier regex, sorted single-read `WalkDir`, bounded reads, missing bare-extension fail-closed.
+  - `T-03` (`llm_verifier.rs`, `evidence_numbers.rs`): `is_permitted_evidence_rel_path` enforced in both `load_evidence_spans_jailed` and `resolve_jailed_repo_file`.
+  - `CR-#3` (`openwiki_polyglot.rs`): canonical jail + symlink rejection in `openwiki_fast_manifest_status`.
+  - `CR-#4` (`repo_catalog_tools.rs`): non-following `file_type()` walk in `count_reader_auto_regions_pct` (prevents symlink cycles) + `"status_mode": "manifest_cache"` (`CR-#13`).
+  - `T-04` / `CR-#14` (`self_heal_pr.rs`): prefix-component `symlink_metadata` check catching dangling leaf & intermediate dir symlinks.
+  - `T-05` / `CR-#2` (`scaffold_cli.rs`, `self_heal_patch_plan.rs`): bounded `read_utf8_path_capped` plan loads + strict line-by-line table allowlist rejecting prose/HTML/links.
+  - `T-06` (`llm_verifier.rs`): closed `<think>` stripping and unclosed `<think>` fail-closed rejection in `parse_rewrite_reply`.
+  - `T-07` / `T-09` / `T-11` / `Codex-#1` / `CR-#5` / `CR-#12` (workflows + `lychee-triage.vox` + `openwiki_llm.rs` + `remark-doc-links.mjs`): shared job-level `openwiki-bot-draft-pr-writer` concurrency serialization (`cancel-in-progress: false`), Lane 1 cap check before push, `ref: ${{ github.sha }}`, Job 2 `bot-metrics.v1.json` hydration, `ledger.v1.json` `head_commit` ancestor check for `--verify-since-commit`, clamped dispatch budgets, `docs-quality.yml` top-level `contents: read` + pinned `markdownlint-cli2@0.25.0` + env-routed `${{ ... }}`, CSPRNG `vox_crypto` nonce, anchored `.lycheeignore` regexes + `sanitize_triage_date` + control-char JSON escaping, `remark-doc-links.mjs` `mounted_from` + `realpathSync` confinement.
+  - `T-08` (`wiki_enroll.rs`, `advisory_runner.rs`, `tier1_heal.rs`, `git_helpers.rs`, `blast_radius.rs`): non-following `WalkDir` + `read_utf8_path_capped` + `validate_jailed_doc_path`.
+  - `CR-#6` (`arch/god_object`): split `advisory_runner.rs` (`387`) / `verify_grounded.rs` (`380`), `tier2_gates.rs` (`336`) / `evidence_numbers.rs` (`219`), `self_heal_staging.rs` (`384`) / `self_heal_patch_plan.rs` (`217`); compacted `region_renderers.rs` (`351`), `contract_renderers.rs` (`381`); `scaffold_cli.rs` (`396`).
+  - `CR-#8` / `CR-#9` / `CR-#11`: same-doc cache hit guard, live-`HEAD` shared cache lookup in `self_heal_staging.rs`, non-outage malformed-claim cursor advance, reused `consolidation::starlight_doc_slug`.
+- **Security Outcome:** `phases/728/728-SECURITY.md` (`threats_open: 0`).

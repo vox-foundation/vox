@@ -247,10 +247,13 @@ pub fn check_or_heal_git_diff_anchors_with_snapshot(
     let mut drift_errors = Vec::new();
 
     for (rel, path) in candidate_docs {
-        if !path.is_file() {
+        if !fs::symlink_metadata(&path)
+            .ok()
+            .is_some_and(|m| m.file_type().is_file())
+        {
             continue;
         }
-        let Ok(raw) = fs::read_to_string(&path) else {
+        let Ok(raw) = vox_bounded_fs::read_utf8_path_capped(&path) else {
             continue;
         };
         let Some(index) = anchor_index
@@ -264,8 +267,10 @@ pub fn check_or_heal_git_diff_anchors_with_snapshot(
         let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             if auto_heal {
-                fs::write(&path, &repaired)
-                    .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+                let jailed_path =
+                    crate::claims::llm_verifier::validate_jailed_doc_path(repo_root, &rel)?;
+                fs::write(&jailed_path, &repaired)
+                    .map_err(|e| format!("failed to write {}: {e}", jailed_path.display()))?;
                 repaired_pages.push(rel);
             } else {
                 drift_errors.push(format!(

@@ -134,9 +134,47 @@ jobs:
           set -euo pipefail
           case "${RAW_VERIFY_MAX_CLAIMS:-}" in ''|null) VERIFY_MAX_CLAIMS=40;; *) VERIFY_MAX_CLAIMS="$RAW_VERIFY_MAX_CLAIMS";; esac
           case "${RAW_VERIFY_MAX_TOKENS:-}" in ''|null) VERIFY_MAX_TOKENS=25000;; *) VERIFY_MAX_TOKENS="$RAW_VERIFY_MAX_TOKENS";; esac
+          if ! [[ "$VERIFY_MAX_CLAIMS" =~ ^[0-9]+$ ]]; then
+            echo "::error::verify_max_claims must be a non-negative integer, got '${VERIFY_MAX_CLAIMS}'"
+            exit 1
+          fi
+          if ! [[ "$VERIFY_MAX_TOKENS" =~ ^[0-9]+$ ]]; then
+            echo "::error::verify_max_tokens must be a non-negative integer, got '${VERIFY_MAX_TOKENS}'"
+            exit 1
+          fi
+          VERIFY_MAX_CLAIMS="${VERIFY_MAX_CLAIMS#"${VERIFY_MAX_CLAIMS%%[!0]*}"}"
+          : "${VERIFY_MAX_CLAIMS:=0}"
+          VERIFY_MAX_TOKENS="${VERIFY_MAX_TOKENS#"${VERIFY_MAX_TOKENS%%[!0]*}"}"
+          : "${VERIFY_MAX_TOKENS:=0}"
+          if [ "${#VERIFY_MAX_CLAIMS}" -gt 9 ] || [ "$VERIFY_MAX_CLAIMS" -gt 250 ]; then
+            echo "::warning::verify_max_claims (${VERIFY_MAX_CLAIMS}) above maximum 250; clamping to 250."
+            VERIFY_MAX_CLAIMS=250
+          elif [ "$VERIFY_MAX_CLAIMS" -lt 1 ]; then
+            echo "::warning::verify_max_claims (${VERIFY_MAX_CLAIMS}) below minimum 1; clamping to 1."
+            VERIFY_MAX_CLAIMS=1
+          fi
+          if [ "${#VERIFY_MAX_TOKENS}" -gt 9 ] || [ "$VERIFY_MAX_TOKENS" -gt 100000 ]; then
+            echo "::warning::verify_max_tokens (${VERIFY_MAX_TOKENS}) above maximum 100000; clamping to 100000."
+            VERIFY_MAX_TOKENS=100000
+          elif [ "$VERIFY_MAX_TOKENS" -lt 1 ]; then
+            echo "::warning::verify_max_tokens (${VERIFY_MAX_TOKENS}) below minimum 1; clamping to 1."
+            VERIFY_MAX_TOKENS=1
+          fi
           extra_args=()
-          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-            extra_args+=(--verify-since-commit "$(git rev-parse HEAD~1)")
+          SINCE_SHA=""
+          CAND_SHA="$(jq -r '.head_commit // empty' contracts/reports/docs-freshness/ledger.v1.json 2>/dev/null || true)"
+          if [ -n "$CAND_SHA" ] \
+            && [[ "$CAND_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] \
+            && git cat-file -e "${CAND_SHA}^{commit}" 2>/dev/null \
+            && git merge-base --is-ancestor "$CAND_SHA" HEAD 2>/dev/null \
+            && [ "$CAND_SHA" != "$(git rev-parse HEAD)" ] \
+            && [ "$(git rev-parse "$CAND_SHA")" != "$(git rev-parse HEAD)" ]; then
+            SINCE_SHA="$CAND_SHA"
+          elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            SINCE_SHA="$(git rev-parse HEAD~1)"
+          fi
+          if [ -n "$SINCE_SHA" ]; then
+            extra_args+=(--verify-since-commit "$SINCE_SHA")
           fi
           if [ -s /tmp/prior-state-verify-cache.json ]; then
             extra_args+=(--verify-merge-cache /tmp/prior-state-verify-cache.json)
@@ -180,6 +218,9 @@ jobs:
     if: ${{ !cancelled() && (needs.verify-claims-readonly.result == 'success' || needs.verify-claims-readonly.result == 'failure') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: openwiki-bot-draft-pr-writer
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -222,6 +263,43 @@ jobs:
 
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
+
+      - name: Hydrate prior bot-metrics.v1.json from bot/docs-self-heal-state (bounded)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          prior_ref="refs/heads/bot/docs-self-heal-state"
+          blob_spec="origin/bot/docs-self-heal-state:contracts/reports/docs-freshness/bot-metrics.v1.json"
+          if [ -n "$(git ls-remote --heads origin "$prior_ref" 2>/dev/null || true)" ]; then
+            if git fetch --no-tags --depth=1 origin "+${prior_ref}:refs/remotes/origin/bot/docs-self-heal-state"; then
+              if [ "$(git cat-file -t "$blob_spec" 2>/dev/null || true)" = "blob" ]; then
+                blob_size="$(git cat-file -s "$blob_spec")"
+                if [ "$blob_size" -le 1048576 ]; then
+                  if git show "$blob_spec" > /tmp/prior-bot-metrics.json \
+                    && jq -e '.open_draft_branches | type == "object"' /tmp/prior-bot-metrics.json >/dev/null 2>&1; then
+                    mkdir -p contracts/reports/docs-freshness
+                    cp /tmp/prior-bot-metrics.json contracts/reports/docs-freshness/bot-metrics.v1.json
+                    echo "Hydrated prior bot-metrics.v1.json (${blob_size} bytes) from bot/docs-self-heal-state."
+                  else
+                    echo "::warning::Prior bot-metrics.v1.json on bot/docs-self-heal-state failed JSON validation; ignoring."
+                  fi
+                  rm -f /tmp/prior-bot-metrics.json
+                else
+                  echo "::warning::Prior bot-metrics.v1.json on bot/docs-self-heal-state exceeds 1048576 bytes (${blob_size}); ignoring."
+                fi
+              else
+                echo "No bot-metrics.v1.json blob on bot/docs-self-heal-state; starting from checkout copy."
+              fi
+            else
+              echo "::warning::Could not fetch bot/docs-self-heal-state; continuing without prior bot-metrics."
+            fi
+          else
+            echo "Branch bot/docs-self-heal-state not found on origin; starting from checkout copy."
+          fi
 
       - name: Reconcile bot-metrics.v1.json from live GitHub bot/doc-self-heal-* PRs
         id: sync_metrics

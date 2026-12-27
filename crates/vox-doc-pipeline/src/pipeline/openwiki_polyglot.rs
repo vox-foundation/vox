@@ -2320,9 +2320,13 @@ pub fn openwiki_fast_manifest_status(
     output_override: Option<&Path>,
 ) -> Option<OpenWikiStatusReport> {
     let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
-    if !manifest_path.is_file() {
+    if !fs::symlink_metadata(&manifest_path)
+        .ok()
+        .is_some_and(|m| m.file_type().is_file())
+    {
         return None;
     }
+    let canon_wiki = wiki_dir.canonicalize().ok()?;
     let raw_manifest = vox_bounded_fs::read_utf8_path_capped(&manifest_path).ok()?;
     let manifest: OpenWikiManifest = serde_json::from_str(&raw_manifest).ok()?;
 
@@ -2330,8 +2334,49 @@ pub fn openwiki_fast_manifest_status(
     let mut stale_pages = 0usize;
 
     for entry in &manifest.pages {
-        let target = wiki_dir.join(&entry.rel_path);
-        if !target.is_file() {
+        if entry.rel_path.is_empty()
+            || entry.rel_path.contains('\\')
+            || entry.rel_path.contains('\0')
+        {
+            return None;
+        }
+        let rel_path = Path::new(&entry.rel_path);
+        if rel_path.is_absolute() {
+            return None;
+        }
+        let mut normal_segments = Vec::new();
+        for comp in rel_path.components() {
+            match comp {
+                std::path::Component::Normal(seg) => normal_segments.push(seg),
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_) => return None,
+            }
+        }
+        if normal_segments.is_empty() {
+            return None;
+        }
+
+        let mut cur = wiki_dir.clone();
+        let mut missing = false;
+        for seg in &normal_segments {
+            cur.push(seg);
+            match fs::symlink_metadata(&cur) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() {
+                        return None;
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    missing = true;
+                    break;
+                }
+                Err(_) => return None,
+            }
+        }
+
+        if missing || !fs::symlink_metadata(&cur).ok()?.file_type().is_file() {
             stale_pages += 1;
             let expected_ids: Vec<String> = entry.region_hashes.keys().cloned().collect();
             pages.push(OpenWikiPageStatus {
@@ -2343,7 +2388,11 @@ pub fn openwiki_fast_manifest_status(
             });
             continue;
         }
-        let text = vox_bounded_fs::read_utf8_path_capped(&target).ok()?;
+        let canon_target = cur.canonicalize().ok()?;
+        if !canon_target.starts_with(&canon_wiki) {
+            return None;
+        }
+        let text = vox_bounded_fs::read_utf8_path_capped(&canon_target).ok()?;
         let regions = extract_openwiki_auto_regions(&text);
         let mut stale_regions = Vec::new();
         for (id, expected_hash) in &entry.region_hashes {
@@ -2625,6 +2674,67 @@ mod fence_merge_regression_tests {
                 .any(|s| s.name == "leaked_outside_sym" || s.rel_path.contains("escape.rs")),
             "external symlink leaked into snapshot: {snap:?}"
         );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn openwiki_fast_manifest_status_rejects_parent_traversal_and_symlink_rel_paths() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "vox-openwiki-manifest-jail-{}-{ns}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("repo");
+        let outside = base.join("outside.md");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(&outside, "# Secret outside file\n").unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"jail-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("src/lib.rs"), "pub fn ok() {}\n").unwrap();
+
+        openwiki_init(&root, None).expect("openwiki_init");
+        let (wiki_dir, manifest_path) = resolve_paths(&root, None);
+        let _ = &wiki_dir;
+        let orig_manifest = fs::read_to_string(&manifest_path).unwrap();
+
+        // 1. Parent traversal (`../`) in manifest `rel_path` must return `None`.
+        let mut parsed: OpenWikiManifest = serde_json::from_str(&orig_manifest).unwrap();
+        parsed.pages[0].rel_path = "../outside.md".to_string();
+        fs::write(
+            &manifest_path,
+            serde_json::to_string_pretty(&parsed).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            openwiki_fast_manifest_status(&root, None).is_none(),
+            "parent traversal rel_path in manifest.v1.json must be rejected"
+        );
+
+        // 2. Symlinked `rel_path` inside `wiki_dir` must return `None`.
+        #[cfg(unix)]
+        {
+            let link = wiki_dir.join("symlinked.md");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            let mut sym_manifest: OpenWikiManifest = serde_json::from_str(&orig_manifest).unwrap();
+            sym_manifest.pages[0].rel_path = "symlinked.md".to_string();
+            fs::write(
+                &manifest_path,
+                serde_json::to_string_pretty(&sym_manifest).unwrap(),
+            )
+            .unwrap();
+            assert!(
+                openwiki_fast_manifest_status(&root, None).is_none(),
+                "symlinked rel_path in manifest.v1.json must be rejected"
+            );
+        }
+
         let _ = fs::remove_dir_all(&base);
     }
 }

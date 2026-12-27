@@ -8,7 +8,8 @@ use vox_bounded_fs::read_utf8_path_capped as read_capped;
 use vox_doc_pipeline::claims::{
     hasher::hash_normalized_code as hash_md,
     llm_verifier::{
-        contains_whole_identifier_token as has_tok, validate_jailed_doc_path as jail_doc,
+        contains_whole_identifier_token as has_tok, is_valid_line_range_citation as is_cit,
+        validate_jailed_doc_path as jail_doc,
     },
 };
 use vox_doc_pipeline::pipeline::openwiki_heal::{
@@ -18,6 +19,7 @@ use vox_doc_pipeline::pipeline::openwiki_heal::{
 use super::docs_cli::DocsAuditArgs;
 
 const PLAN_V: u32 = 1;
+const MAX_APPEND_BYTES: usize = 2400;
 const CLI_REG: &str = "contracts/cli/command-registry.yaml";
 const MCP_REG: &str = "contracts/mcp/tool-registry.canonical.yaml";
 const CLI_HUB: &str = "docs/src/reference/cli.md";
@@ -25,11 +27,16 @@ const MCP_HUB: &str = "docs/src/reference/mcp-tool-registry-contract.md";
 const MCP_COMPAT: &str = "docs/src/reference/vscode-mcp-compat.md";
 const CLI_SECTION_HDR: &str = "## Undocumented CLI command groups";
 const MCP_SECTION_HDR: &str = "## Undocumented MCP tool families";
-
-fn is_generated_doc(p: &str) -> bool {
-    let lower = p.to_ascii_lowercase();
-    lower.ends_with(".generated.md") || lower.ends_with(".generated.mdx")
-}
+const CLI_SPEC: [&str; 3] = [
+    CLI_SECTION_HDR,
+    "| Group | Lane | Evidence |",
+    "|---|---|---|",
+];
+const MCP_SPEC: [&str; 3] = [
+    MCP_SECTION_HDR,
+    "| Family | Representative tool | Lane | Evidence |",
+    "|---|---|---|---|",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScaffoldCandidate {
@@ -88,21 +95,26 @@ fn load_yaml_items(
 }
 
 fn lane_of(v: &serde_yaml::Value) -> String {
-    match v["product_lane"].as_str().map(str::trim) {
-        Some(s) if !s.is_empty() => s.to_string(),
-        _ => "platform".to_string(),
-    }
+    v["product_lane"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("platform")
+        .into()
 }
 
 fn load_active_cli_groups(root: &Path) -> Result<BTreeMap<String, (String, usize, usize)>> {
     let mut out = BTreeMap::new();
     for (op, s, e) in load_yaml_items(root, CLI_REG, "operations")? {
-        if op["surface"].as_str() == Some("vox-cli") && op["status"].as_str() == Some("active") {
-            let top = op["path"][0].as_str().map(str::trim).unwrap_or("");
-            if !top.is_empty() {
-                out.entry(top.into())
-                    .or_insert_with(|| (lane_of(&op), s, e));
-            }
+        if op["surface"].as_str() == Some("vox-cli")
+            && op["status"].as_str() == Some("active")
+            && let Some(top) = op["path"][0]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        {
+            out.entry(top.into())
+                .or_insert_with(|| (lane_of(&op), s, e));
         }
     }
     Ok(out)
@@ -111,20 +123,19 @@ fn load_active_cli_groups(root: &Path) -> Result<BTreeMap<String, (String, usize
 fn load_active_mcp_families(
     root: &Path,
 ) -> Result<BTreeMap<String, (String, String, usize, usize)>> {
-    let mut prefs: BTreeMap<String, (String, String, usize, usize)> = BTreeMap::new();
+    let mut prefs = BTreeMap::new();
     for (t, s, e) in load_yaml_items(root, MCP_REG, "tools")? {
         if t["status"].as_str().is_some_and(|st| st != "active") {
             continue;
         }
-        let name = t["name"].as_str().map(str::trim).unwrap_or("");
-        if name.is_empty() {
+        let Some(name) = t["name"].as_str().map(str::trim).filter(|s| !s.is_empty()) else {
             continue;
-        }
+        };
         let pts: Vec<&str> = name.split('_').collect();
         let pf = if pts.len() >= 3 && pts[0] == "vox" {
             format!("{}_{}_", pts[0], pts[1])
         } else {
-            name.to_string()
+            name.into()
         };
         prefs
             .entry(pf)
@@ -137,31 +148,19 @@ fn build_eof_candidate(
     root: &Path,
     doc_path: &str,
     surface: &str,
-    heading: &str,
-    table_hdr: &str,
     rows: Vec<(String, String, Option<String>)>,
 ) -> Result<Option<ScaffoldCandidate>> {
     if rows.is_empty() {
         return Ok(None);
     }
+    let [heading, tbl_hdr, tbl_sep] = if surface == "cli" { CLI_SPEC } else { MCP_SPEC };
     let disk = read_capped(&jail_doc(root, doc_path).map_err(|e| anyhow!("{e}"))?)?;
     let eol = if disk.contains("\r\n") { "\r\n" } else { "\n" };
+    let lead = if disk.ends_with('\n') { "" } else { eol };
     let mut app = if disk.lines().any(|l| l.trim() == heading) {
-        if disk.ends_with('\n') {
-            String::new()
-        } else {
-            eol.into()
-        }
+        lead.to_string()
     } else {
-        let lead = if disk.ends_with('\n') {
-            eol.into()
-        } else {
-            format!("{eol}{eol}")
-        };
-        format!(
-            "{lead}{heading}{eol}{eol}{}{eol}",
-            table_hdr.replace('\n', eol)
-        )
+        format!("{lead}{eol}{heading}{eol}{eol}{tbl_hdr}{eol}{tbl_sep}{eol}")
     };
     let (mut cits, mut cmds) = (Vec::new(), Vec::new());
     for (row, cit, cmd) in rows.into_iter().take(5) {
@@ -200,15 +199,7 @@ pub(super) fn discover_scaffold_candidates(root: &Path) -> Result<Vec<ScaffoldCa
                 rows.push((format!("| `{g}` | `{lane}` | {cit} |"), cit, Some(g)));
             }
         }
-        let tbl = "| Group | Lane | Evidence |\n|---|---|---|";
-        out.extend(build_eof_candidate(
-            root,
-            CLI_HUB,
-            "cli",
-            CLI_SECTION_HDR,
-            tbl,
-            rows,
-        )?);
+        out.extend(build_eof_candidate(root, CLI_HUB, "cli", rows)?);
     }
     if root.join(MCP_HUB).is_file() {
         let mut body = read_capped(&root.join(MCP_HUB))?;
@@ -224,26 +215,17 @@ pub(super) fn discover_scaffold_candidates(root: &Path) -> Result<Vec<ScaffoldCa
                 rows.push((format!("| {lbl} | `{rep}` | `{lane}` | {cit} |"), cit, None));
             }
         }
-        let tbl = "| Family | Representative tool | Lane | Evidence |\n|---|---|---|---|";
-        out.extend(build_eof_candidate(
-            root,
-            MCP_HUB,
-            "mcp",
-            MCP_SECTION_HDR,
-            tbl,
-            rows,
-        )?);
+        out.extend(build_eof_candidate(root, MCP_HUB, "mcp", rows)?);
     }
     Ok(out)
 }
 
 pub(super) fn write_scaffold_plan(path: &Path, cands: &[ScaffoldCandidate]) -> Result<usize> {
-    let mut candidates = Vec::new();
-    for c in cands {
-        if c.gate_report.passed {
-            candidates.push(c.clone());
-        }
-    }
+    let candidates: Vec<_> = cands
+        .iter()
+        .filter(|c| c.gate_report.passed)
+        .cloned()
+        .collect();
     let n = candidates.len();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -256,20 +238,48 @@ pub(super) fn write_scaffold_plan(path: &Path, cands: &[ScaffoldCandidate]) -> R
     Ok(n)
 }
 
-fn extract_table_data_rows(app: &str) -> Vec<&str> {
-    app.lines()
-        .map(str::trim)
-        .filter(|l| l.starts_with('|') && l.ends_with('|'))
-        .filter(|l| !l.contains("---"))
-        .filter(|l| !l.starts_with("| Group |") && !l.starts_with("| Family |"))
-        .collect()
+fn validate_and_extract_scaffold_rows<'a>(
+    surface: &str,
+    p: &str,
+    app: &'a str,
+) -> Result<Vec<&'a str>> {
+    let (spec, cols) = if surface == "cli" {
+        (CLI_SPEC, 3)
+    } else {
+        (MCP_SPEC, 4)
+    };
+    let (mut seen, mut rows) = ([0u8; 3], Vec::new());
+    for l in app.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        if let Some(i) = spec.iter().position(|&exp| l == exp) {
+            seen[i] += 1;
+            if seen[i] > 1 {
+                let kind = ["heading", "table header", "table separator"][i];
+                bail!("duplicate scaffold {kind} in `{p}`");
+            }
+        } else if l.starts_with('|') && l.ends_with('|') {
+            let cells: Vec<&str> = l[1..l.len() - 1].split('|').map(str::trim).collect();
+            let bad = |c: &&str| {
+                c.is_empty()
+                    || ["<", ">", "](", "http://", "https://"]
+                        .iter()
+                        .any(|k| c.contains(k))
+            };
+            if cells.len() != cols || !is_cit(cells[cols - 1]) || cells.iter().any(bad) {
+                bail!("invalid scaffold table row `{l}` in `{p}`");
+            }
+            rows.push(l);
+        } else {
+            bail!("forbidden non-table scaffold line `{l}` in `{p}`");
+        }
+    }
+    Ok(rows)
 }
 
 pub(super) fn load_and_verify_scaffold_plan(
     root: &Path,
     path: &Path,
 ) -> Result<Vec<ScaffoldCandidate>> {
-    let plan: ScaffoldPlanFile = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    let plan: ScaffoldPlanFile = serde_json::from_str(&read_capped(path)?)?;
     if plan.schema_version != PLAN_V {
         bail!("unsupported scaffold version {}", plan.schema_version);
     }
@@ -278,14 +288,14 @@ pub(super) fn load_and_verify_scaffold_plan(
     let mut verified = Vec::with_capacity(plan.candidates.len());
     for mut c in plan.candidates {
         let p = &c.doc_path;
-        let allowed_pair = matches!(
+        let lo = p.to_ascii_lowercase();
+        if !matches!(
             (c.surface.as_str(), p.as_str()),
             ("cli", CLI_HUB) | ("mcp", MCP_HUB)
-        );
-        if !allowed_pair
-            || p.contains("/archive/")
+        ) || p.contains("/archive/")
             || p.contains("/.well-known/")
-            || is_generated_doc(p)
+            || lo.ends_with(".generated.md")
+            || lo.ends_with(".generated.mdx")
         {
             bail!(
                 "scaffold target rejected: surface=`{}` doc_path=`{p}`",
@@ -297,20 +307,22 @@ pub(super) fn load_and_verify_scaffold_plan(
             bail!("original_hash mismatch for `{p}`");
         }
         let app = &c.appended_markdown;
-        if app.trim().is_empty() || app.to_ascii_lowercase().contains("vox:skip") {
-            bail!("empty or forbidden `vox:skip` scaffold for `{p}`");
+        if app.trim().is_empty()
+            || app.len() > MAX_APPEND_BYTES
+            || app.to_ascii_lowercase().contains("vox:skip")
+        {
+            bail!(
+                "empty, oversized (> {MAX_APPEND_BYTES}B), or forbidden `vox:skip` scaffold for `{p}`"
+            );
         }
         let rebuilt = format!("{disk}{app}");
-        if !rebuilt.starts_with(&disk) || rebuilt.len() <= disk.len() {
-            bail!("EOF-only append check failed for `{p}`");
-        }
-        if c.patched_markdown
-            .as_ref()
-            .is_some_and(|pm| !pm.starts_with(&disk) || pm != &rebuilt)
+        if !rebuilt.starts_with(&disk)
+            || rebuilt.len() <= disk.len()
+            || c.patched_markdown.as_ref().is_some_and(|pm| pm != &rebuilt)
         {
-            bail!("non-EOF tamper detected for `{p}`");
+            bail!("non-EOF tamper or EOF-only append check failed for `{p}`");
         }
-        let rows = extract_table_data_rows(app);
+        let rows = validate_and_extract_scaffold_rows(&c.surface, p, app)?;
         if rows.is_empty() {
             bail!("scaffold candidate for `{p}` contains no table data rows");
         }
@@ -332,11 +344,7 @@ pub(super) fn load_and_verify_scaffold_plan(
                 bail!("MCP scaffold candidate must not declare cli_commands in `{p}`");
             }
             for row in &rows {
-                let rep = row
-                    .split('|')
-                    .nth(2)
-                    .map(|s| s.trim().trim_matches('`'))
-                    .unwrap_or("");
+                let rep = row.split('|').nth(2).unwrap_or("").trim().trim_matches('`');
                 if !active_mcp.values().any(|(name, _, _, _)| name == rep) {
                     bail!("inactive or undeclared MCP tool `{rep}` in `{p}`");
                 }
@@ -394,12 +402,11 @@ pub(super) fn run_scaffold_cli(
         let v = serde_json::json!({"schema_version": PLAN_V, "applied": apply, "applied_paths": applied, "candidates": cands});
         writeln!(out, "{}", serde_json::to_string_pretty(&v)?)?;
     } else {
-        let pass = cands.iter().filter(|c| c.gate_report.passed).count();
-        writeln!(
-            out,
-            "Scaffold (applied={apply}): {} total, {pass} pass",
-            cands.len()
-        )?;
+        let (n, pass) = (
+            cands.len(),
+            cands.iter().filter(|c| c.gate_report.passed).count(),
+        );
+        writeln!(out, "Scaffold (applied={apply}): {n} total, {pass} pass")?;
     }
     Ok(())
 }

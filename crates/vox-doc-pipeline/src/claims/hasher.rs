@@ -1,7 +1,100 @@
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+fn is_valid_rust_ident(seg: &str) -> bool {
+    let mut chars = seg.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Validate that an anchor target path is strictly jailed inside `repo_root` with no NUL bytes,
+/// absolute/drive prefixes, traversal segments, secrets/key/DB suffixes, build artifact trees,
+/// or symlink components, while permitting jailed in-repo `.md`/`.mdx` files (such as `AGENTS.md`).
+pub fn is_safe_jailed_anchor_rel_path(repo_root: &Path, rel: &str) -> bool {
+    if rel.contains('\0') {
+        return false;
+    }
+    let replaced = rel.trim().replace('\\', "/");
+    let replaced_bytes = replaced.as_bytes();
+    if replaced.is_empty()
+        || replaced.starts_with('/')
+        || replaced.ends_with('/')
+        || (replaced_bytes.len() >= 2
+            && replaced_bytes[0].is_ascii_alphabetic()
+            && replaced_bytes[1] == b':')
+        || Path::new(&replaced).is_absolute()
+    {
+        return false;
+    }
+
+    let segments: Vec<&str> = replaced.split('/').collect();
+    if segments
+        .iter()
+        .any(|seg| seg.is_empty() || *seg == "." || *seg == "..")
+    {
+        return false;
+    }
+
+    let file_name = segments.last().copied().unwrap_or("");
+    let lower_name = file_name.to_ascii_lowercase();
+    if lower_name.starts_with(".env") {
+        return false;
+    }
+
+    if segments
+        .iter()
+        .any(|seg| seg.eq_ignore_ascii_case("target") || seg.eq_ignore_ascii_case("node_modules"))
+    {
+        return false;
+    }
+
+    if !(segments.len() == 1 && segments[0] == ".voxignore") {
+        for (idx, seg) in segments.iter().enumerate() {
+            if seg.starts_with('.') {
+                if idx == 0 && *seg == ".github" {
+                    continue;
+                }
+                return false;
+            }
+        }
+        if segments[0] == ".github"
+            && !(lower_name.ends_with(".yml") || lower_name.ends_with(".yaml"))
+        {
+            return false;
+        }
+    }
+
+    for banned_ext in [
+        ".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3", ".wal", "-wal", "-shm",
+    ] {
+        if lower_name.ends_with(banned_ext) {
+            return false;
+        }
+    }
+
+    let Ok(canon_root) = fs::canonicalize(repo_root) else {
+        return false;
+    };
+    let mut cur = repo_root.to_path_buf();
+    for seg in &segments {
+        cur.push(seg);
+        let Ok(meta) = fs::symlink_metadata(&cur) else {
+            return false;
+        };
+        if meta.file_type().is_symlink() {
+            return false;
+        }
+    }
+    let Ok(canon_full) = fs::canonicalize(&cur) else {
+        return false;
+    };
+    canon_full.starts_with(&canon_root)
+}
 
 fn is_punct(c: char) -> bool {
     matches!(
@@ -193,14 +286,24 @@ pub fn extract_symbol_span<'a>(code: &'a str, symbol: &str) -> Option<&'a str> {
 
 /// Hash target anchor (file path, directory, crate, command, env var, or file#symbol).
 pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
-    let (file_rel, symbol_opt) = match target.split_once('#') {
+    let (raw_file, symbol_opt) = match target.split_once('#') {
         Some((file, sym)) => (file.trim(), Some(sym.trim())),
         None => (target.trim(), None),
     };
-    let file_rel = file_rel
+    let raw_bytes = raw_file.as_bytes();
+    if raw_file.contains('\0')
+        || (raw_bytes.len() >= 2
+            && raw_bytes[0].is_ascii_alphabetic()
+            && raw_bytes[1] == b':'
+            && raw_bytes.get(2) != Some(&b':'))
+    {
+        return Err(format!("Unsafe anchor path rejected: {raw_file}"));
+    }
+
+    let file_rel = raw_file
         .split(':')
         .next()
-        .unwrap_or(file_rel)
+        .unwrap_or(raw_file)
         .trim_end_matches('/');
 
     if symbol_opt.is_none()
@@ -222,12 +325,16 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
             .map(str::trim)
             .filter(|p| !p.is_empty())
             .collect();
-        if parts.len() >= 2 {
+        if parts.len() >= 2 && parts.iter().all(|p| is_valid_rust_ident(p)) {
             let root_mod = parts[0];
             let as_crate = root_mod.replace('_', "-");
+            let src_rel = format!("crates/{as_crate}/src");
             let crate_dir = repo_root.join("crates").join(&as_crate);
             let src_dir = crate_dir.join("src");
-            if crate_dir.is_dir() && src_dir.is_dir() {
+            if crate_dir.is_dir()
+                && src_dir.is_dir()
+                && is_safe_jailed_anchor_rel_path(repo_root, &src_rel)
+            {
                 let symbol_name = parts.last().copied().unwrap_or(clean);
                 let container_qualified = parts[parts.len() - 2..].join("::");
                 let has_uppercase_container = parts[parts.len() - 2]
@@ -236,79 +343,101 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
                     .is_some_and(|c| c.is_ascii_uppercase());
 
                 // Look for candidate source files in crate/src
-                let mut candidate_files = Vec::new();
+                let mut candidate_files: Vec<PathBuf> = Vec::new();
+                let is_regular_non_symlink =
+                    |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_file());
                 if parts.len() > 2 {
                     let submod = parts[1];
                     let direct_file = src_dir.join(format!("{submod}.rs"));
-                    if direct_file.is_file() {
+                    if is_regular_non_symlink(&direct_file) {
                         candidate_files.push(direct_file);
                     }
-                    let submod_dir_file = src_dir.join(submod).join("mod.rs");
-                    if submod_dir_file.is_file() {
+                    let submod_dir = src_dir.join(submod);
+                    let submod_dir_file = submod_dir.join("mod.rs");
+                    if fs::symlink_metadata(&submod_dir).is_ok_and(|m| m.file_type().is_dir())
+                        && is_regular_non_symlink(&submod_dir_file)
+                    {
                         candidate_files.push(submod_dir_file);
                     }
                 }
                 let lib_rs = src_dir.join("lib.rs");
-                if lib_rs.is_file() && !candidate_files.contains(&lib_rs) {
+                if is_regular_non_symlink(&lib_rs) && !candidate_files.contains(&lib_rs) {
                     candidate_files.push(lib_rs);
                 }
                 let main_rs = src_dir.join("main.rs");
-                if main_rs.is_file() && !candidate_files.contains(&main_rs) {
+                if is_regular_non_symlink(&main_rs) && !candidate_files.contains(&main_rs) {
                     candidate_files.push(main_rs);
                 }
-                for entry in walkdir::WalkDir::new(&src_dir)
+                let mut walked_rs: Vec<PathBuf> = walkdir::WalkDir::new(&src_dir)
+                    .follow_links(false)
                     .max_depth(4)
                     .into_iter()
                     .flatten()
-                {
-                    let p = entry.path();
-                    if p.is_file()
-                        && p.extension().is_some_and(|e| e == "rs")
-                        && !candidate_files.contains(&p.to_path_buf())
-                    {
-                        candidate_files.push(p.to_path_buf());
+                    .filter(|entry| {
+                        entry.file_type().is_file()
+                            && entry.path().extension().is_some_and(|e| e == "rs")
+                    })
+                    .map(|entry| entry.into_path())
+                    .collect();
+                walked_rs.sort();
+                for p in walked_rs {
+                    if !candidate_files.contains(&p) {
+                        candidate_files.push(p);
                     }
                 }
+
+                let mut fallback_hash: Option<String> = None;
                 for fpath in &candidate_files {
-                    if let Ok(content) = fs::read_to_string(fpath)
-                        && let Some((_, _, slice_text)) =
-                            vox_graph_reader::ast::find_symbol_span_in_file(
-                                fpath,
-                                &content,
-                                &container_qualified,
-                            )
+                    let Ok(content) = vox_bounded_fs::read_utf8_path_capped(fpath) else {
+                        continue;
+                    };
+                    if let Some((_, _, slice_text)) =
+                        vox_graph_reader::ast::find_symbol_span_in_file(
+                            fpath,
+                            &content,
+                            &container_qualified,
+                        )
                     {
                         return Ok(hash_normalized_code(&slice_text));
                     }
-                }
-                if !has_uppercase_container {
-                    for fpath in &candidate_files {
-                        if let Ok(content) = fs::read_to_string(fpath) {
-                            if let Some((_, _, slice_text)) =
-                                vox_graph_reader::ast::find_symbol_span_in_file(
-                                    fpath,
-                                    &content,
-                                    symbol_name,
-                                )
-                            {
-                                return Ok(hash_normalized_code(&slice_text));
-                            }
-                            if let Some(span) = extract_symbol_span(&content, symbol_name) {
-                                return Ok(hash_normalized_code(span));
-                            }
+                    if !has_uppercase_container && fallback_hash.is_none() {
+                        if let Some((_, _, slice_text)) =
+                            vox_graph_reader::ast::find_symbol_span_in_file(
+                                fpath,
+                                &content,
+                                symbol_name,
+                            )
+                        {
+                            fallback_hash = Some(hash_normalized_code(&slice_text));
+                        } else if let Some(span) = extract_symbol_span(&content, symbol_name) {
+                            fallback_hash = Some(hash_normalized_code(span));
                         }
                     }
+                }
+                if let Some(hash) = fallback_hash {
+                    return Ok(hash);
                 }
             }
         }
         return Err(format!("Unresolved Rust symbol anchor: {clean}"));
     }
 
+    let file_rel_norm = file_rel.replace('\\', "/");
+    let file_rel = file_rel_norm.trim_end_matches('/');
     if file_rel.is_empty() {
         return Err("File does not exist: ".to_string());
     }
+    if file_rel.starts_with('/')
+        || Path::new(file_rel).is_absolute()
+        || file_rel.split('/').any(|seg| seg == "..")
+    {
+        return Err(format!("Unsafe anchor path rejected: {file_rel}"));
+    }
 
-    let resolved_file_rel = if !repo_root.join(file_rel).exists() {
+    let raw_candidate = repo_root.join(file_rel);
+    let resolved_file_rel = if !raw_candidate.exists()
+        && fs::symlink_metadata(&raw_candidate).is_err()
+    {
         if symbol_opt.is_none() && file_rel.starts_with("vox-") && !file_rel.contains('/') {
             let crate_manifest = format!("crates/{file_rel}/Cargo.toml");
             if repo_root.join(&crate_manifest).exists() {
@@ -317,6 +446,9 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
                 return Err(format!("Crate manifest does not exist: {crate_manifest}"));
             }
         } else if !file_rel.contains('/') && !file_rel.starts_with("vox-") && symbol_opt.is_none() {
+            if file_rel.contains('.') {
+                return Err(format!("File does not exist: {file_rel}"));
+            }
             // Config key or standalone identifier
             return Ok(hash_normalized_code(file_rel));
         } else if file_rel.contains('/')
@@ -331,29 +463,51 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
         file_rel.to_string()
     };
 
-    let mut file_path = repo_root.join(&resolved_file_rel);
+    if !is_safe_jailed_anchor_rel_path(repo_root, &resolved_file_rel) {
+        return Err(format!(
+            "Unsafe or unjailed anchor path rejected: {resolved_file_rel}"
+        ));
+    }
+
+    let mut final_rel = resolved_file_rel.clone();
+    let mut file_path = repo_root.join(&final_rel);
     if file_path.is_dir() {
-        if file_path.join("Cargo.toml").is_file() {
-            file_path = file_path.join("Cargo.toml");
-        } else if file_path.join("src/lib.rs").is_file() {
-            file_path = file_path.join("src/lib.rs");
-        } else if file_path.join("mod.rs").is_file() {
-            file_path = file_path.join("mod.rs");
-        } else if file_path.join("index.ts").is_file() {
-            file_path = file_path.join("index.ts");
-        } else {
+        let mut chosen: Option<(String, PathBuf)> = None;
+        for fallback in ["Cargo.toml", "src/lib.rs", "mod.rs", "index.ts"] {
+            let cand_rel = format!("{resolved_file_rel}/{fallback}");
+            let cand_path = repo_root.join(&cand_rel);
+            if fs::symlink_metadata(&cand_path).is_ok() {
+                if !is_safe_jailed_anchor_rel_path(repo_root, &cand_rel) {
+                    return Err(format!(
+                        "Unsafe or unjailed directory fallback path rejected: {cand_rel}"
+                    ));
+                }
+                if cand_path.is_file() {
+                    chosen = Some((cand_rel, cand_path));
+                    break;
+                }
+            }
+        }
+        let Some((cand_rel, cand_path)) = chosen else {
             return Err(format!(
                 "Directory anchor lacks manifest or entrypoint: {file_rel}"
             ));
-        }
+        };
+        final_rel = cand_rel;
+        file_path = cand_path;
     }
 
+    if !is_safe_jailed_anchor_rel_path(repo_root, &final_rel) {
+        return Err(format!(
+            "Unsafe or unjailed anchor path rejected: {final_rel}"
+        ));
+    }
     if !file_path.exists() {
         return Err(format!("File does not exist: {file_rel}"));
     }
 
-    let content = fs::read_to_string(&file_path)
-        .map_err(|e| format!("Failed to read {resolved_file_rel}: {e}"))?;
+    let content = vox_bounded_fs::read_utf8_path_capped(&file_path)
+        .map_err(|e| format!("Failed to read {final_rel}: {e}"))?;
 
     if let Some(symbol) = symbol_opt {
         if let Some((_, _, slice_text)) =
@@ -370,10 +524,7 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
     }
 
     // Whole file hashing
-    if resolved_file_rel.ends_with(".yaml")
-        || resolved_file_rel.ends_with(".yml")
-        || resolved_file_rel.ends_with(".json")
-    {
+    if final_rel.ends_with(".yaml") || final_rel.ends_with(".yml") || final_rel.ends_with(".json") {
         hash_normalized_contract(&content)
     } else {
         Ok(hash_normalized_code(&content))
@@ -551,5 +702,106 @@ impl Beta {
         assert_eq!(beta_rust_sym_hash, beta_hash);
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_hash_anchor_jailed_rejects_traversal_abs_symlink_secrets_and_missing_ext() {
+        let ns = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base =
+            std::env::temp_dir().join(format!("vox-hasher-jail-{}-{ns}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let repo = base.join("repo");
+        let outside = base.join("outside.txt");
+        fs::create_dir_all(repo.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(repo.join(".github/workflows")).unwrap();
+        fs::create_dir_all(repo.join("target/debug")).unwrap();
+        fs::create_dir_all(repo.join("node_modules/pkg")).unwrap();
+        fs::write(&outside, "secret outside content\n").unwrap();
+        fs::write(repo.join("AGENTS.md"), "# Agents\n").unwrap();
+        fs::write(repo.join(".voxignore"), "target/\n").unwrap();
+        fs::write(repo.join(".env"), "TOKEN=secret\n").unwrap();
+        fs::write(repo.join("server.pem"), "KEY\n").unwrap();
+        fs::write(repo.join("local.sqlite3"), "DB\n").unwrap();
+        fs::write(repo.join(".github/workflows/ci.yml"), "name: CI\n").unwrap();
+        fs::write(repo.join(".github/CODEOWNERS"), "* @team\n").unwrap();
+        fs::write(repo.join("target/debug/out.rs"), "pub fn x() {}\n").unwrap();
+        fs::write(repo.join("node_modules/pkg/index.js"), "export {};\n").unwrap();
+        fs::write(
+            repo.join("crates/vox-demo/Cargo.toml"),
+            "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(repo.join("crates/vox-demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+
+        // Allowed jailed paths (including mounted markdown, .voxignore, and .github/*.yml)
+        assert!(is_safe_jailed_anchor_rel_path(&repo, "AGENTS.md"));
+        assert!(is_safe_jailed_anchor_rel_path(&repo, ".voxignore"));
+        assert!(is_safe_jailed_anchor_rel_path(
+            &repo,
+            ".github/workflows/ci.yml"
+        ));
+        assert!(hash_anchor(&repo, "AGENTS.md").is_ok());
+
+        // Rejected traversal, absolute paths, Windows drives, NUL, secrets, build dirs
+        for bad in [
+            "../outside.txt",
+            "crates/../../outside.txt",
+            "/etc/passwd",
+            "C:/Windows/win.ini",
+            "C:\\Windows\\win.ini",
+            "AGENTS.md\0",
+            "./AGENTS.md",
+            ".env",
+            "server.pem",
+            "local.sqlite3",
+            ".github/CODEOWNERS",
+            "target/debug/out.rs",
+            "node_modules/pkg/index.js",
+        ] {
+            assert!(
+                !is_safe_jailed_anchor_rel_path(&repo, bad),
+                "is_safe_jailed_anchor_rel_path must reject `{bad}`"
+            );
+            assert!(
+                hash_anchor(&repo, bad).is_err(),
+                "hash_anchor must reject `{bad}`"
+            );
+        }
+
+        // Bare missing filename with extension must fail closed
+        assert!(
+            hash_anchor(&repo, "missing.toml").is_err(),
+            "missing bare filename with extension must fail closed"
+        );
+        // Malformed Rust symbol segments must fail closed
+        assert!(hash_anchor(&repo, "vox_demo::../outside::foo").is_err());
+
+        // External symlink must fail closed
+        #[cfg(unix)]
+        {
+            let link = repo.join("crates/vox-demo/src/ext_link.rs");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            assert!(!is_safe_jailed_anchor_rel_path(
+                &repo,
+                "crates/vox-demo/src/ext_link.rs"
+            ));
+            assert!(
+                hash_anchor(&repo, "crates/vox-demo/src/ext_link.rs").is_err(),
+                "external symlink must fail closed"
+            );
+
+            let dir_link = repo.join("crates/vox-linked-dir");
+            fs::create_dir_all(&dir_link).unwrap();
+            std::os::unix::fs::symlink(&outside, dir_link.join("Cargo.toml")).unwrap();
+            assert!(
+                hash_anchor(&repo, "crates/vox-linked-dir").is_err(),
+                "symlinked directory fallback file must fail closed"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

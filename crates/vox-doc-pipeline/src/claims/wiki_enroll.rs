@@ -88,7 +88,7 @@ fn resolve_crate_anchor(root: &Path, name: &str, body: &str, rsyms: &[String]) -
     let lib_rel = format!("crates/{name}/src/lib.rs");
     let lib_path = root.join(&lib_rel);
     if lib_path.is_file() {
-        if let Ok(src) = fs::read_to_string(&lib_path) {
+        if let Ok(src) = vox_bounded_fs::read_utf8_path_capped(&lib_path) {
             let mut seen = HashSet::new();
             let cands = rsyms
                 .iter()
@@ -389,8 +389,13 @@ pub fn enroll_reader_code_anchors(repo_root: &Path, write: bool) -> Result<Enrol
         .follow_links(false)
         .into_iter()
         .flatten()
+        .filter(|e| {
+            e.file_type().is_file()
+                && e.path()
+                    .extension()
+                    .is_some_and(|ext| ext == "md" || ext == "mdx")
+        })
         .map(|e| e.into_path())
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "md" || e == "mdx"))
         .collect();
     paths.sort();
 
@@ -406,7 +411,7 @@ pub fn enroll_reader_code_anchors(repo_root: &Path, write: bool) -> Result<Enrol
         {
             continue;
         }
-        if let Ok(raw) = fs::read_to_string(&path)
+        if let Ok(raw) = vox_bounded_fs::read_utf8_path_capped(&path)
             && let Some(fm) = vox_kb_facets::frontmatter_yaml(&raw)
             && let Ok(val) = serde_yaml::from_str::<serde_yaml::Value>(fm)
             && val
@@ -424,7 +429,9 @@ pub fn enroll_reader_code_anchors(repo_root: &Path, write: bool) -> Result<Enrol
                     normalize_dir_anchors_in_frontmatter(repo_root, &raw, body)
                 {
                     if write {
-                        fs::write(&path, &normalized).with_context(|| format!("write {rel}"))?;
+                        let jailed = super::llm_verifier::validate_jailed_doc_path(repo_root, &rel)
+                            .map_err(|e| anyhow::anyhow!("refusing to write {rel}: {e}"))?;
+                        fs::write(&jailed, &normalized).with_context(|| format!("write {rel}"))?;
                     }
                     if !upgraded.is_empty() {
                         report.total_anchors_added += upgraded.len();
@@ -438,7 +445,9 @@ pub fn enroll_reader_code_anchors(repo_root: &Path, write: bool) -> Result<Enrol
             let anchors = infer(repo_root, &rel, title, &raw, &reg);
             if let Some(spliced) = splice_code_anchors_into_frontmatter(&raw, &anchors) {
                 if write {
-                    fs::write(&path, &spliced).with_context(|| format!("write {rel}"))?;
+                    let jailed = super::llm_verifier::validate_jailed_doc_path(repo_root, &rel)
+                        .map_err(|e| anyhow::anyhow!("refusing to write {rel}: {e}"))?;
+                    fs::write(&jailed, &spliced).with_context(|| format!("write {rel}"))?;
                 }
                 report.enrolled_pages += 1;
                 report.total_anchors_added += anchors.len();

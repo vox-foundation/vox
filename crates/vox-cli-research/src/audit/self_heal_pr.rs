@@ -200,18 +200,72 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
         active: true,
     };
 
-    let target_full = wt_dir.join(target_rel);
-    if target_full.exists()
-        && std::fs::symlink_metadata(&target_full).is_ok_and(|m| m.file_type().is_symlink())
-    {
-        bail!(
-            "refusing to write through symlink inside temp worktree: {}",
-            target_full.display()
-        );
+    let mut cur = wt_dir.clone();
+    for comp in Path::new(target_rel).components() {
+        match comp {
+            std::path::Component::Normal(seg) => {
+                cur.push(seg);
+                match std::fs::symlink_metadata(&cur) {
+                    Ok(meta) => {
+                        if meta.file_type().is_symlink() {
+                            bail!(
+                                "refusing to traverse or write through symlink inside temp worktree: {}",
+                                cur.display()
+                            );
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => {
+                        return Err(e).with_context(|| {
+                            format!("inspect symlink_metadata for {}", cur.display())
+                        });
+                    }
+                }
+            }
+            std::path::Component::CurDir => {}
+            other => {
+                bail!(
+                    "refusing non-relative path component `{other:?}` in target_rel `{target_rel}`"
+                );
+            }
+        }
     }
+    let target_full = cur;
+    let canon_wt = wt_dir
+        .canonicalize()
+        .with_context(|| format!("canonicalize temp worktree {}", wt_dir.display()))?;
     if let Some(parent) = target_full.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("create parent dirs for {}", target_full.display()))?;
+        let canon_parent = parent
+            .canonicalize()
+            .with_context(|| format!("canonicalize parent dir {}", parent.display()))?;
+        if !canon_parent.starts_with(&canon_wt) {
+            bail!(
+                "refusing to write outside temp worktree: parent {} escapes {}",
+                canon_parent.display(),
+                canon_wt.display()
+            );
+        }
+    }
+    match std::fs::symlink_metadata(&target_full) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+                bail!(
+                    "refusing to overwrite non-regular or symlink target inside temp worktree: {}",
+                    target_full.display()
+                );
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(e).with_context(|| {
+                format!(
+                    "inspect symlink_metadata for target {}",
+                    target_full.display()
+                )
+            });
+        }
     }
     std::fs::write(&target_full, patched_markdown)
         .with_context(|| format!("write patched doc {}", target_full.display()))?;
@@ -862,6 +916,81 @@ mod phase_717_heal_tests {
         assert!(
             !should_skip_new_draft_pr(&open_two, "bot/docs-corpus-triage"),
             "non-draft bot/docs-drift-refresh must not block the 3rd global draft slot"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn materialize_draft_pr_branch_rejects_dangling_leaf_and_intermediate_dir_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let repo = tmp.path().join("repo");
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(repo.join("docs/src")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let escaped_leaf = outside.join("escaped-leaf.md");
+        symlink(&escaped_leaf, repo.join("docs/src/dangling.md")).unwrap();
+        symlink(&outside, repo.join("docs/src/linkdir")).unwrap();
+
+        let run_git = |args: &[&str]| {
+            let out = git_cmd_isolated(&repo).args(args).output().expect("git");
+            assert!(
+                out.status.success(),
+                "git {:?} failed: {}",
+                args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        run_git(&["init", "-b", "main"]);
+        run_git(&["config", "user.name", "Test"]);
+        run_git(&["config", "user.email", "test@example.com"]);
+        run_git(&["config", "commit.gpgsign", "false"]);
+        run_git(&["add", "."]);
+        run_git(&["commit", "-m", "initial with symlinks"]);
+
+        let leaf_spec = BotDraftPrSpec {
+            branch_name: "bot/doc-self-heal-dangling".to_string(),
+            target_base: "main".to_string(),
+            is_draft: true,
+            auto_merge: false,
+            updated_in_place: false,
+            title: "docs: dangling leaf".to_string(),
+            body: "body".to_string(),
+            modified_paths: vec!["docs/src/dangling.md".to_string()],
+        };
+        let leaf_err =
+            materialize_draft_pr_branch_in_temp_worktree(&repo, &leaf_spec, "# Escaped\n")
+                .expect_err("dangling leaf symlink must be rejected");
+        assert!(
+            leaf_err.to_string().contains("symlink"),
+            "unexpected dangling leaf error: {leaf_err:#}"
+        );
+        assert!(
+            !escaped_leaf.exists(),
+            "dangling leaf symlink target must never be created outside worktree"
+        );
+
+        let dir_spec = BotDraftPrSpec {
+            branch_name: "bot/doc-self-heal-linkdir".to_string(),
+            target_base: "main".to_string(),
+            is_draft: true,
+            auto_merge: false,
+            updated_in_place: false,
+            title: "docs: symlinked intermediate dir".to_string(),
+            body: "body".to_string(),
+            modified_paths: vec!["docs/src/linkdir/guide.md".to_string()],
+        };
+        let dir_err = materialize_draft_pr_branch_in_temp_worktree(&repo, &dir_spec, "# Escaped\n")
+            .expect_err("symlinked intermediate directory must be rejected");
+        assert!(
+            dir_err.to_string().contains("symlink"),
+            "unexpected intermediate dir error: {dir_err:#}"
+        );
+        assert!(
+            !outside.join("guide.md").exists(),
+            "symlinked intermediate dir must never be written into outside worktree"
         );
     }
 }

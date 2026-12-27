@@ -5,6 +5,7 @@
 mod anchor_matching;
 mod anchor_repair;
 mod blast_radius;
+mod evidence_numbers;
 mod git_helpers;
 mod prose_slice;
 mod retired_fixes;
@@ -18,6 +19,7 @@ pub use anchor_repair::{
 pub use blast_radius::{
     BlastRadiusReport, ImpactedDocTarget, resolve_blast_radius, resolve_blast_radius_with_snapshot,
 };
+pub use evidence_numbers::extract_cited_numbers_from_evidence;
 pub use git_helpers::{
     GitRangeResolution, check_or_heal_git_diff_anchors,
     check_or_heal_git_diff_anchors_with_snapshot, resolve_git_changed_files_since,
@@ -34,8 +36,8 @@ pub use tier1_heal::{
     Tier1HealReport, heal_tier1_deterministic, heal_tier1_deterministic_with_range,
 };
 pub use tier2_gates::{
-    Tier2GateReport, Tier2ProseHealCandidate, Tier2SectionEdit,
-    extract_cited_numbers_from_evidence, render_unified_diff, verify_tier2_candidate_four_gates,
+    Tier2GateReport, Tier2ProseHealCandidate, Tier2SectionEdit, render_unified_diff,
+    verify_tier2_candidate_four_gates,
 };
 pub use tier2_patch::{
     apply_heal_patch_to_file, demote_doc_to_legacy, demote_doc_to_legacy_with_target,

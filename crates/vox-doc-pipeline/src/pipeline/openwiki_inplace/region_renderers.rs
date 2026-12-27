@@ -60,19 +60,18 @@ fn validate_file_symbols_target(
     rel_path: &str,
     line: usize,
 ) -> Result<String, CanonicalAutoSyncError> {
+    let err = |message: String| CanonicalAutoSyncError::MarkerSyntax {
+        rel_path: rel_path.to_string(),
+        line,
+        message,
+    };
     if target_rel.is_empty()
-        || target_rel.starts_with('/')
-        || target_rel.starts_with('\\')
-        || target_rel.contains('\\')
-        || target_rel.contains('\0')
+        || target_rel.starts_with(['/', '\\'])
+        || target_rel.contains(['\\', '\0'])
     {
-        return Err(CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!(
-                "invalid `file-symbols:` target `{target_rel}`; expected a repo-relative `/` path"
-            ),
-        });
+        return Err(err(format!(
+            "invalid `file-symbols:` target `{target_rel}`; expected a repo-relative `/` path"
+        )));
     }
     let raw_p = Path::new(target_rel);
     if raw_p.is_absolute()
@@ -83,49 +82,34 @@ fn validate_file_symbols_target(
             )
         })
     {
-        return Err(CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!("`file-symbols:` target `{target_rel}` escapes repository root"),
-        });
+        return Err(err(format!(
+            "`file-symbols:` target `{target_rel}` escapes repository root"
+        )));
     }
     let normalized = normalize_file_symbols_target(target_rel);
     if normalized.is_empty() {
-        return Err(CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!(
-                "invalid `file-symbols:` target `{target_rel}`; expected a repo-relative `/` path"
-            ),
-        });
+        return Err(err(format!(
+            "invalid `file-symbols:` target `{target_rel}`; expected a repo-relative `/` path"
+        )));
     }
-    let rel_p = Path::new(&normalized);
-    let full = repo_root.join(rel_p);
+    let full = repo_root.join(&normalized);
     if !full.is_file() {
-        return Err(CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!("`file-symbols:` target `{normalized}` does not exist on disk"),
-        });
+        return Err(err(format!(
+            "`file-symbols:` target `{normalized}` does not exist on disk"
+        )));
     }
     let canon_root = repo_root
         .canonicalize()
         .map_err(|e| CanonicalAutoSyncError::Io(format!("canonicalize repo_root: {e}")))?;
-    let canon_target = full
-        .canonicalize()
-        .map_err(|e| CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!("failed to resolve `file-symbols:{normalized}`: {e}"),
-        })?;
+    let canon_target = full.canonicalize().map_err(|e| {
+        err(format!(
+            "failed to resolve `file-symbols:{normalized}`: {e}"
+        ))
+    })?;
     if !canon_target.starts_with(&canon_root) {
-        return Err(CanonicalAutoSyncError::MarkerSyntax {
-            rel_path: rel_path.to_string(),
-            line,
-            message: format!(
-                "`file-symbols:` target `{normalized}` resolves outside repository root"
-            ),
-        });
+        return Err(err(format!(
+            "`file-symbols:` target `{normalized}` resolves outside repository root"
+        )));
     }
     Ok(normalized)
 }
@@ -198,77 +182,29 @@ pub(super) fn finish_checked_diagram(mut body: String) -> Result<String, Canonic
 
 fn describe_region_ssot(region_id: &str) -> String {
     match region_id {
-        "compiler-pipeline-inventory" => {
-            "Compiler & codegen crate topology derived from `docs/src/architecture/layers.toml` and `crates/*/src/lib.rs`".to_string()
-        }
-        "workspace-layer-summary" => {
-            "Live L0–L5 crate counts and subsystem hub links derived from `docs/src/architecture/layers.toml`".to_string()
-        }
-        "docs-ssot-generator-inventory" => {
-            "Ordered SSOT regenerators parsed from `scripts/ssot-regen.vox` plus subsystem hub count".to_string()
-        }
-        "openwiki-engine-anchors" => {
-            "OpenWiki module dependency graph and `#Lstart-Lend` public function anchors from `crates/vox-doc-pipeline/src/pipeline/openwiki*.rs`".to_string()
-        }
-        "openwiki-canonical-regions-catalog" => {
-            "Two-pass catalog of all active in-place `openwiki:auto` regions discovered under `docs/src/`".to_string()
-        }
-        "module-inventory" => "Polyglot Layer-1 module and package manifest inventory".to_string(),
-        "interface-inventory" => {
-            "Polyglot Layer-2 public API, CLI, MCP, and exported function inventory".to_string()
-        }
-        "schema-inventory" => {
-            "Polyglot Layer-3 SQL table, struct, and typed data schema inventory".to_string()
-        }
-        "surface-inventory" => {
-            "Polyglot Layer-4 GUI, React/TSX, and frontend surface inventory".to_string()
-        }
-        "workflow-inventory" => {
-            "Polyglot Layer-5 workflow, actor, CI pipeline, and runbook inventory".to_string()
-        }
-        other => {
-            if let Some(crate_name) = other.strip_prefix("crate-overview:") {
-                if crate_name == "*" {
-                    "Crate layer, Cargo.toml description, and top exported symbols from `docs/src/architecture/layers.toml` and `crates/<crate>/`".to_string()
-                } else {
-                    format!(
-                        "Crate layer, Cargo.toml description, and top exported symbols for `{crate_name}`"
-                    )
-                }
-            } else if let Some(prefix) = other.strip_prefix("cli-subcommand:") {
-                if prefix == "*" {
-                    "Active `vox-cli` commands filtered by subcommand prefix from `contracts/cli/command-registry.yaml`".to_string()
-                } else {
-                    format!(
-                        "Active `vox {prefix}` CLI commands from `contracts/cli/command-registry.yaml`"
-                    )
-                }
-            } else if let Some(prefix) = other.strip_prefix("mcp-tools:") {
-                if prefix == "*" {
-                    "Active MCP tools filtered by name prefix from `contracts/mcp/tool-registry.canonical.yaml`".to_string()
-                } else {
-                    format!(
-                        "Active MCP tools matching `{prefix}` from `contracts/mcp/tool-registry.canonical.yaml`"
-                    )
-                }
-            } else if let Some(prefix) = other.strip_prefix("env-vars:") {
-                if prefix == "*" {
-                    "Environment variable reference filtered by prefix from `contracts/config/env-vars.v1.yaml`".to_string()
-                } else {
-                    format!(
-                        "Environment variables matching `{prefix}` from `contracts/config/env-vars.v1.yaml`"
-                    )
-                }
-            } else if let Some(target) = other.strip_prefix("file-symbols:") {
-                if target == "*" {
-                    "Source-scoped symbol tables extracted from repository source files".to_string()
-                } else {
-                    format!("Source-scoped symbol table extracted from `{target}`")
-                }
-            } else {
-                "Deterministic OpenWiki living region".to_string()
-            }
-        }
+        "compiler-pipeline-inventory" => "Compiler & codegen crate topology derived from `docs/src/architecture/layers.toml` and `crates/*/src/lib.rs`".into(),
+        "workspace-layer-summary" => "Live L0–L5 crate counts and subsystem hub links derived from `docs/src/architecture/layers.toml`".into(),
+        "docs-ssot-generator-inventory" => "Ordered SSOT regenerators parsed from `scripts/ssot-regen.vox` plus subsystem hub count".into(),
+        "openwiki-engine-anchors" => "OpenWiki module dependency graph and `#Lstart-Lend` public function anchors from `crates/vox-doc-pipeline/src/pipeline/openwiki*.rs`".into(),
+        "openwiki-canonical-regions-catalog" => "Two-pass catalog of all active in-place `openwiki:auto` regions discovered under `docs/src/`".into(),
+        "module-inventory" => "Polyglot Layer-1 module and package manifest inventory".into(),
+        "interface-inventory" => "Polyglot Layer-2 public API, CLI, MCP, and exported function inventory".into(),
+        "schema-inventory" => "Polyglot Layer-3 SQL table, struct, and typed data schema inventory".into(),
+        "surface-inventory" => "Polyglot Layer-4 GUI, React/TSX, and frontend surface inventory".into(),
+        "workflow-inventory" => "Polyglot Layer-5 workflow, actor, CI pipeline, and runbook inventory".into(),
+        other => match other.split_once(':') {
+            Some(("crate-overview", "*")) => "Crate layer, Cargo.toml description, and top exported symbols from `docs/src/architecture/layers.toml` and `crates/<crate>/`".into(),
+            Some(("crate-overview", c)) => format!("Crate layer, Cargo.toml description, and top exported symbols for `{c}`"),
+            Some(("cli-subcommand", "*")) => "Active `vox-cli` commands filtered by subcommand prefix from `contracts/cli/command-registry.yaml`".into(),
+            Some(("cli-subcommand", p)) => format!("Active `vox {p}` CLI commands from `contracts/cli/command-registry.yaml`"),
+            Some(("mcp-tools", "*")) => "Active MCP tools filtered by name prefix from `contracts/mcp/tool-registry.canonical.yaml`".into(),
+            Some(("mcp-tools", p)) => format!("Active MCP tools matching `{p}` from `contracts/mcp/tool-registry.canonical.yaml`"),
+            Some(("env-vars", "*")) => "Environment variable reference filtered by prefix from `contracts/config/env-vars.v1.yaml`".into(),
+            Some(("env-vars", p)) => format!("Environment variables matching `{p}` from `contracts/config/env-vars.v1.yaml`"),
+            Some(("file-symbols", "*")) => "Source-scoped symbol tables extracted from repository source files".into(),
+            Some(("file-symbols", t)) => format!("Source-scoped symbol table extracted from `{t}`"),
+            _ => "Deterministic OpenWiki living region".into(),
+        },
     }
 }
 
@@ -391,6 +327,14 @@ pub(super) fn render_region(
     snapshot: Option<&PolyglotWikiSnapshot>,
 ) -> Result<String, CanonicalAutoSyncError> {
     let up = doc_rel.matches('/').count();
+    let need_snap = || {
+        snapshot.ok_or_else(|| {
+            CanonicalAutoSyncError::Io(format!("missing PolyglotWikiSnapshot for `{region_id}`"))
+        })
+    };
+    let sym_tbl = |items: &[PolyglotSymbolAnchor], empty: &str| {
+        render_symbol_table(items, empty, up).trim_end().to_string()
+    };
     match region_id {
         "compiler-pipeline-inventory" => render_compiler_pipeline_inventory(repo_root, doc_rel),
         "workspace-layer-summary" => render_workspace_layer_summary(repo_root, doc_rel),
@@ -399,80 +343,28 @@ pub(super) fn render_region(
         "openwiki-canonical-regions-catalog" => {
             Ok(render_canonical_regions_catalog(doc_rel, catalog_entries))
         }
-        "module-inventory" => {
-            let snap = snapshot.ok_or_else(|| {
-                CanonicalAutoSyncError::Io(
-                    "missing PolyglotWikiSnapshot for `module-inventory`".to_string(),
-                )
-            })?;
-            Ok(render_module_inventory(snap, up))
-        }
-        "interface-inventory" => {
-            let snap = snapshot.ok_or_else(|| {
-                CanonicalAutoSyncError::Io(
-                    "missing PolyglotWikiSnapshot for `interface-inventory`".to_string(),
-                )
-            })?;
-            Ok(render_symbol_table(
-                &snap.interfaces,
-                "No public API endpoints or exported interface functions extracted.",
-                up,
-            )
-            .trim_end()
-            .to_string())
-        }
-        "schema-inventory" => {
-            let snap = snapshot.ok_or_else(|| {
-                CanonicalAutoSyncError::Io(
-                    "missing PolyglotWikiSnapshot for `schema-inventory`".to_string(),
-                )
-            })?;
-            Ok(render_symbol_table(
-                &snap.schemas,
-                "No SQL tables or typed data model definitions extracted.",
-                up,
-            )
-            .trim_end()
-            .to_string())
-        }
-        "surface-inventory" => {
-            let snap = snapshot.ok_or_else(|| {
-                CanonicalAutoSyncError::Io(
-                    "missing PolyglotWikiSnapshot for `surface-inventory`".to_string(),
-                )
-            })?;
-            Ok(render_symbol_table(
-                &snap.gui_surfaces,
-                "No frontend UI components or interactive views detected.",
-                up,
-            )
-            .trim_end()
-            .to_string())
-        }
-        "workflow-inventory" => {
-            let snap = snapshot.ok_or_else(|| {
-                CanonicalAutoSyncError::Io(
-                    "missing PolyglotWikiSnapshot for `workflow-inventory`".to_string(),
-                )
-            })?;
-            Ok(render_symbol_table(
-                &snap.workflows,
-                "No durable workflows, CI pipelines, or operational runbooks detected.",
-                up,
-            )
-            .trim_end()
-            .to_string())
-        }
+        "module-inventory" => Ok(render_module_inventory(need_snap()?, up)),
+        "interface-inventory" => Ok(sym_tbl(
+            &need_snap()?.interfaces,
+            "No public API endpoints or exported interface functions extracted.",
+        )),
+        "schema-inventory" => Ok(sym_tbl(
+            &need_snap()?.schemas,
+            "No SQL tables or typed data model definitions extracted.",
+        )),
+        "surface-inventory" => Ok(sym_tbl(
+            &need_snap()?.gui_surfaces,
+            "No frontend UI components or interactive views detected.",
+        )),
+        "workflow-inventory" => Ok(sym_tbl(
+            &need_snap()?.workflows,
+            "No durable workflows, CI pipelines, or operational runbooks detected.",
+        )),
         other => {
             if let Some(result) = try_render_contract_region(repo_root, doc_rel, other) {
                 result
             } else if let Some(target_rel) = other.strip_prefix("file-symbols:") {
-                let snap = snapshot.ok_or_else(|| {
-                    CanonicalAutoSyncError::Io(format!(
-                        "missing PolyglotWikiSnapshot for `{other}`"
-                    ))
-                })?;
-                Ok(render_file_symbols(snap, target_rel, up))
+                Ok(render_file_symbols(need_snap()?, target_rel, up))
             } else {
                 Err(CanonicalAutoSyncError::Io(format!(
                     "unknown region id `{other}`"

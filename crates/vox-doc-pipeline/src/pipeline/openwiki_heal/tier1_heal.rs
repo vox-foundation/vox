@@ -152,16 +152,17 @@ pub fn heal_tier1_deterministic_with_range(
                     "docs/src/architecture/subsystems/{}.generated.md",
                     spec.slug
                 );
-                let prev = fs::read_to_string(repo_root.join(&rel)).ok();
+                let prev = vox_bounded_fs::read_utf8_path_capped(&repo_root.join(&rel)).ok();
                 prior_hubs.insert(rel, prev);
             }
             let index_rel = "docs/src/architecture/subsystems/index.generated.md".to_string();
-            let prev_index = fs::read_to_string(repo_root.join(&index_rel)).ok();
+            let prev_index =
+                vox_bounded_fs::read_utf8_path_capped(&repo_root.join(&index_rel)).ok();
             prior_hubs.insert(index_rel, prev_index);
 
             let hubs = generate_subsystem_hubs(repo_root, true)?;
             for hub in hubs {
-                let after = fs::read_to_string(repo_root.join(&hub)).ok();
+                let after = vox_bounded_fs::read_utf8_path_capped(&repo_root.join(&hub)).ok();
                 let before = prior_hubs.get(&hub).cloned().flatten();
                 if before != after {
                     updated_pages.insert(hub);
@@ -270,10 +271,13 @@ pub fn heal_tier1_deterministic_with_range(
 
     let mut anchor_index: Option<Option<AnchorIndex>> = None;
     for (rel, path) in candidate_docs {
-        if !path.is_file() {
+        if !fs::symlink_metadata(&path)
+            .ok()
+            .is_some_and(|m| m.file_type().is_file())
+        {
             continue;
         }
-        let Ok(raw) = fs::read_to_string(&path) else {
+        let Ok(raw) = vox_bounded_fs::read_utf8_path_capped(&path) else {
             continue;
         };
         let Some(index) = anchor_index
@@ -285,11 +289,15 @@ pub fn heal_tier1_deterministic_with_range(
         let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             repaired_anchors += count;
-            updated_pages.insert(rel);
             if write {
-                fs::write(&path, repaired)
-                    .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+                let target_path = match output_override {
+                    Some(out_dir) => validate_jailed_override_doc_path(out_dir, &path)?,
+                    None => crate::claims::llm_verifier::validate_jailed_doc_path(repo_root, &rel)?,
+                };
+                fs::write(&target_path, repaired)
+                    .map_err(|e| format!("failed to write {}: {e}", target_path.display()))?;
             }
+            updated_pages.insert(rel);
         }
     }
 
@@ -301,4 +309,59 @@ pub fn heal_tier1_deterministic_with_range(
         auto_regions_updated,
         warnings,
     })
+}
+
+fn validate_jailed_override_doc_path(
+    out_dir: &Path,
+    path: &Path,
+) -> Result<std::path::PathBuf, String> {
+    let wiki_root = out_dir.join("wiki");
+    let rel = path.strip_prefix(&wiki_root).map_err(|_| {
+        format!(
+            "override doc path {} escapes {}",
+            path.display(),
+            wiki_root.display()
+        )
+    })?;
+    let mut normal_segments = Vec::new();
+    for comp in rel.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                return Err(format!(
+                    "path traversal/root component rejected in override doc path {}",
+                    path.display()
+                ));
+            }
+        }
+    }
+    if normal_segments.is_empty() {
+        return Err(format!("invalid override doc path {}", path.display()));
+    }
+    let canon_root = fs::canonicalize(&wiki_root)
+        .map_err(|e| format!("failed to canonicalize {}: {e}", wiki_root.display()))?;
+    let mut cur = wiki_root;
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = fs::symlink_metadata(&cur)
+            .map_err(|e| format!("override doc path unreadable at {}: {e}", cur.display()))?;
+        if meta.file_type().is_symlink() {
+            return Err(format!(
+                "symlink rejected in override doc path at {}",
+                cur.display()
+            ));
+        }
+    }
+    let canon_file = fs::canonicalize(&cur)
+        .map_err(|e| format!("failed to canonicalize {}: {e}", cur.display()))?;
+    if !canon_file.starts_with(&canon_root) || !canon_file.is_file() {
+        return Err(format!(
+            "override doc path {} escapes wiki root or is not a regular file",
+            path.display()
+        ));
+    }
+    Ok(canon_file)
 }

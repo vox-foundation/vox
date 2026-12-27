@@ -30,6 +30,7 @@ mod golden_cli;
 mod org_cli;
 mod scaffold_cli;
 mod self_heal_metrics;
+mod self_heal_patch_plan;
 mod self_heal_plan;
 mod self_heal_pr;
 mod self_heal_staging;

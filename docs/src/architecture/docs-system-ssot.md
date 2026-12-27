@@ -48,7 +48,8 @@ page, read governance. If a docs gate failed, or you are adding a generator or g
    `contracts/documentation/site-mounted-repo-docs.v1.json`. `never_mount_prefixes` excludes
    `docs/superpowers/`, `docs/ci/`, `apps/`, and `tree-sitter-vox/`.
 3. **Remark chain.** `remark-vox-include` (mdBook-style `{{#include path:anchor}}`, tag
-   regions, line ranges) then `remark-doc-links` (rewrites relative `.md` links to routes).
+   regions, line ranges) then `remark-doc-links` (rewrites relative `.md` links to unified
+   Starlight routes and follows managed `_redirects` targets up to 5 hops with cycle guarding).
 4. **Starlight plugins.** `starlight-github-alerts` (GitHub `> [!NOTE]` alerts become asides),
    `starlight-links-validator` (broken internal links fail the build; exclusions in
    `src/utils/links-validator-exclude.mjs`), `starlight-llms-txt` (site `llms.txt`, version read
@@ -84,7 +85,7 @@ Never hand-edit a `*.generated.md`. Fix the generator or its input contract.
 | `docs/src/index.mdx` front page text | `vox ci command-sync` | `README.md` |
 | `reference/plugin-catalog.generated.md`, `distribution-bundles.generated.md` | `vox ci generate-plugin-catalog-docs` | plugin catalog |
 | `api/<crate>.generated.md`, `api/index.generated.md` | `vox ci crate-api-sync` | crate sources |
-| `architecture/subsystems/*.generated.md`, in-place `docs/src/` `openwiki:auto` regions (zero `docs/src/openwiki/` or `docs/wiki/` on Vox), & external-repo `--polyglot` pages | `vox ci wiki-sync` (`--write`, `--since-commit`, `--polyglot`, `--heal`, `--auto-apply`) | `docs/src/architecture/layers.toml`, `Cargo.toml`, source ASTs, & canonical `docs/src/` markers |
+| `architecture/subsystems/*.generated.md`, in-place `docs/src/` `openwiki:auto` regions (`crate-overview:`, `cli-subcommand:`, `mcp-tools:`, `env-vars:`; zero `docs/src/openwiki/` or `docs/wiki/` on Vox), & external-repo `--polyglot` pages | `vox ci wiki-sync` (`--write`, `--since-commit`, `--enroll-anchors`, `--polyglot`, `--heal`, `--auto-apply`) | `docs/src/architecture/layers.toml`, `Cargo.toml`, contracts (`command-registry`, `tool-registry`, `env-vars`), source ASTs, & canonical `docs/src/` markers |
 | `.well-known/llms.txt` generated block | `vox ci capability-index` | capability contracts |
 | `.cursorignore`, `.aiignore`, `.aiexclude` | `vox ci sync-ignore-files` | `.voxignore` |
 
