@@ -2373,6 +2373,20 @@ pub const CONFIG_KEYS: &[ConfigKey] = &[
         label: "Prediction local endpoint",
         hint: "Loopback endpoint the prediction engine uses.",
     },
+    ConfigKey {
+        key: "VOX_DISABLE_AUTO_KB_REINDEX",
+        kind: ConfigKind::Bool,
+        default: DefaultValue::Literal("false"),
+        bound: None,
+        group: Group::Orchestrator,
+        class: ConfigClass::NodeLocal,
+        home: Home::Env,
+        gui: None,
+        secret: false,
+        status: Status::Active,
+        label: "Disable automatic KB reindex",
+        hint: "Disable automatic background KB reindexing in vox-orchestrator-d.",
+    },
 ];
 
 /// All registered keys (for the parity gate).
@@ -2482,6 +2496,22 @@ mod tests {
         assert_eq!(row.bound, Some((1.0, 16.0)));
         assert_eq!(row.group, Group::Runtime);
         assert_eq!(row.class, ConfigClass::NodeLocal);
+        assert!(!row.secret);
+        assert_eq!(row.status, Status::Active);
+    }
+
+    #[test]
+    fn vox_disable_auto_kb_reindex_is_registered_and_node_local_unsurfaced() {
+        let row = CONFIG_KEYS
+            .iter()
+            .find(|k| k.key == "VOX_DISABLE_AUTO_KB_REINDEX")
+            .expect("VOX_DISABLE_AUTO_KB_REINDEX must be in CONFIG_KEYS");
+        assert_eq!(row.kind, ConfigKind::Bool);
+        assert_eq!(row.default, DefaultValue::Literal("false"));
+        assert_eq!(row.group, Group::Orchestrator);
+        assert_eq!(row.class, ConfigClass::NodeLocal);
+        assert_eq!(row.home, Home::Env);
+        assert!(row.gui.is_none());
         assert!(!row.secret);
         assert_eq!(row.status, Status::Active);
     }

@@ -9,6 +9,7 @@ pub mod gate;
 pub mod golden_mine;
 pub mod hasher;
 pub mod ledger;
+pub mod lifecycle;
 pub mod llm_verifier;
 pub mod prune;
 pub mod resolver;
@@ -18,8 +19,11 @@ pub mod suppressions;
 pub mod types;
 
 pub use consolidation::{
-    ClusterConsolidationPlan, DuplicateCluster, plan_duplicate_cluster_consolidation,
-    ratchet_kb_facet_backlog, render_redirects_block,
+    ClusterConsolidationPlan, DuplicateCluster, MANAGED_REDIRECTS_END, MANAGED_REDIRECTS_START,
+    canonical_rank_with_meta, discover_duplicate_clusters, doc_path_to_public_url,
+    plan_duplicate_cluster_consolidation, plan_verified_duplicate_consolidation,
+    ratchet_kb_facet_backlog, render_redirects_block, upsert_managed_redirects_section,
+    write_consolidated_redirects,
 };
 pub use dod::{DodWarning, check_definition_of_done};
 pub use eval::{EvalReport, EvaluationDataset, EvaluationSample, evaluate_sample_dataset};
@@ -38,6 +42,12 @@ pub use hasher::{
 pub use ledger::{
     AnchorKind, AnchorRecord, AnchorSource, DocState, FreshnessLedger, LedgerMetrics,
     PageLedgerRecord, generate_freshness_ledger, write_ledger_if_changed,
+};
+pub use lifecycle::{
+    CategoryBurndownStats, LifecycleDisposition, LifecycleTriageReport, PageLifecycleRecord,
+    RatchetBurndownReport, RatchetCategory, apply_lifecycle_demotions, classify_ratchet_category,
+    collect_protected_lifecycle_paths, compute_ratchet_burndown_report,
+    demote_to_research_markdown, triage_corpus_lifecycle,
 };
 pub use prune::{PagePruneRecord, PruneDisposition, PruneReport, generate_prune_report};
 pub use resolver::GroundTruthRegistry;

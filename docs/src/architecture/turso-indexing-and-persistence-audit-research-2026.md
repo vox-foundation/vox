@@ -2,7 +2,7 @@
 title: "Turso Indexing Capabilities & All-TursoDB Persistence Audit (2026)"
 description: "Technical research on Turso (tursodatabase/turso) indexing trade-offs (composite covering B-trees, partial indexes, FTS, vector/DiskANN, MVCC) and a full codebase persistence audit enforcing the All-TursoDB doctrine."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

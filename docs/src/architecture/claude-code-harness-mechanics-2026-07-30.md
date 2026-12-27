@@ -2,7 +2,7 @@
 title: "Claude Code Harness Mechanics — Verified Research 2026-07-30"
 description: "Adversarially verified research into how the Claude Code harness works internally — agentic loop, context compaction, skill discovery via progressive disclosure, tool-result budgeting, the six-step permission pipeline, ~30 lifecycle hooks, and subagent context isolation — with an explicit ledger of refuted claims and open questions."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

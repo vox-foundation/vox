@@ -307,7 +307,7 @@ Per the research synthesis ([mesh-dashboard-and-distributed-compute-research-202
 4. No arch-check rule for raw `Command::new("git")` outside `git_exec.rs`. Banned-list bypass possible. **Severity: P1**.
 5. `vox-forge` exists as a crate but is not invoked by the orchestrator loop. PR creation is manual. **Severity: P2**.
 
-### 2.5 Dashboard mesh control (`vox-dashboard`)
+### 2.5 Dashboard mesh control (`vox-gui`)
 
 **Works.** Axum + React 19 SPA, WebSocket event bus + HTTP `POST /v1/tools/call`, localhost-friendly auth, Bearer-token meta-tag injection.
 

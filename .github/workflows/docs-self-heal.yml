@@ -1,12 +1,41 @@
 name: Docs Self-Heal
 
+# Least-privilege two-job Tier-2 OpenWiki verification and guarded Draft-PR workflow
+# (Phase 721 CI-02 / CI-03).
+#
+# Security & single-writer invariants:
+# - Triggers strictly on `schedule` and `workflow_dispatch` (never `pull_request`
+#   or `pull_request_target`) so untrusted PR code never receives API secrets or
+#   write tokens.
+# - Job 1 (`verify-claims-readonly`) holds `contents: read` only, passes GitHub
+#   Actions provider keys solely via Clavis `VOX_SECRETS_BACKEND=env_only`, runs
+#   bounded `--verify-llm`, and uploads `llm-verify-cache.v1.json` as an artifact.
+# - Job 2 (`open-self-heal-draft-prs`) is single writer of `bot-metrics.v1.json`
+#   and `llm-verify-cache.v1.json` (`bot/docs-self-heal-state` Draft PR) and runs
+#   `scripts/docs-fix-drafts.vox` (<= 3 `bot/doc-self-heal-*` Draft PRs) strictly
+#   when Golden Drift Benchmark `promotion_eligible == 'true'`.
+# - Draft PRs only; never auto-merged.
+
 on:
   schedule:
     - cron: '15 5 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run reconciliation and draft-PR synthesis in dry-run mode without pushing branches"
+        type: boolean
+        default: false
+      verify_max_claims:
+        description: "Maximum claims evaluated by --verify-llm in this run"
+        type: number
+        default: 40
+      verify_max_tokens:
+        description: "Maximum estimated LLM tokens spent by --verify-llm in this run"
+        type: number
+        default: 25000
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: docs-self-heal-single-writer
   cancel-in-progress: true
 
 env:
@@ -18,14 +47,18 @@ permissions:
 
 jobs:
   verify-claims-readonly:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      promotion_eligible: ${{ steps.golden_eval.outputs.promotion_eligible }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: ./.github/actions/install-linux-system-deps
 
@@ -38,7 +71,177 @@ jobs:
         run: cargo test -p vox-doc-pipeline --test openwiki_e2e_integration
 
       - name: Run OpenWiki Golden Drift benchmark evaluation
-        run: ./target/debug/vox audit docs --eval-golden-drift
+        id: golden_eval
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./target/debug/vox audit docs --eval-golden-drift | tee /tmp/golden-eval.txt
+          if grep -Eq '(^|[[:space:],])promotion_eligible=true($|[[:space:],])' /tmp/golden-eval.txt; then
+            echo "promotion_eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "promotion_eligible=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Verify OpenWiki claims & BotMetricsLedger precision (read-only)
-        run: ./target/debug/vox audit docs --verify-llm
+      - name: Verify OpenWiki claims with bounded spend (read-only)
+        shell: bash
+        env:
+          VOX_SECRETS_BACKEND: env_only
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RAW_VERIFY_MAX_CLAIMS: ${{ inputs.verify_max_claims }}
+          RAW_VERIFY_MAX_TOKENS: ${{ inputs.verify_max_tokens }}
+        run: |
+          set -euo pipefail
+          case "${RAW_VERIFY_MAX_CLAIMS:-}" in ''|null) VERIFY_MAX_CLAIMS=40;; *) VERIFY_MAX_CLAIMS="$RAW_VERIFY_MAX_CLAIMS";; esac
+          case "${RAW_VERIFY_MAX_TOKENS:-}" in ''|null) VERIFY_MAX_TOKENS=25000;; *) VERIFY_MAX_TOKENS="$RAW_VERIFY_MAX_TOKENS";; esac
+          ./target/debug/vox audit docs --verify-llm \
+            --verify-max-claims "$VERIFY_MAX_CLAIMS" \
+            --verify-max-tokens "$VERIFY_MAX_TOKENS"
+
+      - name: Upload refreshed verification cache artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-self-heal-verify-cache-${{ github.run_id }}
+          path: contracts/reports/docs-freshness/llm-verify-cache.v1.json
+          retention-days: 3
+          if-no-files-found: ignore
+
+  open-self-heal-draft-prs:
+    needs: verify-claims-readonly
+    if: ${{ !cancelled() && (needs.verify-claims-readonly.result == 'success' || needs.verify-claims-readonly.result == 'failure') && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download refreshed verification cache artifact
+        id: download_cache
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: docs-self-heal-verify-cache-${{ github.run_id }}
+          path: /tmp/verify-cache-artifact
+
+      - name: Validate and restore verification cache artifact
+        id: restore_cache
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f /tmp/verify-cache-artifact/llm-verify-cache.v1.json
+          jq -e '.entries | type == "object"' /tmp/verify-cache-artifact/llm-verify-cache.v1.json >/dev/null
+          cp /tmp/verify-cache-artifact/llm-verify-cache.v1.json contracts/reports/docs-freshness/llm-verify-cache.v1.json
+
+      - uses: ./.github/actions/install-linux-system-deps
+
+      - uses: ./.github/actions/setup-rust
+
+      - name: Build vox CLI
+        run: cargo build -p vox-cli --locked
+
+      - name: Reconcile bot-metrics.v1.json from live GitHub bot/doc-self-heal-* PRs
+        id: sync_metrics
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ]; then
+            ./target/debug/vox audit docs --sync-bot-metrics --dry-run
+          else
+            ./target/debug/vox audit docs --sync-bot-metrics
+          fi
+
+      - name: Synthesize guarded Tier-2 self-heal Draft PRs
+        shell: bash
+        env:
+          PROMOTION_ELIGIBLE: ${{ needs.verify-claims-readonly.outputs.promotion_eligible }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          VOX_SECRETS_BACKEND: env_only
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$PROMOTION_ELIGIBLE" = "true" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox -- --dry-run
+            else
+              gh auth setup-git
+              PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox
+            fi
+          else
+            echo "::notice::Golden Drift Benchmark promotion gate is locked (requires >= 50 human-attested cases); skipping Tier-2 prose Draft-PR creation while persisting refreshed verification cache and bot metrics."
+          fi
+
+      - name: Persist verification cache and bot metrics onto draft PR branch
+        if: ${{ !cancelled() && (steps.sync_metrics.outcome == 'success' || steps.restore_cache.outcome == 'success') }}
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry-run enabled; skipping bot/docs-self-heal-state draft PR update."
+            exit 0
+          fi
+
+          BASE_SHA="$(git rev-parse HEAD)"
+          state_branch="bot/docs-self-heal-state"
+          expected_state_sha="$(git ls-remote --heads origin "refs/heads/${state_branch}" | awk '{print $1}')"
+          git switch -C "$state_branch" "$BASE_SHA"
+
+          if [ -f "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
+             jq -e '.entries | type == "object"' "contracts/reports/docs-freshness/llm-verify-cache.v1.json" >/dev/null; then
+            git add -- "contracts/reports/docs-freshness/llm-verify-cache.v1.json"
+          fi
+          if [ -f "contracts/reports/docs-freshness/bot-metrics.v1.json" ] && \
+             jq -e '.open_draft_branches | type == "object"' "contracts/reports/docs-freshness/bot-metrics.v1.json" >/dev/null; then
+            git add -- "contracts/reports/docs-freshness/bot-metrics.v1.json"
+          else
+            echo "::warning::Skipping bot-metrics.v1.json staging (missing or invalid schema)."
+          fi
+
+          unexpected=""
+          while IFS= read -r -d '' staged_path; do
+            if [ "$staged_path" != "contracts/reports/docs-freshness/llm-verify-cache.v1.json" ] && \
+               [ "$staged_path" != "contracts/reports/docs-freshness/bot-metrics.v1.json" ]; then
+              unexpected+="${staged_path}"$'\n'
+            fi
+          done < <(git -c core.quotepath=false diff --cached --name-only -z)
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected staged paths on ${state_branch}: $unexpected"
+            exit 1
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Verification cache and bot metrics are unchanged; no draft PR needed."
+            exit 0
+          fi
+
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(docs): persist OpenWiki verification cache and bot metrics"
+          git push --force-with-lease="refs/heads/${state_branch}:${expected_state_sha}" origin "HEAD:refs/heads/${state_branch}"
+
+          existing_pr=$(gh pr list --base main --head "$state_branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing_pr" ]; then
+            gh pr create --draft --base main --head "$state_branch" \
+              --title "chore(docs): OpenWiki verification cache and bot metrics" \
+              --body "Automated draft PR persisting \`llm-verify-cache.v1.json\` and \`bot-metrics.v1.json\` from \`docs-self-heal.yml\`. Human review required."
+          else
+            echo "Updated existing draft PR #${existing_pr} on branch ${state_branch}."
+          fi

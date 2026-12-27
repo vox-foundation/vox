@@ -66,8 +66,8 @@ Adopt a single publication domain model centered on a canonical manifest persist
 ## Related publication readiness guidance
 
 - For journal and self-publication interoperability requirements, gap analysis, and phased implementation guidance, see:
-  - `docs/src/architecture/scientia-publication-readiness-audit.md`
-  - `docs/src/architecture/scientia-publication-automation-ssot.md`
+  - `docs/src/architecture/scientia-publication-readiness-audit.md` (historical — replaced by `docs/src/architecture/scientia-publication-and-deep-research-claims-vs-reality-audit-2026.md`)
+  - `docs/src/architecture/scientia-publication-automation-ssot.md` (historical — replaced by `docs/src/reference/scientia-ssot-handbook.md`)
   - `docs/src/reference/scientia-publication-worthiness-rules.md`
 
 

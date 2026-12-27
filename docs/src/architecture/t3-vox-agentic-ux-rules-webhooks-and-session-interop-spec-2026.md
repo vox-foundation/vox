@@ -2,7 +2,7 @@
 title: "T3-to-Vox Domain 5 Implementation Spec: @rule Mentions, Dynamic Variables, Weighted Fuzzy Search, Signed Webhooks, CLI Session Importer & Route Racing (2026)"
 description: "Detailed Rust and TypeScript implementation specification for Phases 224-225: @rule manual/always user rules, $variable system prompt interpolation, regenerate-with-posture vs in-place assistant edit, 3-mode weighted fuzzy & link-stripped trigram search, signed/filtered webhook ingress, external CLI agent session importer, and 6-tier staggered route racing."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

@@ -2,7 +2,7 @@
 title: "Chat UI & model-knob audit (2026-09-10)"
 description: "Inventory of the chat composer, model-priority knobs, budget display, and mesh/online status in vox-gui, with condensation and wiring recommendations."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

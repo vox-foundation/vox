@@ -882,6 +882,8 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
                     vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
                         r,
                         src_arc.as_slice(),
+                        None,
+                        false,
                         true, // Auto-heal shifted line anchors in-place locally before push
                     )
                     .map_err(|e| anyhow!(e))?;

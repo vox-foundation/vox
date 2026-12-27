@@ -2,7 +2,7 @@
 title: "Vox GUI Capability Audit 2026"
 description: "Reality audit of the Vox GUI, CLI-driven discoverability, Tauri/mobile compatibility, and the path toward a maintainable code harness."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
 training_rationale: "Grounded repository audit for GUI, CLI, and runtime-surface architecture."
 ---

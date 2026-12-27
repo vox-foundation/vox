@@ -8,14 +8,12 @@
 // meets promotion thresholds (`precision >= 80%`, `false_positive_rate <= 10%`,
 // `open_draft_branches <= 3`) before staging any human-reviewed draft PRs.
 //
-// Note: `.github/workflows/docs-self-heal.yml` runs the read-only verifier; weekly
-// write-side draft PR staging is owned by `.github/workflows/docs-drift-refresh.yml`.
+// Note: `.github/workflows/docs-self-heal.yml` owns write-side Tier-2 Draft PR staging
+// (`bot/doc-self-heal-*`, `bot-metrics.v1.json`), while `.github/workflows/docs-drift-refresh.yml` owns daily deterministic refreshes (`bot/docs-drift-refresh`).
 //
 // Usage:
 //   vox run scripts/docs-fix-drafts.vox
 //   vox run scripts/docs-fix-drafts.vox -- --dry-run
-
-import json;
 
 fn main() {
     let args = std.env.args();
@@ -25,11 +23,14 @@ fn main() {
         let a = args.get(i).unwrap();
         if a == "--dry-run" {
             dry_run = true;
+        } else {
+            print("docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run)");
+            process.exit(2);
         }
         i = i + 1;
     }
 
-    let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan"];
+    let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan", "--open-draft-prs"];
     if dry_run {
         cmd_args = cmd_args.push("--dry-run");
     }

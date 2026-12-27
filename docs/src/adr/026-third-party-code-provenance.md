@@ -82,7 +82,7 @@ And the crate root `src/lib.rs` MUST open with:
   transitive deps automatically.
 - When updating a vendored crate, update the provenance metadata and commit SHA.
 - The authoritative list of all vendored crates lives in
-  `docs/src/architecture/vendored-crates-registry-2026.md` (to be created when
+  `docs/src/architecture/vendored-crates-registry-2026.md` (planned — to be created when
   the first crate is vendored).
 
 ## Consequences
@@ -92,7 +92,7 @@ And the crate root `src/lib.rs` MUST open with:
 - **Zed** crates are the preferred Apache-2.0 source for B-tree / text primitives.
 - The `fuzzy-search` feature in `vox-cli` uses `nucleo-matcher` (MIT, crates.io)
   — this is compliant under path 1 above.
-- Future `vox-exec-grammar` (AST command validator) is a clean-room
+- Planned future `vox-exec-grammar` (AST command validator) is a clean-room
   re-implementation; Warp's `command-signatures-v2` is only a design reference.
 
 ## Related

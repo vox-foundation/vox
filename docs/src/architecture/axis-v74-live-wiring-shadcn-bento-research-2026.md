@@ -2,7 +2,7 @@
 title: "Vox Axis v7.4 Live Control Wiring, Dual-Theme shadcn/Radix Primitives & Concept-Art Bento Architecture (2026)"
 description: "Source- and registry-verified architectural synthesis for Vox Axis Milestone v7.4 covering zero-paper-code Tauri/MCP wiring, dual-theme shadcn/Radix primitives, zero-emoji vector semiotics, @container Bento compaction, and multi-pass CV Flywheel convergence."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-generated"

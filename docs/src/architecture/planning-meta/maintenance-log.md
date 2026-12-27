@@ -3,8 +3,10 @@ title: "Planning meta maintenance log"
 description: "Change log for Tier 1/2/3 planning-meta document updates."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Planning meta maintenance log

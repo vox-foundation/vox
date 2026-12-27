@@ -45,6 +45,22 @@ pub fn workflow_journal_codex_persist_enabled() -> bool {
     !env_truthy("VOX_WORKFLOW_JOURNAL_CODEX_OFF")
 }
 
+/// Pure parser for `VOX_DISABLE_AUTO_KB_REINDEX`: enabled unless the env value is a truthy
+/// disable token (`1` / `true` / `yes`).
+#[must_use]
+pub fn auto_kb_reindex_enabled_from_env_val(raw: Option<&str>) -> bool {
+    !raw.is_some_and(truthy_token)
+}
+
+/// Automatic background KB reindexing in `vox-orchestrator-d` — disabled when
+/// `VOX_DISABLE_AUTO_KB_REINDEX` is truthy (`1` / `true` / `yes`).
+#[must_use]
+pub fn auto_kb_reindex_enabled() -> bool {
+    auto_kb_reindex_enabled_from_env_val(
+        std::env::var("VOX_DISABLE_AUTO_KB_REINDEX").ok().as_deref(),
+    )
+}
+
 /// `VOX_DB_SYNC_INTEGRATION` is exactly `1` (opt-in remote `sync_for` test gate).
 #[must_use]
 pub fn db_sync_remote_integration_gate_armed() -> bool {
@@ -65,6 +81,7 @@ pub fn db_embedded_replica_integration_gate_armed() -> bool {
 pub struct RolloutFlagSnapshot {
     pub orchestration_lineage_persist: bool,
     pub workflow_journal_codex_persist: bool,
+    pub auto_kb_reindex: bool,
     pub db_circuit_breaker_env: bool,
     pub db_sync_remote_integration_gate: bool,
     pub db_embedded_replica_integration_gate: bool,
@@ -75,6 +92,7 @@ pub fn rollout_flag_snapshot() -> RolloutFlagSnapshot {
     RolloutFlagSnapshot {
         orchestration_lineage_persist: orchestration_lineage_persist_enabled(),
         workflow_journal_codex_persist: workflow_journal_codex_persist_enabled(),
+        auto_kb_reindex: auto_kb_reindex_enabled(),
         db_circuit_breaker_env: db_circuit_breaker_env_enabled(),
         db_sync_remote_integration_gate: db_sync_remote_integration_gate_armed(),
         db_embedded_replica_integration_gate: db_embedded_replica_integration_gate_armed(),
@@ -91,6 +109,7 @@ mod tests {
         let v = serde_json::to_value(&s).expect("serialize");
         assert!(v.get("orchestration_lineage_persist").is_some());
         assert!(v.get("workflow_journal_codex_persist").is_some());
+        assert!(v.get("auto_kb_reindex").is_some());
         assert!(v.get("db_circuit_breaker_env").is_some());
         assert!(v.get("db_sync_remote_integration_gate").is_some());
         assert!(v.get("db_embedded_replica_integration_gate").is_some());
@@ -118,5 +137,17 @@ mod tests {
             "db circuit breaker only accepts `1` or `true`"
         );
         assert!(!db_circuit_breaker_token("0"));
+    }
+
+    #[test]
+    fn auto_kb_reindex_enabled_parses_disable_values() {
+        assert!(auto_kb_reindex_enabled_from_env_val(None));
+        assert!(auto_kb_reindex_enabled_from_env_val(Some("")));
+        assert!(auto_kb_reindex_enabled_from_env_val(Some("0")));
+        assert!(auto_kb_reindex_enabled_from_env_val(Some("false")));
+        assert!(auto_kb_reindex_enabled_from_env_val(Some("no")));
+        assert!(!auto_kb_reindex_enabled_from_env_val(Some("1")));
+        assert!(!auto_kb_reindex_enabled_from_env_val(Some("true")));
+        assert!(!auto_kb_reindex_enabled_from_env_val(Some("yes")));
     }
 }

@@ -16,6 +16,7 @@ mod mermaid_base_gate;
 mod mermaid_gate;
 pub mod openwiki;
 pub mod openwiki_heal;
+pub mod openwiki_inplace;
 pub mod openwiki_polyglot;
 pub mod openwiki_symbols;
 mod render_manifest;

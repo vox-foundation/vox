@@ -3,8 +3,10 @@ title: "Milestone and gate definition spec"
 description: "Normative specification for defining milestones and gates with explicit pass/fail evidence, escalation rules, and stop conditions."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Milestone and gate definition spec

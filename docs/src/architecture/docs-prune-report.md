@@ -2,7 +2,7 @@
 title: "Documentation Corpus Prune Report"
 description: "Evidence-based prune dispositions for all pages in the Vox documentation corpus."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "doc-governance"
 domain: "documentation"
 authorship: "llm-assisted"

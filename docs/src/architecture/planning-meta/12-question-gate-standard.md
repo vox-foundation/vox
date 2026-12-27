@@ -4,8 +4,10 @@ description: "Normative rules governing when a planning request must trigger cla
 category: "Architecture SSOTs"
 tier: 1
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Question gate standard for planning (planning-meta/12)

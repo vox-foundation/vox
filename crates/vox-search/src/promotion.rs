@@ -451,8 +451,10 @@ pub struct StagedHealProposalOutcome {
 }
 
 fn compact_unified_diff(original: &str, patched: &str, doc_path: &str) -> String {
-    let a: Vec<&str> = original.lines().collect();
-    let b: Vec<&str> = patched.lines().collect();
+    let norm_a = original.replace("\r\n", "\n");
+    let norm_b = patched.replace("\r\n", "\n");
+    let a: Vec<&str> = norm_a.lines().collect();
+    let b: Vec<&str> = norm_b.lines().collect();
     let mut prefix = 0usize;
     while prefix < a.len() && prefix < b.len() && a[prefix] == b[prefix] {
         prefix += 1;
@@ -499,7 +501,48 @@ fn replace_summary_block(md: &str, new_summary: &str) -> Result<String> {
     Ok(out)
 }
 
+/// Resolve an evidence file path jailed strictly inside `repo_root`, rejecting `..`,
+/// backslashes, absolute paths, and symlinks along any path component below `repo_root`.
+fn resolve_jailed_repo_file(repo_root: &Path, raw_rel: &str) -> Option<PathBuf> {
+    let rel = raw_rel.trim();
+    if rel.is_empty() || rel.contains('\\') {
+        return None;
+    }
+    let path = Path::new(rel);
+    if path.is_absolute() {
+        return None;
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => return None,
+        }
+    }
+    if normal_segments.is_empty() {
+        return None;
+    }
+    let canon_root = std::fs::canonicalize(repo_root).ok()?;
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = std::fs::symlink_metadata(&cur).ok()?;
+        if meta.file_type().is_symlink() {
+            return None;
+        }
+    }
+    let canon_file = std::fs::canonicalize(&cur).ok()?;
+    if !canon_file.starts_with(&canon_root) || !canon_file.is_file() {
+        return None;
+    }
+    Some(canon_file)
+}
+
 /// Extract numeric literals from on-disk line spans identified by `[path:Lstart-Lend]` or `path:Lstart-Lend` citations (`D-05`).
+/// Paths are jailed strictly inside `repo_root` (rejecting `..`, symlinks, and absolute paths).
 pub fn extract_cited_numbers_from_evidence(
     repo_root: &Path,
     evidence_citations: &[String],
@@ -513,8 +556,10 @@ pub fn extract_cited_numbers_from_evidence(
         let Some((path_part, range_part)) = trimmed.rsplit_once(":L") else {
             continue;
         };
-        let full = repo_root.join(path_part.trim());
-        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full) else {
+        let Some(canon_file) = resolve_jailed_repo_file(repo_root, path_part) else {
+            continue;
+        };
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&canon_file) else {
             continue;
         };
         let (start, end) = if let Some((s_str, e_str)) = range_part.split_once("-L") {
@@ -529,7 +574,8 @@ pub fn extract_cited_numbers_from_evidence(
         if start == 0 || end < start {
             continue;
         }
-        for (idx, line) in content.lines().enumerate() {
+        let norm_content = content.replace("\r\n", "\n");
+        for (idx, line) in norm_content.lines().enumerate() {
             let line_num = idx + 1;
             if line_num >= start && line_num <= end {
                 for token in line
@@ -555,7 +601,9 @@ fn replace_section_lines(
     if line_start == 0 || line_end < line_start {
         bail!("invalid section line range {line_start}..={line_end}");
     }
-    let orig_lines: Vec<&str> = original_md.lines().collect();
+    let norm_orig = original_md.replace("\r\n", "\n");
+    let norm_repl = replacement_prose.replace("\r\n", "\n");
+    let orig_lines: Vec<&str> = norm_orig.lines().collect();
     if line_start > orig_lines.len() + 1 {
         bail!(
             "line_start {line_start} out of bounds (doc has {} lines)",
@@ -575,14 +623,12 @@ fn replace_section_lines(
         out.push_str(line);
         out.push('\n');
     }
-    out.push_str(replacement_prose.trim());
+    out.push_str(norm_repl.trim());
     out.push('\n');
     for line in suffix {
         out.push_str(line);
         out.push('\n');
     }
-    // If original did not end with newline and suffix was empty, or original ended with newline:
-    // keep ending newline standard.
     Ok(out)
 }
 
@@ -779,6 +825,59 @@ pub async fn stage_verified_prose_heal_proposal(
     })
 }
 
+/// Validate that `doc_rel_path` stays strictly inside `repo_root/docs/` with no traversal,
+/// backslashes, absolute/root prefixes, or symlinks along any path component.
+pub(crate) fn validate_jailed_docs_path(repo_root: &Path, doc_rel_path: &str) -> Result<PathBuf> {
+    let trimmed = doc_rel_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') || trimmed.contains('\\') {
+        bail!("refusing invalid proposal path `{doc_rel_path}`");
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        bail!("refusing absolute proposal path `{doc_rel_path}`");
+    }
+    let mut normal_segments = Vec::new();
+    for comp in path.components() {
+        match comp {
+            std::path::Component::Normal(seg) => normal_segments.push(seg),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                bail!("refusing path traversal/root component in `{doc_rel_path}`");
+            }
+        }
+    }
+    if normal_segments.first().and_then(|s| s.to_str()) != Some("docs") || normal_segments.len() < 2
+    {
+        bail!("refusing out-of-scope proposal path `{doc_rel_path}`");
+    }
+
+    let canon_root = std::fs::canonicalize(repo_root)
+        .with_context(|| format!("canonicalize repo root {}", repo_root.display()))?;
+    let mut cur = repo_root.to_path_buf();
+    for seg in &normal_segments {
+        cur.push(seg);
+        let meta = std::fs::symlink_metadata(&cur)
+            .with_context(|| format!("stat doc path component {}", cur.display()))?;
+        if meta.file_type().is_symlink() {
+            bail!(
+                "refusing symlink in doc path `{doc_rel_path}` at {}",
+                cur.display()
+            );
+        }
+    }
+    let canon_file = std::fs::canonicalize(&cur)
+        .with_context(|| format!("canonicalize doc path `{doc_rel_path}`"))?;
+    if !canon_file.starts_with(&canon_root) {
+        bail!("doc path `{doc_rel_path}` escapes repository root");
+    }
+    if !canon_file.is_file() {
+        bail!("doc path `{doc_rel_path}` is not a regular file");
+    }
+    Ok(canon_file)
+}
+
 /// Apply an approved Tier-2 `kb_heal_proposals` diff on disk and mark status `applied` (`WIKI-04`).
 pub async fn apply_staged_heal_proposal(
     db: &VoxDb,
@@ -791,32 +890,40 @@ pub async fn apply_staged_heal_proposal(
         .kb_heal_proposal_get(proposal_id)
         .await?
         .with_context(|| format!("kb_heal_proposals row `{proposal_id}` not found"))?;
-    if !row.doc_path.starts_with("docs/") || row.doc_path.contains("..") {
+    if row.status != "approved" {
         bail!(
-            "refusing to apply out-of-scope proposal path `{}`",
-            row.doc_path
+            "refusing to apply heal proposal `{proposal_id}` with status `{}` (must be `approved`)",
+            row.status
         );
     }
-    let target = repo_root.join(&row.doc_path);
-    if target.is_file() {
-        let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
-        let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
-        if current_hash != row.original_hash {
-            bail!(
-                "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",
-                row.doc_path,
-                row.original_hash,
-                current_hash
-            );
-        }
-    }
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
+    let target = validate_jailed_docs_path(repo_root, &row.doc_path)?;
+    let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
+    let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
+    if current_hash != row.original_hash {
+        bail!(
+            "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",
+            row.doc_path,
+            row.original_hash,
+            current_hash
+        );
     }
     std::fs::write(&target, &row.patched_markdown)?;
-    db.kb_heal_proposal_update_status(proposal_id, "applied", Some(reviewed_by), review_note)
-        .await?;
-    Ok(target)
+    match db
+        .kb_heal_proposal_update_status(proposal_id, "applied", Some(reviewed_by), review_note)
+        .await
+    {
+        Ok(true) => Ok(target),
+        Ok(false) => {
+            let _ = std::fs::write(&target, &current_text);
+            bail!(
+                "cannot apply heal proposal `{proposal_id}`: concurrent status change prevented transition from `approved` to `applied`"
+            );
+        }
+        Err(err) => {
+            let _ = std::fs::write(&target, &current_text);
+            Err(err.into())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1027,6 +1134,23 @@ mod tests {
         .expect("stage valid");
         assert!(good.rewrite_guard.as_ref().is_some_and(|r| r.passed));
 
+        let unapproved =
+            apply_staged_heal_proposal(&db, &repo, &good.proposal_id, "operator", Some("early"))
+                .await;
+        assert!(
+            unapproved.is_err(),
+            "pending proposal must not apply before approval"
+        );
+        assert!(
+            db.kb_heal_proposal_update_status(
+                &good.proposal_id,
+                "approved",
+                Some("operator"),
+                None,
+            )
+            .await
+            .unwrap()
+        );
         let applied_path =
             apply_staged_heal_proposal(&db, &repo, &good.proposal_id, "operator", Some("LGTM"))
                 .await
@@ -1144,6 +1268,18 @@ mod tests {
         .expect("stage good section");
         assert!(good_sec.rewrite_guard.as_ref().is_some_and(|r| r.passed));
 
+        assert!(
+            apply_staged_heal_proposal(&db, &repo, "p-sec-good", "operator", None)
+                .await
+                .is_err(),
+            "pending section proposal must not apply before approval"
+        );
+        assert!(
+            db.kb_heal_proposal_update_status("p-sec-good", "approved", Some("operator"), None)
+                .await
+                .unwrap()
+        );
+
         // 3. Modifying target file on disk before applying causes hash divergence and refusal
         std::fs::write(repo.join("docs/wiki/section_test.md"), "# Diverged\n").unwrap();
         let apply_diverged =
@@ -1160,5 +1296,41 @@ mod tests {
         let content_after =
             std::fs::read_to_string(repo.join("docs/wiki/section_test.md")).unwrap();
         assert!(content_after.contains("Paragraph 2 with 5 updated items."));
+    }
+
+    #[test]
+    fn extract_cited_numbers_jails_paths_and_replace_section_normalizes_crlf() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        let outside = tmp.path().join("outside.rs");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(&outside, "pub const LEAK: u64 = 77777;\n").unwrap();
+        std::fs::write(repo.join("src/ok.rs"), "pub const OK: u64 = 123;\r\n").unwrap();
+
+        let mut cits = vec![
+            "[src/ok.rs:L1-L1]".to_string(),
+            "[../outside.rs:L1-L1]".to_string(),
+            format!("[{}:L1-L1]", outside.display()),
+        ];
+        #[cfg(unix)]
+        {
+            let link = repo.join("src/link.rs");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            cits.push("[src/link.rs:L1-L1]".to_string());
+        }
+        let nums = extract_cited_numbers_from_evidence(&repo, &cits);
+        assert!(nums.contains("123"), "{nums:?}");
+        assert!(
+            !nums.contains("77777"),
+            "must not read escaped paths: {nums:?}"
+        );
+
+        let crlf_orig = "# Title\r\n\r\nLine 3 old.\r\n\r\nLine 5 keep.\r\n";
+        let patched =
+            replace_section_lines(crlf_orig, 3, 3, "Line 3 new.\r\n").expect("replace crlf");
+        assert!(!patched.contains('\r'));
+        assert_eq!(patched.lines().count(), crlf_orig.lines().count());
+        assert!(patched.contains("Line 3 new."));
+        assert!(patched.contains("Line 5 keep."));
     }
 }

@@ -2,6 +2,7 @@
 title: "Environment Variable SSOT — Design & Developer Handoff"
 description: "Dynamic, auto-tracking single source of truth for all env vars and Clavis secrets, built on the PR #333 config-hygiene gate"
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # Environment Variable SSOT — Design & Developer Handoff

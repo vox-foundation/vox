@@ -2,7 +2,7 @@
 title: "Vox stdlib & interp gap audit (2026-05-23)"
 description: "What committed .vox scripts call vs what the installed binary actually executes. Investigation handoff — not a plan."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 training_rationale: "Audit snapshot; will be superseded once fixes land. Useful for humans triaging; not a stable reference."
 ---

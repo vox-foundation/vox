@@ -4,6 +4,7 @@ description: "Decision record for converging Vox desktop and mobile application 
 category: "Architecture Decisions (ADRs)"
 training_eligible: true
 schema_type: "TechArticle"
+status: "current"
 ---
 
 # ADR 037 — Tauri Convergence

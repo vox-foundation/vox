@@ -62,7 +62,7 @@ Settled calls from the design §5 table:
 ## Consequences
 
 - **PROTO 2** is incompatible with a PROTO 1 peer by design. The mismatch is
-  diagnosable (`Failed` + `vox mesh probe`), not silent.
+  diagnosable (`Failed` + `vox mesh probe` (historical — replaced by `vox populi status`)), not silent.
 - **Six embedders** (`vox-cli` run / repl / play, `vox-langtool` run,
   `vox-terminal-core::eval_line`, `vox-orchestrator-mcp` workspace dispatch)
   construct `Interpreter` with caps set; denial is fatal.
@@ -92,9 +92,9 @@ repeatable `--caps` instead.
 | Retired | Replacement |
 |---|---|
 | `--isolation wasm\|container\|gvisor\|microvm` | interpreter (`vox run` / `--interp`); repeatable `--caps` |
-| `vox wasm run` | `vox run` (interpreter) |
+| `vox wasm run` (retired) | `vox run` (interpreter) |
 | `script-wasi` | interpreter (no rustup wasm target) |
 | `ProbeOnlyExecutor` | `InterpExecutor` |
-| `MicroVmRuntime` / `Tier::MicroVm` | interpreter isolation; planner error-path for the enum variant stays |
+| `MicroVmRuntime` / `Tier::MicroVm` (retired) | interpreter isolation; planner error-path for the enum variant stays |
 | `VoxMeshExecPolicy` (SecretId) | receiver-imposed `--caps` (placement config key survives) |
 | `exec_bundle_b64` | VoxLang source on the mesh stream |

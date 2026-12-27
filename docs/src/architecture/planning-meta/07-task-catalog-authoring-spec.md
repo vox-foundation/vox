@@ -3,8 +3,10 @@ title: "Task catalog authoring spec"
 description: "Specification for writing atomic planning tasks with dependencies, weighting, acceptance evidence, and anti-foot-gun checks."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Task catalog authoring spec

@@ -2,7 +2,7 @@
 title: "Urbs v5.3 Photorealistic Edge-Softening, Monumental Aqueduct-Sewer Integration & CV Flywheel Spec"
 description: "Canonical specification for Milestone v5.3 (Phases 295–300): eliminating sharp vector polygon edges, saw-tooth axis-aligned crenellations, and high-frequency PBR Laplacian noise while integrating continuous 3D Roman aqueducts, sub-surface plumbing/sewer conduits, and soft cylindrical/coffered architectural shading."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-assisted"

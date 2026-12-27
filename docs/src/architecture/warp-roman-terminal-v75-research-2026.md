@@ -2,7 +2,7 @@
 title: "Warp-Class Roman Scriptorium Terminal & Bidirectional Chat Harness Research (v7.5)"
 description: "Architecture, stack, feature parity, and pitfall audit for Milestone v7.5 upgrading vox-terminal-core, vox-orchestrator-mcp, and Vox Axis Console/Chat into a stateful Warp-class agentic terminal."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "desktop-app"
 domain: "gui"
 authorship: "llm-assisted"

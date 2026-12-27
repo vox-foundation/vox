@@ -2,8 +2,9 @@
 title: "Antigravity (agy) Credits, Auth & Limitations"
 description: "Persistent SSOT for how Vox interfaces with Google Antigravity's Gemini credits via the agy CLI: the OAuth-only auth model (no headless API key — antigravity-cli#78 open), per-project quota/rate limits, the un-queryable credit balance, the agy-credits-vs-GEMINI_API_KEY split, and how this plugs into Vox Clavis (vox-secrets) and credential-aware model selection."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: true
+training_rationale: "Historical architecture analysis retained under research status."
 ---
 
 # Antigravity (`agy`) Credits, Auth & Limitations

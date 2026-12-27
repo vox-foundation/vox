@@ -83,3 +83,76 @@ test('prepareMirrorDir: (d) non-existent path created with marker', () => {
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('prepareMirrorDir: (e) omits consolidated _redirects sources from mirrorPath, keeps siblings symlinked, leaves sourceDir untouched', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'vox-mirror-test-e-'));
+  try {
+    const repoRoot = tmp;
+    const sourceDir = join(repoRoot, 'docs', 'src');
+    const mirrorPath = join(repoRoot, 'docs-astro', 'src', 'content', 'docs');
+    const redirectsDir = join(repoRoot, 'docs-astro', 'public');
+
+    mkdirSync(join(sourceDir, 'adr'), { recursive: true });
+    mkdirSync(join(sourceDir, 'ref', 'nested'), { recursive: true });
+    mkdirSync(join(sourceDir, 'guides'), { recursive: true });
+    mkdirSync(redirectsDir, { recursive: true });
+
+    // Top-level redirect stub and non-stub sibling
+    writeFileSync(join(sourceDir, 'ref-cli.md'), '---\ntitle: "CLI (redirect)"\n---\n');
+    writeFileSync(join(sourceDir, 'index.md'), '---\ntitle: "Home"\n---\n');
+
+    // Directory with redirect stub + real sibling
+    writeFileSync(join(sourceDir, 'adr', 'README.md'), '---\ntitle: "ADR Mirror"\n---\n');
+    writeFileSync(join(sourceDir, 'adr', 'index.md'), '---\ntitle: "ADR Index"\n---\n');
+
+    // Nested redirect stub + sibling
+    writeFileSync(join(sourceDir, 'ref', 'env-vars.md'), '---\ntitle: "Env (redirect)"\n---\n');
+    writeFileSync(join(sourceDir, 'ref', 'nested', 'old-stub.md'), '---\ntitle: "Old (redirect)"\n---\n');
+    writeFileSync(join(sourceDir, 'ref', 'nested', 'keep.md'), '---\ntitle: "Keep"\n---\n');
+
+    // Untouched sibling directory with no redirect stubs
+    writeFileSync(join(sourceDir, 'guides', 'intro.md'), '---\ntitle: "Intro"\n---\n');
+
+    writeFileSync(
+      join(redirectsDir, '_redirects'),
+      [
+        '/archive/* /retired/ 301',
+        '',
+        '# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS',
+        '/adr/readme/ /adr/ 301',
+        '/ref-cli/ /reference/cli/ 301',
+        '/ref/env-vars/ /reference/env-vars/ 301',
+        '/ref/nested/old-stub/ /reference/new/ 301',
+        '# END OPENWIKI-CONSOLIDATED-REDIRECTS',
+        '',
+      ].join('\n')
+    );
+
+    prepareMirrorDir(mirrorPath, sourceDir, repoRoot);
+
+    // Consolidated redirect sources are omitted from mirrorPath
+    assert.equal(existsSync(join(mirrorPath, 'ref-cli.md')), false);
+    assert.equal(existsSync(join(mirrorPath, 'adr', 'README.md')), false);
+    assert.equal(existsSync(join(mirrorPath, 'ref', 'env-vars.md')), false);
+    assert.equal(existsSync(join(mirrorPath, 'ref', 'nested', 'old-stub.md')), false);
+
+    // Real directories created where filtering occurred; siblings stay symlinked
+    assert.equal(lstatSync(join(mirrorPath, 'adr')).isSymbolicLink(), false);
+    assert.equal(lstatSync(join(mirrorPath, 'adr', 'index.md')).isSymbolicLink(), true);
+    assert.equal(lstatSync(join(mirrorPath, 'ref')).isSymbolicLink(), false);
+    assert.equal(lstatSync(join(mirrorPath, 'ref', 'nested')).isSymbolicLink(), false);
+    assert.equal(lstatSync(join(mirrorPath, 'ref', 'nested', 'keep.md')).isSymbolicLink(), true);
+    assert.equal(lstatSync(join(mirrorPath, 'index.md')).isSymbolicLink(), true);
+
+    // Directory without any managed redirect source stays a single directory symlink
+    assert.equal(lstatSync(join(mirrorPath, 'guides')).isSymbolicLink(), true);
+
+    // Source files in docs/src remain completely untouched
+    assert.equal(existsSync(join(sourceDir, 'ref-cli.md')), true);
+    assert.equal(existsSync(join(sourceDir, 'adr', 'README.md')), true);
+    assert.equal(existsSync(join(sourceDir, 'ref', 'env-vars.md')), true);
+    assert.equal(existsSync(join(sourceDir, 'ref', 'nested', 'old-stub.md')), true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
