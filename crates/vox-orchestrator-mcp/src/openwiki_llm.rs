@@ -4,8 +4,10 @@ use std::path::Path;
 use vox_actor_runtime::llm::{LlmChatMessage, LlmConfig, llm_chat};
 use vox_actor_runtime::{ActivityOptions, ActivityResult};
 use vox_doc_pipeline::claims::llm_verifier::{
-    ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, EvidenceSpan, JudgeOutput,
-    validate_jailed_doc_path,
+    ClaimEntailmentJudge, DocClaimCandidate, EvidenceSpan, JudgeOutput, validate_jailed_doc_path,
+};
+pub use vox_doc_pipeline::claims::llm_verifier::{
+    build_prompt, build_rewrite_prompt, parse_reply, parse_rewrite_reply,
 };
 use vox_doc_pipeline::pipeline::openwiki_heal::{
     ProseSectionSlice, SectionProseRewriter, Tier2ProseHealCandidate,
@@ -111,85 +113,6 @@ fn call_llm_sync(config: &LlmConfig, prompt: String) -> Option<String> {
         .ok()
         .flatten()
     })
-}
-
-pub fn build_prompt(claim: &DocClaimCandidate, evidence: &[EvidenceSpan]) -> String {
-    let mut p = format!(
-        "You audit documentation against code. Decide whether the CLAIM is directly entailed by \
-         the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
-         Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
-         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
-         Reply with one JSON object: {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\n\
-         CLAIM ({}:{}):\n{}\n\n",
-        claim.doc_path, claim.line, claim.claim_text
-    );
-    for e in evidence {
-        p.push_str(&format!("EVIDENCE {}:\n{}\n\n", e.citation, e.text));
-    }
-    p
-}
-
-pub fn parse_reply(reply: &str) -> Option<(ClaimVerdictKind, String)> {
-    let v: serde_json::Value =
-        serde_json::from_str(reply.get(reply.find('{')?..=reply.rfind('}')?)?).ok()?;
-    let kind = match v
-        .get("verdict")?
-        .as_str()?
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "verified" => ClaimVerdictKind::Verified,
-        "drifted" => ClaimVerdictKind::Drifted,
-        "uncertain" => ClaimVerdictKind::Uncertain,
-        _ => return None,
-    };
-    let rat = v
-        .get("rationale")
-        .and_then(|r| r.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    Some((kind, rat))
-}
-
-pub fn build_rewrite_prompt(
-    doc_rel_path: &str,
-    section: &ProseSectionSlice,
-    evidence_citations: &[String],
-    evidence_spans: &[EvidenceSpan],
-) -> String {
-    let mut p = format!(
-        "You are an expert technical documentation editor repairing factual drift in documentation.\n\
-         Rewrite ONLY the provided paragraph/section so that it accurately reflects the on-disk code evidence.\n\
-         CRITICAL RULES:\n\
-         1. Preserve every backticked code identifier and existing factual statements that remain true.\n\
-         2. Any numeric value you change MUST come directly from the provided evidence citations.\n\
-         3. Do NOT invent new sections, headings, or markdown code fences.\n\
-         4. Reply ONLY with the updated paragraph prose text (no wrapping markdown block, no extra explanation).\n\n\
-         DOCUMENT: {doc_rel_path}\nSECTION LINES: {}-{}\n",
-        section.line_start, section.line_end
-    );
-    if let Some(ref h) = section.section_heading {
-        p.push_str(&format!("HEADING CONTEXT: {h}\n"));
-    }
-    p.push_str(&format!("\nEXISTING PROSE:\n{}\n\n", section.prose_text));
-    if !evidence_citations.is_empty() {
-        p.push_str(&format!("CITATIONS: {}\n", evidence_citations.join(", ")));
-    }
-    for e in evidence_spans {
-        p.push_str(&format!("EVIDENCE {}:\n{}\n\n", e.citation, e.text));
-    }
-    p
-}
-
-pub fn parse_rewrite_reply(reply: &str) -> Option<String> {
-    let t = reply.trim();
-    let s = t
-        .strip_prefix("```markdown")
-        .or_else(|| t.strip_prefix("```"));
-    let clean = s.map_or(t, |x| x.strip_suffix("```").unwrap_or(x).trim());
-    (!clean.is_empty()).then(|| clean.to_string())
 }
 
 fn finish_judge(prompt_tokens: u64, reply: &str) -> Option<JudgeOutput> {

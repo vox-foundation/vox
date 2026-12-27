@@ -648,45 +648,6 @@ fn execute_openwiki_mcp_action(
     Ok(summary)
 }
 
-#[allow(dead_code)]
-fn demote_doc_frontmatter_to_legacy(
-    target_root: &std::path::Path,
-    doc_rel_path: &str,
-) -> Result<(), String> {
-    let norm = doc_rel_path.trim().replace('\\', "/");
-    if !norm.starts_with("docs/") || norm.contains("..") {
-        return Err(format!("refusing out-of-scope doc path `{norm}`"));
-    }
-    let full = target_root.join(&norm);
-    let raw = std::fs::read_to_string(&full)
-        .map_err(|e| format!("failed to read {}: {e}", full.display()))?;
-    let updated = if let Some(rest) = raw.strip_prefix("---\n")
-        && let Some(end) = rest.find("\n---")
-    {
-        let fm = &rest[..end];
-        let new_fm: String = if fm.lines().any(|l| l.trim_start().starts_with("status:")) {
-            fm.lines()
-                .map(|l| {
-                    if l.trim_start().starts_with("status:") {
-                        "status: \"legacy\"".to_string()
-                    } else {
-                        l.to_string()
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            format!("{fm}\nstatus: \"legacy\"")
-        };
-        format!("---\n{new_fm}{}", &rest[end..])
-    } else {
-        format!("---\nstatus: \"legacy\"\n---\n\n{raw}")
-    };
-    std::fs::write(&full, updated)
-        .map_err(|e| format!("failed to write {}: {e}", full.display()))?;
-    Ok(())
-}
-
 fn grounded_backtick_symbols_from_spans(
     text: &str,
     spans: &[vox_doc_pipeline::claims::llm_verifier::EvidenceSpan],

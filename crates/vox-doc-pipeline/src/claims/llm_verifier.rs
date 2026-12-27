@@ -596,6 +596,89 @@ pub fn grounded_backtick_symbols_from_spans(
     out
 }
 
+/// Build the NLI entailment audit prompt for a claim and its evidence spans.
+pub fn build_prompt(claim: &DocClaimCandidate, evidence: &[EvidenceSpan]) -> String {
+    let mut p = format!(
+        "You audit documentation against code. Decide whether the CLAIM is directly entailed by \
+         the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
+         Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
+         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
+         Reply with one JSON object: {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\n\
+         CLAIM ({}:{}):\n{}\n\n",
+        claim.doc_path, claim.line, claim.claim_text
+    );
+    for e in evidence {
+        p.push_str(&format!("EVIDENCE {}:\n{}\n\n", e.citation, e.text));
+    }
+    p
+}
+
+/// Parse a JSON verdict reply from an NLI entailment judge.
+pub fn parse_reply(reply: &str) -> Option<(ClaimVerdictKind, String)> {
+    let v: serde_json::Value =
+        serde_json::from_str(reply.get(reply.find('{')?..=reply.rfind('}')?)?).ok()?;
+    let kind = match v
+        .get("verdict")?
+        .as_str()?
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "verified" => ClaimVerdictKind::Verified,
+        "drifted" => ClaimVerdictKind::Drifted,
+        "uncertain" => ClaimVerdictKind::Uncertain,
+        _ => return None,
+    };
+    let rat = v
+        .get("rationale")
+        .and_then(|r| r.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    Some((kind, rat))
+}
+
+/// Build the Tier-2 section prose rewrite prompt from a prose slice and evidence spans.
+pub fn build_rewrite_prompt(
+    doc_rel_path: &str,
+    section: &crate::pipeline::openwiki_heal::ProseSectionSlice,
+    evidence_citations: &[String],
+    evidence_spans: &[EvidenceSpan],
+) -> String {
+    let mut p = format!(
+        "You are an expert technical documentation editor repairing factual drift in documentation.\n\
+         Rewrite ONLY the provided paragraph/section so that it accurately reflects the on-disk code evidence.\n\
+         CRITICAL RULES:\n\
+         1. Preserve every backticked code identifier and existing factual statements that remain true.\n\
+         2. Any numeric value you change MUST come directly from the provided evidence citations.\n\
+         3. Do NOT invent new sections, headings, or markdown code fences.\n\
+         4. Reply ONLY with the updated paragraph prose text (no wrapping markdown block, no extra explanation).\n\n\
+         DOCUMENT: {doc_rel_path}\nSECTION LINES: {}-{}\n",
+        section.line_start, section.line_end
+    );
+    if let Some(ref h) = section.section_heading {
+        p.push_str(&format!("HEADING CONTEXT: {h}\n"));
+    }
+    p.push_str(&format!("\nEXISTING PROSE:\n{}\n\n", section.prose_text));
+    if !evidence_citations.is_empty() {
+        p.push_str(&format!("CITATIONS: {}\n", evidence_citations.join(", ")));
+    }
+    for e in evidence_spans {
+        p.push_str(&format!("EVIDENCE {}:\n{}\n\n", e.citation, e.text));
+    }
+    p
+}
+
+/// Strip optional markdown code fences and whitespace from a prose rewrite reply.
+pub fn parse_rewrite_reply(reply: &str) -> Option<String> {
+    let t = reply.trim();
+    let s = t
+        .strip_prefix("```markdown")
+        .or_else(|| t.strip_prefix("```"));
+    let clean = s.map_or(t, |x| x.strip_suffix("```").unwrap_or(x).trim());
+    (!clean.is_empty()).then(|| clean.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -983,5 +1066,53 @@ mod tests {
         assert!(!grounded.contains("fn"), "{grounded:?}");
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn nli_prompt_and_reply_helpers_roundtrip() {
+        let claim = DocClaimCandidate {
+            doc_path: "docs/src/timeouts.md".to_string(),
+            line: 8,
+            claim_text: "The timeout is 30 seconds.".to_string(),
+            symbol_anchors: vec![],
+            symbol_span_hash: String::new(),
+        };
+        let evidence = vec![EvidenceSpan {
+            citation: "[src/lib.rs:L1-L1]".to_string(),
+            text: "pub const TIMEOUT_SECS: u64 = 45;".to_string(),
+        }];
+
+        let prompt = build_prompt(&claim, &evidence);
+        assert!(prompt.contains("CLAIM (docs/src/timeouts.md:8):"));
+        assert!(prompt.contains("EVIDENCE [src/lib.rs:L1-L1]:"));
+
+        let parsed = parse_reply(r#"prefix {"verdict":"Drifted","rationale":" 45 != 30 "} suffix"#);
+        assert_eq!(
+            parsed,
+            Some((ClaimVerdictKind::Drifted, "45 != 30".to_string()))
+        );
+        assert_eq!(parse_reply(r#"{"verdict":"unknown"}"#), None);
+
+        let section = crate::pipeline::openwiki_heal::ProseSectionSlice {
+            line_start: 8,
+            line_end: 8,
+            section_heading: Some("Timeouts".to_string()),
+            prose_text: "The timeout is 30 seconds.".to_string(),
+        };
+        let rewrite_prompt = build_rewrite_prompt(
+            "docs/src/timeouts.md",
+            &section,
+            &["[src/lib.rs:L1-L1]".to_string()],
+            &evidence,
+        );
+        assert!(rewrite_prompt.contains("HEADING CONTEXT: Timeouts"));
+        assert!(rewrite_prompt.contains("CITATIONS: [src/lib.rs:L1-L1]"));
+        assert!(rewrite_prompt.contains("EXISTING PROSE:\nThe timeout is 30 seconds."));
+
+        assert_eq!(
+            parse_rewrite_reply("```markdown\nThe timeout is 45 seconds.\n```"),
+            Some("The timeout is 45 seconds.".to_string())
+        );
+        assert_eq!(parse_rewrite_reply("   \n  "), None);
     }
 }
