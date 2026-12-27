@@ -74,7 +74,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 
 | Crate | One-line scope |
 |---|---|
-| [`vox-foundation`](../../../crates/vox-foundation/) | Utility umbrella: cheap trace ids, exponential backoff, AgentOS mutation kinds (was `vox-primitives`), daemon wire-protocol types (was `vox-protocol`), `tracing_subscriber` bootstrap presets (was `vox-tracing-init`). Excluded from workspace-hack for fast-leaf compile. |
+| [`vox-foundation`](../../../crates/vox-foundation/) | Utility umbrella: cheap trace ids, exponential backoff, AgentOS mutation kinds (was *vox-primitives*), daemon wire-protocol types (was *vox-protocol*), `tracing_subscriber` bootstrap presets (was *vox-tracing-init*). Excluded from workspace-hack for fast-leaf compile. |
 | [`vox-bounded-fs`](../../../crates/vox-bounded-fs/) | UTF-8 file reads capped by vox-scaling-policy max_file_bytes_hint. |
 | [`vox-crypto`](../../../crates/vox-crypto/) | Pure-Rust crypto primitives (chacha20poly1305 AEAD, ed25519, x25519); sole crypto SSOT per AGENTS.md §Cryptography Policy. |
 | [`vox-grammar-export`](../../../crates/vox-grammar-export/) | Exports the Vox grammar artifact for downstream tooling. |
@@ -223,7 +223,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Query aggregated mesh resources | `GET /v1/populi/resources/summary` → `aggregate_resources` in [`vox-populi .../handlers/nodes.rs`](../../../crates/vox-populi/src/transport/handlers/nodes.rs) |
 | Make scaling honor local CPU/RAM | `crates/vox-orchestrator/src/services/local_resources.rs` (feature `system-metrics`) + `decide_scaling` in `services/scaling.rs` |
 | Near-duplicate task detection | `crates/vox-orchestrator/src/services/similarity.rs` (consumed in `orch_daemon` SUBMIT_TASK) |
-| Multi-tab chat sessions | `crates/vox-gui/ui/src/lib/sessions.ts` + `components/layout/SessionTabs.tsx`; session_id threads through `AgentTask`/events/A2A envelope |
+| Multi-tab chat sessions | `crates/vox-gui/ui/src/lib/sessionChatStore.ts` + `crates/vox-gui/ui/src/lib/useChatSessions.ts` + `components/layout/SessionTabs.tsx`; session_id threads through `AgentTask`/events/A2A envelope |
 | Omni-search the palette (settings/docs/windows) | `crates/vox-gui/ui/src/components/layout/paletteSources.ts` + `settings/settingsIndex.ts` + `docs_index.rs` |
 | Composer predictions (next prompt, live ghost, reply chips) | Engine, route, context scrub, supersede and tools in [`crates/vox-orchestrator-mcp/src/predict/`](../../../crates/vox-orchestrator-mcp/src/predict/); shared prompts, caps, tier rule and offline gate in [`vox-populi/src/mens/predict_*.rs`](../../../crates/vox-populi/src/mens/); Tauri commands in [`vox-gui/src/commands/predict.rs`](../../../crates/vox-gui/src/commands/predict.rs); reference: [`local-first-prediction-engine-ssot-2026.md`](./local-first-prediction-engine-ssot-2026.md) |
 | Add an MCP tool | `crates/vox-orchestrator-mcp/src/<group>_tools.rs` (e.g. `git_tools.rs`); register dispatch in [`mcp/dispatch.rs`](../../../crates/vox-orchestrator-mcp/src/dispatch.rs); add its row to [`catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml) with `mcp.exposure`, `mcp.requires`, and `side_effect_class` (gate: `vox ci operations-sync --target mcp`) |
@@ -261,9 +261,9 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | AI-first language fixtures (taxonomy + seed catalog + lifecycle) | [`contracts/agentos/ai-first-fixtures.v1.yaml`](../../../contracts/agentos/ai-first-fixtures.v1.yaml) (JSON Schema: `contracts/agentos/ai-first-fixtures.v1.schema.json`) + narrative SSOT [`ai-first-fixtures-research-2026.md`](./ai-first-fixtures-research-2026.md). |
 | Local `act` configuration (catalog image pin, platform map) | `.actrc` (repo root) |
 | Extend `vox ci pre-push` modes / timing JSON | `crates/vox-cli/src/commands/ci/pre_push.rs` — add `Step` to `build_steps` or extend `PrePushOpts` |
-| `vox ci dev-loop-audit` (AI/local compile-loop diagnostics) | `crates/vox-cli/src/commands/ci/dev_loop_audit.rs` |
+| `vox ci dev-loop-audit` (AI/local compile-loop diagnostics) | `crates/vox-cli-ci/src/dev_loop_audit.rs` |
 | `vox ci docs-reality-audit` (doc/code audit artifacts + metrics) | `crates/vox-cli-ci/src/docs_reality_audit.rs` + `contracts/reports/docs-reality-audit/` |
-| `vox ci parse-status` (golden parse matrix → `examples/PARSE_STATUS.md`) | `crates/vox-cli/src/commands/ci/parse_status.rs` |
+| `vox ci parse-status` (golden parse matrix → `examples/PARSE_STATUS.md`) | `crates/vox-cli-ci/src/parse_status.rs` |
 | GUI coverage gate (CLI group → GUI representation, exemptions, dedicated floor) | `crates/vox-cli/src/commands/ci/gui_coverage_gate.rs` + `crates/vox-cli/src/commands/ci/gui_coverage_exemptions.rs` + `contracts/gui/coverage-exemptions.v1.yaml` + baselines `contracts/gui/coverage-exemption-ratchet.v1.json` and `contracts/gui/dedicated-floor-ratchet.v1.json` |
 | Two-way CLI ↔ GUI claims gate & ML surface export (`v12.5`) | `crates/vox-cli/src/commands/ci/gui_cli_claims.rs` + `contracts/cli/ml-cli-surface.v1.json` + `contracts/capabilities/two-way-parity-ratchet.v1.json` + `crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/cli_gui_parity.rs` |
 | Reverse GUI → CLI operator twins (`vox approvals`, `vox tasks`, `vox status`) | `crates/vox-cli/src/commands/{approvals,tasks,status}.rs` + `crates/vox-cli-research/src/model/mod.rs` (`active`/`set`) + `crates/vox-cli-research/src/chat.rs` (`sessions`/`history`/`fork`/`rewind`/`posture`) |
@@ -277,7 +277,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | GUI browser preview + agent CDP live view | `crates/vox-gui/ui/src/components/surfaces/Browser/` + `crates/vox-gui/src/commands/browser.rs` — narrative [`vox-gui-browser-support-2026.md`](./vox-gui-browser-support-2026.md) |
 | Agent browser snapshot + refs / named profiles / Chrome attach / chat research loop | Snapshot/refs/profiles/attach: [`2026-09-07-agent-browser-driver-design.md`](../../superpowers/specs/2026-09-07-agent-browser-driver-design.md). Chat pixels: [`2026-09-08-chat-harness-research-loop-design.md`](../../superpowers/specs/2026-09-08-chat-harness-research-loop-design.md) — `tool_images.rs`, MCP `Content::image`, `LlmChatMessage.content_parts`, skill `assets/skills/browser-research/`. Frames via `vox_config::paths::browser_frames_cache_dir()` (Tier D). |
 | Browser operator HITL (CallerContext, yield, park, screenshot mute) | Planned: `vox-orchestrator-mcp` `browser_lock.rs` + `browser_hitl.rs`; spec [`docs/superpowers/specs/2026-09-08-browser-hitl-design.md`](../../superpowers/specs/2026-09-08-browser-hitl-design.md). Do not grow `browser_tools.rs` / `agent_loop.rs`. |
-| GUI visual AI review (advisory, never gates) | `crates/vox-orchestrator-mcp/src/visus_review/` (binary `gui-visual-review`) + capture spec `crates/vox-gui/ui/e2e/visual-review.spec.ts` — narrative [`gui-visual-ai-review.md`](./gui-visual-ai-review.md) |
+| GUI visual AI review (advisory, never gates) | `crates/vox-orchestrator-mcp/src/visus_review/` (binary `gui-visual-review`) + capture spec (*visual-review.spec.ts*, not currently present under `crates/vox-gui/ui/e2e/`) — narrative [`gui-visual-ai-review.md`](./gui-visual-ai-review.md) |
 | Add a `Db<Entity>Id` newtype | `crates/vox-db-types/src/ids.rs` (use the `string_id!` macro). |
 | Add a DB store operation | `crates/vox-db/src/<concept>.rs` (impl block on `VoxDb`) |
 | Add a pure-data DB row type | `crates/vox-db-types/src/store_types/` (NOT `vox-db`) |
@@ -311,7 +311,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Routing health (checked at every catalog refresh) | `crates/vox-orchestrator/src/models/health.rs` |
 | Routing explainer (GUI: why a model, why not the others) | `crates/vox-gui/src/commands/routing_explain.rs`; `crates/vox-gui/ui/src/components/surfaces/Models/RoutingExplainer.tsx` |
 | Compaction trigger — strategy selection (D7) | `crates/vox-orchestrator/src/compaction_trigger.rs` |
-| Calibration — drift detection + bandit (D10) | `crates/vox-orchestrator/src/calibration.rs` |
+| Calibration — drift detection + bandit (D10) | `crates/vox-orchestrator-models/src/calibration.rs` |
 | Sub-agent dispatch — spawn vs. inline (D4) | `crates/vox-orchestrator/src/subagent_dispatch.rs` |
 | Attention interruption calibrator (learns from logged outcomes) | `crates/vox-orchestrator/src/attention/calibrator.rs` |
 | Orchestrator policy metric_type constants | `crates/vox-telemetry/src/types.rs` — `METRIC_TYPE_*` constants |
@@ -320,7 +320,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Telemetry sink backed by VoxDb | `crates/vox-db/src/telemetry_sink.rs` — `ResearchMetricsSink`; handles `ModelCall`, `TaskRootSummary`, `BuildSummary`, `Error`, `AiFixture`. |
 | LLM retry-loop error events | `crates/vox-orchestrator-mcp/src/llm_bridge/infer.rs` — `emit_llm_error_event()` helper + `retry_attempt` counter; emitted at each fallback site and terminal failure. |
 | Orchestrator feature flags | `contracts/orchestration/feature-flags.v1.yaml` |
-| AgentOS MCP → `mutation_kind` SSOT (orchestrator + `std.agentos` in Vox) | `crates/vox-agentos-mutation/` |
+| AgentOS MCP → `mutation_kind` SSOT (orchestrator + `std.agentos` in Vox) | `crates/vox-foundation/src/primitives/agentos_mutation.rs` (formerly planned *vox-agentos-mutation*) |
 | AgentOS ACI envelope + mutation classification (MCP) | `crates/vox-orchestrator-mcp/src/aci/` |
 | AgentOS guardrail kernel / checkpoint / intent planner | `crates/vox-orchestrator/src/agentos/` |
 | AgentOS policy ledger (MCP mutation_kind → orchestrator risk overlay) | `crates/vox-orchestrator/src/agentos/policy_runtime.rs` |
@@ -333,7 +333,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Discover bare `SKILL.md` skill dirs (agentskills.io interop layout) | `crates/vox-plugin-host/src/external_skills.rs` (`discover_external_skills`) |
 | Standard skill discovery roots (`.vox`/`.agents`/`.claude` × ws+home) | `crates/vox-config/src/paths.rs` (`skill_search_roots`) |
 | Skill disclosure into the chat system prompt (tier-1 catalog + pinned body) | `crates/vox-orchestrator-mcp/src/chat_tools/skill_catalog.rs`; wired in `chat_tools/mod.rs` `build_system_prompt_with_skill` |
-| Ingest external skills into the CLI registry | `crates/vox-cli/src/commands/extras/ars/registry.rs` (`install_external_skills`) |
+| Ingest external skills into the CLI registry | `crates/vox-plugin-host/src/external_skills.rs` (retired CLI path: *commands/extras/ars/registry.rs*) |
 | Add a plugin manifest field | `crates/vox-plugin-types/src/plugin_manifest.rs` |
 | Add a queue / lock / oplog method | `crates/vox-orchestrator-queue/src/{locks,oplog,affinity}/` |
 | Add an LLM provider adapter | `crates/vox-orchestrator-mcp/src/llm_bridge/providers/<name>.rs` |
@@ -350,7 +350,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Naked-objects admin UI codegen (opt-in table → list/detail/edit React) | `crates/vox-codegen-ts/src/admin_emit.rs` |
 | VUV contrast / color-vocabulary guarantee (gray-on-white refuses compile) | `crates/vox-codegen/src/web_ir/validate_palette.rs` + palette SSOT `contracts/tokens/tailwind-palette.v1.json`; canonical WCAG fn `vox_compiler::tokens::wcag21_contrast_ratio` |
 | VUV occlusion / tier-inversion guarantee (Z-tiers, escape-hatch checks) | `crates/vox-codegen/src/web_ir/validate_layer.rs`; tiers in `vox_compiler::hir::nodes::layer` (`LayerTier`, `may_parent_surfaces`); z-ladder `ZTier::z_value()` in `web_ir/mod.rs` |
-| Add a "this VUV bug must be impossible" regression case | Add `examples/forbidden/<case>.vox` with a `// expect-error: <code>` header; `crates/vox-compiler/tests/forbidden_corpus_test.rs` runs it through the full pipeline |
+| Add a "this VUV bug must be impossible" regression case | Add `examples/forbidden/<case>.vox` with a `// expect-error: <code>` header; `crates/vox-codegen/tests/it/forbidden_corpus_test.rs` runs it through the full pipeline |
 | Add a layer rule / arch-check rule | `crates/vox-arch-check/src/main.rs` + extend `layers.toml` schema |
 | Add an architectural exception (allowed inversion) | Append `[[known_inversions]]` block in [`layers.toml`](./layers.toml) with a `reason` |
 | Add a new crate | Frozen: prefer a module in the owning crate. A new crate needs an ADR and an entry in `contracts/ci/crate-freeze-allowlist.v1.json` or a `layers.toml` row; see `crates/_frozen.md` (enforced by `vox-arch-check` Rule 21) |
@@ -360,17 +360,17 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | activity_result_cache — table DDL + SQL constants (P2-T5) | `crates/vox-db/src/ddl/activity_result_cache.rs` |
 | SCIENTIA claim extraction pipeline (VeriScore, MiniCheck, T1→T2) | `crates/vox-claim-extractor/` |
 | SCIENTIA drift linter — workspace pattern-repetition checks | `crates/vox-drift-check/` |
-| SCIENTIA UK AISI Inspect adapter, atomic-NEI novelty, ChronoFact, EvidenceConflict | `crates/vox-inspect-bridge/` |
+| SCIENTIA UK AISI Inspect adapter, atomic-NEI novelty, ChronoFact, EvidenceConflict | `crates/vox-scientia/src/inspect_bridge/` (folded from *vox-inspect-bridge*) |
 | SCIENTIA nanopublication signing — spec-compliant RSA/ORCID, Trusty URI (upstream `nanopub` crate) | `crates/vox-scientia/src/nanopub/spec.rs` |
-| SCIENTIA pre-registration — signing, deviation detection, Bayesian stopping | `crates/vox-prereg/` |
+| SCIENTIA pre-registration — signing, deviation detection, Bayesian stopping | *vox-prereg* (planned, unshipped) |
 | SCIENTIA research event types and ResearchEventEmitter trait (L1) | `crates/vox-research-events/` |
-| SCIENTIA RO-Crate 1.2 JSON-LD builder — CFF, CodeMeta, TOP-Level-2, ACM badges | `crates/vox-ro-crate/` |
+| SCIENTIA RO-Crate 1.2 JSON-LD builder — CFF, CodeMeta, TOP-Level-2, ACM badges | `crates/vox-scientia/src/ro_crate/` (folded from *vox-ro-crate*) |
 | SCIENTIA novelty assessment seam (ChronoFilter + EvidenceConflict + NoveltySignalBreakdown wiring; `assess_novelty()`) | `crates/vox-publisher/src/scientia_novelty_assess.rs` |
 | SCIENTIA semantic similarity for prior art (cosine + Embedder seam) | `crates/vox-publisher/src/scientia_semantic.rs` |
 | SCIENTIA embedding cache (vox-db `scientia_embedding_cache` table) | `crates/vox-db/src/store/ops_embedding_cache.rs` |
 | SCIENTIA automated discovery producers — commit watcher + code-uniqueness signal | `crates/vox-publisher/src/scientia_producers/` (`commit_watcher.rs`, `code_uniqueness.rs`) |
 | SCIENTIA discovery inbox + `scientia.discovery.surfaced` WS topic | vox-db `scientia_discovery_inbox` table + `crates/vox-orchestrator-mcp/src/http_gateway/scientia_feed.rs` |
-| SCIENTIA archive-run orchestrator (autofill-gate → approval → Zenodo → Software Heritage → receipt) | `crates/vox-publisher/src/archive_run.rs` (executor: `crates/vox-cli/src/commands/db/publication/archive_run.rs`) |
+| SCIENTIA archive-run orchestrator (autofill-gate → approval → Zenodo → Software Heritage → receipt) | `crates/vox-publisher/src/archive_run.rs` (retired CLI executor path: *commands/db/publication/archive_run.rs*) |
 | SCIENTIA GUI surfaces — NoveltyEvidencePanel, DiscoveryInbox, ArchivePanel | `crates/vox-gui/ui/src/components/surfaces/Scientia/` (Tauri commands: `crates/vox-gui/src/commands/scientia_review.rs`) |
 
 > **L0/L1 split:** if your consumer only needs row/param TYPES (no async, no
@@ -450,10 +450,10 @@ These will be folded into `vox-scientia` sub-modules when implemented (Phase I o
 | Planned crate | Notes |
 |---|---|
 | `vox-claim-extractor` | **Planned — not yet landed.** SCIENTIA claim extraction: VeriScore, MiniCheck, T1→T2. |
-| `vox-inspect-bridge` | UK AISI Inspect adapter, atomic-NEI novelty, ChronoFact. |
-| `vox-prereg` | Pre-registration: Trusty URI signing, deviation detection. |
-| `vox-ro-crate` | RO-Crate 1.2 JSON-LD metadata builder. |
-| `vox-scientia-ingest` | SCIENTIA corpus ingestion pipeline. |
+| *vox-inspect-bridge* | Folded into `crates/vox-scientia/src/inspect_bridge/`: UK AISI Inspect adapter, atomic-NEI novelty, ChronoFact. |
+| *vox-prereg* | **Planned — not yet landed.** Pre-registration: Trusty URI signing, deviation detection. |
+| *vox-ro-crate* | Folded into `crates/vox-scientia/src/ro_crate/`: RO-Crate 1.2 JSON-LD metadata builder. |
+| *vox-scientia-ingest* | Folded into `crates/vox-scientia/src/ingest/`: SCIENTIA corpus ingestion pipeline. |
 
 ### Orchestrator extractions
 
@@ -461,17 +461,17 @@ These will be folded into `vox-scientia` sub-modules when implemented (Phase I o
 |---|---|
 | `vox-cli-ci` | **Planned — not yet landed.** `vox ci` subcommand extraction from `vox-cli/src/commands/ci/` (22K LoC, 74 files). Blocked by 3 shared modules that must move to `vox-cli-core` first. See [2026-05-15-cli-ci-extraction-plan.md](./2026-05-15-cli-ci-extraction-plan.md). |
 | `vox-orchestrator-core` | **Planned — not yet landed.** Extract `src/orchestrator/` (12,825 LoC) + `Orchestrator` struct into new crate. Blocked by Rust coherence (all inherent `impl` blocks must co-move with the struct); minimum co-move set ~17K LoC. See [2026-05-15-orchestrator-tier-d-plan.md](./2026-05-15-orchestrator-tier-d-plan.md). |
-| `vox-orchestrator-cap-mint` | Sealed-trait façade for capability minting (P3-T6). |
+| *vox-orchestrator-cap-mint* | **Planned — not yet landed.** Sealed-trait façade for capability minting (P3-T6). |
 
 ### Mesh / release packaging
 
 | Planned crate | Notes |
 |---|---|
-| `vox-mesh-models` | Mesh model registry aggregation types. |
-| `vox-agentos-mutation` | AgentOS mutation-kind SSOT — code currently lives in `vox-primitives::agentos_mutation`. Extract when fan-in ≥ 3. |
-| `vox-checksum-manifest` | SHA-256 release asset verification. |
-| `vox-release-artifacts` | `.tar.gz`/`.zip` packaging helpers for `vox compile`. |
-| `vox-assets` | `[bundle.assets]` manifest validation + staged copy tree. |
+| *vox-mesh-models* | **Planned — not yet landed.** Mesh model registry aggregation types. |
+| *vox-agentos-mutation* | **Not a separate crate.** AgentOS mutation-kind SSOT — code lives in `vox-foundation::primitives::agentos_mutation`. Extract when fan-in ≥ 3. |
+| *vox-checksum-manifest* | **Planned — not yet landed.** SHA-256 release asset verification. |
+| *vox-release-artifacts* | **Planned — not yet landed.** `.tar.gz`/`.zip` packaging helpers for `vox compile`. |
+| *vox-assets* | **Planned — not yet landed.** `[bundle.assets]` manifest validation + staged copy tree. |
 
 ### HTTP surface planned
 
@@ -485,7 +485,7 @@ These will be folded into `vox-scientia` sub-modules when implemented (Phase I o
 |---|---|
 | `vox-share` | **Planned — not yet landed.** Public-URL tunneling (Cloudflare Quick Tunnels, localhost.run, Tailscale). |
 | `vox-ssg` | **Folded** into `vox-cli/src/utils/ssg/` (L4) by `9d385a60b` (2026-05-12); not a planned crate and not CORE. |
-| `vox-exec-grammar` | **Not a crate.** The AST parser and risk classifier live in `vox-container-types::exec_grammar`, re-exported as `vox_container::exec_grammar`. |
+| *vox-exec-grammar* | **Not a crate.** The AST parser and risk classifier live in `vox-container-types::exec_grammar`, re-exported as `vox_container::exec_grammar`. |
 | `vox-install-policy` | **Planned — not yet landed.** SSOT constants for Vox install/update surfaces. |
 | `vox-dashboard` | **Retired** (deleted 2026-05-12, ADR-037 / ADR-045). Use `vox-gui` (Tauri 2). |
-| `vox-mens-eval` | Mn-T12 eval harness types (`CompileVerdict`). |
+| *vox-mens-eval* | **Planned — not yet landed.** Mn-T12 eval harness types (`CompileVerdict`; metrics currently in `vox-eval`). |

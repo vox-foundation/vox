@@ -248,7 +248,8 @@ pub(super) fn handle_check_drift(
 
     let today = chrono::Utc::now().date_naive();
     let result = if ratchet_path.is_file() {
-        vox_doc_pipeline::claims::evaluate_corpus_ratchet(
+        vox_doc_pipeline::claims::evaluate_corpus_ratchet_in_repo(
+            root,
             findings,
             &baseline,
             &corpus_ratchet,

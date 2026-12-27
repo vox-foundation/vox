@@ -75,14 +75,19 @@ pub(super) fn handle_triage_lifecycle(
     format: &str,
     apply: bool,
     dry_run: bool,
+    min_age_days: u64,
 ) -> Result<(
     vox_doc_pipeline::claims::LifecycleTriageReport,
     Vec<String>,
     String,
 )> {
     let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
-    let report = vox_doc_pipeline::claims::triage_corpus_lifecycle(root, &registry)
-        .map_err(|e| anyhow::anyhow!(e))?;
+    let report = vox_doc_pipeline::claims::lifecycle::triage_corpus_lifecycle_with_min_age(
+        root,
+        &registry,
+        min_age_days,
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
     let will_apply = apply && !dry_run;
     let demoted_files = if will_apply {
         vox_doc_pipeline::claims::apply_lifecycle_demotions(root, &report)
@@ -364,7 +369,7 @@ mod phase_720_org_audit_tests {
         std::fs::write(root.join("docs/src/adr/014-spike.md"), spike).unwrap();
 
         let (dry_report, dry_applied, dry_json) =
-            handle_triage_lifecycle(root, "json", false, false).expect("dry run triage");
+            handle_triage_lifecycle(root, "json", false, false, 0).expect("dry run triage");
         assert!(dry_applied.is_empty());
         assert_eq!(dry_report.demote_to_research_count, 2);
         let parsed_json: serde_json::Value =
@@ -383,7 +388,7 @@ mod phase_720_org_audit_tests {
         );
 
         let (_apply_report, applied_files, jsonl_out) =
-            handle_triage_lifecycle(root, "jsonl", true, false).expect("apply triage");
+            handle_triage_lifecycle(root, "jsonl", true, false, 0).expect("apply triage");
         assert_eq!(applied_files.len(), 2);
         for line in jsonl_out.lines().filter(|l| !l.trim().is_empty()) {
             let v: serde_json::Value = serde_json::from_str(line).expect("valid triage jsonl");
@@ -415,6 +420,8 @@ mod phase_720_org_audit_tests {
         let parsed = TestCli::try_parse_from([
             "docs",
             "--triage-lifecycle",
+            "--min-age-days",
+            "45",
             "--apply",
             "--ratchet-report",
             "--ratchet-before",
@@ -427,6 +434,7 @@ mod phase_720_org_audit_tests {
         ])
         .expect("parse additive phase 720 flags");
         assert!(parsed.docs.triage_lifecycle);
+        assert_eq!(parsed.docs.min_age_days, 45);
         assert!(parsed.docs.apply);
         assert!(parsed.docs.ratchet_report);
         assert!(parsed.docs.consolidate_duplicates);

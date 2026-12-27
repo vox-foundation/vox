@@ -1078,7 +1078,6 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "bot-metrics.v1.json",
         "llm-verify-cache.v1.json",
         "head:bot/doc",
-        "-ge 3",
     ] {
         assert!(
             !yml.contains(forbidden),
@@ -1137,12 +1136,23 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         })
         .and_then(|s| s["run"].as_str())
         .expect("docs-drift-refresh.yml must define Land deterministic refresh step");
-    let (lane1_drift, lane2_triage) = land_step_run
+    let (lane1_drift, lanes_2_and_3) = land_step_run
         .split_once("triage_branch=\"bot/docs-lychee-triage\"")
         .expect("land step must separate Lane 1 (bot/docs-drift-refresh) from Lane 2 (bot/docs-lychee-triage)");
     assert!(
-        !lane2_triage.contains("gh pr merge") && !lane2_triage.contains("--auto"),
-        "bot/docs-lychee-triage lane must NEVER call `gh pr merge` or `--auto`"
+        !lanes_2_and_3.contains("gh pr merge") && !lanes_2_and_3.contains("--auto"),
+        "bot/docs-lychee-triage and bot/docs-corpus-triage lanes must NEVER call `gh pr merge` or `--auto`"
+    );
+    assert!(
+        yml.contains("bot/docs-corpus-triage")
+            && yml.contains("--triage-lifecycle --min-age-days 45 --apply")
+            && yml.contains("DEFAULT_GH_TOKEN")
+            && yml.contains("expected_corpus_sha")
+            && lanes_2_and_3.contains("isDraft")
+            && lanes_2_and_3.contains("--draft")
+            && lanes_2_and_3.contains("-ge 3")
+            && lanes_2_and_3.contains("chore(docs): propose aged corpus lifecycle demotions"),
+        "docs-drift-refresh.yml must enforce Lane 3 (bot/docs-corpus-triage) with --min-age-days 45, DEFAULT_GH_TOKEN, --draft, isDraft non-draft refusal, and global Draft PR cap (< 3)"
     );
     let (_, after_has_pat) = lane1_drift
         .split_once("if [ \"$HAS_PAT\" = \"true\" ]; then")

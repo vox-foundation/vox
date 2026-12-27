@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use serde_yaml::Value;
+use vox_bounded_fs::read_utf8_path_capped;
 
 use crate::pipeline::openwiki::{DeepCrateSymbol, extract_deep_crate_symbols, parse_layers_toml};
 
@@ -24,9 +25,36 @@ static LAYERS_CACHE: OnceLock<
 static SYMBOLS_CACHE: OnceLock<Mutex<HashMap<PathBuf, (FileStamp, Arc<Vec<DeepCrateSymbol>>)>>> =
     OnceLock::new();
 
+fn jailed_canon(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let p = Path::new(rel);
+    if rel.is_empty()
+        || p.is_absolute()
+        || p.components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+            )
+        })
+    {
+        return Err(format!("unsafe relative path `{rel}`"));
+    }
+    let root_canon = root
+        .canonicalize()
+        .map_err(|e| format!("canonicalize root: {e}"))?;
+    let canon = root
+        .join(rel)
+        .canonicalize()
+        .map_err(|e| format!("missing {rel}: {e}"))?;
+    if !canon.starts_with(&root_canon) {
+        return Err(format!("path `{rel}` escapes repository root"));
+    }
+    Ok(canon)
+}
+
 fn load_layers_map(root: &Path) -> Arc<HashMap<String, (u8, String)>> {
-    let path = root.join("docs/src/architecture/layers.toml");
-    let Ok(canon) = path.canonicalize() else {
+    let Ok(canon) = jailed_canon(root, "docs/src/architecture/layers.toml") else {
         return Arc::new(HashMap::new());
     };
     let Ok(meta) = fs::metadata(&canon) else {
@@ -40,7 +68,7 @@ fn load_layers_map(root: &Path) -> Arc<HashMap<String, (u8, String)>> {
     {
         return Arc::clone(val);
     }
-    let map: HashMap<String, (u8, String)> = fs::read_to_string(&canon)
+    let map: HashMap<String, (u8, String)> = read_utf8_path_capped(&canon)
         .ok()
         .map(|r| {
             parse_layers_toml(&r)
@@ -57,8 +85,7 @@ fn load_layers_map(root: &Path) -> Arc<HashMap<String, (u8, String)>> {
 }
 
 fn load_crate_symbols(root: &Path, rel: &str) -> Arc<Vec<DeepCrateSymbol>> {
-    let path = root.join(rel);
-    let Ok(canon) = path.canonicalize() else {
+    let Ok(canon) = jailed_canon(root, rel) else {
         return Arc::new(Vec::new());
     };
     let Ok(meta) = fs::metadata(&canon) else {
@@ -72,7 +99,7 @@ fn load_crate_symbols(root: &Path, rel: &str) -> Arc<Vec<DeepCrateSymbol>> {
     {
         return Arc::clone(val);
     }
-    let syms = extract_deep_crate_symbols(&fs::read_to_string(&canon).unwrap_or_default(), rel);
+    let syms = extract_deep_crate_symbols(&read_utf8_path_capped(&canon).unwrap_or_default(), rel);
     let arc = Arc::new(syms);
     if let Ok(mut g) = lock.lock() {
         g.insert(canon, (stamp, Arc::clone(&arc)));
@@ -95,10 +122,8 @@ fn syn_err(f: &str, line: usize, msg: String) -> CanonicalAutoSyncError {
     }
 }
 
-fn load_yaml(path: &Path) -> Result<Arc<Value>, String> {
-    let canon = path
-        .canonicalize()
-        .map_err(|e| format!("missing {}: {e}", path.display()))?;
+fn load_yaml(root: &Path, rel: &str) -> Result<Arc<Value>, String> {
+    let canon = jailed_canon(root, rel)?;
     let meta = fs::metadata(&canon).map_err(|e| format!("stat: {e}"))?;
     let stamp = (meta.len(), meta.modified().ok());
     let lock = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
@@ -108,7 +133,7 @@ fn load_yaml(path: &Path) -> Result<Arc<Value>, String> {
     {
         return Ok(Arc::clone(val));
     }
-    let raw = fs::read_to_string(&canon).map_err(|e| format!("read: {e}"))?;
+    let raw = read_utf8_path_capped(&canon).map_err(|e| format!("read: {e}"))?;
     let val: Value = serde_yaml::from_str(&raw).map_err(|e| format!("parse: {e}"))?;
     let arc = Arc::new(val);
     if let Ok(mut g) = lock.lock() {
@@ -195,7 +220,8 @@ fn check_crate(root: &Path, name: &str, f: &str, ln: usize) -> Result<(), Canoni
 
 fn render_crate(root: &Path, d: &str, name: &str) -> Result<String, CanonicalAutoSyncError> {
     let man_rel = format!("crates/{name}/Cargo.toml");
-    let man_raw = fs::read_to_string(root.join(&man_rel))
+    let man_canon = jailed_canon(root, &man_rel).map_err(CanonicalAutoSyncError::Io)?;
+    let man_raw = read_utf8_path_capped(&man_canon)
         .map_err(|e| CanonicalAutoSyncError::Io(format!("read `{man_rel}`: {e}")))?;
     let layers = load_layers_map(root);
     let le = layers.get(name);
@@ -208,11 +234,11 @@ fn render_crate(root: &Path, d: &str, name: &str) -> Result<String, CanonicalAut
         true,
     );
     let api_rel = format!("docs/src/api/{name}.generated.md");
-    let api = root
-        .join(&api_rel)
-        .is_file()
-        .then(|| format!(" · **API:** [`{name}`]({})", rel_link(d, &api_rel)))
-        .unwrap_or_default();
+    let api = if root.join(&api_rel).is_file() {
+        format!(" · **API:** [`{name}`]({})", rel_link(d, &api_rel))
+    } else {
+        String::new()
+    };
     let mh = rel_link(d, &man_rel);
     let mut out = format!(
         "- **Crate:** `{name}` · **Layer:** {layer} · **Kind:** {kind} · **Manifest:** [`{man_rel}`]({mh}){api}\n"
@@ -331,9 +357,11 @@ fn format_item(kind: Kind, item: &Value, np: &str, p: &str, d: &str) -> Option<(
                     notes.push(format!("{lbl}: `{}`", esc(s, d)));
                 }
             }
-            let n = (!notes.is_empty())
-                .then(|| notes.join(" · "))
-                .unwrap_or_else(|| "—".into());
+            let n = if !notes.is_empty() {
+                notes.join(" · ")
+            } else {
+                "—".into()
+            };
             let desc = cell(ystr(item, "description"), d, false);
             Some((
                 name.into(),
@@ -345,7 +373,7 @@ fn format_item(kind: Kind, item: &Value, np: &str, p: &str, d: &str) -> Option<(
 
 fn collect(kind: Kind, root: &Path, d: &str, p: &str) -> Result<Vec<String>, String> {
     let (reg, seq, _) = kind_spec(kind);
-    let doc = load_yaml(&root.join(reg))?;
+    let doc = load_yaml(root, reg)?;
     let np = p.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut keyed: Vec<_> = yseq(&doc, seq)
         .iter()
@@ -420,4 +448,37 @@ pub(super) fn try_render_contract_region(
         out.push_str(&format!("\n_Showing first {CONTRACT_ROW_CAP} of {} entries for `{ep}` (source: [`{reg}`]({href}))._\n", rows.len()));
     }
     Some(Ok(out.trim_end().into()))
+}
+
+#[cfg(all(test, unix))]
+mod jail_tests {
+    use super::*;
+
+    #[test]
+    fn load_crate_symbols_and_jailed_canon_reject_external_symlinks() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("vox-cr-jail-{}-{ns}", std::process::id()));
+        let root = base.join("repo");
+        let outside = base.join("outside");
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            root.join("crates/demo/Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        let secret = outside.join("secret.rs");
+        fs::write(&secret, "pub fn leaked_secret_sym() {}\n").unwrap();
+        std::os::unix::fs::symlink(&secret, root.join("crates/demo/src/lib.rs")).unwrap();
+
+        assert!(jailed_canon(&root, "crates/demo/src/lib.rs").is_err());
+        assert!(jailed_canon(&root, "../secret.rs").is_err());
+        assert!(load_crate_symbols(&root, "crates/demo/src/lib.rs").is_empty());
+        let rendered = render_crate(&root, "docs/src/reference/demo.md", "demo").unwrap();
+        assert!(!rendered.contains("leaked_secret_sym"), "{rendered}");
+        let _ = fs::remove_dir_all(&base);
+    }
 }

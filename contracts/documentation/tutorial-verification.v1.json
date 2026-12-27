@@ -1,11 +1,11 @@
 {
   "x-vox-version": 1,
   "generated_by": "scripts/docs/tutorial-verify.vox",
-  "verified_at_commit": "365208a70455d39abfedf22feb1e303bca6540c1",
+  "verified_at_commit": "4f15b17a79785e7940b3ec5824715bd023be2add",
   "tutorials": [
     {
       "path": "docs/src/tutorials/tut-actor-basics.md",
-      "blob_sha": "911bbced8178cf895458aee34e0b6221ba559e4b",
+      "blob_sha": "a08ba6992606e9aa56288f9d6501c384129e3a94",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -16,7 +16,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-first-app.md",
-      "blob_sha": "e08f2c035f1e39434aefbee326cdbf78cdf4fe66",
+      "blob_sha": "4206c8eb9f9ff0f08f383e8572005cab00107292",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -27,7 +27,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-first-vox-app-checkpoints.md",
-      "blob_sha": "d50ec9ace6d6b76bccbaf6e41c4217b4e184b3b3",
+      "blob_sha": "aee4032aed1f661a317e0c5e87d2da16b64c5e73",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -38,7 +38,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-getting-started.md",
-      "blob_sha": "efb331778e5c6432d3f17becaf378ab84c7f60c1",
+      "blob_sha": "7c3d716a43e9a26a6737d06aff20614eeba979f7",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -49,7 +49,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-ui-integration.md",
-      "blob_sha": "4d65d176127d57d48fb5a60df6e1582704d649e9",
+      "blob_sha": "2b27c565e3e5e8c54cde7d630ba7f9e831a57a2a",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -60,7 +60,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-workflow-durability.md",
-      "blob_sha": "e1d48f0644447b99ec6d19557f4a2b38b52d42c4",
+      "blob_sha": "a550f102861fc38457b9c3059f8a2723924458a3",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",
@@ -71,7 +71,7 @@
     },
     {
       "path": "docs/src/tutorials/use-a-react-component-from-vox.md",
-      "blob_sha": "08dff95ceed4eae88da67a5952618bdf96b04640",
+      "blob_sha": "fbd418fdd924fb016c08d7883679cf670e1e8d9d",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",

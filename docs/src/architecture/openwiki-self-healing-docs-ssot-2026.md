@@ -16,7 +16,7 @@ code_anchors:
   - "crates/vox-doc-pipeline/src/claims/consolidation.rs"
   - "crates/vox-doc-pipeline/src/claims/lifecycle.rs"
   - "crates/vox-doc-pipeline/src/claims/llm_verifier.rs"
-  - "crates/vox-doc-pipeline/src/claims/self_heal_bot.rs"
+  - "crates/vox-doc-pipeline/src/claims/self_heal_bot/mod.rs"
   - "crates/vox-doc-pipeline/src/claims/golden_mine.rs"
   - "crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs"
   - "crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs"
@@ -112,18 +112,18 @@ graph {
 | `fn` | `openwiki_polyglot` | `merge_openwiki_auto_regions` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L171`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L171) |
 | `fn` | `openwiki_polyglot` | `extract_polyglot_wiki_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L402-L404`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L402-L404) |
 | `fn` | `openwiki_polyglot` | `extract_polyglot_wiki_snapshot_for_paths` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L408`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L408) |
-| `fn` | `openwiki_polyglot` | `render_polyglot_openwiki_pages` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1767`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1767) |
-| `fn` | `openwiki_polyglot` | `render_polyglot_openwiki_pages_at` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1775`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1775) |
-| `fn` | `openwiki_polyglot` | `openwiki_pages_rel` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2054-L2062`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2054-L2062) |
-| `fn` | `openwiki_polyglot` | `openwiki_pages_dir` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2066-L2068`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2066-L2068) |
-| `fn` | `openwiki_polyglot` | `openwiki_init` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2093`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2093) |
-| `fn` | `openwiki_polyglot` | `openwiki_build` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2101`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2101) |
-| `fn` | `openwiki_polyglot` | `openwiki_build_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2111`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2111) |
-| `fn` | `openwiki_polyglot` | `openwiki_status` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2236`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2236) |
-| `fn` | `openwiki_polyglot` | `openwiki_status_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2245`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2245) |
-| `fn` | `openwiki_polyglot` | `openwiki_fast_manifest_status` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2302`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2302) |
-| `fn` | `openwiki_polyglot` | `openwiki_diff` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2367`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2367) |
-| `fn` | `openwiki_polyglot` | `openwiki_diff_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2376`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2376) |
+| `fn` | `openwiki_polyglot` | `render_polyglot_openwiki_pages` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1783`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1783) |
+| `fn` | `openwiki_polyglot` | `render_polyglot_openwiki_pages_at` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1791`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L1791) |
+| `fn` | `openwiki_polyglot` | `openwiki_pages_rel` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2070-L2078`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2070-L2078) |
+| `fn` | `openwiki_polyglot` | `openwiki_pages_dir` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2082-L2084`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2082-L2084) |
+| `fn` | `openwiki_polyglot` | `openwiki_init` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2109`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2109) |
+| `fn` | `openwiki_polyglot` | `openwiki_build` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2117`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2117) |
+| `fn` | `openwiki_polyglot` | `openwiki_build_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2127`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2127) |
+| `fn` | `openwiki_polyglot` | `openwiki_status` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2252`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2252) |
+| `fn` | `openwiki_polyglot` | `openwiki_status_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2261`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2261) |
+| `fn` | `openwiki_polyglot` | `openwiki_fast_manifest_status` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2318`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2318) |
+| `fn` | `openwiki_polyglot` | `openwiki_diff` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2383`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2383) |
+| `fn` | `openwiki_polyglot` | `openwiki_diff_with_snapshot` | [`crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2392`](../../../crates/vox-doc-pipeline/src/pipeline/openwiki_polyglot.rs#L2392) |
 <!-- openwiki:auto:end -->
 
 ### 3. Honest Ground-Truth Resolution, Lifecycle Triage, Consolidation, Ratchet & KB Auto-Refresh
@@ -138,7 +138,7 @@ graph {
 
 ### 4. Evidence-Cited Advisory Claim Verifier & Human-Attested Golden Gate
 
-`vox audit docs --verify-llm`, `vox audit docs --audit-golden-set`, `vox audit docs --attest-golden-set`, and `vox audit docs --eval-golden-drift` (`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`, `self_heal_bot.rs`, `golden_mine.rs`, and `crates/vox-orchestrator-mcp/src/openwiki_llm.rs`) enforce:
+`vox audit docs --verify-llm`, `vox audit docs --audit-golden-set`, `vox audit docs --attest-golden-set`, and `vox audit docs --eval-golden-drift` (`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`, `self_heal_bot/mod.rs`, `golden_mine.rs`, and `crates/vox-orchestrator-mcp/src/openwiki_llm.rs`) enforce:
 
 - **Pure Traits + Shared Clavis-Gated Async Implementations**: `ClaimEntailmentJudge` and `SectionProseRewriter` are pure traits in `vox-doc-pipeline`; concrete Clavis-gated async-safe implementations (`LlmEntailmentJudge`, `LlmSectionProseRewriter`) live in `crates/vox-orchestrator-mcp/src/openwiki_llm.rs` (routing exclusively through `vox_actor_runtime::llm::llm_chat`, shared by MCP `wiki_heal_scan` and re-exported by `crates/vox-cli-research/src/audit_claim_judge.rs`).
 - **Grounded Offline Baseline & Path-Jailed Evidence Spans**: `verify_claim_grounded` resolves anchors against ground truth (retired symbols become `Drifted` cited to `retired-symbols.v1.yaml`; existing files/crates remain `Uncertain` offline without claiming `Verified`). Before invoking an entailment judge or prose rewriter, `load_evidence_spans_jailed` slices real on-disk lines inside the repository root and fails closed on path traversal (`../`), symlinks escaping root, self-citations, or out-of-range line spans.
@@ -147,7 +147,7 @@ graph {
 
 ### 5. Guarded Self-Healing Draft-PR Bot & Two-Job CI Workflow
 
-`.github/workflows/docs-self-heal.yml`, `vox audit docs --self-heal-plan` / `--open-draft-prs` / `--sync-bot-metrics`, and `vox run scripts/docs-fix-drafts.vox` (`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`) enforce:
+`.github/workflows/docs-self-heal.yml`, `vox audit docs --self-heal-plan` / `--open-draft-prs` / `--sync-bot-metrics`, and `vox run scripts/docs-fix-drafts.vox` (`crates/vox-doc-pipeline/src/claims/self_heal_bot/mod.rs`) enforce:
 
 - **Least-Privilege Two-Job `docs-self-heal.yml` Architecture**: Triggers strictly on `schedule` and `workflow_dispatch` (never `pull_request` / `pull_request_target`) with `persist-credentials: false` and `VOX_SECRETS_BACKEND=env_only`:
   - **`verify-claims-readonly`** (`contents: read` only): Runs `--eval-golden-drift` and bounded `--verify-llm` (`--verify-max-claims`, `--verify-max-tokens`) and uploads `llm-verify-cache.v1.json` as a build artifact.

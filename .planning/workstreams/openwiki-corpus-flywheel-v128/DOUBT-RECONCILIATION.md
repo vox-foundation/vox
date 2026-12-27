@@ -65,3 +65,22 @@
   - #14 Fixed false-positive `TruncatedReasoning` when valid JSON rationale mentions `<think`.
   - #16 Aligned `openwiki_fast_manifest_status` `stale = !stale_regions.is_empty()` so human prose edits outside `openwiki:auto` fences do not mark pages stale.
 - **Verification:** `vox-graph-reader` `99/99`, `vox-doc-pipeline` `255/255`, `vox-orchestrator-mcp` `17/17`, `ci_workflow_contract` `36/36`, `run_body` `49/49`, `vox-cli-research` `55/55`, `clippy --tests -D warnings` `0`, `vox ci crate-edges` OK, `vox ci secret-env-guard` OK.
+
+## Cycle 4 — Phases 726–727 Fresh-Context Adversarial DDD Audit (`adc05fa9`)
+
+- **Lane:** Fresh-context `research` auditor (`adc05fa9`) across Phases `726–727`.
+- **Totals:** `9` findings (`1` Critical, `6` Required, `2` Consider) → **`9/9` fixed and verified**.
+
+| # | Severity | Finding & Fix |
+|---|---|---|
+| 1 | Critical | Fail-open `--min-age-days` gate in `lifecycle.rs` & `prune.rs`: added `try_get_substantive_git_dates` stripping `GIT_*`, `-c core.quotePath=false`, non-substantive fallback timestamps, and `Result` return; `triage_corpus_lifecycle_inner` fails closed to `KeepActive` when git history is missing. |
+| 2 | Required | `CR-15` `scaffold_cli.rs` hardening: allowlisted `(surface, doc_path)` pairs (`("cli", CLI_HUB)` / `("mcp", MCP_HUB)`), filtered MCP `status != "active"`, cross-checked appended rows vs registries, preserved CRLF, appended idempotently into existing H2 tables, and emitted schema-versioned JSONL on `--format jsonl`. |
+| 3 | Required | `wiki_enroll.rs`: guarded `root.join(base).is_dir()` with `is_permitted_evidence_rel_path` and stripped empty `code_anchors:` header blocks instead of emitting YAML `code_anchors: null`. |
+| 4 | Required | `advisory_runner.rs`: normalized `./` prefixes via `normalize_doc_path_str` across `cached_docs`, `live_doc_keys`, and dead-claim GC `retain`. |
+| 5 | Required | Flywheel telemetry (`ledger.rs`, `repo_catalog_tools.rs`, `OpenWikiHealStudio.tsx`, `docReaderHelpers.ts`): introduced `AnchorSource::Fallback` (`30` synthetic anchors excluded from enrollment %), included `.mdx` + `status == "current"` + `CodeFenceTracker` in region coverage %, added live fallbacks for `blast_radius_tier0_count` & `scaffold_candidate_count`, and surfaced `open_draft_pr_count` in GUI. |
+| 6 | Required | Symlink path-jail & bounded reads: added `jailed_canon` + `read_utf8_path_capped` in `contract_renderers.rs` and canonical root + component checks in `openwiki_polyglot.rs::extract_polyglot_wiki_snapshot_for_paths` (with Unix symlink tests). |
+| 7 | Required | `docs-drift-refresh.yml`: hoisted `count_global_bot_draft_prs()` above Lane 1 and gated Lane 1's fallback `--draft` PR with the global `< 3` cap. |
+| 8 | Consider | `ledger.rs::seed_unverified_enrolled_anchors_in_ledger`: creates a fresh ledger / `PageLedgerRecord` (`DocState::Drifting`, `UNVERIFIED_ENROLLED_HASH`) when a newly enrolled doc is absent from `ledger.v1.json`. |
+| 9 | Consider | Case-insensitive `.generated.md`/`.generated.mdx` exclusions across `consolidation.rs`, `lifecycle.rs`, `scaffold_cli.rs`, and `docs-drift-refresh.yml`. |
+
+- **Verification:** `clippy --tests -D warnings` (`vox-doc-pipeline`, `vox-cli-ci`, `vox-cli-research`, `vox-orchestrator-mcp`, `vox-cli`), `vox-doc-pipeline --lib`, `vox-cli-research --lib audit`, `vox-orchestrator-mcp --lib`, `ci_workflow_contract`, `static_contracts`, `typecheck`, Vitest (`53/53`), `tutorial-verify.vox` (`7/7`), `tutorial-record.test.mjs` + `remark-doc-links.test.mjs` (`17/17`), `--lint-only`, `check-links` (`9932`), `--check-drift`, `pre-push` (`41.8s`), `docs-astro build` (`956` pages).

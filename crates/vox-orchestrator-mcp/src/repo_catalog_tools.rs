@@ -732,9 +732,353 @@ fn execute_openwiki_mcp_action(
                 .and_then(|v| v.as_array())
                 .is_some_and(|a| !a.is_empty());
             obj.insert("has_changes".to_string(), serde_json::json!(has_changes));
+            if let Some(telemetry) = compute_flywheel_telemetry_fast(target_root).as_object() {
+                for (k, v) in telemetry {
+                    obj.insert(k.clone(), v.clone());
+                }
+            }
         }
     }
     Ok(summary)
+}
+
+const MAX_TELEMETRY_JSON_BYTES: u64 = 32 * 1024 * 1024;
+const READER_FACING_SUBDIRS: [&str; 5] = [
+    "tutorials",
+    "reference",
+    "how-to",
+    "explanation",
+    "concepts",
+];
+
+fn read_json_bounded(path: &std::path::Path) -> Option<serde_json::Value> {
+    let meta = std::fs::metadata(path).ok()?;
+    if meta.len() > MAX_TELEMETRY_JSON_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn round_pct_one_decimal(num: usize, den: usize) -> Option<f64> {
+    if den == 0 {
+        return None;
+    }
+    Some(((num as f64 / den as f64) * 1000.0).round() / 10.0)
+}
+
+fn is_reader_facing_page(raw_path: &str) -> bool {
+    let norm = raw_path.replace('\\', "/");
+    if norm.ends_with(".generated.md") || norm.ends_with("/changelog.md") || norm == "changelog.md"
+    {
+        return false;
+    }
+    READER_FACING_SUBDIRS
+        .iter()
+        .any(|dir| norm.contains(&format!("/{dir}/")) || norm.starts_with(&format!("{dir}/")))
+}
+
+fn is_generated_doc_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".generated.md") || lower.ends_with(".generated.mdx")
+}
+
+fn frontmatter_status_is_current(text: &str) -> bool {
+    let stripped = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let Some(after_open) = stripped
+        .strip_prefix("---\r\n")
+        .or_else(|| stripped.strip_prefix("---\n"))
+    else {
+        return true;
+    };
+    for line in after_open.lines() {
+        let trimmed = line.trim();
+        if trimmed == "---" || trimmed == "..." {
+            break;
+        }
+        if let Some(rest) = trimmed.strip_prefix("status:") {
+            let val = rest.trim().trim_matches('"').trim_matches('\'');
+            return val == "current";
+        }
+    }
+    true
+}
+
+fn has_live_openwiki_auto_region(text: &str, is_mdx: bool) -> bool {
+    let needle = if is_mdx {
+        "{/* openwiki:auto:start"
+    } else {
+        "<!-- openwiki:auto:start"
+    };
+    let mut tracker = vox_doc_pipeline::pipeline::openwiki_inplace::CodeFenceTracker::default();
+    for line in text.lines() {
+        if tracker.step(line) {
+            continue;
+        }
+        if line.contains(needle) {
+            return true;
+        }
+    }
+    false
+}
+
+fn count_reader_auto_regions_pct(repo_root: &std::path::Path) -> Option<f64> {
+    let mut total = 0usize;
+    let mut with_auto = 0usize;
+    let docs_src = repo_root.join("docs/src");
+    for subdir in READER_FACING_SUBDIRS {
+        let base = docs_src.join(subdir);
+        if !base.is_dir() {
+            continue;
+        }
+        let mut stack = vec![base];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    let dname = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                    if dname == "archive" || dname == ".well-known" {
+                        continue;
+                    }
+                    stack.push(path);
+                    continue;
+                }
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                let is_mdx = name.ends_with(".mdx");
+                if !(name.ends_with(".md") || is_mdx)
+                    || is_generated_doc_name(name)
+                    || name == "changelog.md"
+                {
+                    continue;
+                }
+                if let Ok(text) = vox_bounded_fs::read_utf8_path_capped(&path)
+                    && frontmatter_status_is_current(&text)
+                {
+                    total += 1;
+                    if has_live_openwiki_auto_region(&text, is_mdx) {
+                        with_auto += 1;
+                    }
+                }
+            }
+        }
+    }
+    round_pct_one_decimal(with_auto, total)
+}
+
+fn count_live_scaffold_candidates_fast(repo_root: &std::path::Path) -> Option<usize> {
+    let mut count = 0usize;
+    let cli_reg = repo_root.join("contracts/cli/command-registry.yaml");
+    let cli_hub = repo_root.join("docs/src/reference/cli.md");
+    if let (Ok(reg_raw), Ok(md)) = (
+        vox_bounded_fs::read_utf8_path_capped(&cli_reg),
+        vox_bounded_fs::read_utf8_path_capped(&cli_hub),
+    ) && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&reg_raw)
+        && let Some(ops) = doc.get("operations").and_then(|v| v.as_sequence())
+    {
+        let mut groups = std::collections::BTreeSet::new();
+        for op in ops {
+            if op.get("surface").and_then(|v| v.as_str()) == Some("vox-cli")
+                && op.get("status").and_then(|v| v.as_str()) == Some("active")
+                && let Some(top) = op
+                    .get("path")
+                    .and_then(|v| v.as_sequence())
+                    .and_then(|p| p.first())
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                && !top.is_empty()
+            {
+                groups.insert(top.to_string());
+            }
+        }
+        if groups
+            .into_iter()
+            .any(|g| !md.contains(&format!("`vox {g}")) && !md.contains(&format!("`{g}`")))
+        {
+            count += 1;
+        }
+    }
+
+    let mcp_reg = repo_root.join("contracts/mcp/tool-registry.canonical.yaml");
+    let mcp_hub = repo_root.join("docs/src/reference/mcp-tool-registry-contract.md");
+    if let (Ok(reg_raw), Ok(mut body)) = (
+        vox_bounded_fs::read_utf8_path_capped(&mcp_reg),
+        vox_bounded_fs::read_utf8_path_capped(&mcp_hub),
+    ) && let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(&reg_raw)
+        && let Some(tools) = doc.get("tools").and_then(|v| v.as_sequence())
+    {
+        let compat = repo_root.join("docs/src/reference/vscode-mcp-compat.md");
+        if let Ok(extra) = vox_bounded_fs::read_utf8_path_capped(&compat) {
+            body.push('\n');
+            body.push_str(&extra);
+        }
+        let mut families: std::collections::BTreeMap<String, String> =
+            std::collections::BTreeMap::new();
+        for t in tools {
+            if t.get("status")
+                .and_then(|v| v.as_str())
+                .is_some_and(|s| s != "active")
+            {
+                continue;
+            }
+            let name = t
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .unwrap_or("");
+            if name.is_empty() {
+                continue;
+            }
+            let pts: Vec<&str> = name.split('_').collect();
+            let pf = if pts.len() >= 3 && pts[0] == "vox" {
+                format!("{}_{}_", pts[0], pts[1])
+            } else {
+                name.to_string()
+            };
+            families.entry(pf).or_insert_with(|| name.to_string());
+        }
+        if families
+            .into_iter()
+            .any(|(pf, rep)| !body.contains(pf.as_str()) && !body.contains(rep.as_str()))
+        {
+            count += 1;
+        }
+    }
+
+    Some(count)
+}
+
+/// Pure, bounded telemetry reader for OpenWiki flywheel health surfaced in Axis GUI `wiki_status`.
+/// Reads only small precomputed reports under `contracts/reports/docs-freshness/` and scans only
+/// the reader-facing `docs/src/{tutorials,reference,how-to,explanation,concepts}/` markdown files.
+fn compute_flywheel_telemetry_fast(repo_root: &std::path::Path) -> serde_json::Value {
+    let reports_dir = repo_root.join("contracts/reports/docs-freshness");
+    let mut out = serde_json::Map::new();
+    let ledger = read_json_bounded(&reports_dir.join("ledger.v1.json"));
+    let mut blast_radius_tier0_live: Option<usize> = None;
+
+    if let Some(ledger) = ledger.as_ref()
+        && let Some(pages) = ledger.get("pages").and_then(|v| v.as_object())
+    {
+        let mut reader_total = 0usize;
+        let mut enrolled = 0usize;
+        let mut tier0 = 0usize;
+        for (page_path, page_val) in pages {
+            let state = page_val.get("state").and_then(|v| v.as_str());
+            if state != Some("historical")
+                && page_val
+                    .get("anchors")
+                    .and_then(|v| v.as_array())
+                    .is_some_and(|anchors| {
+                        anchors.iter().any(|a| {
+                            let c = a.get("content_hash").and_then(|v| v.as_str());
+                            let v = a.get("verified_hash").and_then(|v| v.as_str());
+                            matches!((c, v), (Some(ch), Some(vh)) if ch != vh && vh != "unverified-enrolled")
+                        })
+                    })
+            {
+                tier0 += 1;
+            }
+            if !is_reader_facing_page(page_path) {
+                continue;
+            }
+            if page_val.get("status").and_then(|v| v.as_str()) != Some("current") {
+                continue;
+            }
+            reader_total += 1;
+            let has_fm_anchor = page_val
+                .get("anchors")
+                .and_then(|v| v.as_array())
+                .is_some_and(|anchors| {
+                    anchors.iter().any(|a| {
+                        a.get("source").and_then(|v| v.as_str()) == Some("frontmatter")
+                            && !a
+                                .get("id")
+                                .and_then(|v| v.as_str())
+                                .is_some_and(|id| id.starts_with("fallback:"))
+                    })
+                });
+            if has_fm_anchor {
+                enrolled += 1;
+            }
+        }
+        blast_radius_tier0_live = Some(tier0);
+        if let Some(pct) = round_pct_one_decimal(enrolled, reader_total) {
+            out.insert(
+                "reader_enrolled_anchors_pct".to_string(),
+                serde_json::json!(pct),
+            );
+        }
+    }
+
+    let metrics = read_json_bounded(&reports_dir.join("metrics.v1.json"));
+    let auto_pct = metrics
+        .as_ref()
+        .and_then(|m| {
+            let auto = m.get("openwiki_auto_reader_pages")?.as_u64()? as usize;
+            let authored = m.get("authored_reader_pages")?.as_u64()? as usize;
+            round_pct_one_decimal(auto, authored)
+        })
+        .or_else(|| count_reader_auto_regions_pct(repo_root));
+    if let Some(pct) = auto_pct {
+        out.insert(
+            "reader_auto_regions_pct".to_string(),
+            serde_json::json!(pct),
+        );
+    }
+
+    let tier0_val = metrics
+        .as_ref()
+        .and_then(|m| m.get("blast_radius_tier0_count").and_then(|v| v.as_u64()))
+        .or_else(|| blast_radius_tier0_live.map(|n| n as u64));
+    if let Some(tier0) = tier0_val {
+        out.insert(
+            "blast_radius_tier0_count".to_string(),
+            serde_json::json!(tier0),
+        );
+    }
+
+    let scaff_val = metrics
+        .as_ref()
+        .and_then(|m| m.get("scaffold_candidate_count").and_then(|v| v.as_u64()))
+        .or_else(|| count_live_scaffold_candidates_fast(repo_root).map(|n| n as u64));
+    if let Some(scaff) = scaff_val {
+        out.insert(
+            "scaffold_candidate_count".to_string(),
+            serde_json::json!(scaff),
+        );
+    }
+
+    if let Some(cache) = read_json_bounded(&reports_dir.join("llm-verify-cache.v1.json"))
+        && let Some(entries) = cache.get("entries").and_then(|v| v.as_object())
+    {
+        let total = entries.len();
+        let decisive = entries
+            .values()
+            .filter(|v| {
+                matches!(
+                    v.get("verdict").and_then(|x| x.as_str()),
+                    Some("verified") | Some("drifted")
+                )
+            })
+            .count();
+        if let Some(pct) = round_pct_one_decimal(decisive, total) {
+            out.insert("nli_decisive_rate_pct".to_string(), serde_json::json!(pct));
+        }
+    }
+
+    if let Some(bot) = read_json_bounded(&reports_dir.join("bot-metrics.v1.json"))
+        && let Some(branches) = bot.get("open_draft_branches").and_then(|v| v.as_object())
+    {
+        out.insert(
+            "open_draft_pr_count".to_string(),
+            serde_json::json!(branches.len()),
+        );
+    }
+
+    serde_json::Value::Object(out)
 }
 
 fn grounded_backtick_symbols_from_spans(
@@ -2291,5 +2635,136 @@ mod tests {
             oversize_err.contains("MAX_VERIFY_CACHE_BYTES"),
             "unexpected error: {oversize_err}"
         );
+    }
+
+    #[test]
+    fn compute_flywheel_telemetry_fast_reads_bounded_reports_and_auto_regions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reports = tmp.path().join("contracts/reports/docs-freshness");
+        std::fs::create_dir_all(&reports).unwrap();
+        std::fs::create_dir_all(tmp.path().join("docs/src/tutorials")).unwrap();
+        std::fs::create_dir_all(tmp.path().join("docs/src/reference")).unwrap();
+
+        std::fs::write(
+            reports.join("ledger.v1.json"),
+            serde_json::to_string(&serde_json::json!({
+                "pages": {
+                    "docs/src/tutorials/start.md": {
+                        "status": "current",
+                        "state": "drifting",
+                        "anchors": [{
+                            "id": "fm:crate:vox",
+                            "source": "frontmatter",
+                            "content_hash": "aaa",
+                            "verified_hash": "bbb"
+                        }]
+                    },
+                    "docs/src/tutorials/guide.mdx": {
+                        "status": "current",
+                        "state": "drifting",
+                        "anchors": [{
+                            "id": "fm:guide",
+                            "source": "frontmatter",
+                            "content_hash": "ccc",
+                            "verified_hash": "unverified-enrolled"
+                        }]
+                    },
+                    "docs/src/reference/cli.md": {
+                        "status": "current",
+                        "state": "verified",
+                        "anchors": [{
+                            "id": "fallback:doctest.rs",
+                            "source": "fallback",
+                            "content_hash": "ddd",
+                            "verified_hash": "ddd"
+                        }]
+                    },
+                    "docs/src/reference/legacy.md": {
+                        "status": "deprecated",
+                        "state": "historical",
+                        "anchors": []
+                    },
+                    "docs/src/reference/api.generated.md": {
+                        "status": "current",
+                        "state": "verified",
+                        "anchors": []
+                    },
+                    "docs/src/architecture/internal.md": {
+                        "status": "current",
+                        "state": "verified",
+                        "anchors": [{ "id": "fm:internal", "source": "frontmatter" }]
+                    }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        std::fs::write(
+            tmp.path().join("docs/src/tutorials/start.md"),
+            "---\ntitle: \"Start\"\nstatus: \"current\"\n---\n# Start\n<!-- openwiki:auto:start id=intro -->\nhello\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.path().join("docs/src/tutorials/guide.mdx"),
+            "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n# Guide\n{/* openwiki:auto:start id=intro */}\nhello\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.path().join("docs/src/reference/cli.md"),
+            "---\ntitle: \"CLI\"\nstatus: \"current\"\n---\n# CLI\n```md\n<!-- openwiki:auto:start id=fake -->\n```\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.path().join("docs/src/reference/legacy.md"),
+            "---\ntitle: \"Legacy\"\nstatus: \"deprecated\"\n---\n# Legacy\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.path().join("docs/src/reference/api.generated.md"),
+            "# Generated\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(tmp.path().join("contracts/cli")).unwrap();
+        std::fs::write(
+            tmp.path().join("contracts/cli/command-registry.yaml"),
+            "operations:\n- surface: vox-cli\n  status: active\n  path:\n  - undocumented\n",
+        )
+        .unwrap();
+
+        std::fs::write(
+            reports.join("llm-verify-cache.v1.json"),
+            serde_json::to_string(&serde_json::json!({
+                "entries": {
+                    "k1": { "verdict": "verified" },
+                    "k2": { "verdict": "drifted" },
+                    "k3": { "verdict": "uncertain" },
+                    "k4": { "verdict": "uncertain" }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        std::fs::write(
+            reports.join("bot-metrics.v1.json"),
+            serde_json::to_string(&serde_json::json!({
+                "open_draft_branches": {
+                    "branch-a": {},
+                    "branch-b": {}
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        // No metrics.v1.json overrides: exercises live fallbacks for region coverage, tier-0 queue, and scaffold count.
+        let t = compute_flywheel_telemetry_fast(tmp.path());
+        assert_eq!(t["reader_enrolled_anchors_pct"], 66.7, "{t}");
+        assert_eq!(t["reader_auto_regions_pct"], 66.7, "{t}");
+        assert_eq!(t["nli_decisive_rate_pct"], 50.0, "{t}");
+        assert_eq!(t["open_draft_pr_count"], 2, "{t}");
+        assert_eq!(t["blast_radius_tier0_count"], 1, "{t}");
+        assert_eq!(t["scaffold_candidate_count"], 1, "{t}");
     }
 }

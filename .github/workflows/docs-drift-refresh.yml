@@ -21,8 +21,10 @@ name: Docs Drift Refresh
 #   already synchronized.
 # - Single-writer separation: this workflow never writes Tier-2 verification cache
 #   or self-heal bot metrics (owned exclusively by `docs-self-heal.yml`), and
-#   isolates `.lycheeignore` policy proposals onto a separate human-reviewed
-#   `--draft` branch (`bot/docs-lychee-triage`, never auto-merged).
+#   isolates `.lycheeignore` policy proposals (`bot/docs-lychee-triage`, Lane 2)
+#   and aged corpus lifecycle demotion proposals (`bot/docs-corpus-triage`, Lane 3)
+#   onto separate human-reviewed `--draft` branches (never auto-merged, gated by
+#   the global `<= 3` open bot Draft PR cap).
 
 on:
   schedule:
@@ -193,8 +195,24 @@ jobs:
 
           # Capture expected remote tips once before committing so --force-with-lease cannot overwrite concurrent commits.
           drift_branch="bot/docs-drift-refresh"
+          corpus_branch="bot/docs-corpus-triage"
           expected_drift_sha="$(git ls-remote --heads origin "refs/heads/${drift_branch}" | awk '{print $1}')"
           expected_triage_sha="$(git ls-remote --heads origin "refs/heads/bot/docs-lychee-triage" | awk '{print $1}')"
+          expected_corpus_sha="$(git ls-remote --heads origin "refs/heads/${corpus_branch}" | awk '{print $1}')"
+
+          count_global_bot_draft_prs() {
+            gh pr list --base main --state open --limit 200 --json headRefName,isDraft --jq '
+              [ .[]
+                | select(
+                    (.headRefName | startswith("bot/doc-self-heal-"))
+                    or (.headRefName == "bot/docs-lychee-triage")
+                    or (.headRefName == "bot/docs-corpus-triage")
+                    or (.headRefName | startswith("bot/docs-scaffold-"))
+                    or (.headRefName == "bot/docs-drift-refresh" and .isDraft == true)
+                  )
+              ] | length
+            '
+          }
 
           # Lane 1: deterministic refresh on bot/docs-drift-refresh (recreated fresh from BASE_SHA).
           git switch -C "$drift_branch" "$BASE_SHA"
@@ -276,9 +294,14 @@ jobs:
             else
               echo "::warning::SSOT_AUTOREGEN_TOKEN is not set; opening --draft PR with GITHUB_TOKEN (does not trigger required checks or docs-deploy.yml)."
               if [ -z "$pr_num" ]; then
-                gh pr create --draft --base main --head "$drift_branch" \
-                  --title "chore(docs): daily docs drift refresh" \
-                  --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Opened as draft because \`SSOT_AUTOREGEN_TOKEN\` is unavailable."
+                global_draft_count="$(count_global_bot_draft_prs)"
+                if [ "${global_draft_count:-0}" -ge 3 ]; then
+                  echo "::notice::Global open bot Draft PR cap (3) reached (open=${global_draft_count}); skipping Lane 1 fallback draft PR (${drift_branch})."
+                else
+                  gh pr create --draft --base main --head "$drift_branch" \
+                    --title "chore(docs): daily docs drift refresh" \
+                    --body "Automated daily deterministic refresh of Tier-1 OpenWiki living regions, freshness ledger (\`ledger.v1.json\`), reality findings/metrics, test inventory, external link report, and curated \`llms.txt\`. Opened as draft because \`SSOT_AUTOREGEN_TOKEN\` is unavailable."
+                fi
               else
                 echo "Updated existing PR #${pr_num} on branch ${drift_branch}."
               fi
@@ -291,36 +314,115 @@ jobs:
             export GITHUB_TOKEN="$DEFAULT_GH_TOKEN"
             gh auth setup-git
             triage_branch="bot/docs-lychee-triage"
-            git switch -C "$triage_branch" "$BASE_SHA"
-            if [ "$lychee_state" = "modified" ]; then
-              cp "$lychee_proposed" .lycheeignore
-              git add -A -- .lycheeignore
-            elif [ "$lychee_state" = "deleted" ]; then
-              git rm --ignore-unmatch -- .lycheeignore
+            existing_triage_json=$(gh pr list --base main --head "$triage_branch" --state open --json number,isDraft --jq '.[0] // empty')
+            existing_triage=""
+            existing_triage_draft=""
+            if [ -n "$existing_triage_json" ]; then
+              existing_triage=$(jq -r '.number // empty' <<< "$existing_triage_json")
+              existing_triage_draft=$(jq -r 'if has("isDraft") then (.isDraft | tostring) else "" end' <<< "$existing_triage_json")
+            fi
+            skip_lane2="false"
+            if [ -n "$existing_triage" ] && [ "$existing_triage_draft" != "true" ]; then
+              echo "::warning::Refusing to force-push onto non-draft PR #${existing_triage} for ${triage_branch} (isDraft=${existing_triage_draft:-missing}); skipping Lane 2."
+              skip_lane2="true"
+            elif [ -z "$existing_triage" ]; then
+              global_draft_count="$(count_global_bot_draft_prs)"
+              if [ "${global_draft_count:-0}" -ge 3 ]; then
+                echo "::notice::Global open bot Draft PR cap (3) reached (open=${global_draft_count}); skipping Lane 2 (${triage_branch})."
+                skip_lane2="true"
+              fi
             fi
 
-            unexpected_triage=""
-            while IFS= read -r -d '' triage_path; do
-              if [ "$triage_path" != ".lycheeignore" ]; then
-                unexpected_triage+="${triage_path}"$'\n'
+            if [ "$skip_lane2" != "true" ]; then
+              git switch -C "$triage_branch" "$BASE_SHA"
+              if [ "$lychee_state" = "modified" ]; then
+                cp "$lychee_proposed" .lycheeignore
+                git add -A -- .lycheeignore
+              elif [ "$lychee_state" = "deleted" ]; then
+                git rm --ignore-unmatch -- .lycheeignore
               fi
+
+              unexpected_triage=""
+              while IFS= read -r -d '' triage_path; do
+                if [ "$triage_path" != ".lycheeignore" ]; then
+                  unexpected_triage+="${triage_path}"$'\n'
+                fi
+              done < <(git -c core.quotepath=false diff --cached --name-only -z)
+              if [ -n "$unexpected_triage" ]; then
+                echo "::error::unexpected staged paths on ${triage_branch}: $unexpected_triage"
+                exit 1
+              fi
+
+              if ! git diff --cached --quiet; then
+                git commit -m "chore(docs): propose .lycheeignore triage updates"
+                git push --force-with-lease="refs/heads/${triage_branch}:${expected_triage_sha}" origin "HEAD:refs/heads/${triage_branch}"
+
+                if [ -z "$existing_triage" ]; then
+                  gh pr create --draft --base main --head "$triage_branch" \
+                    --title "chore(docs): lychee link triage .lycheeignore proposals" \
+                    --body "Automated non-blocking proposal of 403/429/5xx \`.lycheeignore\` entries from \`scripts/lychee-triage.vox\`. Isolated from deterministic ledger refreshes; human review required."
+                else
+                  echo "Updated existing draft PR #${existing_triage} on branch ${triage_branch}."
+                fi
+              fi
+            fi
+          fi
+
+          # Lane 3: aged corpus lifecycle demotions on bot/docs-corpus-triage (human-reviewed --draft only, never auto-merged).
+          export GH_TOKEN="$DEFAULT_GH_TOKEN"
+          export GITHUB_TOKEN="$DEFAULT_GH_TOKEN"
+          gh auth setup-git
+          existing_corpus_json=$(gh pr list --base main --head "$corpus_branch" --state open --json number,isDraft --jq '.[0] // empty')
+          existing_corpus=""
+          existing_corpus_draft=""
+          if [ -n "$existing_corpus_json" ]; then
+            existing_corpus=$(jq -r '.number // empty' <<< "$existing_corpus_json")
+            existing_corpus_draft=$(jq -r 'if has("isDraft") then (.isDraft | tostring) else "" end' <<< "$existing_corpus_json")
+          fi
+          skip_lane3="false"
+          if [ -n "$existing_corpus" ] && [ "$existing_corpus_draft" != "true" ]; then
+            echo "::warning::Refusing to force-push onto non-draft PR #${existing_corpus} for ${corpus_branch} (isDraft=${existing_corpus_draft:-missing}); skipping Lane 3."
+            skip_lane3="true"
+          elif [ -z "$existing_corpus" ]; then
+            global_draft_count="$(count_global_bot_draft_prs)"
+            if [ "${global_draft_count:-0}" -ge 3 ]; then
+              echo "::notice::Global open bot Draft PR cap (3) reached (open=${global_draft_count}); skipping Lane 3 (${corpus_branch})."
+              skip_lane3="true"
+            fi
+          fi
+
+          if [ "$skip_lane3" != "true" ]; then
+            git switch -C "$corpus_branch" "$BASE_SHA"
+            ./target/debug/vox audit docs --triage-lifecycle --min-age-days 45 --apply
+            git add -A
+
+            unexpected_corpus=""
+            while IFS= read -r -d '' corpus_path; do
+              if [[ "$corpus_path" =~ ^docs/src/(architecture|adr)/.*\.[mM][dD]([xX])?$ ]] && \
+                 [[ ! "$corpus_path" =~ /archive/ ]] && \
+                 [[ ! "${corpus_path,,}" =~ \.generated\.mdx?$ ]]; then
+                continue
+              fi
+              unexpected_corpus+="${corpus_path}"$'\n'
             done < <(git -c core.quotepath=false diff --cached --name-only -z)
-            if [ -n "$unexpected_triage" ]; then
-              echo "::error::unexpected staged paths on ${triage_branch}: $unexpected_triage"
+            if [ -n "$unexpected_corpus" ]; then
+              echo "::error::unexpected staged paths on ${corpus_branch}: $unexpected_corpus"
               exit 1
             fi
 
-            if ! git diff --cached --quiet; then
-              git commit -m "chore(docs): propose .lycheeignore triage updates"
-              git push --force-with-lease="refs/heads/${triage_branch}:${expected_triage_sha}" origin "HEAD:refs/heads/${triage_branch}"
+            if git diff --cached --quiet; then
+              echo "No aged corpus lifecycle demotions proposed."
+            else
+              ./target/debug/vox-doc-pipeline --lint-only
+              git commit -m "chore(docs): propose aged corpus lifecycle demotions"
+              git push --force-with-lease="refs/heads/${corpus_branch}:${expected_corpus_sha}" origin "HEAD:refs/heads/${corpus_branch}"
 
-              existing_triage=$(gh pr list --base main --head "$triage_branch" --state open --json number --jq '.[0].number // empty')
-              if [ -z "$existing_triage" ]; then
-                gh pr create --draft --base main --head "$triage_branch" \
-                  --title "chore(docs): lychee link triage .lycheeignore proposals" \
-                  --body "Automated non-blocking proposal of 403/429/5xx \`.lycheeignore\` entries from \`scripts/lychee-triage.vox\`. Isolated from deterministic ledger refreshes; human review required."
+              if [ -z "$existing_corpus" ]; then
+                gh pr create --draft --base main --head "$corpus_branch" \
+                  --title "chore(docs): aged corpus lifecycle demotion proposals" \
+                  --body "Automated non-blocking proposal from \`vox audit docs --triage-lifecycle --min-age-days 45 --apply\` demoting aged unprotected historical architecture/ADR pages to \`status: \"research\"\`. Isolated from deterministic ledger refreshes; human review required."
               else
-                echo "Updated existing draft PR #${existing_triage} on branch ${triage_branch}."
+                echo "Updated existing draft PR #${existing_corpus} on branch ${corpus_branch}."
               fi
             fi
           fi

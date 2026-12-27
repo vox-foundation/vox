@@ -58,7 +58,7 @@ End-to-end map from `.vox` sources through goldens and corpus extraction to mode
 │                                                             │
 │  Legacy / other: `vox training native` — Burn scratch LoRA  │
 │  (`VoxTokenizer` JSONL, wgpu/CPU). Not `vox mens` dispatch.   │
-│  `vox train` (mens-dei): local bails → `vox mens train …`   │
+│  Legacy train (mens-dei): local bails → `vox mens train …`  │
 └─────────────────────────────────────────────────────────────┘
                                       ▼
 ┌─────────────────────────────────────────────────────────────┐
@@ -122,7 +122,7 @@ Encoding uses greedy longest-match on compound tokens before falling back to sin
 
 ## VoxTransformer Architecture (Burn scratch path)
 
-The **Burn**-backed scratch transformer (`crates/vox-tensor/src/vox_nn.rs`, `gpu` feature) used with **`VoxTokenizer`** JSONL — distinct from **HF QLoRA** weights:
+The **Burn**-backed scratch transformer (`crates/vox-tensor/src/lib.rs`, `gpu` feature; previously `vox_nn.rs`) used with **`VoxTokenizer`** JSONL — distinct from **HF QLoRA** weights:
 
 | Parameter | Value | Notes |
 |-----------|-------|-------|
@@ -140,9 +140,7 @@ The **Burn**-backed scratch transformer (`crates/vox-tensor/src/vox_nn.rs`, `gpu
 
 ### 1. Generate synthetic training data
 
-```bash
-vox generate-data --limit 500 --output mens/data/train.jsonl
-```
+Legacy `generate-data` is no longer a registered top-level CLI subcommand; prefer `vox mens corpus extract` (step 2) or `vox mens corpus` tooling.
 
 ### 2. Extract corpus from real Vox files (canonical flow, PowerShell)
 
@@ -210,8 +208,8 @@ The ML pipeline runs automatically via `.github/workflows/ml_data_extraction.yml
 
 The **train** job runs on a self-hosted GPU runner when corpus changes or when manually triggered:
 
-- **Native path (default)**: Prefer **`vox mens train`** with `VOX_BACKEND=cpu` for CI compatibility. Older workflows may still invoke **`vox train`**; **`--provider local`** now **bails** with the canonical Candle QLoRA command (no Python `train_qlora` script).
-- **Workflow_dispatch `native_train: false`**: If still wired to **`vox train --provider local`**, expect the **bail** message directing operators to **`vox mens train --backend qlora`**. Use **`vox mens train`** directly in updated automation.
+- **Native path (default)**: Prefer **`vox mens train`** with `VOX_BACKEND=cpu` for CI compatibility. Older workflows invoked the legacy `train` subcommand with `--provider local`, which now **bails** and directs operators to the canonical Candle QLoRA command (`vox mens train --backend qlora`; no Python `train_qlora` script).
+- **Workflow_dispatch `native_train: false`**: If still wired to the legacy `--provider local` flag, expect the **bail** message directing operators to **`vox mens train --backend qlora`**. Use **`vox mens train`** directly in updated automation.
 - **Eval strict mode**: `VOX_EVAL_STRICT=1` — training fails when eval gate thresholds are not met.
 - **Benchmark gate**: `VOX_BENCHMARK=1` — runs held-out benchmark from `mens/data/heldout_bench/`; `VOX_BENCHMARK_MIN_PASS_RATE` (e.g. 0.80) fails promotion when pass rate is below threshold.
 - **Artifact retention**: LoRA adapter `target/dogfood/run/` uploaded as `lora-adapter-$VCS_SHA`, retained 90 days. Eval results `eval_results.json` / `eval_gate_failed.json` retained 30 days.
@@ -243,9 +241,9 @@ Use **`vox mens corpus mix`** with `mens/config/mix.yaml`, or merge JSONL with y
 |------|---------|-------------|
 | **Mens Candle QLoRA (primary)** | `vox mens train --device cuda` (defaults: `--backend qlora`, `--tokenizer hf`; optional `--model <hf_repo>`) | Native **qlora-rs** + HF weights; CUDA/Metal feature builds; see [mens-training.md](../reference/mens-training.md) |
 | Qwen3.5-4B (4080 16GB) | `cargo build -p vox-cli --release --features gpu,mens-candle-cuda` then `vox mens train --preset qwen_4080_16g --device cuda …` | Preset path; full proxy stack defaults on CUDA unless `--qlora-allow-partial-proxy-stack` |
-| Burn scratch LoRA | `vox train --data-dir …` / `VOX_BACKEND=cpu` … | **Not** `vox mens` QLoRA — small **VoxTokenizer** model + wgpu/CPU in `vox-tensor` |
+| Burn scratch LoRA | `vox mens train --data-dir …` / `VOX_BACKEND=cpu` … | **Not** `vox mens` QLoRA — small **VoxTokenizer** model + wgpu/CPU in `vox-tensor` |
 | **`vox mens train --backend lora`** | Rejected at runtime | Use **`--backend qlora`** for Mens dispatch (SSOT) |
-| Legacy `vox train` (mens-dei) | `vox train …` | **`--provider local`** → bail message → **`vox mens train --backend qlora`**; Together remote; **`--native`** Burn-only scratch |
+| Legacy `train` (mens-dei) | _(deprecated; use `vox mens train`)_ | `--provider local` → bail message → **`vox mens train --backend qlora`**; Together remote; `--native` Burn-only scratch |
 | CI strict | `VOX_EVAL_STRICT=1` | Fail promotion on eval gate failure |
 | CI benchmark | `VOX_BENCHMARK=1` | Run held-out benchmark before promotion |
 
@@ -259,6 +257,6 @@ Artifact layout: `target/dogfood/train.jsonl` (canonical input), `target/dogfood
 - [ADR 006 — Mens full-graph Candle QLoRA](../adr/006-mens-full-graph-qlora-qlora-rs.md)
 - [Mens native training SSOT](../reference/mens-training.md)
 - [Actors & Workflows](expl-actors-workflows.md) — Build durable constructs for the training pipeline
-- [CLI Reference](../reference/cli.md) — `vox mens`, `vox train`
+- [CLI Reference](../reference/cli.md) — `vox mens`
 - [Architecture Overview](expl-architecture.md) — How the compiler pipeline works
 

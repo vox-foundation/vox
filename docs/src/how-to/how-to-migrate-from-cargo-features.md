@@ -78,7 +78,7 @@ anyhow::bail!(
 The following `.cargo/config.toml` aliases were removed because the
 `--features gpu` flag they relied on no longer gates anything at build time:
 
-- `vox-cuda-release` → use `vox bundle apply vox-ml` at runtime
-- `vox-mens-dev` → use `vox plugin install tensor-burn-wgpu` then `vox mens`
-- `vox-mens-release` → same as above
-- `vox-schola-cuda` → `vox-schola-dev` alias (schola binary) still available
+- vox-cuda-release (removed) → use `vox bundle apply vox-ml` at runtime
+- vox-mens-dev (removed) → use `vox plugin install tensor-burn-wgpu` then `vox mens`
+- vox-mens-release (removed) → same as above
+- vox-schola-cuda (removed) → vox-schola-dev alias (removed; use `vox mens`)

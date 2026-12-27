@@ -42,7 +42,11 @@ pub fn splice_code_anchors_into_frontmatter(raw: &str, anchors: &[String]) -> Op
     let bom_len = usize::from(raw.starts_with('\u{feff}')) * '\u{feff}'.len_utf8();
     let (bom, rest) = raw.split_at(bom_len);
     let nl = rest.find('\n')?;
-    let eol = rest[..nl].ends_with('\r').then_some("\r\n").unwrap_or("\n");
+    let eol = if rest[..nl].ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
     if rest[..nl].trim_end_matches('\r').trim_end() != "---" {
         return None;
     }
@@ -171,7 +175,11 @@ fn normalize_dir_anchors_in_frontmatter(
     let bom_len = usize::from(raw.starts_with('\u{feff}')) * '\u{feff}'.len_utf8();
     let (bom, rest) = raw.split_at(bom_len);
     let nl = rest.find('\n')?;
-    let eol = rest[..nl].ends_with('\r').then_some("\r\n").unwrap_or("\n");
+    let eol = if rest[..nl].ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
     if rest[..nl].trim_end_matches('\r').trim_end() != "---" {
         return None;
     }
@@ -187,6 +195,7 @@ fn normalize_dir_anchors_in_frontmatter(
     let close_at = close_at?;
     let fm_slice = &rest[..close_at];
     let (mut out, mut upgraded, mut in_ca, mut changed) = (String::new(), Vec::new(), false, false);
+    let (mut ca_buf, mut ca_has_items) = (String::new(), false);
     for seg in fm_slice.split_inclusive('\n') {
         let line = seg.trim_end_matches(['\r', '\n']);
         let trimmed = line.trim();
@@ -199,7 +208,9 @@ fn normalize_dir_anchors_in_frontmatter(
         };
         if trimmed.starts_with("code_anchors:") {
             in_ca = true;
-            out.push_str(seg);
+            ca_buf.clear();
+            ca_has_items = false;
+            ca_buf.push_str(seg);
             continue;
         }
         if in_ca {
@@ -211,7 +222,8 @@ fn normalize_dir_anchors_in_frontmatter(
                         if let Some(end_q) = val_part[1..].find(qch) {
                             (&val_part[1..1 + end_q], &val_part[1 + end_q + 1..])
                         } else {
-                            out.push_str(seg);
+                            ca_has_items = true;
+                            ca_buf.push_str(seg);
                             continue;
                         }
                     }
@@ -224,11 +236,15 @@ fn normalize_dir_anchors_in_frontmatter(
                     Some((b, f)) => (b.trim_end_matches('/'), Some(f)),
                     None => (item.trim_end_matches('/'), None),
                 };
-                if root.join(base).is_dir() {
+                if super::resolver::is_permitted_evidence_rel_path(root, base)
+                    && root.join(base).is_dir()
+                {
                     changed = true;
                     if let Some(file_target) = resolve_dir_anchor(root, base, body, &[]) {
-                        let final_target = if frag.is_some() && !file_target.contains('#') {
-                            let with_f = format!("{file_target}#{}", frag.unwrap());
+                        let final_target = if let Some(f) = frag
+                            && !file_target.contains('#')
+                        {
+                            let with_f = format!("{file_target}#{f}");
                             if hash_anchor(root, &with_f).is_ok() {
                                 with_f
                             } else {
@@ -239,23 +255,43 @@ fn normalize_dir_anchors_in_frontmatter(
                         };
                         let indent = &line[..line.len() - line.trim_start().len()];
                         let esc = final_target.replace('\\', "\\\\").replace('"', "\\\"");
-                        out.push_str(&format!("{indent}- \"{esc}\"{rest_comment}{line_eol}"));
+                        ca_buf.push_str(&format!("{indent}- \"{esc}\"{rest_comment}{line_eol}"));
+                        ca_has_items = true;
                         upgraded.push(final_target);
                     }
                     continue;
                 }
-            } else if !trimmed.is_empty() && !trimmed.starts_with('#') {
+                ca_has_items = true;
+                ca_buf.push_str(seg);
+                continue;
+            } else if trimmed.is_empty() || trimmed.starts_with('#') {
+                ca_buf.push_str(seg);
+                continue;
+            } else {
+                if ca_has_items || !changed {
+                    out.push_str(&ca_buf);
+                }
+                ca_buf.clear();
                 in_ca = false;
             }
         }
         out.push_str(seg);
+    }
+    if in_ca && (ca_has_items || !changed) {
+        out.push_str(&ca_buf);
     }
     if !changed {
         return None;
     }
     let result = format!("{bom}{out}{}", &rest[close_at..]);
     let fm = vox_kb_facets::frontmatter_yaml(&result)?;
-    let _: serde_yaml::Value = serde_yaml::from_str(fm).ok()?;
+    let parsed: serde_yaml::Value = serde_yaml::from_str(fm).ok()?;
+    if parsed
+        .get("code_anchors")
+        .is_some_and(|v| v.as_sequence().is_none_or(Vec::is_empty))
+    {
+        return None;
+    }
     Some((result, upgraded))
 }
 
@@ -543,6 +579,32 @@ mod tests {
                 .anchors
                 .iter()
                 .any(|x| x.target == "crates/vox-lsp/src/lib.rs#LspServer" && x.verified_hash == u)
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn omits_empty_code_anchors_instead_of_null_and_rejects_traversal() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("vox-enroll-null-{}-{ns}", std::process::id()));
+        fs::create_dir_all(root.join("crates/vox-empty-dir")).unwrap();
+        let md_empty = "---\ntitle: \"Empty\"\nstatus: \"current\"\ncode_anchors:\n  - \"crates/vox-empty-dir\"\n---\nBody.\n";
+        let (rewritten, _) = normalize_dir_anchors_in_frontmatter(&root, md_empty, "Body.\n")
+            .expect("empty dir anchor removed cleanly");
+        assert!(!rewritten.contains("code_anchors:"), "{rewritten}");
+        let fm = vox_kb_facets::frontmatter_yaml(&rewritten).unwrap();
+        let val: serde_yaml::Value = serde_yaml::from_str(fm).unwrap();
+        assert!(val.get("code_anchors").is_none());
+
+        let md_trav =
+            "---\ntitle: \"Trav\"\nstatus: \"current\"\ncode_anchors:\n  - \"../\"\n---\nBody.\n";
+        assert!(
+            normalize_dir_anchors_in_frontmatter(&root, md_trav, "Body.\n").is_none(),
+            "parent traversal must not be probed or rewritten"
         );
         let _ = fs::remove_dir_all(&root);
     }

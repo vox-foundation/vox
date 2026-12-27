@@ -41,14 +41,18 @@ pub struct VerifyRunReport {
     pub gc_purged_entries: usize,
 }
 
-fn normalize_rel_path(repo_root: &Path, path: &Path) -> String {
-    let stripped = path.strip_prefix(repo_root).unwrap_or(path);
-    let norm = stripped.to_string_lossy().replace('\\', "/");
+fn normalize_doc_path_str(doc_path: &str) -> String {
+    let norm = doc_path.replace('\\', "/");
     let mut s = norm.as_str();
     while let Some(rest) = s.strip_prefix("./") {
         s = rest;
     }
     s.to_string()
+}
+
+fn normalize_rel_path(repo_root: &Path, path: &Path) -> String {
+    let stripped = path.strip_prefix(repo_root).unwrap_or(path);
+    normalize_doc_path_str(&stripped.to_string_lossy())
 }
 
 fn is_eligible_verify_doc_rel(rel: &str) -> bool {
@@ -668,7 +672,7 @@ pub fn run_advisory_claim_verification_with_options(
     let cached_docs: HashSet<String> = cache
         .entries
         .values()
-        .map(|e| e.doc_path.replace('\\', "/"))
+        .map(|e| normalize_doc_path_str(&e.doc_path))
         .collect();
     let mut live_doc_keys: HashSet<(String, String)> = HashSet::new();
 
@@ -689,7 +693,7 @@ pub fn run_advisory_claim_verification_with_options(
         for claim in claims {
             if is_full_scan {
                 live_doc_keys.insert((
-                    claim.doc_path.replace('\\', "/"),
+                    normalize_doc_path_str(&claim.doc_path),
                     LlmVerifyCache::key_for_claim(&claim),
                 ));
             }
@@ -782,9 +786,9 @@ pub fn run_advisory_claim_verification_with_options(
     let mut gc_purged_entries = 0usize;
     if is_full_scan {
         let before_gc = cache.entries.len();
-        cache
-            .entries
-            .retain(|k, v| live_doc_keys.contains(&(v.doc_path.replace('\\', "/"), k.clone())));
+        cache.entries.retain(|k, v| {
+            live_doc_keys.contains(&(normalize_doc_path_str(&v.doc_path), k.clone()))
+        });
         gc_purged_entries = before_gc.saturating_sub(cache.entries.len());
         if gc_purged_entries > 0 {
             dirty = true;
@@ -840,4 +844,75 @@ pub fn run_self_heal_bot_check(repo_root: &Path, write_metrics: bool) -> Result<
         ledger.save_to_file(&bot_path)?;
     }
     Ok(ledger)
+}
+
+#[cfg(test)]
+mod gc_norm_tests {
+    use super::*;
+    use crate::claims::llm_verifier::JUDGE_CACHE_SCHEMA_VERSION;
+
+    #[test]
+    fn full_scan_gc_preserves_live_cache_entries_with_dot_slash_prefix() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("vox-gc-norm-{}-{ns}", std::process::id()));
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src/reference")).unwrap();
+        fs::create_dir_all(root.join("contracts/reports/docs-freshness")).unwrap();
+        fs::write(root.join("crates/demo/src/lib.rs"), "pub fn real_fn() {}\n").unwrap();
+        let doc = "---\ntitle: \"Demo\"\nstatus: \"current\"\ncode_anchors:\n  - \"crates/demo/src/lib.rs\"\n---\nUse `real_fn` from `crates/demo/src/lib.rs`.\n";
+        fs::write(root.join("docs/src/reference/demo.md"), doc).unwrap();
+
+        let registry = GroundTruthRegistry::load(&root).unwrap();
+        let mut memo = HashMap::new();
+        let claims = extract_doc_claims_at_head(
+            &root,
+            &registry,
+            "docs/src/reference/demo.md",
+            doc,
+            &mut memo,
+        );
+        assert!(!claims.is_empty(), "expected at least one claim");
+
+        let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+        let mut cache = LlmVerifyCache {
+            schema_version: JUDGE_CACHE_SCHEMA_VERSION,
+            ..Default::default()
+        };
+        let c = &claims[0];
+        cache.insert(
+            c,
+            DocClaimVerdict {
+                doc_path: format!("./{}", c.doc_path),
+                line: c.line,
+                verdict: ClaimVerdictKind::Verified,
+                evidence_citations: vec!["[crates/demo/src/lib.rs:L1-L1]".into()],
+                rationale: "ok".into(),
+                estimated_tokens: 1,
+            },
+        );
+        cache.save_bounded(&cache_path).unwrap();
+
+        let budget = DocVerifyBudget {
+            max_claims_per_run: 0,
+            max_tokens_per_run: 0,
+        };
+        let report = run_advisory_claim_verification_with_options(
+            &root,
+            &cache_path,
+            budget,
+            None,
+            None,
+            &VerifyRunOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            report.gc_purged_entries, 0,
+            "dot-slash live entry must not be purged"
+        );
+        assert_eq!(report.cache.entries.len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
 }

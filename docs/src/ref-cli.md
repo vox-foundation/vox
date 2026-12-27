@@ -4,6 +4,8 @@ description: "Canonical vox CLI documentation lives under docs/src/reference/cli
 category: "Language Reference"
 
 schema_type: "TechArticle"
+status: "deprecated"
+superseded_by: "docs/src/reference/cli.md"
 ---
 
 # CLI reference (legacy path)

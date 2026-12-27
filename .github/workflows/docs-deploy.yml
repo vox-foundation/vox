@@ -116,7 +116,7 @@ jobs:
       - name: Build Docs Pipeline
         run: cargo build -p vox-doc-pipeline
 
-      - name: Run Docs Pipeline (extract + validate SUMMARY)
+      - name: Run Docs Pipeline (lint frontmatter, governance, and doctests)
         run: ./target/debug/vox-doc-pipeline
         env:
           SOURCE_DATE_EPOCH: ${{ github.event.head_commit.timestamp }}

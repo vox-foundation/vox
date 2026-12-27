@@ -6,6 +6,20 @@ use std::process::Command;
 
 use super::git_cmd_isolated;
 
+fn is_global_bot_draft_branch(head_ref_name: &str, is_draft: Option<bool>) -> bool {
+    if head_ref_name.starts_with("bot/doc-self-heal-")
+        || head_ref_name == "bot/docs-lychee-triage"
+        || head_ref_name == "bot/docs-corpus-triage"
+        || head_ref_name.starts_with("bot/docs-scaffold-")
+    {
+        return true;
+    }
+    if head_ref_name == "bot/docs-drift-refresh" {
+        return is_draft == Some(true);
+    }
+    false
+}
+
 fn parse_live_open_bot_draft_branches(
     raw_json: &str,
 ) -> Result<std::collections::BTreeSet<String>> {
@@ -14,13 +28,15 @@ fn parse_live_open_bot_draft_branches(
     struct OpenPrHead {
         #[serde(default)]
         head_ref_name: String,
+        #[serde(default)]
+        is_draft: Option<bool>,
     }
     let records: Vec<OpenPrHead> =
         serde_json::from_str(raw_json).context("parse live open draft PR list JSON")?;
     Ok(records
         .into_iter()
+        .filter(|r| is_global_bot_draft_branch(&r.head_ref_name, r.is_draft))
         .map(|r| r.head_ref_name)
-        .filter(|b| b.starts_with("bot/doc-self-heal-"))
         .collect())
 }
 
@@ -40,19 +56,23 @@ pub(super) fn fetch_live_open_bot_draft_branches(
         .args([
             "pr",
             "list",
+            "--base",
+            "main",
             "--state",
             "open",
-            "--search",
-            "head:bot/doc-self-heal-",
+            "--limit",
+            "200",
             "--json",
-            "headRefName",
+            "headRefName,isDraft",
         ])
         .current_dir(repo_root)
         .output()
-        .context("invoke `gh pr list --state open --search head:bot/doc-self-heal-`")?;
+        .context(
+            "invoke `gh pr list --base main --state open --limit 200 --json headRefName,isDraft`",
+        )?;
     if !out.status.success() {
         bail!(
-            "`gh pr list --state open --search head:bot/doc-self-heal-` failed with exit code {:?}: {}",
+            "`gh pr list --base main --state open --limit 200 --json headRefName,isDraft` failed with exit code {:?}: {}",
             out.status.code(),
             String::from_utf8_lossy(&out.stderr).trim()
         );
@@ -785,5 +805,63 @@ mod phase_717_heal_tests {
         // Missing isDraft or corrupt JSON must fail closed
         assert!(parse_existing_open_pr_draft_guard(r#"[{"number": 77}]"#, branch).is_err());
         assert!(parse_existing_open_pr_draft_guard("not-json", branch).is_err());
+    }
+
+    #[test]
+    fn global_bot_draft_cap_counts_mixed_bot_drafts_and_excludes_ready_drift_refresh() {
+        // Ready-for-review bot/docs-drift-refresh (isDraft=false) must NOT consume a slot;
+        // mixed self-heal + lychee-triage + corpus-triage fill all 3 slots.
+        let mixed_ready_refresh = serde_json::json!([
+            {"headRefName": "bot/doc-self-heal-cli", "isDraft": true},
+            {"headRefName": "bot/docs-lychee-triage", "isDraft": true},
+            {"headRefName": "bot/docs-corpus-triage", "isDraft": true},
+            {"headRefName": "bot/docs-drift-refresh", "isDraft": false},
+            {"headRefName": "feature/human-pr", "isDraft": true}
+        ])
+        .to_string();
+        let open = parse_live_open_bot_draft_branches(&mixed_ready_refresh)
+            .expect("parse mixed global bot draft PRs");
+        assert_eq!(open.len(), 3);
+        assert!(!open.contains("bot/docs-drift-refresh"));
+        assert!(
+            should_skip_new_draft_pr(&open, "bot/docs-scaffold-cli"),
+            "4th new bot draft PR must be skipped once global cap of 3 is reached"
+        );
+        assert!(
+            !should_skip_new_draft_pr(&open, "bot/docs-corpus-triage"),
+            "existing open bot draft PR may still update in place"
+        );
+
+        // When bot/docs-drift-refresh falls back to Draft (isDraft=true), it DOES consume a slot,
+        // alongside bot/docs-scaffold-*.
+        let with_draft_refresh = serde_json::json!([
+            {"headRefName": "bot/docs-drift-refresh", "isDraft": true},
+            {"headRefName": "bot/docs-scaffold-cli", "isDraft": true},
+            {"headRefName": "bot/doc-self-heal-arch", "isDraft": true}
+        ])
+        .to_string();
+        let open_with_refresh = parse_live_open_bot_draft_branches(&with_draft_refresh)
+            .expect("parse draft drift-refresh + scaffold");
+        assert_eq!(open_with_refresh.len(), 3);
+        assert!(open_with_refresh.contains("bot/docs-drift-refresh"));
+        assert!(open_with_refresh.contains("bot/docs-scaffold-cli"));
+        assert!(should_skip_new_draft_pr(
+            &open_with_refresh,
+            "bot/docs-lychee-triage"
+        ));
+
+        // 2 drafts + 1 non-draft drift-refresh leaves 1 slot open.
+        let two_drafts = serde_json::json!([
+            {"headRefName": "bot/docs-lychee-triage", "isDraft": true},
+            {"headRefName": "bot/docs-scaffold-mcp", "isDraft": true},
+            {"headRefName": "bot/docs-drift-refresh", "isDraft": false}
+        ])
+        .to_string();
+        let open_two = parse_live_open_bot_draft_branches(&two_drafts).expect("parse two drafts");
+        assert_eq!(open_two.len(), 2);
+        assert!(
+            !should_skip_new_draft_pr(&open_two, "bot/docs-corpus-triage"),
+            "non-draft bot/docs-drift-refresh must not block the 3rd global draft slot"
+        );
     }
 }

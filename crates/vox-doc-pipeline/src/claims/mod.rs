@@ -21,7 +21,8 @@ pub mod wiki_enroll;
 
 pub use consolidation::{
     ClusterConsolidationPlan, DuplicateCluster, MANAGED_REDIRECTS_END, MANAGED_REDIRECTS_START,
-    canonical_rank_with_meta, discover_duplicate_clusters, doc_path_to_public_url,
+    MAX_CLOUDFLARE_REDIRECT_RULES, canonical_rank_with_meta, discover_duplicate_clusters,
+    doc_path_to_public_url, is_managed_redirect_source_doc, load_managed_redirect_source_routes,
     plan_duplicate_cluster_consolidation, plan_verified_duplicate_consolidation,
     ratchet_kb_facet_backlog, render_redirects_block, upsert_managed_redirects_section,
     write_consolidated_redirects,
@@ -35,7 +36,8 @@ pub use findings::{
 };
 pub use gate::{
     BaselineFile, CorpusRatchetFile, DriftGateResult, GrandfatheredDeficit,
-    evaluate_corpus_ratchet, evaluate_drift_gate, is_active_corpus_page, is_reader_facing_page,
+    evaluate_corpus_ratchet, evaluate_corpus_ratchet_in_repo, evaluate_drift_gate,
+    is_active_corpus_page, is_active_corpus_page_in_repo, is_reader_facing_page,
 };
 pub use hasher::{
     extract_symbol_span, hash_anchor, hash_normalized_code, hash_normalized_contract,
@@ -49,7 +51,7 @@ pub use lifecycle::{
     CategoryBurndownStats, LifecycleDisposition, LifecycleTriageReport, PageLifecycleRecord,
     RatchetBurndownReport, RatchetCategory, apply_lifecycle_demotions, classify_ratchet_category,
     collect_protected_lifecycle_paths, compute_ratchet_burndown_report,
-    demote_to_research_markdown, triage_corpus_lifecycle,
+    demote_to_research_markdown, triage_corpus_lifecycle, triage_corpus_lifecycle_with_min_age,
 };
 pub use prune::{PagePruneRecord, PruneDisposition, PruneReport, generate_prune_report};
 pub use resolver::GroundTruthRegistry;

@@ -4,6 +4,8 @@ description: "Canonical env var registry lives under docs/src/reference/env-vars
 category: "Language Reference"
 
 schema_type: "TechArticle"
+status: "deprecated"
+superseded_by: "docs/src/reference/env-vars.md"
 ---
 
 # Environment variables (legacy path)

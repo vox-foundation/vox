@@ -80,12 +80,12 @@ pub(super) fn handle_seed_corpus_ratchet(
     findings: &[vox_doc_pipeline::claims::RealityAuditFinding],
 ) -> Result<()> {
     let ratchet_path = root.join("contracts/reports/docs-freshness/corpus-ratchet.v1.json");
+    let managed_froms = vox_doc_pipeline::claims::load_managed_redirect_source_routes(root);
     let mut deficits = Vec::new();
     for f in findings {
-        if f.doc_paths
-            .iter()
-            .any(|p| vox_doc_pipeline::claims::is_active_corpus_page(p))
-        {
+        if f.doc_paths.iter().any(|p| {
+            vox_doc_pipeline::claims::is_active_corpus_page_in_repo(root, p, &managed_froms)
+        }) {
             deficits.push(vox_doc_pipeline::claims::GrandfatheredDeficit {
                 fingerprint: f.fingerprint.clone().unwrap_or_else(|| f.id.clone()),
                 page_path: f.doc_paths.first().cloned().unwrap_or_default(),
@@ -159,10 +159,20 @@ pub(super) fn handle_tighten_baseline(
 
     let ratchet_path = root.join("contracts/reports/docs-freshness/corpus-ratchet.v1.json");
     if ratchet_path.is_file() {
+        let managed_froms = vox_doc_pipeline::claims::load_managed_redirect_source_routes(root);
+        let active_findings: Vec<vox_doc_pipeline::claims::RealityAuditFinding> = findings
+            .iter()
+            .filter(|f| {
+                f.doc_paths.iter().any(|p| {
+                    vox_doc_pipeline::claims::is_active_corpus_page_in_repo(root, p, &managed_froms)
+                })
+            })
+            .cloned()
+            .collect();
         let mut ratchet =
             vox_doc_pipeline::claims::CorpusRatchetFile::load_from_file(&ratchet_path)
                 .map_err(|e| anyhow::anyhow!(e))?;
-        let ratchet_tightened = ratchet.tighten_with_findings(findings);
+        let ratchet_tightened = ratchet.tighten_with_findings(&active_findings);
         ratchet.save_to_file(&ratchet_path)?;
         eprintln!(
             "Tightened corpus ratchet at {}: removed {} resolved deficits (remaining: {})",

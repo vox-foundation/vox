@@ -447,14 +447,30 @@ pub fn extract_polyglot_wiki_snapshot_for_paths(
     let pages_rel = format!("{}/", openwiki_pages_rel(repo_root));
     let mut files: Vec<(String, PathBuf)> = Vec::new();
     if let Some(allowed) = only_rel_paths {
+        let Ok(canon_root) = repo_root.canonicalize() else {
+            return PolyglotWikiSnapshot::default();
+        };
         for raw_rel in allowed {
             let rel = raw_rel.trim().replace('\\', "/");
-            if rel.is_empty() || rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/")
-            {
+            let rel_path = Path::new(&rel);
+            let safe_rel = !rel.is_empty()
+                && !rel_path.is_absolute()
+                && !rel_path.components().any(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::ParentDir
+                            | std::path::Component::RootDir
+                            | std::path::Component::Prefix(_)
+                    )
+                });
+            if !safe_rel || rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
                 continue;
             }
             let path = repo_root.join(&rel);
-            if path.is_file() {
+            let no_symlink_escape = path
+                .canonicalize()
+                .is_ok_and(|canon| canon.starts_with(&canon_root));
+            if path.is_file() && no_symlink_escape {
                 files.push((rel, path));
             }
         }
@@ -2571,5 +2587,44 @@ mod fence_merge_regression_tests {
         );
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn extract_for_paths_rejects_parent_traversal_and_external_symlink() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("vox-poly-jail-{}-{ns}", std::process::id()));
+        let root = base.join("repo");
+        let outside = base.join("outside");
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "pub fn inside_ok() {}\n",
+        )
+        .unwrap();
+        let secret = outside.join("outside.rs");
+        fs::write(&secret, "pub fn leaked_outside_sym() {}\n").unwrap();
+        std::os::unix::fs::symlink(&secret, root.join("crates/demo/src/escape.rs")).unwrap();
+
+        let allowed: BTreeSet<String> = [
+            "crates/demo/src/lib.rs".to_string(),
+            "crates/demo/src/escape.rs".to_string(),
+            "../outside.rs".to_string(),
+        ]
+        .into_iter()
+        .collect();
+        let snap = extract_polyglot_wiki_snapshot_for_paths(&root, Some(&allowed));
+        assert!(
+            !snap
+                .interfaces
+                .iter()
+                .any(|s| s.name == "leaked_outside_sym" || s.rel_path.contains("escape.rs")),
+            "external symlink leaked into snapshot: {snap:?}"
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 }

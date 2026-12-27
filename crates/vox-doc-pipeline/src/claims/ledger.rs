@@ -43,6 +43,7 @@ pub enum AnchorKind {
 pub enum AnchorSource {
     Frontmatter,
     ExtractedClaim,
+    Fallback,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -231,6 +232,7 @@ pub fn generate_freshness_ledger(
     let mut broken_count = 0;
     let mut unanchored_count = 0;
     let mut historical_count = 0;
+    let managed_froms = super::consolidation::load_managed_redirect_source_routes(repo_root);
 
     let walker = walkdir::WalkDir::new(&docs_dir)
         .into_iter()
@@ -263,7 +265,7 @@ pub fn generate_freshness_ledger(
             || rel_path.contains("/archive/");
         let is_active_current_page = !is_historical_page
             && status == "current"
-            && super::gate::is_active_corpus_page(&rel_path);
+            && super::gate::is_active_corpus_page_in_repo(repo_root, &rel_path, &managed_froms);
 
         let mut anchors = Vec::new();
         let mut broken_mentions = Vec::new();
@@ -365,12 +367,12 @@ pub fn generate_freshness_ledger(
             };
             if let Ok(hash) = hash_anchor(repo_root, &fallback_target) {
                 anchors.push(AnchorRecord {
-                    id: format!("fm:{}", fallback_target),
+                    id: format!("fallback:{fallback_target}"),
                     kind: fallback_kind,
                     target: fallback_target,
                     content_hash: hash.clone(),
                     verified_hash: hash,
-                    source: AnchorSource::Frontmatter,
+                    source: AnchorSource::Fallback,
                 });
             }
         }
@@ -521,9 +523,16 @@ pub fn seed_unverified_enrolled_anchors_in_ledger(
     repo_root: &Path,
     newly_enrolled: &BTreeMap<String, Vec<String>>,
 ) -> Result<usize> {
-    let Some(mut ledger) = FreshnessLedger::load_from_file(ledger_path) else {
+    if newly_enrolled.is_empty() {
         return Ok(0);
-    };
+    }
+    let mut ledger =
+        FreshnessLedger::load_from_file(ledger_path).unwrap_or_else(|| FreshnessLedger {
+            schema_version: 1,
+            generated_by: "vox ci wiki-sync --enroll-anchors".to_string(),
+            updated_at: chrono::Utc::now().to_rfc3339(),
+            ..Default::default()
+        });
     let protected = curated_verified_llms_pages(repo_root, &ledger);
     let mut seeded = 0usize;
 
@@ -531,6 +540,35 @@ pub fn seed_unverified_enrolled_anchors_in_ledger(
         let doc_key = doc_rel.replace('\\', "/");
         if protected.contains(&doc_key) {
             continue;
+        }
+        if !ledger.pages.contains_key(&doc_key) {
+            let full = repo_root.join(&doc_key);
+            let (title, category, status, owner, review_cadence, _) = fs::read_to_string(&full)
+                .map(|c| parse_frontmatter_anchors(&c))
+                .unwrap_or_else(|_| {
+                    (
+                        doc_key.clone(),
+                        "general".to_string(),
+                        "current".to_string(),
+                        None,
+                        None,
+                        Vec::new(),
+                    )
+                });
+            ledger.pages.insert(
+                doc_key.clone(),
+                PageLedgerRecord {
+                    title,
+                    category,
+                    status,
+                    owner,
+                    review_cadence,
+                    state: DocState::Drifting,
+                    last_verified_commit: None,
+                    anchors: Vec::new(),
+                    broken_mentions: Vec::new(),
+                },
+            );
         }
         let Some(page) = ledger.pages.get_mut(&doc_key) else {
             continue;
@@ -875,5 +913,50 @@ code_anchors:
             regen_enrolled.anchors[0].verified_hash,
             UNVERIFIED_ENROLLED_HASH
         );
+    }
+
+    #[test]
+    fn seeds_new_doc_absent_from_ledger_and_marks_synthetic_fallback() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("vox-ledger-fallback-{}-{ns}", std::process::id()));
+        fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+        fs::create_dir_all(root.join("docs/src/tutorials")).unwrap();
+        fs::create_dir_all(root.join("contracts/documentation")).unwrap();
+        fs::write(root.join("crates/vox-demo/src/lib.rs"), "pub fn ok() {}\n").unwrap();
+        fs::write(
+            root.join("contracts/documentation/docs-sidebar-section-order.v1.json"),
+            "{}",
+        )
+        .unwrap();
+        fs::write(
+            root.join("docs/src/tutorials/plain.md"),
+            "---\ntitle: \"Plain\"\nstatus: \"current\"\n---\n\nConceptual text.\n",
+        )
+        .unwrap();
+
+        let ledger = generate_freshness_ledger(&root, "h1", None);
+        let plain = &ledger.pages["docs/src/tutorials/plain.md"];
+        assert_eq!(plain.anchors[0].source, AnchorSource::Fallback);
+        assert!(plain.anchors[0].id.starts_with("fallback:"));
+
+        // Absent ledger file & absent page key must seed as Drifting with UNVERIFIED_ENROLLED_HASH.
+        let fresh_path = root.join("contracts/reports/docs-freshness/fresh-ledger.v1.json");
+        let mut newly = BTreeMap::new();
+        newly.insert(
+            "docs/src/tutorials/plain.md".to_string(),
+            vec!["crates/vox-demo/src/lib.rs".to_string()],
+        );
+        let seeded =
+            seed_unverified_enrolled_anchors_in_ledger(&fresh_path, &root, &newly).unwrap();
+        assert_eq!(seeded, 1);
+        let loaded = FreshnessLedger::load_from_file(&fresh_path).unwrap();
+        let rec = &loaded.pages["docs/src/tutorials/plain.md"];
+        assert_eq!(rec.state, DocState::Drifting);
+        assert_eq!(rec.anchors[0].verified_hash, UNVERIFIED_ENROLLED_HASH);
+        let _ = fs::remove_dir_all(&root);
     }
 }

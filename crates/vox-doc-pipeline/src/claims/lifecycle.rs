@@ -6,11 +6,13 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::path::{Component, Path};
+use std::path::Path;
 use std::sync::LazyLock;
 use walkdir::WalkDir;
 
-use super::consolidation::starlight_doc_slug;
+use super::consolidation::{
+    is_managed_redirect_source_doc, load_managed_redirect_source_routes, starlight_doc_slug,
+};
 use super::extractor::is_non_prescriptive_document;
 use super::findings::RealityAuditFinding;
 use super::gate::{CorpusRatchetFile, is_active_corpus_page};
@@ -392,6 +394,42 @@ pub fn triage_corpus_lifecycle(
     repo_root: &Path,
     registry: &GroundTruthRegistry,
 ) -> Result<LifecycleTriageReport, String> {
+    triage_corpus_lifecycle_with_min_age(repo_root, registry, 0)
+}
+
+/// Like [`triage_corpus_lifecycle`], but when `min_age_days > 0`, reads substantive commit timestamps
+/// via [`super::prune::try_get_substantive_git_dates`] (propagating git failures) and skips demoting
+/// any page whose newest commit is missing or strictly fewer than `min_age_days` days old (`TRIAGE-01`).
+pub fn triage_corpus_lifecycle_with_min_age(
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+    min_age_days: u64,
+) -> Result<LifecycleTriageReport, String> {
+    let git_dates = if min_age_days > 0 {
+        Some(super::prune::try_get_substantive_git_dates(repo_root)?)
+    } else {
+        None
+    };
+    let now_ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    triage_corpus_lifecycle_inner(
+        repo_root,
+        registry,
+        min_age_days,
+        git_dates.as_ref(),
+        now_ts,
+    )
+}
+
+fn triage_corpus_lifecycle_inner(
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+    min_age_days: u64,
+    git_dates: Option<&HashMap<String, u64>>,
+    now_ts: u64,
+) -> Result<LifecycleTriageReport, String> {
     let protected_map = collect_protected_lifecycle_paths(repo_root);
     let arch_dir = repo_root.join("docs/src/architecture");
     let adr_dir = repo_root.join("docs/src/adr");
@@ -516,8 +554,20 @@ pub fn triage_corpus_lifecycle(
                 vec![format!("existing-status:{current_status}")],
             )
         } else if !demotion_reasons.is_empty() {
-            demote_to_research_count += 1;
-            (LifecycleDisposition::DemoteToResearch, demotion_reasons)
+            let commit_ts = git_dates.and_then(|dates| dates.get(&rel_str).copied());
+            let too_recent = min_age_days > 0
+                && commit_ts.is_none_or(|ts| now_ts.saturating_sub(ts) / 86_400 < min_age_days);
+            if too_recent {
+                let reason = if commit_ts.is_none() {
+                    format!("missing git history or untracked (< {min_age_days} days)")
+                } else {
+                    format!("recently edited (< {min_age_days} days)")
+                };
+                (LifecycleDisposition::KeepActive, vec![reason])
+            } else {
+                demote_to_research_count += 1;
+                (LifecycleDisposition::DemoteToResearch, demotion_reasons)
+            }
         } else {
             (LifecycleDisposition::KeepActive, Vec::new())
         };
@@ -657,8 +707,9 @@ pub fn demote_to_research_markdown(markdown: &str) -> String {
     format!("{bom}{open_delim}{updated_fm}{tail}")
 }
 
-/// Apply `status: "research"` demotions on disk for all `DemoteToResearch` entries in `report` (`ORG-02`).
-/// Refuses absolute paths, `..` traversal, paths outside `docs/src/`, and `*.generated.md`.
+/// Apply `status: "research"` demotions on disk for all `DemoteToResearch` entries in `report` (`ORG-02`, `TRIAGE-01`).
+/// Validates every target path through [`super::llm_verifier::validate_jailed_doc_path`] and
+/// refuses paths outside `docs/src/` or matching `*.generated.md`.
 pub fn apply_lifecycle_demotions(
     repo_root: &Path,
     report: &LifecycleTriageReport,
@@ -668,29 +719,25 @@ pub fn apply_lifecycle_demotions(
         if page.disposition != LifecycleDisposition::DemoteToResearch {
             continue;
         }
+        let canon_full = super::llm_verifier::validate_jailed_doc_path(repo_root, &page.doc_path)?;
         let rel = norm_rel_path(&page.doc_path);
-        let p = Path::new(&rel);
-        if p.is_absolute()
-            || rel.starts_with('/')
-            || rel.starts_with('\\')
-            || p.components().any(|c| matches!(c, Component::ParentDir))
+        let lower = rel.to_ascii_lowercase();
+        if !rel.starts_with("docs/src/")
+            || lower.ends_with(".generated.md")
+            || lower.ends_with(".generated.mdx")
         {
-            return Err(format!("refusing unsafe demotion path: {}", page.doc_path));
-        }
-        if !rel.starts_with("docs/src/") || rel.to_ascii_lowercase().ends_with(".generated.md") {
             return Err(format!(
                 "refusing protected or out-of-scope demotion path: {}",
                 page.doc_path
             ));
         }
 
-        let full = repo_root.join(&rel);
-        let original = fs::read_to_string(&full)
-            .map_err(|e| format!("failed to read {}: {e}", full.display()))?;
+        let original = fs::read_to_string(&canon_full)
+            .map_err(|e| format!("failed to read {}: {e}", canon_full.display()))?;
         let updated = demote_to_research_markdown(&original);
         if updated != original {
-            fs::write(&full, updated)
-                .map_err(|e| format!("failed to write {}: {e}", full.display()))?;
+            fs::write(&canon_full, updated)
+                .map_err(|e| format!("failed to write {}: {e}", canon_full.display()))?;
             modified.push(rel);
         } else {
             eprintln!(
@@ -718,9 +765,15 @@ pub fn classify_ratchet_category(page_path: &str) -> RatchetCategory {
     }
 }
 
-fn page_is_demoted_or_excluded(repo_root: &Path, page_path: &str) -> bool {
+fn page_is_demoted_or_excluded(
+    repo_root: &Path,
+    page_path: &str,
+    managed_froms: &HashSet<String>,
+) -> bool {
     let norm = norm_rel_path(page_path);
-    if !is_active_corpus_page(&norm) {
+    if !is_active_corpus_page(&norm)
+        || is_managed_redirect_source_doc(repo_root, &norm, managed_froms)
+    {
         return true;
     }
     let full = repo_root.join(&norm);
@@ -781,6 +834,7 @@ pub fn compute_ratchet_burndown_report(
         }
     }
 
+    let managed_froms = load_managed_redirect_source_routes(repo_root);
     let mut page_demoted_cache: HashMap<String, bool> = HashMap::new();
     for (idx, deficit) in before_ratchet.deficits.iter().enumerate() {
         let norm_page = norm_rel_path(&deficit.page_path);
@@ -810,7 +864,9 @@ pub fn compute_ratchet_burndown_report(
         } else {
             let is_demoted = *page_demoted_cache
                 .entry(norm_page.clone())
-                .or_insert_with(|| page_is_demoted_or_excluded(repo_root, &norm_page));
+                .or_insert_with(|| {
+                    page_is_demoted_or_excluded(repo_root, &norm_page, &managed_froms)
+                });
             if is_demoted {
                 entry.demoted_or_excluded += 1;
             } else {
@@ -1462,6 +1518,151 @@ mod tests {
         assert_eq!(
             bd.total_fixed_in_active_prose, 1,
             "second fixed duplicate must count as fixed"
+        );
+    }
+
+    #[test]
+    fn apply_lifecycle_demotions_rejects_jailed_path_violations_and_symlinks() {
+        let repo = TempRepoGuard::new("jailed-demotion");
+        repo.write(
+            "docs/outside-src.md",
+            "---\ntitle: \"Outside Src\"\nstatus: \"current\"\n---\n\nBody\n",
+        );
+        repo.write(
+            "docs/src/architecture/real-plan.md",
+            "---\ntitle: \"Real Plan\"\nstatus: \"current\"\n---\n\nBody\n",
+        );
+
+        let make_report = |doc_path: &str| LifecycleTriageReport {
+            schema_version: 1,
+            architecture_files_scanned: 1,
+            architecture_top_level_scanned: 1,
+            adr_files_scanned: 0,
+            demote_to_research_count: 1,
+            protected_count: 0,
+            protected_stale_pages: Vec::new(),
+            pages: vec![PageLifecycleRecord {
+                doc_path: doc_path.to_string(),
+                current_status: "current".to_string(),
+                disposition: LifecycleDisposition::DemoteToResearch,
+                reasons: vec!["test".to_string()],
+                protection_reasons: Vec::new(),
+                dead_mentions_count: 0,
+            }],
+        };
+
+        for bad_path in [
+            "docs/outside-src.md",
+            "docs/src/architecture/../outside-src.md",
+            "crates/foo/README.md",
+            "/etc/passwd",
+        ] {
+            assert!(
+                apply_lifecycle_demotions(&repo.0, &make_report(bad_path)).is_err(),
+                "validate_jailed_doc_path must refuse {bad_path}"
+            );
+        }
+
+        #[cfg(unix)]
+        {
+            let link_path = repo.0.join("docs/src/architecture/symlink-plan.md");
+            std::os::unix::fs::symlink(
+                repo.0.join("docs/src/architecture/real-plan.md"),
+                &link_path,
+            )
+            .expect("create symlink");
+            let err = apply_lifecycle_demotions(
+                &repo.0,
+                &make_report("docs/src/architecture/symlink-plan.md"),
+            )
+            .expect_err("symlink demotion target must be rejected");
+            assert!(
+                err.contains("symlink"),
+                "expected symlink refusal error, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn triage_corpus_lifecycle_with_min_age_skips_recently_edited_pages() {
+        let repo = TempRepoGuard::new("min-age-days");
+        repo.write(
+            "docs/src/architecture/2026-12-25-recent-plan.md",
+            "---\ntitle: \"Recent Plan\"\nstatus: \"current\"\n---\n\n# Recent\n",
+        );
+        repo.write(
+            "docs/src/architecture/2026-11-01-boundary-plan.md",
+            "---\ntitle: \"Boundary Plan\"\nstatus: \"current\"\n---\n\n# Boundary\n",
+        );
+        repo.write(
+            "docs/src/architecture/2026-08-01-old-plan.md",
+            "---\ntitle: \"Old Plan\"\nstatus: \"current\"\n---\n\n# Old\n",
+        );
+
+        let registry = GroundTruthRegistry::empty();
+        // Public API smoke check: min_age_days=0 runs without git; min_age_days>0 fails closed without git.
+        let report_zero =
+            triage_corpus_lifecycle_with_min_age(&repo.0, &registry, 0).expect("triage age 0");
+        assert_eq!(report_zero.demote_to_research_count, 3);
+        assert!(
+            triage_corpus_lifecycle_with_min_age(&repo.0, &registry, 30).is_err(),
+            "min_age_days > 0 must fail closed when git log fails"
+        );
+
+        let now_ts: u64 = 1_800_000_000;
+        let mut git_dates = HashMap::new();
+        git_dates.insert(
+            "docs/src/architecture/2026-12-25-recent-plan.md".to_string(),
+            now_ts - 5 * 86_400,
+        );
+        git_dates.insert(
+            "docs/src/architecture/2026-11-01-boundary-plan.md".to_string(),
+            now_ts - 30 * 86_400,
+        );
+        git_dates.insert(
+            "docs/src/architecture/2026-08-01-old-plan.md".to_string(),
+            now_ts - 90 * 86_400,
+        );
+
+        let report_30 =
+            triage_corpus_lifecycle_inner(&repo.0, &registry, 30, Some(&git_dates), now_ts)
+                .expect("triage with min_age_days=30");
+        let by_path: BTreeMap<&str, &PageLifecycleRecord> = report_30
+            .pages
+            .iter()
+            .map(|p| (p.doc_path.as_str(), p))
+            .collect();
+
+        assert_eq!(report_30.demote_to_research_count, 2);
+        let recent = by_path["docs/src/architecture/2026-12-25-recent-plan.md"];
+        assert_eq!(recent.disposition, LifecycleDisposition::KeepActive);
+        assert_eq!(recent.reasons, vec!["recently edited (< 30 days)"]);
+        assert_eq!(
+            by_path["docs/src/architecture/2026-11-01-boundary-plan.md"].disposition,
+            LifecycleDisposition::DemoteToResearch
+        );
+        assert_eq!(
+            by_path["docs/src/architecture/2026-08-01-old-plan.md"].disposition,
+            LifecycleDisposition::DemoteToResearch
+        );
+
+        // Missing git timestamp (e.g. untracked file) must fail closed to KeepActive.
+        let empty_dates = HashMap::new();
+        let report_missing =
+            triage_corpus_lifecycle_inner(&repo.0, &registry, 45, Some(&empty_dates), now_ts)
+                .expect("triage missing dates");
+        assert_eq!(report_missing.demote_to_research_count, 0);
+        assert!(
+            report_missing
+                .pages
+                .iter()
+                .all(|p| p.disposition == LifecycleDisposition::KeepActive)
+        );
+        assert!(
+            report_missing
+                .pages
+                .iter()
+                .any(|p| p.reasons.iter().any(|r| r.contains("missing git history")))
         );
     }
 }

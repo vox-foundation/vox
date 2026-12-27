@@ -4,6 +4,8 @@ description: "Entrypoint mirror for ADR cross-links used by CI doc gates."
 category: "Architecture Decisions (ADRs)"
 
 schema_type: "TechArticle"
+status: "deprecated"
+superseded_by: "docs/src/adr/index.md"
 ---
 
 # Architecture Decision Records

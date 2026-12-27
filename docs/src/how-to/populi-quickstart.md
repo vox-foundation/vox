@@ -83,12 +83,12 @@ curl -H "Authorization: Bearer $VOX_MESH_TOKEN" \
 
 ## Inspecting configuration
 
-```sh
-# Print all resolved config values and their sources
-vox populi config show
+Planned subcommands (not yet registered in `command-registry.yaml`; use `vox populi status` for current node info):
 
-# Validate the config and flag any missing or conflicting values
-vox populi config check
+```sh
+# Planned (not yet wired in CLI):
+# vox populi config show
+# vox populi config check
 ```
 
 ## Pinning the port
@@ -110,9 +110,9 @@ When the canonical VoxDb database is reachable, the control plane automatically 
 | Auto-generated (default) | Stored in the Clavis vault as `VOX_MESH_TOKEN` on first `--enable` run |
 | Environment override | Set `VOX_MESH_TOKEN=<value>` before starting; takes precedence over the vault |
 | Manual set | `vox secrets set VOX_MESH_TOKEN --stdin` |
-| Legacy `~/.vox/config.toml` `mesh.token` | Still read if present (older installs), but deprecated: the next `vox populi serve --enable` migrates it into the vault and deletes it from the file. `vox populi config check` flags it while it's there. |
+| Legacy `~/.vox/config.toml` `mesh.token` | Still read if present (older installs), but deprecated: the next `vox populi serve --enable` migrates it into the vault and deletes it from the file. |
 
-To rotate the token, run `vox secrets set VOX_MESH_TOKEN --stdin` with a new value and restart `vox populi serve --enable`. There's no `vox secrets delete` yet — overwriting is the supported way to change it.
+To rotate the token, run `vox secrets set VOX_MESH_TOKEN --stdin` with a new value and restart `vox populi serve --enable`. Secret deletion is not yet wired in the CLI — overwriting via `vox secrets set` is the supported way to change it.
 
 ## Connecting the orchestrator
 
@@ -127,6 +127,6 @@ vox orchestrate ...
 
 **Port already in use** — omit `--bind` to let the OS assign a free port, or choose a different port with `--bind 127.0.0.1:<PORT>`.
 
-**401 Unauthorized** — the `Authorization: Bearer` header is missing or the token doesn't match the one in the vault. Run `vox populi config show` to check the token source, and `vox secrets get VOX_MESH_TOKEN` to confirm one is set (redacted; it won't show the plaintext).
+**401 Unauthorized** — the `Authorization: Bearer` header is missing or the token doesn't match the one in the vault. Check your token source in `~/.vox/config.toml` / environment and run `vox secrets get VOX_MESH_TOKEN` to confirm one is set (redacted; it won't show the plaintext).
 
 **Mesh store warm-up warning** — `mesh store warm-up failed; continuing with empty cache` is printed when VoxDb is unavailable.  The server still starts and operates fully in-memory.

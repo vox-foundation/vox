@@ -4,6 +4,8 @@ description: "Legacy filename; body SSOT is docs/src/reference/env-vars.md"
 category: "Language Reference"
 
 schema_type: "TechArticle"
+status: "deprecated"
+superseded_by: "docs/src/reference/env-vars.md"
 ---
 
 # Redirect

@@ -169,6 +169,27 @@ pub struct DocsAuditArgs {
     #[arg(long)]
     pub triage_lifecycle: bool,
 
+    /// With `--triage-lifecycle`: only demote candidates whose git last-commit age is at least
+    /// this many days (`TRIAGE-03`). Defaults to `0` (no age filter).
+    #[arg(long, default_value_t = 0)]
+    pub min_age_days: u64,
+
+    /// Discover undocumented active CLI command groups and MCP tool prefixes and plan EOF-only
+    /// grounded appendices on existing reader hub files (`TRIAGE-02`, `CR-15`). Dry-run unless
+    /// `--apply` is also passed.
+    #[arg(long)]
+    pub scaffold_undocumented: bool,
+
+    /// Write contract-grounded EOF-only scaffold candidates to a JSON plan file without mutating
+    /// docs (`CR-15`).
+    #[arg(long, value_name = "FILE")]
+    pub write_scaffold_plan: Option<PathBuf>,
+
+    /// Reload and fail-closed re-validate EOF-only scaffold candidates from a JSON plan file
+    /// (`CR-15`). Writes to disk only when `--apply` is also passed.
+    #[arg(long, value_name = "FILE")]
+    pub from_scaffold_plan: Option<PathBuf>,
+
     /// Emit a schema-versioned 5-category ratchet burn-down report comparing live findings against
     /// `corpus-ratchet.v1.json` (or `--ratchet-before`) (`ORG-03`).
     #[arg(long)]
@@ -263,6 +284,9 @@ pub(super) fn run_docs_audit_with_writer(
             && !args.ratchet_report
             && !args.triage_lifecycle
             && !args.consolidate_duplicates
+            && !args.scaffold_undocumented
+            && args.write_scaffold_plan.is_none()
+            && args.from_scaffold_plan.is_none()
             && args.attest.is_none();
         if only_pr_or_dod {
             return Ok(());
@@ -283,8 +307,13 @@ pub(super) fn run_docs_audit_with_writer(
         }
     }
     if args.triage_lifecycle {
-        let (report, _, rendered) =
-            org_cli::handle_triage_lifecycle(root, &args.format, args.apply, args.dry_run)?;
+        let (report, _, rendered) = org_cli::handle_triage_lifecycle(
+            root,
+            &args.format,
+            args.apply,
+            args.dry_run,
+            args.min_age_days,
+        )?;
         for stale in &report.protected_stale_pages {
             eprintln!(
                 "warning: protected stale page `{}` needs manual replacement (reasons: {}, dead_mentions: {})",
@@ -299,6 +328,10 @@ pub(super) fn run_docs_audit_with_writer(
             writeln!(out, "{rendered}")?;
         }
     }
+
+    let run_scaffold = args.scaffold_undocumented
+        || args.write_scaffold_plan.is_some()
+        || args.from_scaffold_plan.is_some();
 
     // 4. Lightweight OpenWiki extensions that do not require a full claims corpus scan
     let only_light_openwiki = !args.check_drift
@@ -318,6 +351,7 @@ pub(super) fn run_docs_audit_with_writer(
             || args.mine_golden_drift.is_some()
             || args.consolidate_duplicates
             || args.triage_lifecycle
+            || run_scaffold
             || args.self_heal_plan
             || args.open_draft_prs
             || args.write_patch_plan.is_some()
@@ -329,6 +363,9 @@ pub(super) fn run_docs_audit_with_writer(
             || args.compare_before.is_some()
             || args.compare_after.is_some());
     if only_light_openwiki {
+        if run_scaffold {
+            super::scaffold_cli::run_scaffold_cli(root, args, out)?;
+        }
         docs_openwiki::run_openwiki_audit_extensions(root, args, out)?;
         return Ok(());
     }
@@ -363,6 +400,7 @@ pub(super) fn run_docs_audit_with_writer(
     let structured_owner_present = args.ratchet_report
         || args.triage_lifecycle
         || args.consolidate_duplicates
+        || run_scaffold
         || args.audit_golden_set
         || args.snapshot_out.is_some()
         || args.compare_before.is_some()
@@ -479,6 +517,10 @@ pub(super) fn run_docs_audit_with_writer(
 
     if args.check_drift {
         docs_handlers::handle_check_drift(root, &findings, structured_fmt, out)?;
+    }
+
+    if run_scaffold {
+        super::scaffold_cli::run_scaffold_cli(root, args, out)?;
     }
 
     docs_openwiki::run_openwiki_audit_extensions(root, args, out)?;

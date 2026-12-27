@@ -30,11 +30,11 @@ Stricter policy described in governance docs is **not** yet fully mirrored here 
 
 Priority set from the master plan (error handling / async / tracing / process):
 
-- `crates/vox-orchestrator/src/mcp_tools/tools/codex_tools.rs`
-- `crates/vox-cli/src/dispatch_protocol.rs`
+- `crates/vox-orchestrator-mcp/src/codex_tools.rs`
+- `crates/vox-cli/src/cli_dispatch/mod.rs`
 - `crates/vox-actor-runtime/src/llm_result.rs`
-- `crates/vox-orchestrator/src/models.rs`
-- `crates/vox-codegen-rust/src/emit.rs`
+- `crates/vox-orchestrator-models/src/lib.rs`
+- `crates/vox-codegen/src/codegen_rust/emit/`
 
 ## TOESTUB
 

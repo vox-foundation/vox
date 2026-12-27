@@ -28,6 +28,7 @@ mod docs_ledger;
 mod docs_openwiki;
 mod golden_cli;
 mod org_cli;
+mod scaffold_cli;
 mod self_heal_metrics;
 mod self_heal_plan;
 mod self_heal_pr;
@@ -35,6 +36,7 @@ mod self_heal_staging;
 mod snapshot_compare;
 
 pub use docs_cli::DocsAuditArgs;
+pub use scaffold_cli::{ScaffoldCandidate, ScaffoldPlanFile};
 pub use self_heal_metrics::{
     BotMetricsSyncResult, reconcile_bot_metrics_from_gh_json,
     reconcile_bot_metrics_from_gh_json_with_meta,

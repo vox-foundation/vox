@@ -237,15 +237,23 @@ fn is_substantive_commit_subject(subject_lower: &str) -> bool {
         && !subject_lower.contains("fix(#")
 }
 
-/// Fetch last substantive commit date per doc file using git log.
-pub fn get_substantive_git_dates(repo_root: &Path) -> HashMap<String, u64> {
-    let mut dates = HashMap::new();
-
+/// Fetch last substantive commit date per doc file using git log, failing loudly on git errors.
+/// Strips inherited `GIT_*` env vars, disables `core.quotePath`, and falls back to the newest
+/// non-substantive commit timestamp when a file has no substantive commits (matching `git-dates.mjs`).
+pub fn try_get_substantive_git_dates(repo_root: &Path) -> Result<HashMap<String, u64>, String> {
+    let mut cmd = Command::new("git");
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("GIT_") {
+            cmd.env_remove(k);
+        }
+    }
     // // vox-arch-check: allow git-exec
     // Rationale: Required to batch-fetch commit dates to compute days_since_substantive_edit for documentation freshness.
-    let output = Command::new("git")
+    let output = cmd
         .current_dir(repo_root)
         .args([
+            "-c",
+            "core.quotePath=false",
             "log",
             "--pretty=format:COMMIT:%ct%x09%s",
             "--name-only",
@@ -253,35 +261,52 @@ pub fn get_substantive_git_dates(repo_root: &Path) -> HashMap<String, u64> {
             "--",
             "docs/src",
         ])
-        .output();
+        .output()
+        .map_err(|e| format!("failed to spawn git log for docs/src dates: {e}"))?;
 
-    if let Ok(out) = output
-        && out.status.success()
-    {
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        let mut current_ts: Option<u64> = None;
-        let mut is_substantive = false;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "git log for docs/src dates exited with {}: {}",
+            output.status,
+            stderr.trim()
+        ));
+    }
 
-        for line in stdout.lines() {
-            let trimmed = line.trim();
-            if let Some(rest) = trimmed.strip_prefix("COMMIT:") {
-                let mut parts = rest.split('\t');
-                let ts_str = parts.next().unwrap_or("0");
-                let subject = parts.next().unwrap_or("").to_lowercase();
+    let mut dates = HashMap::new();
+    let mut fallback_dates = HashMap::new();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut current_ts: Option<u64> = None;
+    let mut is_substantive = false;
 
-                is_substantive = is_substantive_commit_subject(&subject);
-
-                current_ts = ts_str.parse::<u64>().ok();
-            } else if !trimmed.is_empty()
-                && is_substantive
-                && let Some(ts) = current_ts
-            {
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("COMMIT:") {
+            let mut parts = rest.split('\t');
+            let ts_str = parts.next().unwrap_or("0");
+            let subject = parts.next().unwrap_or("").to_lowercase();
+            is_substantive = is_substantive_commit_subject(&subject);
+            current_ts = ts_str.parse::<u64>().ok();
+        } else if !trimmed.is_empty()
+            && let Some(ts) = current_ts
+        {
+            fallback_dates.entry(trimmed.to_string()).or_insert(ts);
+            if is_substantive {
                 dates.entry(trimmed.to_string()).or_insert(ts);
             }
         }
     }
 
-    dates
+    for (k, v) in fallback_dates {
+        dates.entry(k).or_insert(v);
+    }
+
+    Ok(dates)
+}
+
+/// Fetch last substantive commit date per doc file using git log (best-effort wrapper).
+pub fn get_substantive_git_dates(repo_root: &Path) -> HashMap<String, u64> {
+    try_get_substantive_git_dates(repo_root).unwrap_or_default()
 }
 
 /// Tokenize a title or slug for clustering.
