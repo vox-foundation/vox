@@ -1,0 +1,19 @@
+{
+  "docs_ui.site.title": "Vox：与 AI 共建，交付可信赖。",
+  "docs_ui.site.description": "Vox 的 1.0 前文档：一门面向 AI 的全栈编程语言，可将 .vox 编译为 Rust 和 TypeScript。",
+  "docs_ui.section.getting_started": "快速开始",
+  "docs_ui.section.tutorials": "教程",
+  "docs_ui.section.how_to": "操作指南",
+  "docs_ui.section.reference": "语言参考",
+  "docs_ui.section.api_reference": "API 参考 — Crates",
+  "docs_ui.section.examples": "示例",
+  "docs_ui.section.concepts": "概念",
+  "docs_ui.section.library": "库",
+  "docs_ui.section.adrs": "架构决策 (ADR)",
+  "docs_ui.section.architecture": "架构 SSOT",
+  "docs_ui.section.contributors": "贡献者",
+  "docs_ui.section.ci_quality": "CI 与质量",
+  "docs_ui.section.operations": "运维",
+  "docs_ui.section.internals": "内部实现",
+  "docs_ui.banner.english_fallback": "此页面尚未翻译，当前以英文显示。"
+}

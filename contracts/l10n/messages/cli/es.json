@@ -1,0 +1,6 @@
+{
+  "cli.diag.deprecated_notice": "`vox {old}` está obsoleto — usa `vox {new}` en su lugar.",
+  "cli.diag.error_prefix": "error:",
+  "cli.diag.hint_prefix": "sugerencia:",
+  "cli.diag.warning_prefix": "advertencia:"
+}

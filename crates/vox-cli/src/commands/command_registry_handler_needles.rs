@@ -29,6 +29,7 @@
 // commands::extras::snippet_cli
 // commands::fmt
 // commands::init
+// commands::l10n
 // commands::learner
 // commands::live
 // commands::lock

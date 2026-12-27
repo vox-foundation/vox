@@ -974,6 +974,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci l10n-check",
+      "feature_gate": null
+    },
+    {
       "path": "ci line-endings",
       "feature_gate": null
     },
@@ -3010,6 +3014,18 @@
       "feature_gate": null
     },
     {
+      "path": "l10n",
+      "feature_gate": null
+    },
+    {
+      "path": "l10n status",
+      "feature_gate": null
+    },
+    {
+      "path": "l10n sync",
+      "feature_gate": null
+    },
+    {
       "path": "learner",
       "feature_gate": null
     },
@@ -4783,6 +4799,7 @@
     "ci.k-complexity-budget",
     "ci.kill-stuck-tests",
     "ci.knip-gui",
+    "ci.l10n-check",
     "ci.line-endings",
     "ci.llms-verified",
     "ci.manifest",
@@ -5401,6 +5418,9 @@
     "kb.search",
     "kb.status",
     "knowledge.query",
+    "l10n",
+    "l10n.status",
+    "l10n.sync",
     "language.surface",
     "learn.pattern",
     "learner",
