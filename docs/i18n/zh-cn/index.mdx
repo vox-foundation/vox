@@ -1,0 +1,249 @@
+---
+title: "Vox"
+description: "Vox 是一个用于借助 AI 构建软件的开源语言、工作台和研究工具包，其中每个部分都会检查自身的工作，确保毫无遗漏。"
+sort_order: 0
+category: "Getting Started"
+status: "current"
+training_eligible: true
+---
+
+import VoxPlayground from '../../../docs-astro/src/components/VoxPlayground.astro';
+import VoxGuiTourCarousel from '../../../docs-astro/src/components/VoxGuiTourCarousel.astro';
+import VoxCvBeforeAfterLoupe from '../../../docs-astro/src/components/VoxCvBeforeAfterLoupe.astro';
+import VoxInsideCodex from '../../../docs-astro/src/components/VoxInsideCodex.astro';
+import ThemedPictures from '../../../docs-astro/src/components/ThemedPictures.astro';
+
+<div class="vox-home-hero" data-testid="vox-suite-portal-hero">
+  <p class="vox-home-kicker">
+免费开源 · 早期阶段，公开构建
+  </p>
+  <h1 class="vox-home-title">
+Vox
+  </h1>
+<p class="vox-home-lead">用 AI 构建。<br />信赖你的交付。</p>
+  <p class="vox-home-sublead">
+Vox 是一门语言、一个工作台和一个研究台，它们都会自行检查自己的工作。你应用的各个部分都经证明严丝合缝，你的 AI 所做的每一处改动都清晰可见，
+  </p>
+  <div class="vox-home-actions">
+<a href="#try-it" class="vox-hero-btn-primary">查看运行效果 ↓</a>
+<a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">快速入门 →</a>
+  </div>
+  <div class="vox-flow" role="group" aria-label="Three parts of Vox, each of which checks its own work">
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>I</span> 语言</p>
+<p class="vox-flow-lede">只需描述一次你的应用。Vox 会构建数据库、服务器和界面。</p>
+<pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;name: str
+&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
+&#125;</code></pre>
+<p class="vox-flow-note">检查：在任何内容运行前，确保每个部分都契合。</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>II</span> 工作台</p>
+<p class="vox-flow-lede">Axis 是你与 AI 并肩构建的地方。</p>
+      <ul class="vox-flow-checks">
+<li>它所做的每一处更改，一目了然</li>
+<li>逐步撤销任何操作</li>
+<li>它测试自己的界面</li>
+      </ul>
+<p class="vox-flow-note">检查：不会暗中更改任何内容。</p>
+    </div>
+    <div class="vox-flow-step">
+<p class="vox-flow-label"><span>III</span> 研究台</p>
+<p class="vox-flow-lede">提出棘手的问题，获得可验证的答案。</p>
+      <ul class="vox-flow-checks">
+<li>每项声明都链接到其来源</li>
+<li>弱证据会被标记，而非隐藏</li>
+<li>发现结果会反馈到你的项目中</li>
+      </ul>
+<p class="vox-flow-note">检查：无来源不作断言。</p>
+    </div>
+  </div>
+</div>
+
+<a id="why"></a>
+
+## 问题：软件由互不通信的部分构建而成
+
+典型的应用实际上是用三种语言编写的三个程序：数据库、服务器，以及用户点击的界面。它们分别编写，再靠手工粘合在一起。大多数 bug 都藏在这些粘合处：某个字段在一处改了名，另一处却没改；某个按钮没有绑定任何操作；密码泄露到日志中。
+
+<div class="vox-story-grid">
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="6" rx="1"/><rect x="15" y="4" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M9 7h6M7 10l3 5M17 10l-3 5" stroke-dasharray="2 2"/></svg>
+<h3>片段过多</h3>
+<p>每个功能都会涉及多种语言的多个文件，且彼此之间必须保持一致。</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h6M14 12h6"/><path d="M10 9v6M14 9v6"/><circle cx="12" cy="5" r="1.3"/><path d="M12 6.5v2"/></svg>
+<h3>Bug 藏在缝隙中</h3>
+<p>每个部分单独看起来都没问题。只有在真实用户点错东西时，错误才会显现出来。</p>
+  </div>
+  <div class="vox-story-card">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 7V4M9 12h.01M15 12h.01"/><path d="M10 15.5c1.2.7 2.8.7 4 0"/><path d="M19.5 3.5l1 1M21 2l-1.5 1.5" /></svg>
+<h3>AI 助手靠猜测</h3>
+<p>编程助手写得很快，但无法看到全貌，因此它们会自信地用猜测来填补空白。</p>
+  </div>
+</div>
+
+## 理念：一份描述，整体检查
+
+在 Vox 中，你将应用编写为**一份描述**：它保存哪些数据、允许哪些操作、每个界面显示什么。由于 Vox 能同时看到全部内容，当你还在编写时，错误就会以一条指向某一行的消息显示出来，而不是在上线后才成为 Bug 报告。
+
+这对 AI 来说加倍重要。在 Vox 中工作的助手会被*确切地*告知自己错在哪里并加以修正，而不是再次猜测。
+
+<ol class="vox-steps">
+<li><strong>只需编写一次。</strong>数据、操作和界面都在一个易读的文件中。</li>
+<li><strong>Vox 会进行检查。</strong>遗漏的情况、不匹配的数据、不安全的访问以及失效的按钮都会在运行前被捕获。</li>
+<li><strong>Vox 负责构建。</strong>数据库、服务器以及 Web 或桌面应用会一并生成，且已连接就绪。</li>
+</ol>
+
+<a id="try-it"></a>
+
+## 查看运行效果
+
+在下方选择一个示例。左侧是你编写的内容。右侧是 Vox 据此生成的结果：数据存储、后台服务器和界面。无需任何安装。
+
+<VoxPlayground />
+
+<div class="vox-stat">
+<p class="vox-stat-figures"><span>82%</span> 对比 <span>68%</span></p>
+  <p>
+在我们自己进行的 100 项编程任务测试中，获得 Vox 错误信息的 AI 模型在 Vox 中首次尝试即正确完成的比例为 <strong>82%</strong>，而在 TypeScript 中为 <strong>68%</strong>，并且完成任务所使用的 token（AI 模型读取和写入的单位）减少了 28%。
+这是我们自己运行的一项基准测试，因此在依赖它之前，请先<a href="/architecture/vox-vs-ts-empirical-benchmark-2026/">了解它是如何测量的</a>。
+  </p>
+</div>
+
+<a id="vox-axis-workbench"></a>
+
+## Vox Axis：你与你的 AI 协同工作的地方
+
+[Vox Axis](https://github.com/vox-foundation/vox-axis) 是与 Vox 配套的桌面应用：一个控制室，你可以在其中与 AI 助手对话、查看它所做的每一项更改，并搜索项目所知的全部信息。下方的导览录制自真实应用；第二个面板展示了它自行发现并修复损坏布局的过程。
+
+<div class="vox-axis-showcase-suite">
+  <VoxGuiTourCarousel />
+<a id="in-chat-visual-self-repair"></a>
+  <VoxCvBeforeAfterLoupe />
+</div>
+
+<a id="what-is-inside"></a>
+
+## 包含内容
+
+六个部分，一条规则：各自检查自己的工作。打开任意卡片上的 **底层原理** 查看技术细节，或打开 **检查证明** 查看实际命令和输出。
+
+<VoxInsideCodex />
+
+## Vox 适合你吗？
+
+Vox 尚处于 1.0 之前的阶段，并且是公开构建的。它适合新建的 Web 或桌面应用，尤其是当你希望由计算机替你和你的 AI 助手捕获连接错误时。如果你需要稳定版本、一键安装程序，或者 React 与 Svelte 之外的框架，它目前还不适合。以下是你将获得什么，以及需要放弃什么。
+
+<details class="vox-details-card">
+  <summary class="vox-details-summary">
+你能获得什么，以及要付出什么（面向工程师）
+  </summary>
+  <div style="margin-top: 0.85rem;">
+
+| 我们的选择 | 你得到的 | 你付出的代价 |
+|:---|:---|:---|
+| **两种受支持的应用技术栈** | Vox 会基于 SQLite/Turso 数据库生成 `React 19 + Axum`（Web）或 `Svelte 5 + Tauri 2`（桌面端），并通过 35 项自动检查（VUV v2）测试每个生成的 UI。 | 已将技术栈标准化为 Django、Spring、Go 或 Vue 的团队无法替换生成的目标框架。 |
+| **每处缺口都必须处理** | 缺失数据、错误和混淆的记录 ID 会在检查代码时被捕获，而不是在用户遇到时才暴露（`Option[T]`、`Result[T]`、`Id[T]`）。 | 只要某处可能失败，你就必须每次都明确说明会发生什么（使用 `match` 或 `?`）。 |
+| **即时运行或正式构建** | `vox run` 无需 Rust 构建步骤即可在沙箱中即时运行脚本，权限仅限于你授予的范围（`--caps`）。在线演练场的工作方式相同。`vox build` 会生成可用于发布的真实源代码。 | 目前，在此仓库之外编译生成的服务器需要本地检出（`VOX_REPO_ROOT`）。 |
+| **尚处早期，快速演进** | “包含内容”中的一切均在同一位置开源（Apache-2.0），可供你阅读和修改。 | 旧语法一经废弃便会立即失效，目前需从源码安装（暂无现成下载包）。 |
+
+  </div>
+</details>
+
+各部分当前进展：[各部分状态](https://github.com/vox-foundation/vox#status) · [稳定性](/reference/stability/) · [v1.0 发布标准](/architecture/v1-release-criteria/)
+
+
+## 幕后团队
+
+Vox 由 Bertrand Reyna-Brainerd 领导，并由 Vox 基金会（筹建中）托管。所有内容均在 [Apache-2.0](https://github.com/vox-foundation/vox/blob/main/LICENSE) 许可证下开源，并由其用户通过 [Open Collective](https://opencollective.com/vox-foundation)、[GitHub Sponsors](https://github.com/sponsors/brbrainerd) 和 [Ko-fi](https://ko-fi.com/voxlang) 资助。
+
+这项工作涵盖四个仓库：[**vox**](https://github.com/vox-foundation/vox)（语言、工具和文档）、[**vox-axis**](https://github.com/vox-foundation/vox-axis)（桌面应用）、[**voxlang.org**](https://github.com/vox-foundation/voxlang.org)（本网站和在线沙盒），以及一个核心 Vox 从不依赖的私有运维仓库。
+
+[议题](https://github.com/vox-foundation/vox/issues) · [RSS](https://voxlang.org/feed.xml) · [`llms.txt`](https://voxlang.org/llms.txt)
+
+## 熟悉环境
+
+| 我想…… | 从这里开始 |
+|:---|:---|
+| **动手实践** | [安装](/reference/installation/) · [快速入门](/tutorials/tut-getting-started/) · [UI 与 Svelte/Tauri 集成](/tutorials/tut-ui-integration/) · [深度研究与 Scientia](/tutorials/tut-deep-research-and-scientia/) · [知识库与 OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [持久化工作流](/tutorials/tut-workflow-durability/) |
+| **完成特定任务** | [编写 VUV v2 视图](/how-to/how-to-author-views/) · [Vox Axis 工作台](/how-to/how-to-axis-workbench/) · [在 Metal &amp; oMLX 上训练 MENS](/how-to/how-to-train-mens-macos-metal/) · [发布 arXiv 包](/how-to/how-to-scientia-publication/) · [AI 智能体与 MCP](/how-to/how-to-ai-agents/) · [引导外部应用](/how-to/external-app-bootstrap/) |
+| **理解其为何有效** | [为何为 AI 选择 Vox](/explanation/why-vox-for-ai/) · [Vox 与 TypeScript 基准测试](/architecture/vox-vs-ts-empirical-benchmark-2026/) · [VUV v2 UI 保证](/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/) · [对话内 CV 飞轮](/architecture/chat-auto-cv-flywheel-routing-ssot-2026/) · [动态 GUI 自动导览](/architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026/) |
+| **查阅资料** | [语法](/reference/ref-syntax/) · [Web 与桌面技术栈](/reference/vox-web-stack/) · [CLI](/reference/cli/) · [装饰器](/reference/ref-decorators/) · [稳定性](/reference/stability/) · [各部分位置](/architecture/where-things-live/) · [贡献者中心](/contributors/contributor-hub/) |
+
+<figure class="vox-home-epigraph">
+  <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
+  <blockquote>
+    <p>
+“这是事实——还是我梦见的——借助电力，物质世界已成为一条巨大的神经，在令人屏息的一瞬震颤数千里？倒不如说，这颗圆形的地球是一个庞大的头颅，一颗充满智慧的大脑！”
+    </p>
+<footer>——纳撒尼尔·霍桑，<cite>《七个尖角阁的房子》</cite>（1851）</footer>
+  </blockquote>
+</figure>
+
+## 开始构建
+
+
+<div class="vox-progressive-tiers" data-testid="progressive-onboarding-tiers">
+  <div class="vox-tier-card vox-tier-card--cyan">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--cyan">1 分钟：</span>在浏览器中运行
+      </h3>
+      <p class="vox-tier-body">
+直接在本页试用真实的 Vox 程序，看看它们会变成什么。无需安装。
+      </p>
+      <ul class="vox-tier-list--cyan">
+<li>可在任何浏览器中运行</li>
+<li>四个可供探索的示例应用</li>
+<li>安全运行，与您的文件隔离</li>
+      </ul>
+    </div>
+    <a href="#try-it" class="vox-tier-btn-cyan-bottom">
+返回演练场 ↑
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--amber">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--amber">安装：</span> 从源码构建并在本地检查
+      </h3>
+      <p class="vox-tier-body">
+目前还没有安装程序：你需要使用 Rust 工具链从源码构建 Vox（首次构建需要一些时间）。然后检查项目中的错误，或导入你已有的界面。
+      </p>
+      <ul class="vox-tier-list--amber">
+<li>查找错误：<span class="vox-tier-code--amber">vox check</span></li>
+<li>构建 Web 或桌面应用：<span class="vox-tier-code--amber">vox build</span></li>
+<li>导入现有界面：<span class="vox-tier-code--amber">vox import-ui</span></li>
+      </ul>
+    </div>
+    <a href="/tutorials/tut-getting-started/#2-5-minute-single-file-full-stack-app" class="vox-tier-btn-amber">
+快速入门 →
+    </a>
+  </div>
+
+  <div class="vox-tier-card vox-tier-card--emerald">
+    <div>
+      <h3 class="vox-tier-title">
+<span class="vox-tier-accent--emerald">下一步：</span>在 Axis 中与 AI 协作
+      </h3>
+      <p class="vox-tier-body">
+安装 <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a>，并在你自己的项目中交给 AI 助手一个真实任务。
+      </p>
+      <ul class="vox-tier-list--emerald">
+<li>它的多个界面是用 Vox 本身编写的</li>
+<li>发现并修复布局问题和难以阅读的界面</li>
+<li>自带 AI：云端 API 密钥（由该提供商计费）或在您自己的机器上运行的模型</li>
+      </ul>
+    </div>
+    <a href="/how-to/how-to-axis-workbench/" class="vox-tier-btn-emerald">
+Axis 指南 →
+    </a>
+  </div>
+</div>
+
+
+<ThemedPictures />

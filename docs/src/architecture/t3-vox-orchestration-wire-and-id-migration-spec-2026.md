@@ -2,7 +2,7 @@
 title: "T3-to-Vox Domain 1 Implementation Spec: Deterministic IDs, Wire Interning, Atomic Stream Resumption & Guest Share (2026)"
 description: "Detailed Rust and TypeScript implementation specification for Phases 216-217: VoxIdAllocatorV2, ForwardCompatibleEnvelope, WireIdTableInterner, LiveBodyDeduper, atomic mid-stream multi-tab join, CommandOutputHub, Live Guest Share, ThreadRunQueue, promote_to_steer, and limit_recovery."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

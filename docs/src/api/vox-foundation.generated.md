@@ -64,6 +64,7 @@ Use paths are unchanged — e.g. `vox_foundation::primitives::backoff::expo_back
 
 | Module | Description |
 |---|---|
+| `l10n` | — |
 | `primitives` | — |
 | `protocol` | — |
 | `tracing` | — |

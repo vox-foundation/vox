@@ -3,7 +3,7 @@ title: Pure-Rust Build — Eliminating C/MSVC Dependencies (2026-05-08)
 description: "Pure-Rust workspace build posture and elimination of C/MSVC from default paths (2026 snapshot)."
 category: "Architecture SSOTs"
 date: 2026-05-08
-status: current
+status: "research"
 training_eligible: true
 training_rationale: "Snapshot of pure-Rust build invariant for the workspace; useful when ML or build deps are added."
 ---

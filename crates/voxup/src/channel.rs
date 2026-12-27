@@ -207,15 +207,11 @@ pub async fn fetch_latest_for_channel(client: &Client, channel: Channel) -> Resu
     select_release(releases, channel)
 }
 
-pub async fn fetch_latest(client: &Client) -> Result<ReleaseInfo> {
-    fetch_latest_for_channel(client, Channel::Stable).await
-}
-
 /// Fetch a specific release by its exact git tag (e.g. a nightly prerelease
 /// like `v0.6.0-nightly.4812`). This is how `voxup install --tag <tag>`
 /// fetches one for local use, without requiring a full local `cargo build`.
 ///
-/// `fetch_latest` lists releases rather than calling `/releases/latest`,
+/// `fetch_latest_for_channel` lists releases rather than calling `/releases/latest`,
 /// because that endpoint excludes prereleases and 404s while every published
 /// release is one -- so a tag lookup is the only way to name a specific nightly.
 pub async fn fetch_by_tag(client: &Client, tag: &str) -> Result<ReleaseInfo> {

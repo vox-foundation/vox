@@ -2,6 +2,7 @@
 title: "VoxDB pooling & MVCC benchmark recommendation"
 description: "Measured throughput, correctness, and safety comparison of VoxDb's shared-connection pattern vs VoxDbPool vs VoxDbPool+MVCC vs SQLite, with a default-on/default-off recommendation."
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # VoxDB pooling & MVCC benchmark recommendation

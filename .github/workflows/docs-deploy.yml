@@ -39,6 +39,10 @@ on:
       - 'tree-sitter-vox/GRAMMAR_SSOT.md'
       - 'tree-sitter-vox/README.md'
       - 'contracts/documentation/**'
+      # Only ledger.v1.json drives site freshness banners/badges (never wildcard docs-freshness/**).
+      # Merges enqueued via SSOT_AUTOREGEN_TOKEN (or human merges of bot/doc-self-heal-* Draft PRs)
+      # trigger docs-deploy.yml; raw GITHUB_TOKEN pushes do not trigger push workflows.
+      - 'contracts/reports/docs-freshness/ledger.v1.json'
       - '.git-blame-ignore-revs'
       - '.lycheeignore'
   release:
@@ -69,11 +73,12 @@ jobs:
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           # Full history: per-page "last updated" dates come from git log.
           # No `filter:` — a blobless clone lazy-fetches blobs during rename detection.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Simulate failure
         if: ${{ inputs.simulate_failure }}
@@ -93,11 +98,11 @@ jobs:
       - name: Install system deps (libdbus/GTK)
         run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -133,13 +138,13 @@ jobs:
 
       # ── GitHub Pages Deploy ─────────────────────────────────────────────
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: docs-astro/dist
 
       # ── Built site for the Cloudflare job (no second build) ─────────────
       - name: Upload docs-dist artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docs-dist
           path: docs-astro/dist
@@ -166,7 +171,7 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   # ── Cloudflare Pages Deploy (parallel to GH Pages during cutover) ─────────
   # After CF Pages is stable, the GH Pages job above can be removed (see
@@ -183,15 +188,16 @@ jobs:
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           sparse-checkout: docs-astro
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -201,7 +207,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download docs-dist artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: docs-dist
           path: docs-astro/dist
@@ -230,11 +236,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false

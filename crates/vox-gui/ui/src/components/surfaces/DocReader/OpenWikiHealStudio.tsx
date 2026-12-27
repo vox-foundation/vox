@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackendUnavailableError, sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { unwrapMcpEnvelope, type McpInvokeResult } from '../../../lib/mcpToolResult';
 import { voxTransport } from '../../../transport';
@@ -22,18 +22,28 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastOutcomeMsg, setLastOutcomeMsg] = useState<string | null>(null);
   const [editingMarkdown, setEditingMarkdown] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const busyRef = useRef(false);
 
-  const loadStudio = useCallback(async () => {
-    if (typeof voxTransport.invokeMcpTool !== 'function') return;
+  const loadStudio = useCallback(async (): Promise<string[]> => {
+    if (typeof voxTransport.invokeMcpTool !== 'function') return [];
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setErrorMsg(null);
+    const loadErrors: string[] = [];
     try {
       const [statusRes, listRes] = await Promise.all([
         voxTransport.invokeMcpTool('vox_repo_catalog_refresh', { action: 'wiki_status' }),
         voxTransport.invokeMcpTool('vox_repo_catalog_refresh', { action: 'wiki_heal_list' }),
       ]);
+      if (seq !== loadSeqRef.current) return [];
       const stErr = extractToolError(statusRes, 'OpenWiki backend tool error.');
-      if (stErr) setErrorMsg(stErr);
+      if (stErr) loadErrors.push(stErr);
+      const listErr = extractToolError(listRes, 'OpenWiki proposal list tool error.');
+      if (listErr) loadErrors.push(listErr);
+      if (loadErrors.length > 0) {
+        setErrorMsg(loadErrors.join(' | '));
+      }
       const stData = unwrapMcpEnvelope((statusRes as McpInvokeResult | undefined)?.result);
       if (stData && typeof stData === 'object' && ('pages' in stData || 'initialized' in stData)) {
         setWikiStatus(stData as OpenWikiStatusDto);
@@ -47,15 +57,23 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
           setSelectedId((prev) =>
             prev && listData.proposals!.some((p) => p.id === prev) ? prev : listData.proposals![0]!.id,
           );
+        } else {
+          setSelectedId(null);
         }
       }
     } catch (err) {
+      if (seq !== loadSeqRef.current) return [];
       if (!(err instanceof BackendUnavailableError) && !(err instanceof Error && err.name === 'BackendUnavailableError')) {
-        setErrorMsg(sanitizeErrorForToast(err));
+        const msg = sanitizeErrorForToast(err);
+        loadErrors.push(msg);
+        setErrorMsg(msg);
       }
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
+    return loadErrors;
   }, []);
 
   useEffect(() => {
@@ -65,6 +83,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   const runHealAction = async (
     action:
       | 'wiki_heal_tier1'
+      | 'wiki_heal_approve'
       | 'wiki_heal_apply'
       | 'wiki_heal_demote'
       | 'wiki_heal_reject'
@@ -73,7 +92,8 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
     proposalId?: string,
     supersededBy?: string,
   ) => {
-    if (typeof voxTransport.invokeMcpTool !== 'function') return;
+    if (typeof voxTransport.invokeMcpTool !== 'function' || busyRef.current) return;
+    busyRef.current = true;
     setBusyAction(proposalId ? `${action}:${proposalId}` : action);
     setErrorMsg(null);
     try {
@@ -83,15 +103,34 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
       const res = await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', args);
       const err = extractToolError(res, `${action} failed.`);
       if (err) {
+        setLastOutcomeMsg(null);
         setErrorMsg(err);
         return;
       }
-      setLastOutcomeMsg(`${action}${proposalId ? ` (${proposalId})` : ''} completed`);
+      const payload = unwrapMcpEnvelope((res as McpInvokeResult | undefined)?.result) as
+        | { proposals_staged?: number; errors?: string[] }
+        | undefined;
       setEditingMarkdown(null);
-      await loadStudio();
+      const loadErrors = await loadStudio();
+      const scanErrors = Array.isArray(payload?.errors) ? payload.errors : [];
+      const mergedErrors = [...loadErrors, ...scanErrors];
+      if (mergedErrors.length > 0) {
+        setErrorMsg(mergedErrors.join(' | '));
+      }
+      if (loadErrors.length > 0) {
+        setLastOutcomeMsg(null);
+      } else if (action === 'wiki_heal_scan') {
+        setLastOutcomeMsg(
+          `wiki_heal_scan completed (${typeof payload?.proposals_staged === 'number' ? `${payload.proposals_staged} staged` : 'ok'})`,
+        );
+      } else {
+        setLastOutcomeMsg(`${action}${proposalId ? ` (${proposalId})` : ''} completed`);
+      }
     } catch (err) {
+      setLastOutcomeMsg(null);
       setErrorMsg(sanitizeErrorForToast(err));
     } finally {
+      busyRef.current = false;
       setBusyAction(null);
     }
   };
@@ -137,7 +176,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
             size="sm"
             data-testid="openwiki-init-btn"
             className="h-8 px-3 text-xs"
-            disabled={busyAction !== null}
+            disabled={loading || busyAction !== null}
             onClick={() => void runHealAction('wiki_init')}
           >
             Rebuild 5-Layer Wiki
@@ -147,7 +186,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
             size="sm"
             data-testid="openwiki-scan-propose-btn"
             className="h-8 px-3 text-xs"
-            disabled={busyAction !== null}
+            disabled={loading || busyAction !== null}
             onClick={() => void runHealAction('wiki_heal_scan')}
           >
             Scan &amp; Propose Heals
@@ -157,7 +196,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
             size="sm"
             data-testid="openwiki-heal-tier1-btn"
             className="h-8 px-3 text-xs"
-            disabled={busyAction !== null}
+            disabled={loading || busyAction !== null}
             onClick={() => void runHealAction('wiki_heal_tier1')}
           >
             Heal All Tier-1
@@ -195,7 +234,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
                 onClick={() =>
                   onSelectDocPath?.(
                     pg.doc_path ??
-                      `${wikiStatus?.wiki_dir ?? 'docs/openwiki'}/${pg.rel_path}`,
+                      `${wikiStatus?.wiki_dir ?? 'docs/src/openwiki'}/${pg.rel_path}`,
                   )
                 }
                 className="flex items-center justify-between gap-2 rounded border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-left font-mono text-[11px] text-text-primary hover:border-brass/50"

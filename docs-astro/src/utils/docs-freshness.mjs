@@ -8,25 +8,31 @@ const COMMIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 
 let cachedLedger = null;
 
-export function loadFreshnessLedger() {
-  if (cachedLedger) return cachedLedger;
-  if (!existsSync(LEDGER_PATH)) {
-    console.warn(`[docs-freshness] Ledger path does not exist: ${LEDGER_PATH}`);
+export function resetFreshnessLedgerCache() {
+  cachedLedger = null;
+}
+
+export function loadFreshnessLedger(ledgerPath = LEDGER_PATH) {
+  const isDefault = ledgerPath === LEDGER_PATH;
+  if (isDefault && cachedLedger) return cachedLedger;
+  if (!existsSync(ledgerPath)) {
+    console.warn(`[docs-freshness] Ledger path does not exist: ${ledgerPath}`);
     return { pages: {} };
   }
   try {
-    cachedLedger = JSON.parse(readFileSync(LEDGER_PATH, 'utf8'));
+    const parsed = JSON.parse(readFileSync(ledgerPath, 'utf8'));
+    if (isDefault) cachedLedger = parsed;
+    return parsed;
   } catch (e) {
     console.warn(`[docs-freshness] Failed to load ledger: ${e}`);
-    cachedLedger = { pages: {} };
+    return { pages: {} };
   }
-  return cachedLedger;
 }
 
-export function getFreshnessForPath(sourcePath, filePath) {
+export function getFreshnessForPath(sourcePath, filePath, options = {}) {
   if (!sourcePath && !filePath) return null;
 
-  const ledger = loadFreshnessLedger();
+  const ledger = options.ledger ?? loadFreshnessLedger(options.ledgerPath);
   const pages = ledger?.pages || {};
 
   let key = sourcePath ? sourcePath.replace(/\\/g, '/').replace(/^\/+/, '') : null;
@@ -40,7 +46,7 @@ export function getFreshnessForPath(sourcePath, filePath) {
   }
 
   if (!entry && filePath) {
-    let clean = filePath.replace(/\\/g, '/').replace(/^src\/content\/docs\//, '');
+    let clean = filePath.replace(/\\/g, '/').replace(/^(?:docs-astro\/)?src\/content\/docs\//, '');
     entry = pages[`docs/src/${clean}`];
     if (!entry) {
       entry = pages[clean];
@@ -48,30 +54,15 @@ export function getFreshnessForPath(sourcePath, filePath) {
   }
 
   if (!entry) {
-    const candidateRel = key || (filePath ? filePath.replace(/\\/g, '/').replace(/^src\/content\/docs\//, '') : '');
-    const normalizedRel = candidateRel.startsWith('docs/src/') ? candidateRel : `docs/src/${candidateRel}`;
-    const isGenerated = normalizedRel.endsWith('.generated.md');
-    let hasCodeAnchors = isGenerated;
-    if (!hasCodeAnchors && candidateRel) {
-      const diskPath = join(DEFAULT_REPO_ROOT, normalizedRel);
-      if (existsSync(diskPath)) {
-        try {
-          const headText = readFileSync(diskPath, 'utf8').slice(0, 1200);
-          hasCodeAnchors = /^code_anchors\s*:/m.test(headText);
-        } catch {
-          hasCodeAnchors = false;
-        }
-      }
-    }
     const fallbackSha = typeof ledger?.head_commit === 'string' && COMMIT_SHA_RE.test(ledger.head_commit)
       ? ledger.head_commit
       : '';
     return {
-      state: hasCodeAnchors ? 'verified' : 'unanchored',
+      state: 'unanchored',
       shortCommit: fallbackSha ? fallbackSha.slice(0, 9) : 'HEAD',
       commitUrl: fallbackSha ? `https://github.com/vox-foundation/vox/commit/${fallbackSha}` : null,
       title: null,
-      anchorsCount: hasCodeAnchors ? 1 : 0,
+      anchorsCount: 0,
       brokenMentions: [],
     };
   }

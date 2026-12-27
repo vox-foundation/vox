@@ -138,7 +138,13 @@ pub enum CiCmd {
         /// Execute Tier-1 AST blast-radius auto-heal (and optional Tier-2 proposal review).
         #[arg(long)]
         heal: bool,
-        /// Automatically apply pending verified Tier-2 heal proposals in `kb_heal_proposals`.
+        /// Explicit base git commit SHA (<sha>..HEAD) for clean-checkout Tier-1 blast-radius & shifted-anchor healing.
+        #[arg(long = "since-commit", value_name = "SHA")]
+        since_commit: Option<String>,
+        /// Fail closed when --since-commit references an absent, unreachable, or non-ancestor SHA.
+        #[arg(long)]
+        strict: bool,
+        /// Automatically apply approved Tier-2 heal proposals (`status == "approved"`) in `kb_heal_proposals`.
         #[arg(long = "auto-apply")]
         auto_apply: bool,
         /// Apply a specific staged `kb_heal_proposals` id on disk.
@@ -516,6 +522,9 @@ pub enum CiCmd {
         #[arg(long)]
         advisory_freshness: bool,
     },
+    /// Validate `contracts/l10n/` catalogs, lockfile freshness, placeholders, DNT terms, and Tier-A docs allowlist (`$0`, offline).
+    #[command(name = "l10n-check")]
+    L10nCheck,
     /// Fail if changed LF-policy text files contain CRLF / CR (`*.ps1` exempt). Forward-only unless `--all`.
     #[command(name = "line-endings")]
     LineEndings {

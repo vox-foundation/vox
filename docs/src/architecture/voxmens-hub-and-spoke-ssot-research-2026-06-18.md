@@ -3,6 +3,8 @@ title: "VoxMens Hub-and-Spoke: SSOT, Per-Spoke Model Selection, and Generalizati
 description: "Audit of the existing lane/mix architecture plus researched best-practice for a config-only single source of truth that declares spokes, selects a base model and training method per spoke, and routes at inference — gesturing toward a future implementation plan."
 category: "Architecture SSOTs"
 training_eligible: true
+status: "research"
+training_rationale: "Historical architecture and design context retained for model grounding."
 ---
 
 # VoxMens Hub-and-Spoke: SSOT + Per-Spoke Model Selection + Generalization Beyond QLoRA

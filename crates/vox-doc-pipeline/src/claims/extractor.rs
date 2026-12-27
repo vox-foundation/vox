@@ -50,7 +50,7 @@ impl LineIndex {
 
 /// Check whether the document itself is historical, archived, research, or roadmap
 /// (whose code/command references are illustrative rather than normative claims).
-fn is_non_prescriptive_document(source_file: &Path, content: &str) -> bool {
+pub(crate) fn is_non_prescriptive_document(source_file: &Path, content: &str) -> bool {
     let norm_path = source_file.to_string_lossy().replace('\\', "/");
     if norm_path.contains("/archive/") || norm_path.starts_with("archive/") {
         return true;

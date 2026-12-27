@@ -168,9 +168,11 @@ main() {
             --no-modify-path) _extra="$_extra --no-modify-path" ;;
         esac
     done
-    say "Running: voxup install default$_extra"
+    # Install the release resolved above. Left to itself voxup asks for a stable
+    # one, which does not exist while every published release is a pre-release.
+    say "Running: voxup install default --tag $_tag$_extra"
     # shellcheck disable=SC2086
-    "$_tmpdir/voxup" install default $_extra
+    "$_tmpdir/voxup" install default --tag "$_tag" $_extra
 }
 
 main "$@"

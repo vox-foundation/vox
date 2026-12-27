@@ -1,6 +1,6 @@
 {
   "x-vox-version": 2,
-  "title": "DocsFreshnessGoldenDriftEvalSetV2 (agent-reviewed draft; promote to human: after review)",
+  "title": "DocsFreshnessGoldenDriftEvalSetV2 (human-attested)",
   "cases": [
     {
       "id": "GD2-0015",
@@ -21,10 +21,11 @@
       "stale_line": "- [ ] `vox search \"test query\" --tavily` returns results from Tavily backend",
       "fixed_line": "- [ ] Tavily integration test (`cargo test -p vox-search --test tavily_dispatcher_test`) returns results from Tavily backend",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "fd4faae38a7ab73d970df3736071102f371906105e66f0c21e1c017ebaaddc62"
     },
     {
       "id": "GD2-0108",
@@ -45,22 +46,24 @@
       "stale_line": "```vox",
       "fixed_line": "```text",
       "label": "benign",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "40a97476d2181c447dfde3a67723187e3879b3b377029ef178705a596797e25a"
     },
     {
       "id": "GD2-0317",
       "fix_commit": "43a74412b",
       "doc_path": "docs/src/architecture/vox-as-llm-target-audit-and-plan-2026.md",
-      "stale_line": "| **MCP server** with 50+ tool modules / 100+ tools | [vox-orchestrator-mcp/src/lib.rs](crates/vox-orchestrator-mcp/src/lib.rs) \u2014 code validation, VCS (with banned-command denylist + `vox.vcs.exec` telemetry), planning loop, introspection, browser, shell, memory, RAG, task management, ACI envelope, agentos telemetry. |",
-      "fixed_line": "| **MCP server** with 50+ tool modules / 100+ tools | [vox-orchestrator-mcp/src/lib.rs](../../../crates/vox-orchestrator-mcp/src/lib.rs) \u2014 code validation, VCS (with banned-command denylist + `vox.vcs.exec` telemetry), planning loop, introspection, browser, shell, memory, RAG, task management, ACI envelope, agentos telemetry. |",
+      "stale_line": "| **MCP server** with 50+ tool modules / 100+ tools | [vox-orchestrator-mcp/src/lib.rs](crates/vox-orchestrator-mcp/src/lib.rs) — code validation, VCS (with banned-command denylist + `vox.vcs.exec` telemetry), planning loop, introspection, browser, shell, memory, RAG, task management, ACI envelope, agentos telemetry. |",
+      "fixed_line": "| **MCP server** with 50+ tool modules / 100+ tools | [vox-orchestrator-mcp/src/lib.rs](../../../crates/vox-orchestrator-mcp/src/lib.rs) — code validation, VCS (with banned-command denylist + `vox.vcs.exec` telemetry), planning loop, introspection, browser, shell, memory, RAG, task management, ACI envelope, agentos telemetry. |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "bc0a6750e4ca0d84d3d764a2054735d14835f5715adac6835b225a365c853543"
     },
     {
       "id": "GD2-0368",
@@ -81,10 +84,11 @@
       "stale_line": "> **`vox-dashboard` is the Single Source of Truth** for the Vox user-facing frontend experience (see [ADR 030](../adr/030-state-machine-ssot.md) and [ADR 031](../adr/031-deprecate-vox-vscode.md)).",
       "fixed_line": "> **`crates/vox-gui` is the canonical primary Vox user-facing GUI and orchestration surface** (see [ADR 045](../adr/045-tauri-gui-replaces-axum-dashboard.md), ratified). The legacy Axum `vox-dashboard` this section previously described was decommissioned 2026-05-12 and no longer exists in the tree.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "de486421b463104b0609cabae6346bc0e03ad280c000f7b05714d3b242b52a87"
     },
     {
       "id": "GD2-0428",
@@ -93,10 +97,11 @@
       "stale_line": "touches the file, serialized cheaply through an in-process",
       "fixed_line": "touches the file, serialized cheaply through an in-process `tokio::Mutex`.",
       "label": "benign",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "0005f64f62d009384f6fa6bc1763655633ffe6d589d105c40a511b99015b4d27"
     },
     {
       "id": "GD2-0476",
@@ -105,10 +110,11 @@
       "stale_line": "3. **WASM Sysroots:** Pre-compiled `wasm32-wasip1` standard libraries. No local Cargo/Rustup is needed for `vox run --isolation wasm`.",
       "fixed_line": "3. **Script runtime:** The `vox` binary is enough for script-shaped files (ADR-048). `cargo` / `rustc` / `wasm32-wasip1` are not required.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "abdb80ea5d56d1e516e9de131f4efcca7444a5de534c20329f99ed71b930c9fc"
     },
     {
       "id": "GD2-0518",
@@ -117,10 +123,11 @@
       "stale_line": "- Modify: `docs/src/architecture/research-index.md`",
       "fixed_line": "- Set valid frontmatter (`title`, `description`, `category`, `status`). Do not recreate `research-index.md`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "c8b8d24f29b6918a6f4c15e2e6c486cbd2e023d855507f7decec680203b5c23b"
     },
     {
       "id": "GD2-0548",
@@ -129,10 +136,11 @@
       "stale_line": "- Prefer release binaries per **`docs/src/reference/ref-installation.md`** (`scripts/install.ps1` / `scripts/install.sh`), or **`vox upgrade`** from an existing install.",
       "fixed_line": "- Prefer release binaries per **`docs/src/reference/installation.md`** (`scripts/install.ps1` / `scripts/install.sh`), or **`vox upgrade`** from an existing install.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "896887cda28877502154ce3192b4b303ee681535a6a9666e7f2f54bae3d98374"
     },
     {
       "id": "GD2-0590",
@@ -141,22 +149,24 @@
       "stale_line": "```pwsh",
       "fixed_line": "```powershell",
       "label": "benign",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "b3794687b624388ef5d7ba4cfdbbb1b55e8091854d6d34a69352dcdd6e84c1a2"
     },
     {
       "id": "GD2-0664",
       "fix_commit": "4a7930044",
       "doc_path": "docs/src/architecture/mesh-phase5-public-internet-plan-2026.md",
-      "stale_line": "- `crates/vox-secrets/src/spec.rs` \u2014 add `VoxMeshAuthScheme` (`\"ed25519-envelope\"` / `\"jwt-hs256\"` / `\"both\"`), `VoxMeshSpotCheckProb`, `VoxMeshGithubAttestationGistUrl`, `VoxMeshPairingX25519PrivPath`.",
-      "fixed_line": "- `crates/vox-secrets/src/spec/` \u2014 add `VoxMeshAuthScheme` (`\"ed25519-envelope\"` / `\"jwt-hs256\"` / `\"both\"`), `VoxMeshSpotCheckProb`, `VoxMeshGithubAttestationGistUrl`, `VoxMeshPairingX25519PrivPath`.",
+      "stale_line": "- `crates/vox-secrets/src/spec.rs` — add `VoxMeshAuthScheme` (`\"ed25519-envelope\"` / `\"jwt-hs256\"` / `\"both\"`), `VoxMeshSpotCheckProb`, `VoxMeshGithubAttestationGistUrl`, `VoxMeshPairingX25519PrivPath`.",
+      "fixed_line": "- `crates/vox-secrets/src/spec/` — add `VoxMeshAuthScheme` (`\"ed25519-envelope\"` / `\"jwt-hs256\"` / `\"both\"`), `VoxMeshSpotCheckProb`, `VoxMeshGithubAttestationGistUrl`, `VoxMeshPairingX25519PrivPath`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "df945e80f448df4312c7870c1d49d164b45be1eaad5efbb974868886196b31f5"
     },
     {
       "id": "GD2-0671",
@@ -165,10 +175,11 @@
       "stale_line": "- Modify: `crates/vox-secrets/src/spec.rs`",
       "fixed_line": "- Modify: `crates/vox-secrets/src/spec/`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "bd13cafb444f0c19ac09a2c21e8e41c88e00a9cc55dff4a00c41d3baa386f95d"
     },
     {
       "id": "GD2-0680",
@@ -177,10 +188,11 @@
       "stale_line": "Never read `std::env::var(\"SECRET\")`; exclusively employ `vox_secrets::resolve_secret(...)` and declare it in `crates/vox-secrets/src/spec.rs`.",
       "fixed_line": "Never read `std::env::var(\"SECRET\")`; exclusively employ `vox_secrets::resolve_secret(...)` and declare it in `crates/vox-secrets/src/spec/`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "1c78cbc89e436587dc09e87f35240ef8b05ff01b8f6571e27f1ae6408132dade"
     },
     {
       "id": "GD2-0707",
@@ -189,10 +201,11 @@
       "stale_line": "- **Limitation ids:** [L-001](../../../contracts/journeys/limitations.v1.yaml) (docs may oversell partial `@mcp` surfaces), [L-023](../../../contracts/journeys/limitations.v1.yaml) (MCP tool registry parity is ongoing maintenance).",
       "fixed_line": "- **Limitation ids:** [L-001](../../../contracts/journeys/limitations.v1.yaml) (docs may oversell partial MCP surfaces), [L-023](../../../contracts/journeys/limitations.v1.yaml) (MCP tool registry parity is ongoing maintenance).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "d6a6f8ce086d8491a1e53bed48251b35ede8d7db624ef2979258c3ef6024e48b"
     },
     {
       "id": "GD2-0757",
@@ -201,10 +214,11 @@
       "stale_line": "Every function marked with `@endpoint(kind: mutation)` is automatically wrapped in a database transaction. If the function returns an `Error` or panics, the transaction is rolled back.",
       "fixed_line": "Every function declared with `mutation` is automatically wrapped in a database transaction. If the function returns an `Error` or panics, the transaction is rolled back.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "2eb95051ce989c28eec62b93bcd8b6d2e395fc94c1c16a28e2b0d10c0f09dfaa"
     },
     {
       "id": "GD2-0784",
@@ -213,10 +227,11 @@
       "stale_line": "- CLI worktree plumbing for code-review chunk PRs ([`crates/vox-cli/src/commands/review/coderabbit/github/reviews/worktree.rs`](../../../crates/vox-cli/src/commands/review/coderabbit/github/reviews/worktree.rs)).",
       "fixed_line": "- CLI worktree plumbing for code-review chunk PRs ([`crates/vox-cli-review/src/coderabbit/github/reviews/worktree.rs`](../../../crates/vox-cli-review/src/coderabbit/github/reviews/worktree.rs)).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "56e663a213f2a9c10ef29f5df2d9e749262ec9c862325c03b7ba910109f234e6"
     },
     {
       "id": "GD2-0842",
@@ -225,22 +240,24 @@
       "stale_line": "- `crates/vox-codegen/src/codegen_ts/reactive.rs` and `codegen_ts/island_emit.rs`",
       "fixed_line": "- `crates/vox-codegen-ts/src/reactive/mod.rs` and `codegen_ts/island_emit.rs`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "c1158ec69fc3434e51b32973f47694fd6c4aefe0b6b4adc3085ef02f654aeea6"
     },
     {
       "id": "GD2-0857",
       "fix_commit": "b670b4a62",
       "doc_path": "docs/src/architecture/boilerplate-reduction-gap-analysis-2026.md",
-      "stale_line": "- `crates/vox-codegen/src/codegen_ts/form_emit.rs` \u2014 current React emit, the model for the additions.",
-      "fixed_line": "- `crates/vox-codegen-ts/src/form_emit.rs` \u2014 current React emit, the model for the additions.",
+      "stale_line": "- `crates/vox-codegen/src/codegen_ts/form_emit.rs` — current React emit, the model for the additions.",
+      "fixed_line": "- `crates/vox-codegen-ts/src/form_emit.rs` — current React emit, the model for the additions.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "3adaa3038e7c8db634b2112c31b808a5a8172a91804339e769e6e7e6b3eda14d"
     },
     {
       "id": "GD2-0900",
@@ -249,10 +266,11 @@
       "stale_line": "- `crates/vox-codegen/src/codegen_ts/emitter.rs` (`VOX_WEBIR_VALIDATE` gate behavior),",
       "fixed_line": "- `crates/vox-codegen-ts/src/emitter.rs` (`VOX_WEBIR_VALIDATE` gate behavior),",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "6f43d31ca6489582e9070f938facc9bd27d4d3cb911a0c39280523234c672f38"
     },
     {
       "id": "GD2-0902",
@@ -261,22 +279,24 @@
       "stale_line": "| `vox-codegen/src/codegen_ts/mod.rs` | `clippy::collapsible_if` | Same. |",
       "fixed_line": "| `vox-codegen-ts/src/mod.rs` | `clippy::collapsible_if` | Same. |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "5eedeacbabf18216151bfacca73c06e0fd875c08ff1d3efb6a60a0c55b326d7c"
     },
     {
       "id": "GD2-0943",
       "fix_commit": "b670b4a62",
       "doc_path": "docs/src/architecture/vox-gui-native-roadmap-2026.md",
-      "stale_line": "- `crates/vox-codegen/src/codegen_ts/state_machine_emit.rs` \u2014 emit a",
-      "fixed_line": "- `crates/vox-codegen-ts/src/state_machine_emit.rs` \u2014 emit a",
+      "stale_line": "- `crates/vox-codegen/src/codegen_ts/state_machine_emit.rs` — emit a",
+      "fixed_line": "- `crates/vox-codegen-ts/src/state_machine_emit.rs` — emit a",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "3497f29d729e7d2443f9ca990ac2deee690d5c3dfdd9740366421f735e026779"
     },
     {
       "id": "GD2-0953",
@@ -285,17 +305,18 @@
       "stale_line": "- **Files:** [`crates/vox-codegen/src/codegen_ts/reactive.rs`](../../../crates/vox-codegen/src/codegen_ts/reactive.rs), [`crates/vox-codegen/src/web_ir/emit_tsx.rs`](../../../crates/vox-codegen/src/web_ir/emit_tsx.rs), [`crates/vox-codegen/src/codegen_ts/hir_emit/mod.rs`](../../../crates/vox-codegen/src/codegen_ts/hir_emit/mod.rs).",
       "fixed_line": "- **Files:** [`crates/vox-codegen-ts/src/reactive/mod.rs`](../../../crates/vox-codegen-ts/src/reactive/mod.rs), [`crates/vox-codegen/src/web_ir/emit_tsx.rs`](../../../crates/vox-codegen/src/web_ir/emit_tsx.rs), [`crates/vox-codegen-ts/src/hir_emit/mod.rs`](../../../crates/vox-codegen-ts/src/hir_emit/mod.rs).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "db78ea25f2846e9324e382ad14db568170a1325b12313427ab2337de093772ff"
     },
     {
       "id": "GD2-0972",
       "fix_commit": "b670b4a62",
       "doc_path": "docs/src/reference/oratio-speech.md",
-      "stale_line": "- `crates/vox-codegen/src/codegen_ts/` \u2014 `Speech.transcribe` stub",
-      "fixed_line": "- `crates/vox-codegen-ts/src/` \u2014 `Speech.transcribe` stub",
+      "stale_line": "- `crates/vox-codegen/src/codegen_ts/` — `Speech.transcribe` stub",
+      "fixed_line": "- `crates/vox-codegen-ts/src/` — `Speech.transcribe` stub",
       "label": "drift",
       "reviewed_by": "agent:claude-2026-11-19",
       "resolver_hint_stale_flagged": false,
@@ -309,34 +330,37 @@
       "stale_line": "| `crates/vox-mens/src/commands/mens/merge_weights.rs` | Merge Burn LoRA checkpoints into a Burn `VoxTransformer` | ~120 |",
       "fixed_line": "| `vox-mens (removed) src/commands/mens/merge_weights.rs` | Merge Burn LoRA checkpoints into a Burn `VoxTransformer` | ~120 |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "bda9956487f18e1dbb2aa95ef66cb25d7c0d3e495c7126412b497d2f917e05a0"
     },
     {
       "id": "GD2-1018",
       "fix_commit": "5463bc16c",
       "doc_path": "docs/src/architecture/mesh-phase1-language-spine-plan-2026.md",
-      "stale_line": "- `crates/vox-compiler/src/ast/decl/fundecl.rs` \u2014 add `is_remote: bool`, `with_id: Option<HirExpr>`.",
-      "fixed_line": "- `crates/vox-ast/src/decl/fundecl.rs` \u2014 add `is_remote: bool`, `with_id: Option<HirExpr>`.",
+      "stale_line": "- `crates/vox-compiler/src/ast/decl/fundecl.rs` — add `is_remote: bool`, `with_id: Option<HirExpr>`.",
+      "fixed_line": "- `crates/vox-ast/src/decl/fundecl.rs` — add `is_remote: bool`, `with_id: Option<HirExpr>`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "0892d17515076ebcd521b5dc2041de00c75fcdfef58343cdf725ce1cfe43e13d"
     },
     {
       "id": "GD2-1032",
       "fix_commit": "5463bc16c",
       "doc_path": "docs/src/architecture/vox-gui-scientia-coverage-audit-2026.md",
-      "stale_line": "**Pipeline A \u2014 deep-research runtime** (`crates/vox-dei-shim/src/research/orchestrator/pipeline.rs`). The GUI",
-      "fixed_line": "**Pipeline A \u2014 deep-research runtime** (`crates/vox-research-shim/src/research/orchestrator/pipeline.rs`). The GUI",
+      "stale_line": "**Pipeline A — deep-research runtime** (`crates/vox-dei-shim/src/research/orchestrator/pipeline.rs`). The GUI",
+      "fixed_line": "**Pipeline A — deep-research runtime** (`crates/vox-research-shim/src/research/orchestrator/pipeline.rs`). The GUI",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "e41a15d1442ac0f3367ed801f39cf11cb5921f37f557fc9c0ca2b7b30b20a2ad"
     },
     {
       "id": "GD2-1045",
@@ -357,10 +381,11 @@
       "stale_line": "4. **Sherpa split:** Codegen + [`vox-tauri-sherpa`](../../../crates/vox-tauri-sherpa/) own Rust registration, ACL, and TS invoke surface; Kotlin/Swift on-device backends are separate port tasks until wired into the `transcribe` command.",
       "fixed_line": "4. **Sherpa split:** Codegen + [`vox-tauri-stt`](../../../crates/vox-tauri-stt/) own Rust registration, ACL, and TS invoke surface; Kotlin/Swift on-device backends are separate port tasks until wired into the `transcribe` command.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "b847bbbfffa9fd7490202f92888e6fad2cbbf6c1faa02876ac1c12ac7b8fa4e0"
     },
     {
       "id": "GD2-1120",
@@ -369,10 +394,11 @@
       "stale_line": "- `crates/vox-tauri-sherpa/src/lib.rs`",
       "fixed_line": "- `crates/vox-tauri-stt/src/lib.rs`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "2c09cfe95f52c35efef6ee7f0ccbaff9747a3cacf27930d4c1f200abf3167c86"
     },
     {
       "id": "GD2-1161",
@@ -381,10 +407,11 @@
       "stale_line": "Each layer combines rule-based (deterministic, fast) and ML-based (catches paraphrased attacks). Vox's `vox-clavis` already enforces secret-egress prevention; the missing piece is **input PII detection** that *informs the routing decision* (not just blocks it).",
       "fixed_line": "Each layer combines rule-based (deterministic, fast) and ML-based (catches paraphrased attacks). Vox's `vox-secrets` already enforces secret-egress prevention; the missing piece is **input PII detection** that *informs the routing decision* (not just blocks it).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "08fce702100c8f14ce4b22733134a0301bb38e6763105f029ab8d15e4afbdd7f"
     },
     {
       "id": "GD2-1183",
@@ -393,10 +420,11 @@
       "stale_line": "- **Ludus**: owners of `vox-ludus`.",
       "fixed_line": "- **Ludus**: owners of `vox-gamify`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "d984faa647e97af31610fed077aa174b705051de50a96d8a6c0b5b3c2b09617f"
     },
     {
       "id": "GD2-1201",
@@ -405,10 +433,11 @@
       "stale_line": "| `crates/vox-runtime/src/scheduler.rs` | Actor mailbox (partial); no cron loop |",
       "fixed_line": "| `crates/vox-actor-runtime/src/scheduler.rs` | Actor mailbox (partial); no cron loop |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "c5d2bef0d81ca7eaff9b423407f70086af9addc9af70055fda1b0ac680d72aec"
     },
     {
       "id": "GD2-1231",
@@ -417,22 +446,24 @@
       "stale_line": "1. `vox-populi`, `vox-tensor`, `vox-mens` (if still present), and any other identified crate: `default = []`.",
       "fixed_line": "1. `vox-populi`, `vox-tensor`, `vox-ml-cli` (if still present), and any other identified crate: `default = []`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "7ece89a7d1316bf5a36bd5192d6735aaa83a28976bc9ddfabb66e84ac9e91f14"
     },
     {
       "id": "GD2-1256",
       "fix_commit": "3456cc901",
       "doc_path": "docs/src/ci/crate-hardening-matrix.md",
-      "stale_line": "| `vox-pm` | default | unit + `schema::migration_chain_tests` + `schema::manifest::tests` | same | Arca **manifest** (`SCHEMA_FRAGMENTS` \u2192 baseline V1); `execute_batch` only |",
-      "fixed_line": "| `vox-package` | default | unit + `schema::migration_chain_tests` + `schema::manifest::tests` | same | Arca **manifest** (`SCHEMA_FRAGMENTS` \u2192 baseline V1); `execute_batch` only |",
+      "stale_line": "| `vox-pm` | default | unit + `schema::migration_chain_tests` + `schema::manifest::tests` | same | Arca **manifest** (`SCHEMA_FRAGMENTS` → baseline V1); `execute_batch` only |",
+      "fixed_line": "| `vox-package` | default | unit + `schema::migration_chain_tests` + `schema::manifest::tests` | same | Arca **manifest** (`SCHEMA_FRAGMENTS` → baseline V1); `execute_batch` only |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "31b5de39362ac83e7a3e09553f8d8384ec3a90ca69c63d3ff473e2a12a819ab1"
     },
     {
       "id": "GD2-1268",
@@ -441,10 +472,11 @@
       "stale_line": "| `vox-pm` | `ArtifactCache` (content-addressed build cache), `VoxManifest`/`DeploySection` |",
       "fixed_line": "| `vox-package` | `ArtifactCache` (content-addressed build cache), `VoxManifest`/`DeploySection` |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "86f652e296fb9c20c98125617fbd549e6c1c65e5dc79ebf0b2c7e57dd237679c"
     },
     {
       "id": "GD2-1281",
@@ -453,10 +485,11 @@
       "stale_line": "`vox_runtime::inference_env::probe_populi_capabilities(base_url)` (and `PopuliClient::probe_capabilities`) call Ollama-compatible **`/api/tags`** and **`/api/version`**. `gpu_capable` is `Some(true)` only when version JSON (string match) suggests CUDA, ROCm, or Metal; otherwise `None` if unknown.",
       "fixed_line": "`vox_actor_runtime::inference_env::probe_populi_capabilities(base_url)` (and `PopuliClient::probe_capabilities`) call Ollama-compatible **`/api/tags`** and **`/api/version`**. `gpu_capable` is `Some(true)` only when version JSON (string match) suggests CUDA, ROCm, or Metal; otherwise `None` if unknown.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "2825d1e181e090484ace48e4175963b4f6e8d6374630c406eb8d81fcfec64a38"
     },
     {
       "id": "GD2-1283",
@@ -465,10 +498,11 @@
       "stale_line": "- `vox-mens` built with the `populi` feature: `cargo build -p vox-mens --features populi`",
       "fixed_line": "- `vox-ml-cli` built with the `populi` feature: `cargo build -p vox-ml-cli --features populi`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "a172536bab5f98d79e1abdc7f6c0693551d25ad25df44284e09b5bb2e1a63ad7"
     },
     {
       "id": "GD2-1304",
@@ -477,10 +511,11 @@
       "stale_line": "- `crates/vox-compiler/src/web_ir/emit_tsx.rs`",
       "fixed_line": "- `crates/vox-codegen/src/web_ir/emit_tsx.rs`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "3eba8b3c96a0a8a74540cac5c27267a3191159f7d225b77aab2c9267bd3fc6de"
     },
     {
       "id": "GD2-1354",
@@ -489,34 +524,37 @@
       "stale_line": "4. **Manual escalation.** `vox vcs conflicts list` materializes navigable artifact (spec Phase 2); human ack required for path-policy class (e.g., [`vox-secrets/src/spec.rs`](../../../crates/vox-secrets/src/spec.rs)).",
       "fixed_line": "4. **Manual escalation.** `vox vcs conflicts list` materializes navigable artifact (spec Phase 2); human ack required for path-policy class (e.g., [`vox-secrets/src/spec/mod.rs`](../../../crates/vox-secrets/src/spec/mod.rs)).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "da81a7ed572a939134df247b3b67847caefcde7c3ce91049ede78ff08200f2fc"
     },
     {
       "id": "GD2-1385",
       "fix_commit": "3295a3bee",
       "doc_path": "docs/src/architecture/shiki-mdbook-doc-platform-research-2026.md",
-      "stale_line": "- **Current highlight.js grammar:** [`docs/theme/highlight-vox.js`](../../theme/highlight-vox.js) \u2014 the drift-prone file to be eliminated.",
-      "fixed_line": "- **Current highlight.js grammar:** Legacy mdBook `highlight-vox.js` \u2014 retired with the Astro migration.",
+      "stale_line": "- **Current highlight.js grammar:** [`docs/theme/highlight-vox.js`](../../theme/highlight-vox.js) — the drift-prone file to be eliminated.",
+      "fixed_line": "- **Current highlight.js grammar:** Legacy mdBook `highlight-vox.js` — retired with the Astro migration.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "149e3b7e7af21079b104a3e591f82bc98c030afb81835e438c143730e3ba2579"
     },
     {
       "id": "GD2-1432",
       "fix_commit": "3295a3bee",
       "doc_path": "docs/src/architecture/vox-gui-native-roadmap-2026.md",
-      "stale_line": "- `crates/vox-compiler/src/web_ir/validate_overlay.rs` \u2014 DAG +",
-      "fixed_line": "- `crates/vox-codegen/src/web_ir/validate_overlay.rs` \u2014 DAG +",
+      "stale_line": "- `crates/vox-compiler/src/web_ir/validate_overlay.rs` — DAG +",
+      "fixed_line": "- `crates/vox-codegen/src/web_ir/validate_overlay.rs` — DAG +",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "0b604ffd406c12f0b908e4035d7d2466df06f00ded9a94a2760806e7a02ce105"
     },
     {
       "id": "GD2-1482",
@@ -525,22 +563,24 @@
       "stale_line": "## `vox-compilerd` RPC (not CLI variants)",
       "fixed_line": "### `vox-compilerd` RPC (not CLI variants)",
       "label": "benign",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "6713eafcdbe8343b78da62df77aace4baa2dbde5a2d2732563951d8f1a844afb"
     },
     {
       "id": "GD2-1507",
       "fix_commit": "3295a3bee",
       "doc_path": "docs/src/reference/external-repositories.md",
-      "stale_line": "- ADR 004 (`docs/src/adr/004-codex-arca-turso.md`) \u2014 Codex env and Turso.",
-      "fixed_line": "- ADR 004 (`docs/src/adr/004-codex-arca-turso-ssot.md`) \u2014 Codex env and Turso.",
+      "stale_line": "- ADR 004 (`docs/src/adr/004-codex-arca-turso.md`) — Codex env and Turso.",
+      "fixed_line": "- ADR 004 (`docs/src/adr/004-codex-arca-turso-ssot.md`) — Codex env and Turso.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "45313d7475243355d2ea8cd7fbf4b34b56bc1b130196f82c78f5bdddd1e2f9f8"
     },
     {
       "id": "GD2-1514",
@@ -549,22 +589,24 @@
       "stale_line": "- [`crates/vox-cli/src/commands/ai/generate.rs`](../../../crates/vox-cli/src/commands/ai/generate.rs)",
       "fixed_line": "- [`crates/vox-cli/src/commands/generate.rs`](../../../crates/vox-cli/src/commands/generate.rs)",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "31415736ba9c0771c6af206127bb094bc24c7341b319d0ba1601bbc1999b0751"
     },
     {
       "id": "GD2-1528",
       "fix_commit": "3295a3bee",
       "doc_path": "docs/src/reference/populi-coordination.md",
-      "stale_line": "- `docs/src/adr/004-codex-arca-turso.md` \u2014 Turso naming conventions",
-      "fixed_line": "- `docs/src/adr/004-codex-arca-turso-ssot.md` \u2014 Turso naming conventions",
+      "stale_line": "- `docs/src/adr/004-codex-arca-turso.md` — Turso naming conventions",
+      "fixed_line": "- `docs/src/adr/004-codex-arca-turso-ssot.md` — Turso naming conventions",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "2a15c2517991660526d5ba7c5fa7dec4e6e979b46f252f58b26c2b5a54eb57fd"
     },
     {
       "id": "GD2-1558",
@@ -573,10 +615,11 @@
       "stale_line": "2. **Local-First Analysis**: The primary consumer of `vox` telemetry is the local `vox-dei` orchestrator.",
       "fixed_line": "2. **Local-First Analysis**: The primary consumer of `vox` telemetry is the local **`vox-orchestrator`** stack (CLI + optional `vox-orchestrator-d`).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "8eb4c23e26b9c8b3bd263b81787b881c784fbe916d6d80c84e3990b6eeaa3e54"
     },
     {
       "id": "GD2-1582",
@@ -585,10 +628,11 @@
       "stale_line": "The **Distributed Execution Intelligence (DEI)** orchestrator (sometimes referred to as `vox-dei`) is the runtime engine that manages these agents and tools.",
       "fixed_line": "The **Distributed Execution Intelligence (DEI)** orchestrator (historically confused with older crate naming; canonical crate is `vox-orchestrator`) is the runtime engine that manages these agents and tools.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "087172cb71b0edf3aacf038ecb0f96827f5b3894bcba996bb5f7aa30fd02db74"
     },
     {
       "id": "GD2-1602",
@@ -597,10 +641,11 @@
       "stale_line": "- **Auto-generated file discipline.** No edits to `SUMMARY.md`, `architecture-index.md`, `research-index.md`, or `feed.xml`. The howto in `docs/src/howto/grand-network-quickstart.md` is a hand-authored content file that the indexer will pick up on the next regeneration.",
       "fixed_line": "- **Auto-generated file discipline.** No edits to `SUMMARY.md`, `architecture-index.md`, `research-index.md`, or `feed.xml`. The howto in `docs/src/how-to/grand-network-quickstart.md` is a hand-authored content file that the indexer will pick up on the next regeneration.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "5049fab66a981c7a6eb05fa9cc956a2654a297d8a3576d994b795a1eadc65252"
     },
     {
       "id": "GD2-1631",
@@ -609,10 +654,11 @@
       "stale_line": "4. Extend existing `vox ci clavis-parity` to cross-check in the reverse direction: every `SecretId` that carries the `llm` tag has exactly one referencing entry in `providers.v1.yaml`.",
       "fixed_line": "4. Extend existing `vox ci secrets-parity` to cross-check in the reverse direction: every `SecretId` that carries the `llm` tag has exactly one referencing entry in `providers.v1.yaml`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "73085f2343961c0d0d899049df5dc98365ed7193492de6b85002c1c734608894"
     },
     {
       "id": "GD2-1639",
@@ -630,25 +676,27 @@
       "id": "GD2-1645",
       "fix_commit": "c2c1b9f2c",
       "doc_path": "docs/src/architecture/ludus-identity-github-integration-research-2026.md",
-      "stale_line": "`vox-clavis` (`spec/ids.rs`) has `VoxDbUrl` and `VoxDbToken` secrets \u2014 these suggest Turso/libsql remote sync capability exists in `vox-db`, but it is **not plumbed into the gamification write paths yet**.",
-      "fixed_line": "`vox-secrets` (`spec/ids.rs`) has `VoxDbUrl` and `VoxDbToken` secrets \u2014 these suggest Turso/libsql remote sync capability exists in `vox-db`, but it is **not plumbed into the gamification write paths yet**.",
+      "stale_line": "`vox-clavis` (`spec/ids.rs`) has `VoxDbUrl` and `VoxDbToken` secrets — these suggest Turso/libsql remote sync capability exists in `vox-db`, but it is **not plumbed into the gamification write paths yet**.",
+      "fixed_line": "`vox-secrets` (`spec/ids.rs`) has `VoxDbUrl` and `VoxDbToken` secrets — these suggest Turso/libsql remote sync capability exists in `vox-db`, but it is **not plumbed into the gamification write paths yet**.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "7953a295a57d52be736a64d47a5dcb07618aca4990bb9b02f3079bb40faa3412"
     },
     {
       "id": "GD2-1701",
       "fix_commit": "c2c1b9f2c",
       "doc_path": "docs/src/architecture/scientia-mesh-integration-research-2026.md",
-      "stale_line": "| Secrets | `vox-clavis` | `resolve_secret(SecretId::*)` \u2014 Vault / Infisical / env |",
-      "fixed_line": "| Secrets | `vox-secrets` | `resolve_secret(SecretId::*)` \u2014 Vault / Infisical / env |",
+      "stale_line": "| Secrets | `vox-clavis` | `resolve_secret(SecretId::*)` — Vault / Infisical / env |",
+      "fixed_line": "| Secrets | `vox-secrets` | `resolve_secret(SecretId::*)` — Vault / Infisical / env |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "eee65250ac0c9d86a034df5020629b9879a50184e7e6c9610a1760a72c67154b"
     },
     {
       "id": "GD2-1702",
@@ -669,10 +717,11 @@
       "stale_line": "1. Edit [`docs/src/reference/populi.md`](populi.md) and [`docs/src/reference/clavis-ssot.md`](clavis-ssot.md) first (contract SSOT).",
       "fixed_line": "1. Edit [`docs/src/reference/populi.md`](populi.md) and [`docs/src/reference/secrets-ssot.md`](secrets-ssot.md) first (contract SSOT).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "6d5437fda32c40374becc62545ebae2d65ff194f6a9cee031cc06ddb7c976ceb"
     },
     {
       "id": "GD2-1869",
@@ -681,10 +730,11 @@
       "stale_line": "| **Security/Secrets**| `vox-clavis` | Secret management, API key resolution. |",
       "fixed_line": "| **Security/Secrets**| `vox-secrets` | Secret management, API key resolution. |",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "0a96489c4d36c4f74548c22be8874d2e54851875adf86dc1683c466e3526476b"
     },
     {
       "id": "GD2-1879",
@@ -693,10 +743,11 @@
       "stale_line": "- **Secret plane** (`vox-clavis`, Infisical / Vault / cloudless vault). Not a Vox-owned persistence tier; Clavis mediates access.",
       "fixed_line": "- **Secret plane** (`vox-secrets`, Infisical / Vault / cloudless vault). Not a Vox-owned persistence tier; vox-secrets mediates access.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "9f831146286e26ff2f22d263c73f99e594f7d8e925c132b427b64d149ad60341"
     },
     {
       "id": "GD2-1900",
@@ -705,10 +756,11 @@
       "stale_line": "- Add **`vox-clavis sync`** with X25519-sealed-box pairing so secrets installed on one mesh node propagate to a user's other nodes without re-entry.",
       "fixed_line": "- Add **`vox secrets sync`** with X25519-sealed-box pairing so secrets installed on one mesh node propagate to a user's other nodes without re-entry.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "1fe8762b2965375ec5989cffa84fc2795869d412955cef5168bd547743d37914"
     },
     {
       "id": "GD2-1909",
@@ -717,10 +769,11 @@
       "stale_line": "- *Operation.* Decide: if secret, add `SecretId::TogetherFinetuneModel` to `crates/vox-clavis/src/spec/registry/llm.rs` and migrate. If it is non-secret model name, add to `OPERATOR_TUNING_ENVS` in `crates/vox-clavis/src/lib.rs` (line ~59).",
       "fixed_line": "- *Operation.* Decide: if secret, add `SecretId::TogetherFinetuneModel` to `crates/vox-secrets/src/spec/registry/llm.rs` and migrate. If it is non-secret model name, add to `OPERATOR_TUNING_ENVS` in `crates/vox-secrets/src/lib.rs` (line ~59).",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "2fb71e5656e42bce6114b25ffd3dabd3a78b601ac0ec15647d9d7ac0c4f25c02"
     },
     {
       "id": "GD2-2006",
@@ -729,10 +782,11 @@
       "stale_line": "Sign in for **VoxDB / Turso** cloud sync: writes URL + token to the OS keyring (`vox-clavis-env` / `turso-url`, `turso-token`) and optional `account_id` + `clavis_backend` to `~/.vox/login.toml`. Same implementation as `vox auth connect`, `vox auth login`, and `vox clavis login`.",
       "fixed_line": "Sign in for **VoxDB / Turso** cloud sync: writes URL + token to the OS keyring (`vox-secrets-env` / `turso-url`, `turso-token`) and optional `account_id` + `secrets_backend` to `~/.vox/login.toml`. Same implementation as `vox auth connect`, `vox auth login`, and `vox secrets login`.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "82a7ec35c815f4b5514ceaa970e2b367cb290fc4a9579c8a4b75b6b63f560054"
     },
     {
       "id": "GD2-2026",
@@ -765,10 +819,11 @@
       "stale_line": "4. Update this doc at `docs/src/reference/clavis-ssot.md`",
       "fixed_line": "4. Update this doc at `docs/src/reference/secrets-ssot.md`",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "bb8977d6e6aa0b13d2fb9b833a23d2cf3066ff79bbe93c3af68694cc701b3181"
     },
     {
       "id": "GD2-2112",
@@ -777,10 +832,11 @@
       "stale_line": "- [x] MODIFY `crates/vox-ludus/src/db/mod.rs`:",
       "fixed_line": "- [x] MODIFY `crates/vox-gamify/src/db/mod.rs`:",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": true,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "73b65ae0dd55dbd370853627b7e91f7046fe4d904b95a98a26e04a4af78253d9"
     },
     {
       "id": "GD2-2214",
@@ -789,10 +845,11 @@
       "stale_line": "Vox interactive UI components are defined with the `@island` decorator. They look and feel like React components but are compiled and hydrated for maximum performance.",
       "fixed_line": "Vox UI components are declared with the `component` keyword. The body holds state, derived values, effects, and a `view:` expression that produces the rendered tree.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "684f4867620eeeeb37b7a088757d4e4d94de94002b55fd78d237a7a9b49fab3f"
     },
     {
       "id": "GD2-2268",
@@ -801,17 +858,18 @@
       "stale_line": "- **[Explanation: Vox Web Architecture and TypeScript Interop](../architecture/vox-web-stack-ssot.md)**: SSOT explaining the compilation boundaries between Vox AST and `.tsx` file emission.",
       "fixed_line": "- **[Explanation: Vox Web Architecture and TypeScript Interop](../reference/vox-web-stack.md)**: SSOT explaining the compilation boundaries between Vox AST and `.tsx` file emission.",
       "label": "drift",
-      "reviewed_by": "agent:claude-2026-11-19",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion."
+      "notes": "Labelled against HEAD: drift = stale line wrong at HEAD and fixed line right; benign = stale line was not wrong. Agent review; a human must re-confirm before this counts toward bot promotion.",
+      "case_sha256": "210c40fbc1584f2db3a9250493a3667defb790f00a146089fe9f3e5be319c373"
     },
     {
       "id": "GD2-2354",
       "fix_commit": "33e1329bf",
       "doc_path": "docs/src/architecture/vox-packaging-research-findings-2026.md",
       "stale_line": "- Runtime behavior for `vox install` is an explicit hard error in [crates/vox-cli/src/commands/install.rs](../../../crates/vox-cli/src/commands/install.rs).",
-      "fixed_line": "- **Historical (pre\u20112026 wave):** `Install` had been a hidden migration-error variant; that shim is removed.",
+      "fixed_line": "- **Historical (pre‑2026 wave):** `Install` had been a hidden migration-error variant; that shim is removed.",
       "label": "drift",
       "reviewed_by": "agent:claude-2026-11-19",
       "resolver_hint_stale_flagged": true,
@@ -822,8 +880,8 @@
       "id": "GD2-2506",
       "fix_commit": "925f74ee6",
       "doc_path": "docs/src/reference/populi-lora-ownership.md",
-      "stale_line": "- [`populi-training-ssot.md`](populi-training-ssot.md) \u2014 CLI, kernels, manifests, CI commands.",
-      "fixed_line": "- [`populi-training.md`](populi-training.md) \u2014 CLI, kernels, manifests, CI commands.",
+      "stale_line": "- [`populi-training-ssot.md`](populi-training-ssot.md) — CLI, kernels, manifests, CI commands.",
+      "fixed_line": "- [`populi-training.md`](populi-training.md) — CLI, kernels, manifests, CI commands.",
       "label": "drift",
       "reviewed_by": "agent:claude-2026-11-19",
       "resolver_hint_stale_flagged": false,
@@ -837,10 +895,11 @@
       "stale_line": "- Published QLoRA adapters: Qwen3 0.6B, 1.7B, and 4B under `brbrainerd/vox-mens-*`.",
       "fixed_line": "- Published QLoRA adapters: Qwen3 0.6B, 1.7B, and 4B under `vox-foundation/vox-mens-*`.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "b6c9196c62d29338f6df2cfbbf3925ce70913d20bfd48cbbf00d72c2a7d064e0"
     },
     {
       "id": "GD2-2526",
@@ -849,10 +908,11 @@
       "stale_line": "| Local model training (`vox mens`) | Prototype | Metal, CUDA and CPU training, with adapters on [Hugging Face](https://huggingface.co/brbrainerd/vox-mens-index). |",
       "fixed_line": "| Local model training (`vox mens`) | Prototype | Metal, CUDA and CPU training, with adapters on [Hugging Face](https://huggingface.co/vox-foundation/vox-mens-index). |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "fc122e05fbffe09dba3c39172772a0ec4e448a6aa68ead78674c0a0a7d6cfefa"
     },
     {
       "id": "GD2-2536",
@@ -861,10 +921,11 @@
       "stale_line": "- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `brbrainerd/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.",
       "fixed_line": "- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `vox-foundation/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "228bb573af894d4088879eb372b9564be95287790449bb14e62590258f0f1519"
     },
     {
       "id": "GD2-2546",
@@ -873,10 +934,11 @@
       "stale_line": "| `architecture/subsystems/*.generated.md` & polyglot `docs/wiki/*.md` | `vox ci wiki-sync` (`--polyglot`, `--heal`) | `docs/src/architecture/layers.toml` + `Cargo.toml` (or polyglot source/manifests) |",
       "fixed_line": "| `architecture/subsystems/*.generated.md` & polyglot pages in the repo docs root (`docs/src/openwiki/` on Vox) | `vox ci wiki-sync` (`--polyglot`, `--heal`) | `docs/src/architecture/layers.toml` + `Cargo.toml` (or polyglot source/manifests) |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "28b1cb9e08d83ee9e2fd8b5a37ddd6ecdc2bc8340faab7da3afa17d2ae040c9a"
     },
     {
       "id": "GD2-2556",
@@ -885,22 +947,24 @@
       "stale_line": "| `toestub-self-apply` | `cargo build -p vox-code-audit --release` then full-repo `toestub` scan (replaces `scripts/toestub_self_apply.*`) |",
       "fixed_line": "| `toestub-self-apply` | `cargo build -p vox-code-audit --release` then full-repo code-audit scan |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "54e366ed0051fb5392b9d3d7d7d27baca9dcac04af2d205d0ecd835c80d48bda"
     },
     {
       "id": "GD2-2566",
       "fix_commit": "77347841b",
       "doc_path": "docs/src/tutorials/tut-deep-research-and-scientia.mdx",
-      "stale_line": "| **`Index Now` (`Repo-Local KB`)** | `docs/wiki/` in the active repo | Yes \u2014 instant BM25 + HNSW + Graphify recall | Verified architecture notes, benchmark takeaways, repo decisions |",
-      "fixed_line": "| **`Index Now` (`Repo-Local KB`)** | the active repo's docs root (`docs/src/` on Vox) | Yes \u2014 instant BM25 + HNSW + Graphify recall | Verified architecture notes, benchmark takeaways, repo decisions |",
+      "stale_line": "| **`Index Now` (`Repo-Local KB`)** | `docs/wiki/` in the active repo | Yes — instant BM25 + HNSW + Graphify recall | Verified architecture notes, benchmark takeaways, repo decisions |",
+      "fixed_line": "| **`Index Now` (`Repo-Local KB`)** | the active repo's docs root (`docs/src/` on Vox) | Yes — instant BM25 + HNSW + Graphify recall | Verified architecture notes, benchmark takeaways, repo decisions |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "8ee056a59a5c236a1bebef0216d78ca6bc1230511f2b43709759df7d50e997b3"
     },
     {
       "id": "GD2-2576",
@@ -909,10 +973,11 @@
       "stale_line": "| **Layer 3: Repo-Local Wiki** | `docs/wiki/` + `.vox/cache/` (or `--read-only` `~/.vox/repos/<id>/`) | Tracked Markdown + gitignored shards | Repo OpenWiki 5-layer hubs, local architecture decisions, symbol citations |",
       "fixed_line": "| **Layer 3: Repo-Local Wiki** | the repo's docs root (`docs/src/` on Vox, else `docs/wiki/` if present, else `docs/`) + `.vox/cache/` (or `--read-only` `~/.vox/repos/<id>/`) | Tracked Markdown + gitignored shards | Repo OpenWiki 5-layer hubs, local architecture decisions, symbol citations |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "ffdd75acd9318ab3ca50edb99247f1cb3c49261327aebd4e40fbad2f9de1c73e"
     },
     {
       "id": "GD2-2586",
@@ -921,10 +986,11 @@
       "stale_line": "Run Prior-Art Preflight, steer `+1 Wave Refinement`, and stage `arXiv.org` bundles in [Deep Research, Preflight &amp; Scientia Publication](tut-deep-research-and-scientia.mdx).",
       "fixed_line": "Run Prior-Art Preflight, steer waves, and stage `arXiv.org` bundles in [Deep Research &amp; Scientia](tut-deep-research-and-scientia.mdx).",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "382cb6319400944db73b59c0cec7c107ecda52dc916ade54294a98fe4413af3e"
     },
     {
       "id": "GD2-2596",
@@ -943,12 +1009,13 @@
       "fix_commit": "c2edb14ae",
       "doc_path": "docs/src/architecture/where-things-live.md",
       "stale_line": "| [`vox-graph-reader`](../../../crates/vox-graph-reader/) | Vox Graph structural reader: BFS traversal, shortest path, god-nodes ranking, and cross-manifest diff. |",
-      "fixed_line": "| [`vox-graph-reader`](../../../crates/vox-graph-reader/) | Polyglot Graphify structural reader & AST/Markdown/SQL/API extractor (`polyglot`, `polyglot_edges`), Code \u2194 Doc \u2194 Decision cross-edges, BFS/shortest-path, god-nodes ranking, and Personalized PageRank (`personalized_pagerank`). |",
+      "fixed_line": "| [`vox-graph-reader`](../../../crates/vox-graph-reader/) | Polyglot Graphify structural reader & AST/Markdown/SQL/API extractor (`polyglot`, `polyglot_edges`), Code ↔ Doc ↔ Decision cross-edges, BFS/shortest-path, god-nodes ranking, and Personalized PageRank (`personalized_pagerank`). |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "47ae4bb9ef523bcc53318f4b929d7d2163417ac84772c0c246e8ec1dde281755"
     },
     {
       "id": "GD2-2616",
@@ -957,10 +1024,11 @@
       "stale_line": "| [`vox-repository`](../../../crates/vox-repository/) | Repository discovery, stable identity, layout probes, and agent scope helpers for external and internal Vox workspaces. |",
       "fixed_line": "| [`vox-repository`](../../../crates/vox-repository/) | Repository discovery, Two-Tier Hybrid onboarding (`onboard_repository_harness`), `.vox/repositories.yaml` multi-repo catalog, zero-footprint `--read-only` cache layout, and cross-repo read/query helpers. |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "ebe696ca99de725786598d39f532220d1fa27d8708d5e571566b73859387c3ce"
     },
     {
       "id": "GD2-2626",
@@ -969,22 +1037,24 @@
       "stale_line": "| [`vox-db`](../../../crates/vox-db/) | Codex / VoxDb facade: schema migrations, store ops, Turso/libSQL access for the Vox workspace. |",
       "fixed_line": "| [`vox-db`](../../../crates/vox-db/) | Codex / VoxDb facade: schema migrations, partitioned `(repository_id, corpus_tier)` KB/search store ops, `kb_heal_proposals` staging, Turso/libSQL access for the Vox workspace. |",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "18302dc0df64843b35c0cd625b4a84fbd1765f3ce2695da591779179e8f9fb18"
     },
     {
       "id": "GD2-2636",
       "fix_commit": "0ebdbd782",
       "doc_path": "docs/src/architecture/agentic-vcs-automation-impl-plan-phase3-2026.md",
-      "stale_line": "**Tech stack:** `axum` 0.8 (already a dep), `askama` for templates if not already present, `tokio::sync::broadcast` for the telemetry channel, `tracing-subscriber` 0.3 (likely already used somewhere \u2014 check), no new client-side framework \u2014 HTMX over the existing dashboard's HTML surface.",
-      "fixed_line": "**Tech stack:** `axum` 0.8 (already a dep), `askama` for templates if not already present, `tokio::sync::broadcast` for the telemetry channel, `tracing-subscriber` 0.3 (likely already used somewhere \u2014 check), WebSocket streams over the existing dashboard's React surface.",
+      "stale_line": "**Tech stack:** `axum` 0.8 (already a dep), `askama` for templates if not already present, `tokio::sync::broadcast` for the telemetry channel, `tracing-subscriber` 0.3 (likely already used somewhere — check), no new client-side framework — HTMX over the existing dashboard's HTML surface.",
+      "fixed_line": "**Tech stack:** `axum` 0.8 (already a dep), `askama` for templates if not already present, `tokio::sync::broadcast` for the telemetry channel, `tracing-subscriber` 0.3 (likely already used somewhere — check), WebSocket streams over the existing dashboard's React surface.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "4f9971050f5e9614cd573ebc86c6cf717e61064f2242ee37ba1e33a39a463b61"
     },
     {
       "id": "GD2-2646",
@@ -993,10 +1063,11 @@
       "stale_line": "`/Users/brbrainerd/dev/vox/.vox/cache/graphify/` on 2026-09-04:",
       "fixed_line": "`.vox/cache/graphify/` on 2026-09-04:",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "583f5c76a2fc76f44f380e10e752d2412205b0ae8e7db78e95169e66aa0fc37d"
     },
     {
       "id": "GD2-2656",
@@ -1017,10 +1088,11 @@
       "stale_line": "**Working directory.** Worktree at `C:\\Users\\Owner\\vox\\.claude\\worktrees\\zealous-ardinghelli-b01e11`. All paths in this plan are relative to the repo root.",
       "fixed_line": "**Working directory.** Worktree at `.claude/worktrees/zealous-ardinghelli-b01e11`. All paths in this plan are relative to the repo root.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "7e87ab70ee026b68378b2b771bde6d97530b1bb4983c697e8ce176bdf36596f1"
     },
     {
       "id": "GD2-2676",
@@ -1029,10 +1101,11 @@
       "stale_line": "**Working directory.** Worktree at `C:\\Users\\Owner\\vox\\.claude\\worktrees\\zealous-ardinghelli-b01e11`. All paths below are relative to this worktree.",
       "fixed_line": "**Working directory.** Worktree at `.claude/worktrees/zealous-ardinghelli-b01e11`. All paths below are relative to this worktree.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "cd58d1b480f010e9393311e8b8583553bcba3384ac6f8e35c4511dcf2b26fdea"
     },
     {
       "id": "GD2-2686",
@@ -1041,10 +1114,11 @@
       "stale_line": "## 1. Four-Repository Physical Topology (`~/dev`)",
       "fixed_line": "## 1. Hybrid Four-Repository Federation Topology (`.vox/repositories.yaml`)",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "9b3ad4a4926de213e207092f205a27cbb2ac0d2bbe0c4e6de8330b7b5546ea31"
     },
     {
       "id": "GD2-2696",
@@ -1053,22 +1127,24 @@
       "stale_line": "**Working directory.** Worktree at `C:\\Users\\Owner\\vox\\.claude\\worktrees\\brave-tharp-b57e7b`. All paths below are relative to this worktree.",
       "fixed_line": "**Working directory.** Worktree at `.claude/worktrees/brave-tharp-b57e7b`. All paths below are relative to this worktree.",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "c15837c31ddd08efcaca4d40d295e83c178005e8a1caab555741446320c263fd"
     },
     {
       "id": "GD2-2706",
       "fix_commit": "e9c70f945",
       "doc_path": "docs/src/architecture/portfolio-domain-gap-audit-research-2026.md",
-      "stale_line": "We audited the active repository portfolio under `~/dev` against `/Users/brbrainerd/dev/vox` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0\u20134 / Phases 01\u201354):",
-      "fixed_line": "We audited the active repository portfolio under `~/dev` against `.` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0\u20134 / Phases 01\u201354):",
+      "stale_line": "We audited the active repository portfolio under `~/dev` against `/Users/brbrainerd/dev/vox` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):",
+      "fixed_line": "We audited the active repository portfolio under `~/dev` against `.` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):",
       "label": "benign",
-      "reviewed_by": "agent:gemini-neon-2026-12-09",
+      "reviewed_by": "human:brbrainerd-2026-12-25",
       "resolver_hint_stale_flagged": false,
       "resolver_hint_fixed_flagged": false,
-      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09."
+      "notes": "Benign editorial/wording fix mined from historical commit. Reviewed by agent:gemini-neon-2026-12-09.",
+      "case_sha256": "608896aa659283901b48db965283abf7dec1de9d012b120fae5c19ecfb8726c1"
     }
   ]
 }

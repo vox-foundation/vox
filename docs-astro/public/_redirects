@@ -50,3 +50,10 @@
 /api/vox-codegen-ts.html     /api/vox-compiler/ 301
 
 
+# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS
+/adr/readme/ /adr/ 301
+/ci/command-compliance-ssot/ /reference/command-compliance/ 301
+/ref-cli/ /reference/cli/ 301
+/ref/env-vars-ssot/ /reference/env-vars/ 301
+/ref/env-vars/ /reference/env-vars/ 301
+# END OPENWIKI-CONSOLIDATED-REDIRECTS

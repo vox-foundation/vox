@@ -1,7 +1,6 @@
 //! Docs reality audit finding generation, deduplication, and metrics computation.
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
 use super::types::ResolvedMention;
@@ -79,7 +78,6 @@ pub struct MetricsFile {
 
 /// Compute a deterministic 64-character SHA-256 fingerprint for a mention.
 pub fn compute_fingerprint(mention: &ResolvedMention) -> String {
-    let mut hasher = Sha256::new();
     let key = format!(
         "{}:{}:{:?}:{}",
         mention.extracted.source_file,
@@ -87,9 +85,7 @@ pub fn compute_fingerprint(mention: &ResolvedMention) -> String {
         mention.extracted.kind,
         mention.extracted.line_number
     );
-    hasher.update(key.as_bytes());
-    let hash = hasher.finalize();
-    hash.iter().map(|b| format!("{:02x}", b)).collect()
+    vox_crypto::hex_encode(&vox_crypto::interop_sha256(key.as_bytes()))
 }
 
 /// Convert actionable deficits into deduplicated findings.

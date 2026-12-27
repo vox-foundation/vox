@@ -193,6 +193,14 @@ fn resolve_daemon_profile() -> anyhow::Result<vox_orchestrator_mcp::profiles::Ac
         .map_err(|e| anyhow::anyhow!("{e} (VOX_PROFILE)"))
 }
 
+struct KbRefreshCancelOnDrop(vox_orchestrator_mcp::kb_tools::auto_refresh::KbRefreshCancelToken);
+
+impl Drop for KbRefreshCancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
 async fn async_main() -> anyhow::Result<()> {
     vox_foundation::tracing::try_init_from_default_env_stderr();
     let active_profile = resolve_daemon_profile()?;
@@ -247,6 +255,8 @@ async fn async_main() -> anyhow::Result<()> {
         profile.clone(),
         daemon_steps::plugins_install_dir(std::env::var("VOX_PLUGINS_DIR").ok()),
     );
+    ctx.is_stdio_oneshot = is_stdio;
+    let _kb_cancel_guard = KbRefreshCancelOnDrop(ctx.kb_refresh_cancel.clone());
     let outcome = boot_plan::run_boot_plan(
         daemon_steps::DAEMON_STEPS,
         &mut ctx,
@@ -274,6 +284,8 @@ async fn async_main() -> anyhow::Result<()> {
     state.set_boot_report(outcome.report);
     let orch = ctx.orch.clone();
     let repository_id = ctx.repository_id.clone();
+    let kb_refresh_cancel = ctx.kb_refresh_cancel.clone();
+    let kb_refresh_handle = ctx.kb_refresh_handle.take();
 
     // Serve orch.tool_call / orch.resolve_approval / orch.list_pending_approvals
     // against this same ServerState so the GUI runs tools + resolves HITL
@@ -335,6 +347,10 @@ async fn async_main() -> anyhow::Result<()> {
         if e.downcast_ref::<vox_orchestrator_mcp::http_gateway::bind_policy::BindPolicyError>()
             .is_some()
         {
+            kb_refresh_cancel.cancel();
+            if let Some(ref handle) = kb_refresh_handle {
+                let _ = handle.shutdown(std::time::Duration::from_secs(2)).await;
+            }
             return Err(e.context("MCP HTTP gateway bind policy refused to start"));
         }
         tracing::error!(error = %e, "Failed to spawn HTTP gateway");
@@ -365,6 +381,8 @@ async fn async_main() -> anyhow::Result<()> {
 
     // SIGINT / SIGTERM graceful shutdown listener
     let shutdown_sup = local_supervisor.clone();
+    let shutdown_kb_cancel = kb_refresh_cancel.clone();
+    let shutdown_kb_handle = kb_refresh_handle.clone();
     tokio::spawn(async move {
         #[cfg(unix)]
         {
@@ -390,11 +408,15 @@ async fn async_main() -> anyhow::Result<()> {
             let _ = tokio::signal::ctrl_c().await;
             tracing::info!("vox-orchestrator-d received Ctrl+C, stopping local models...");
         }
+        shutdown_kb_cancel.cancel();
+        if let Some(ref handle) = shutdown_kb_handle {
+            let _ = handle.shutdown(std::time::Duration::from_secs(2)).await;
+        }
         shutdown_sup.on_last_lease_or_shutdown(true).await;
         std::process::exit(0);
     });
 
-    if let Some((listener, bind)) = tcp_listener_and_bind {
+    let serve_result = if let Some((listener, bind)) = tcp_listener_and_bind {
         orch_daemon::serve_listener_with_extra(
             listener,
             bind,
@@ -406,7 +428,12 @@ async fn async_main() -> anyhow::Result<()> {
         .await
     } else {
         orch_daemon::run_stdio_server_with_extra(repository_id, orch, extra).await
+    };
+    kb_refresh_cancel.cancel();
+    if let Some(ref handle) = kb_refresh_handle {
+        let _ = handle.shutdown(std::time::Duration::from_secs(2)).await;
     }
+    serve_result
 }
 
 struct LocalSupervisorDispatch(Arc<vox_orchestrator_mcp::local_supervisor::LocalModelSupervisor>);

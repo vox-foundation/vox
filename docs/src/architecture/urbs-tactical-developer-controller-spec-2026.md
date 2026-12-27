@@ -2,7 +2,7 @@
 title: "URBS Tactical Developer Controller & Zero-Hop Code/Agent Governance Specification (2026)"
 description: "Architecture specification for Milestone v4.9 (Phases 271–276): transforming VRBS from an ambient visualizer into a daily developer controller with zero-hop inline diff/diagnostic loupes, multi-agent collision radar, clickable viaduct contracts, hard agent scope fencing, milestone time-scrubbing, and split-dock workbench integration."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

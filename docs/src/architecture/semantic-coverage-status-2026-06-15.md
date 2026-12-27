@@ -2,7 +2,7 @@
 title: "Semantic Coverage — Honest Status (2026-06-15)"
 description: "Verified accounting of the semantic test-coverage initiative: what is proven, what is merely reached-but-unproven, what was actually tested vs what remains exigent."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

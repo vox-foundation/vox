@@ -8,7 +8,7 @@ export interface OpenWikiDiffPaneProps {
   busyAction: string | null;
   onChangeMarkdown: (val: string | null) => void;
   onAction: (
-    action: 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject',
+    action: 'wiki_heal_approve' | 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject',
     proposalId: string,
     supersededBy?: string,
   ) => void;
@@ -22,6 +22,17 @@ export function OpenWikiDiffPane({
   onAction,
 }: OpenWikiDiffPaneProps) {
   const [supersededByInput, setSupersededByInput] = React.useState('');
+
+  React.useEffect(() => {
+    setSupersededByInput('');
+  }, [proposal.id]);
+
+  const isEditing = editingMarkdown !== null;
+  const isTerminal =
+    proposal.status === 'applied' ||
+    proposal.status === 'rejected' ||
+    proposal.status === 'demoted' ||
+    proposal.status === 'demoted_to_legacy';
   const diffCols = useMemo(
     () =>
       splitDiffColumns(
@@ -64,12 +75,14 @@ export function OpenWikiDiffPane({
             <span
               key={label}
               className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${
-                ok === false
-                  ? 'border-(--color-status-error)/50 bg-(--color-status-error)/12 text-(--color-status-error)'
-                  : 'border-(--color-status-pass)/45 bg-(--color-status-pass)/12 text-(--color-status-pass)'
+                ok === true
+                  ? 'border-(--color-status-pass)/45 bg-(--color-status-pass)/12 text-(--color-status-pass)'
+                  : ok === false
+                    ? 'border-(--color-status-error)/50 bg-(--color-status-error)/12 text-(--color-status-error)'
+                    : 'border-border-subtle bg-bg-surface text-text-muted'
               }`}
             >
-              {label}: {ok === false ? 'FAIL' : 'PASS'}
+              {label}: {ok === true ? 'PASS' : ok === false ? 'FAIL' : 'UNKNOWN'}
             </span>
           ))}
         </div>
@@ -105,10 +118,23 @@ export function OpenWikiDiffPane({
       )}
 
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        {isEditing ? (
+          <span className="w-full font-mono text-[10px] text-(--color-status-warn)">
+            Exit Edit mode (&ldquo;Preview Diff&rdquo;) to approve, apply, demote, or reject the proposed patch without discarding edits.
+          </span>
+        ) : null}
+        <Button
+          data-testid={`openwiki-approve-proposal-${proposal.id}`}
+          className="text-[11px]"
+          disabled={busyAction !== null || isEditing || proposal.status !== 'pending'}
+          onClick={() => onAction('wiki_heal_approve', proposal.id)}
+        >
+          {proposal.status === 'approved' ? 'Approved' : 'Approve'}
+        </Button>
         <Button
           data-testid={`openwiki-apply-proposal-${proposal.id}`}
           className="text-[11px]"
-          disabled={busyAction !== null}
+          disabled={busyAction !== null || isEditing || proposal.status !== 'approved'}
           onClick={() => onAction('wiki_heal_apply', proposal.id)}
         >
           Apply Patch
@@ -126,7 +152,7 @@ export function OpenWikiDiffPane({
           <Button
             data-testid={`openwiki-demote-proposal-${proposal.id}`}
             className="text-[11px]"
-            disabled={busyAction !== null}
+            disabled={busyAction !== null || isEditing || isTerminal}
             onClick={() =>
               onAction(
                 'wiki_heal_demote',
@@ -149,7 +175,7 @@ export function OpenWikiDiffPane({
         <Button
           data-testid={`openwiki-reject-proposal-${proposal.id}`}
           className="text-[11px]"
-          disabled={busyAction !== null}
+          disabled={busyAction !== null || isEditing || isTerminal}
           onClick={() => onAction('wiki_heal_reject', proposal.id)}
         >
           Reject

@@ -3,8 +3,10 @@ title: "Planning critique and gap analysis"
 description: "Severity-ranked critique of prior Vox planning artifacts with root-cause analysis and explicit fix mapping into the planning corpus."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Planning critique and gap analysis

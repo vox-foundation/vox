@@ -2,6 +2,7 @@
 title: Crate Consolidation & Dependency Currency Audit (2026-06-12)
 description: Verified audit of LoC deletable by using crates (in-tree or ecosystem), under-use of existing workspace dependencies, and dependency upgrades worth taking. 10 codebase lenses + web version research, with adversarial per-finding verification (each verifier read the code and checked crate health). Includes executed quick wins, the prioritized backlog, and the verified-rejected list with reasons.
 category: "Architecture SSOTs"
+status: "research"
 ---
 
 # Crate Consolidation & Dependency Currency Audit (2026-06-12)

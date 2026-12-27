@@ -2,7 +2,7 @@
 title: "Voxup Omnibus Installer Spec"
 description: "Architecture and implementation plan for the voxup unified installer, designed to provide a hermetic, zero-dependency environment for Vox development."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # `voxup` Omnibus Installer Specification
@@ -28,7 +28,7 @@ Users will install Vox via a single command that does not require `brew`, `dpkg`
 curl --proto '=https' --tlsv1.2 -sSf https://voxlang.org/voxup | sh
 
 # Windows (PowerShell)
-Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; .\voxup.ps1
+Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; powershell -ExecutionPolicy Bypass -File .\voxup.ps1
 ```
 
 The bootstrap script is intentionally minimal. Its only job is to detect the host architecture (e.g., `x86_64-apple-darwin`, `aarch64-unknown-linux-gnu`), download the `voxup` Rust binary for that target, and execute it.

@@ -28,11 +28,18 @@ pub struct DaemonBootCtx {
     pub profile: ActiveProfile,
     pub plugins_dir: PathBuf,
     pub db: Option<Arc<vox_db::VoxDb>>,
+    /// True when `step_db` fell back to in-memory `DbConfig::Memory` instead of a persisted store.
+    pub db_is_memory_fallback: bool,
+    /// True when running in short-lived `stdio` / one-shot mode (skip background KB refresher).
+    pub is_stdio_oneshot: bool,
     pub session_manager: Option<SessionManager>,
     pub skill_registry: Option<Arc<vox_skills::SkillRegistry>>,
     pub state: Option<ServerState>,
     pub populi_remote_snapshot: Arc<RwLock<RemotePopuliSnapshot>>,
     pub populi_poll_join: Arc<Mutex<Option<tokio::task::JoinHandle<()>>>>,
+    pub kb_refresh_cancel: vox_orchestrator_mcp::kb_tools::auto_refresh::KbRefreshCancelToken,
+    pub kb_refresh_handle:
+        Option<vox_orchestrator_mcp::kb_tools::auto_refresh::KbAutoRefreshHandle>,
 }
 
 impl DaemonBootCtx {
@@ -54,11 +61,16 @@ impl DaemonBootCtx {
             start_dir: start_dir.map(Path::to_path_buf),
             plugins_dir,
             db: None,
+            db_is_memory_fallback: false,
+            is_stdio_oneshot: false,
             session_manager: None,
             skill_registry: None,
             state: None,
             populi_remote_snapshot: Arc::new(RwLock::new(RemotePopuliSnapshot::default())),
             populi_poll_join: Arc::new(Mutex::new(None)),
+            kb_refresh_cancel:
+                vox_orchestrator_mcp::kb_tools::auto_refresh::KbRefreshCancelToken::new(),
+            kb_refresh_handle: None,
         }
     }
 }
@@ -355,5 +367,116 @@ mod tests {
 
         vox_orchestrator::models::install_active_policy(None);
         vox_orchestrator::models::install_base_routing_priority(None);
+    }
+
+    #[tokio::test]
+    async fn daemon_boot_ctx_initializes_uncancelled_kb_refresh_token_and_cancels_cleanly() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(tmp.path().join("Vox.toml"), "").expect("write Vox.toml");
+        std::fs::write(
+            tmp.path().join(".git"),
+            "gitdir: /tmp/nonexistent/.git/worktrees/wt-unstamped\n",
+        )
+        .expect("write unstamped .git file");
+        let mut ctx = DaemonBootCtx::new(
+            OrchestratorConfig::for_testing(),
+            Some(tmp.path()),
+            ActiveProfile::dev(),
+            tmp.path().join("plugins"),
+        );
+        assert_eq!(
+            ctx.repository.root,
+            std::fs::canonicalize(tmp.path()).unwrap_or_else(|_| tmp.path().to_path_buf())
+        );
+        assert!(!ctx.kb_refresh_cancel.is_cancelled());
+        let db = vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+            .await
+            .expect("in-memory VoxDb");
+        ctx.db = Some(Arc::new(db));
+
+        step_server_state(&mut ctx)
+            .await
+            .expect("step_server_state");
+        assert!(
+            ctx.kb_refresh_handle.is_none(),
+            "unstamped secondary worktree must skip auto-refresh"
+        );
+        ctx.kb_refresh_cancel.cancel();
+        assert!(ctx.kb_refresh_cancel.is_cancelled());
+    }
+
+    #[tokio::test]
+    async fn step_server_state_skips_kb_auto_refresh_for_missing_search_index_stdio_and_memory_fallback()
+     {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::write(tmp.path().join("Vox.toml"), "").expect("write Vox.toml");
+        std::fs::create_dir_all(tmp.path().join(".git")).expect("mkdir .git");
+        let marker = tmp.path().join(vox_config::WORKTREE_SETUP_MARKER_REL);
+        std::fs::create_dir_all(marker.parent().unwrap()).expect("mkdir .vox");
+        std::fs::write(&marker, "worktree-setup ok\n").expect("write marker");
+
+        // 1. Profile omitting Subsystem::SearchIndex (e.g. `models`)
+        let models = ActiveProfile::resolve(&["models"]).expect("models profile");
+        assert!(!models.subsystems.contains(&Subsystem::SearchIndex));
+        let mut ctx_no_search = DaemonBootCtx::new(
+            OrchestratorConfig::for_testing(),
+            Some(tmp.path()),
+            models,
+            tmp.path().join("plugins"),
+        );
+        ctx_no_search.db = Some(Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("in-memory db"),
+        ));
+        step_server_state(&mut ctx_no_search)
+            .await
+            .expect("step_server_state");
+        assert!(
+            ctx_no_search.kb_refresh_handle.is_none(),
+            "profile without Subsystem::SearchIndex must skip auto-refresh"
+        );
+
+        // 2. stdio / one-shot mode
+        let mut ctx_stdio = DaemonBootCtx::new(
+            OrchestratorConfig::for_testing(),
+            Some(tmp.path()),
+            ActiveProfile::dev(),
+            tmp.path().join("plugins"),
+        );
+        ctx_stdio.is_stdio_oneshot = true;
+        ctx_stdio.db = Some(Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("in-memory db"),
+        ));
+        step_server_state(&mut ctx_stdio)
+            .await
+            .expect("step_server_state");
+        assert!(
+            ctx_stdio.kb_refresh_handle.is_none(),
+            "stdio/one-shot mode must skip auto-refresh"
+        );
+
+        // 3. step_db fell back to DbConfig::Memory
+        let mut ctx_mem = DaemonBootCtx::new(
+            OrchestratorConfig::for_testing(),
+            Some(tmp.path()),
+            ActiveProfile::dev(),
+            tmp.path().join("plugins"),
+        );
+        ctx_mem.db_is_memory_fallback = true;
+        ctx_mem.db = Some(Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("in-memory db"),
+        ));
+        step_server_state(&mut ctx_mem)
+            .await
+            .expect("step_server_state");
+        assert!(
+            ctx_mem.kb_refresh_handle.is_none(),
+            "memory-fallback DB must skip auto-refresh"
+        );
     }
 }

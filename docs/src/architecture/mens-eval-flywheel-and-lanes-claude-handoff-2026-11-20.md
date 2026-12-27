@@ -2,7 +2,7 @@
 title: "MENS Eval Flywheel, Architecture & Training Lanes — Claude Handoff (2026-11-20)"
 description: "Engineering handoff for Claude Code covering post-Phase-550 state, architecture expansion for codegen vs hub-and-spokes, truthful training-lane taxonomy resolution, time-to-train+eval instrumentation, missing flywheel metrics, and a gated 50 USD data-imputation plan."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "mens-training"
 domain: "ml"
 authorship: "llm-assisted"

@@ -159,6 +159,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `llm_bridge` | — |
 | `news_tools` | Unified News Publishing System tools |
 | `openclaw_tools` | OpenClaw native gateway and skill tools. |
+| `openwiki_llm` | Shared Clavis-gated async-safe OpenWiki entailment judge and prose rewriter (`HEAL-01`). |
 | `operation_capture` | Best-effort, redacted capture of every MCP tool call into `agent_operations`. |
 | `oratio_tools` | Oratio speech-to-text (Candle Whisper). |
 | `persistence_tools` | Orchestrator persistence outbox inspection helpers. |

@@ -3,8 +3,10 @@ title: "Master planning index"
 description: "Authoritative index for the planning-meta corpus, including hierarchy, read order, and ownership model."
 category: "Architecture SSOTs"
 training_eligible: true
+training_rationale: "Historical planning methodology context retained under research status."
 
 schema_type: "TechArticle"
+status: "research"
 ---
 
 # Master planning index

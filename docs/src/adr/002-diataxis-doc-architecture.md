@@ -70,7 +70,7 @@ The docs system is intentionally split:
 | Surface | Role |
 |---------|------|
 | `README.md` | short public front door |
-| `docs/src/index.md` | site landing page |
+| `docs/src/index.mdx` | site landing page |
 | `docs/src/` | published human documentation |
 | `docs/src/contributors/` | contributor-facing documentation in the book |
 | `docs/agents/` | inventories, governance, automation support |

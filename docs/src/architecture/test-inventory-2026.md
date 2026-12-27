@@ -2,7 +2,7 @@
 title: "Workspace test inventory (2026)"
 description: "Regenerable counts of Rust tests, ignores, and related harness patterns across the workspace (fully regenerated; refresh dates via git history)."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

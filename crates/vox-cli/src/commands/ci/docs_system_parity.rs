@@ -149,6 +149,11 @@ pub const GATE_PROBES: &[Probe] = &[
         needle: "audit docs --update-ledger",
     },
     Probe {
+        gate_id: "docs-self-heal",
+        source_rel: ".github/workflows/docs-self-heal.yml",
+        needle: "scripts/docs-fix-drafts.vox",
+    },
+    Probe {
         gate_id: "docs-system-parity",
         source_rel: "crates/vox-cli/src/commands/ci/run_body_helpers/ssot_drift.rs",
         needle: "docs_system_parity",
@@ -543,7 +548,7 @@ mod tests {
     fn unknown_workflow_in_where_column_fails() {
         let root = real_repo_root();
         let ssot = std::fs::read_to_string(root.join(SSOT_DOC_REL)).unwrap();
-        let mutated = ssot.replace("docs-drift-refresh.yml (weekly)", "nonexistent-wf.yml");
+        let mutated = ssot.replace("docs-drift-refresh.yml (daily)", "nonexistent-wf.yml");
         assert_ne!(mutated, ssot);
         let errs = check_parity(&root, &mutated);
         assert!(

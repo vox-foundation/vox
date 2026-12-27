@@ -2,7 +2,7 @@
 title: "T3-to-Vox Domain 2 Implementation Spec: RepetitionGuard, ToolRefusalDetector, Battery Ledger & Multi-Model Consensus (2026)"
 description: "Detailed Rust and TypeScript implementation specification for Phases 218-220: O(1) 1024-slot ring-buffer RepetitionGuard, ToolRefusalDetector auto-retry, Claude ENABLE_TOOL_SEARCH cache-write fix, Battery Unit pre-flight gate & 3-tier cost ledger, Multi-Model Consensus SSE, and ResponseQualityAnalyzer."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

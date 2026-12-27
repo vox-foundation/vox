@@ -1,7 +1,7 @@
 ---
 title: "Semantic Gap Audit — 2026-05-16"
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 # Semantic Gap Audit — 2026-05-16

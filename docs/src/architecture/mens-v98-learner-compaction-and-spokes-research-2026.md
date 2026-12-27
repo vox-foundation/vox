@@ -2,7 +2,7 @@
 title: "MENS v9.8 Context Compaction, Automatic Session-Log Learner & Gated Spoke Retraining (2026)"
 description: "Architecture and verified results for unified ContextCompactor SSOT compaction, vox.trace_event.v1 session trace logging, automatic session-log learning, frozen held-out spoke gates, and vox-foundation publication."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "mens-training"
 domain: "ml"
 authorship: "llm-assisted"

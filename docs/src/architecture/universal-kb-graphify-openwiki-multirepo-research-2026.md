@@ -2,7 +2,7 @@
 title: "Universal Multi-Repo Knowledgebase, Graphify Associative Retrieval & Self-Healing OpenWiki Research (2026)"
 description: "Architectural audit and v7.9 blueprint for repo-agnostic KB indexing, Two-Tier Hybrid multi-repo memory, Graphify Code-Doc-Decision cross-edges with Personalized PageRank, polyglot 5-layer OpenWiki synthesis, tiered self-healing docs, and a zero-mock Axis Studio converged via the 4-theme CV Flywheel."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "knowledge-base"
 domain: "knowledge"
 authorship: "llm-generated"

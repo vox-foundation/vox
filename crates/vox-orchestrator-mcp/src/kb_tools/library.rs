@@ -108,6 +108,48 @@ fn manifest_has_sources(manifest: &KbCorpusManifest) -> bool {
     !manifest.root_dirs.is_empty() || !manifest.root_files.is_empty()
 }
 
+fn sanitize_kb_segment(raw: &str) -> String {
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "default".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// Resolve the Tantivy lexical directory for `(repo_root, repository_id, tier)`.
+/// Non-primary checkouts (both stamped isolated and unstamped secondary worktrees) isolate
+/// Tantivy to `<repo_root>/.vox/cache/kb/<repository_id>/<tier>` instead of shared `data_dir()/kb/`.
+pub(crate) fn scoped_lexical_dir_for_repo(
+    repo_root: &Path,
+    repository_id: &str,
+    tier: &str,
+) -> Option<PathBuf> {
+    if vox_config::detect_worktree_kb_isolation(repo_root)
+        != vox_config::WorktreeKbIsolationMode::PrimaryCheckout
+    {
+        return Some(
+            repo_root
+                .join(".vox")
+                .join("cache")
+                .join("kb")
+                .join(sanitize_kb_segment(repository_id))
+                .join(sanitize_kb_segment(tier)),
+        );
+    }
+    lexical::default_scoped_index_dir(repository_id, tier)
+}
+
 struct ResolvedLibraryScope {
     corpus_key: String,
     lexical_dir: PathBuf,
@@ -118,13 +160,15 @@ async fn resolve_library_scope(
     repo_root: &Path,
 ) -> Result<ResolvedLibraryScope, String> {
     let manifest = KbCorpusManifest::discover_for_repo(repo_root);
+    let isolated = vox_config::detect_worktree_kb_isolation(repo_root)
+        != vox_config::WorktreeKbIsolationMode::PrimaryCheckout;
     if manifest_has_sources(&manifest) {
         let scoped_key = manifest.corpus_key();
         let scoped_state = db
             .get_kb_index_state(&scoped_key)
             .await
             .map_err(|e| format!("kb index state lookup failed: {e}"))?;
-        if scoped_state.is_none() && manifest.tier == CorpusTier::DocsSrc {
+        if !isolated && scoped_state.is_none() && manifest.tier == CorpusTier::DocsSrc {
             let legacy_state = db
                 .get_kb_index_state(KB_LIBRARY_CORPUS)
                 .await
@@ -139,7 +183,7 @@ async fn resolve_library_scope(
             }
         }
         let Some(lexical_dir) =
-            lexical::default_scoped_index_dir(&manifest.repository_id, manifest.tier.as_str())
+            scoped_lexical_dir_for_repo(repo_root, &manifest.repository_id, manifest.tier.as_str())
         else {
             return Err("no Library index directory could be resolved".into());
         };
@@ -165,13 +209,15 @@ pub async fn ensure_kb_indexed_for_repo(db: &VoxDb, repo_root: &Path) -> Result<
     if !manifest_has_sources(&manifest) {
         return Ok(false);
     }
+    let isolated = vox_config::detect_worktree_kb_isolation(repo_root)
+        != vox_config::WorktreeKbIsolationMode::PrimaryCheckout;
     let head = head_commit(repo_root).await;
     let scoped_key = manifest.corpus_key();
     let existing = db
         .get_kb_index_state(&scoped_key)
         .await
         .map_err(|e| format!("kb index state lookup failed: {e}"))?;
-    let state_opt = if existing.is_none() && manifest.tier == CorpusTier::DocsSrc {
+    let state_opt = if !isolated && existing.is_none() && manifest.tier == CorpusTier::DocsSrc {
         db.get_kb_index_state(KB_LIBRARY_CORPUS)
             .await
             .map_err(|e| format!("legacy kb index state lookup failed: {e}"))?
@@ -187,7 +233,7 @@ pub async fn ensure_kb_indexed_for_repo(db: &VoxDb, repo_root: &Path) -> Result<
         return Ok(false);
     }
     let Some(dir) =
-        lexical::default_scoped_index_dir(&manifest.repository_id, manifest.tier.as_str())
+        scoped_lexical_dir_for_repo(repo_root, &manifest.repository_id, manifest.tier.as_str())
     else {
         return Err("no Library index directory could be resolved".into());
     };
@@ -204,8 +250,58 @@ pub async fn ensure_kb_indexed_if_stale(state: &ServerState) -> Result<bool, Str
     ensure_kb_indexed_for_repo(&db, &state.repository.root).await
 }
 
+fn global_library_stamp(lib_root: &Path, manifest: &KbCorpusManifest) -> String {
+    let mut count: u64 = 0;
+    let mut total_bytes: u64 = 0;
+    let mut max_mtime_secs: u64 = 0;
+    let mut max_mtime_nanos: u32 = 0;
+    let mut entries: Vec<String> = Vec::new();
+    for entry in walkdir::WalkDir::new(lib_root)
+        .follow_links(false)
+        .into_iter()
+        .flatten()
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(lib_root) else {
+            continue;
+        };
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        if !manifest.includes_rel_path(&rel_str) {
+            continue;
+        }
+        count += 1;
+        let (len, secs, nanos) = entry
+            .metadata()
+            .ok()
+            .map(|m| {
+                let (s, n) = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| (d.as_secs(), d.subsec_nanos()))
+                    .unwrap_or((0, 0));
+                (m.len(), s, n)
+            })
+            .unwrap_or((0, 0, 0));
+        total_bytes = total_bytes.saturating_add(len);
+        if (secs, nanos) > (max_mtime_secs, max_mtime_nanos) {
+            max_mtime_secs = secs;
+            max_mtime_nanos = nanos;
+        }
+        entries.push(format!("{rel_str}:{len}:{secs}.{nanos}"));
+    }
+    entries.sort();
+    let digest = hasher(entries.join("\n").as_bytes());
+    format!(
+        "global-lib:{count}:{total_bytes}:{max_mtime_secs}.{max_mtime_nanos}:{}",
+        &digest[..16]
+    )
+}
+
 /// Index `~/.vox/library` (or any explicit global library root) under `CorpusTier::GlobalLibrary`
-/// into its isolated Tantivy/VoxDb shard when the directory exists.
+/// into its isolated Tantivy/VoxDb shard when the directory exists and its mtime/count stamp changed.
 pub async fn ensure_global_library_indexed(db: &VoxDb, lib_root: &Path) -> Result<bool, String> {
     if !lib_root.is_dir() {
         return Ok(false);
@@ -214,12 +310,22 @@ pub async fn ensure_global_library_indexed(db: &VoxDb, lib_root: &Path) -> Resul
     if !manifest_has_sources(&manifest) {
         return Ok(false);
     }
+    let stamp = global_library_stamp(lib_root, &manifest);
+    let scoped_key = manifest.corpus_key();
+    if let Some(existing) = db
+        .get_kb_index_state(&scoped_key)
+        .await
+        .map_err(|e| format!("global library index state lookup failed: {e}"))?
+        && existing.corpus_commit.as_deref() == Some(stamp.as_str())
+    {
+        return Ok(false);
+    }
     let Some(dir) =
         lexical::default_scoped_index_dir(&manifest.repository_id, manifest.tier.as_str())
     else {
         return Err("no GlobalLibrary index directory could be resolved".into());
     };
-    match reindex_scoped_at(db, lib_root, &dir, &manifest, None).await {
+    match reindex_scoped_at(db, lib_root, &dir, &manifest, Some(stamp)).await {
         Ok(r) => Ok(r.docs_seen > 0),
         Err(e) if e == "reindex already running" => Ok(false),
         Err(e) => Err(e),
@@ -462,7 +568,7 @@ async fn committed_clean_docs_for_manifest(
 }
 
 /// `HEAD` of the repository, or `None` when git is unavailable or the root is not a checkout.
-async fn head_commit(root: &Path) -> Option<String> {
+pub(crate) async fn head_commit(root: &Path) -> Option<String> {
     let out = crate::git_exec::GitExec::new(root)
         .run(&["rev-parse", "HEAD"])
         .await
@@ -482,7 +588,7 @@ pub async fn kb_reindex(state: &ServerState) -> String {
     let manifest = KbCorpusManifest::discover_for_repo(root);
     let res = if manifest_has_sources(&manifest) {
         let Some(dir) =
-            lexical::default_scoped_index_dir(&manifest.repository_id, manifest.tier.as_str())
+            scoped_lexical_dir_for_repo(root, &manifest.repository_id, manifest.tier.as_str())
         else {
             return err_json(
                 "no Library index directory could be resolved",
@@ -1612,9 +1718,86 @@ mod tests {
                 .await
                 .unwrap()
         );
+        // Second call with unchanged global_lib must skip redundant reindexing via mtime/count stamp
+        assert!(
+            !ensure_global_library_indexed(state_a.db.as_ref().unwrap(), &global_lib)
+                .await
+                .unwrap(),
+            "unchanged global library must not redundantly reindex"
+        );
+        // Adding a new file invalidates the stamp and triggers reindex
+        tokio::fs::write(
+            global_lib.join("note2.md"),
+            "# Global Note 2\n\n## G2\nsecond note.\n",
+        )
+        .await
+        .unwrap();
+        assert!(
+            ensure_global_library_indexed(state_a.db.as_ref().unwrap(), &global_lib)
+                .await
+                .unwrap(),
+            "modified global library must reindex"
+        );
         for st in [&state_a, &state_b] {
             let leak = tool(st, "vox_kb_search", json!({"query": "astralmegakernel"})).await;
             assert_eq!(leak["data"]["hits"].as_array().unwrap().len(), 0, "{leak}");
         }
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn unstamped_secondary_worktree_isolates_lexical_dir_and_skips_legacy_state_fallback() {
+        let tmp = tempfile::tempdir().unwrap();
+        let idx_root = tmp.path().join("shared_idx");
+        set_index_root(&idx_root);
+
+        let wt = tmp.path().join("wt-unstamped");
+        tokio::fs::create_dir_all(wt.join("docs/src"))
+            .await
+            .unwrap();
+        tokio::fs::write(
+            wt.join(".git"),
+            "gitdir: /tmp/main/.git/worktrees/wt-unstamped\n",
+        )
+        .await
+        .unwrap();
+        tokio::fs::write(
+            wt.join("docs/src/isolated.md"),
+            "# Isolated\n## Sec\nunstampedworktreemarker\n",
+        )
+        .await
+        .unwrap();
+
+        let lex_dir = scoped_lexical_dir_for_repo(&wt, "repo_wt", "docs_src")
+            .expect("unstamped worktree lexical dir");
+        assert!(
+            lex_dir.starts_with(wt.join(".vox").join("cache").join("kb")),
+            "unstamped secondary worktree must route Tantivy under <repo_root>/.vox/cache/kb, got {}",
+            lex_dir.display()
+        );
+        assert!(
+            !lex_dir.starts_with(&idx_root),
+            "unstamped secondary worktree must never target shared data_dir()/kb"
+        );
+
+        // Even when legacy KB_LIBRARY_CORPUS is already populated in DB, isolated worktree must
+        // NOT treat legacy state as its own index state.
+        let primary = tmp.path().join("primary");
+        tokio::fs::create_dir_all(primary.join("docs/src"))
+            .await
+            .unwrap();
+        tokio::fs::write(primary.join("docs/src/p.md"), "# P\n## S\nprimary\n")
+            .await
+            .unwrap();
+        let db = Arc::new(VoxDb::open_memory().await.unwrap());
+        reindex_at(&db, &primary, &idx_root.join("library"), None)
+            .await
+            .unwrap();
+
+        let ran = ensure_kb_indexed_for_repo(&db, &wt).await.unwrap();
+        assert!(
+            ran,
+            "isolated worktree must index its own scoped corpus instead of reusing legacy KB_LIBRARY_CORPUS"
+        );
     }
 }

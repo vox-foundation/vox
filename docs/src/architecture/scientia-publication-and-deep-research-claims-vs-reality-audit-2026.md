@@ -2,7 +2,7 @@
 title: "SCIENTIA Automatic Publication & Deep Research: Claims vs. Reality Audit & Power Architecture (2026)"
 description: "Codebase-grounded audit of the Deep Research (vox-research-shim, vox-search, Axis ResearchView) and SCIENTIA Automatic Publication (vox-scientia, vox-publisher, Axis Scientia/Publications) pipelines, separating shipped reality from stubbed illusions and specifying Phases 52–54."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "scientia-research"
 domain: "knowledge"
 authorship: "llm-assisted"

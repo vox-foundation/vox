@@ -101,7 +101,7 @@ Git-source note: `vox sync` and `vox pm verify` do not fetch/verify git payloads
 
 Design rules and registry parity: [`cli-design-rules-ssot.md`](../archive/research-2026-q1/cli-design-rules-ssot.md), [`command-compliance.md`](command-compliance.md). Generated command table: [`cli-command-surface.generated.md`](cli-command-surface.generated.md) (`vox ci command-sync --write`).
 
-**Environment variables:** canonical names and precedence — [`reference/env-vars.md`](env-vars.md) (alias: [`ref/env-vars.md`](../ref/env-vars.md)).
+**Environment variables:** canonical names and precedence — [`reference/env-vars.md`](env-vars.md) (legacy alias path: `docs/src/ref/env-vars.md`, redirected from `/ref/env-vars/`).
 
 ## Build & run
 
@@ -1060,6 +1060,7 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `harness` | default | `commands::harness` |
 | `import-types` | default | `commands::import_ui::run_import_types` |
 | `import-ui` | default | `commands::import_ui::run_import_ui` |
+| `l10n` | default | `commands::l10n` |
 | `learner` | default | `commands::learner` |
 | `llm` | default | `commands::llm` |
 | `new` | default | `commands::new` |

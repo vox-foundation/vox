@@ -2,7 +2,7 @@
 title: "T3 Ecosystem Engineering Best Practices for Vox: TOESTUB Detectors, Wire/SQL Budgets & Agent Rules (2026)"
 description: "Source- and web-verified audit of T3 Code and T3 Chat static analysis rules (oxlint-plugin-t3code, Macroscope check-run agents, transferBudgetV2, SqlStatementCounter, AGENTS.md), critically filtered and adapted into concrete Vox TOESTUB detectors, CI budgets, and agent rules."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

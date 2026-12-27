@@ -2,7 +2,7 @@
 title: "Cloud Env Transmission Fix"
 description: "How batch_size/seq_len reach rented cloud training workers, and why the old silent-divergence gap existed."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 ---
 
 ## What I found (Step 1: the real remote execution contract)

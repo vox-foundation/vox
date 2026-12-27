@@ -2306,6 +2306,22 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: ci-gate/ci.l10n-check
+  domain: ci-gate
+  title: Ci L10n-check
+  group: CI Gates / l10n
+  description: CLI operation `vox ci l10n-check`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.l10n-check
+    detail: vox ci l10n-check
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: ci-gate/ci.line-endings
   domain: ci-gate
   title: Ci Line-endings

@@ -2,7 +2,7 @@
 title: "MENS v9.6 Corpus Deduplication, Intelligence Gap-Fill & Adaptive Ladder Research (2026)"
 description: "Empirical root-cause audit of dogfood_v4/v5/v6 and architecture for zero-new-dep AST structural deduplication, construct/repair recovery, <think>-to-code bridging, 8-gram containment decontamination, and intelligence-vs-speed ladder routing."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "mens-training"
 domain: "ml"
 authorship: "llm-assisted"

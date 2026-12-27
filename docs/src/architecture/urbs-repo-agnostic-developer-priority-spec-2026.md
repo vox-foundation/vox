@@ -2,7 +2,7 @@
 title: "Urbs Vitruvian Roman Mechanical Semiotics & Universal Codebase Simulator Specification (2026)"
 description: "Architectural specification for Milestone v4.7 (Phases 259-264): authentic Classical Roman / Vitruvian mechanical structures (timber treadwheel diff cranes, bronze Castellum aqueduct routers & Libra consensus scales, Armarium scroll readers & Clepsydra context vessels, waterwheel trip-hammer compiler forges with aqueduct sluice-dams, pivoting shield test parapets, cutaway Tabularium archives, mosaic UI drafting frames, and iron portcullis approval gates) for any repository."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 topic: "agent-orchestrator"
 domain: "orchestration"
 authorship: "llm-generated"

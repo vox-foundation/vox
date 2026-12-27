@@ -27,7 +27,7 @@ vox stub-check --severity error            # only errors and critical
 # Fix suggestions: `--suggest-fixes` (default true); there is no `--fix` flag
 ```
 
-GitHub CI runs the **scoped** TOESTUB pass above (`vox ci toestub-scoped`). When you run **`vox stub-check`**, it exits non-zero on error/critical findings for the configured scan (see CLI flags in [`ref-cli.md`](../src/ref-cli.md)).
+GitHub CI runs the **scoped** TOESTUB pass above (`vox ci toestub-scoped`). When you run **`vox stub-check`**, it exits non-zero on error/critical findings for the configured scan (see CLI flags in [`cli.md`](../src/reference/cli.md)).
 
 ## Enforced Rules
 
