@@ -61,13 +61,22 @@ pub enum ChatSubcmd {
         #[arg(long)]
         json: bool,
     },
-    /// Rewind a session: later messages leave the history and the model's context
-    /// (they are kept in the database). Files are not restored.
+    /// Rewind a session: later messages leave the history and the model's context, and
+    /// the file changes their turns made are reversed. Files edited since are left alone.
     Rewind {
         session_id: String,
         /// Id of the last message to keep (see `vox chat history`).
         #[arg(long = "to")]
         message_id: i64,
+        /// Rewind the conversation only; leave files as they are.
+        #[arg(long)]
+        chat_only: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Undo the latest rewind, restoring its messages and files.
+    Unrewind {
+        session_id: String,
         #[arg(long)]
         json: bool,
     },
@@ -261,6 +270,7 @@ const GET_TOOL: &str = "vox_chat_session_get";
 const CREATE_TOOL: &str = "vox_chat_session_create";
 const APPEND_TOOL: &str = "vox_chat_session_append";
 const REWIND_TOOL: &str = "vox_chat_session_rewind";
+const UNREWIND_TOOL: &str = "vox_chat_session_unrewind";
 const PREF_GET_TOOL: &str = "vox_gui_preference_get";
 
 async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
@@ -312,12 +322,26 @@ async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
         ChatSubcmd::Rewind {
             session_id,
             message_id,
+            chat_only,
             json,
         } => (
             tool_call(
                 &client,
                 REWIND_TOOL,
-                serde_json::json!({ "session_id": session_id, "message_id": message_id }),
+                serde_json::json!({
+                    "session_id": session_id,
+                    "message_id": message_id,
+                    "restore_files": !chat_only,
+                }),
+            )
+            .await?,
+            json,
+        ),
+        ChatSubcmd::Unrewind { session_id, json } => (
+            tool_call(
+                &client,
+                UNREWIND_TOOL,
+                serde_json::json!({ "session_id": session_id }),
             )
             .await?,
             json,

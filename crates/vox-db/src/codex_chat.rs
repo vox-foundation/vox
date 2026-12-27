@@ -764,23 +764,38 @@ impl VoxDb {
             .await
     }
 
+    /// Newest message id across all conversations (0 when there are none).
+    pub async fn chat_max_message_id(&self) -> Result<i64, StoreError> {
+        let mut rows = self
+            .connection()
+            .query("SELECT COALESCE(MAX(id), 0) FROM conversation_messages", ())
+            .await?;
+        match rows.next().await? {
+            Some(row) => row.get(0).map_err(|e| StoreError::Db(e.to_string())),
+            None => Ok(0),
+        }
+    }
+
     /// Rewind a GUI session: every message after `message_id` is moved (not deleted) into
-    /// an `origin_surface = 'rewound'` conversation, from both the display transcript and
+    /// `origin_surface = 'rewound'` conversations, from both the display transcript and
     /// the workspace transcript the model's context is hydrated from. Message ids are one
-    /// global sequence, so one id cuts both. Returns `(kept, dropped, archive_session_id)`
-    /// counted on the display transcript, or `None` when the session has no such message.
+    /// global sequence, so one id cuts both. `stamp` names this rewind for
+    /// [`Self::chat_unrewind_gui_session`]. Returns `(kept, dropped)` counted on the
+    /// display transcript, or `None` when the session has no such message.
     pub async fn chat_rewind_gui_session(
         &self,
         external_session_id: &str,
         repository_id: &str,
         message_id: i64,
-    ) -> Result<Option<(usize, usize, Option<String>)>, StoreError> {
+        stamp: u128,
+    ) -> Result<Option<(usize, usize)>, StoreError> {
         let Some(gui) = self
             .chat_find_gui_conversation_id(external_session_id)
             .await?
         else {
             return Ok(None);
         };
+        let db_err = |e: turso::Error| StoreError::Db(e.to_string());
         let mut rows = self
             .connection()
             .query(
@@ -790,9 +805,9 @@ impl VoxDb {
                 params![gui, message_id],
             )
             .await?;
-        let db_err = |e: turso::Error| StoreError::Db(e.to_string());
-        let row = rows.next().await?;
-        let Some(row) = row else { return Ok(None) };
+        let Some(row) = rows.next().await? else {
+            return Ok(None);
+        };
         let kept: i64 = row.get(0).map_err(db_err)?;
         let dropped: i64 = row.get(1).map_err(db_err)?;
         let found: i64 = row.get(2).map_err(db_err)?;
@@ -801,45 +816,136 @@ impl VoxDb {
             return Ok(None);
         }
 
-        let archive = format!("{external_session_id}~rewound-after-{message_id}");
-        let (sid, repo, name) = (
-            external_session_id.to_string(),
-            repository_id.to_string(),
-            archive.clone(),
-        );
-        let breaker = self.breaker.clone();
-        let conn = self.conn.clone();
-        let moved = breaker
-            .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversations (title, external_session_id, origin_surface)
-                     VALUES ('Rewound messages', ?1, 'rewound')",
-                    params![name.as_str()],
-                )
-                .await?;
-                let target = conn.last_insert_rowid();
-                let moved = conn
-                    .execute(
-                        "UPDATE conversation_messages SET conversation_id = ?1
-                         WHERE id > ?2 AND conversation_id IN (
-                             SELECT id FROM conversations
-                             WHERE external_session_id = ?3
-                               AND (origin_surface = 'gui' OR repository_id = ?4))",
-                        params![target, message_id, sid.as_str(), repo.as_str()],
+        let mut rows = self
+            .connection()
+            .query(
+                "SELECT DISTINCT m.conversation_id FROM conversation_messages m
+                 JOIN conversations c ON c.id = m.conversation_id
+                 WHERE m.id > ?1 AND c.external_session_id = ?2
+                   AND (c.origin_surface = 'gui' OR c.repository_id = ?3)",
+                params![message_id, external_session_id, repository_id],
+            )
+            .await?;
+        let mut sources = Vec::new();
+        while let Some(row) = rows.next().await? {
+            sources.push(row.get::<i64>(0).map_err(db_err)?);
+        }
+        drop(rows);
+
+        for source in sources {
+            let name = format!("{external_session_id}~rewound~{stamp}~{message_id}~{source}");
+            let breaker = self.breaker.clone();
+            let conn = self.conn.clone();
+            breaker
+                .call(|| async move {
+                    conn.execute(
+                        "INSERT INTO conversations (title, external_session_id, origin_surface)
+                         VALUES ('Rewound messages', ?1, 'rewound')",
+                        params![name.as_str()],
                     )
                     .await?;
-                if moved == 0 {
-                    conn.execute("DELETE FROM conversations WHERE id = ?1", params![target])
-                        .await?;
-                }
-                Ok::<u64, StoreError>(moved)
-            })
+                    let target = conn.last_insert_rowid();
+                    conn.execute(
+                        "UPDATE conversation_messages SET conversation_id = ?1
+                         WHERE conversation_id = ?2 AND id > ?3",
+                        params![target, source, message_id],
+                    )
+                    .await?;
+                    Ok::<(), StoreError>(())
+                })
+                .await?;
+        }
+        Ok(Some((kept as usize, dropped as usize)))
+    }
+
+    /// Move the messages of the latest rewind back. `Ok(None)` when there is no rewind
+    /// to undo; an error once the conversation has continued past it. Returns
+    /// `(stamp, restored message count)`.
+    pub async fn chat_unrewind_gui_session(
+        &self,
+        external_session_id: &str,
+    ) -> Result<Option<(u128, usize)>, StoreError> {
+        let db_err = |e: turso::Error| StoreError::Db(e.to_string());
+        let prefix = format!("{external_session_id}~rewound~");
+        let mut rows = self
+            .connection()
+            .query(
+                "SELECT c.id, c.external_session_id FROM conversations c
+                 WHERE c.origin_surface = 'rewound'
+                   AND substr(c.external_session_id, 1, length(?1)) = ?1
+                   AND EXISTS (SELECT 1 FROM conversation_messages m WHERE m.conversation_id = c.id)",
+                params![prefix.as_str()],
+            )
             .await?;
-        Ok(Some((
-            kept as usize,
-            dropped as usize,
-            (moved > 0).then_some(archive),
-        )))
+        // (stamp, message_id, source conversation, archive conversation)
+        let mut archives = Vec::new();
+        while let Some(row) = rows.next().await? {
+            let archive: i64 = row.get(0).map_err(db_err)?;
+            let name: String = row.get(1).map_err(db_err)?;
+            let mut parts = name[prefix.len()..].split('~');
+            let mut next = || parts.next().unwrap_or_default().to_string();
+            if let (Ok(stamp), Ok(message_id), Ok(source)) = (
+                next().parse::<u128>(),
+                next().parse::<i64>(),
+                next().parse::<i64>(),
+            ) {
+                archives.push((stamp, message_id, source, archive));
+            }
+        }
+        drop(rows);
+        let Some(latest) = archives.iter().map(|a| a.0).max() else {
+            return Ok(None);
+        };
+        archives.retain(|a| a.0 == latest);
+
+        for (_, message_id, source, _) in &archives {
+            let mut rows = self
+                .connection()
+                .query(
+                    "SELECT COUNT(*) FROM conversation_messages
+                     WHERE conversation_id = ?1 AND id > ?2",
+                    params![*source, *message_id],
+                )
+                .await?;
+            let newer: i64 = match rows.next().await? {
+                Some(row) => row.get(0).map_err(db_err)?,
+                None => 0,
+            };
+            if newer > 0 {
+                return Err(StoreError::Db(
+                    "the conversation continued after the rewind, so it cannot be undone"
+                        .to_string(),
+                ));
+            }
+        }
+
+        // Count display messages only, matching what the rewind reported.
+        let gui = self
+            .chat_find_gui_conversation_id(external_session_id)
+            .await?;
+        let mut restored = 0;
+        for (_, _, source, archive) in archives {
+            let breaker = self.breaker.clone();
+            let conn = self.conn.clone();
+            let moved = breaker
+                .call(|| async move {
+                    let moved = conn
+                        .execute(
+                            "UPDATE conversation_messages SET conversation_id = ?1
+                             WHERE conversation_id = ?2",
+                            params![source, archive],
+                        )
+                        .await?;
+                    conn.execute("DELETE FROM conversations WHERE id = ?1", params![archive])
+                        .await?;
+                    Ok::<u64, StoreError>(moved)
+                })
+                .await?;
+            if Some(source) == gui {
+                restored = moved;
+            }
+        }
+        Ok(Some((latest, restored as usize)))
     }
 
     /// Load messages for a GUI session (by external session id).

@@ -465,7 +465,7 @@ mod tests {
             )
             .on_tool(
                 REWIND_TOOL,
-                Ok(json!({"success":true,"data":{"session_id":"sess-1","rewound_to_message_id":11,"kept_messages":2,"dropped_messages":1,"archive_session_id":"sess-1~rewound-after-11"}})),
+                Ok(json!({"success":true,"data":{"session_id":"sess-1","rewound_to_message_id":11,"kept_messages":2,"dropped_messages":1,"files":{"restored":["a.rs"],"skipped":[]},"files_error":null}})),
             );
 
         let forked = fork_session_impl(&b, "sess-1", 11, None).await.unwrap();
@@ -479,8 +479,8 @@ mod tests {
         assert_eq!(rewound.kept_messages, 2);
         assert_eq!(rewound.dropped_messages, 1);
         assert_eq!(
-            rewound.archive_session_id.as_deref(),
-            Some("sess-1~rewound-after-11")
+            rewound.files.map(|f| f.restored),
+            Some(vec!["a.rs".to_string()])
         );
     }
 }

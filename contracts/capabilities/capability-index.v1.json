@@ -6835,7 +6835,7 @@
       "id": "cli.chat.rewind",
       "kind": "cli",
       "title": "Chat Rewind",
-      "summary": "Rewind a GUI chat session to a message; later messages leave history and model context but are kept.",
+      "summary": "Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.",
       "op_id": "chat.rewind",
       "status": "active",
       "domain": "orchestrator",
@@ -6922,6 +6922,56 @@
       "skills": [],
       "equivalents": [
         "mcp.vox_chat_session_list"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.chat.unrewind",
+      "kind": "cli",
+      "title": "Chat Unrewind",
+      "summary": "Undo the latest rewind of a GUI chat session, restoring its messages and files.",
+      "op_id": "chat.unrewind",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "unrewind"
+        ],
+        "invocation": "vox chat unrewind",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_chat_session_unrewind"
       ],
       "refs": [],
       "coverage": {
@@ -57520,7 +57570,7 @@
       "id": "mcp.vox_chat_session_rewind",
       "kind": "mcp_tool",
       "title": "Chat Rewind",
-      "summary": "Rewind a GUI chat session to a message; later messages leave history and model context but are kept.",
+      "summary": "Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.",
       "op_id": "chat.rewind",
       "status": null,
       "domain": "orchestrator",
@@ -57552,6 +57602,51 @@
       "skills": [],
       "equivalents": [
         "cli.chat.rewind"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_chat_session_unrewind",
+      "kind": "mcp_tool",
+      "title": "Chat Unrewind",
+      "summary": "Undo the latest rewind of a GUI chat session, restoring its messages and files.",
+      "op_id": "chat.unrewind",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_session_unrewind"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.chat.unrewind"
       ],
       "refs": [],
       "coverage": {
@@ -72112,6 +72207,7 @@
         "cli.chat.posture",
         "cli.chat.rewind",
         "cli.chat.sessions",
+        "cli.chat.unrewind",
         "mcp.vox_chat_compact_up_to",
         "mcp.vox_chat_edit_message_in_place",
         "mcp.vox_chat_history",
@@ -72125,6 +72221,7 @@
         "mcp.vox_chat_session_list",
         "mcp.vox_chat_session_rename",
         "mcp.vox_chat_session_rewind",
+        "mcp.vox_chat_session_unrewind",
         "mcp.vox_chat_stream_cancel",
         "mcp.vox_chat_stream_resume"
       ],

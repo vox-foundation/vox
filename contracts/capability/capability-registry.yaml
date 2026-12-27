@@ -2589,7 +2589,7 @@ curated:
   parameters: null
 - id: cli.chat.rewind
   title: Chat Rewind
-  description_human: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
+  description_human: Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.
   description_model: null
   intent_tags: []
   side_effect_class: writes_files
@@ -2622,6 +2622,24 @@ curated:
   cli_path:
   - chat
   - sessions
+  parameters: null
+- id: cli.chat.unrewind
+  title: Chat Unrewind
+  description_human: Undo the latest rewind of a GUI chat session, restoring its messages and files.
+  description_model: null
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - unrewind
   parameters: null
 - id: cli.check
   title: Check
@@ -21799,7 +21817,7 @@ curated:
 - id: mcp.vox_chat_session_rewind
   title: Chat Rewind
   description_human: null
-  description_model: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
+  description_model: Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -21810,6 +21828,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_chat_session_rewind
+  cli_path: null
+  parameters: null
+- id: mcp.vox_chat_session_unrewind
+  title: Chat Unrewind
+  description_human: null
+  description_model: Undo the latest rewind of a GUI chat session, restoring its messages and files.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_session_unrewind
   cli_path: null
   parameters: null
 - id: mcp.vox_chat_stream_cancel

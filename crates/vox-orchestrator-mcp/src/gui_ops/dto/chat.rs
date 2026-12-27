@@ -109,6 +109,8 @@ pub struct ArenaVoteOutcomeDto {
     pub telemetry_queued: bool,
 }
 
+pub use vox_orchestrator::agentos::turn_checkpoint::FileRestore;
+
 /// Outcome of rewinding a chat session to an earlier message (`BRANCH-REWIND-02`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatRewindOutcomeDto {
@@ -116,8 +118,20 @@ pub struct ChatRewindOutcomeDto {
     pub rewound_to_message_id: i64,
     pub kept_messages: usize,
     pub dropped_messages: usize,
-    /// Where the dropped messages were moved; `None` when nothing came after the target.
-    pub archive_session_id: Option<String>,
+    /// Files put back; `None` when the rewound turns left no checkpoint, or for a
+    /// chat-only rewind.
+    pub files: Option<FileRestore>,
+    /// Why files could not be restored, when that failed.
+    pub files_error: Option<String>,
+}
+
+/// Outcome of undoing the latest rewind.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatUnrewindOutcomeDto {
+    pub session_id: String,
+    pub restored_messages: usize,
+    pub files: Option<FileRestore>,
+    pub files_error: Option<String>,
 }
 
 impl ChatMessageDto {

@@ -1778,6 +1778,18 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - chat
+  - unrewind
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
   - check
   status: active
   latin_ns: fabrica

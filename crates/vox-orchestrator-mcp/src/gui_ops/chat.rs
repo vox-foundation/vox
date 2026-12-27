@@ -11,8 +11,11 @@ use axum::{Json, Router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
+use vox_orchestrator::agentos::turn_checkpoint;
 
-use crate::gui_ops::dto::chat::{ChatMessageDto, ChatRewindOutcomeDto, ChatSessionDto};
+use crate::gui_ops::dto::chat::{
+    ChatMessageDto, ChatRewindOutcomeDto, ChatSessionDto, ChatUnrewindOutcomeDto,
+};
 use crate::gui_ops::{api_db, enforce_dashboard_surface, require_db};
 use crate::http_gateway::GatewayState;
 use crate::http_gateway::dashboard_api::enforce_dashboard_read;
@@ -76,6 +79,14 @@ pub struct ChatSessionRewindParams {
     pub session_id: String,
     /// Last message to keep; everything after it leaves the history and the model context.
     pub message_id: i64,
+    /// Also reverse the file changes the dropped turns made (default `true`).
+    #[serde(default)]
+    pub restore_files: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ChatSessionUnrewindParams {
+    pub session_id: String,
 }
 
 fn fail<T: serde::Serialize>(msg: impl Into<String>, remediation: &str) -> String {
@@ -188,28 +199,50 @@ pub async fn chat_session_get(state: &ServerState, p: ChatSessionGetParams) -> S
     }
 }
 
-/// `vox_chat_session_rewind`: keep messages up to `message_id`, set the rest aside.
-/// Conversation only: workspace files are not touched.
+/// Split a file restore result into the two fields the outcome carries.
+fn file_outcome<T>(result: Result<Option<T>, String>) -> (Option<T>, Option<String>) {
+    match result {
+        Ok(files) => (files, None),
+        Err(e) => (None, Some(e)),
+    }
+}
+
+/// `vox_chat_session_rewind`: keep messages up to `message_id`, set the rest aside, and
+/// reverse the file changes their turns made. Undo with `vox_chat_session_unrewind`.
 pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams) -> String {
     let db = match require_db(state) {
         Ok(db) => db,
         Err(e) => return fail::<ChatRewindOutcomeDto>(e, REM_CHAT_DB),
     };
     let repo = state.repository.repository_id.as_str();
+    let stamp = std::time::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |since| since.as_nanos());
     match db
-        .chat_rewind_gui_session(&p.session_id, repo, p.message_id)
+        .chat_rewind_gui_session(&p.session_id, repo, p.message_id, stamp)
         .await
     {
-        Ok(Some((kept_messages, dropped_messages, archive_session_id))) => {
+        Ok(Some((kept_messages, dropped_messages))) => {
             if let Err(e) = crate::chat_tools::forget_session_context(state, &p.session_id) {
                 return fail::<ChatRewindOutcomeDto>(e, REM_CHAT_DB);
             }
+            let (files, files_error) = if dropped_messages > 0 && p.restore_files.unwrap_or(true) {
+                file_outcome(turn_checkpoint::rewind_files(
+                    crate::chat_tools::checkpoint_root(state),
+                    &p.session_id,
+                    p.message_id,
+                    stamp,
+                ))
+            } else {
+                (None, None)
+            };
             ToolResult::ok(ChatRewindOutcomeDto {
                 session_id: p.session_id,
                 rewound_to_message_id: p.message_id,
                 kept_messages,
                 dropped_messages,
-                archive_session_id,
+                files,
+                files_error,
             })
             .to_json()
         }
@@ -221,6 +254,35 @@ pub async fn chat_session_rewind(state: &ServerState, p: ChatSessionRewindParams
             "Take a message id from the session history.",
         ),
         Err(e) => fail::<ChatRewindOutcomeDto>(e.to_string(), REM_CHAT_DB),
+    }
+}
+
+/// `vox_chat_session_unrewind`: undo the latest rewind, messages and files.
+pub async fn chat_session_unrewind(state: &ServerState, p: ChatSessionUnrewindParams) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return fail::<ChatUnrewindOutcomeDto>(e, REM_CHAT_DB),
+    };
+    match db.chat_unrewind_gui_session(&p.session_id).await {
+        Ok(Some((stamp, restored_messages))) => {
+            if let Err(e) = crate::chat_tools::forget_session_context(state, &p.session_id) {
+                return fail::<ChatUnrewindOutcomeDto>(e, REM_CHAT_DB);
+            }
+            let (files, files_error) = file_outcome(turn_checkpoint::undo_rewind_files(
+                crate::chat_tools::checkpoint_root(state),
+                &p.session_id,
+                stamp,
+            ));
+            ToolResult::ok(ChatUnrewindOutcomeDto {
+                session_id: p.session_id,
+                restored_messages,
+                files,
+                files_error,
+            })
+            .to_json()
+        }
+        Ok(None) => fail::<ChatUnrewindOutcomeDto>("no rewind to undo", REM_CHAT_INPUT),
+        Err(e) => fail::<ChatUnrewindOutcomeDto>(e.to_string(), REM_CHAT_DB),
     }
 }
 
@@ -391,7 +453,10 @@ mod tests {
     use axum::http::HeaderMap;
     use serde_json::Value;
 
-    use crate::gui_ops::test_support::{body, gateway_with_memory_db, peer, tool_json};
+    use crate::gui_ops::test_support::{
+        body, gateway_with_memory_db, peer, state_with_memory_db, tool_json,
+    };
+    use vox_orchestrator::agentos::turn_checkpoint;
 
     #[test]
     fn router_builds() {
@@ -540,7 +605,28 @@ mod tests {
 
     #[tokio::test]
     async fn rewind_removes_later_turns_from_history_and_model_context() {
-        let (gs, db) = gateway_with_memory_db().await;
+        // A temporary repository, never the checkout the tests run in.
+        let repo_dir = tempfile::tempdir().unwrap();
+        for args in [
+            &["init", "-q"][..],
+            &["config", "user.name", "Vox Test"],
+            &["config", "user.email", "test@example.invalid"],
+        ] {
+            let git = std::process::Command::new("git")
+                .current_dir(repo_dir.path())
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(git.success());
+        }
+        let file = repo_dir.path().join("f.txt");
+        let (mut state, db) = state_with_memory_db().await;
+        state.workspace_root = Some(repo_dir.path().to_path_buf());
+        let gs = crate::http_gateway::GatewayState::for_test_with_state(
+            state,
+            std::collections::HashSet::new(),
+        )
+        .await;
         let st = gs.server_state();
         let sid = "rewind-me";
         let repo = st.repository.repository_id.clone();
@@ -554,6 +640,13 @@ mod tests {
                 metadata_json: None,
             };
             tool_json(&super::chat_session_append(st, append("user")).await);
+            // The turn's tool call, checkpointed the way the agent loop does it.
+            let (segment, _) =
+                crate::chat_tools::begin_turn_checkpoint(st, Some(sid), "vox_write_file")
+                    .await
+                    .expect("checkpoint");
+            std::fs::write(&file, format!("{turn}\n")).unwrap();
+            turn_checkpoint::finish(repo_dir.path(), sid, segment).unwrap();
             let conv = db
                 .chat_ensure_workspace_conversation(&repo, sid, None, "mcp")
                 .await
@@ -588,10 +681,12 @@ mod tests {
         let params = |message_id| super::ChatSessionRewindParams {
             session_id: sid.into(),
             message_id,
+            restore_files: None,
         };
         let out = tool_json(&super::chat_session_rewind(st, params(ids[0])).await);
         assert_eq!(out["data"]["dropped_messages"], 2, "{out}");
-        assert!(out["data"]["archive_session_id"].is_string(), "{out}");
+        assert_eq!(out["data"]["files"]["restored"][0], "f.txt", "{out}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\n");
 
         assert!(history(st).await.iter().all(|c| c == "one"));
         let context = context(st).await;
@@ -599,6 +694,14 @@ mod tests {
             context.contains("one") && !context.contains("two"),
             "{context}"
         );
+
+        let p = super::ChatSessionUnrewindParams {
+            session_id: sid.into(),
+        };
+        let undone = tool_json(&super::chat_session_unrewind(st, p).await);
+        assert_eq!(undone["data"]["restored_messages"], 2, "{undone}");
+        assert_eq!(history(st).await.len(), 4);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "two\n");
 
         // Moved, not deleted.
         let hits = db.connection().query(

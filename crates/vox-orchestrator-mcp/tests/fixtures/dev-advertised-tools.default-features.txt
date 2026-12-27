@@ -58,6 +58,7 @@ vox_chat_session_get
 vox_chat_session_list
 vox_chat_session_rename
 vox_chat_session_rewind
+vox_chat_session_unrewind
 vox_chat_stream_cancel
 vox_chat_stream_resume
 vox_check

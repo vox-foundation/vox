@@ -32,6 +32,7 @@ import {
   chatConsensusRun,
   chatForkSession,
   chatRewindToTurn,
+  type ChatRewindOutcomeDto,
   invokeCmd,
   compactChatUpTo,
   editChatMessageInPlace,
@@ -54,6 +55,17 @@ import {
   computeChunkedThreadWindow,
   shouldPersistThreadMutation,
 } from '../../../lib/chat/chunkedThreadLoader';
+
+function rewindSummary(r: ChatRewindOutcomeDto): string {
+  const chat = `Rewound: ${r.dropped_messages} later messages set aside.`;
+  const undo = `Undo with: vox chat unrewind ${r.session_id}`;
+  if (r.files_error) return `${chat} Files were NOT restored: ${r.files_error}. ${undo}`;
+  if (!r.files) return `${chat} No file checkpoint, so files were not changed. ${undo}`;
+  const kept = r.files.skipped.length
+    ? ` Left alone (edited since): ${r.files.skipped.join(', ')}.`
+    : '';
+  return `${chat} ${r.files.restored.length} files restored.${kept} ${undo}`;
+}
 
 /** Database id of a message. A turn sent since the last reload still has a client id. */
 async function storedMessageId(sessionId: string, msg: ChatMessage): Promise<number> {
@@ -621,9 +633,7 @@ export function ChatTranscript({
     void storedMessageId(sessionId, msg)
       .then((id) => chatRewindToTurn(sessionId, id))
       .then((rewound) => {
-        setBranchBanner(
-          `Rewound: ${rewound.dropped_messages} later messages set aside. Files were not changed.`,
-        );
+        setBranchBanner(rewindSummary(rewound));
         window.dispatchEvent(new CustomEvent('vox://chat-rewound', { detail: { sessionId } }));
       })
       .catch((err) => setBranchBanner(`Rewind failed: ${String(err)}`));

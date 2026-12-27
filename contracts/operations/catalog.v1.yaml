@@ -5884,7 +5884,7 @@ operations:
     reachability_required: null
 - id: chat.rewind
   title: Chat Rewind
-  description: Rewind a GUI chat session to a message; later messages leave history and model context but are kept.
+  description: Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -5907,6 +5907,38 @@ operations:
     path:
     - chat
     - rewind
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: chat.unrewind
+  title: Chat Unrewind
+  description: Undo the latest rewind of a GUI chat session, restoring its messages and files.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_session_unrewind
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli:
+    path:
+    - chat
+    - unrewind
     status: active
     latin_ns: null
     handler_rust: null

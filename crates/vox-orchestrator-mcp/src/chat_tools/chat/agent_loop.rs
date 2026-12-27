@@ -83,6 +83,9 @@ pub use zero_paper_and_ratchet::{
 
 pub use batch_and_eval_gate::apply_post_tool_confidence_escalation;
 pub(crate) use batch_and_eval_gate::apply_repair_escalation_to_config;
+#[cfg(test)]
+pub(crate) use batch_and_eval_gate::begin_turn_checkpoint;
+pub(crate) use batch_and_eval_gate::checkpoint_root;
 #[cfg(feature = "eval-gate")]
 pub use batch_and_eval_gate::eval_gate_agent_loop_terminates_check;
 use batch_and_eval_gate::{

@@ -88,7 +88,8 @@ export interface ChatRewindOutcomeDto {
   rewound_to_message_id: number;
   kept_messages: number;
   dropped_messages: number;
-  archive_session_id: string | null;
+  files: { restored: string[]; skipped: string[] } | null;
+  files_error: string | null;
 }
 
 /** Outcome of surgical sub-transcript tool-result clearing (`CONTEXT-SURGERY-02`). */
