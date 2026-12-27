@@ -7,16 +7,16 @@ use std::path::{Path, PathBuf};
 
 use super::bot_ledger::BotMetricsLedger;
 use super::evidence_spans::{
-    cli_command_contract_span, contract_line_citation, file_head, inline_code_tokens,
-    resolve_rust_symbol_span, symbol_ast_span,
+    cli_command_contract_span, contract_line_citation, extract_frontmatter_code_anchors, file_head,
+    inherit_relevant_doc_anchors, inline_code_tokens, resolve_rust_symbol_span, symbol_ast_span,
 };
 use crate::claims::extractor::extract_mentions;
 use crate::claims::golden_mine;
 use crate::claims::hasher;
 use crate::claims::llm_verifier::{
     ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, DocClaimVerdict, DocVerifyBudget,
-    EvidenceSpan, LlmVerifyCache, enforce_citation_requirement, extract_claim_candidates,
-    is_doc_self_citation,
+    EvidenceSpan, JudgeFailureKind, LlmVerifyCache, enforce_citation_requirement,
+    extract_claim_candidates_with_doc_anchors, is_doc_self_citation, is_prohibited_evidence_path,
 };
 use crate::claims::resolver::GroundTruthRegistry;
 use crate::claims::types::{MentionKind, MentionRole, ResolutionStatus};
@@ -90,53 +90,101 @@ pub fn verify_claim_grounded_with(
                 unresolved.push(rm.extracted.raw_text.clone());
             }
             ResolutionStatus::Resolved => {
-                let span = match rm.extracted.kind {
+                let mut resolved_spans: Vec<EvidenceSpan> = match rm.extracted.kind {
                     MentionKind::FilePath => {
                         let target = &rm.extracted.normalized_target;
                         if let Some((f, sym)) = target.split_once('#') {
-                            symbol_ast_span(repo_root, f.trim(), sym.trim())
-                                .or_else(|| file_head(repo_root, f.trim()))
+                            let cached = registry.resolve_symbol_evidence_spans(target);
+                            if !cached.is_empty() {
+                                cached
+                            } else {
+                                symbol_ast_span(repo_root, f.trim(), sym.trim())
+                                    .or_else(|| file_head(repo_root, f.trim()))
+                                    .into_iter()
+                                    .collect()
+                            }
                         } else {
-                            file_head(repo_root, target)
+                            file_head(repo_root, target).into_iter().collect()
                         }
                     }
-                    MentionKind::CrateName => file_head(
-                        repo_root,
-                        &format!("crates/{}/Cargo.toml", rm.extracted.normalized_target),
-                    ),
+                    MentionKind::CrateName => {
+                        let overview =
+                            registry.resolve_crate_overview_spans(&rm.extracted.normalized_target);
+                        if !overview.is_empty() {
+                            overview
+                        } else {
+                            file_head(
+                                repo_root,
+                                &format!("crates/{}/Cargo.toml", rm.extracted.normalized_target),
+                            )
+                            .into_iter()
+                            .collect()
+                        }
+                    }
                     MentionKind::RustSymbol => {
-                        resolve_rust_symbol_span(repo_root, &rm.extracted.normalized_target)
+                        let cached =
+                            registry.resolve_symbol_evidence_spans(&rm.extracted.normalized_target);
+                        if !cached.is_empty() {
+                            cached
+                        } else {
+                            resolve_rust_symbol_span(repo_root, &rm.extracted.normalized_target)
+                                .into_iter()
+                                .collect()
+                        }
                     }
-                    MentionKind::CliCommand => {
-                        cli_command_contract_span(repo_root, &rm.extracted.normalized_target)
-                    }
-                    MentionKind::EnvVar => contract_line_citation(
-                        repo_root,
-                        "contracts/config/env-vars.v1.yaml",
-                        &rm.extracted.normalized_target,
-                    )
-                    .and_then(|cit| {
-                        let (path, range) =
-                            cit.trim().trim_matches(&['[', ']'][..]).rsplit_once(":L")?;
-                        let line_num: usize = range
-                            .split('-')
-                            .next()?
-                            .trim_start_matches('L')
-                            .parse()
-                            .ok()?;
-                        let text = fs::read_to_string(repo_root.join(path)).ok()?;
-                        let line_content =
-                            text.lines().nth(line_num.saturating_sub(1))?.to_string();
-                        Some(EvidenceSpan {
-                            citation: cit,
-                            text: line_content,
+                    MentionKind::CliCommand => registry
+                        .resolve_cli_command_span(&rm.extracted.normalized_target)
+                        .or_else(|| {
+                            cli_command_contract_span(repo_root, &rm.extracted.normalized_target)
                         })
-                    }),
-                    _ => None,
+                        .into_iter()
+                        .collect(),
+                    MentionKind::EnvVar => registry
+                        .resolve_env_var_span(&rm.extracted.normalized_target)
+                        .or_else(|| {
+                            contract_line_citation(
+                                repo_root,
+                                "contracts/config/env-vars.v1.yaml",
+                                &rm.extracted.normalized_target,
+                            )
+                            .and_then(|cit| {
+                                let (path, range) =
+                                    cit.trim().trim_matches(&['[', ']'][..]).rsplit_once(":L")?;
+                                let line_num: usize = range
+                                    .split('-')
+                                    .next()?
+                                    .trim_start_matches('L')
+                                    .parse()
+                                    .ok()?;
+                                let text = fs::read_to_string(repo_root.join(path)).ok()?;
+                                let line_content =
+                                    text.lines().nth(line_num.saturating_sub(1))?.to_string();
+                                Some(EvidenceSpan {
+                                    citation: cit,
+                                    text: line_content,
+                                })
+                            })
+                        })
+                        .into_iter()
+                        .collect(),
+                    _ => registry
+                        .resolve_mcp_tool_span(&rm.extracted.normalized_target)
+                        .into_iter()
+                        .collect(),
                 };
-                if let Some(s) = span {
-                    // Reject doc-to-self citations
-                    if !is_doc_self_citation(&claim.doc_path, &s.citation) {
+                for s in resolved_spans.drain(..) {
+                    let cit_path = s
+                        .citation
+                        .trim()
+                        .trim_start_matches('[')
+                        .trim_end_matches(']')
+                        .rsplit_once(":L")
+                        .map(|(p, _)| p.trim())
+                        .unwrap_or("");
+                    // Reject doc-to-self and prohibited non-code/cross-doc/report/secret citations
+                    if !is_doc_self_citation(&claim.doc_path, &s.citation)
+                        && !is_prohibited_evidence_path(cit_path)
+                    {
                         evidence.push(s.citation.clone());
                         spans.push(s);
                     }
@@ -145,32 +193,95 @@ pub fn verify_claim_grounded_with(
             _ => unresolved.push(rm.extracted.raw_text.clone()),
         }
     }
+    if spans.is_empty() && unresolved.is_empty() && !claim.symbol_anchors.is_empty() {
+        for anc in &claim.symbol_anchors {
+            let anc_spans: Vec<EvidenceSpan> = if let Some((f, sym)) = anc.split_once('#') {
+                let cached = registry.resolve_symbol_evidence_spans(anc);
+                if !cached.is_empty() {
+                    cached
+                } else {
+                    symbol_ast_span(repo_root, f.trim(), sym.trim())
+                        .or_else(|| file_head(repo_root, f.trim()))
+                        .into_iter()
+                        .collect()
+                }
+            } else if anc.contains("::") {
+                let cached = registry.resolve_symbol_evidence_spans(anc);
+                if !cached.is_empty() {
+                    cached
+                } else {
+                    resolve_rust_symbol_span(repo_root, anc)
+                        .into_iter()
+                        .collect()
+                }
+            } else if anc.starts_with("vox ") || anc.starts_with("cargo run -p vox-cli") {
+                registry
+                    .resolve_cli_command_span(anc)
+                    .or_else(|| cli_command_contract_span(repo_root, anc))
+                    .into_iter()
+                    .collect()
+            } else if anc.starts_with("vox_") && !anc.contains('/') {
+                registry.resolve_mcp_tool_span(anc).into_iter().collect()
+            } else if anc.starts_with("VOX_") {
+                registry.resolve_env_var_span(anc).into_iter().collect()
+            } else if anc.starts_with("vox-") && !anc.contains('/') {
+                registry.resolve_crate_overview_spans(anc)
+            } else {
+                file_head(repo_root, anc).into_iter().collect()
+            };
+            for s in anc_spans {
+                let cit_path = s
+                    .citation
+                    .trim()
+                    .trim_start_matches('[')
+                    .trim_end_matches(']')
+                    .rsplit_once(":L")
+                    .map(|(p, _)| p.trim())
+                    .unwrap_or("");
+                if !is_doc_self_citation(&claim.doc_path, &s.citation)
+                    && !is_prohibited_evidence_path(cit_path)
+                {
+                    evidence.push(s.citation.clone());
+                    spans.push(s);
+                }
+            }
+        }
+    }
     evidence.sort();
     evidence.dedup();
     spans.sort_by(|a, b| a.citation.cmp(&b.citation));
     spans.dedup_by(|a, b| a.citation == b.citation);
 
+    let mut judge_failure: Option<JudgeFailureKind> = None;
     if unresolved.is_empty()
         && !spans.is_empty()
         && let Some(j) = judge
-        && let Some(out) = j.judge(claim, &spans)
     {
-        return enforce_citation_requirement(DocClaimVerdict {
-            doc_path: claim.doc_path.clone(),
-            line: claim.line,
-            verdict: out.verdict,
-            evidence_citations: evidence,
-            rationale: out.rationale,
-            estimated_tokens: out.estimated_tokens,
-        });
+        match j.judge_detailed(claim, &spans) {
+            Ok(out) => {
+                return enforce_citation_requirement(DocClaimVerdict {
+                    doc_path: claim.doc_path.clone(),
+                    line: claim.line,
+                    verdict: out.verdict,
+                    evidence_citations: evidence,
+                    rationale: out.rationale,
+                    estimated_tokens: out.estimated_tokens,
+                });
+            }
+            Err(kind) => {
+                judge_failure = Some(kind);
+            }
+        }
     }
 
     let rationale = if !unresolved.is_empty() {
         format!("anchors not resolvable to evidence: {unresolved:?}; see reality audit")
     } else if evidence.is_empty() {
         "no file/crate anchors to ground; semantic entailment not evaluated".to_string()
-    } else if judge.is_some() {
-        "anchors resolve to real files/crates; entailment judge gave no usable verdict".to_string()
+    } else if let Some(kind) = judge_failure {
+        format!(
+            "anchors resolve to real files/crates; entailment judge gave no usable verdict ({kind:?})"
+        )
     } else {
         "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)"
             .to_string()
@@ -274,12 +385,23 @@ pub fn run_advisory_claim_verification_with_judge(
             .to_string_lossy()
             .replace('\\', "/");
         let mut symbol_hashes: BTreeMap<String, String> = BTreeMap::new();
-        for sym in inline_code_tokens(&content) {
+        let doc_anchors = extract_frontmatter_code_anchors(&content);
+        for sym in inline_code_tokens(&content)
+            .into_iter()
+            .chain(doc_anchors.iter().cloned())
+        {
             if let Ok(h) = hasher::hash_anchor(repo_root, &sym) {
                 symbol_hashes.insert(sym, h);
             }
         }
-        for claim in extract_claim_candidates(&rel, &content, &symbol_hashes) {
+        let claims = extract_claim_candidates_with_doc_anchors(
+            &rel,
+            &content,
+            &symbol_hashes,
+            &doc_anchors,
+            inherit_relevant_doc_anchors,
+        );
+        for claim in claims {
             if evaluated >= budget.max_claims_per_run
                 || cache.tokens_spent.saturating_sub(start_tokens) >= budget.max_tokens_per_run
             {

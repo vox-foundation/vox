@@ -426,19 +426,93 @@ pub fn find_symbol_span_in_file(
     content: &str,
     symbol: &str,
 ) -> Option<(usize, usize, String)> {
+    let symbol = symbol.trim();
+    if symbol.is_empty() {
+        return None;
+    }
     let g = extract_ast_in_module(path, content, "");
-    let clean_sym = symbol.rsplit("::").next().unwrap_or(symbol).trim();
-    if let Some(node) = g.nodes.iter().find(|n| {
-        n.label == clean_sym || n.id == symbol || n.id.rsplit("::").next() == Some(clean_sym)
-    }) {
-        if let (Some(s), Some(e)) = (node.start_line, node.end_line) {
-            let lines: Vec<&str> = content.lines().collect();
-            if s >= 1 && s <= lines.len() {
-                let end = e.min(lines.len()).max(s);
-                let slice = lines[s - 1..end].join("\n");
-                return Some((s, end, slice));
-            }
+    let parts: Vec<&str> = symbol
+        .split("::")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let clean_sym = parts.last().copied().unwrap_or(symbol);
+    if clean_sym.is_empty() {
+        return None;
+    }
+    let container = if parts.len() >= 2 {
+        Some(parts[parts.len() - 2])
+    } else {
+        None
+    };
+    let is_upper_container =
+        |c: &str| c.starts_with('<') || c.chars().next().is_some_and(|ch| ch.is_ascii_uppercase());
+    let has_uppercase_container = container.is_some_and(is_upper_container);
+
+    let slice_from_node = |node: &ExtractedNode| -> Option<(usize, usize, String)> {
+        let (s, e) = (node.start_line?, node.end_line?);
+        let lines: Vec<&str> = content.lines().collect();
+        if s >= 1 && s <= lines.len() {
+            let end = e.min(lines.len()).max(s);
+            let slice = lines[s - 1..end].join("\n");
+            Some((s, end, slice))
+        } else {
+            None
         }
+    };
+
+    // First pass: prefer container-qualified matches when `symbol` contains `::`.
+    if symbol.contains("::") {
+        let suffix_sym = format!("::{symbol}");
+        let last_two = container.map(|c| format!("{c}::{clean_sym}"));
+        let suffix_last_two = last_two.as_ref().map(|lt| format!("::{lt}"));
+        let trait_impl_prefix = container.map(|c| format!("<{c} as "));
+        if let Some(node) = g.nodes.iter().find(|n| {
+            let base = n.id.split('#').next().unwrap_or(&n.id);
+            base == symbol
+                || base.ends_with(&suffix_sym)
+                || last_two.as_deref().is_some_and(|lt| base == lt)
+                || suffix_last_two
+                    .as_deref()
+                    .is_some_and(|slt| base.ends_with(slt))
+                || trait_impl_prefix.as_deref().is_some_and(|tp| {
+                    base.contains(tp) && base.rsplit("::").next() == Some(clean_sym)
+                })
+        }) && let Some(span) = slice_from_node(node)
+        {
+            return Some(span);
+        }
+    }
+
+    let conflicting_nodes = has_uppercase_container
+        && g.nodes.iter().any(|n| {
+            let base = n.id.split('#').next().unwrap_or(&n.id);
+            let leaf_matches = n.label == clean_sym || base.rsplit("::").next() == Some(clean_sym);
+            if !leaf_matches {
+                return false;
+            }
+            let n_parts: Vec<&str> = base.split("::").collect();
+            if n_parts.len() < 2 {
+                return false;
+            }
+            let node_container = n_parts[n_parts.len() - 2];
+            is_upper_container(node_container) && Some(node_container) != container
+        });
+
+    // Second pass: bare symbol fallback only when no conflicting uppercase container exists.
+    let allow_bare = !symbol.contains("::") || !has_uppercase_container || !conflicting_nodes;
+    if allow_bare
+        && let Some(node) = g.nodes.iter().find(|n| {
+            let base = n.id.split('#').next().unwrap_or(&n.id);
+            n.label == clean_sym || base.rsplit("::").next() == Some(clean_sym)
+        })
+        && let Some(span) = slice_from_node(node)
+    {
+        return Some(span);
+    }
+
+    if has_uppercase_container && conflicting_nodes {
+        return None;
     }
 
     // Fallback: heuristic scan if AST didn't capture or lacked line bounds
@@ -596,6 +670,48 @@ pub fn calculate_metric(x: i32) -> i32 {
         assert_eq!(span.0, calc_fn.start_line.unwrap());
         assert_eq!(span.1, calc_fn.end_line.unwrap());
         assert!(span.2.contains("pub fn calculate_metric"));
+    }
+
+    #[test]
+    fn find_symbol_span_prefers_container_qualified_impl_method_over_earlier_bare_method() {
+        let code = r#"
+pub struct Alpha;
+
+impl Alpha {
+    pub fn validate(&self) -> u32 {
+        101
+    }
+}
+
+pub struct Beta;
+
+impl Beta {
+    pub fn validate(&self) -> u32 {
+        202
+    }
+}
+"#;
+        let path = Path::new("validators.rs");
+        let beta_span = find_symbol_span_in_file(path, code, "Beta::validate")
+            .expect("Beta::validate must resolve to Beta's impl method");
+        assert!(
+            beta_span.2.contains("202"),
+            "expected Beta::validate body, got: {}",
+            beta_span.2
+        );
+        assert!(
+            !beta_span.2.contains("101"),
+            "Beta::validate must not match Alpha's earlier validate method"
+        );
+
+        let pkg_beta_span = find_symbol_span_in_file(path, code, "vox_pkg::Beta::validate")
+            .expect("vox_pkg::Beta::validate must resolve to Beta's impl method");
+        assert_eq!(pkg_beta_span, beta_span);
+
+        assert!(
+            find_symbol_span_in_file(path, code, "Missing::validate").is_none(),
+            "Missing::validate must not fall back to Alpha::validate"
+        );
     }
 
     #[cfg(feature = "tree-sitter-grammars")]

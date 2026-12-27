@@ -9,7 +9,27 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use walkdir::WalkDir;
 
+use super::llm_verifier::EvidenceSpan;
 use super::types::{ExtractedMention, MentionKind, ResolutionStatus, ResolvedMention};
+
+const MAX_EVIDENCE_SPAN_LINES: usize = 80;
+
+const CLAP_TOP_ALIASES: &[(&str, &str)] = &[
+    ("fab", "fabrica"),
+    ("clavis", "secrets"),
+    ("rec", "recensio"),
+    ("graphify", "graph"),
+    ("search", "graph"),
+    ("bapp", "bundle-app"),
+    ("ludus", "gamify"),
+    ("gsd", "plan"),
+    ("axis", "gui"),
+    ("orchestrator", "dei"),
+    ("oc", "openclaw"),
+    ("models", "model"),
+    ("oratio", "speech"),
+    ("plugin-bundle", "bundle"),
+];
 
 #[derive(Debug, Deserialize)]
 struct CommandRegistryFile {
@@ -200,6 +220,45 @@ struct CrateSymbolIndex {
     sub_globs: Vec<(String, String)>,
 }
 
+/// Cached multi-line YAML contract entry block.
+#[derive(Debug, Clone)]
+struct ContractBlockSpan {
+    rel_path: String,
+    start_line: usize,
+    end_line: usize,
+    text: String,
+}
+
+impl ContractBlockSpan {
+    fn to_evidence_span(&self) -> EvidenceSpan {
+        EvidenceSpan {
+            citation: format!(
+                "[{}:L{}-L{}]",
+                self.rel_path, self.start_line, self.end_line
+            ),
+            text: self.text.clone(),
+        }
+    }
+}
+
+/// Indexed AST symbol location inside a workspace crate.
+#[derive(Debug, Clone)]
+struct IndexedAstSpan {
+    rel_path: String,
+    start_line: usize,
+    end_line: usize,
+    kind: String,
+}
+
+/// Lazy per-crate AST symbol span and 1-hop reference index.
+#[derive(Debug, Default)]
+struct CrateAstSpanIndex {
+    nodes_by_id: HashMap<String, IndexedAstSpan>,
+    nodes_by_tail: HashMap<String, Vec<String>>,
+    nodes_by_container_leaf: HashMap<String, Vec<String>>,
+    outgoing_edges: HashMap<String, Vec<String>>,
+}
+
 #[derive(Debug, Deserialize)]
 struct EnvVarsFile {
     variables: Vec<EnvVarEntry>,
@@ -266,10 +325,14 @@ pub struct GroundTruthRegistry {
     cli_commands: HashSet<String>,
     cli_parent_groups: HashSet<String>,
     retired_cli_commands: HashMap<String, String>,
+    cli_command_spans: HashMap<String, ContractBlockSpan>,
+    mcp_tool_spans: HashMap<String, ContractBlockSpan>,
+    env_var_spans: HashMap<String, ContractBlockSpan>,
     env_vars: HashSet<String>,
     config_keys: HashSet<String>,
     retired_symbols: Vec<CompiledRetiredSymbol>,
     symbol_cache: RwLock<HashMap<String, Arc<CrateSymbolIndex>>>,
+    ast_span_cache: RwLock<HashMap<String, Arc<CrateAstSpanIndex>>>,
 }
 
 fn parse_cargo_package_and_bins(cargo_toml: &str) -> (Option<String>, Vec<String>) {
@@ -318,7 +381,7 @@ fn parse_cargo_package_and_bins(cargo_toml: &str) -> (Option<String>, Vec<String
 /// `rel`, each rooted at its own dir) ignore `rel`. In-process via the `ignore`
 /// crate already in this crate's deps — no git subprocess, no new edge. The
 /// target may not exist, so it is tested as both a file and a directory.
-fn is_gitignored(repo_root: &Path, rel: &str) -> bool {
+pub(crate) fn is_gitignored(repo_root: &Path, rel: &str) -> bool {
     use ignore::gitignore::GitignoreBuilder;
     let rel_path = Path::new(rel);
     let mut dir = repo_root.to_path_buf();
@@ -346,6 +409,300 @@ fn is_gitignored(repo_root: &Path, rel: &str) -> bool {
             _ => return false,
         }
     }
+}
+
+/// Security allowlist for repository-relative paths eligible to serve as ground-truth
+/// verification evidence (`NLI-01`, `NLI-02`). Rejects traversal, secrets, databases,
+/// generated reports, hidden files (except `.github` YAML), and circular Markdown prose.
+pub(crate) fn is_permitted_evidence_rel_path(repo_root: &Path, rel: &str) -> bool {
+    if rel.contains('\0') {
+        return false;
+    }
+    let replaced = rel.trim().replace('\\', "/");
+    if replaced.starts_with('/') {
+        return false;
+    }
+    let mut norm = replaced.as_str();
+    while let Some(stripped) = norm.strip_prefix("./") {
+        norm = stripped;
+    }
+    if norm.is_empty() || norm.starts_with('/') || norm.ends_with('/') {
+        return false;
+    }
+    if Path::new(norm).is_absolute() {
+        return false;
+    }
+    let segments: Vec<&str> = norm.split('/').collect();
+    if segments
+        .iter()
+        .any(|seg| seg.is_empty() || *seg == "." || *seg == "..")
+    {
+        return false;
+    }
+
+    let lower = norm.to_ascii_lowercase();
+    let file_name = segments.last().copied().unwrap_or("");
+    let lower_name = file_name.to_ascii_lowercase();
+
+    // Reject cross-doc circular prose and planning artifacts.
+    if lower_name.ends_with(".md")
+        || lower_name.ends_with(".mdx")
+        || matches!(
+            lower_name.as_str(),
+            "readme.md" | "agents.md" | "claude.md" | "gemini.md"
+        )
+        || lower.starts_with(".planning/")
+        || lower == ".planning"
+    {
+        return false;
+    }
+
+    // Reject generated reports under contracts/reports/.
+    if lower.starts_with("contracts/reports/") || lower == "contracts/reports" {
+        return false;
+    }
+
+    // Reject dotfiles/hidden dirs except `.github` (YAML only) and reject `.env*`.
+    if lower_name.starts_with(".env") {
+        return false;
+    }
+    for (idx, seg) in segments.iter().enumerate() {
+        if seg.starts_with('.') {
+            if idx == 0 && *seg == ".github" {
+                continue;
+            }
+            return false;
+        }
+    }
+    if segments[0] == ".github" && !(lower_name.ends_with(".yml") || lower_name.ends_with(".yaml"))
+    {
+        return false;
+    }
+
+    // Reject key material and database files.
+    for banned_ext in [
+        ".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3", ".wal",
+    ] {
+        if lower_name.ends_with(banned_ext) {
+            return false;
+        }
+    }
+
+    let allowed_prefix = norm.starts_with("crates/")
+        || norm.starts_with("contracts/")
+        || norm.starts_with("scripts/")
+        || norm.starts_with("examples/")
+        || norm.starts_with("src/")
+        || norm == "docs/src/architecture/layers.toml"
+        || norm.starts_with("docs-astro/src/")
+        || norm.starts_with("docs-astro/astro.config")
+        || norm.starts_with(".github/workflows/")
+        || norm.starts_with(".github/actions/")
+        || norm == "Cargo.toml"
+        || norm == "package.json";
+    if !allowed_prefix {
+        return false;
+    }
+
+    repo_root.as_os_str().is_empty() || !is_gitignored(repo_root, norm)
+}
+
+fn make_capped_block_span(
+    rel_path: &str,
+    lines: &[&str],
+    start_idx: usize,
+    end_exclusive: usize,
+) -> ContractBlockSpan {
+    let mut end = end_exclusive.min(lines.len());
+    while end > start_idx + 1 && lines[end - 1].trim().is_empty() {
+        end -= 1;
+    }
+    let capped_end = end
+        .min(start_idx + MAX_EVIDENCE_SPAN_LINES)
+        .max(start_idx + 1)
+        .min(lines.len());
+    ContractBlockSpan {
+        rel_path: rel_path.to_string(),
+        start_line: start_idx + 1,
+        end_line: capped_end,
+        text: lines[start_idx..capped_end].join("\n"),
+    }
+}
+
+fn parse_cli_command_spans(rel_path: &str, content: &str) -> HashMap<String, ContractBlockSpan> {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut spans = HashMap::new();
+
+    struct PendingOp {
+        start_idx: usize,
+        surface: String,
+        path_segs: Vec<String>,
+    }
+
+    let mut in_ops = false;
+    let mut item_indent: Option<usize> = None;
+    let mut cur: Option<PendingOp> = None;
+    let mut in_path = false;
+
+    let flush = |op: PendingOp,
+                 end_idx: usize,
+                 lines: &[&str],
+                 spans: &mut HashMap<String, ContractBlockSpan>| {
+        if op.surface == "vox-cli" && !op.path_segs.is_empty() {
+            let key = op.path_segs.join(" ");
+            spans
+                .entry(key)
+                .or_insert_with(|| make_capped_block_span(rel_path, lines, op.start_idx, end_idx));
+        }
+    };
+
+    let apply_kv = |kv: &str, op: &mut PendingOp, in_path: &mut bool| {
+        if let Some(rest) = kv.strip_prefix("surface:") {
+            op.surface = rest.trim().trim_matches('"').trim_matches('\'').to_string();
+            *in_path = false;
+        } else if let Some(rest) = kv.strip_prefix("path:") {
+            let val = rest.trim();
+            if let Some(inner) = val.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+                for seg in inner.split(',') {
+                    let s = seg.trim().trim_matches('"').trim_matches('\'');
+                    if !s.is_empty() {
+                        op.path_segs.push(s.to_string());
+                    }
+                }
+                *in_path = false;
+            } else {
+                *in_path = true;
+            }
+        } else if !kv.is_empty() && !kv.starts_with('#') {
+            *in_path = false;
+        }
+    };
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        if !in_ops {
+            if indent == 0 && trimmed == "operations:" {
+                in_ops = true;
+            }
+            continue;
+        }
+        if indent == 0 && !line.starts_with('-') && !trimmed.is_empty() && !trimmed.starts_with('#')
+        {
+            if let Some(op) = cur.take() {
+                flush(op, idx, &lines, &mut spans);
+            }
+            break;
+        }
+        if let Some(after_dash) = trimmed.strip_prefix("- ")
+            && item_indent.is_none_or(|ii| indent == ii)
+        {
+            if let Some(op) = cur.take() {
+                flush(op, idx, &lines, &mut spans);
+            }
+            item_indent = Some(indent);
+            in_path = false;
+            let mut op = PendingOp {
+                start_idx: idx,
+                surface: String::new(),
+                path_segs: Vec::new(),
+            };
+            apply_kv(after_dash.trim(), &mut op, &mut in_path);
+            cur = Some(op);
+            continue;
+        }
+        if let Some(ref mut op) = cur {
+            if in_path {
+                if let Some(seg) = trimmed.strip_prefix("- ") {
+                    let s = seg.trim().trim_matches('"').trim_matches('\'');
+                    if !s.is_empty() {
+                        op.path_segs.push(s.to_string());
+                    }
+                    continue;
+                } else if !trimmed.is_empty() && !trimmed.starts_with('#') {
+                    in_path = false;
+                }
+            }
+            apply_kv(trimmed, op, &mut in_path);
+        }
+    }
+    if let Some(op) = cur {
+        flush(op, lines.len(), &lines, &mut spans);
+    }
+
+    spans
+}
+
+fn parse_named_yaml_entry_spans(
+    rel_path: &str,
+    content: &str,
+    section_key: &str,
+) -> HashMap<String, ContractBlockSpan> {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut spans = HashMap::new();
+
+    let mut in_section = false;
+    let mut item_indent: Option<usize> = None;
+    let mut cur: Option<(Option<String>, usize)> = None;
+
+    let flush = |entry: (Option<String>, usize),
+                 end_idx: usize,
+                 lines: &[&str],
+                 spans: &mut HashMap<String, ContractBlockSpan>| {
+        if let (Some(name), start_idx) = entry
+            && !name.is_empty()
+        {
+            spans
+                .entry(name)
+                .or_insert_with(|| make_capped_block_span(rel_path, lines, start_idx, end_idx));
+        }
+    };
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        if !in_section {
+            if indent == 0 && trimmed == section_key {
+                in_section = true;
+            }
+            continue;
+        }
+        if indent == 0 && !line.starts_with('-') && !trimmed.is_empty() && !trimmed.starts_with('#')
+        {
+            if let Some(entry) = cur.take() {
+                flush(entry, idx, &lines, &mut spans);
+            }
+            break;
+        }
+        if let Some(after_dash) = trimmed.strip_prefix("- ")
+            && item_indent.is_none_or(|ii| indent == ii)
+        {
+            if let Some(entry) = cur.take() {
+                flush(entry, idx, &lines, &mut spans);
+            }
+            item_indent = Some(indent);
+            let name = after_dash
+                .trim()
+                .strip_prefix("name:")
+                .map(|v| v.trim().trim_matches('"').trim_matches('\'').to_string());
+            cur = Some((name, idx));
+            continue;
+        }
+        if let Some((ref mut name_opt, _)) = cur
+            && name_opt.is_none()
+            && let Some(val) = trimmed.strip_prefix("name:")
+        {
+            let name = val.trim().trim_matches('"').trim_matches('\'').to_string();
+            if !name.is_empty() {
+                *name_opt = Some(name);
+            }
+        }
+    }
+    if let Some(entry) = cur {
+        flush(entry, lines.len(), &lines, &mut spans);
+    }
+
+    spans
 }
 
 fn load_catalog_bundle_ids(repo_root: &Path, ids: &mut HashSet<String>) {
@@ -511,11 +868,14 @@ impl GroundTruthRegistry {
             retired_cli_commands.insert(old_cmd.to_string(), repl.to_string());
         }
 
+        let mut cli_command_spans = HashMap::new();
         let cmd_reg_path = repo_root.join("contracts/cli/command-registry.yaml");
         if cmd_reg_path.is_file()
             && let Ok(content) = fs::read_to_string(&cmd_reg_path)
             && let Ok(parsed) = serde_yaml::from_str::<CommandRegistryFile>(&content)
         {
+            cli_command_spans =
+                parse_cli_command_spans("contracts/cli/command-registry.yaml", &content);
             for op in parsed.operations {
                 if op.surface != "vox-cli" || op.path.is_empty() {
                     continue;
@@ -550,22 +910,6 @@ impl GroundTruthRegistry {
             }
             cli_parent_groups.insert("mens hub".to_string());
 
-            const CLAP_TOP_ALIASES: &[(&str, &str)] = &[
-                ("fab", "fabrica"),
-                ("clavis", "secrets"),
-                ("rec", "recensio"),
-                ("graphify", "graph"),
-                ("search", "graph"),
-                ("bapp", "bundle-app"),
-                ("ludus", "gamify"),
-                ("gsd", "plan"),
-                ("axis", "gui"),
-                ("orchestrator", "dei"),
-                ("oc", "openclaw"),
-                ("models", "model"),
-                ("oratio", "speech"),
-                ("plugin-bundle", "bundle"),
-            ];
             let existing_cmds: Vec<String> = cli_commands.iter().cloned().collect();
             let existing_groups: Vec<String> = cli_parent_groups.iter().cloned().collect();
             for &(alias, canonical) in CLAP_TOP_ALIASES {
@@ -604,11 +948,17 @@ impl GroundTruthRegistry {
 
         // 3. Environment Variables
         let mut env_vars = HashSet::new();
+        let mut env_var_spans = HashMap::new();
         let env_vars_path = repo_root.join("contracts/config/env-vars.v1.yaml");
         if env_vars_path.is_file()
             && let Ok(content) = fs::read_to_string(&env_vars_path)
             && let Ok(parsed) = serde_yaml::from_str::<EnvVarsFile>(&content)
         {
+            env_var_spans = parse_named_yaml_entry_spans(
+                "contracts/config/env-vars.v1.yaml",
+                &content,
+                "variables:",
+            );
             for v in parsed.variables {
                 env_vars.insert(v.name);
             }
@@ -701,11 +1051,17 @@ impl GroundTruthRegistry {
 
         // 5. MCP Tools (`::`-namespaced names like `vox_compiler::ast_inspect`)
         let mut known_mcp_tools = HashSet::new();
+        let mut mcp_tool_spans = HashMap::new();
         let mcp_tools_path = repo_root.join("contracts/mcp/tool-registry.canonical.yaml");
         if mcp_tools_path.is_file()
             && let Ok(content) = fs::read_to_string(&mcp_tools_path)
             && let Ok(parsed) = serde_yaml::from_str::<McpToolRegistryFile>(&content)
         {
+            mcp_tool_spans = parse_named_yaml_entry_spans(
+                "contracts/mcp/tool-registry.canonical.yaml",
+                &content,
+                "tools:",
+            );
             for t in parsed.tools {
                 if !t.name.is_empty() {
                     known_mcp_tools.insert(t.name);
@@ -743,10 +1099,14 @@ impl GroundTruthRegistry {
             cli_commands,
             cli_parent_groups,
             retired_cli_commands,
+            cli_command_spans,
+            mcp_tool_spans,
+            env_var_spans,
             env_vars,
             config_keys,
             retired_symbols,
             symbol_cache: RwLock::new(HashMap::new()),
+            ast_span_cache: RwLock::new(HashMap::new()),
         })
     }
 
@@ -764,11 +1124,341 @@ impl GroundTruthRegistry {
             cli_commands: HashSet::new(),
             cli_parent_groups: HashSet::new(),
             retired_cli_commands: HashMap::new(),
+            cli_command_spans: HashMap::new(),
+            mcp_tool_spans: HashMap::new(),
+            env_var_spans: HashMap::new(),
             env_vars: HashSet::new(),
             config_keys: HashSet::new(),
             retired_symbols: Vec::new(),
             symbol_cache: RwLock::new(HashMap::new()),
+            ast_span_cache: RwLock::new(HashMap::new()),
         }
+    }
+
+    fn get_or_build_ast_span_index(&self, crate_name: &str) -> Option<Arc<CrateAstSpanIndex>> {
+        if let Ok(guard) = self.ast_span_cache.read()
+            && let Some(idx) = guard.get(crate_name)
+        {
+            return Some(Arc::clone(idx));
+        }
+
+        let crate_dir = self
+            .crate_dirs
+            .get(crate_name)
+            .cloned()
+            .unwrap_or_else(|| self.repo_root.join("crates").join(crate_name));
+        let src_dir = crate_dir.join("src");
+        if !src_dir.is_dir() {
+            return None;
+        }
+
+        let built = Arc::new(build_crate_ast_span_index(&self.repo_root, &src_dir));
+        if let Ok(mut guard) = self.ast_span_cache.write() {
+            let entry = guard
+                .entry(crate_name.to_string())
+                .or_insert_with(|| Arc::clone(&built));
+            return Some(Arc::clone(entry));
+        }
+        Some(built)
+    }
+
+    /// Resolve a CLI command string (e.g. `vox audit docs` or `cargo run -p vox-cli -- ci wiki-sync`)
+    /// to its full YAML entry block in `contracts/cli/command-registry.yaml`.
+    #[must_use]
+    pub fn resolve_cli_command_span(&self, cmd: &str) -> Option<EvidenceSpan> {
+        let norm = cmd.trim();
+        if let Some(after_cargo) = norm.strip_prefix("cargo run -p ") {
+            let pkg = after_cargo.split_whitespace().next().unwrap_or("");
+            if pkg != "vox-cli" {
+                return None;
+            }
+        }
+        if norm == "vox" {
+            return None;
+        }
+        let cmd_str = norm
+            .strip_prefix("cargo run -p vox-cli")
+            .or_else(|| norm.strip_prefix("vox "))
+            .unwrap_or(norm)
+            .trim();
+
+        let mut tokens = cmd_str.split_whitespace().peekable();
+        while let Some(&tok) = tokens.peek() {
+            if matches!(
+                tok,
+                "--" | "--json" | "--quiet" | "-q" | "--release" | "--interp"
+            ) {
+                tokens.next();
+            } else if matches!(tok, "--features" | "--mode" | "--caps") {
+                tokens.next();
+                tokens.next();
+            } else {
+                break;
+            }
+        }
+
+        let subcmds: Vec<&str> = tokens.take_while(|w| !w.starts_with('-')).collect();
+        if subcmds.is_empty() {
+            return None;
+        }
+
+        let alias_canonical = CLAP_TOP_ALIASES
+            .iter()
+            .find(|&&(alias, _)| alias == subcmds[0])
+            .map(|&(_, canonical)| canonical);
+
+        for k in (1..=subcmds.len()).rev() {
+            let direct = subcmds[..k].join(" ");
+            if let Some(span) = self.cli_command_spans.get(&direct)
+                && is_permitted_evidence_rel_path(&self.repo_root, &span.rel_path)
+            {
+                return Some(span.to_evidence_span());
+            }
+            if let Some(canon) = alias_canonical {
+                let mut aliased = Vec::with_capacity(k);
+                aliased.push(canon);
+                aliased.extend_from_slice(&subcmds[1..k]);
+                let key = aliased.join(" ");
+                if let Some(span) = self.cli_command_spans.get(&key)
+                    && is_permitted_evidence_rel_path(&self.repo_root, &span.rel_path)
+                {
+                    return Some(span.to_evidence_span());
+                }
+            }
+        }
+        None
+    }
+
+    /// Resolve an MCP tool name (e.g. `vox_repo_status`) to its full YAML entry block in
+    /// `contracts/mcp/tool-registry.canonical.yaml`.
+    #[must_use]
+    pub fn resolve_mcp_tool_span(&self, tool: &str) -> Option<EvidenceSpan> {
+        let span = self.mcp_tool_spans.get(tool.trim())?;
+        if !is_permitted_evidence_rel_path(&self.repo_root, &span.rel_path) {
+            return None;
+        }
+        Some(span.to_evidence_span())
+    }
+
+    /// Resolve an environment variable name (e.g. `VOX_DB_URL`) to its full YAML entry block in
+    /// `contracts/config/env-vars.v1.yaml`.
+    #[must_use]
+    pub fn resolve_env_var_span(&self, var: &str) -> Option<EvidenceSpan> {
+        let span = self.env_var_spans.get(var.trim())?;
+        if !is_permitted_evidence_rel_path(&self.repo_root, &span.rel_path) {
+            return None;
+        }
+        Some(span.to_evidence_span())
+    }
+
+    /// Resolve overview evidence spans for a workspace crate: its `Cargo.toml` `[package]` block
+    /// (up to 25 lines) and, if `src/lib.rs` begins with `//!` module docs, lines `1..=k` (up to 30 lines).
+    #[must_use]
+    pub fn resolve_crate_overview_spans(&self, crate_name: &str) -> Vec<EvidenceSpan> {
+        let mut out = Vec::new();
+        let crate_dir = self
+            .crate_dirs
+            .get(crate_name.trim())
+            .cloned()
+            .unwrap_or_else(|| self.repo_root.join("crates").join(crate_name.trim()));
+        if !crate_dir.is_dir() {
+            return out;
+        }
+        let rel_dir = crate_dir
+            .strip_prefix(&self.repo_root)
+            .unwrap_or(&crate_dir)
+            .to_string_lossy()
+            .replace('\\', "/");
+
+        let cargo_rel = format!("{rel_dir}/Cargo.toml");
+        if is_permitted_evidence_rel_path(&self.repo_root, &cargo_rel)
+            && let Ok(content) = fs::read_to_string(crate_dir.join("Cargo.toml"))
+        {
+            let lines: Vec<&str> = content.lines().collect();
+            if !lines.is_empty() {
+                let start_idx = lines
+                    .iter()
+                    .position(|l| l.trim() == "[package]")
+                    .unwrap_or(0);
+                let mut end_exclusive = lines.len();
+                if lines[start_idx].trim() == "[package]" {
+                    for (idx, line) in lines.iter().enumerate().skip(start_idx + 1) {
+                        let t = line.trim();
+                        if t.starts_with('[') && t.ends_with(']') {
+                            end_exclusive = idx;
+                            break;
+                        }
+                    }
+                }
+                while end_exclusive > start_idx + 1 && lines[end_exclusive - 1].trim().is_empty() {
+                    end_exclusive -= 1;
+                }
+                let capped_end = end_exclusive
+                    .min(start_idx + 25)
+                    .max(start_idx + 1)
+                    .min(lines.len());
+                out.push(EvidenceSpan {
+                    citation: format!("[{cargo_rel}:L{}-L{capped_end}]", start_idx + 1),
+                    text: lines[start_idx..capped_end].join("\n"),
+                });
+            }
+        }
+
+        let lib_rel = format!("{rel_dir}/src/lib.rs");
+        if is_permitted_evidence_rel_path(&self.repo_root, &lib_rel)
+            && let Ok(content) = fs::read_to_string(crate_dir.join("src/lib.rs"))
+        {
+            let lines: Vec<&str> = content.lines().collect();
+            if lines
+                .first()
+                .is_some_and(|l| l.trim_start().starts_with("//!"))
+            {
+                let doc_len = lines
+                    .iter()
+                    .take(30)
+                    .take_while(|l| l.trim_start().starts_with("//!"))
+                    .count();
+                if doc_len > 0 {
+                    out.push(EvidenceSpan {
+                        citation: format!("[{lib_rel}:L1-L{doc_len}]"),
+                        text: lines[..doc_len].join("\n"),
+                    });
+                }
+            }
+        }
+
+        out
+    }
+
+    /// Resolve a symbol query (`crate_mod::...::Symbol`, `crate_mod::...::Type::method`, or
+    /// `<rel_file>#<Symbol>`) to its primary definition span (capped at 80 lines) plus up to
+    /// 2 direct 1-hop referenced struct/const/callee spans in the same crate.
+    #[must_use]
+    pub fn resolve_symbol_evidence_spans(&self, symbol_query: &str) -> Vec<EvidenceSpan> {
+        let query = symbol_query.trim();
+        if query.is_empty() {
+            return Vec::new();
+        }
+
+        let mut file_lines: HashMap<String, Vec<String>> = HashMap::new();
+        let read_span = |span: &IndexedAstSpan,
+                         file_lines: &mut HashMap<String, Vec<String>>|
+         -> Option<EvidenceSpan> {
+            if !is_permitted_evidence_rel_path(&self.repo_root, &span.rel_path) {
+                return None;
+            }
+            let lines = match file_lines.entry(span.rel_path.clone()) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let full = self.repo_root.join(&span.rel_path);
+                    let content = fs::read_to_string(&full).ok()?;
+                    let vec_lines: Vec<String> = content.lines().map(ToString::to_string).collect();
+                    e.insert(vec_lines)
+                }
+            };
+            if span.start_line < 1 || span.start_line > lines.len() {
+                return None;
+            }
+            let end = span
+                .end_line
+                .min(span.start_line.saturating_add(MAX_EVIDENCE_SPAN_LINES - 1))
+                .min(lines.len())
+                .max(span.start_line);
+            Some(EvidenceSpan {
+                citation: format!("[{}:L{}-L{}]", span.rel_path, span.start_line, end),
+                text: lines[span.start_line - 1..end].join("\n"),
+            })
+        };
+
+        let collect_with_one_hop = |idx: &CrateAstSpanIndex,
+                                    primary_id: &str,
+                                    file_lines: &mut HashMap<String, Vec<String>>|
+         -> Vec<EvidenceSpan> {
+            let mut out = Vec::new();
+            let Some(primary_span) = idx.nodes_by_id.get(primary_id) else {
+                return out;
+            };
+            let Some(primary_ev) = read_span(primary_span, file_lines) else {
+                return out;
+            };
+            let mut seen_citations = HashSet::new();
+            seen_citations.insert(primary_ev.citation.clone());
+            out.push(primary_ev);
+
+            if let Some(targets) = idx.outgoing_edges.get(primary_id) {
+                for target_id in targets.iter().take(2) {
+                    if let Some(target_span) = idx.nodes_by_id.get(target_id)
+                        && let Some(ev) = read_span(target_span, file_lines)
+                        && seen_citations.insert(ev.citation.clone())
+                    {
+                        out.push(ev);
+                    }
+                }
+            }
+            out
+        };
+
+        // Form 1: `<rel_file>#<Symbol>`
+        if let Some((raw_rel, raw_sym)) = query.split_once('#') {
+            let mut rel = raw_rel.trim().replace('\\', "/");
+            while let Some(stripped) = rel.strip_prefix("./") {
+                rel = stripped.to_string();
+            }
+            let sym = raw_sym.trim();
+            if sym.is_empty() || !is_permitted_evidence_rel_path(&self.repo_root, &rel) {
+                return Vec::new();
+            }
+
+            if let Some(after_crates) = rel.strip_prefix("crates/")
+                && rel.ends_with(".rs")
+                && let Some(crate_name) = after_crates.split('/').next()
+                && let Some(idx) = self.get_or_build_ast_span_index(crate_name)
+                && let Some(primary_id) = pick_ast_node_in_file(&idx, &rel, sym)
+            {
+                return collect_with_one_hop(&idx, &primary_id, &mut file_lines);
+            }
+
+            let full = self.repo_root.join(&rel);
+            if full.is_file()
+                && let Ok(content) = fs::read_to_string(&full)
+                && let Some((start, end, _)) =
+                    vox_graph_reader::ast::find_symbol_span_in_file(&full, &content, sym)
+            {
+                let lines: Vec<&str> = content.lines().collect();
+                if start >= 1 && start <= lines.len() {
+                    let capped_end = end
+                        .min(start.saturating_add(MAX_EVIDENCE_SPAN_LINES - 1))
+                        .min(lines.len())
+                        .max(start);
+                    return vec![EvidenceSpan {
+                        citation: format!("[{rel}:L{start}-L{capped_end}]"),
+                        text: lines[start - 1..capped_end].join("\n"),
+                    }];
+                }
+            }
+            return Vec::new();
+        }
+
+        // Form 2: `crate_mod::...::Symbol` or `crate_mod::...::Type::method`
+        if query.contains("::") {
+            let parts: Vec<&str> = query
+                .split("::")
+                .map(str::trim)
+                .filter(|p| !p.is_empty())
+                .collect();
+            if parts.len() < 2 {
+                return Vec::new();
+            }
+            let crate_name = parts[0].replace('_', "-");
+            let Some(idx) = self.get_or_build_ast_span_index(&crate_name) else {
+                return Vec::new();
+            };
+            if let Some(primary_id) = pick_ast_node_in_crate(&idx, &parts) {
+                return collect_with_one_hop(&idx, &primary_id, &mut file_lines);
+            }
+        }
+
+        Vec::new()
     }
 
     fn get_or_build_crate_index(&self, crate_name: &str) -> Option<Arc<CrateSymbolIndex>> {
@@ -1555,6 +2245,394 @@ fn build_crate_symbol_index(
     idx
 }
 
+fn is_upper_container_segment(seg: &str) -> bool {
+    seg.starts_with('<') || seg.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+}
+
+fn extract_const_or_static_ident(trimmed: &str) -> Option<&str> {
+    let rest = trimmed
+        .strip_prefix("pub(crate) ")
+        .or_else(|| trimmed.strip_prefix("pub(super) "))
+        .or_else(|| trimmed.strip_prefix("pub "))
+        .unwrap_or(trimmed);
+    let after_kw = rest
+        .strip_prefix("const ")
+        .or_else(|| rest.strip_prefix("static "))?;
+    if after_kw.starts_with("fn ") || after_kw.starts_with("unsafe ") {
+        return None;
+    }
+    let ident = after_kw
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .next()
+        .unwrap_or("");
+    if ident.is_empty() {
+        return None;
+    }
+    let after_ident = after_kw[ident.len()..].trim_start();
+    if after_ident.starts_with(':') {
+        Some(ident)
+    } else {
+        None
+    }
+}
+
+fn build_crate_ast_span_index(repo_root: &Path, src_dir: &Path) -> CrateAstSpanIndex {
+    let mut idx = CrateAstSpanIndex::default();
+    let mut rs_paths: Vec<PathBuf> = WalkDir::new(src_dir)
+        .follow_links(false)
+        .into_iter()
+        .flatten()
+        .map(|e| e.into_path())
+        .filter(|p| p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("rs"))
+        .collect();
+    rs_paths.sort();
+
+    struct FileRecord {
+        rel_path: String,
+        lines: Vec<String>,
+        edges: Vec<vox_graph_reader::ast::ExtractedEdge>,
+        node_ids: Vec<String>,
+    }
+
+    let mut files: Vec<FileRecord> = Vec::with_capacity(rs_paths.len());
+
+    for path in rs_paths {
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let rel_path = path
+            .strip_prefix(repo_root)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let lines: Vec<String> = content.lines().map(ToString::to_string).collect();
+        let graph = vox_graph_reader::ast::extract_ast_in_module(&path, &content, &rel_path);
+        let mut node_ids = Vec::new();
+
+        for node in graph.nodes {
+            let (Some(start_line), Some(end_line)) = (node.start_line, node.end_line) else {
+                continue;
+            };
+            let span = IndexedAstSpan {
+                rel_path: rel_path.clone(),
+                start_line,
+                end_line: end_line.max(start_line),
+                kind: node.kind,
+            };
+            let base_id = node.id.split('#').next().unwrap_or(&node.id);
+            let parts: Vec<&str> = base_id.split("::").collect();
+            let leaf = parts.last().copied().unwrap_or(&node.label);
+
+            idx.nodes_by_id.insert(node.id.clone(), span);
+            idx.nodes_by_tail
+                .entry(leaf.to_string())
+                .or_default()
+                .push(node.id.clone());
+            if parts.len() >= 3 {
+                let container = parts[parts.len() - 2];
+                idx.nodes_by_container_leaf
+                    .entry(format!("{container}::{leaf}"))
+                    .or_default()
+                    .push(node.id.clone());
+                if let Some(after_lt) = container.strip_prefix('<')
+                    && let Some((self_ty, _)) = after_lt.split_once(" as ")
+                {
+                    let self_ty = self_ty.trim();
+                    if !self_ty.is_empty() {
+                        idx.nodes_by_container_leaf
+                            .entry(format!("{self_ty}::{leaf}"))
+                            .or_default()
+                            .push(node.id.clone());
+                    }
+                }
+            }
+            node_ids.push(node.id);
+        }
+
+        // Also index `const` and `static` declarations so 1-hop references to constants resolve.
+        for (i, line) in lines.iter().enumerate() {
+            let trimmed = line.trim();
+            if let Some(ident) = extract_const_or_static_ident(trimmed) {
+                let node_id = format!("{rel_path}::{ident}");
+                if let std::collections::hash_map::Entry::Vacant(entry) =
+                    idx.nodes_by_id.entry(node_id.clone())
+                {
+                    let mut end_idx = i;
+                    for (j, l) in lines.iter().enumerate().skip(i).take(20) {
+                        end_idx = j;
+                        if l.contains(';') {
+                            break;
+                        }
+                    }
+                    entry.insert(IndexedAstSpan {
+                        rel_path: rel_path.clone(),
+                        start_line: i + 1,
+                        end_line: end_idx + 1,
+                        kind: "const".to_string(),
+                    });
+                    idx.nodes_by_tail
+                        .entry(ident.to_string())
+                        .or_default()
+                        .push(node_id.clone());
+                    node_ids.push(node_id);
+                }
+            }
+        }
+
+        files.push(FileRecord {
+            rel_path,
+            lines,
+            edges: graph.edges,
+            node_ids,
+        });
+    }
+
+    let pick_same_crate = |cands: &[String],
+                           source_id: &str,
+                           source_rel: &str,
+                           nodes_by_id: &HashMap<String, IndexedAstSpan>|
+     -> Option<String> {
+        let mut fallback: Option<&String> = None;
+        for cand in cands {
+            if cand == source_id {
+                continue;
+            }
+            if let Some(span) = nodes_by_id.get(cand)
+                && span.rel_path == source_rel
+            {
+                return Some(cand.clone());
+            }
+            if fallback.is_none() {
+                fallback = Some(cand);
+            }
+        }
+        fallback.cloned()
+    };
+
+    // Pass 2a: direct call edges from AST extraction (up to 2 targets per node).
+    for file in &files {
+        for edge in &file.edges {
+            if !idx.nodes_by_id.contains_key(&edge.source) {
+                continue;
+            }
+            let targets = idx.outgoing_edges.entry(edge.source.clone()).or_default();
+            if targets.len() >= 2 {
+                continue;
+            }
+            let resolved =
+                if idx.nodes_by_id.contains_key(&edge.target) && edge.target != edge.source {
+                    Some(edge.target.clone())
+                } else if edge.target.contains("::") {
+                    idx.nodes_by_container_leaf
+                        .get(&edge.target)
+                        .and_then(|cands| {
+                            pick_same_crate(cands, &edge.source, &file.rel_path, &idx.nodes_by_id)
+                        })
+                } else {
+                    idx.nodes_by_tail.get(&edge.target).and_then(|cands| {
+                        pick_same_crate(cands, &edge.source, &file.rel_path, &idx.nodes_by_id)
+                    })
+                };
+            if let Some(target_id) = resolved
+                && !targets.contains(&target_id)
+            {
+                targets.push(target_id);
+            }
+        }
+    }
+
+    // Pass 2b: fill remaining 1-hop slots (< 2) with referenced same-crate structs/enums/traits/types/consts.
+    for file in &files {
+        for node_id in &file.node_ids {
+            let existing_len = idx.outgoing_edges.get(node_id).map_or(0, Vec::len);
+            if existing_len >= 2 {
+                continue;
+            }
+            let Some(span) = idx.nodes_by_id.get(node_id).cloned() else {
+                continue;
+            };
+            if span.start_line < 1 || span.start_line > file.lines.len() {
+                continue;
+            }
+            let end = span
+                .end_line
+                .min(span.start_line.saturating_add(MAX_EVIDENCE_SPAN_LINES - 1))
+                .min(file.lines.len())
+                .max(span.start_line);
+            let self_leaf = node_id
+                .split('#')
+                .next()
+                .unwrap_or(node_id)
+                .rsplit("::")
+                .next()
+                .unwrap_or("");
+            let targets = idx.outgoing_edges.entry(node_id.clone()).or_default();
+            'lines_loop: for line in &file.lines[span.start_line - 1..end] {
+                for tok in line.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+                    if tok.len() < 3 || tok == self_leaf {
+                        continue;
+                    }
+                    let Some(cands) = idx.nodes_by_tail.get(tok) else {
+                        continue;
+                    };
+                    let mut best: Option<&String> = None;
+                    for cand in cands {
+                        if cand == node_id {
+                            continue;
+                        }
+                        let Some(cspan) = idx.nodes_by_id.get(cand) else {
+                            continue;
+                        };
+                        if !matches!(
+                            cspan.kind.as_str(),
+                            "struct" | "enum" | "trait" | "type" | "const"
+                        ) {
+                            continue;
+                        }
+                        if cspan.rel_path == file.rel_path {
+                            best = Some(cand);
+                            break;
+                        }
+                        if best.is_none() {
+                            best = Some(cand);
+                        }
+                    }
+                    if let Some(target_id) = best
+                        && !targets.contains(target_id)
+                    {
+                        targets.push(target_id.clone());
+                        if targets.len() >= 2 {
+                            break 'lines_loop;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    idx
+}
+
+fn node_has_conflicting_upper_container(node_id: &str, expected_container: Option<&str>) -> bool {
+    let base = node_id.split('#').next().unwrap_or(node_id);
+    let parts: Vec<&str> = base.split("::").collect();
+    if parts.len() < 3 {
+        return false;
+    }
+    let node_container = parts[parts.len() - 2];
+    is_upper_container_segment(node_container) && Some(node_container) != expected_container
+}
+
+fn pick_ast_node_in_file(idx: &CrateAstSpanIndex, rel: &str, sym: &str) -> Option<String> {
+    let parts: Vec<&str> = sym
+        .split("::")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let leaf = parts.last().copied()?;
+    let container = (parts.len() >= 2).then(|| parts[parts.len() - 2]);
+    let has_upper_container = container.is_some_and(is_upper_container_segment);
+
+    if let Some(c) = container {
+        let key = format!("{c}::{leaf}");
+        if let Some(cands) = idx.nodes_by_container_leaf.get(&key)
+            && let Some(found) = cands
+                .iter()
+                .find(|id| idx.nodes_by_id.get(*id).is_some_and(|s| s.rel_path == rel))
+        {
+            return Some(found.clone());
+        }
+    }
+
+    let cands = idx.nodes_by_tail.get(leaf)?;
+    let in_file: Vec<&String> = cands
+        .iter()
+        .filter(|id| idx.nodes_by_id.get(*id).is_some_and(|s| s.rel_path == rel))
+        .collect();
+    if has_upper_container
+        && in_file
+            .iter()
+            .any(|id| node_has_conflicting_upper_container(id, container))
+    {
+        return None;
+    }
+    in_file.first().map(|id| (*id).clone())
+}
+
+fn pick_best_candidate_by_module_hint(
+    idx: &CrateAstSpanIndex,
+    cands: &[String],
+    module_hint: &[&str],
+) -> Option<String> {
+    let hint_path = module_hint.join("/");
+    let exact_rs = (!hint_path.is_empty()).then(|| format!("/{hint_path}.rs"));
+    let exact_mod = (!hint_path.is_empty()).then(|| format!("/{hint_path}/mod.rs"));
+
+    cands
+        .iter()
+        .filter_map(|id| {
+            let span = idx.nodes_by_id.get(id)?;
+            let mut score = 0i32;
+            if let (Some(rs), Some(m)) = (&exact_rs, &exact_mod)
+                && (span.rel_path.ends_with(rs) || span.rel_path.ends_with(m))
+            {
+                score += 10;
+            } else if !module_hint.is_empty()
+                && module_hint.iter().all(|seg| span.rel_path.contains(seg))
+            {
+                score += 5;
+            } else if module_hint.is_empty() && span.rel_path.ends_with("/src/lib.rs") {
+                score += 2;
+            }
+            Some((score, &span.rel_path, span.start_line, id))
+        })
+        .max_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| b.1.cmp(a.1))
+                .then_with(|| b.2.cmp(&a.2))
+        })
+        .map(|(_, _, _, id)| id.clone())
+}
+
+fn pick_ast_node_in_crate(idx: &CrateAstSpanIndex, parts: &[&str]) -> Option<String> {
+    if parts.len() < 2 {
+        return None;
+    }
+    let leaf = parts[parts.len() - 1];
+    let container = (parts.len() >= 3).then(|| parts[parts.len() - 2]);
+    let has_upper_container = container.is_some_and(is_upper_container_segment);
+
+    if let Some(c) = container {
+        let key = format!("{c}::{leaf}");
+        let mod_hint = if parts.len() >= 3 {
+            &parts[1..parts.len() - 2]
+        } else {
+            &[]
+        };
+        if let Some(cands) = idx.nodes_by_container_leaf.get(&key)
+            && let Some(best) = pick_best_candidate_by_module_hint(idx, cands, mod_hint)
+        {
+            return Some(best);
+        }
+    }
+
+    let cands = idx.nodes_by_tail.get(leaf)?;
+    if has_upper_container
+        && cands
+            .iter()
+            .any(|id| node_has_conflicting_upper_container(id, container))
+    {
+        return None;
+    }
+
+    let mod_hint = if parts.len() >= 3 {
+        &parts[1..parts.len() - 1]
+    } else {
+        &[]
+    };
+    pick_best_candidate_by_module_hint(idx, cands, mod_hint)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1991,5 +3069,180 @@ mod tests {
         ));
         assert_eq!(dash.status, ResolutionStatus::Retired);
         assert_eq!(dash.replacement.as_deref(), Some("vox-gui"));
+    }
+
+    #[test]
+    fn resolve_symbol_evidence_spans_returns_primary_and_one_hop_callee_span() {
+        let root =
+            std::env::temp_dir().join(format!("vox-resolver-ast-one-hop-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("crates/vox-sample/src")).unwrap();
+        fs::write(
+            root.join("crates/vox-sample/Cargo.toml"),
+            "[package]\nname = \"vox-sample\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("crates/vox-sample/src/lib.rs"),
+            r#"//! Sample crate overview docs.
+//! Second line of module documentation.
+
+pub struct SampleConfig {
+    pub retries: u32,
+}
+
+pub fn compute_backoff(retries: u32) -> u32 {
+    retries * 10
+}
+
+pub fn execute_job(cfg: &SampleConfig) -> u32 {
+    compute_backoff(cfg.retries)
+}
+"#,
+        )
+        .unwrap();
+
+        let registry = GroundTruthRegistry::load(&root).expect("load temp registry");
+        let spans = registry.resolve_symbol_evidence_spans("vox_sample::execute_job");
+        assert!(
+            spans.len() >= 2,
+            "expected primary span plus at least one 1-hop callee/type span, got {spans:?}"
+        );
+        assert!(
+            spans[0].text.contains("pub fn execute_job"),
+            "first span must be primary definition, got {:?}",
+            spans[0]
+        );
+        assert!(
+            spans
+                .iter()
+                .skip(1)
+                .any(|s| s.text.contains("pub fn compute_backoff")),
+            "expected 1-hop callee compute_backoff span, got {spans:?}"
+        );
+
+        let overview = registry.resolve_crate_overview_spans("vox-sample");
+        assert_eq!(
+            overview.len(),
+            2,
+            "expected Cargo.toml [package] + src/lib.rs //! header spans, got {overview:?}"
+        );
+        assert!(
+            overview[0]
+                .citation
+                .starts_with("[crates/vox-sample/Cargo.toml:L")
+        );
+        assert!(
+            overview[1]
+                .citation
+                .starts_with("[crates/vox-sample/src/lib.rs:L1-L2]")
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolve_cli_mcp_and_env_var_spans_return_multiline_yaml_blocks() {
+        let root = std::env::temp_dir().join(format!(
+            "vox-resolver-contract-spans-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("contracts/cli")).unwrap();
+        fs::create_dir_all(root.join("contracts/mcp")).unwrap();
+        fs::create_dir_all(root.join("contracts/config")).unwrap();
+
+        fs::write(
+            root.join("contracts/cli/command-registry.yaml"),
+            concat!(
+                "schema_version: 1\n",
+                "operations:\n",
+                "- surface: vox-cli\n",
+                "  path:\n",
+                "  - ci\n",
+                "  - wiki-sync\n",
+                "  status: active\n",
+                "  handler_rust: commands::ci::wiki_sync\n",
+                "- surface: vox-cli\n",
+                "  path:\n",
+                "  - audit\n",
+                "  status: active\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            root.join("contracts/mcp/tool-registry.canonical.yaml"),
+            concat!(
+                "version: 1\n",
+                "tools:\n",
+                "- name: vox_repo_status\n",
+                "  description: Inspect current workspace repository state.\n",
+                "  product_lane: platform\n",
+                "  exposure: public\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            root.join("contracts/config/env-vars.v1.yaml"),
+            concat!(
+                "version: 1\n",
+                "variables:\n",
+                "  - name: \"VOX_DB_URL\"\n",
+                "    owner_crate: \"vox-db\"\n",
+                "    kind: \"string\"\n",
+                "    description: \"Primary database connection URL.\"\n",
+            ),
+        )
+        .unwrap();
+
+        let registry = GroundTruthRegistry::load(&root).expect("load contract spans");
+
+        let cli_span = registry
+            .resolve_cli_command_span("vox --json ci wiki-sync --dry-run")
+            .expect("cli span");
+        assert!(
+            cli_span
+                .citation
+                .contains("contracts/cli/command-registry.yaml:L")
+        );
+        assert!(
+            cli_span.text.lines().count() > 1,
+            "expected multi-line CLI block"
+        );
+        assert!(cli_span.text.contains("wiki-sync"));
+
+        let mcp_span = registry
+            .resolve_mcp_tool_span("vox_repo_status")
+            .expect("mcp span");
+        assert!(
+            mcp_span
+                .citation
+                .contains("contracts/mcp/tool-registry.canonical.yaml:L")
+        );
+        assert!(
+            mcp_span.text.lines().count() > 1,
+            "expected multi-line MCP block"
+        );
+        assert!(
+            mcp_span
+                .text
+                .contains("Inspect current workspace repository state.")
+        );
+
+        let env_span = registry
+            .resolve_env_var_span("VOX_DB_URL")
+            .expect("env var span");
+        assert!(
+            env_span
+                .citation
+                .contains("contracts/config/env-vars.v1.yaml:L")
+        );
+        assert!(
+            env_span.text.lines().count() > 1,
+            "expected multi-line env var block"
+        );
+        assert!(env_span.text.contains("Primary database connection URL."));
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

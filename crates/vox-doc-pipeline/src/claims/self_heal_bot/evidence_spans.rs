@@ -1,9 +1,132 @@
 //! Ground-truth evidence span resolution for files, contracts, CLI operations, and Rust AST symbols.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
 use crate::claims::llm_verifier::EvidenceSpan;
+
+const ANCHOR_TOKEN_STOPWORDS: &[&str] = &[
+    "crates", "src", "lib", "mod", "main", "vox", "docs", "rust", "file", "test", "spec", "code",
+    "data", "type", "impl", "with", "from", "this", "that",
+];
+
+/// Security allowlist for repository-relative paths permitted to serve as ground-truth evidence
+/// (`NLI-01`, `NLI-02`).
+pub(crate) fn is_permitted_evidence_rel_path(repo_root: &Path, rel: &str) -> bool {
+    crate::claims::resolver::is_permitted_evidence_rel_path(repo_root, rel)
+}
+
+/// Safely extract YAML frontmatter `code_anchors:` list, tolerating UTF-8 BOM, CRLF, or missing
+/// frontmatter.
+#[allow(dead_code)]
+pub(crate) fn extract_frontmatter_code_anchors(markdown: &str) -> Vec<String> {
+    let stripped_bom = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
+    let normalized = stripped_bom.replace("\r\n", "\n");
+    let Some(rest) = normalized.strip_prefix("---\n") else {
+        return Vec::new();
+    };
+    let fm = if let Some((head, _)) = rest.split_once("\n---\n") {
+        head
+    } else if let Some((head, _)) = rest.split_once("\n---") {
+        head
+    } else {
+        return Vec::new();
+    };
+    let Ok(val) = serde_yaml::from_str::<serde_yaml::Value>(fm) else {
+        return Vec::new();
+    };
+    let Some(arr) = val.get("code_anchors").and_then(|v| v.as_sequence()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        if let Some(s) = item.as_str() {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() && !out.iter().any(|existing| existing == trimmed) {
+                out.push(trimmed.to_string());
+            }
+        }
+    }
+    out
+}
+
+#[allow(dead_code)]
+fn collect_meaningful_tokens(text: &str, out: &mut HashSet<String>) {
+    for part in text.split(|c: char| !c.is_ascii_alphanumeric()) {
+        let lower = part.to_ascii_lowercase();
+        if lower.len() >= 4 && !ANCHOR_TOKEN_STOPWORDS.contains(&lower.as_str()) {
+            out.insert(lower);
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn anchor_meaningful_tokens(anchor: &str) -> HashSet<String> {
+    let mut tokens = HashSet::new();
+    let trimmed = anchor.trim();
+    if trimmed.is_empty() {
+        return tokens;
+    }
+    let (path_part, sym_opt) = match trimmed.split_once('#') {
+        Some((p, s)) => (p.trim(), Some(s.trim())),
+        None => (trimmed, None),
+    };
+    if let Some(sym) = sym_opt {
+        collect_meaningful_tokens(sym, &mut tokens);
+    }
+    if sym_opt.is_none() && path_part.contains("::") && !path_part.contains('/') {
+        collect_meaningful_tokens(path_part, &mut tokens);
+        return tokens;
+    }
+
+    let path_norm = path_part
+        .replace('\\', "/")
+        .split(':')
+        .next()
+        .unwrap_or(path_part)
+        .trim_end_matches('/')
+        .to_string();
+    if let Some(crate_name) = path_norm
+        .strip_prefix("crates/")
+        .and_then(|rest| rest.split('/').next())
+    {
+        collect_meaningful_tokens(crate_name, &mut tokens);
+    } else if path_norm.starts_with("vox-")
+        && let Some(crate_name) = path_norm.split('/').next()
+    {
+        collect_meaningful_tokens(crate_name, &mut tokens);
+    }
+    if let Some(last_seg) = path_norm.rsplit('/').next() {
+        let stem = last_seg.rsplit_once('.').map_or(last_seg, |(s, _)| s);
+        collect_meaningful_tokens(stem, &mut tokens);
+    }
+    tokens
+}
+
+/// Return document-level `code_anchors` that share at least one meaningful lexical token
+/// (`len >= 4`, non-stopword) with `claim_text`.
+#[allow(dead_code)]
+pub fn inherit_relevant_doc_anchors(claim_text: &str, doc_code_anchors: &[String]) -> Vec<String> {
+    if claim_text.trim().is_empty() || doc_code_anchors.is_empty() {
+        return Vec::new();
+    }
+    let mut claim_tokens = HashSet::new();
+    collect_meaningful_tokens(claim_text, &mut claim_tokens);
+    if claim_tokens.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for anchor in doc_code_anchors {
+        let anchor_tokens = anchor_meaningful_tokens(anchor);
+        if anchor_tokens.iter().any(|tok| claim_tokens.contains(tok))
+            && !out.iter().any(|existing| existing == anchor)
+        {
+            out.push(anchor.clone());
+        }
+    }
+    out
+}
 
 /// Inline-code tokens (`` `like/this` ``) of a Markdown document, deduplicated.
 pub(super) fn inline_code_tokens(markdown: &str) -> Vec<String> {
@@ -25,6 +148,9 @@ pub(super) fn inline_code_tokens(markdown: &str) -> Vec<String> {
 
 /// Head of a real file as an evidence span (`[path:L1-Lk]`, at most 25 lines).
 pub(super) fn file_head(repo_root: &Path, rel: &str) -> Option<EvidenceSpan> {
+    if !is_permitted_evidence_rel_path(repo_root, rel) {
+        return None;
+    }
     let full = repo_root.join(rel);
     if !full.is_file() {
         return None;
@@ -85,6 +211,9 @@ pub(super) fn cli_command_contract_span(
 
     let subcmds: Vec<&str> = tokens.take_while(|w| !w.starts_with('-')).collect();
     let rel = "contracts/cli/command-registry.yaml";
+    if !is_permitted_evidence_rel_path(repo_root, rel) {
+        return None;
+    }
     if subcmds.is_empty() {
         return file_head(repo_root, rel);
     }
@@ -181,6 +310,9 @@ pub(super) fn symbol_ast_span(
     rel_file: &str,
     symbol: &str,
 ) -> Option<EvidenceSpan> {
+    if !is_permitted_evidence_rel_path(repo_root, rel_file) {
+        return None;
+    }
     let full = repo_root.join(rel_file);
     if !full.is_file() {
         return None;
@@ -218,6 +350,12 @@ pub(super) fn resolve_rust_symbol_span(
         return None;
     }
     let symbol_name = parts.last().copied().unwrap_or(clean);
+    let container_qualified = (parts.len() >= 2).then(|| parts[parts.len() - 2..].join("::"));
+    let has_upper_container = parts.len() >= 2
+        && parts[parts.len() - 2]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_uppercase());
 
     let mut candidate_files = Vec::new();
     if parts.len() > 2 {
@@ -251,15 +389,129 @@ pub(super) fn resolve_rust_symbol_span(
         }
     }
 
-    for fpath in candidate_files {
-        let rel = fpath
-            .strip_prefix(repo_root)
-            .unwrap_or(&fpath)
-            .to_string_lossy()
-            .replace('\\', "/");
-        if let Some(span) = symbol_ast_span(repo_root, &rel, symbol_name) {
-            return Some(span);
+    if let Some(ref qual) = container_qualified {
+        for fpath in &candidate_files {
+            let rel = fpath
+                .strip_prefix(repo_root)
+                .unwrap_or(fpath)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if is_permitted_evidence_rel_path(repo_root, &rel)
+                && let Some(span) = symbol_ast_span(repo_root, &rel, qual)
+            {
+                return Some(span);
+            }
+        }
+    }
+    if !has_upper_container {
+        for fpath in &candidate_files {
+            let rel = fpath
+                .strip_prefix(repo_root)
+                .unwrap_or(fpath)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if is_permitted_evidence_rel_path(repo_root, &rel)
+                && let Some(span) = symbol_ast_span(repo_root, &rel, symbol_name)
+            {
+                return Some(span);
+            }
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn evidence_path_security_policy_allows_and_rejects_expected_paths() {
+        let root =
+            std::env::temp_dir().join(format!("vox-evidence-policy-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join(".gitignore"), "crates/vox-ignored/\n").unwrap();
+
+        for allowed in [
+            "crates/vox-doc-pipeline/src/lib.rs",
+            "contracts/cli/command-registry.yaml",
+            "docs/src/architecture/layers.toml",
+            ".github/workflows/ci.yml",
+            "Cargo.toml",
+            "package.json",
+        ] {
+            assert!(
+                is_permitted_evidence_rel_path(&root, allowed),
+                "expected `{allowed}` to be permitted"
+            );
+        }
+
+        for rejected in [
+            "docs/src/other.md",
+            "README.md",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "GEMINI.md",
+            ".planning/phases/724/PLAN.yaml",
+            "contracts/reports/docs-freshness/findings.v1.json",
+            ".env",
+            "crates/vox-demo/.env.local",
+            "keys/a.pem",
+            "crates/vox-demo/cert.pem",
+            "foo.db",
+            "crates/vox-db/local.sqlite3",
+            "../Cargo.toml",
+            "/etc/passwd",
+            ".github/workflows/run.sh",
+            "crates/vox-ignored/src/lib.rs",
+        ] {
+            assert!(
+                !is_permitted_evidence_rel_path(&root, rejected),
+                "expected `{rejected}` to be rejected"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn extract_frontmatter_code_anchors_handles_bom_crlf_and_missing_frontmatter() {
+        let md = "\u{feff}---\r\ntitle: \"Demo\"\r\ncode_anchors:\r\n  - \"crates/vox-doc-pipeline/src/lib.rs\"\r\n  - \"crates/vox-db/src/schema.rs#Schema\"\r\n---\r\n# Body\r\n";
+        assert_eq!(
+            extract_frontmatter_code_anchors(md),
+            vec![
+                "crates/vox-doc-pipeline/src/lib.rs".to_string(),
+                "crates/vox-db/src/schema.rs#Schema".to_string(),
+            ]
+        );
+        assert!(
+            extract_frontmatter_code_anchors("# Plain heading without frontmatter\n").is_empty()
+        );
+    }
+
+    #[test]
+    fn inherit_relevant_doc_anchors_requires_meaningful_lexical_overlap() {
+        let anchors = vec![
+            "crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#apply_heal".to_string(),
+            "crates/vox-orchestrator/src/scheduler.rs".to_string(),
+        ];
+
+        let matched = inherit_relevant_doc_anchors(
+            "The openwiki healing step rewrites drifted prose safely.",
+            &anchors,
+        );
+        assert_eq!(
+            matched,
+            vec!["crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs#apply_heal".to_string()]
+        );
+
+        let unrelated = inherit_relevant_doc_anchors(
+            "Contributors should follow standard commit message hygiene.",
+            &anchors,
+        );
+        assert!(
+            unrelated.is_empty(),
+            "unrelated prose must not inherit document anchors, got {unrelated:?}"
+        );
+    }
 }

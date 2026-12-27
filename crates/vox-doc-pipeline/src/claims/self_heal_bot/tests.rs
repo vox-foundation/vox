@@ -713,3 +713,101 @@ fn advisory_verification_max_tokens_zero_halts_immediately_with_zero_judge_calls
     );
     assert!(cache.entries.is_empty());
 }
+
+#[test]
+fn advisory_verifier_skips_frontmatter_and_inherits_relevant_code_anchors_for_anchorless_prose() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct VerifiedStubJudge {
+        calls: AtomicUsize,
+    }
+    impl ClaimEntailmentJudge for VerifiedStubJudge {
+        fn judge(
+            &self,
+            _claim: &super::super::llm_verifier::DocClaimCandidate,
+            evidence: &[EvidenceSpan],
+        ) -> Option<super::super::llm_verifier::JudgeOutput> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if evidence
+                .iter()
+                .any(|e| e.citation.contains("crates/demo/src/lib.rs:L"))
+            {
+                Some(super::super::llm_verifier::JudgeOutput {
+                    verdict: ClaimVerdictKind::Verified,
+                    rationale: "Matches validate_token".to_string(),
+                    estimated_tokens: 12,
+                })
+            } else {
+                None
+            }
+        }
+    }
+
+    let root =
+        std::env::temp_dir().join(format!("vox-nli02-anchor-inherit-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+    fs::create_dir_all(root.join("docs/src/reference")).unwrap();
+    fs::write(
+        root.join("crates/demo/Cargo.toml"),
+        "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("crates/demo/src/lib.rs"),
+        "/// Checks token validity.\npub fn validate_token(tok: &str) -> bool {\n    !tok.is_empty()\n}\n",
+    )
+    .unwrap();
+    let doc_path = root.join("docs/src/reference/auth.md");
+    fs::write(
+        &doc_path,
+        concat!(
+            "---\n",
+            "title: \"Auth\"\n",
+            "code_anchors:\n",
+            "  - \"crates/demo/src/lib.rs#validate_token\"\n",
+            "---\n\n",
+            "# Auth\n\n",
+            "<!-- openwiki:auto:start id=\"skip-me\" -->\n",
+            "Generated text referencing validate_token must be skipped.\n",
+            "<!-- openwiki:auto:end -->\n\n",
+            "Unrelated introductory overview sentence with no overlap.\n\n",
+            "The validate_token helper rejects empty strings.\n"
+        ),
+    )
+    .unwrap();
+
+    let cache_path = root.join("llm-verify-cache.v1.json");
+    let judge = VerifiedStubJudge {
+        calls: AtomicUsize::new(0),
+    };
+    let cache = run_advisory_claim_verification_with_judge(
+        &root,
+        &cache_path,
+        DocVerifyBudget {
+            max_tokens_per_run: 5_000,
+            max_claims_per_run: 10,
+        },
+        Some(std::slice::from_ref(&doc_path)),
+        Some(&judge),
+    )
+    .expect("advisory verify ok");
+
+    assert_eq!(
+        judge.calls.load(Ordering::SeqCst),
+        1,
+        "only the lexically overlapping prose claim outside frontmatter/auto-region should hit the judge"
+    );
+    let entry = cache.entries.values().next().expect("cached verdict");
+    assert_eq!(entry.verdict, ClaimVerdictKind::Verified);
+    assert!(
+        entry
+            .evidence_citations
+            .iter()
+            .any(|c| c.contains("crates/demo/src/lib.rs:L")),
+        "{:?}",
+        entry.evidence_citations
+    );
+    assert_eq!(entry.line, 15, "must skip frontmatter and auto region");
+    let _ = fs::remove_dir_all(&root);
+}

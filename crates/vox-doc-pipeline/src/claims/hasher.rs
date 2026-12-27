@@ -217,35 +217,45 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
     // If target contains `::` and no `#`, attempt to resolve as a Rust symbol in a workspace crate
     if symbol_opt.is_none() && target.contains("::") {
         let clean = target.trim();
-        let parts: Vec<&str> = clean.split("::").collect();
-        let root_mod = parts[0];
-        let as_crate = root_mod.replace('_', "-");
-        let crate_dir = repo_root.join("crates").join(&as_crate);
-        if crate_dir.is_dir() {
+        let parts: Vec<&str> = clean
+            .split("::")
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .collect();
+        if parts.len() >= 2 {
+            let root_mod = parts[0];
+            let as_crate = root_mod.replace('_', "-");
+            let crate_dir = repo_root.join("crates").join(&as_crate);
             let src_dir = crate_dir.join("src");
-            if src_dir.is_dir() {
+            if crate_dir.is_dir() && src_dir.is_dir() {
                 let symbol_name = parts.last().copied().unwrap_or(clean);
+                let container_qualified = parts[parts.len() - 2..].join("::");
+                let has_uppercase_container = parts[parts.len() - 2]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_uppercase());
+
                 // Look for candidate source files in crate/src
                 let mut candidate_files = Vec::new();
-                if src_dir.join("lib.rs").is_file() {
-                    candidate_files.push(src_dir.join("lib.rs"));
-                }
-                if src_dir.join("main.rs").is_file() {
-                    candidate_files.push(src_dir.join("main.rs"));
-                }
-                // Check if intermediate module segment matches a file or folder
                 if parts.len() > 2 {
                     let submod = parts[1];
                     let direct_file = src_dir.join(format!("{submod}.rs"));
                     if direct_file.is_file() {
-                        candidate_files.insert(0, direct_file);
+                        candidate_files.push(direct_file);
                     }
                     let submod_dir_file = src_dir.join(submod).join("mod.rs");
                     if submod_dir_file.is_file() {
-                        candidate_files.insert(0, submod_dir_file);
+                        candidate_files.push(submod_dir_file);
                     }
                 }
-                // Also scan any .rs files in src_dir (non-recursive first, then walkdir if needed)
+                let lib_rs = src_dir.join("lib.rs");
+                if lib_rs.is_file() && !candidate_files.contains(&lib_rs) {
+                    candidate_files.push(lib_rs);
+                }
+                let main_rs = src_dir.join("main.rs");
+                if main_rs.is_file() && !candidate_files.contains(&main_rs) {
+                    candidate_files.push(main_rs);
+                }
                 for entry in walkdir::WalkDir::new(&src_dir)
                     .max_depth(4)
                     .into_iter()
@@ -259,55 +269,63 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
                         candidate_files.push(p.to_path_buf());
                     }
                 }
-                for fpath in candidate_files {
-                    if let Ok(content) = fs::read_to_string(&fpath) {
-                        if let Some((_, _, slice_text)) =
+                for fpath in &candidate_files {
+                    if let Ok(content) = fs::read_to_string(fpath)
+                        && let Some((_, _, slice_text)) =
                             vox_graph_reader::ast::find_symbol_span_in_file(
-                                &fpath,
+                                fpath,
                                 &content,
-                                symbol_name,
+                                &container_qualified,
                             )
-                        {
-                            return Ok(hash_normalized_code(&slice_text));
-                        }
-                        if let Some(span) = extract_symbol_span(&content, symbol_name) {
-                            return Ok(hash_normalized_code(span));
+                    {
+                        return Ok(hash_normalized_code(&slice_text));
+                    }
+                }
+                if !has_uppercase_container {
+                    for fpath in &candidate_files {
+                        if let Ok(content) = fs::read_to_string(fpath) {
+                            if let Some((_, _, slice_text)) =
+                                vox_graph_reader::ast::find_symbol_span_in_file(
+                                    fpath,
+                                    &content,
+                                    symbol_name,
+                                )
+                            {
+                                return Ok(hash_normalized_code(&slice_text));
+                            }
+                            if let Some(span) = extract_symbol_span(&content, symbol_name) {
+                                return Ok(hash_normalized_code(span));
+                            }
                         }
                     }
                 }
             }
         }
-        return Ok(hash_normalized_code(clean));
+        return Err(format!("Unresolved Rust symbol anchor: {clean}"));
+    }
+
+    if file_rel.is_empty() {
+        return Err("File does not exist: ".to_string());
     }
 
     let resolved_file_rel = if !repo_root.join(file_rel).exists() {
-        if file_rel.starts_with("vox-") {
-            let crate_manifest = format!("crates/{}/Cargo.toml", file_rel);
+        if symbol_opt.is_none() && file_rel.starts_with("vox-") && !file_rel.contains('/') {
+            let crate_manifest = format!("crates/{file_rel}/Cargo.toml");
             if repo_root.join(&crate_manifest).exists() {
                 crate_manifest
             } else {
-                return Ok(hash_normalized_code(file_rel));
+                return Err(format!("Crate manifest does not exist: {crate_manifest}"));
             }
-        } else if !file_rel.contains('/') {
+        } else if !file_rel.contains('/') && !file_rel.starts_with("vox-") && symbol_opt.is_none() {
             // Config key or standalone identifier
             return Ok(hash_normalized_code(file_rel));
-        } else if let Some(rest) = file_rel.strip_prefix("crates/") {
-            if let Some(crate_seg) = rest.split('/').next() {
-                let crate_manifest = format!("crates/{}/Cargo.toml", crate_seg);
-                if repo_root.join(&crate_manifest).exists() {
-                    crate_manifest
-                } else if !file_rel.contains("nonexistent") && symbol_opt.is_none() {
-                    return Ok(hash_normalized_code(file_rel));
-                } else {
-                    file_rel.to_string()
-                }
-            } else {
-                file_rel.to_string()
-            }
-        } else if !file_rel.contains("nonexistent") && symbol_opt.is_none() {
-            return Ok(hash_normalized_code(file_rel));
+        } else if file_rel.contains('/')
+            && file_rel.starts_with("vox-")
+            && repo_root.join("crates").join(file_rel).exists()
+        {
+            format!("crates/{file_rel}")
         } else {
-            file_rel.to_string()
+            return Err(format!("File does not exist: {file_rel}"));
         }
     } else {
         file_rel.to_string()
@@ -319,28 +337,43 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
             file_path = file_path.join("Cargo.toml");
         } else if file_path.join("src/lib.rs").is_file() {
             file_path = file_path.join("src/lib.rs");
+        } else if file_path.join("mod.rs").is_file() {
+            file_path = file_path.join("mod.rs");
+        } else if file_path.join("index.ts").is_file() {
+            file_path = file_path.join("index.ts");
         } else {
-            return Ok(hash_normalized_code(file_rel));
+            return Err(format!(
+                "Directory anchor lacks manifest or entrypoint: {file_rel}"
+            ));
         }
     }
 
     if !file_path.exists() {
-        return Err(format!("File does not exist: {}", file_rel));
+        return Err(format!("File does not exist: {file_rel}"));
     }
 
     let content = fs::read_to_string(&file_path)
-        .map_err(|e| format!("Failed to read {}: {}", resolved_file_rel, e))?;
+        .map_err(|e| format!("Failed to read {resolved_file_rel}: {e}"))?;
 
     if let Some(symbol) = symbol_opt {
-        if let Some(span) = extract_symbol_span(&content, symbol) {
-            return Ok(hash_normalized_code(span));
-        } else {
-            return Err(format!("Symbol '{}' not found in {}", symbol, file_rel));
+        if let Some((_, _, slice_text)) =
+            vox_graph_reader::ast::find_symbol_span_in_file(&file_path, &content, symbol)
+        {
+            return Ok(hash_normalized_code(&slice_text));
         }
+        if !symbol.contains("::")
+            && let Some(span) = extract_symbol_span(&content, symbol)
+        {
+            return Ok(hash_normalized_code(span));
+        }
+        return Err(format!("Symbol '{symbol}' not found in {file_rel}"));
     }
 
     // Whole file hashing
-    if file_rel.ends_with(".yaml") || file_rel.ends_with(".yml") || file_rel.ends_with(".json") {
+    if resolved_file_rel.ends_with(".yaml")
+        || resolved_file_rel.ends_with(".yml")
+        || resolved_file_rel.ends_with(".json")
+    {
         hash_normalized_contract(&content)
     } else {
         Ok(hash_normalized_code(&content))
@@ -444,6 +477,78 @@ mod tests {
             h1, h2,
             "body modification must produce different anchor hash"
         );
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_hash_anchor_fail_closed_and_ast_qualified_symbol() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "vox-hasher-fail-closed-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&temp_dir);
+        let crate_src = temp_dir.join("crates/vox-demo-test/src");
+        fs::create_dir_all(&crate_src).unwrap();
+        fs::write(
+            temp_dir.join("crates/vox-demo-test/Cargo.toml"),
+            "[package]\nname = \"vox-demo-test\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            crate_src.join("lib.rs"),
+            r#"
+pub struct Alpha;
+impl Alpha {
+    pub fn validate(&self) -> u32 {
+        111
+    }
+}
+
+pub struct Beta;
+impl Beta {
+    pub fn validate(&self) -> u32 {
+        222
+    }
+}
+"#,
+        )
+        .unwrap();
+
+        assert!(
+            hash_anchor(&temp_dir, "crates/vox-demo-test/src/missing.rs").is_err(),
+            "missing crate source file must fail closed"
+        );
+        assert!(
+            hash_anchor(&temp_dir, "vox_demo_test::missing_symbol").is_err(),
+            "missing Rust symbol must fail closed"
+        );
+        assert!(
+            hash_anchor(&temp_dir, "vox-missing-crate").is_err(),
+            "missing bare crate must fail closed"
+        );
+        assert!(
+            hash_anchor(&temp_dir, "docs/some_dir/missing.toml").is_err(),
+            "missing path outside crates must fail closed"
+        );
+
+        let beta_hash = hash_anchor(&temp_dir, "crates/vox-demo-test/src/lib.rs#Beta::validate")
+            .expect("Beta::validate AST span should hash");
+        let alpha_hash = hash_anchor(&temp_dir, "crates/vox-demo-test/src/lib.rs#Alpha::validate")
+            .expect("Alpha::validate AST span should hash");
+        assert_ne!(
+            beta_hash, alpha_hash,
+            "Beta::validate and Alpha::validate must resolve to distinct AST spans"
+        );
+        assert_eq!(
+            beta_hash,
+            hash_normalized_code("pub fn validate(&self) -> u32 {\n        222\n    }"),
+            "Beta::validate hash must match Beta's method body via AST span"
+        );
+
+        let beta_rust_sym_hash = hash_anchor(&temp_dir, "vox_demo_test::Beta::validate")
+            .expect("vox_demo_test::Beta::validate should resolve via AST");
+        assert_eq!(beta_rust_sym_hash, beta_hash);
 
         let _ = fs::remove_dir_all(&temp_dir);
     }
