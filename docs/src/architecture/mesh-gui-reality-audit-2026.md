@@ -7,7 +7,7 @@ domain: "mesh"
 status: "research"
 authorship: "llm-generated"
 authorship_model: "Gemini"
-training_eligible: true
+training_eligible: false
 training_rationale: "Ground-truth audit of the Vox Axis Mesh GUI before v12.9 3-column live wiring."
 ---
 
@@ -51,4 +51,4 @@ graph {
 | Onboarding (`vox.network/mesh/install.sh`) | `MISSING` | Dead domain; canonical `https://voxlang.org/voxup` ignores `--token` and omits `vox-ml-cli --features populi`. |
 | `vox-mesh-transport` & PR #933 | `VERIFIED_LIVE` | Fixed port `41920`, `mesh exec`, bidirectional Mac ↔ Windows QUIC verified live. |
 
-See [`.planning/mesh-gui/MESH_GUI_REALITY_AUDIT.md`](../../../.planning/mesh-gui/MESH_GUI_REALITY_AUDIT.md) for the full line-level matrix.
+See `.planning/mesh-gui/MESH_GUI_REALITY_AUDIT.md` for the full line-level matrix.
