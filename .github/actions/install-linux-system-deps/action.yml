@@ -4,7 +4,8 @@ description: >-
   `apt-get update` against third-party repo flakes that ship on GitHub-hosted
   ubuntu images (notably google-chrome Hash Sum mismatch) and on shared
   self-hosted runners (nodesource, etc.). Packages themselves come from the
-  official Ubuntu archive.
+  official Ubuntu archive. The downloaded .deb files are cached per runner image
+  (written on main only), so a cache hit installs without contacting a mirror.
 
 inputs:
   extra-packages:
@@ -17,6 +18,22 @@ inputs:
 runs:
   using: composite
   steps:
+    # ImageOS/ImageVersion are not in the `env` context, so read them in a shell.
+    - id: image
+      shell: bash
+      run: echo "id=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+    # Keyed on the exact image: the cached set is the dependency closure on top of
+    # what that image already has. The restore-keys prefix lets a job without
+    # extra-packages use the superset that cache-seed.yml saves.
+    - id: debs
+      if: runner.os == 'Linux'
+      uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809
+      with:
+        path: ~/.cache/vox-apt-debs
+        key: apt-debs-${{ steps.image.outputs.id }}-${{ hashFiles('.github/actions/install-linux-system-deps/action.yml') }}-${{ inputs.extra-packages }}
+        restore-keys: apt-debs-${{ steps.image.outputs.id }}-${{ hashFiles('.github/actions/install-linux-system-deps/action.yml') }}-
+
     - name: apt-get install GTK/wry system deps
       shell: bash
       env:
@@ -99,9 +116,11 @@ runs:
           local target_mirror="$1"
           local f
           shopt -s nullglob
-          for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/*.list; do
+          # GitHub images keep their mirror list in apt-mirrors.txt (the sources point
+          # at it with mirror+file:), so without it the switch changes nothing.
+          for f in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/*.list; do
             if sudo grep -qE 'https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu' "$f" 2>/dev/null; then
-              sudo sed -i -E "s|https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu|${target_mirror}|g" "$f"
+              sudo sed -i -E "s#https?://([a-z0-9.-]+\.)?(archive|security)\.ubuntu\.com/ubuntu#${target_mirror}#g" "$f"
             fi
           done
           shopt -u nullglob
@@ -112,6 +131,22 @@ runs:
           sudo env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
           sudo rm -rf /var/lib/apt/lists/*
         }
+
+        # Cached .debs first: with a complete set apt has nothing to fetch, so no
+        # mirror is contacted. Naming "${pkgs[@]}" as well covers a partial set.
+        # No --no-download here: apt rejects local files with it ("Pathname to
+        # install is not absolute") when the set upgrades libc.
+        debs="$HOME/.cache/vox-apt-debs"
+        if compgen -G "${debs}/*.deb" > /dev/null; then
+          if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" install "${debs}"/*.deb "${pkgs[@]}"; then
+            echo "Installed system deps from the cached .deb files"
+            exit 0
+          fi
+          echo "::warning::cached .deb install failed; falling back to the Ubuntu mirrors"
+          rm -rf "$debs"
+          sudo env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
+        fi
+        sudo apt-get clean
 
         mirrors=(
           ""
@@ -139,6 +174,10 @@ runs:
             continue
           fi
 
+          # Copy for the cache before installing, in case apt cleans the archives.
+          mkdir -p "$debs"
+          cp /var/cache/apt/archives/*.deb "$debs"/ 2>/dev/null || true
+
           if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" install --no-download "${pkgs[@]}"; then
             installed=1
             break
@@ -150,3 +189,9 @@ runs:
           echo "::error::apt-get failed across all ${#mirrors[@]} Ubuntu archive mirrors"
           exit 1
         fi
+
+    - if: runner.os == 'Linux' && github.ref == 'refs/heads/main' && steps.debs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809
+      with:
+        path: ~/.cache/vox-apt-debs
+        key: ${{ steps.debs.outputs.cache-primary-key }}
