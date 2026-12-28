@@ -212,6 +212,34 @@ fn bot_auto_pauses_when_precision_drops_below_threshold() {
 }
 
 #[test]
+fn validate_bot_subsystem_slug_and_crlf_frontmatter_align_with_scope_gates() {
+    assert_eq!(validate_bot_subsystem_slug("cli-audit"), Ok(()));
+    assert!(matches!(
+        validate_bot_subsystem_slug(""),
+        Err(BotPatchRejection::OutOfScopePath(_))
+    ));
+    assert!(matches!(
+        validate_bot_subsystem_slug("Upper_Case"),
+        Err(BotPatchRejection::OutOfScopePath(_))
+    ));
+    assert!(matches!(
+        validate_bot_subsystem_slug(&"a".repeat(49)),
+        Err(BotPatchRejection::OutOfScopePath(_))
+    ));
+
+    let mut bad_sub = valid_patch("Bad_Slug", "docs/src/architecture/db.md");
+    assert!(matches!(
+        validate_bot_patch_scope_and_gates(&bad_sub),
+        Err(BotPatchRejection::OutOfScopePath(_))
+    ));
+
+    bad_sub.subsystem = "db".to_string();
+    bad_sub.updated_markdown =
+        "---\r\ntitle: \"DB\"\r\n---\r\n\r\n# DB\r\n\r\nUpdated body.\r\n".to_string();
+    assert_eq!(validate_bot_patch_scope_and_gates(&bad_sub), Ok(()));
+}
+
+#[test]
 fn verify_claim_grounded_with_ast_span_and_contract_citations() {
     let root = repo_root_for_tests();
     let registry = GroundTruthRegistry::load(root).expect("registry");

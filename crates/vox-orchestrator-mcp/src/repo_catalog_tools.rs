@@ -20,7 +20,7 @@ pub async fn repo_status(state: &ServerState) -> String {
         .map(|c| std::path::PathBuf::from(&c.root_path))
         .unwrap_or_else(|| status.root.clone());
     let openwiki =
-        tokio::task::spawn_blocking(move || inspect_openwiki_summary_fast(&target_root, is_ro))
+        tokio::task::spawn_blocking(move || openwiki_repo_status_summary(&target_root, is_ro))
             .await
             .unwrap_or_else(|e| {
                 serde_json::json!({
@@ -682,27 +682,59 @@ fn openwiki_summary_error(err: String) -> serde_json::Value {
     })
 }
 
-/// Fast status payload backed by `manifest.v1.json` when present (zero polyglot repo walk),
-/// falling back to live `openwiki_status` when uninitialized. Keeps the legacy keys the Axis
-/// `OpenWikiHealStudio` reads.
+/// Status payload from `manifest.v1.json` alone (zero polyglot repo walk); `None` when the
+/// manifest is absent or unusable.
+fn openwiki_manifest_summary(
+    target_root: &std::path::Path,
+    read_only: bool,
+) -> Option<serde_json::Value> {
+    let ov = openwiki_override(target_root, read_only);
+    let rep = vox_doc_pipeline::pipeline::openwiki::openwiki_fast_manifest_status(
+        target_root,
+        ov.as_deref(),
+    )?;
+    let mut val = format_openwiki_summary_report(target_root, &rep);
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert(
+            "status_mode".to_string(),
+            serde_json::json!("manifest_cache"),
+        );
+    }
+    Some(val)
+}
+
+/// `vox_repo_status` payload: never walks the repository, which can outlast the dispatch
+/// timeout on a large one. Without a manifest, committed wiki pages also read as uninitialized.
+fn openwiki_repo_status_summary(
+    target_root: &std::path::Path,
+    read_only: bool,
+) -> serde_json::Value {
+    openwiki_manifest_summary(target_root, read_only).unwrap_or_else(|| {
+        serde_json::json!({
+            "status_mode": "no_manifest",
+            "hint": "No OpenWiki manifest, so pages were not checked. Run vox_repo_catalog_refresh with action `wiki_status` for a full check.",
+            "manifest_present": false,
+            "initialized": false,
+            "page_count": 0,
+            "total_pages": 0,
+            "auto_region_count": 0,
+            "legacy_mermaid_blocks": 0,
+            "stale_pages": [],
+            "pages": [],
+        })
+    })
+}
+
+/// Like [`openwiki_manifest_summary`], falling back to live `openwiki_status` when there is no
+/// manifest. Keeps the legacy keys the Axis `OpenWikiHealStudio` reads.
 fn inspect_openwiki_summary_fast(
     target_root: &std::path::Path,
     read_only: bool,
 ) -> serde_json::Value {
-    let ov = openwiki_override(target_root, read_only);
-    if let Some(rep) = vox_doc_pipeline::pipeline::openwiki::openwiki_fast_manifest_status(
-        target_root,
-        ov.as_deref(),
-    ) {
-        let mut val = format_openwiki_summary_report(target_root, &rep);
-        if let Some(obj) = val.as_object_mut() {
-            obj.insert(
-                "status_mode".to_string(),
-                serde_json::json!("manifest_cache"),
-            );
-        }
+    if let Some(val) = openwiki_manifest_summary(target_root, read_only) {
         return val;
     }
+    let ov = openwiki_override(target_root, read_only);
     match vox_doc_pipeline::pipeline::openwiki::openwiki_status(target_root, ov.as_deref()) {
         Ok(rep) => format_openwiki_summary_report(target_root, &rep),
         Err(e) => openwiki_summary_error(e),
@@ -2673,6 +2705,17 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn repo_status_openwiki_without_manifest_skips_repo_walk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut state = ServerState::new_test().await;
+        state.repository.root = tmp.path().to_path_buf();
+        let res: serde_json::Value = serde_json::from_str(&repo_status(&state).await).unwrap();
+        let wiki = &res["data"]["openwiki"];
+        assert_eq!(wiki["status_mode"], "no_manifest", "{res}");
+        assert_eq!(wiki["initialized"], false, "{res}");
     }
 
     #[tokio::test]

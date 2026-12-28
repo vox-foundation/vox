@@ -1,5 +1,4 @@
 use super::*;
-use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use vox_orchestrator::{
@@ -20,8 +19,12 @@ fn test_state() -> ServerState {
         ..SessionConfig::default()
     };
     let session_manager = SessionManager::new(session_cfg).expect("session manager");
+    // Not ".": repo tools walk up to the workspace root, so `vox_repo_status` would index the
+    // whole Vox tree and can outlast the dispatch timeout on a loaded runner.
+    let root = std::env::temp_dir().join("vox-mcp-agent-loop-test-repo");
+    std::fs::create_dir_all(&root).expect("test repo root");
     let repository = RepositoryContext {
-        root: PathBuf::from("."),
+        root,
         git_root: None,
         repository_id: "agent-loop-test".into(),
         origin_url: None,

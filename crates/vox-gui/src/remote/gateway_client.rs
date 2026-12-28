@@ -280,7 +280,11 @@ impl WsRpc {
         self.pending.lock().await.insert(id.clone(), tx);
         let frame =
             serde_json::json!({ "id": id, "type": "call_tool", "name": name, "args": args });
-        if self.out.send(Message::Text(frame.to_string())).is_err() {
+        if self
+            .out
+            .send(Message::Text(frame.to_string().into()))
+            .is_err()
+        {
             self.pending.lock().await.remove(&id);
             return Err(AxisError::Unreachable("websocket closed".into()));
         }
@@ -726,11 +730,12 @@ mod tests {
             server
                 .send(Message::Text(
                     json!({"type":"agent_event","success":true,"is_error":false,"data":{"id":7}})
-                        .to_string(),
+                        .to_string()
+                        .into(),
                 ))
                 .await
                 .unwrap();
-            server.send(Message::Text(json!({"id":req["id"],"type":"call_tool_result","success":true,"is_error":false,"data":{"success":true,"data":{"nodes":[]}}}).to_string())).await.unwrap();
+            server.send(Message::Text(json!({"id":req["id"],"type":"call_tool_result","success":true,"is_error":false,"data":{"success":true,"data":{"nodes":[]}}}).to_string().into())).await.unwrap();
             server
         });
         let out = client

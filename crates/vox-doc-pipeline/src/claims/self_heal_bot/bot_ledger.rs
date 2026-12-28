@@ -95,12 +95,31 @@ pub fn validate_bot_target_path(rel_path: &str) -> Result<(), BotPatchRejection>
     Ok(())
 }
 
-/// Validates `BOT-02` path scope and `BOT-03` pre-PR verification gates (frontmatter, balanced
-/// code fences, Mermaid structural validation, and `[path:Lstart-Lend]` evidence citations).
+/// Validates the branch-safe subsystem slug (`[a-z0-9][a-z0-9-]{0,47}`) used for
+/// `bot/doc-self-heal-<subsystem>` branches (`BOT-01`, `BOT-04`).
+pub fn validate_bot_subsystem_slug(subsystem: &str) -> Result<(), BotPatchRejection> {
+    let subsystem_ok = !subsystem.is_empty()
+        && subsystem.len() <= 48
+        && subsystem.as_bytes()[0].is_ascii_alphanumeric()
+        && subsystem
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    if !subsystem_ok {
+        return Err(BotPatchRejection::OutOfScopePath(format!(
+            "invalid subsystem slug `{subsystem}`"
+        )));
+    }
+    Ok(())
+}
+
+/// Validates `BOT-02` path scope, branch-safe subsystem slug, and `BOT-03` pre-PR verification
+/// gates (frontmatter, balanced code fences, Mermaid structural validation, and
+/// `[path:Lstart-Lend]` evidence citations).
 pub fn validate_bot_patch_scope_and_gates(
     patch: &CandidateDocPatch,
 ) -> Result<(), BotPatchRejection> {
     validate_bot_target_path(&patch.target_doc_path)?;
+    validate_bot_subsystem_slug(&patch.subsystem)?;
 
     if patch.evidence_citations.is_empty() {
         return Err(BotPatchRejection::MissingEvidenceCitations);
@@ -112,7 +131,9 @@ pub fn validate_bot_patch_scope_and_gates(
     }
 
     let md = &patch.updated_markdown;
-    if !md.starts_with("---\n") || !md[4..].contains("\n---") {
+    let has_frontmatter = (md.starts_with("---\n") && md[4..].contains("\n---"))
+        || (md.starts_with("---\r\n") && md[5..].contains("\r\n---"));
+    if !has_frontmatter {
         return Err(BotPatchRejection::MissingFrontmatter);
     }
 
@@ -218,21 +239,6 @@ impl BotMetricsLedger {
         if let Err(rej) = validate_bot_patch_scope_and_gates(patch) {
             self.discarded_candidates += 1;
             return Err(rej);
-        }
-
-        let subsystem_ok = !patch.subsystem.is_empty()
-            && patch.subsystem.len() <= 48
-            && patch.subsystem.as_bytes()[0].is_ascii_alphanumeric()
-            && patch
-                .subsystem
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-        if !subsystem_ok {
-            self.discarded_candidates += 1;
-            return Err(BotPatchRejection::OutOfScopePath(format!(
-                "invalid subsystem slug `{}`",
-                patch.subsystem
-            )));
         }
 
         let branch_name = format!("bot/doc-self-heal-{}", patch.subsystem);

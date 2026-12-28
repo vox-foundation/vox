@@ -121,7 +121,8 @@ impl OpenClawGatewayWsClient {
         );
         ws.send(Message::Text(
             serde_json::to_string(&frame)
-                .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?,
+                .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?
+                .into(),
         ))
         .await
         .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?;
@@ -194,7 +195,8 @@ impl OpenClawGatewayWsClient {
         self.ws
             .send(Message::Text(
                 serde_json::to_string(&frame)
-                    .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?,
+                    .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?
+                    .into(),
             ))
             .await
             .map_err(|e| OpenClawGatewayWsError::Send(e.to_string()))?;
