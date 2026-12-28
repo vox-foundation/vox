@@ -819,11 +819,47 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_chat_session_get",
+      "mcp_tool": "vox_chat_session_get",
+      "implicit": false,
+      "title": "Chat Session Get",
+      "description_model": "Read one GUI chat session's display transcript.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_chat_session_list",
+      "mcp_tool": "vox_chat_session_list",
+      "implicit": false,
+      "title": "Chat Sessions",
+      "description_model": "List GUI chat sessions, newest first.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_chat_session_rename",
       "mcp_tool": "vox_chat_session_rename",
       "implicit": false,
       "title": "Chat Session Rename",
       "description_model": "Rename a GUI chat session.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_chat_session_rewind",
+      "mcp_tool": "vox_chat_session_rewind",
+      "implicit": false,
+      "title": "Chat Rewind",
+      "description_model": "Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_chat_session_unrewind",
+      "mcp_tool": "vox_chat_session_unrewind",
+      "implicit": false,
+      "title": "Chat Unrewind",
+      "description_model": "Undo the latest rewind of a GUI chat session, restoring its messages and files.",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -5844,8 +5880,8 @@
         "history"
       ],
       "implicit": false,
-      "title": "Chat History",
-      "description_model": "Retrieve the full chat history for the current session.",
+      "title": "Chat Session Get",
+      "description_model": "Read one GUI chat session's display transcript.",
       "side_effect_class": "read_only",
       "curated": true
     },
@@ -5869,7 +5905,7 @@
       ],
       "implicit": false,
       "title": "Chat Rewind",
-      "description_model": "CLI operation `vox chat rewind`",
+      "description_model": "Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -5881,8 +5917,20 @@
       ],
       "implicit": false,
       "title": "Chat Sessions",
-      "description_model": "CLI operation `vox chat sessions`",
+      "description_model": "List GUI chat sessions, newest first.",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.chat.unrewind",
+      "cli_path": [
+        "chat",
+        "unrewind"
+      ],
+      "implicit": false,
+      "title": "Chat Unrewind",
+      "description_model": "Undo the latest rewind of a GUI chat session, restoring its messages and files.",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {

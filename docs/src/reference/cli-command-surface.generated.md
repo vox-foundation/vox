@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1114
+**schema_version:** `1` · **vox-cli operations:** 1115
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -164,8 +164,9 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox chat fork` | active | — | — | platform | — |
 | `vox chat history` | active | — | — | ai | — |
 | `vox chat posture` | active | — | — | platform | — |
-| `vox chat rewind` | active | — | — | platform | — |
-| `vox chat sessions` | active | — | — | platform | — |
+| `vox chat rewind` | active | — | — | ai | — |
+| `vox chat sessions` | active | — | — | ai | — |
+| `vox chat unrewind` | active | — | — | ai | — |
 | `vox check` | active | — | fabrica | app | — |
 | `vox ci` | active | — | ci | platform | — |
 | `vox ci affected-crates` | active | — | ci | platform | — |

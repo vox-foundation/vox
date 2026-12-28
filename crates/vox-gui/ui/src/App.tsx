@@ -1240,7 +1240,7 @@ export default function App() {
     return () => window.removeEventListener('vox://open-doc', onOpenDocEvent as EventListener);
   }, [openDocTab]);
 
-  const hydrateChatSession = useCallback(async (sessionId: string) => {
+  const hydrateChatSession = useCallback(async (sessionId: string, replace = false) => {
     if (!sessionId) return;
     try {
       const rows = await invokeCmd<
@@ -1265,6 +1265,7 @@ export default function App() {
       dispatchSessionChat({
         type: 'hydrate',
         sessionId,
+        replace,
         messages: rows.map(r => ({
           id: String(r.id),
           role: r.role as 'user' | 'assistant' | 'system',
@@ -1286,6 +1287,15 @@ export default function App() {
   useEffect(() => {
     if (activeSessionId) hydrateChatSession(activeSessionId);
   }, [activeSessionId, hydrateChatSession]);
+
+  useEffect(() => {
+    const onRewound = (e: Event) => {
+      const { sessionId } = (e as CustomEvent<{ sessionId: string }>).detail;
+      void hydrateChatSession(sessionId, true);
+    };
+    window.addEventListener('vox://chat-rewound', onRewound);
+    return () => window.removeEventListener('vox://chat-rewound', onRewound);
+  }, [hydrateChatSession]);
 
   const loadTaskDiff = useCallback(async (path?: string) => {
     setDiffOpen(true);

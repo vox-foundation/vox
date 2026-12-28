@@ -97,6 +97,10 @@ pub fn handles(name: &str) -> bool {
         "vox_models_preference_set" => true,
         "vox_gui_preference_get" => true,
         "vox_gui_preference_set" => true,
+        "vox_chat_session_list" => true,
+        "vox_chat_session_get" => true,
+        "vox_chat_session_rewind" => true,
+        "vox_chat_session_unrewind" => true,
         "vox_chat_session_create" => true,
         "vox_chat_session_append" => true,
         "vox_chat_session_rename" => true,
@@ -305,6 +309,22 @@ pub async fn dispatch(
         )
         .await),
         // ── gui_ops: chat (plan 07) ──
+        "vox_chat_session_list" => {
+            Ok(crate::gui_ops::chat::chat_session_list(state, serde_json::from_value(args)?).await)
+        }
+        "vox_chat_session_get" => {
+            Ok(crate::gui_ops::chat::chat_session_get(state, serde_json::from_value(args)?).await)
+        }
+        "vox_chat_session_rewind" => Ok(crate::gui_ops::chat::chat_session_rewind(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_chat_session_unrewind" => Ok(crate::gui_ops::chat::chat_session_unrewind(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
         "vox_chat_session_create" => Ok(crate::gui_ops::chat::chat_session_create(
             state,
             serde_json::from_value(args)?,

@@ -372,6 +372,10 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_models_preference_set" => {}
         "vox_gui_preference_get" => {}
         "vox_gui_preference_set" => {}
+        "vox_chat_session_list" => {}
+        "vox_chat_session_get" => {}
+        "vox_chat_session_rewind" => {}
+        "vox_chat_session_unrewind" => {}
         "vox_chat_session_create" => {}
         "vox_chat_session_append" => {}
         "vox_chat_session_rename" => {}

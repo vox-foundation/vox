@@ -229,8 +229,8 @@ export function MeshConnectComputerCard({
     void handleCopy('oneliner', '1-step setup command', chained);
   };
 
-  const handleQuickPairSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleQuickPairSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const rawKey = pairKey.trim();
     if (!rawKey || !onQuickTrustPeer) return;
     setPairing(true);
@@ -575,7 +575,8 @@ export function MeshConnectComputerCard({
                   className="h-6 min-w-0 flex-1 rounded border border-input bg-bg-surface px-2 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => void handleQuickPairSubmit()}
                   disabled={pairing || !pairKey.trim()}
                   data-testid="mesh-quick-pair-submit"
                   className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-brass/50 bg-brass/15 px-2 text-[11px] font-medium text-text-primary transition-colors hover:bg-brass/25 disabled:cursor-not-allowed disabled:opacity-50"

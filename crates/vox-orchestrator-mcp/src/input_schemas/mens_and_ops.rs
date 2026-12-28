@@ -135,6 +135,18 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             derived_tool_schema!(crate::gui_ops::prefs::GuiPreferenceSetParams)
         }
         // ── gui_ops: chat (plan 07) ──
+        "vox_chat_session_list" => {
+            derived_tool_schema!(crate::gui_ops::chat::ChatSessionListParams)
+        }
+        "vox_chat_session_get" => {
+            derived_tool_schema!(crate::gui_ops::chat::ChatSessionGetParams)
+        }
+        "vox_chat_session_rewind" => {
+            derived_tool_schema!(crate::gui_ops::chat::ChatSessionRewindParams)
+        }
+        "vox_chat_session_unrewind" => {
+            derived_tool_schema!(crate::gui_ops::chat::ChatSessionUnrewindParams)
+        }
         "vox_chat_session_create" => {
             derived_tool_schema!(crate::gui_ops::chat::ChatSessionCreateParams)
         }

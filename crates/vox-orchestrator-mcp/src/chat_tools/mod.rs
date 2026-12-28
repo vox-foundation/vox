@@ -15,10 +15,13 @@ mod plan_loop;
 pub mod skill_catalog;
 
 pub use ambient::ambient_state;
+#[cfg(test)]
+pub(crate) use chat::begin_turn_checkpoint;
 pub use chat::{
     chat_compact_up_to, chat_edit_message_in_place, chat_history, chat_message, chat_queue_steer,
     chat_regenerate, chat_stream_cancel, chat_stream_resume,
 };
+pub(crate) use chat::{checkpoint_root, forget_session_context};
 pub use ghost_text::ghost_text;
 pub use inline_edit::inline_edit;
 pub use params::*;
