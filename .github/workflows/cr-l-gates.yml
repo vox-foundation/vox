@@ -1,4 +1,5 @@
-# CR-L gate umbrella — runs `vox audit --gate all` on every PR + nightly.
+# CR-L gate umbrella — runs `vox audit --gate all` weekly, by hand, and on PRs that
+# change the audit code or its inputs.
 #
 # Per `docs/superpowers/specs/2026-05-21-v1-honest-completion-plan.md` §1.3,
 # this is the workflow that enforces the v1.0 acceptance bar:
@@ -21,8 +22,6 @@
 name: CR-L gates
 
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
       - 'crates/vox-audit/**'
@@ -34,20 +33,16 @@ on:
       - 'docs/src/architecture/v1-release-criteria.md'
       - '.github/workflows/cr-l-gates.yml'
   schedule:
-    # Nightly at 06:00 UTC. Catches the case where a fixture grows stale
+    # Mondays at 07:23 UTC. Catches the case where a fixture grows stale
     # or a CR-L8 corpus-feedback artifact ages past its 90-day window.
-    - cron: '0 6 * * *'
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
 
-# A schedule-triggered run and a push-to-main-triggered run both resolve
-# github.ref to refs/heads/main, so a plain `${{ github.workflow }}-${{ github.ref }}`
-# group put the nightly cron leg in the SAME concurrency group as every push to
-# main — any merge landing while the nightly run was still going cancelled it
-# outright (measured: 28/28 cancelled, ALL-CANCELLED per wf-health-measured.tsv).
-# Give scheduled runs their own group so a push to main can no longer cancel
-# the nightly leg (or vice versa); PR-triggered runs keep their own
-# per-PR-ref group and continue to supersede each other as intended.
+# Scheduled and manual runs both have github.ref refs/heads/main. Scheduled runs get
+# their own group so that a manual run cannot cancel the weekly one (or vice versa).
+# PR runs keep one group per PR and supersede each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'weekly' || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -58,45 +53,25 @@ jobs:
     name: vox audit --gate all --strict-block-ga
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # rust-cache puts CARGO_* into its key, so these must equal cache-seed.yml's.
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
 
-      # Only `main` WRITES: a PR-scoped cache entry is unreadable from any
-      # other ref and evicts the main-scope entries every job restores from
-      # (the repository cache is a 10 GB LRU bucket). Machine-checked by
-      # `vox ci cache-key-lint`.
-      - name: Cache cargo registry (main saves)
-        if: github.ref == 'refs/heads/main'
-        uses: actions/cache@v5
+      # Restore the shared `workspace` cache that cache-seed.yml refreshes on main
+      # every 6 h. A cache of this job's own would expire between weekly runs
+      # (GitHub deletes one that is unused for 7 days), and a cold run nearly fills
+      # the 30-minute limit.
+      - name: Install Rust toolchain
+        uses: ./.github/actions/setup-rust
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          # This job installs no toolchain of its own (relies on the self-hosted
-          # image's rustup auto-switching on rust-toolchain.toml), so there's no
-          # setup-rust `toolchain` output to key on. Hashing rust-toolchain.toml
-          # alongside Cargo.lock makes the key toolchain-sensitive without one --
-          # anchored to the top-level Cargo.lock only, per the setup-rust action's
-          # rationale (the `**/` glob also matches server/telemetry/Cargo.lock,
-          # a deliberately excluded separate workspace).
-          key: ${{ runner.os }}-cargo-cr-l-gates-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      - name: Cache cargo registry (restore only, off main)
-        if: github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@v5
+          cache: "false"
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          # This job installs no toolchain of its own (relies on the self-hosted
-          # image's rustup auto-switching on rust-toolchain.toml), so there's no
-          # setup-rust `toolchain` output to key on. Hashing rust-toolchain.toml
-          # alongside Cargo.lock makes the key toolchain-sensitive without one --
-          # anchored to the top-level Cargo.lock only, per the setup-rust action's
-          # rationale (the `**/` glob also matches server/telemetry/Cargo.lock,
-          # a deliberately excluded separate workspace).
-          key: ${{ runner.os }}-cargo-cr-l-gates-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          shared-key: workspace
+          save-if: false
 
       - name: Install system deps (dbus/GTK required by wry/keyring on Linux)
         uses: ./.github/actions/install-linux-system-deps
@@ -187,9 +162,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          # See the `umbrella` job's cache step for why rust-toolchain.toml is
-          # hashed alongside Cargo.lock here (no setup-rust toolchain output to
-          # key on in this job).
+          # This job has no setup-rust `toolchain` output to key on, so the key
+          # hashes rust-toolchain.toml alongside the top-level Cargo.lock.
           key: ${{ runner.os }}-cargo-arch-check-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
       - name: Cache cargo (restore only, off main)
         if: github.ref != 'refs/heads/main'
@@ -199,9 +173,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          # See the `umbrella` job's cache step for why rust-toolchain.toml is
-          # hashed alongside Cargo.lock here (no setup-rust toolchain output to
-          # key on in this job).
+          # This job has no setup-rust `toolchain` output to key on, so the key
+          # hashes rust-toolchain.toml alongside the top-level Cargo.lock.
           key: ${{ runner.os }}-cargo-arch-check-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
       - name: Install system deps (dbus/GTK required by wry/keyring on Linux)

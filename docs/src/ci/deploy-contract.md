@@ -9,11 +9,11 @@ This document outlines the deployment contract and automated CI/CD pipeline for 
 
 ## Pipeline Overview
 
-Deploys are managed by the `.github/workflows/deploy-hetzner.yml` GitHub Actions workflow. The workflow is triggered automatically on `push: main`.
+Deploys are managed by the `.github/workflows/deploy-hetzner.yml` GitHub Actions workflow. It is started by hand: `gh workflow run "Deploy Hetzner (Coolify)"`. A push to `main` does not deploy.
 
 ```vox-diagram
 graph {
-    node A: "Push to main"
+    node A: "Manual run"
     node B: "smoke-ci"
     node D: "deploy-coolify"
     node E: "health-check"

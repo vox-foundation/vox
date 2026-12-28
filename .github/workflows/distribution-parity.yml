@@ -3,15 +3,28 @@
 name: distribution-parity
 
 on:
+  # Both lists: every file the voxup contract tests read.
   pull_request:
     paths:
       - "contracts/distribution/**"
       - "contracts/toolchain/**"
       - "crates/_public.toml"
+      - "crates/*/Cargo.toml"
       - "crates/voxup/**"
+      - "crates/vox-plugin-catalog/**"
+      - "crates/vox-gui/tauri.conf.json"
       - ".github/workflows/distribution-parity.yml"
   push:
     branches: [main]
+    paths:
+      - "contracts/distribution/**"
+      - "contracts/toolchain/**"
+      - "crates/_public.toml"
+      - "crates/*/Cargo.toml"
+      - "crates/voxup/**"
+      - "crates/vox-plugin-catalog/**"
+      - "crates/vox-gui/tauri.conf.json"
+      - ".github/workflows/distribution-parity.yml"
 
 permissions:
   contents: read

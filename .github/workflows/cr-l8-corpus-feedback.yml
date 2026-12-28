@@ -24,21 +24,21 @@
 name: vox-audit gates (CR-L8 + stdlib-coverage)
 
 on:
-  push:
-    branches: [main]
+  # Daily, because changes to `scripts/**`, `builtins.rs` and the builtins reference
+  # are checked by this run only. PRs run it when the audit code or its baselines change.
+  schedule:
+    - cron: "41 5 * * *"
   pull_request:
     paths:
-      - "crates/**"
-      - "Cargo.lock"
+      - "crates/vox-audit/**"
+      - "crates/vox-code-audit/**"
+      - "contracts/ci/vox-audit-contract.v1.yaml"
       - "contracts/eval/**"
       - "contracts/retirement/**"
-      - "contracts/ci/vox-audit-contract.v1.yaml"
-      - ".github/workflows/cr-l8-corpus-feedback.yml"
-      # Stdlib-coverage gate (added 2026-05-23 — non-CR-L tooling gate, see
-      # `docs/src/architecture/vox-stdlib-gap-audit-2026-05-23.md` §10).
-      - "scripts/**"
-      - "docs/src/reference/ref-builtins-stdlib.md"
       - "contracts/reports/stdlib-coverage/**"
+      - "contracts/reports/scripts-pass-baseline.txt"
+      - "contracts/reports/corpus-feedback/**"
+      - ".github/workflows/cr-l8-corpus-feedback.yml"
   workflow_dispatch:
 
 concurrency:
