@@ -1089,6 +1089,12 @@ jobs:
         run: cargo test -p vox-ml-cli --features execution-api,gpu --lib
         timeout-minutes: 90
 
+      # PR runs check the default-feature commands; the gpu/oratio/populi ones need this build.
+      - name: ML CLI surface export is current (all features)
+        if: ${{ !cancelled() && (needs.setup.outputs.full == 'true' && needs.setup.outputs.rust_changed == 'true') }}
+        run: cargo test -p vox-ml-cli --features execution-api,gpu,oratio,populi --bin vox-ml-cli committed_ml_surface_is_current
+        timeout-minutes: 90
+
       # Phase 5 — Test-tier budget check (warn-only until budgets file is updated post Phase 2+3).
       # Reads the nextest JUnit elapsed time and compares against contracts/budgets/test-tier-budgets.v1.yaml.
       # Does NOT re-run tests; no-op if budgets file is absent.

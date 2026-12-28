@@ -72,7 +72,7 @@ pub(crate) fn new_mcp_only_names(old: &CapabilityIndex, new: &CapabilityIndex) -
 }
 
 /// Generate (`write`) or verify the committed capability index. Never writes a ratchet
-/// baseline (owner or side-effect), even with `write`: only `tighten_baseline` does.
+/// baseline, even with `write`: only `tighten_baseline` does.
 pub fn run(repo_root: &Path, write: bool) -> Result<()> {
     let loaded = inputs::load(repo_root)?;
     let index = join::build_index(&loaded)?;
@@ -82,9 +82,10 @@ pub fn run(repo_root: &Path, write: bool) -> Result<()> {
         .iter()
         .filter(|r| r.kind == RowKind::McpTool)
         .count();
-    let mcp_only = mcp_only_names(&index).len();
+    let mcp_only = mcp_only_names(&index);
     println!(
-        "capability-index: {mcp_only} of {total_mcp} MCP tools are MCP-only (no CLI twin); warning only (D-17)"
+        "capability-index: {} of {total_mcp} MCP tools are MCP-only (no CLI twin); shrink-only",
+        mcp_only.len()
     );
 
     if write {
@@ -115,6 +116,7 @@ pub fn run(repo_root: &Path, write: bool) -> Result<()> {
     for (spec, ids) in [
         (&ratchet::OWNER, ratchet::owner_ids(&index)),
         (&ratchet::SIDE_EFFECT, ratchet::side_effect_ids(&index)),
+        (&ratchet::TWO_WAY_PARITY, mcp_only),
     ] {
         ratchet::check(
             &ids,
@@ -183,13 +185,18 @@ fn sync_llms_regions(repo_root: &Path, index: &CapabilityIndex, write: bool) -> 
     Ok(())
 }
 
-/// `--tighten`: shrink both ratchet baselines (removal-only; each bootstraps if missing).
+/// `--tighten`: shrink every ratchet baseline (removal-only; each bootstraps if missing).
 pub fn tighten_baseline(repo_root: &Path) -> Result<()> {
     let loaded = inputs::load(repo_root)?;
     let index = join::build_index(&loaded)?;
     for (spec, ids) in [
         (&ratchet::OWNER, ratchet::owner_ids(&index)),
         (&ratchet::SIDE_EFFECT, ratchet::side_effect_ids(&index)),
+        (&ratchet::TWO_WAY_PARITY, mcp_only_names(&index)),
+        (
+            &ratchet::GUI_UNCHECKED_CALLS,
+            super::gui_cli_claims::scan_repo(repo_root)?.1,
+        ),
     ] {
         let path = repo_root.join(spec.baseline_rel);
         let current: Option<ratchet::RatchetBaseline> = if path.is_file() {

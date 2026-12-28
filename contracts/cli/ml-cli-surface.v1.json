@@ -170,6 +170,7 @@
       "takes_positional": false,
       "required_positionals": 0,
       "long_flags": [
+        "base-report",
         "min-lift-pp",
         "prev-report",
         "report",
@@ -1677,19 +1678,6 @@
       "takes_positional": true,
       "required_positionals": 1,
       "long_flags": []
-    },
-    "mesh verify-live": {
-      "path": [
-        "mesh",
-        "verify-live"
-      ],
-      "aliases": [],
-      "has_subcommands": false,
-      "takes_positional": false,
-      "required_positionals": 0,
-      "long_flags": [
-        "probe-cloud"
-      ]
     },
     "oratio": {
       "path": [

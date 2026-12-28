@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "max_unresolved": 12,
+  "unresolved": [
+    "crates/vox-gui/ui/src/App.tsx#1",
+    "crates/vox-gui/ui/src/components/CommandCatalogForm.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/CommandCardsView.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/Flow/AgentFlow.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/HarnessHealth/HarnessHealthView.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/Models/MensTrainingView.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/Models/ModelsView.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/Oratio/OratioStudioView.tsx#1",
+    "crates/vox-gui/ui/src/components/surfaces/Populi/usePopuliTopologyData.ts#1",
+    "crates/vox-gui/ui/src/components/surfaces/Repository/RepositoryView.tsx#1",
+    "crates/vox-gui/ui/src/transport.ts#1",
+    "crates/vox-gui/ui/src/transport.ts#2"
+  ]
+}

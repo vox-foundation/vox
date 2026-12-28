@@ -85,7 +85,7 @@ graph {
 ### 2.1 CLI → GUI Missing or Unlinked Surfaces (Phase 709)
 
 - **Durable Workflows (`vox workflow {ls, preview, signal, drain}`):** Restored in `flow` view with cross-link to `Sub-Agents`.
-- **Iroh QUIC Mesh Pairing (mesh `{id, join, list, untrust, rotate, verify-live}`):** Forward top-level mesh in `vox-cli` and expose ticket pairing + hardware residency probe in `Populi` / `Settings -> Mesh`.
+- **Iroh QUIC Mesh Pairing (mesh `{id, join, list, untrust, rotate}`; `verify-live` is not merged yet):** Forward top-level mesh in `vox-cli` and expose ticket pairing + hardware residency probe in `Populi` / `Settings -> Mesh`.
 - **Model Costs & Pricing (`vox model costs`, `vox model pricing`):** Integrated into `ModelsView` replacing `Mercatus`.
 - **Localization (`vox l10n {status, sync --dry-run}`):** Register `l10n` in `domains.v1.yaml` / `command-registry.yaml` and add read-only coverage + delta preview in `Settings -> Appearance & Locale`.
 - **VoxDiagram (`vox diagram {check, render, export, import}`):** Add live validator & SVG preview drawer in `Doc Dock`.
@@ -115,8 +115,8 @@ graph {
 
 | Gate | Scope | Execution Profile / Enforcement |
 |---|---|---|
-| `contracts/cli/ml-cli-surface.v1.json` | Exported from `vox-ml-cli` clap `CommandFactory` | Closes `is_delegated` blind spot across `mens`, `populi`, `oratio`, `mesh`. |
-| gui-cli-claims CI check | Scans `crates/vox-gui/ui/src/**/*.{ts,tsx}` (non-test) & `vox_src/**/*.vox` | Validates `cli_command`, `$ vox ...`, `FALLBACK_ROWS`, `WORKFLOW_RECIPES`, and `executeCommand` args/flags/features. |
+| `contracts/cli/ml-cli-surface.v1.json` | Exported from `vox-ml-cli` clap `CommandFactory` | Closes `is_delegated` blind spot across `mens`, `populi`, `oratio`, `mesh`. A missing file fails the claims gates. The test `committed_ml_surface_is_current` fails when the file differs from clap: PRs check the default-feature `mens` commands, nightly checks every group. |
+| gui-cli-claims CI check | Scans `crates/vox-gui/ui/src/**/*.{ts,tsx}` (non-test) & `vox_src/**/*.vox` | Validates displayed `$ vox ...` strings, `executeCommand` / `execute_command` calls, `run*(label, [path], [argv])` wrappers, and `path` / `fallbackPath` rows: subcommands, flags, missing positionals, and execution profile. Calls whose path or arguments are variables cannot be checked; they are listed in `contracts/gui/unchecked-command-calls-ratchet.v1.json`, which may only shrink. |
 | `execution_profile` | `oneshot \| interactive_tty \| long_lived_daemon \| stdin_secret` | Blocks raw `execute_command` in `Catalog` and routes TTY/daemon verbs to `Scriptorium Console` or supervised panels. |
-| `two-way-parity-ratchet.v1.json` | Tauri IPC (`command-backends.v1.yaml`) + MCP operator tools | Classifies `cli_paired \| host_shell_only \| internal_plumbing \| waived_with_rationale` and ratchets unpaired count. |
+| `two-way-parity-ratchet.v1.json` | MCP tools without a CLI twin | Lists every unpaired tool by name; `vox ci capability-index` fails when a new one appears. Shrink it with `--tighten`; adding a name is a reviewed hand edit. Tauri commands are not covered: `command-backends.v1.yaml` records their backend class, not CLI parity. |
 | Multi-channel surfacing | `vox doctor`, `vox ci pre-push`, `vox explain`, `vox features --json`, MCP, `ExplorerView`, `HarnessHealthView` | Reports exact drift, stale `graph-coverage.v1.json` SHAs, `execution_profile`, and canonical CLI/GUI twins to humans and agents. |

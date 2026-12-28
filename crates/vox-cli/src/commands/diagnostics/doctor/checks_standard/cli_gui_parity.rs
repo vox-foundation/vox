@@ -33,7 +33,7 @@ fn run_from(start: &std::path::Path, checks: &mut Vec<Check>) {
         if ratchet_ok {
             "contracts/capabilities/two-way-parity-ratchet.v1.json present".to_string()
         } else {
-            "missing contracts/capabilities/two-way-parity-ratchet.v1.json — run: `vox ci capability-index`".to_string()
+            "missing contracts/capabilities/two-way-parity-ratchet.v1.json — run: `vox ci capability-index --tighten`".to_string()
         },
     ));
 

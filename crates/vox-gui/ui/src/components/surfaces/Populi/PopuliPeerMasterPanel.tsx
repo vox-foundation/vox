@@ -120,7 +120,7 @@ export function PopuliPeerMasterPanel({
             Iroh QUIC Mesh Pairing
           </div>
           <div className="font-mono text-[10.5px] text-text-muted">
-            vox mesh id · vox mesh join &lt;ticket&gt; · vox mesh verify-live
+            vox mesh id · vox mesh join &lt;ticket&gt;
           </div>
         </div>
       </div>

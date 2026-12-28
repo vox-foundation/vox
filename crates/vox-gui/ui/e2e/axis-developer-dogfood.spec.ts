@@ -212,7 +212,7 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
       .poll(async () => (await getCalls(page, (c) => c.cmd === 'set_vcs_isolation_strategy')).length)
       .toBe(1);
 
-    // Run `Repo health check` and `vox diff` against the repository
+    // Run `Repo health check` against the repository
     await page.getByRole('button', { name: 'Repo health check' }).click();
     await expect
       .poll(
@@ -221,19 +221,6 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
             await getCalls(
               page,
               (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'audit core',
-            )
-          ).length,
-      )
-      .toBe(1);
-
-    await page.getByRole('button', { name: /Inspect VCS Status/i }).click();
-    await expect
-      .poll(
-        async () =>
-          (
-            await getCalls(
-              page,
-              (c) => c.cmd === 'execute_command' && Array.isArray(c.args?.path) && c.args.path.join(' ') === 'vcs status',
             )
           ).length,
       )

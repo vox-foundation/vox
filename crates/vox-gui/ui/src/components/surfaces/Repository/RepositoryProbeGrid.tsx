@@ -39,7 +39,7 @@ export function RepositoryProbeGrid({
           [
             ['all', 'All'],
             ['check', 'Health & Check'],
-            ['vcs', 'VCS & Diff'],
+            ['vcs', 'VCS'],
             ['scripts', '.vox Scripts'],
             ['ops', 'Packages & Deploy'],
           ] as const
@@ -89,18 +89,6 @@ export function RepositoryProbeGrid({
           >
             <span>Run Workspace Doctor</span>
             <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox doctor</span>
-          </button>
-        )}
-        {(probeFilter === 'all' || probeFilter === 'vcs') && (
-          <button
-            type="button"
-            aria-label="Inspect VCS Status (vox vcs status)"
-            className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
-            disabled={busy}
-            onClick={() => void runAction('VCS status', ['vcs', 'status'])}
-          >
-            <span>Inspect VCS Status</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox vcs status</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'ops') && (
