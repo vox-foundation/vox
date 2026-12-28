@@ -18,6 +18,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # A stalled checkout download gives up after 60 s and is retried (three tries),
+  # instead of hanging until the job's time limit.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000" # bytes per second
+  GIT_HTTP_LOW_SPEED_TIME: "60" # seconds
 
 jobs:
   linux:
