@@ -9,14 +9,16 @@
 
 Eliminate the live verification blind spots, `arch/god_object` blockers, trust-boundary gaps, `2.8%` reader-corpus enrollment, unscheduled lifecycle sprawl, and cold-start blank-page toil surfaced by our 4-lane fresh-context 5-axis adversarial DDD audit (`Codex gpt-6-luna` + `security-auditor` + `code-reviewer` + `research`), proving every phase with deterministic Before → After audit diffs and real post-merge GitHub Actions `workflow_dispatch` + `voxlang.org` runs.
 
-## Phases
+## Phases (Archived — Shipped via PR #937 @ `ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3`)
 
 - [x] **Phase 723: Module Decomposition (`<400` LOC), Trust-Boundary Hardening, Snapshot Engine & Live Cloud "Before" Receipt** — `AUDIT-01..04`
 - [x] **Phase 724: Fail-Closed Anchor Hasher, Cached 1-Hop AST/Contract Spans & Fenced NLI Judge** — `NLI-01..04`
 - [x] **Phase 725: Decoupled Blast-Radius Priority, Anti-Starvation Cursor, Bounded State Union & Async MCP** — `BLAST-01..04` *(Mandatory scheduled `Carbon` review checkpoint completed after Phase 725 verification)*
 - [x] **Phase 726: Surgical Reader Enrollment (`#Symbol` `code_anchors:` & Fast Contract-Indexed `openwiki:auto`)** — `ENROLL-01..04`
 - [x] **Phase 727: Unified Starlight Slugs, Honest Active-Prose Ratchet Burn-Down (`< 150`), Lane-3 Triage, EOF Scaffolding & GUI Telemetry** — `TRIAGE-01..04`
-- [ ] **Phase 728: Final DDD Review, PR Merge, Live Cloud `workflow_dispatch` & `voxlang.org` E2E Confirmation** — `LIVE-01..04`
+- [x] **Phase 728: Final DDD Review, PR Merge, Live Cloud `workflow_dispatch` & `voxlang.org` E2E Confirmation** — `LIVE-01..04`
+
+See `milestones/v12.8-ARCHIVE.md`, `milestones/v12.8-ROADMAP.md`, and `milestones/v12.8-REQUIREMENTS.md`.
 
 ## Phase Details
 

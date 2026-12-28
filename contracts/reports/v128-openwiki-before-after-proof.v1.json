@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "milestone": "v12.8",
+  "workstream": "openwiki-corpus-flywheel-v128",
+  "before_commit": "a0f32ec8b",
+  "after_merge_commit": "ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3",
+  "pr_number": 937,
+  "pr_url": "https://github.com/vox-foundation/vox/pull/937",
+  "snapshots": {
+    "before": "contracts/reports/docs-freshness/audit-baseline-v128-before.v1.json",
+    "after": "contracts/reports/docs-freshness/audit-baseline-v128-after.v1.json"
+  },
+  "cloud_runs": {
+    "before_self_heal_dry_run": {
+      "run_id": 52083775810,
+      "url": "https://github.com/vox-foundation/vox/actions/runs/52083775810",
+      "finding": "Exposed docs-fix-drafts.vox argv[0] bug, fixed in Phase 723"
+    },
+    "after_drift_refresh": {
+      "run_id": 52156447288,
+      "url": "https://github.com/vox-foundation/vox/actions/runs/52156447288",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "after_self_heal_dry_run": {
+      "run_id": 52159066847,
+      "url": "https://github.com/vox-foundation/vox/actions/runs/52159066847",
+      "status": "completed",
+      "conclusion": "success",
+      "inputs": {
+        "dry_run": true,
+        "verify_max_claims": 15,
+        "verify_max_tokens": 15000
+      }
+    },
+    "after_self_heal_live_bounded": {
+      "run_id": 52162470384,
+      "url": "https://github.com/vox-foundation/vox/actions/runs/52162470384",
+      "status": "completed",
+      "conclusion": "success",
+      "inputs": {
+        "dry_run": false,
+        "verify_max_claims": 15,
+        "verify_max_tokens": 15000
+      },
+      "open_bot_draft_prs": 1,
+      "open_bot_draft_pr_numbers": [934],
+      "draft_pr_ci_stampede_checks": 0
+    },
+    "after_docs_deploy": {
+      "run_id": 52156219784,
+      "url": "https://github.com/vox-foundation/vox/actions/runs/52156219784",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3"
+    }
+  },
+  "live_site_e2e": {
+    "base_url": "https://voxlang.org",
+    "suite": "docs-astro/tests/smoke.spec.ts",
+    "status": "passed",
+    "passed": 15,
+    "failed": 0,
+    "duration_seconds": 4.0
+  },
+  "before_after_metrics": {
+    "authored_reader_pages": { "before": 179, "after": 179, "delta": 0 },
+    "active_non_archive_pages": { "before": 799, "after": 799, "delta": 0 },
+    "code_anchors_reader_pages": {
+      "before": 5,
+      "before_pct": 2.8,
+      "after": 162,
+      "after_pct": 90.5,
+      "delta": 157
+    },
+    "code_anchors_total_pages": { "before": 19, "after": 176, "delta": 157 },
+    "openwiki_auto_reader_pages": {
+      "before": 2,
+      "before_pct": 1.1,
+      "after": 80,
+      "after_pct": 44.7,
+      "delta": 78
+    },
+    "openwiki_auto_total_pages": { "before": 5, "after": 83, "delta": 78 },
+    "openwiki_auto_total_regions": { "before": 5, "after": 83, "delta": 78 },
+    "baseline_deficits": { "before": 0, "after": 0, "delta": 0 },
+    "ratchet_deficits": { "before": 317, "after": 145, "delta": -172 },
+    "open_p0": { "before": 0, "after": 0, "delta": 0 },
+    "open_p1": { "before": 872, "after": 241, "delta": -631 },
+    "redirects_rule_count": { "before": 34, "after": 34, "delta": 0 },
+    "matched_exact_fingerprint": 147,
+    "matched_shifted_identity": 94,
+    "consolidated_redirect_count": 0,
+    "newly_introduced_count": 0,
+    "golden_drift_eval_v2": {
+      "cases": 89,
+      "precision_pct": 100.0,
+      "fp_rate_pct": 0.0
+    },
+    "pre_push_fast_seconds": {
+      "before": 153.4,
+      "after": 52.7,
+      "post_merge_final": 11.9
+    }
+  }
+}
