@@ -933,15 +933,8 @@ mod tests {
         // A temporary repository, never the checkout the tests run in.
         let repo_dir = tempfile::tempdir().unwrap();
         let dir = repo_dir.path();
-        let git = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .current_dir(dir)
-                .args(args)
-                .output()
-                .unwrap();
-            assert!(out.status.success(), "git {args:?}");
-            String::from_utf8_lossy(&out.stdout).into_owned()
-        };
+        let exec = crate::git_exec::GitExec::new(dir);
+        let git = |args: &[&str]| exec.run_blocking(args).unwrap().stdout;
         let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
         let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
         git(&["init", "-q"]);
