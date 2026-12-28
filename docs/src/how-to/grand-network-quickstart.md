@@ -158,9 +158,9 @@ observations every 5 minutes and publishes them to your attestation URL.
 | `fn` | `populi_scope_id_from_env` | [`crates/vox-populi/src/lib.rs#L211-L216`](../../../crates/vox-populi/src/lib.rs#L211-L216) |
 | `fn` | `wall_clock_unix_ms` | [`crates/vox-populi/src/lib.rs#L220-L222`](../../../crates/vox-populi/src/lib.rs#L220-L222) |
 | `fn` | `resolve_vox_toml_best_effort` | [`crates/vox-populi/src/lib.rs#L241-L247`](../../../crates/vox-populi/src/lib.rs#L241-L247) |
-| `fn` | `node_record_for_current_process` | [`crates/vox-populi/src/lib.rs#L251-L329`](../../../crates/vox-populi/src/lib.rs#L251-L329) |
-| `fn` | `publish_local_registry_best_effort` | [`crates/vox-populi/src/lib.rs#L332-L339`](../../../crates/vox-populi/src/lib.rs#L332-L339) |
-| `fn` | `populi_registration_record_for_process` | [`crates/vox-populi/src/lib.rs#L343-L352`](../../../crates/vox-populi/src/lib.rs#L343-L352) |
+| `fn` | `node_record_for_current_process` | [`crates/vox-populi/src/lib.rs#L251-L332`](../../../crates/vox-populi/src/lib.rs#L251-L332) |
+| `fn` | `publish_local_registry_best_effort` | [`crates/vox-populi/src/lib.rs#L335-L342`](../../../crates/vox-populi/src/lib.rs#L335-L342) |
+| `fn` | `populi_registration_record_for_process` | [`crates/vox-populi/src/lib.rs#L346-L355`](../../../crates/vox-populi/src/lib.rs#L346-L355) |
 
 _Showing top 12 of 14 exported symbols from [`crates/vox-populi/src/lib.rs`](../../../crates/vox-populi/src/lib.rs)._
 <!-- openwiki:auto:end -->
