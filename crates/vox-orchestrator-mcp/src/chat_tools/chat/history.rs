@@ -337,6 +337,41 @@ pub async fn chat_edit_message_in_place(state: &ServerState, args: serde_json::V
     .to_json()
 }
 
+/// Reverse the file changes of the turns from `first_removed_id` on. `None` when that
+/// turn was never persisted or left no checkpoint, so nothing is touched.
+async fn restore_replaced_turn_files(
+    state: &ServerState,
+    session_id: &str,
+    first_removed_id: &str,
+) -> Result<Option<vox_orchestrator::agentos::turn_checkpoint::FileRestore>, String> {
+    let Some(db) = &state.db else {
+        return Ok(None);
+    };
+    // Workspace rows are written after a turn's tool calls, so its checkpoints are
+    // anchored at or after the row before it.
+    let Some(anchor) = db
+        .chat_workspace_id_before_turn(
+            &state.repository.repository_id,
+            session_id,
+            first_removed_id,
+        )
+        .await
+        .map_err(|e| e.to_string())?
+    else {
+        return Ok(None);
+    };
+    let stamp = std::time::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |since| since.as_nanos());
+    vox_orchestrator::agentos::turn_checkpoint::rewind_files(
+        crate::chat_tools::checkpoint_root(state),
+        session_id,
+        anchor,
+        stamp,
+        &|path| state.is_path_quarantined(path).is_some(),
+    )
+}
+
 /// Truncate session transcript from a target message (`from_message_id` or last turn) and optionally re-run (`T3-REGEN-WORKTREE-01`).
 pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> String {
     let raw_session_id = args
@@ -397,38 +432,23 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
         .map(str::to_string)
         .unwrap_or_else(|| history[user_turn_idx].content.clone());
     let removed_count = history.len().saturating_sub(user_turn_idx);
+    let first_removed_id = history.get(user_turn_idx).map(|e| e.id.clone());
     history.truncate(user_turn_idx);
 
-    let restored_checkpoint_turn = if let Some(ref root) = state.workspace_root {
-        let target_turn_number = (user_turn_idx / 2).max(1) as u32;
-        if let Ok(ckpts) = vox_orchestrator::agentos::checkpoint_engine::GitPlumbingCheckpointStore::list_checkpoints(root, &session_id) {
-            let max_known = ckpts.iter().map(|c| c.turn_count).max().unwrap_or(0);
-            let chosen = ckpts
-                .iter()
-                .filter(|c| c.turn_count <= target_turn_number)
-                .max_by_key(|c| c.turn_count)
-                .or_else(|| ckpts.first());
-            if let Some(ckpt) = chosen {
-                if vox_orchestrator::agentos::checkpoint_engine::GitPlumbingCheckpointStore::restore_checkpoint(
-                    root,
-                    &session_id,
-                    ckpt.turn_count,
-                    max_known,
-                )
-                .is_ok()
-                {
-                    Some(ckpt.turn_count)
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        } else {
-            None
+    // Reverse only what the replaced turns changed. As with rewind, only the person
+    // may ask for that; an agent's regenerate leaves files alone.
+    let restored = match first_removed_id {
+        Some(id) if !crate::floor_gate::in_agent_origin() => {
+            restore_replaced_turn_files(state, &session_id, &id).await
         }
-    } else {
-        None
+        _ => Ok(None),
+    };
+    let (files, files_error) = match restored {
+        Ok(files) => (files, None),
+        Err(e) => {
+            tracing::warn!(error = %e, session_id, "regenerate: file restore failed");
+            (None, Some(e))
+        }
     };
 
     if let Err(e) = persist_history_to_context(state, &history_key, &history) {
@@ -491,7 +511,8 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
         "session_id": session_id,
         "replay_prompt": replay_prompt,
         "removed_turns": removed_count,
-        "restored_checkpoint_turn": restored_checkpoint_turn,
+        "files": files,
+        "files_error": files_error,
         "history": history,
     }))
     .to_json()
@@ -902,5 +923,99 @@ mod tests {
             assert_eq!(turn_json["digest"], full);
             assert_eq!(turn_json["content"], entry.content);
         }
+    }
+
+    #[tokio::test]
+    async fn regenerate_reverses_only_replaced_turns_and_keeps_hand_work() {
+        use vox_orchestrator::agentos::checkpoint_engine::GitPlumbingCheckpointStore;
+        use vox_orchestrator::agentos::turn_checkpoint;
+
+        // A temporary repository, never the checkout the tests run in.
+        let repo_dir = tempfile::tempdir().unwrap();
+        let dir = repo_dir.path();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .current_dir(dir)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "git {args:?}");
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+        git(&["init", "-q"]);
+        git(&["config", "user.name", "Vox Test"]);
+        git(&["config", "user.email", "test@example.invalid"]);
+        git(&["config", "core.autocrlf", "false"]);
+        write("mine.txt", "mine0\n");
+        write("agent.txt", "a0\n");
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "base"]);
+
+        let (mut state, db) = crate::gui_ops::test_support::state_with_memory_db().await;
+        state.workspace_root = Some(dir.to_path_buf());
+        let sid = "regen-keeps-work";
+        let conv = db
+            .chat_ensure_workspace_conversation(&state.repository.repository_id, sid, None, "mcp")
+            .await
+            .unwrap();
+        let mut history = Vec::new();
+        for turn in 1..=2u32 {
+            // Both snapshot kinds the agent loop takes; rows are appended after the turn.
+            GitPlumbingCheckpointStore::capture_checkpoint(dir, sid, turn).unwrap();
+            let (segment, _) =
+                crate::chat_tools::begin_turn_checkpoint(&state, Some(sid), "vox_write_file")
+                    .await
+                    .expect("checkpoint");
+            write("agent.txt", &format!("a{turn}\n"));
+            turn_checkpoint::finish(dir, sid, segment).unwrap();
+            for role in ["user", "assistant"] {
+                let id = format!("{role}-{turn}");
+                db.chat_append_workspace_message(conv, &id, role, &id, None, None, None, None)
+                    .await
+                    .unwrap();
+                history.push(ChatTranscriptEntry {
+                    id: id.clone(),
+                    role: role.into(),
+                    content: id,
+                    timestamp: turn.into(),
+                    context_files: vec![],
+                    model_used: None,
+                    tokens: None,
+                    thought_signature: None,
+                    edited_at: None,
+                });
+            }
+        }
+        persist_history_to_context(&state, &format!("chat_history:{sid}"), &history).unwrap();
+
+        // Work no turn made: a staged change, a hand edit and an untracked file.
+        write("mine.txt", "staged\n");
+        git(&["add", "mine.txt"]);
+        write("mine.txt", "by hand\n");
+        write("notes.txt", "untracked\n");
+        let index = git(&["ls-files", "--stage"]);
+
+        // An agent may rewind the transcript, never the files.
+        crate::floor_gate::with_agent_origin(chat_regenerate(
+            &state,
+            serde_json::json!({ "session_id": sid }),
+        ))
+        .await;
+        assert_eq!(read("agent.txt").as_deref(), Some("a2\n"));
+        persist_history_to_context(&state, &format!("chat_history:{sid}"), &history).unwrap();
+
+        let raw = chat_regenerate(&state, serde_json::json!({ "session_id": sid })).await;
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["success"], true, "{raw}");
+        assert_eq!(read("notes.txt").as_deref(), Some("untracked\n"));
+        assert_eq!(read("mine.txt").as_deref(), Some("by hand\n"));
+        assert_eq!(git(&["ls-files", "--stage"]), index);
+        assert_eq!(read("agent.txt").as_deref(), Some("a1\n"), "{raw}");
+        assert_eq!(
+            v["data"]["files"]["restored"],
+            serde_json::json!(["agent.txt"])
+        );
     }
 }
