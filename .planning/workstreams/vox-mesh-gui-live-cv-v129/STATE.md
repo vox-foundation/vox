@@ -31,8 +31,8 @@ UI Review (`/gsd-ui-review`): [`phases/734-multi-phase-cv-flywheel-and-chaos-gat
 
 Phase: 734 of 734 (Complete)
 Plan: 1/1 complete
-Status: Complete (local workspace; `commands::mesh` `6/6` passed; `remote::manifest` `6/8` passed with 2 unrelated pre-existing WIP failures)
-Last activity: 2026-12-27 — Fixed compact table horizontal overflow (`compactOverflow <= 1`), staged `vox` sidecar binaries, verified `commands::mesh` (`6/6`), updated UI review (`23/24`) and CV delta report.
+Status: Shipped — PR #942 (https://github.com/vox-foundation/vox/pull/942)
+Last activity: 2026-12-27 — Streamlined admin UX, `CR-734-01..15` security hardening (`734-SECURITY.md` `threats_open: 0`), verified `populi_tools` (`7/7`), `input_schemas` (`15/15`), `commands::mesh` (`7/7`), and opened PR #942 (`bf898cc5b`).
 
 ## Progress
 
