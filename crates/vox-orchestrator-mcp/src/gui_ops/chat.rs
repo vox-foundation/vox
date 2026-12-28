@@ -623,12 +623,9 @@ mod tests {
             &["config", "user.name", "Vox Test"],
             &["config", "user.email", "test@example.invalid"],
         ] {
-            let git = std::process::Command::new("git")
-                .current_dir(repo_dir.path())
-                .args(args)
-                .status()
+            crate::git_exec::GitExec::new(repo_dir.path())
+                .run_blocking(args)
                 .unwrap();
-            assert!(git.success());
         }
         let file = repo_dir.path().join("f.txt");
         let (mut state, db) = state_with_memory_db().await;
