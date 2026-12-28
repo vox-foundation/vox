@@ -357,11 +357,12 @@ test.describe('Milestone v7.4 Live-Control IPC Round-Trip Suite (AXIS-CONCEPT-CV
     await page.mouse.up();
 
     const barTarget = queueChartFrame.locator('.recharts-bar-rectangle path').last();
-    // The brush drag re-renders the bars; wait for them to settle before clicking (a click during the
-    // redraw fails with "Element is not visible" under CI load).
-    await expect(barTarget).toBeVisible();
-    await barTarget.click({ force: true });
-    await expect(page.getByTestId('chart-selected-pill')).toBeVisible();
+    // The brush drag re-renders the bars, so the path can be swapped between a visibility check and
+    // the click ("Element is not visible" under CI load). Retry the click until it takes effect.
+    await expect(async () => {
+      await barTarget.click({ force: true, timeout: 2_000 });
+      await expect(page.getByTestId('chart-selected-pill')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     expect(pageErrors).toEqual([]);
   });
 
