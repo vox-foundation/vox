@@ -107,17 +107,16 @@ jobs:
       # reads from the JSONL events dir, aggregates, writes the substantive
       # report at `contracts/reports/corpus-feedback/<YYYY-QN>.json`.
       #
-      # Exit-code-2 (infrastructure error, e.g. no events yet) is tolerated
-      # per contract §exit-code-2-semantics. The workflow continues so the
-      # artifact upload step always runs.
+      # The exit code is recorded, not acted on, so the artifact upload always
+      # runs. "Gate on substantive failure modes" below decides pass or fail.
       # ────────────────────────────────────────────────────────────────────
       - name: Aggregate corpus-feedback report
         id: aggregate
-        continue-on-error: true
         run: |
+          rc=0
           cargo run --quiet -p vox-audit -- corpus-feedback --format json \
-            > corpus-feedback-result.json
-          echo "EXIT=$?" >> "$GITHUB_OUTPUT"
+            > corpus-feedback-result.json || rc=$?
+          echo "EXIT=$rc" >> "$GITHUB_OUTPUT"
 
       - name: Inventory substantive report
         run: |
@@ -162,13 +161,9 @@ jobs:
       - name: Gate on substantive failure modes
         run: |
           set -e
-          rc="${{ steps.aggregate.outcome }}"
-          # The `continue-on-error: true` above prevents the workflow from
-          # auto-failing on any non-zero exit. We inspect the cargo exit code
-          # encoded in the GITHUB_OUTPUT EXIT variable to differentiate.
           exit_code="${{ steps.aggregate.outputs.EXIT }}"
           echo "vox-audit corpus-feedback returned exit ${exit_code:-unknown}"
-          case "${exit_code:-2}" in
+          case "${exit_code:-1}" in
             0) echo "✓ CR-L8 gate met (Ok)";;
             1) echo "✗ CR-L8 bar missed — see report"; exit 1;;
             2) echo "✓ CR-L8 infrastructure error (no events) — exit 2 does NOT block CI per D22";;
@@ -227,8 +222,8 @@ jobs:
             echo "PATH=" >> "$GITHUB_OUTPUT"
           fi
 
-      # Run the gate. `--no-canonical-report` keeps PR runs from writing to
-      # the report archive (only main pushes update the baseline; see below).
+      # Run the gate. `--no-canonical-report` keeps the run from writing to the
+      # report archive. The baseline is a committed file; update it by hand.
       - name: Run stdlib-coverage parity check
         id: parity
         continue-on-error: true
@@ -253,13 +248,6 @@ jobs:
             echo
           fi
 
-      # On `main` push only, write a fresh baseline. PR runs do NOT touch the
-      # baseline so the gate stays stable across the PR cycle.
-      - name: Refresh baseline (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          cargo run --quiet -p vox-audit -- stdlib-coverage > /dev/null
-
       - name: Upload stdlib-coverage artifact
         if: always()
         uses: actions/upload-artifact@v7
@@ -276,7 +264,7 @@ jobs:
           set -e
           exit_code="${{ steps.parity.outputs.EXIT }}"
           echo "vox-audit stdlib-coverage returned exit ${exit_code:-unknown}"
-          case "${exit_code:-2}" in
+          case "${exit_code:-1}" in
             0) echo "✓ stdlib-coverage clean (no drift)";;
             1) echo "✗ stdlib-coverage detected error-severity drift — see report"; exit 1;;
             2) echo "? stdlib-coverage infra error (binary source / docs / corpus missing) — DOES NOT block CI per D22"; exit 0;;
@@ -344,7 +332,7 @@ jobs:
           baseline="${{ github.workspace }}/contracts/reports/scripts-pass-baseline.txt"
           if [ ! -f "$baseline" ]; then
             echo "No baseline at $baseline — gate degrades to absolute count."
-            echo "Current passing set (write this to the baseline on next main push):"
+            echo "Current passing set (commit this list to contracts/reports/scripts-pass-baseline.txt):"
             cat scripts-pass-current.txt
             exit 0
           fi
@@ -362,12 +350,6 @@ jobs:
             cat scripts-newly-passing.txt
           fi
           echo "✓ No regression in script-check pass set."
-
-      - name: Refresh baseline (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          cp scripts-pass-current.txt contracts/reports/scripts-pass-baseline.txt
-          echo "Baseline refreshed to $(wc -l < contracts/reports/scripts-pass-baseline.txt) passing scripts."
 
       - name: Upload scripts-check artifact
         if: always()

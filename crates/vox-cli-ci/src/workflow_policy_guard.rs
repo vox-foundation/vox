@@ -15,6 +15,8 @@
 //!    point is zero self-hosted runners with runners actually registered;
 //!    the one allowlisted workflow is disabled at the repo level and stays
 //!    that way until a GPU runner exists.
+//! 5. No bash step reads `$?` into a variable or output while `-e` is on: the step ends at
+//!    the failing command, so the code is only ever recorded as 0 (see [`unreachable_captures`]).
 //!
 //! Always fails on a violation. Runs inside `ssot-drift` (pre-push fast tier + ci.yml gate).
 
@@ -118,7 +120,68 @@ fn is_self_hosted(job: &Value) -> bool {
     }
 }
 
-/// Timeout and runner-policy violations for one parsed workflow, each
+/// Whether GitHub starts this step's shell with `-e`; `None` when it is not bash or sh.
+fn starts_with_errexit(doc: &Value, job: &Value, step: &Value) -> Option<bool> {
+    let default = |v: &Value| v.get("defaults")?.get("run")?.get("shell").cloned();
+    let shell = step
+        .get("shell")
+        .cloned()
+        .or_else(|| default(job))
+        .or_else(|| default(doc));
+    let Some(shell) = shell else {
+        let windows = match job.get("runs-on") {
+            Some(Value::String(s)) => s.contains("windows"),
+            Some(Value::Sequence(seq)) => seq
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|s| s.contains("windows")),
+            _ => false,
+        };
+        return (!windows).then_some(true);
+    };
+    let words: Vec<&str> = shell.as_str()?.split_whitespace().collect();
+    // GitHub adds `-e` to plain `bash` and `sh`. A custom command line gets only what it says.
+    matches!(words.first(), Some(&"bash" | &"sh")).then(|| {
+        words.len() == 1
+            || words
+                .iter()
+                .any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('e'))
+    })
+}
+
+/// Lines that assign `$?` while errexit is on. With `-e` a failing command ends the script
+/// before that line, so it can only ever record 0. `|| rc=$?` on the command itself works.
+// ponytail: line-based, not a shell parser. A capture in an `else` branch or in a multi-line
+// `|| {` block is flagged too; write it as `|| rc=$?`.
+fn unreachable_captures(script: &str, mut errexit: bool) -> Vec<String> {
+    let script = script.replace("\\\n", " ");
+    let mut out = Vec::new();
+    for line in script.lines().map(str::trim) {
+        if line.starts_with('#') || line.starts_with("trap ") {
+            continue;
+        }
+        for part in line.split(';').map(str::trim) {
+            let mut words = part.split_whitespace();
+            if words.next() == Some("set") {
+                for word in words {
+                    if word.contains('e') && word.starts_with(['+', '-']) || word == "errexit" {
+                        errexit = !part.contains('+');
+                    }
+                }
+            } else if errexit
+                && ["=$?", "=\"$?"]
+                    .iter()
+                    .filter_map(|capture| part.find(capture))
+                    .any(|at| !part[..at].contains("||"))
+            {
+                out.push(part.to_string());
+            }
+        }
+    }
+    out
+}
+
+/// Timeout, runner-policy and exit-code violations for one parsed workflow, each
 /// prefixed with `file`.
 pub fn check_doc(file: &str, doc: &Value) -> Vec<String> {
     let cap = if is_fast(doc) {
@@ -156,6 +219,26 @@ pub fn check_doc(file: &str, doc: &Value) -> Vec<String> {
                  (the hosted-primary-CI migration means zero self-hosted runners outside the \
                  disabled GPU workflows; move this job to a hosted runner)"
             ));
+        }
+        let steps = job.get("steps").and_then(Value::as_sequence);
+        for (i, step) in steps.into_iter().flatten().enumerate() {
+            let Some(script) = step.get("run").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(errexit) = starts_with_errexit(doc, job, step) else {
+                continue;
+            };
+            let label = step
+                .get("name")
+                .and_then(Value::as_str)
+                .map_or_else(|| format!("#{}", i + 1), str::to_string);
+            for capture in unreachable_captures(script, errexit) {
+                out.push(format!(
+                    "{file}: job `{name}` step `{label}`: `{capture}` never sees a failure, \
+                     because `bash -e` stops at the failing command. End that command with \
+                     `|| rc=$?` and use `$rc`"
+                ));
+            }
         }
     }
     out
@@ -376,6 +459,79 @@ mod tests {
             "{v:?}"
         );
         assert!(missing_from_report(&scheduled, &scheduled).is_empty());
+    }
+
+    /// Violations for one step; `extra` holds more keys for the step, `job` for the job.
+    fn captures(run: &str, extra: &str, job: &str) -> Vec<String> {
+        let mut d = doc(&format!(
+            "on: [pull_request]\njobs:\n  a:\n    timeout-minutes: 10\n    {job}\n    steps:\n      - name: S\n        {extra}\n        run: x"
+        ));
+        d["jobs"]["a"]["steps"][0]["run"] = Value::String(run.into());
+        check_doc("w.yml", &d)
+    }
+
+    #[test]
+    fn exit_code_read_after_a_command_under_errexit_is_flagged() {
+        let linux = "runs-on: ubuntu-latest";
+        let old = "cargo run \\\n  > out.json\necho \"EXIT=$?\" >> \"$GITHUB_OUTPUT\"\n";
+        let v = captures(old, "", linux);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert!(
+            v[0].contains("w.yml: job `a` step `S`") && v[0].contains("|| rc=$?"),
+            "{v:?}"
+        );
+        assert_eq!(captures(old, "shell: bash", linux).len(), 1);
+        assert_eq!(
+            captures(old, "shell: bash -leo pipefail {0}", linux).len(),
+            1
+        );
+        for run in [
+            "set -euo pipefail\ncmd\nrc=$?",
+            "set +e\ncmd\nset -e\nrc=$?",
+            "set +e\nset -o errexit\ncmd\nrc=\"$?\"",
+            "cmd; rc=$?",
+            "cmd\nrc=$? || true",
+        ] {
+            assert_eq!(captures(run, "", linux).len(), 1, "{run}");
+        }
+    }
+
+    #[test]
+    fn exit_code_captures_that_work_are_allowed() {
+        let linux = "runs-on: ubuntu-latest";
+        for run in [
+            "set +e\ncmd\nrc=$?",
+            "set +e; cmd; rc=$?",
+            "set +o errexit\ncmd\nrc=$?",
+            "rc=0\ncmd || rc=$?",
+            "rc=0\ncmd \\\n  --flag \\\n  || rc=$?",
+            "trap 'rc=$?; cleanup; exit $rc' EXIT",
+            "# rc=$?",
+        ] {
+            let v = captures(run, "", linux);
+            assert!(v.is_empty(), "{run}: {v:?}");
+        }
+        let run = "cmd\nrc=$?";
+        assert!(captures(run, "shell: pwsh", linux).is_empty());
+        // A custom command line without `-e` runs on after a failure.
+        assert!(captures(run, "shell: \"bash {0}\"", linux).is_empty());
+        assert!(captures(run, "", "runs-on: windows-latest").is_empty());
+        assert_eq!(
+            captures(run, "shell: bash", "runs-on: windows-latest").len(),
+            1
+        );
+    }
+
+    #[test]
+    fn exit_code_rule_uses_inherited_shells() {
+        let run = "cmd\nrc=$?";
+        let pwsh = "runs-on: ubuntu-latest\n    defaults: { run: { shell: pwsh } }";
+        assert!(captures(run, "", pwsh).is_empty());
+        assert_eq!(captures(run, "shell: bash", pwsh).len(), 1);
+        let top = doc(
+            "on: [pull_request]\ndefaults: { run: { shell: pwsh } }\njobs:\n  a:\n    timeout-minutes: 10\n    steps:\n      - run: \"rc=$?\"",
+        );
+        assert!(check_doc("w.yml", &top).is_empty());
     }
 
     #[test]
