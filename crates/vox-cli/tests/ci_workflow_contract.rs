@@ -630,6 +630,7 @@ fn ci_checkout_gives_up_on_a_stalled_download() {
     // Real git against a server that accepts the connection and never answers.
     let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/x.git", server.local_addr().unwrap());
+    // vox-arch-check: allow git-exec (no repository; GitExec cannot pass these variables)
     let out = std::process::Command::new("git")
         .args(["ls-remote", &url])
         .env("GIT_HTTP_LOW_SPEED_LIMIT", limit)
