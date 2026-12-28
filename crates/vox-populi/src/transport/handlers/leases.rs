@@ -62,6 +62,7 @@ pub(crate) async fn exec_lease_grant(
                 scope_key: scope_key.clone(),
                 holder_node_id: claimer.to_string(),
                 expires_unix_ms: updated_row.expires_unix_ms,
+                fencing_epoch: updated_row.fencing_epoch,
             };
             drop(rows);
             store_put_exec_lease(&st, updated_row);
@@ -80,6 +81,7 @@ pub(crate) async fn exec_lease_grant(
         scope_key: scope_key.clone(),
         holder_node_id: claimer.to_string(),
         expires_unix_ms,
+        fencing_epoch: id,
     };
     rows.push(new_row.clone());
     if let Some(path) = st.exec_lease_store_path.as_ref() {
@@ -92,6 +94,7 @@ pub(crate) async fn exec_lease_grant(
         scope_key,
         holder_node_id: claimer.to_string(),
         expires_unix_ms,
+        fencing_epoch: id,
     }))
 }
 
@@ -126,6 +129,12 @@ pub(crate) async fn exec_lease_renew(
         return Err(ResponseErr(
             StatusCode::CONFLICT,
             "populi: exec lease renew only for active lease holder".into(),
+        ));
+    }
+    if req.fencing_epoch > 0 && rows[pos].fencing_epoch != req.fencing_epoch {
+        return Err(ResponseErr(
+            StatusCode::CONFLICT,
+            "populi: stale fencing_epoch".into(),
         ));
     }
     rows[pos].expires_unix_ms = now.saturating_add(lease_ms);
@@ -199,6 +208,7 @@ pub(crate) async fn exec_lease_list(
             scope_key: r.scope_key.clone(),
             holder_node_id: r.holder_node_id.clone(),
             expires_unix_ms: r.expires_unix_ms,
+            fencing_epoch: r.fencing_epoch,
         })
         .collect();
     if let Some(path) = st.exec_lease_store_path.as_ref() {
