@@ -89,7 +89,7 @@ idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 insta = { version = "1", features = ["json", "yaml"] }
 itertools-582f2526e08bb6a0 = { package = "itertools", version = "0.14" }
-jsonschema = { version = "0.46", default-features = false, features = ["resolve-file"] }
+jsonschema = { version = "0.49", default-features = false, features = ["resolve-file"] }
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
@@ -272,7 +272,7 @@ idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
 insta = { version = "1", features = ["json", "yaml"] }
 itertools-582f2526e08bb6a0 = { package = "itertools", version = "0.14" }
-jsonschema = { version = "0.46", default-features = false, features = ["resolve-file"] }
+jsonschema = { version = "0.49", default-features = false, features = ["resolve-file"] }
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
