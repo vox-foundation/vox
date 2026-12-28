@@ -26,7 +26,7 @@ pub use advisory_runner::{
 pub use bot_ledger::{
     BotDraftPrSpec, BotMetricsLedger, BotPatchRejection, CandidateDocPatch,
     MAX_CONCURRENT_BOT_DRAFT_PRS, MIN_BOT_ACCEPTANCE_PRECISION, validate_bot_patch_scope_and_gates,
-    validate_bot_target_path,
+    validate_bot_subsystem_slug, validate_bot_target_path,
 };
 pub(crate) use evidence_spans::contract_line_citation;
 pub use evidence_spans::inherit_relevant_doc_anchors;

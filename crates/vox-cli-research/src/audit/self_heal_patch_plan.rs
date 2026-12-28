@@ -22,21 +22,51 @@ pub struct SelfHealPatchPlanFile {
 
 pub(super) const SELF_HEAL_PATCH_PLAN_SCHEMA_VERSION: u32 = 1;
 
+/// Validates a Job 1 candidate against the same `BOT-02`/`BOT-03` scope, subsystem slug,
+/// and pre-PR gates enforced by Job 2 (`plan_or_update_draft_pr`), returning a human-readable
+/// rejection reason when excluded.
+pub(super) fn evaluate_patch_plan_candidate(item: &SelfHealStagingCandidate) -> Result<(), String> {
+    if !item.candidate.gate_report.passed {
+        return Err(format!(
+            "4-gate verification failed: {}",
+            item.candidate.gate_report.diagnostics.join("; ")
+        ));
+    }
+    if item.candidate.section_edit.is_none() {
+        return Err("missing required section_edit".to_string());
+    }
+    if item.candidate.original_hash.trim().is_empty() {
+        return Err("missing required original_hash".to_string());
+    }
+    let subsystem =
+        vox_doc_pipeline::pipeline::openwiki_heal::derive_doc_subsystem(&item.candidate.doc_path);
+    let patch = vox_doc_pipeline::claims::self_heal_bot::CandidateDocPatch {
+        subsystem,
+        target_doc_path: item.candidate.doc_path.clone(),
+        updated_markdown: item.candidate.patched_markdown.clone(),
+        evidence_citations: item.evidence_citations.clone(),
+        summary: item.candidate.summary.clone(),
+    };
+    vox_doc_pipeline::claims::self_heal_bot::validate_bot_patch_scope_and_gates(&patch)
+        .map_err(|rej| format!("bot scope/gate rejected ({rej:?})"))
+}
+
 pub(super) fn write_self_heal_patch_plan(
     path: &Path,
     candidates: &[SelfHealStagingCandidate],
 ) -> Result<usize> {
-    let passing: Vec<SelfHealStagingCandidate> = candidates
-        .iter()
-        .filter(|c| {
-            c.candidate.gate_report.passed
-                && c.candidate.doc_path.starts_with("docs/src/")
-                && c.candidate.section_edit.is_some()
-                && !c.candidate.original_hash.trim().is_empty()
-                && !c.evidence_citations.is_empty()
-        })
-        .cloned()
-        .collect();
+    let mut passing = Vec::new();
+    for item in candidates {
+        match evaluate_patch_plan_candidate(item) {
+            Ok(()) => passing.push(item.clone()),
+            Err(reason) => {
+                eprintln!(
+                    "warning: excluding patch-plan candidate `{}`: {}",
+                    item.candidate.doc_path, reason
+                );
+            }
+        }
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("create parent dir for {}", path.display()))?;
@@ -496,5 +526,103 @@ mod tests {
         .expect("ephemeral CI tolerates single candidate staging error");
         assert_eq!(partial.staged_ids, vec!["p1"]);
         assert_eq!(partial.errors, vec!["p2 failed"]);
+    }
+
+    #[test]
+    fn write_self_heal_patch_plan_aligns_with_bot_scope_and_gate_rejections() {
+        use vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let plan_path = dir.path().join("patch-plan.v1.json");
+
+        let make_cand =
+            |doc_path: &str, patched_md: &str, citations: Vec<&str>| SelfHealStagingCandidate {
+                candidate: vox_doc_pipeline::pipeline::openwiki_heal::Tier2ProseHealCandidate {
+                    doc_path: doc_path.into(),
+                    summary: "test heal".into(),
+                    unified_diff: "--- a\n+++ b\n".into(),
+                    original_hash: "abc123".into(),
+                    patched_markdown: patched_md.into(),
+                    evidence_citations: citations.iter().map(|s| (*s).to_string()).collect(),
+                    gate_report: vox_doc_pipeline::pipeline::openwiki_heal::Tier2GateReport {
+                        passed: true,
+                        rewrite_guard_passed: true,
+                        doc_lint_passed: true,
+                        diagram_check_passed: true,
+                        doctest_passed: true,
+                        diagnostics: vec![],
+                    },
+                    draft_pr: None,
+                    section_edit: Some(Tier2SectionEdit {
+                        line_start: 1,
+                        line_end: 1,
+                        replacement_prose: "Updated.".into(),
+                    }),
+                },
+                evidence_citations: citations.iter().map(|s| (*s).to_string()).collect(),
+                evidence_spans: vec![],
+            };
+
+        let good_md = "---\ntitle: \"Guide\"\n---\n\n# Guide\n\nUpdated.\n";
+        let valid = make_cand(
+            "docs/src/guide/a.md",
+            good_md,
+            vec!["[crates/foo/src/lib.rs:L1-L2]"],
+        );
+        let generated_doc = make_cand(
+            "docs/src/guide/api.generated.md",
+            good_md,
+            vec!["[crates/foo/src/lib.rs:L1-L2]"],
+        );
+        let archive_doc = make_cand(
+            "docs/src/archive/old.md",
+            good_md,
+            vec!["[crates/foo/src/lib.rs:L1-L2]"],
+        );
+        let missing_frontmatter = make_cand(
+            "docs/src/guide/no-fm.md",
+            "# No Frontmatter\n",
+            vec!["[crates/foo/src/lib.rs:L1-L2]"],
+        );
+        let bad_citation = make_cand(
+            "docs/src/guide/bad-cite.md",
+            good_md,
+            vec!["not-a-valid-citation"],
+        );
+
+        assert!(evaluate_patch_plan_candidate(&valid).is_ok());
+        assert!(
+            evaluate_patch_plan_candidate(&generated_doc)
+                .unwrap_err()
+                .contains("GeneratedDocForbidden")
+        );
+        assert!(
+            evaluate_patch_plan_candidate(&archive_doc)
+                .unwrap_err()
+                .contains("ArchiveDocForbidden")
+        );
+        assert!(
+            evaluate_patch_plan_candidate(&missing_frontmatter)
+                .unwrap_err()
+                .contains("MissingFrontmatter")
+        );
+        assert!(
+            evaluate_patch_plan_candidate(&bad_citation)
+                .unwrap_err()
+                .contains("InvalidEvidenceCitation")
+        );
+
+        let written = write_self_heal_patch_plan(
+            &plan_path,
+            &[
+                valid,
+                generated_doc,
+                archive_doc,
+                missing_frontmatter,
+                bad_citation,
+            ],
+        )
+        .expect("write patch plan");
+        assert_eq!(written, 1);
     }
 }

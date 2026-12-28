@@ -116,10 +116,10 @@ fn main() {
     if res.stdout.trim() != "" {
         print(res.stdout.trim());
     }
+    if res.stderr.trim() != "" {
+        print(res.stderr.trim());
+    }
     if res.code != 0 {
-        if res.stderr.trim() != "" {
-            print(res.stderr.trim());
-        }
         process.exit(res.code);
     }
     print("docs-fix-drafts: OpenWiki self-healing guard checks passed.");

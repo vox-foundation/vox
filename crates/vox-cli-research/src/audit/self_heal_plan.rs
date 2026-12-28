@@ -191,10 +191,26 @@ pub(super) fn plan_deduplicated_draft_prs(
         std::collections::BTreeMap::new();
 
     for item in candidates_to_stage {
-        if !item.candidate.gate_report.passed || !item.candidate.doc_path.starts_with("docs/src/") {
+        if !item.candidate.gate_report.passed {
+            eprintln!(
+                "warning: skipping `{}`: 4-gate verification did not pass ({})",
+                item.candidate.doc_path,
+                item.candidate.gate_report.diagnostics.join("; ")
+            );
+            continue;
+        }
+        if !item.candidate.doc_path.starts_with("docs/src/") {
+            eprintln!(
+                "warning: skipping `{}`: doc_path outside `docs/src/`",
+                item.candidate.doc_path
+            );
             continue;
         }
         if !seen_docs.insert(item.candidate.doc_path.clone()) {
+            eprintln!(
+                "warning: skipping duplicate candidate for `{}`",
+                item.candidate.doc_path
+            );
             continue;
         }
         let subsystem = vox_doc_pipeline::pipeline::openwiki_heal::derive_doc_subsystem(
