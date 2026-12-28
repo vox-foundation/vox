@@ -8,12 +8,19 @@
 //!
 //! Designed to run on demand (`vox ci job-timings --run-id <id> --annotate`
 //! surfaces slow jobs as GitHub check annotations for a given run).
+//!
+//! `--report` instead prints the four CI speed measures for a date range, from the run
+//! history that `ci-telemetry.yml` keeps on the `ci-metrics` branch (see [`run_report`]).
 
-use anyhow::{Context, Result, anyhow};
-use chrono::DateTime;
-use serde::Deserialize;
+use anyhow::{Context, Result, anyhow, ensure};
+use chrono::{DateTime, NaiveDate};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::Command;
 
+use crate::affected::{Affected, compute_affected};
+use crate::affected_cmd::CrateGraph;
 use crate::constants::REPO_SLUG;
 
 /// The budget: a CI job that *executes* longer than this is "too long" (10 min).
@@ -251,6 +258,267 @@ pub fn run(
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// `--report`: the four CI speed measures
+// ---------------------------------------------------------------------------
+
+/// One line of `runs/YYYY-MM-DD.jsonl` on the `ci-metrics` branch.
+#[derive(Debug, Deserialize)]
+struct RunRecord {
+    workflow: String,
+    event: String,
+    #[serde(default)]
+    conclusion: Option<String>,
+    head_sha: String,
+    created_at: String,
+    updated_at: String,
+    #[serde(default)]
+    jobs: Vec<JobRow>,
+}
+
+/// Median of `n` values. No values means no median, never 0.
+#[derive(Debug, PartialEq, Serialize)]
+struct Measure {
+    p50: Option<f64>,
+    n: usize,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct WholeWorkspace {
+    full: usize,
+    commits: usize,
+    percent: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    data_commit: String,
+    since: NaiveDate,
+    /// Exclusive.
+    until: NaiveDate,
+    /// Days in the range without a data file: a gap in the data, not a quiet day.
+    missing_days: Vec<NaiveDate>,
+    pr_wall_min: Measure,
+    runner_min_per_push: Measure,
+    queue_wall_min: Measure,
+    commits_since: NaiveDate,
+    whole_workspace: WholeWorkspace,
+}
+
+fn measure(mut values: Vec<f64>) -> Measure {
+    values.sort_by(f64::total_cmp);
+    let n = values.len();
+    let p50 = (n > 0).then(|| (values[(n - 1) / 2] + values[n / 2]) / 2.0);
+    Measure { p50, n }
+}
+
+fn parse_day(what: &str, text: &str) -> Result<NaiveDate> {
+    NaiveDate::parse_from_str(text, "%Y-%m-%d")
+        .with_context(|| format!("--{what} must be a date like 2026-12-18"))
+}
+
+fn parse_runs(file: &str, text: &str) -> Result<Vec<RunRecord>> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(i, line)| {
+            serde_json::from_str(line)
+                .with_context(|| format!("{file} line {}: not a run record", i + 1))
+        })
+        .collect()
+}
+
+/// Wall time of successful `CI` runs of one event, from creation to the last update.
+fn ci_wall_minutes(runs: &[RunRecord], event: &str) -> Measure {
+    measure(
+        runs.iter()
+            .filter(|r| {
+                r.workflow == "CI" && r.event == event && r.conclusion.as_deref() == Some("success")
+            })
+            .filter_map(|r| run_seconds(Some(&r.created_at), Some(&r.updated_at)))
+            .map(|secs| secs as f64 / 60.0)
+            .collect(),
+    )
+}
+
+/// Job execution time of all workflows that one PR push (`head_sha`) started.
+fn runner_minutes_per_push(runs: &[RunRecord]) -> Measure {
+    let mut pushes: BTreeMap<&str, i64> = BTreeMap::new();
+    for run in runs
+        .iter()
+        .filter(|r| matches!(r.event.as_str(), "pull_request" | "pull_request_target"))
+    {
+        *pushes.entry(&run.head_sha).or_default() += run
+            .jobs
+            .iter()
+            .filter(|j| j.conclusion.as_deref() != Some("skipped"))
+            .filter_map(|j| run_seconds(j.started_at.as_deref(), j.completed_at.as_deref()))
+            .sum::<i64>();
+    }
+    measure(pushes.values().map(|secs| *secs as f64 / 60.0).collect())
+}
+
+/// Changed paths per commit, from `git log -z --name-only --format=%x01`.
+fn parse_commit_paths(log: &str) -> Vec<Vec<String>> {
+    log.split('\u{1}')
+        .skip(1)
+        .map(|commit| {
+            commit
+                .split('\0')
+                .map(|path| path.trim_matches('\n'))
+                .filter(|path| !path.is_empty())
+                .map(String::from)
+                .collect()
+        })
+        .collect()
+}
+
+/// How many commits make the affected-crates rule test the whole workspace. It calls the rule
+/// CI uses, so the number follows the rule. Old commits are judged with today's crate graph.
+fn whole_workspace_share(
+    commits: &[Vec<String>],
+    graph: &BTreeMap<String, Vec<String>>,
+) -> WholeWorkspace {
+    let full = commits
+        .iter()
+        .filter(|paths| compute_affected(paths, graph) == Affected::Full)
+        .count();
+    WholeWorkspace {
+        full,
+        commits: commits.len(),
+        percent: (!commits.is_empty()).then(|| 100.0 * full as f64 / commits.len() as f64),
+    }
+}
+
+/// Splits the days in `[since, until)` into data files to read and days without one.
+fn days_with_data(
+    listing: &str,
+    since: NaiveDate,
+    until: NaiveDate,
+) -> (Vec<String>, Vec<NaiveDate>) {
+    let mut files = Vec::new();
+    let mut missing = Vec::new();
+    for day in since.iter_days().take_while(|d| *d < until) {
+        let file = format!("runs/{day}.jsonl");
+        if listing.lines().any(|l| l == file) {
+            files.push(file);
+        } else {
+            missing.push(day);
+        }
+    }
+    (files, missing)
+}
+
+fn resolve_commit(root: &Path, git_ref: &str) -> Result<String> {
+    ensure!(!git_ref.starts_with('-'), "a ref cannot start with '-'");
+    let commit = format!("{git_ref}^{{commit}}");
+    let sha = vox_git::read_only(root, &["rev-parse", "--short", "--verify", &commit])?;
+    Ok(sha.trim().to_string())
+}
+
+fn render_report(r: &Report) -> String {
+    let minutes = |label: &str, m: &Measure| match m.p50 {
+        Some(p50) => format!("{label}: {p50:.1} min (n={})\n", m.n),
+        None => format!("{label}: no data (n=0)\n"),
+    };
+    let ws = &r.whole_workspace;
+    let share = match ws.percent {
+        Some(percent) => format!("{percent:.0}% ({} of {} commits)", ws.full, ws.commits),
+        None => "no data (n=0)".to_string(),
+    };
+    let mut out = format!(
+        "CI report, {} up to (not including) {}, data at {}. Medians.\n",
+        r.since, r.until, r.data_commit
+    );
+    out += &minutes("PR CI wall time", &r.pr_wall_min);
+    out += &minutes("Runner-minutes per PR push", &r.runner_min_per_push);
+    out += &minutes("Merge queue wall time", &r.queue_wall_min);
+    out += &format!(
+        "Whole-workspace merges since {}: {share}\n",
+        r.commits_since
+    );
+    if !r.missing_days.is_empty() {
+        let days: Vec<String> = r.missing_days.iter().map(NaiveDate::to_string).collect();
+        out += &format!("Days without data: {}\n", days.join(", "));
+    }
+    out
+}
+
+/// `vox ci job-timings --report`: PR wall time, runner-minutes per PR push, merge queue wall
+/// time, and the share of merges that test the whole workspace, for `[since, until)` in UTC days.
+///
+/// Reads `data_ref` (normally `origin/ci-metrics`) from the local repository and never fetches.
+/// `commits_since` gives the last measure its own start day.
+pub fn run_report(
+    root: &Path,
+    since: &str,
+    until: &str,
+    commits_since: Option<&str>,
+    commits_ref: &str,
+    data_ref: &str,
+    json: bool,
+) -> Result<()> {
+    let since = parse_day("since", since)?;
+    let until = parse_day("until", until)?;
+    ensure!(since < until, "--since must be before --until");
+    let commits_since = commits_since.map_or(Ok(since), |d| parse_day("commits-since", d))?;
+
+    let data_commit = resolve_commit(root, data_ref).with_context(|| {
+        format!("no CI history at {data_ref}; run `git fetch origin ci-metrics` first")
+    })?;
+    let commits_tip = resolve_commit(root, commits_ref)
+        .with_context(|| format!("--commits-ref {commits_ref} is not a commit here"))?;
+
+    let listing = vox_git::read_only(root, &["ls-tree", "--name-only", &data_commit, "runs/"])?;
+    let (files, missing_days) = days_with_data(&listing, since, until);
+    let mut runs = Vec::new();
+    for file in &files {
+        let text = vox_git::read_only(root, &["show", &format!("{data_commit}:{file}")])?;
+        runs.extend(parse_runs(file, &text)?);
+    }
+
+    // Midnight UTC, spelled out: git reads a bare date as that day at the current time.
+    let log = vox_git::read_only(
+        root,
+        &[
+            "log",
+            "--first-parent",
+            "-m",
+            "-z",
+            "--name-only",
+            "--format=%x01",
+            &format!("--since={commits_since}T00:00:00Z"),
+            &format!("--until={until}T00:00:00Z"),
+            &commits_tip,
+            "--",
+        ],
+    )?;
+    let graph_path = root.join(crate::affected::CRATE_GRAPH_SENTINEL);
+    let graph: CrateGraph = serde_json::from_str(
+        &std::fs::read_to_string(&graph_path)
+            .with_context(|| format!("read {}", graph_path.display()))?,
+    )
+    .with_context(|| format!("parse {}", graph_path.display()))?;
+
+    let report = Report {
+        data_commit,
+        since,
+        until,
+        missing_days,
+        pr_wall_min: ci_wall_minutes(&runs, "pull_request"),
+        runner_min_per_push: runner_minutes_per_push(&runs),
+        queue_wall_min: ci_wall_minutes(&runs, "merge_group"),
+        commits_since,
+        whole_workspace: whole_workspace_share(&parse_commit_paths(&log), &graph.crates),
+    };
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        print!("{}", render_report(&report));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,5 +636,170 @@ mod tests {
             1,
             "cancelled run must not pollute dataset"
         );
+    }
+
+    fn day(text: &str) -> NaiveDate {
+        parse_day("since", text).unwrap()
+    }
+
+    /// A `minutes`-long run with one job per `(conclusion, minutes)`.
+    fn run_line(
+        workflow: &str,
+        event: &str,
+        conclusion: &str,
+        sha: &str,
+        minutes: u32,
+        jobs: &[(&str, u32)],
+    ) -> String {
+        let end = |m: u32| format!("2026-12-18T{:02}:{:02}:00Z", 10 + m / 60, m % 60);
+        let jobs: Vec<_> = jobs
+            .iter()
+            .map(|(c, m)| {
+                serde_json::json!({"name": "j", "conclusion": c, "started_at": end(0), "completed_at": end(*m)})
+            })
+            .collect();
+        serde_json::json!({
+            "workflow": workflow, "event": event, "conclusion": conclusion, "head_sha": sha,
+            "created_at": end(0), "updated_at": end(minutes), "jobs": jobs,
+        })
+        .to_string()
+    }
+
+    fn runs(lines: &[String]) -> Vec<RunRecord> {
+        parse_runs("runs/x.jsonl", &lines.join("\n")).unwrap()
+    }
+
+    #[test]
+    fn report_median_of_nothing_is_absent() {
+        assert_eq!(measure(vec![10.0, 1.0, 3.0, 2.0]).p50, Some(2.5));
+        assert_eq!(
+            measure(vec![7.0]),
+            Measure {
+                p50: Some(7.0),
+                n: 1
+            }
+        );
+        assert_eq!(measure(vec![]), Measure { p50: None, n: 0 });
+    }
+
+    #[test]
+    fn report_range_includes_since_excludes_until_and_lists_gaps() {
+        let listing = "runs/2026-12-17.jsonl\nruns/2026-12-18.jsonl\nruns/2026-12-21.jsonl\nruns/2026-12-22.jsonl\n";
+        let (files, missing) = days_with_data(listing, day("2026-12-18"), day("2026-12-22"));
+        assert_eq!(files, ["runs/2026-12-18.jsonl", "runs/2026-12-21.jsonl"]);
+        assert_eq!(missing, [day("2026-12-19"), day("2026-12-20")]);
+    }
+
+    #[test]
+    fn report_wall_time_counts_only_successful_ci_runs_of_the_event() {
+        let runs = runs(&[
+            run_line("CI", "pull_request", "success", "a", 40, &[]),
+            run_line("CI", "pull_request", "failure", "b", 5, &[]),
+            run_line("Other", "pull_request", "success", "a", 5, &[]),
+            run_line("CI", "pull_request_target", "success", "a", 5, &[]),
+            run_line("CI", "merge_group", "success", "c", 30, &[]),
+        ]);
+        let one = |p50| Measure {
+            p50: Some(p50),
+            n: 1,
+        };
+        assert_eq!(ci_wall_minutes(&runs, "pull_request"), one(40.0));
+        assert_eq!(ci_wall_minutes(&runs, "merge_group"), one(30.0));
+    }
+
+    #[test]
+    fn report_runner_minutes_add_up_all_workflows_of_a_push() {
+        let mut lines = vec![
+            run_line(
+                "CI",
+                "pull_request",
+                "failure",
+                "a",
+                9,
+                &[("success", 20), ("skipped", 50)],
+            ),
+            run_line(
+                "Docs",
+                "pull_request_target",
+                "success",
+                "a",
+                9,
+                &[("failure", 5)],
+            ),
+            run_line("CI", "merge_group", "success", "b", 9, &[("success", 90)]),
+        ];
+        // A job that never started adds nothing.
+        lines[0] = lines[0].replacen(
+            "\"jobs\":[",
+            "\"jobs\":[{\"name\":\"queued\",\"conclusion\":null,\"started_at\":null,\"completed_at\":null},",
+            1,
+        );
+        assert_eq!(
+            runner_minutes_per_push(&runs(&lines)),
+            Measure {
+                p50: Some(25.0),
+                n: 1
+            }
+        );
+    }
+
+    #[test]
+    fn report_broken_line_names_file_and_line() {
+        let text = format!(
+            "{}\n{{broken",
+            run_line("CI", "push", "success", "a", 1, &[])
+        );
+        let err = parse_runs("runs/2026-12-18.jsonl", &text).unwrap_err();
+        assert!(
+            err.to_string().contains("runs/2026-12-18.jsonl line 2"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn report_share_counts_commits_that_force_the_whole_workspace() {
+        // The shape of `git log -z --name-only --format=%x01`, with a non-ASCII path.
+        let log =
+            "\u{1}\0\nCargo.lock\0docs/a.md\0\0\u{1}\0\ncrates/a/src/é.rs\0\0\u{1}\0\ndocs/b.md\0";
+        let commits = parse_commit_paths(log);
+        assert_eq!(commits[0], ["Cargo.lock", "docs/a.md"]);
+        assert_eq!(commits[1], ["crates/a/src/é.rs"]);
+        let share = whole_workspace_share(&commits, &BTreeMap::new());
+        assert_eq!((share.full, share.commits), (1, 3));
+        let none = whole_workspace_share(&parse_commit_paths(""), &BTreeMap::new());
+        assert_eq!((none.commits, none.percent), (0, None));
+    }
+
+    #[test]
+    fn report_without_data_says_so_instead_of_zero() {
+        let text = render_report(&Report {
+            data_commit: "abc1234".into(),
+            since: day("2026-12-18"),
+            until: day("2026-12-19"),
+            missing_days: vec![day("2026-12-18")],
+            pr_wall_min: measure(vec![]),
+            runner_min_per_push: measure(vec![]),
+            queue_wall_min: measure(vec![]),
+            commits_since: day("2026-12-18"),
+            whole_workspace: whole_workspace_share(&[], &BTreeMap::new()),
+        });
+        assert_eq!(text.matches("no data (n=0)").count(), 4, "{text}");
+        assert!(text.contains("abc1234") && text.contains("Days without data: 2026-12-18"));
+        assert!(!text.contains("0.0 min"));
+    }
+
+    #[test]
+    fn run_report_rejects_bad_input_and_names_the_fetch_command() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let report = |since: &str, until: &str, data_ref: &str| {
+            let r = run_report(root, since, until, None, "HEAD", data_ref, false);
+            format!("{:#}", r.unwrap_err())
+        };
+        let err = report("2026-12-18", "2026-12-19", "refs/heads/no-such-ref");
+        assert!(err.contains("git fetch origin ci-metrics"), "{err}");
+        let err = report("2026-12-18", "2026-12-19", "--output=x");
+        assert!(err.contains("cannot start with '-'"), "{err}");
+        assert!(report("yesterday", "2026-12-19", "HEAD").contains("--since"));
+        assert!(report("2026-12-19", "2026-12-19", "HEAD").contains("before --until"));
     }
 }

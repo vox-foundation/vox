@@ -1250,6 +1250,27 @@ pub enum CiCmd {
         /// Exit non-zero if any job is over budget (default: warn only).
         #[arg(long)]
         strict: bool,
+        /// Print the CI speed measures for a date range instead: PR and merge queue wall time,
+        /// runner-minutes per PR push, and the share of merges that test the whole workspace.
+        /// Reads the local `ci-metrics` data; run `git fetch origin ci-metrics` first.
+        /// Needs `--since` and `--until`.
+        #[arg(long)]
+        report: bool,
+        /// With `--report`: first UTC day, `YYYY-MM-DD`.
+        #[arg(long, requires = "report")]
+        since: Option<String>,
+        /// With `--report`: end day, `YYYY-MM-DD`, not included.
+        #[arg(long, requires = "report")]
+        until: Option<String>,
+        /// With `--report`: first day of the whole-workspace share (default: `--since`).
+        #[arg(long, requires = "report")]
+        commits_since: Option<String>,
+        /// With `--report`: branch whose merges are counted.
+        #[arg(long, default_value = "origin/main")]
+        commits_ref: String,
+        /// With `--report`: where the run history is.
+        #[arg(long = "ref", default_value = "origin/ci-metrics")]
+        data_ref: String,
     },
     /// Nomenclature guard: fail when new Latin-only structural crate directories appear outside the allowlist (T189-T196).
     #[command(name = "nomenclature-guard")]
