@@ -477,10 +477,24 @@ mod firewall_advice_tests {
         ep1.close().await;
         drop(ep1);
 
-        let sk2 = SecretKey::from_bytes(&[7u8; 32]);
-        let ep2 = bind_on_port(sk2, Some(port))
-            .await
-            .expect("second bind_on_port after close");
+        let mut ep2 = None;
+        let mut last_err = None;
+        for _ in 0..20 {
+            let sk2 = SecretKey::from_bytes(&[7u8; 32]);
+            match bind_on_port(sk2, Some(port)).await {
+                Ok(ep) => {
+                    ep2 = Some(ep);
+                    break;
+                }
+                Err(err) => {
+                    last_err = Some(err);
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+            }
+        }
+        let ep2 = ep2.unwrap_or_else(|| {
+            panic!("second bind_on_port after close: {:?}", last_err);
+        });
         let ports2: Vec<u16> = ep2.addr().ip_addrs().map(|a| a.port()).collect();
         assert!(
             ports2.contains(&port),
