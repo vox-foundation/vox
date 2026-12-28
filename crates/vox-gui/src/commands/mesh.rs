@@ -202,9 +202,11 @@ fn sync_mesh_trust_add_at(
         .iter_mut()
         .find(|r| r.endpoint_id == endpoint_id || r.label.as_deref() == Some(safe_node_id.as_str()))
     {
+        // Trust belongs to the key: a label-only match must not carry `native` over.
+        let same_key = row.endpoint_id.eq_ignore_ascii_case(&endpoint_id);
         row.endpoint_id = endpoint_id;
         row.label = Some(safe_label);
-        if row.level != "native" {
+        if !same_key || row.level != "native" {
             row.level = "sandboxed".to_string();
         }
         if let Some(new_addrs) = incoming_addrs {
@@ -510,5 +512,34 @@ mod tests {
             after.is_empty(),
             "untrust must remove peer from mesh_trust.json when label != node_id"
         );
+    }
+
+    #[test]
+    fn replacing_a_key_by_label_match_drops_native_trust() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("mesh_trust.json");
+        let old = bytes_to_lower_hex(&[1u8; 32]);
+        let new = bytes_to_lower_hex(&[2u8; 32]);
+        let seed = |level: &str| {
+            let rows = vec![MeshTrustRow {
+                endpoint_id: old.clone(),
+                label: Some("node-1".into()),
+                level: level.into(),
+                addrs: Vec::new(),
+            }];
+            std::fs::write(&path, serde_json::to_string(&rows).expect("json")).expect("seed");
+        };
+        let level_after = |key: &str| {
+            sync_mesh_trust_add_at(&path, "node-1", key, None, None).expect("add");
+            let rows: Vec<MeshTrustRow> =
+                serde_json::from_str(&std::fs::read_to_string(&path).expect("read"))
+                    .expect("parse");
+            rows[0].level.clone()
+        };
+
+        seed("native");
+        assert_eq!(level_after(&old), "native", "same key keeps native");
+        seed("native");
+        assert_eq!(level_after(&new), "sandboxed", "new key must not inherit");
     }
 }

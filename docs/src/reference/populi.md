@@ -78,7 +78,7 @@ Run transport integration tests with **`cargo test -p vox-populi --features tran
 - `POST /v1/populi/join` — upsert node
 - `POST /v1/populi/heartbeat` — refresh `last_seen` / listen addr
 - `POST /v1/populi/leave` — graceful leave (JSON body `{ "id": "<node_id>" }`; `204` removed, `404` unknown id)
-- `POST /v1/populi/bootstrap/exchange` — one-time bootstrap exchange (`VOX_MESH_BOOTSTRAP_*`) returning mesh token + scope for join automation
+- `POST /v1/populi/bootstrap/exchange` — one-time bootstrap exchange (`VOX_MESH_BOOTSTRAP_*`) returning mesh token + scope for join automation. With a minted enrollment token it returns `VOX_MESH_WORKER_TOKEN` instead, and answers `503` (token not consumed) unless that is set and differs from `VOX_MESH_TOKEN`
 - `POST /v1/populi/a2a/deliver` — enqueue mesh mailbox row (submitter / mesh / admin bearer)
 - `POST /v1/populi/a2a/inbox` — list or claim rows for a receiver (`max_messages` + `before_message_id` cursor pagination for non-claimer fetches)
 - `POST /v1/populi/a2a/ack` — acknowledge a row

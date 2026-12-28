@@ -27,11 +27,12 @@ pub(crate) fn mesh_worker_plane_bearer_string() -> Option<String> {
 }
 
 /// Least-privilege bearer returned to newly enrolled workers via `POST /v1/populi/bootstrap/exchange`.
-/// Prefers `VOX_MESH_WORKER_TOKEN`; falls back to legacy `VOX_MESH_TOKEN` only when unset.
+/// `VOX_MESH_WORKER_TOKEN` only: `VOX_MESH_TOKEN` is admin-capable, so there is no
+/// fallback to it, and a worker token equal to it is refused too.
 #[must_use]
 pub(crate) fn enrollment_bootstrap_bearer_string() -> Option<String> {
     trimmed_nonempty_secret_string(SecretId::VoxMeshWorkerToken)
-        .or_else(|| trimmed_nonempty_secret_string(SecretId::VoxMeshToken))
+        .filter(|w| Some(w) != mesh_worker_plane_bearer_string().as_ref())
 }
 
 /// Bearer for `POST /v1/populi/a2a/deliver`: first non-empty among mesh, submitter, admin tokens.

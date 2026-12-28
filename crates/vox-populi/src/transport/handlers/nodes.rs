@@ -12,7 +12,8 @@ use tracing::{info, warn};
 use crate::{NodeRecord, node_maintenance_blocks_new_work, sweep_expired_maintenance_on_nodes};
 
 use super::super::auth::{
-    PopuliAuthContext, auth_allows_worker_plane, populi_control_token_from_env,
+    PopuliAuthContext, auth_allows_admin_route, auth_allows_worker_plane,
+    populi_control_token_from_env,
 };
 #[cfg(feature = "transport")]
 use super::super::dispatch_results_sweep;
@@ -397,7 +398,10 @@ pub(crate) async fn leave_node(
     let before = g.nodes.len();
     g.nodes.retain(|n| n.id != req.id);
     if g.nodes.len() < before {
-        st.node_overrides.mark_removed(&req.id);
+        // The tombstone blocks rejoin until an admin readmits, so only admins set it.
+        if auth_allows_admin_route(&ctx) {
+            st.node_overrides.mark_removed(&req.id);
+        }
         Ok(StatusCode::NO_CONTENT)
     } else {
         warn!(node_id = %req.id, "leave requested for unknown node");
@@ -435,6 +439,18 @@ pub(crate) async fn bootstrap_exchange(
             warn!("bootstrap exchange rejected: token expired");
             bootstrap_matched_expired = true;
         }
+    }
+
+    // Fail closed before `consume`, so the single-use token survives a server that
+    // has no worker credential to hand out.
+    if !granted
+        && crate::http_auth::enrollment_bootstrap_bearer_string().is_none()
+        && !st.enrollment_tokens.list_active(now_ms).is_empty()
+    {
+        return Err(ResponseErr(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "enrollment requires VOX_MESH_WORKER_TOKEN, distinct from VOX_MESH_TOKEN".into(),
+        ));
     }
 
     if !granted {
@@ -478,7 +494,7 @@ pub(crate) async fn bootstrap_exchange(
     .ok_or_else(|| {
         ResponseErr(
             StatusCode::SERVICE_UNAVAILABLE,
-            "server missing VOX_MESH_TOKEN".into(),
+            "server missing the mesh bearer for this exchange".into(),
         )
     })?;
     info!("bootstrap exchange granted");
@@ -714,6 +730,7 @@ mod resources_summary_tests {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::auth::PopuliBearerRole;
     use super::*;
 
     fn minimal_record(id: &str) -> NodeRecord {
@@ -911,5 +928,82 @@ mod tests {
             StatusCode::FORBIDDEN
         );
         assert_eq!(st.inner.read().await.nodes.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn worker_plane_leave_does_not_tombstone_node() {
+        let worker = PopuliAuthContext::Role(PopuliBearerRole::Worker);
+        let peer = PopuliAuthContext::NodeSignature {
+            node_id: "node-a".to_string(),
+            pubkey_hex: "aa".repeat(32),
+        };
+        for ctx in [worker, peer] {
+            let st = PopuliTransportState::new();
+            let _ = join_node(
+                State(st.clone()),
+                Extension(ctx.clone()),
+                Json(minimal_record("node-a")),
+            )
+            .await
+            .expect("join");
+            let status = leave_node(
+                State(st.clone()),
+                Extension(ctx.clone()),
+                Json(LeaveRequest {
+                    id: "node-a".to_string(),
+                }),
+            )
+            .await
+            .expect("leave");
+            assert_eq!(status, StatusCode::NO_CONTENT);
+            let _ = join_node(State(st), Extension(ctx), Json(minimal_record("node-a")))
+                .await
+                .expect("non-admin leave must not block rejoin");
+        }
+    }
+
+    #[tokio::test]
+    #[serial_test::serial]
+    #[allow(unsafe_code)]
+    async fn enrollment_without_worker_token_fails_closed_and_keeps_token() {
+        let st = PopuliTransportState::new();
+        let (token, _) = st.enrollment_tokens.mint(60, None);
+        let exchange = || {
+            bootstrap_exchange(
+                State(st.clone()),
+                Json(BootstrapExchangeRequest {
+                    bootstrap_token: token.clone(),
+                }),
+            )
+        };
+
+        // No worker token, or one that is the admin-capable mesh token: refuse.
+        for worker in [None, Some("mesh-admin")] {
+            // SAFETY: `serial_test::serial` guards these env mutations.
+            unsafe {
+                std::env::set_var("VOX_MESH_TOKEN", "mesh-admin");
+                match worker {
+                    Some(w) => std::env::set_var("VOX_MESH_WORKER_TOKEN", w),
+                    None => std::env::remove_var("VOX_MESH_WORKER_TOKEN"),
+                }
+            }
+            let Err(err) = exchange().await else {
+                panic!("must fail closed")
+            };
+            assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
+        }
+
+        // SAFETY: as above.
+        unsafe { std::env::set_var("VOX_MESH_WORKER_TOKEN", "worker-only") };
+        let granted = exchange().await;
+        // SAFETY: as above.
+        unsafe {
+            std::env::remove_var("VOX_MESH_WORKER_TOKEN");
+            std::env::remove_var("VOX_MESH_TOKEN");
+        }
+        assert_eq!(
+            granted.expect("token unconsumed").0.mesh_token,
+            "worker-only"
+        );
     }
 }
