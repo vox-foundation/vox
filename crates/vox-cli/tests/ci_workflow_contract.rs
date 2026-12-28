@@ -300,8 +300,8 @@ fn gui_cross_build_covers_three_os_with_webkit() {
             && yml.contains("ubuntu-latest")
     );
     assert!(
-        yml.contains("libwebkit2gtk-4.1-dev"),
-        "Linux GUI build needs WebKitGTK"
+        yml.contains("./.github/actions/install-linux-system-deps"),
+        "Linux GUI build needs WebKitGTK (installed by the composite action)"
     );
     // `cargo gui-build` is the .cargo/config.toml alias for the same build with link.exe
     // on Windows (lld-link cannot link vox-gui).

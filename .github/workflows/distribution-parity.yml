@@ -28,6 +28,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-rust
       - name: Install system deps (libdbus etc. — voxup pulls keyring/wry on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+        uses: ./.github/actions/install-linux-system-deps
       - name: Run distribution SSOT parity tests
         run: cargo test -p voxup --test static_contracts --locked
