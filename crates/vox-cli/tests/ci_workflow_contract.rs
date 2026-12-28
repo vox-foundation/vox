@@ -608,6 +608,42 @@ fn ci_tests_are_sharded_out_of_the_linux_leg() {
     );
 }
 
+/// A checkout whose download stalls must give up, so `actions/checkout` can retry it.
+/// Without this, git waits until the job's 30-minute limit kills it.
+#[test]
+fn ci_checkout_gives_up_on_a_stalled_download() {
+    let ci: serde_yaml::Value = serde_yaml::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../.github/workflows/ci.yml"
+    )))
+    .unwrap();
+    let env = |key: &str| {
+        ci["env"][key]
+            .as_str()
+            .unwrap_or_else(|| panic!("ci.yml must set `{key}` as a string in its top-level env"))
+    };
+    let limit = env("GIT_HTTP_LOW_SPEED_LIMIT");
+    let secs: u64 = env("GIT_HTTP_LOW_SPEED_TIME").parse().unwrap();
+    // checkout tries three times, so all three must fit well inside a job.
+    assert!((30..=120).contains(&secs), "stall limit is {secs}s");
+
+    // Real git against a server that accepts the connection and never answers.
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/x.git", server.local_addr().unwrap());
+    let out = std::process::Command::new("git")
+        .args(["ls-remote", &url])
+        .env("GIT_HTTP_LOW_SPEED_LIMIT", limit)
+        .env("GIT_HTTP_LOW_SPEED_TIME", "1")
+        .env("LC_ALL", "C")
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success() && err.contains("too slow"),
+        "git did not give up on the stalled download: {err}"
+    );
+}
+
 #[test]
 fn ci_linux_job_load_bearing_conditionals_are_present() {
     let yml = include_str!(concat!(
