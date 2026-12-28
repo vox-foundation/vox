@@ -148,4 +148,7 @@ pub struct Orchestrator {
     pub interrupt_flags: std::sync::Arc<
         std::sync::RwLock<HashMap<TaskId, std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     >,
+    /// Multi-source pity-timer + VRAM model-affinity scheduler dispatcher.
+    pub pity_dispatcher:
+        std::sync::Arc<parking_lot::RwLock<crate::pity_dispatcher::PityDispatcher>>,
 }

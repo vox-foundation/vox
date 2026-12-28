@@ -27,7 +27,9 @@ pub mod trust;
 
 pub use caps_spec::CapsSpec;
 pub use directory::{MeshQueueTotals, PeerEntry, directory, queue_stats};
-pub use endpoint::{JobExecutor, MeshEndpoint, ReceivedJob, bind, serve};
+pub use endpoint::{
+    DEFAULT_LISTENER_PORT, JobExecutor, MeshEndpoint, ReceivedJob, bind, bind_on_port, serve,
+};
 pub use identity::load_or_create;
 pub use interp_executor::InterpExecutor;
 pub use mailbox::{Inbox, MailboxLimits, Outbox};

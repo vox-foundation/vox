@@ -121,6 +121,27 @@ pub fn generate_sym_key() -> SymKey {
     SymKey(key)
 }
 
+/// Fill and return 32 cryptographically secure random bytes from the OS CSPRNG.
+pub fn random_bytes_32() -> [u8; 32] {
+    let mut out = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut out);
+    out
+}
+
+#[cfg(test)]
+mod random_bytes_tests {
+    use super::random_bytes_32;
+
+    #[test]
+    fn random_bytes_32_produces_nonzero_distinct_outputs() {
+        let a = random_bytes_32();
+        let b = random_bytes_32();
+        assert_ne!(a, [0u8; 32]);
+        assert_ne!(b, [0u8; 32]);
+        assert_ne!(a, b);
+    }
+}
+
 pub fn encrypt(key: &SymKey, plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = ChaCha20Poly1305::new(&key.0.into());
     let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng); // 96-bits; unique per message

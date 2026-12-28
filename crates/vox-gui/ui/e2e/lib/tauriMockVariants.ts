@@ -26,7 +26,7 @@ export function installEmptyStateMock(viewKey: string): void {
     'list_research_sessions', 'list_publication_manifests', 'list_branches',
     'list_secret_status', 'list_repo_files', 'chat_list_sessions',
     'policy_list', 'policy_status', 'get_routing_intentions', 'get_model_scoreboard',
-    'list_orchestrator_tasks', 'inference_provider_status',
+    'list_orchestrator_tasks', 'inference_provider_status', 'list_trusted_nodes',
   ]);
 
   /** Detail-fetch commands with a known shape — return typed-empty, not null. */
@@ -36,6 +36,7 @@ export function installEmptyStateMock(viewKey: string): void {
     'get_command_metadata', 'get_gui_run', 'get_task_diff',
     'explain_model_selection', 'suggest_model_for_task', 'vox_search_query', 'execute_command',
     'get_completion_report', 'get_archive_status', 'get_models_snapshot',
+    'concilium_placement',
   ]);
 
   /**
@@ -54,6 +55,8 @@ export function installEmptyStateMock(viewKey: string): void {
       case 'get_full_registry': return { commands: [] };
       case 'get_completion_report': return { score: 100, warnings: [], is_complete: true };
       case 'get_archive_status': return { swhid: null, swh_task_id: null, swh_task_status: null, zenodo_doi: null, zenodo_state: null };
+      case 'concilium_placement':
+        return { generated_at_ms: Date.now(), head_seq: 0, gossip_cadence_ms: 250, source: 'local_registry', queue_depth: 0, nodes: [], lock_matrix: [] };
       default: return null;
     }
   }
@@ -90,6 +93,7 @@ export function installErrorStateMock(viewKey: string): void {
     'get_command_catalog', 'list_orchestrator_tasks', 'get_archive_status',
     'get_completion_report',
     'invoke_mcp_tool', 'hopper_list',
+    'concilium_placement', 'list_trusted_nodes', 'trust_mesh_node', 'untrust_mesh_node',
   ]);
 
   shared.seedMockEnvironment(viewKey);

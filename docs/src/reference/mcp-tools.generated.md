@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 442
+**Total tools:** 446
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -112,7 +112,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_chat_history` | ai |  | No | Retrieve the full chat history for the current session. |
 | `vox_chat_message` | ai |  | No | Send a chat message to the Vox AI. Resolves @mentions, injects editor context, queries LLM, persists history. |
 | `vox_chat_queue_steer` | ai |  | No | Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn. |
-| `vox_chat_regenerate` | ai |  | No | Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt. |
+| `vox_chat_regenerate` | ai |  | No | Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt. |
 | `vox_chat_session_append` | ai |  | No | Append one message to a GUI chat session's display transcript, creating the session on first use. |
 | `vox_chat_session_archive` | ai |  | No | Archive a GUI chat session, or restore an archived one with archived=false. |
 | `vox_chat_session_create` | ai |  | No | Create a GUI chat session (display transcript) tagged with the server repository. |
@@ -129,7 +129,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_check_workspace` | app |  | No | Run cargo check for the entire workspace and return diagnostics. |
 | `vox_checkpoint_capture` | ai |  | No | Capture a Git plumbing checkpoint (or labelled restore point) for a thread turn under refs/vox/checkpoints. |
 | `vox_checkpoint_list` | ai |  | No | List the Git plumbing checkpoints recorded for a thread. |
-| `vox_checkpoint_restore` | ai |  | No | Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs. |
+| `vox_checkpoint_restore` | ai |  | No | Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first. |
 | `vox_claim_file` | ai |  | No | Request ownership of a specific file. |
 | `vox_code_audit_findings_upsert` | platform |  | No | Record or update TOESTUB anti-pattern findings from external reviews (GitHub/CodeRabbit). |
 | `vox_compaction_status` | ai |  | No | Get current context token usage and whether compaction is recommended. |
@@ -267,9 +267,13 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_memory_save_db` | ai |  | No | Persist a typed memory fact to VoxDb agent_memory table. |
 | `vox_memory_search` | ai |  | No | Hybrid retrieval over memory logs, VoxDb document chunks, and repo inventory (`vox memory search`; MCP `vox_memory_search`). |
 | `vox_memory_store` | ai |  | No | Persist a key-value fact to long-term memory (MEMORY.md). |
+| `vox_mesh_discover_peers` | workflow |  | Yes | Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true. |
 | `vox_mesh_dispatch` | workflow |  | No | Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL). |
+| `vox_mesh_mint_token` | workflow |  | No | Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest. |
+| `vox_mesh_node_lifecycle` | workflow |  | No | Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence. |
 | `vox_mesh_nodes` | workflow |  | Yes | List Vox Populi mesh nodes (control plane preferred, local-registry fallback) with status, GPU, trust tier, advertised models. |
 | `vox_mesh_queue_stats` | workflow |  | Yes | Vox Populi mesh pending-queue stats (control plane preferred, local queue_depth fallback). |
+| `vox_mesh_revoke_token` | workflow |  | No | Revoke a previously minted mesh enrollment token by token_id. |
 | `vox_models_preference_set` | ai |  | No | Persist one Models/Settings preference (active_model, routing_priority, selection_policy) for the local GUI user; other keys are refused and values are validated. |
 | `vox_muse_pool_adopt` | ai |  | No | Adopt the winning Muse worktree variant and delete the losing variants' worktree directories. |
 | `vox_muse_pool_spawn` | ai |  | No | Plan 1-4 Muse worktree variants for a run, creating their directories and provisioning untracked env files. |

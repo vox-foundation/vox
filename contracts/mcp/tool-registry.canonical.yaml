@@ -652,7 +652,7 @@ tools:
   side_effect_class: writes_files
   requires: []
 - name: vox_chat_regenerate
-  description: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description: Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
@@ -783,7 +783,7 @@ tools:
   side_effect_class: read_only
   requires: []
 - name: vox_checkpoint_restore
-  description: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description: Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
@@ -1846,12 +1846,36 @@ tools:
   side_effect_class: writes_files
   requires:
   - memory
+- name: vox_mesh_discover_peers
+  description: Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.
+  product_lane: workflow
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - mesh
 - name: vox_mesh_dispatch
   description: Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL).
   product_lane: workflow
   http_read_role_eligible: false
   exposure: operator
   side_effect_class: spawns_process
+  requires:
+  - mesh
+- name: vox_mesh_mint_token
+  description: Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: remote_mutation
+  requires:
+  - mesh
+- name: vox_mesh_node_lifecycle
+  description: Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: remote_mutation
   requires:
   - mesh
 - name: vox_mesh_nodes
@@ -1868,6 +1892,14 @@ tools:
   http_read_role_eligible: true
   exposure: public
   side_effect_class: read_only
+  requires:
+  - mesh
+- name: vox_mesh_revoke_token
+  description: Revoke a previously minted mesh enrollment token by token_id.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: remote_mutation
   requires:
   - mesh
 - name: vox_models_preference_set

@@ -5645,7 +5645,7 @@ operations:
   cli: null
 - id: chat.regenerate
   title: Chat Regenerate
-  description: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description: Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -6117,7 +6117,7 @@ operations:
   cli: null
 - id: checkpoint.restore
   title: Checkpoint Restore
-  description: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description: Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -27108,6 +27108,28 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: true
+- id: mesh.discover.peers
+  title: Mesh Discover Peers
+  description: Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_discover_peers
+    http_read_role_eligible: true
+    exposure: public
+    requires:
+    - mesh
+  cli: null
 - id: mesh.dispatch
   title: Mesh Dispatch
   description: Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL).
@@ -27125,6 +27147,50 @@ operations:
   latin_aliases: null
   mcp:
     name: vox_mesh_dispatch
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - mesh
+  cli: null
+- id: mesh.mint.token
+  title: Mesh Mint Token
+  description: Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_mint_token
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - mesh
+  cli: null
+- id: mesh.node.lifecycle
+  title: Mesh Node Lifecycle
+  description: Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_node_lifecycle
     http_read_role_eligible: false
     exposure: operator
     requires:
@@ -27171,6 +27237,28 @@ operations:
     name: vox_mesh_queue_stats
     http_read_role_eligible: true
     exposure: public
+    requires:
+    - mesh
+  cli: null
+- id: mesh.revoke.token
+  title: Mesh Revoke Token
+  description: Revoke a previously minted mesh enrollment token by token_id.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: false
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_revoke_token
+    http_read_role_eligible: false
+    exposure: operator
     requires:
     - mesh
   cli: null

@@ -57456,7 +57456,7 @@
       "id": "mcp.vox_chat_regenerate",
       "kind": "mcp_tool",
       "title": "Chat Regenerate",
-      "summary": "Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.",
+      "summary": "Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.",
       "op_id": "chat.regenerate",
       "status": null,
       "domain": "orchestrator",
@@ -58191,7 +58191,7 @@
       "id": "mcp.vox_checkpoint_restore",
       "kind": "mcp_tool",
       "title": "Checkpoint Restore",
-      "summary": "Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.",
+      "summary": "Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.",
       "op_id": "checkpoint.restore",
       "status": null,
       "domain": "platform",
@@ -63836,6 +63836,49 @@
       }
     },
     {
+      "id": "mcp.vox_mesh_discover_peers",
+      "kind": "mcp_tool",
+      "title": "Mesh Discover Peers",
+      "summary": "Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.",
+      "op_id": "mesh.discover.peers",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_discover_peers"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_mesh_dispatch",
       "kind": "mcp_tool",
       "title": "Mesh Dispatch",
@@ -63849,6 +63892,92 @@
       "cli": null,
       "mcp": {
         "name": "vox_mesh_dispatch"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_mint_token",
+      "kind": "mcp_tool",
+      "title": "Mesh Mint Token",
+      "summary": "Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.",
+      "op_id": "mesh.mint.token",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_mint_token"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_node_lifecycle",
+      "kind": "mcp_tool",
+      "title": "Mesh Node Lifecycle",
+      "summary": "Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.",
+      "op_id": "mesh.node.lifecycle",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_node_lifecycle"
       },
       "gui": {
         "view_key": "mesh",
@@ -63935,6 +64064,49 @@
       "cli": null,
       "mcp": {
         "name": "vox_mesh_queue_stats"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_revoke_token",
+      "kind": "mcp_tool",
+      "title": "Mesh Revoke Token",
+      "summary": "Revoke a previously minted mesh enrollment token by token_id.",
+      "op_id": "mesh.revoke.token",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_revoke_token"
       },
       "gui": {
         "view_key": "mesh",
@@ -73038,9 +73210,13 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "mcp.vox_mesh_discover_peers",
         "mcp.vox_mesh_dispatch",
+        "mcp.vox_mesh_mint_token",
+        "mcp.vox_mesh_node_lifecycle",
         "mcp.vox_mesh_nodes",
-        "mcp.vox_mesh_queue_stats"
+        "mcp.vox_mesh_queue_stats",
+        "mcp.vox_mesh_revoke_token"
       ],
       "coverage": {
         "kind": null,

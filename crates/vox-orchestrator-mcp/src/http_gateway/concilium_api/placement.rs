@@ -137,7 +137,7 @@ fn card_from_record(
     rec: &vox_populi::NodeRecord,
     tier: ComputeTier,
     display_name: String,
-    rtt_ms: u64,
+    rtt_ms: Option<u64>,
     docked: Vec<DockedSwarmWorkerPill>,
 ) -> HybridComputeNodeCardDto {
     let status = if rec.quarantined == Some(true) {
@@ -180,7 +180,7 @@ fn card_from_record(
         .zip(rec.accelerator_free_mb)
         .map(|(t, f)| t.saturating_sub(f));
     card.vram_total_mb = rec.gpu_vram_total_mb;
-    card.rtt_ms = Some(rtt_ms);
+    card.rtt_ms = rtt_ms;
     card.last_seen_unix_ms = Some(rec.last_seen_unix_ms);
     card
 }
@@ -198,7 +198,7 @@ pub(super) fn build_placement(gs: &GatewayState) -> PopuliPlacementDto {
         &proc_rec,
         ComputeTier::LocalMensGpu,
         format!("Local Host MENS ({})", proc_rec.id),
-        0,
+        Some(0),
         dock_pills(&snap.lanes, |l| {
             matches!(
                 l.compute_tier,
@@ -229,7 +229,7 @@ pub(super) fn build_placement(gs: &GatewayState) -> PopuliPlacementDto {
                 peer,
                 ComputeTier::PopuliQuicPeer,
                 format!("Populi Peer ({})", peer.id),
-                12,
+                None,
                 docked,
             ));
         }
@@ -239,7 +239,7 @@ pub(super) fn build_placement(gs: &GatewayState) -> PopuliPlacementDto {
             && seen_peers.insert(lane.node_id.clone())
         {
             let nid = lane.node_id.clone();
-            let mut card = make_card(
+            let card = make_card(
                 nid.clone(),
                 format!("Populi QUIC Peer ({nid})"),
                 ComputeTier::PopuliQuicPeer,
@@ -250,7 +250,6 @@ pub(super) fn build_placement(gs: &GatewayState) -> PopuliPlacementDto {
                     l.compute_tier == ComputeTier::PopuliQuicPeer && l.node_id == nid
                 }),
             );
-            card.rtt_ms = Some(18);
             nodes.push(card);
         }
     }

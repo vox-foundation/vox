@@ -1,82 +1,85 @@
 ---
 title: Affected-Crate Selective CI
-description: PR-time CI builds only the crates a change affects; the merge-queue gate and nightly run the full workspace for soundness.
+description: PR and merge-queue CI test only the crates a change affects; nightly runs the full workspace. Shadow records measure a narrower selection.
 category: "CI & Quality"
 ---
 
 # Affected-Crate Selective CI
 
-> **Status (2026-06-16):** PR-lane scoping wired inline in `.github/workflows/ci.yml` (`setup` →
-> `Compute affected crates` step); `merge_group` runs the full workspace. Tooling: `vox-cli-ci`
-> (`crates/vox-cli-ci/src/affected.rs`, `affected_cmd.rs`); graph SSOT:
-> `contracts/ci/crate-graph.v1.json`. CI invokes `./target/debug/vox ci affected-crates` after
-> the existing `setup` build of `vox-cli` — there is no separate reusable workflow.
+> **Status (2026-12-28):** the "Affected crates" step of the `linux` job in
+> `.github/workflows/ci.yml` picks the crates; the `tests` job runs them in up to five shards.
+> Tooling: `vox-cli-ci` (`crates/vox-cli-ci/src/affected.rs`, `affected_cmd.rs`); graph SSOT:
+> `contracts/ci/crate-graph.v1.json`.
 
 ## The rule
 
-- **`pull_request`:** build/test/clippy only changed crates + reverse-dep closure. Fast feedback.
-- **`merge_group`:** full `--workspace`. Authoritative soundness gate (doctests, llvm-cov, slow partition, rustdoc).
+- **`pull_request` and `merge_group`:** clippy and tests for the changed crates plus everything that depends on them (reverse-dependency closure). The merge queue diffs against the base of its merge group.
+- **`nightly.yml`:** the full workspace.
 
 ## Intentional gaps (PR-time)
 
-- PR-time affected runs do **not** run doctests, llvm-cov coverage gates, the slow `#[ignore]` partition, or workspace rustdoc. Those run only when `setup.outputs.full == true` (`merge_group` or sentinel paths).
-- A doctest-only regression is invisible until the merge gate — accepted, because it cannot land on `main` without passing `merge_group`.
+- PR and merge-queue runs do **not** run doctests, llvm-cov coverage gates, the slow `#[ignore]` partition, or workspace rustdoc (except on a toolchain bump). Those run in `nightly.yml`.
+- A doctest-only regression can therefore reach `main` and shows up in the next nightly run.
 - Adding or removing a crate requires regenerating `crate-graph.v1.json` in the same PR; `vox ci ssot-drift` calls `affected-crates --check` and fails with a regenerate hint when the graph drifts.
 
 ## Sentinels (force full)
 
 `Cargo.toml` (root), `Cargo.lock`, `.cargo/config.toml`, `rust-toolchain.toml`, `contracts/ci/crate-graph.v1.json`, `crates/workspace-hack/**`, `.config/hakari.toml`.
 
-Non-graph `contracts/**` edits (anything under `contracts/` except `crate-graph.v1.json`) also force `full=true` because SSOT surfaces can affect the whole workspace.
+Non-graph `contracts/**` edits (anything under `contracts/` except `crate-graph.v1.json` and the generated `contracts/reports/**`) also force `full=true` because SSOT surfaces can affect the whole workspace. So does any edit under `.github/workflows/`.
 
 ## The graph
 
 `contracts/ci/crate-graph.v1.json` — regenerate with `vox ci affected-crates --regen --out contracts/ci/crate-graph.v1.json`,
 verify with `vox ci affected-crates --check`. Drift is enforced inside `vox ci ssot-drift` (blocking).
 
-## Setup job outputs
+## Command outputs
+
+`vox ci affected-crates --github-output FILE` writes:
 
 | Output | Meaning |
 |--------|---------|
-| `full` | `true` on `merge_group`, sentinel paths, or fail-closed upgrade |
-| `affected_crates` | space-separated reverse-dep closure (on merge_group, from `HEAD~1` for shadow) |
+| `full` | `true` when a sentinel, contract or workflow path changed |
+| `affected_crates` | space-separated reverse-dep closure |
 | `affected_p_args` | `-p crate1 -p crate2` for cargo scoping |
-| `affects_compiler` | compiler-gates job (`vox-compiler` / `vox-codegen` / `vox-integration-tests` closure, golden-only PRs, or `full`) |
+| `affects_compiler` | `vox-compiler` / `vox-codegen` / `vox-integration-tests` in the closure, a golden change, or `full` |
 | `affects_golden` | `examples/golden/**` changed |
 | `affects_contracts` | `contracts/**` changed |
 | `affects_scripts` | `scripts/**` or `examples/mesh-compose.yml` changed |
 | `affects_gui` | `crates/vox-gui/**` or `apps/editor/vox-vscode/**` |
 | `affects_web` | web/vite/visualizer integration paths |
 | `affects_plugins` | `crates/vox-plugin-*` |
-| `rust_changed` / `docs_changed` | path-filter flags from the setup `filter` step |
 
-The **setup → Log selective CI plan** step writes the same fields to the GitHub **job step summary**.
+The "Affected crates" step writes the final cargo arguments to the GitHub job step summary.
 
 ## Fail-closed
 
-If `rust_changed=true` but `git diff` is empty or produces an empty affected set, setup upgrades to `full=true` rather than skipping Rust gates.
+When a Rust-relevant path changed but the affected set is empty, the step runs the whole workspace. Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
-| Condition | Annotation | Job effect |
-|-----------|------------|------------|
-| `rust_changed` + empty diff | `::error::rust_changed=true but git diff produced no changed files` | `full=true` |
-| `rust_changed` + empty affected | `::warning::rust_changed with empty affected set — upgrading to full=true` | `full=true` |
-| Graph drift | `::error::crate-graph drift: …` | `ssot-drift` fails |
+## Shadow records (measuring a narrower selection)
 
-## Observability (grep these in CI logs)
+Every PR run also records what a **narrow rule** would have run: the changed crates plus their direct dependents, instead of the full closure. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
 
-| Title prefix | Severity | Meaning |
-|--------------|----------|---------|
-| `affected-ci shadow-miss::<crate>` | warning | Failure outside PR affected set |
-| `affected-ci shadow::` | warning | Shadow skipped (empty affected / no junit) |
-| `affected-ci shadow::junit has failures but affected set is empty` | warning | merge_group setup gap |
+- **Narrow rule** (`compute_narrow`): full for the sentinels above, `.github/workflows/ci.yml` and `.github/actions/**`. An `examples/**` change adds the crates whose tests read `examples/`. A path that belongs to no crate in the graph adds nothing, but stays in `changed_paths`.
+- **Where:** the `linux` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
+- **Miss:** a failed crate outside the narrow set (`misses`). `misses_beyond_closure` lists failed crates that even today's closure does not contain.
+- **Unscored is not clean:** a missing result, a failed setup script or a job that broke without a failed test puts the shard in `unscored_shards`. Count such a run as unknown.
 
-Shadow exits `1` on miss; CI shadow step uses `continue-on-error: true` until F1 (≥3 clean merge batches).
+```bash
+git fetch origin ci-metrics
+# Fully scored runs, and the runs with a miss:
+git show origin/ci-metrics:shadow/2026-12-29.jsonl | jq -s '
+  {scored: map(select(.plan and .unscored_shards == [])) | length,
+   missed: map(select(any(.parts[]; .misses != [])) | {run_id, misses: [.parts[].misses[]]})}'
+```
 
-**Agents:** after CI edits run `cargo test -p vox-cli-ci shadow_junit` and `cargo test -p vox-cli --test ci_workflow_contract selective_ci`.
+A run without test jobs (docs only, or a failed `linux` job) has no parts and says nothing about the rule; check `jobs`.
+
+**Agents:** after CI edits run `cargo nextest run -p vox-cli-ci shadow narrow junit` and `cargo nextest run -p vox-cli --test ci_workflow_contract`.
 
 ## Future work
 
-- **F1:** Make shadow blocking after calibration.
+- **F1:** Decide on the narrow rule once 30 PRs are recorded.
 - **F3:** ✅ `vox ci check-changed` + `contracts/ci/changed-path-owners.v1.yaml` (v5.4 Phase 301).
 - **F4:** Complete `pr_scope` on all CI checks.
 - **F5:** Update `rcicd-coverage-cost-matrix-2026.md`.
@@ -98,4 +101,4 @@ Transfer-budget CI artifact: `vox ci transfer-budget-report` writes
 - `vox ci affected-crates --changed <file>` — same closure as CI.
 - `vox ci check-changed [--base origin/main] [--dry-run] [--changed <list>]` — t3code `check:changed` analog over `contracts/ci/changed-path-owners.v1.yaml`. Inert-only diffs (e.g. `.planning/**`) exit 0 without spawning cargo; non-inert diffs print owners/gates and optional `$GITHUB_OUTPUT` (`inert`/`owners`/`file_count`).
 - `vox ci pre-push --full --since origin/main` — mirrors PR scope (note: pre-push may use a broader fallback for docs/scripts locally).
-- `vox ci pre-push --full --with-coverage --include-slow` — mirrors merge queue.
+- `vox ci pre-push --full --with-coverage --include-slow` — broader than the merge queue; closest to nightly.

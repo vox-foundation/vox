@@ -406,12 +406,20 @@ export async function restoreJjCheckpoint(
   );
 }
 
+type RawPityItem =
+  | PityQueueEntryDto
+  | PityScoreBreakdownDto;
+
+function isPityQueueEntry(item: RawPityItem): item is PityQueueEntryDto {
+  return typeof item === 'object' && item !== null && 'breakdown' in item;
+}
+
 export async function fetchPitySchedulerStatus(): Promise<PitySchedulerStatusDto> {
   if (!backendAvailable()) {
     return { ...PREVIEW_SCHEDULER, entries: [...PREVIEW_SCHEDULER.entries] };
   }
   return callHonestMcpTool<
-    Partial<PitySchedulerStatusDto> & { items?: PityScoreBreakdownDto[] },
+    Partial<PitySchedulerStatusDto> & { items?: RawPityItem[] },
     PitySchedulerStatusDto
   >(
     'vox_scheduler_queue_status',
@@ -429,11 +437,15 @@ export async function fetchPitySchedulerStatus(): Promise<PitySchedulerStatusDto
         return {
           active_local_model: data.active_local_model ?? null,
           foreground_share_pct: data.foreground_share_pct ?? 0,
-          entries: data.items.map((breakdown) => ({
-            task_id: breakdown.task_id,
-            agent_source: 'mcp',
-            breakdown,
-          })),
+          entries: data.items.map((item) =>
+            isPityQueueEntry(item)
+              ? item
+              : {
+                  task_id: item.task_id,
+                  agent_source: 'mcp',
+                  breakdown: item,
+                },
+          ),
         };
       }
       return null;

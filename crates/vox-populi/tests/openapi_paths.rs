@@ -40,6 +40,7 @@ fn openapi_paths_match_transport_router() {
         "/v1/populi/a2a/lease-renew".to_string(),
         "/v1/populi/admin/exec-lease/revoke".to_string(),
         "/v1/populi/admin/maintenance".to_string(),
+        "/v1/populi/admin/pause".to_string(),
         "/v1/populi/admin/quarantine".to_string(),
         "/v1/populi/bootstrap/exchange".to_string(),
         "/v1/populi/exec/lease/grant".to_string(),
@@ -161,6 +162,7 @@ fn remote_exec_lease_dto_json_keys_match_openapi_contract() {
         scope_key: "wf:1".into(),
         holder_node_id: "n1".into(),
         expires_unix_ms: 99,
+        fencing_epoch: 7,
     };
     let grv = serde_json::to_value(&gr).unwrap();
     assert_eq!(grv["lease_id"], "7");
@@ -170,6 +172,7 @@ fn remote_exec_lease_dto_json_keys_match_openapi_contract() {
     let rn = RemoteExecLeaseRenewRequest {
         lease_id: "7".into(),
         claimer_node_id: "n1".into(),
+        fencing_epoch: 7,
     };
     let rnv = serde_json::to_value(&rn).unwrap();
     assert_eq!(rnv["lease_id"], "7");
@@ -189,6 +192,7 @@ fn remote_exec_lease_dto_json_keys_match_openapi_contract() {
             scope_key: "wf:1".into(),
             holder_node_id: "n1".into(),
             expires_unix_ms: 100,
+            fencing_epoch: 7,
         }],
     };
     let lv = serde_json::to_value(&lr).unwrap();

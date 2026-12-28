@@ -813,10 +813,13 @@ pub async fn handle_checkpoint_restore(state: &ServerState, args: Value) -> Stri
         target_turn,
         max_known_turn,
     ) {
-        Ok(()) => ToolResult::ok(json!({
+        Ok((undo_ref, files)) => ToolResult::ok(json!({
             "thread_id": thread_id,
             "restored_turn": target_turn,
             "ref_name": GitPlumbingCheckpointStore::checkpoint_ref_name(thread_id, target_turn),
+            "undo_ref": undo_ref,
+            "restored": files.restored,
+            "skipped": files.skipped,
         }))
         .to_json(),
         Err(err) => ToolResult::<Value>::err_with_remediation(

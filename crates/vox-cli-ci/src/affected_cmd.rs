@@ -284,7 +284,7 @@ pub fn check_graph(committed: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-fn valid_crate_name(name: &str) -> bool {
+pub(crate) fn valid_crate_name(name: &str) -> bool {
     !name.is_empty()
         && name
             .chars()
@@ -373,6 +373,165 @@ fn write_github_output(path: &str, lines: &str) -> std::io::Result<()> {
     write!(f, "{lines}")
 }
 
+/// What a PR run selected and what the narrow rule would select. Written by the `linux` job,
+/// read by each test shard and by `ci-telemetry.yml`. It never decides which tests run.
+#[derive(Debug, Serialize, Deserialize)]
+struct ShadowPlan {
+    schema_version: u32,
+    changed_paths: Vec<String>,
+    narrow_full: bool,
+    narrow_crates: BTreeSet<String>,
+    closure_full: bool,
+    closure_crates: BTreeSet<String>,
+    ran_workspace: bool,
+    ran_crates: BTreeSet<String>,
+}
+
+/// One test shard compared with the plan. `scored: false` means "unknown", never "no miss".
+#[derive(Debug, Default, Serialize)]
+struct ShadowPart {
+    schema_version: u32,
+    scored: bool,
+    reason: Option<String>,
+    tests_run: usize,
+    failed_count: usize,
+    failed_crates: BTreeSet<String>,
+    failed_tests: Vec<String>,
+    /// Failed crates the narrow rule would not have run.
+    misses: Vec<String>,
+    /// Failed crates that even today's full closure does not contain.
+    misses_beyond_closure: Vec<String>,
+}
+
+const SHADOW_MAX_TEST_NAMES: usize = 200;
+
+fn read_list(path: &str) -> std::io::Result<Vec<String>> {
+    Ok(std::fs::read_to_string(path)?
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect())
+}
+
+/// `ran` is the cargo package selection of the workflow: `--workspace …` or `-p a -p b`.
+fn shadow_plan(changed: Vec<String>, graph: &CrateGraph, ran: &str) -> ShadowPlan {
+    use crate::affected::{Affected, compute_affected, compute_narrow};
+    let split = |a: Affected| match a {
+        Affected::Full => (true, BTreeSet::new()),
+        Affected::None => (false, BTreeSet::new()),
+        Affected::Crates(c) => (false, c),
+    };
+    let (narrow_full, narrow_crates) = split(compute_narrow(&changed, &graph.crates));
+    let (closure_full, closure_crates) = split(compute_affected(&changed, &graph.crates));
+    let words: Vec<&str> = ran.split_whitespace().collect();
+    ShadowPlan {
+        schema_version: 1,
+        changed_paths: changed,
+        narrow_full,
+        narrow_crates,
+        closure_full,
+        closure_crates,
+        ran_workspace: words.contains(&"--workspace"),
+        ran_crates: words
+            .windows(2)
+            .filter(|w| w[0] == "-p")
+            .map(|w| w[1].to_string())
+            .collect(),
+    }
+}
+
+fn shadow_part(junit: Option<&str>, plan: Option<&ShadowPlan>, job_status: &str) -> ShadowPart {
+    let mut part = ShadowPart {
+        schema_version: 1,
+        ..Default::default()
+    };
+    let unscored = |mut part: ShadowPart, why: &str| {
+        part.reason = Some(why.to_string());
+        part
+    };
+    let Some(junit) = junit else {
+        return unscored(part, "no JUnit file");
+    };
+    let Ok(run) = crate::affected::junit_failures(junit) else {
+        return unscored(part, "JUnit file is malformed");
+    };
+    part.tests_run = run.tests_run;
+    part.failed_count = run.failed.values().map(Vec::len).sum();
+    part.failed_crates = run.failed.keys().cloned().collect();
+    part.failed_tests = run
+        .failed
+        .iter()
+        .flat_map(|(krate, tests)| tests.iter().map(move |t| format!("{krate} {t}")))
+        .take(SHADOW_MAX_TEST_NAMES)
+        .collect();
+    if job_status.is_empty() {
+        return unscored(part, "job status is missing");
+    }
+    if run.unattributed_failure {
+        return unscored(part, "a failure outside any crate (setup script)");
+    }
+    if job_status != "success" && part.failed_crates.is_empty() {
+        return unscored(
+            part,
+            "the job failed without a failed test in the JUnit file",
+        );
+    }
+    let Some(plan) = plan else {
+        return unscored(part, "no readable shadow plan");
+    };
+    part.scored = true;
+    if !plan.narrow_full {
+        part.misses = crate::affected::shadow_misses(&part.failed_crates, &plan.narrow_crates);
+    }
+    if !plan.closure_full {
+        part.misses_beyond_closure =
+            crate::affected::shadow_misses(&part.failed_crates, &plan.closure_crates);
+    }
+    part
+}
+
+fn write_json(path: &str, value: &impl Serialize) -> Result<(), String> {
+    let json = serde_json::to_string(value).map_err(|e| e.to_string())?;
+    std::fs::write(path, json + "\n").map_err(|e| format!("{path}: {e}"))
+}
+
+/// `--shadow-plan-out`: unreadable inputs are errors, so a wrong plan is never written.
+fn run_shadow_plan(changed: &str, graph: &str, ran: &str, out: &str) -> Result<(), String> {
+    let changed = read_list(changed).map_err(|e| format!("{changed}: {e}"))?;
+    let raw = std::fs::read_to_string(graph).map_err(|e| format!("{graph}: {e}"))?;
+    let graph: CrateGraph = serde_json::from_str(&raw).map_err(|e| format!("{graph}: {e}"))?;
+    let plan = shadow_plan(changed, &graph, ran);
+    write_json(out, &plan)?;
+    println!(
+        "shadow plan: {} changed paths, narrow {} crates (full={}), closure {} crates (full={})",
+        plan.changed_paths.len(),
+        plan.narrow_crates.len(),
+        plan.narrow_full,
+        plan.closure_crates.len(),
+        plan.closure_full
+    );
+    Ok(())
+}
+
+/// `--shadow-junit`: a miss or an unscored shard is a result, so only a failed write is an error.
+/// Prints counts only: test names come from the PR and could carry workflow commands.
+fn run_shadow_shard(junit: &str, plan: &str, status: &str, out: &str) -> Result<(), String> {
+    let junit = std::fs::read_to_string(junit).ok();
+    let plan: Option<ShadowPlan> = std::fs::read_to_string(plan)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok());
+    let part = shadow_part(junit.as_deref(), plan.as_ref(), status);
+    write_json(out, &part)?;
+    println!(
+        "shadow shard: scored={}, {} tests, {} failed, {} missed by the narrow rule",
+        part.scored,
+        part.tests_run,
+        part.failed_count,
+        part.misses.len()
+    );
+    Ok(())
+}
+
 pub fn run_affected_cmd(args: &[String]) -> i32 {
     let get = |k: &str| {
         args.iter()
@@ -405,34 +564,20 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
         };
     }
 
-    if args.iter().any(|a| a == "--shadow-junit") {
-        let junit = match get("--junit") {
-            Some(p) => p,
-            None => {
-                eprintln!("--junit required with --shadow-junit");
-                return 1;
+    if let Some(junit) = get("--shadow-junit") {
+        let Some(out) = get("--out") else {
+            eprintln!("--out required with --shadow-junit");
+            return 1;
+        };
+        let plan = get("--shadow-plan").unwrap_or_default();
+        let status = get("--shadow-job-status").unwrap_or_default();
+        return match run_shadow_shard(&junit, &plan, &status, &out) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{e}");
+                1
             }
         };
-        let affected_list = get("--affected-crates").unwrap_or_default();
-        let affected: BTreeSet<String> = affected_list
-            .split_whitespace()
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .collect();
-        let xml = std::fs::read_to_string(&junit).unwrap_or_default();
-        if affected.is_empty() && (xml.contains("<failure") || xml.contains("<error")) {
-            eprintln!(
-                "::warning title=affected-ci shadow::junit has failures but affected set is empty — \
-                 shadow comparison skipped (check merge_group setup / affected_crates output)"
-            );
-        }
-        let misses = crate::affected::shadow_misses(&xml, &affected);
-        for c in &misses {
-            eprintln!(
-                "::warning title=affected-ci shadow-miss::{c} failed but was not in the PR affected set"
-            );
-        }
-        return if misses.is_empty() { 0 } else { 1 };
     }
 
     let changed_path = match get("--changed") {
@@ -444,12 +589,18 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
     };
     let graph_path = get("--graph").unwrap_or_else(|| "contracts/ci/crate-graph.v1.json".into());
 
-    let changed: Vec<String> = std::fs::read_to_string(&changed_path)
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect();
+    if let Some(out) = get("--shadow-plan-out") {
+        let ran = get("--shadow-ran").unwrap_or_default();
+        return match run_shadow_plan(&changed_path, &graph_path, &ran, &out) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        };
+    }
+
+    let changed = read_list(&changed_path).unwrap_or_default();
 
     let graph: CrateGraph =
         serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap_or_default())
@@ -651,64 +802,178 @@ mod tests {
         );
     }
 
-    #[test]
-    fn shadow_junit_exits_nonzero_when_failure_outside_affected_set() {
+    const ONE_FAILURE: &str = include_str!("../tests/fixtures/shadow/one-failure.xml");
+    const SETUP_FAILURE: &str = include_str!("../tests/fixtures/shadow/setup-failure.xml");
+
+    /// Runs plan mode (one changed crate) and then shard mode, through files as CI does.
+    /// `None` for `junit` or `changed` leaves that file out.
+    fn shadow_shard(changed: Option<&str>, junit: Option<&str>, status: &str) -> serde_json::Value {
         let dir = tempfile::tempdir().expect("tempdir");
-        let junit = dir.path().join("junit.xml");
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
         std::fs::write(
-            &junit,
-            r#"<testcase classname="vox-compiler::tests::foo" name="bar"><failure message="boom"/></testcase>"#,
+            at("graph.json"),
+            r#"{"schema_version":1,"crates":{"vox-db":[],"vox-compiler":[],"far":["vox-db"],"farther":["far"]}}"#,
         )
-        .expect("write junit");
+        .unwrap();
+        if let Some(changed) = changed {
+            std::fs::write(at("changed.txt"), changed).unwrap();
+            let code = run_affected_cmd(&[
+                "--changed".into(),
+                at("changed.txt"),
+                "--graph".into(),
+                at("graph.json"),
+                "--shadow-ran".into(),
+                "-p vox-db -p far".into(),
+                "--shadow-plan-out".into(),
+                at("plan.json"),
+            ]);
+            assert_eq!(code, 0);
+        }
+        if let Some(junit) = junit {
+            std::fs::write(at("junit.xml"), junit).unwrap();
+        }
         let code = run_affected_cmd(&[
-            "affected-crates".into(),
             "--shadow-junit".into(),
-            "--junit".into(),
-            junit.to_string_lossy().into_owned(),
-            "--affected-crates".into(),
-            "vox-db".into(),
+            at("junit.xml"),
+            "--shadow-plan".into(),
+            at("plan.json"),
+            "--shadow-job-status".into(),
+            status.into(),
+            "--out".into(),
+            at("part.json"),
         ]);
-        assert_eq!(code, 1, "shadow miss must exit non-zero");
+        assert_eq!(
+            code, 0,
+            "a miss or an unscored shard is a result, not an error"
+        );
+        serde_json::from_str(&std::fs::read_to_string(at("part.json")).unwrap()).unwrap()
     }
 
     #[test]
-    fn shadow_junit_exits_zero_when_failure_inside_affected_set() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let junit = dir.path().join("junit.xml");
-        std::fs::write(
-            &junit,
-            r#"<testcase classname="vox-compiler::tests::foo" name="bar"><failure message="boom"/></testcase>"#,
-        )
-        .expect("write junit");
-        let code = run_affected_cmd(&[
-            "affected-crates".into(),
-            "--shadow-junit".into(),
-            "--junit".into(),
-            junit.to_string_lossy().into_owned(),
-            "--affected-crates".into(),
-            "vox-compiler vox-db".into(),
-        ]);
-        assert_eq!(code, 0);
+    fn shadow_failure_outside_the_narrow_set_is_a_miss() {
+        let part = shadow_shard(
+            Some("crates/vox-db/src/lib.rs"),
+            Some(ONE_FAILURE),
+            "failure",
+        );
+        assert_eq!(part["scored"], true);
+        assert_eq!(part["tests_run"], 2);
+        assert_eq!(part["failed_count"], 1);
+        assert_eq!(part["failed_crates"], serde_json::json!(["vox-compiler"]));
+        assert_eq!(part["misses"], serde_json::json!(["vox-compiler"]));
+        assert_eq!(
+            part["misses_beyond_closure"],
+            serde_json::json!(["vox-compiler"])
+        );
     }
 
     #[test]
-    fn shadow_junit_exits_zero_when_affected_set_empty() {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let junit = dir.path().join("junit.xml");
-        std::fs::write(
-            &junit,
-            r#"<testcase classname="vox-compiler::t" name="x"><failure/></testcase>"#,
+    fn shadow_failure_inside_the_narrow_set_is_not_a_miss() {
+        let part = shadow_shard(
+            Some("crates/vox-compiler/src/lib.rs"),
+            Some(ONE_FAILURE),
+            "failure",
+        );
+        assert_eq!(part["scored"], true);
+        assert_eq!(part["misses"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn shadow_empty_narrow_set_misses_every_failure() {
+        let part = shadow_shard(Some("docs/a.md"), Some(ONE_FAILURE), "failure");
+        assert_eq!(part["misses"], serde_json::json!(["vox-compiler"]));
+    }
+
+    #[test]
+    fn shadow_full_narrow_set_misses_nothing() {
+        let part = shadow_shard(Some("Cargo.lock"), Some(ONE_FAILURE), "failure");
+        assert_eq!(part["scored"], true);
+        assert_eq!(part["misses"], serde_json::json!([]));
+        assert_eq!(part["misses_beyond_closure"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn shadow_unknown_results_are_unscored_never_clean() {
+        let db = Some("crates/vox-db/src/lib.rs");
+        let passing = ONE_FAILURE
+            .replace("<failure", "<system-out")
+            .replace("</failure>", "</system-out>");
+        for (what, part) in [
+            ("no junit", shadow_shard(db, None, "failure")),
+            (
+                "malformed",
+                shadow_shard(db, Some("<testsuites><testcase"), "failure"),
+            ),
+            ("no plan", shadow_shard(None, Some(ONE_FAILURE), "failure")),
+            ("no job status", shadow_shard(db, Some(ONE_FAILURE), "")),
+            (
+                "setup script",
+                shadow_shard(db, Some(SETUP_FAILURE), "failure"),
+            ),
+            (
+                "failed without a failed test",
+                shadow_shard(db, Some(&passing), "failure"),
+            ),
+        ] {
+            assert_eq!(part["scored"], false, "{what}");
+            assert!(part["reason"].is_string(), "{what}");
+            assert_eq!(part["misses"], serde_json::json!([]), "{what}");
+        }
+        let green = shadow_shard(db, Some(&passing), "success");
+        assert_eq!(green["scored"], true);
+        assert_eq!(green["misses"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn shadow_plan_keeps_unowned_paths_and_what_ran() {
+        let graph: super::CrateGraph = serde_json::from_str(
+            r#"{"schema_version":1,"crates":{"vox-db":[],"far":["vox-db"],"farther":["far"]}}"#,
         )
-        .expect("write junit");
-        let code = run_affected_cmd(&[
-            "affected-crates".into(),
-            "--shadow-junit".into(),
-            "--junit".into(),
-            junit.to_string_lossy().into_owned(),
-            "--affected-crates".into(),
-            String::new(),
-        ]);
-        assert_eq!(code, 0);
+        .unwrap();
+        let changed = vec![
+            "crates/vox-db/src/lib.rs".to_string(),
+            "docs/a.md".to_string(),
+        ];
+        let set = |names: &[&str]| {
+            names
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<super::BTreeSet<_>>()
+        };
+
+        let plan = super::shadow_plan(changed.clone(), &graph, "-p vox-db -p far");
+        assert_eq!(plan.changed_paths, changed);
+        assert_eq!(plan.narrow_crates, set(&["far", "vox-db"]));
+        assert_eq!(plan.closure_crates, set(&["far", "farther", "vox-db"]));
+        assert!(!plan.ran_workspace);
+        assert_eq!(plan.ran_crates, set(&["far", "vox-db"]));
+
+        let whole = super::shadow_plan(changed.clone(), &graph, "--workspace --exclude vox-gui");
+        assert!(whole.ran_workspace && whole.ran_crates.is_empty());
+        let nothing = super::shadow_plan(changed, &graph, "");
+        assert!(!nothing.ran_workspace && nothing.ran_crates.is_empty());
+    }
+
+    #[test]
+    fn shadow_plan_with_an_unreadable_input_fails_and_writes_nothing() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let run = || {
+            run_affected_cmd(&[
+                "--changed".into(),
+                at("changed.txt"),
+                "--graph".into(),
+                at("graph.json"),
+                "--shadow-plan-out".into(),
+                at("plan.json"),
+            ])
+        };
+        std::fs::write(at("graph.json"), r#"{"schema_version":1,"crates":{}}"#).unwrap();
+        assert_ne!(run(), 0, "missing --changed file");
+        std::fs::write(at("changed.txt"), "docs/a.md\n").unwrap();
+        std::fs::write(at("graph.json"), "not json").unwrap();
+        assert_ne!(run(), 0, "malformed graph");
+        assert!(!dir.path().join("plan.json").exists());
     }
 
     #[test]
