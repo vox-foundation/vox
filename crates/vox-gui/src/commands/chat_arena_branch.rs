@@ -21,6 +21,7 @@ use super::chat::{
 use crate::remote::backend::BackendState;
 use crate::remote::calls::{BackendCalls, tool_data};
 
+const REWIND_TOOL: &str = "vox_chat_session_rewind";
 const PREF_GET_TOOL: &str = "vox_gui_preference_get";
 const PREF_SET_TOOL: &str = "vox_gui_preference_set";
 const ARENA_LEDGER_PREF_KEY: &str = "gui.arena_routing_ledger";
@@ -339,46 +340,12 @@ pub(crate) async fn rewind_to_turn_impl<B: BackendCalls>(
     b: &B,
     session_id: &str,
     target_message_id: i64,
-    _restore_vcs_checkpoint: bool,
 ) -> Result<ChatRewindOutcomeDto, String> {
     if session_id.trim().is_empty() {
         return Err("session_id must not be empty".to_string());
     }
-    let messages = get_messages_impl(b, session_id, Some(500)).await?;
-    let total = messages.len();
-    let retained: Vec<&ChatMessageDto> = messages
-        .iter()
-        .filter(|m| m.id <= target_message_id)
-        .collect();
-    if retained.is_empty() {
-        return Err(format!(
-            "target turn #{target_message_id} not found in session {session_id}"
-        ));
-    }
-    let kept_messages = retained.len();
-    let dropped_messages = total.saturating_sub(kept_messages);
-    let vcs_checkpoint_op_id = retained
-        .last()
-        .and_then(|m| m.vcs_checkpoint_op_id.clone())
-        .unwrap_or_else(|| format!("jj-op-{session_id}-turn-{target_message_id}"));
-    let rewind_key = format!("gui.chat_rewind_cursor.{session_id}");
-    let rewind_val =
-        json!({"target_message_id": target_message_id, "vcs_checkpoint_op_id": vcs_checkpoint_op_id})
-            .to_string();
-    let _ = b
-        .call_tool(
-            PREF_SET_TOOL,
-            json!({ "key": rewind_key, "value": rewind_val }),
-        )
-        .await;
-    let _ = list_sessions_impl(b, Some(1), Some(false)).await;
-    Ok(ChatRewindOutcomeDto {
-        session_id: session_id.to_string(),
-        rewound_to_message_id: target_message_id,
-        kept_messages,
-        dropped_messages,
-        vcs_checkpoint_op_id,
-    })
+    let args = json!({ "session_id": session_id, "message_id": target_message_id });
+    tool_data(REWIND_TOOL, b.call_tool(REWIND_TOOL, args).await?)
 }
 
 #[tauri::command]
@@ -417,16 +384,9 @@ pub async fn chat_fork_session(
 pub async fn chat_rewind_to_turn(
     session_id: String,
     target_message_id: i64,
-    restore_vcs_checkpoint: bool,
     backend: State<'_, Arc<BackendState>>,
 ) -> Result<ChatRewindOutcomeDto, String> {
-    rewind_to_turn_impl(
-        &backend.current().await,
-        &session_id,
-        target_message_id,
-        restore_vcs_checkpoint,
-    )
-    .await
+    rewind_to_turn_impl(&backend.current().await, &session_id, target_message_id).await
 }
 
 #[cfg(test)]
@@ -487,7 +447,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fork_and_rewind_session_preserve_prefix_and_restore_checkpoint() {
+    async fn fork_copies_the_prefix_and_rewind_calls_the_shared_tool() {
         let msgs = json!({"v":1,"data":[
             {"id":10,"role":"user","content":"First turn","created_at":"t1"},
             {"id":11,"role":"assistant","content":"First reply","created_at":"t2","vcs_checkpoint_op_id":"jj-op-abc11"},
@@ -503,10 +463,9 @@ mod tests {
                     json!({"success":true,"data":{"id":2,"role":"assistant","content":"First reply","created_at":"t2"}}),
                 ),
             )
-            .on_tool(PREF_SET_TOOL, Ok(json!({"success":true,"data":"saved"})))
-            .on_get(
-                "/chat/sessions?limit=1&include_archived=false",
-                Ok(json!({"v": 1, "data": []})),
+            .on_tool(
+                REWIND_TOOL,
+                Ok(json!({"success":true,"data":{"session_id":"sess-1","rewound_to_message_id":11,"kept_messages":2,"dropped_messages":1,"files":{"restored":["a.rs"],"skipped":[]},"files_error":null}})),
             );
 
         let forked = fork_session_impl(&b, "sess-1", 11, None).await.unwrap();
@@ -515,10 +474,13 @@ mod tests {
         assert_eq!(forked.fork_from_message_id, Some(11));
         assert_eq!(forked.message_count, 2);
 
-        let rewound = rewind_to_turn_impl(&b, "sess-1", 11, true).await.unwrap();
+        let rewound = rewind_to_turn_impl(&b, "sess-1", 11).await.unwrap();
         assert_eq!(rewound.rewound_to_message_id, 11);
         assert_eq!(rewound.kept_messages, 2);
         assert_eq!(rewound.dropped_messages, 1);
-        assert_eq!(rewound.vcs_checkpoint_op_id, "jj-op-abc11");
+        assert_eq!(
+            rewound.files.map(|f| f.restored),
+            Some(vec!["a.rs".to_string()])
+        );
     }
 }
