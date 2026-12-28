@@ -153,6 +153,9 @@ pub enum CiCmd {
         /// Reject a specific staged `kb_heal_proposals` id.
         #[arg(long = "reject-proposal", value_name = "ID")]
         reject_proposal: Option<String>,
+        /// Enroll unanchored current reader-facing docs with inferred frontmatter `code_anchors:` (pass `--write` to apply).
+        #[arg(long = "enroll-anchors")]
+        enroll_anchors: bool,
     },
     /// Generate or verify machine-readable GUI coverage classification report.
     #[command(name = "gui-surface-coverage")]
@@ -522,6 +525,9 @@ pub enum CiCmd {
         #[arg(long)]
         advisory_freshness: bool,
     },
+    /// Validate `contracts/l10n/` catalogs, lockfile freshness, placeholders, DNT terms, and Tier-A docs allowlist (`$0`, offline).
+    #[command(name = "l10n-check")]
+    L10nCheck,
     /// Fail if changed LF-policy text files contain CRLF / CR (`*.ps1` exempt). Forward-only unless `--all`.
     #[command(name = "line-endings")]
     LineEndings {

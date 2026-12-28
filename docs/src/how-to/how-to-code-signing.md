@@ -5,6 +5,8 @@ category: "How-To Guides"
 
 schema_type: "HowTo"
 keywords: ["code signing", "Tauri code signing", "Apple Developer ID", "Windows EV certificate", "SmartScreen bypass", "Gatekeeper bypass"]
+code_anchors:
+  - "crates/vox-gui/src/main.rs"
 ---
 # How to Configure Code Signing for Releases
 
@@ -32,7 +34,7 @@ Apple's Gatekeeper explicitly blocks unsigned applications from running. To bypa
 
 ### The Alternative Method (Free)
 If you do not purchase an Apple Developer account, you cannot notarize the app. Users who download the app will receive an "App is damaged and cannot be opened" or "Unidentified Developer" error.
-**User workaround:** Users must bypass Gatekeeper manually by running `xattr -cr /Applications/Vox.app` in their terminal, or by right-clicking the app and selecting **Open**.
+**User workaround:** Users must bypass Gatekeeper manually by running `xattr -dr com.apple.quarantine /Applications/Vox.app`, or by opening the app once and then choosing **System Settings > Privacy & Security > Open Anyway**. The release workflow ad-hoc signs the app so that this option is offered.
 
 ---
 
@@ -51,7 +53,7 @@ Traditional Extended Validation (EV) certificates from authorities like DigiCert
 3. **Configure GitHub Actions:** Use the `azure/trusted-signing-action` in your workflow, which allows GitHub Actions to securely call Azure to sign the `.exe` and `.msi` files without you ever handling the private key.
 
 ### The Alternative Method (Free)
-If you do not sign the Windows binaries, users will see a prominent blue **"Windows protected your PC"** popup.
+Open-source projects can apply to the [SignPath Foundation](https://signpath.org) for free Windows signing. If you do not sign the Windows binaries, users will see a prominent blue **"Windows protected your PC"** popup.
 **User workaround:** Users must click **"More info"** and then **"Run anyway"**.
 
 ---

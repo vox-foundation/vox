@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-container/src/lib.rs"
+  - "crates/vox-orchestrator-d/src/lib.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Deployment: Docker, Compose, Coolify, CI (SSOT)
@@ -16,7 +22,7 @@ schema_type: "TechArticle"
 | Profile | Purpose | Compose / template | Default image / build | Ports (typical) |
 |---------|---------|--------------------|------------------------|-----------------|
 | **MCP single-node** | Run `vox mcp` with API keys + optional Codex (Turso) | Repo root [`docker-compose.yml`](../../../docker-compose.yml) | Root [`Dockerfile`](../../../Dockerfile) (`CMD vox mcp`) | **3000** |
-| **MCP + mens (multi-service)** | Control plane + MCP + worker; shared registry volume | [`examples/mens-compose.yml`](../../../docker-compose.yml) | Same `Dockerfile` with build-arg `VOX_CLI_FEATURES=mens,script-execution` | **9847** (mens), **3000** (MCP) |
+| **MCP + mens (multi-service)** | Control plane + MCP + worker; shared registry volume | [`examples/mesh-compose.yml`](../../../examples/mesh-compose.yml) | Same `Dockerfile` with build-arg `VOX_CLI_FEATURES=mens,script-execution` | **9847** (mens), **3000** (MCP) |
 | **Codex API (BaaS template)** | Self-hosted Codex-style HTTP API on Turso (placeholder service name) | [`infra/coolify/docker-compose.yml`](../../../infra/coolify/docker-compose.yml) | **`VOX_CODEX_IMAGE`** (you build/push); not the default `vox` MCP image unless you retag/repurpose | **8080** (template) |
 | **Generated app stack** | `vox deploy` / `vox-container` sample (Node + nginx + optional mens env) | Emitted by [`generate_compose_file`](../../../crates/vox-deploy-codegen/src/generate.rs) | Project `Dockerfile` from `@environment` / package flow | **3000** + **80/443** |
 
@@ -34,8 +40,8 @@ Optional split-plane sidecar: run **`vox-orchestrator-d`** alongside `vox-orches
 ## Environment SSOT (Compose-friendly)
 
 - **Codex / Turso:** `VOX_DB_URL`, `VOX_DB_TOKEN`, `VOX_DB_PATH` — [env-vars SSOT](env-vars.md), [ADR 004](../adr/004-codex-arca-turso-ssot.md).
-- **Mens:** full `VOX_MESH_*` table — [mens SSOT](populi.md). Optional **`VOX_ORCHESTRATOR_MESH_CONTROL_URL`** for MCP to read mens nodes (see [`examples/mens-compose.yml`](../../../docker-compose.yml)). With a client-suitable URL, **`vox-orchestrator-mcp`** also **HTTP join/heartbeat** to the control plane (see mens SSOT **`VOX_MESH_HTTP_*`**). **Overlay / WAN personal clusters:** [Populi overlay runbook](../operations/populi-overlay-personal-cluster-runbook.md).
-- **Optional mens env block (one text SSOT):** [`infra/containers/vox-compose-populi-environment.block.yaml`](../../../infra/containers/vox-compose-populi-environment.block.yaml) — embedded into generated Compose in `vox-container`; keep [`examples/mens-compose.yml`](../../../docker-compose.yml) semantically aligned (comments in that file point here).
+- **Mens:** full `VOX_MESH_*` table — [mens SSOT](populi.md). Optional **`VOX_ORCHESTRATOR_MESH_CONTROL_URL`** for MCP to read mens nodes (see [`examples/mesh-compose.yml`](../../../examples/mesh-compose.yml)). With a client-suitable URL, **`vox-orchestrator-mcp`** also **HTTP join/heartbeat** to the control plane (see mens SSOT **`VOX_MESH_HTTP_*`**). **Overlay / WAN personal clusters:** [Populi overlay runbook](../operations/populi-overlay-personal-cluster-runbook.md).
+- **Optional mens env block (one text SSOT):** [`infra/containers/vox-compose-populi-environment.block.yaml`](../../../infra/containers/vox-compose-populi-environment.block.yaml) — embedded into generated Compose in `vox-container`; keep [`examples/mesh-compose.yml`](../../../examples/mesh-compose.yml) semantically aligned (comments in that file point here).
 - **Inference / mobile:** `VOX_INFERENCE_PROFILE` and LAN/cloud patterns — [mobile / edge AI SSOT](mobile-edge-ai.md) (phones do **not** run this `Dockerfile`).
 
 ## Runtimes: Docker vs Podman

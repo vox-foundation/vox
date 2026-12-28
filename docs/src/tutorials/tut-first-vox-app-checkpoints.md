@@ -5,6 +5,10 @@ category: "Tutorials"
 status: "current"
 sort_order: 3
 schema_type: "HowTo"
+code_anchors:
+  - "examples/golden/hello.vox"
+  - "crates/vox-ml-cli/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # First `.vox` app — checkpoints
@@ -31,5 +35,12 @@ Use this checklist beside [Building a Collaborative Task List](tut-first-app.md)
 - [ ] With **`populi`** feature: `vox populi serve` local smoke (requires `vox-ml-cli` installed with the `populi` feature; see [Beyond the CLI](../reference/installation.md#beyond-the-cli) and [Populi SSOT](../reference/populi.md)).
 
 When stuck, capture **full** diagnostic output and cross-check [parser inventory](../reference/parser-ambiguity-inventory.md) and the [CLI reference](../reference/cli.md).
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->
 
 

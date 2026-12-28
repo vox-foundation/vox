@@ -141,6 +141,14 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   );
   const stalePages = wikiStatus?.stale_pages ?? [];
   const pages = wikiStatus?.pages ?? [];
+  const hasFlywheelTelemetry =
+    wikiStatus != null &&
+    (wikiStatus.reader_enrolled_anchors_pct != null ||
+      wikiStatus.reader_auto_regions_pct != null ||
+      wikiStatus.nli_decisive_rate_pct != null ||
+      wikiStatus.blast_radius_tier0_count != null ||
+      wikiStatus.scaffold_candidate_count != null ||
+      wikiStatus.open_draft_pr_count != null);
 
   return (
     <section
@@ -203,6 +211,44 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
           </Button>
         </div>
       </div>
+
+      {hasFlywheelTelemetry && (
+        <div
+          data-testid="openwiki-flywheel-telemetry"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {wikiStatus?.reader_enrolled_anchors_pct != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              Anchor Enrollment: {wikiStatus.reader_enrolled_anchors_pct}%
+            </span>
+          )}
+          {wikiStatus?.reader_auto_regions_pct != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              Living Region Coverage: {wikiStatus.reader_auto_regions_pct}%
+            </span>
+          )}
+          {wikiStatus?.nli_decisive_rate_pct != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              NLI Decisive Rate: {wikiStatus.nli_decisive_rate_pct}%
+            </span>
+          )}
+          {wikiStatus?.blast_radius_tier0_count != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              Tier-0 Queue: {wikiStatus.blast_radius_tier0_count}
+            </span>
+          )}
+          {wikiStatus?.scaffold_candidate_count != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              Scaffold Proposals: {wikiStatus.scaffold_candidate_count}
+            </span>
+          )}
+          {wikiStatus?.open_draft_pr_count != null && (
+            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+              Open Draft PRs: {wikiStatus.open_draft_pr_count}
+            </span>
+          )}
+        </div>
+      )}
 
       {errorMsg && (
         <div
@@ -289,9 +335,17 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
                         <span className="truncate font-mono text-xs font-semibold text-text-primary">
                           {prop.doc_path}
                         </span>
-                        <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] uppercase text-text-secondary">
-                          T{prop.tier} · {prop.status}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {(prop.proposal_kind === 'scaffold' ||
+                            prop.id.startsWith('scaffold-')) && (
+                            <span className="rounded border border-brass/40 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] uppercase text-brass">
+                              Scaffold
+                            </span>
+                          )}
+                          <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] uppercase text-text-secondary">
+                            T{prop.tier} · {prop.status}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs text-text-secondary">{prop.summary}</p>
                     </button>

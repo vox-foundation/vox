@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/codex-api.openapi.yaml"
+  - "crates/vox-speech/src/lib.rs"
+  - "crates/vox-db/src/lib.rs"
+  - "crates/vox-codegen/src/codegen_rust/emit/tables/codegen.rs"
+  - "crates/vox-db/src/lib.rs#VoxDb"
 ---
 
 # Codex HTTP API

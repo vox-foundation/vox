@@ -6,6 +6,12 @@ training_eligible: true
 capabilities: [cli.secrets, crate.vox-secrets]
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-secrets/src/lib.rs#resolve_secret"
+  - "crates/vox-gamify/src/lib.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-actor-runtime/src/lib.rs"
+  - "crates/vox-config/src/lib.rs"
 ---
 
 ## Secrets SSOT

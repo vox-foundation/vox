@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/frontend/surface-ownership.v1.yaml"
+  - "crates/vox-gui/src/main.rs"
+  - "crates/vox-gui/ui/src/App.tsx"
 ---
 
 # Vox full-stack web UI — single source of truth

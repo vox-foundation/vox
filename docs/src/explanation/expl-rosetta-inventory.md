@@ -11,6 +11,8 @@ keywords: [
   "durable execution idempotency", "inventory stack merge"
 ]
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-secrets/src/lib.rs"
 ---
 
 # Rosetta Inventory: One Scenario, Four Languages
@@ -386,4 +388,28 @@ Your constraints are real, but they are defined by your model of the world. Vox'
 - [Language Reference](../reference/ref-syntax.md) 
 - [Golden Examples](../examples/golden.md)
 - [Why Vox for AI](why-vox-for-ai.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-secrets" -->
+- **Crate:** `vox-secrets` · **Layer:** `L1` · **Kind:** `library` · **Manifest:** [`crates/vox-secrets/Cargo.toml`](../../../crates/vox-secrets/Cargo.toml) · **API:** [`vox-secrets`](../api/vox-secrets.generated.md)
+- **Description:** Clavis: central secret resolution and OS-keyring vault, from the Vox project.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `enum` | `BackendMode` | [`crates/vox-secrets/src/lib.rs#L172-L178`](../../../crates/vox-secrets/src/lib.rs#L172-L178) |
+| `fn` | `from_env` | [`crates/vox-secrets/src/lib.rs#L223-L235`](../../../crates/vox-secrets/src/lib.rs#L223-L235) |
+| `fn` | `resolve_secret` | [`crates/vox-secrets/src/lib.rs#L247-L249`](../../../crates/vox-secrets/src/lib.rs#L247-L249) |
+| `fn` | `store_secret` | [`crates/vox-secrets/src/lib.rs#L260`](../../../crates/vox-secrets/src/lib.rs#L260) |
+| `fn` | `secret_id_for_canonical_env` | [`crates/vox-secrets/src/lib.rs#L284-L289`](../../../crates/vox-secrets/src/lib.rs#L284-L289) |
+| `fn` | `delete_secret` | [`crates/vox-secrets/src/lib.rs#L299-L302`](../../../crates/vox-secrets/src/lib.rs#L299-L302) |
+| `fn` | `resolve_secret_for_cli` | [`crates/vox-secrets/src/lib.rs#L304-L306`](../../../crates/vox-secrets/src/lib.rs#L304-L306) |
+| `fn` | `resolve_clavis_uri` | [`crates/vox-secrets/src/lib.rs#L309-L312`](../../../crates/vox-secrets/src/lib.rs#L309-L312) |
+| `fn` | `resolve_secret_with_context` | [`crates/vox-secrets/src/lib.rs#L315-L334`](../../../crates/vox-secrets/src/lib.rs#L315-L334) |
+| `fn` | `resolve_env_only` | [`crates/vox-secrets/src/lib.rs#L384-L386`](../../../crates/vox-secrets/src/lib.rs#L384-L386) |
+| `fn` | `set_registry_token` | [`crates/vox-secrets/src/lib.rs#L469`](../../../crates/vox-secrets/src/lib.rs#L469) |
+| `fn` | `get_registry_token` | [`crates/vox-secrets/src/lib.rs#L478-L481`](../../../crates/vox-secrets/src/lib.rs#L478-L481) |
+
+_Showing top 12 of 23 exported symbols from [`crates/vox-secrets/src/lib.rs`](../../../crates/vox-secrets/src/lib.rs)._
+<!-- openwiki:auto:end -->
 

@@ -162,7 +162,12 @@ pub async fn run(
 ///   the `~/.vox/bin` row is *always* `Check::fail` by design, to surface
 ///   "nothing relocates this directory" (see `checks_standard/disk_footprint.rs`),
 ///   not to report an actual problem — so it can never be a real signal.
+/// - `Vox.toml` / `Vox Config` / `Model routing`: project or first-run state;
+///   a fresh install in an empty folder has none of them.
 const OPTIONAL_CHECK_NAMES: &[&str] = &[
+    "Vox.toml",
+    "Vox Config",
+    "Model routing",
     "vox-gui sidecar",
     "vox-lsp binary",
     "Build broker: PATH precedence",
@@ -493,6 +498,9 @@ mod tests {
             "Build broker: concurrency cap",
             "GPU Discovery",
             "docker: not installed",
+            "Vox.toml",
+            "Vox Config",
+            "Model routing",
             "tier dep: onnxruntime",
             "Disk footprint: ~/.vox/cache (script + model catalog cache)",
         ] {

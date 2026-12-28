@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/speech-to-code/kpi-baseline.schema.json"
+  - "contracts/speech-to-code/benchmark-fixtures.manifest.txt"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Operations

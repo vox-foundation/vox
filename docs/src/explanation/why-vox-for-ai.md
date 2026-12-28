@@ -9,6 +9,10 @@ authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
 keywords: ["AI code generation LLM", "LLM hallucination prevention", "compiler verified AI code", "type safe AI language"]
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/ref_types.vox"
 ---
 
 # Why Vox: Compiler-Verified AI Code
@@ -67,5 +71,12 @@ By constraining both code output and knowledge retrieval to compiler-verified gr
 - [AI Agent Orchestration](expl-ai-orchestration.md)
 - [How-To: Build AI Agents](../how-to/how-to-ai-agents.md)
 - [Installation](../reference/installation.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-ast" -->
+- **Crate:** `vox-ast` · **Layer:** `L0` · **Kind:** `library` · **Manifest:** [`crates/vox-ast/Cargo.toml`](../../../crates/vox-ast/Cargo.toml) · **API:** [`vox-ast`](../api/vox-ast.generated.md)
+- **Description:** Pure-data Vox AST: declarations, expressions, statements, patterns, type-syntax, scalar mapping, and source spans. serde-only L0 leaf extracted from vox-compiler (re-exported there as `vox_compiler::ast`).
+<!-- openwiki:auto:end -->
 
 

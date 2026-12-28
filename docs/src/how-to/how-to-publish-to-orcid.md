@@ -8,6 +8,9 @@ domain: "knowledge"
 authorship: "llm-assisted"
 authorship_model: "claude-sonnet-5-6"
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # How-To: Add a publication to your ORCID record

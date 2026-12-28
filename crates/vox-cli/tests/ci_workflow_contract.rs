@@ -991,6 +991,16 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "refresh-drift-reports must set timeout-minutes: 30"
     );
     assert_eq!(
+        job["concurrency"]["group"].as_str(),
+        Some("openwiki-bot-draft-pr-writer"),
+        "refresh-drift-reports must serialize PR writes via job-level openwiki-bot-draft-pr-writer"
+    );
+    assert_eq!(
+        job["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(false),
+        "refresh-drift-reports job concurrency must set cancel-in-progress: false"
+    );
+    assert_eq!(
         job["permissions"]["contents"].as_str(),
         Some("write"),
         "refresh-drift-reports requires contents: write"
@@ -1021,6 +1031,11 @@ fn docs_drift_refresh_opens_draft_pr_only() {
             step["uses"].as_str(),
             Some("actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"),
             "docs-drift-refresh.yml must pin immutable actions/checkout SHA"
+        );
+        assert_eq!(
+            step["with"]["ref"].as_str(),
+            Some("${{ github.sha }}"),
+            "docs-drift-refresh.yml checkout must pin ref: ${{{{ github.sha }}}}"
         );
         assert_eq!(
             step["with"]["fetch-depth"].as_u64(),
@@ -1078,7 +1093,6 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "bot-metrics.v1.json",
         "llm-verify-cache.v1.json",
         "head:bot/doc",
-        "-ge 3",
     ] {
         assert!(
             !yml.contains(forbidden),
@@ -1137,12 +1151,23 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         })
         .and_then(|s| s["run"].as_str())
         .expect("docs-drift-refresh.yml must define Land deterministic refresh step");
-    let (lane1_drift, lane2_triage) = land_step_run
+    let (lane1_drift, lanes_2_and_3) = land_step_run
         .split_once("triage_branch=\"bot/docs-lychee-triage\"")
         .expect("land step must separate Lane 1 (bot/docs-drift-refresh) from Lane 2 (bot/docs-lychee-triage)");
     assert!(
-        !lane2_triage.contains("gh pr merge") && !lane2_triage.contains("--auto"),
-        "bot/docs-lychee-triage lane must NEVER call `gh pr merge` or `--auto`"
+        !lanes_2_and_3.contains("gh pr merge") && !lanes_2_and_3.contains("--auto"),
+        "bot/docs-lychee-triage and bot/docs-corpus-triage lanes must NEVER call `gh pr merge` or `--auto`"
+    );
+    assert!(
+        yml.contains("bot/docs-corpus-triage")
+            && yml.contains("--triage-lifecycle --min-age-days 45 --apply")
+            && yml.contains("DEFAULT_GH_TOKEN")
+            && yml.contains("expected_corpus_sha")
+            && lanes_2_and_3.contains("isDraft")
+            && lanes_2_and_3.contains("--draft")
+            && lanes_2_and_3.contains("-ge 3")
+            && lanes_2_and_3.contains("chore(docs): propose aged corpus lifecycle demotions"),
+        "docs-drift-refresh.yml must enforce Lane 3 (bot/docs-corpus-triage) with --min-age-days 45, DEFAULT_GH_TOKEN, --draft, isDraft non-draft refusal, and global Draft PR cap (< 3)"
     );
     let (_, after_has_pat) = lane1_drift
         .split_once("if [ \"$HAS_PAT\" = \"true\" ]; then")
@@ -1198,6 +1223,43 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         !push_paths.contains(&"contracts/reports/docs-freshness/**"),
         "docs-deploy.yml on.push.paths must NOT watch wildcard contracts/reports/docs-freshness/**"
     );
+
+    // Every non-local `uses:` in docs-drift-refresh.yml and docs-deploy.yml
+    // must be pinned to a 40-char lowercase hex commit SHA (T-722-10).
+    for (name, wf_src) in [
+        ("docs-drift-refresh.yml", &yml),
+        ("docs-deploy.yml", &deploy_yml),
+    ] {
+        let wf_doc: serde_yaml::Value =
+            serde_yaml::from_str(wf_src).unwrap_or_else(|e| panic!("parse {name}: {e}"));
+        let jobs = wf_doc["jobs"].as_mapping().unwrap();
+        for (job_key, job_val) in jobs {
+            let Some(steps) = job_val["steps"].as_sequence() else {
+                continue;
+            };
+            for step in steps {
+                if let Some(uses) = step["uses"].as_str() {
+                    if uses.starts_with("./") {
+                        continue;
+                    }
+                    let (_, ref_part) = uses
+                        .split_once('@')
+                        .unwrap_or_else(|| panic!("{name}/{job_key:?} uses missing @ref: {uses}"));
+                    assert!(
+                        ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                        "{name}/{job_key:?} must pin full 40-char SHA, got `{uses}`"
+                    );
+                    if uses.starts_with("actions/checkout@") {
+                        assert_eq!(
+                            step["with"]["persist-credentials"].as_bool(),
+                            Some(false),
+                            "{name}/{job_key:?} actions/checkout must set persist-credentials: false"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
         .expect("read nightly-report.yml");
@@ -1349,6 +1411,11 @@ fn self_heal_has_no_write_job() {
                 "{job_name} must pin immutable actions/checkout SHA"
             );
             assert_eq!(
+                step["with"]["ref"].as_str(),
+                Some("${{ github.sha }}"),
+                "{job_name} checkout must pin ref: ${{{{ github.sha }}}}"
+            );
+            assert_eq!(
                 step["with"]["persist-credentials"].as_bool(),
                 Some(false),
                 "{job_name} checkout must set persist-credentials: false"
@@ -1411,6 +1478,16 @@ fn self_heal_has_no_write_job() {
             .is_some_and(|v| v.contains("secrets.GEMINI_API_KEY")),
         "verify-llm step must pass secrets.GEMINI_API_KEY"
     );
+    let verify_llm_run = verify_llm_step["run"]
+        .as_str()
+        .expect("verify-llm step must define run:");
+    assert!(
+        verify_llm_run.contains("contracts/reports/docs-freshness/ledger.v1.json")
+            && verify_llm_run.contains(".head_commit")
+            && verify_llm_run.contains("git merge-base --is-ancestor")
+            && verify_llm_run.contains("--verify-since-commit"),
+        "verify-claims-readonly must validate ledger.v1.json head_commit ancestry for --verify-since-commit"
+    );
     assert!(
         verify_steps.iter().any(|s| {
             s["uses"]
@@ -1446,6 +1523,16 @@ fn self_heal_has_no_write_job() {
         Some("write"),
         "open-self-heal-draft-prs requires pull-requests: write"
     );
+    assert_eq!(
+        draft_job["concurrency"]["group"].as_str(),
+        Some("openwiki-bot-draft-pr-writer"),
+        "open-self-heal-draft-prs must serialize PR writes via job-level openwiki-bot-draft-pr-writer"
+    );
+    assert_eq!(
+        draft_job["concurrency"]["cancel-in-progress"].as_bool(),
+        Some(false),
+        "open-self-heal-draft-prs job concurrency must set cancel-in-progress: false"
+    );
     let draft_steps = draft_job["steps"].as_sequence().unwrap();
     assert!(
         draft_steps.iter().any(|s| {
@@ -1458,13 +1545,30 @@ fn self_heal_has_no_write_job() {
         }),
         "open-self-heal-draft-prs must download the refreshed llm-verify-cache.v1.json artifact from Job 1"
     );
-    assert!(
-        draft_steps.iter().any(|s| {
+    let hydrate_metrics_idx = draft_steps
+        .iter()
+        .position(|s| {
+            s["run"].as_str().is_some_and(|r| {
+                r.contains(
+                    "origin/bot/docs-self-heal-state:contracts/reports/docs-freshness/bot-metrics.v1.json",
+                ) && r.contains("1048576")
+                    && r.contains(".open_draft_branches | type == \"object\"")
+            })
+        })
+        .expect(
+            "open-self-heal-draft-prs must hydrate prior bot-metrics.v1.json from bot/docs-self-heal-state (bounded <= 1048576 bytes)",
+        );
+    let sync_metrics_idx = draft_steps
+        .iter()
+        .position(|s| {
             s["run"]
                 .as_str()
                 .is_some_and(|r| r.contains("audit docs --sync-bot-metrics"))
-        }),
-        "open-self-heal-draft-prs must run audit docs --sync-bot-metrics"
+        })
+        .expect("open-self-heal-draft-prs must run audit docs --sync-bot-metrics");
+    assert!(
+        hydrate_metrics_idx < sync_metrics_idx,
+        "open-self-heal-draft-prs must hydrate prior bot-metrics.v1.json before running --sync-bot-metrics"
     );
     let fix_drafts_step = draft_steps
         .iter()
@@ -1474,11 +1578,69 @@ fn self_heal_has_no_write_job() {
                 .is_some_and(|r| r.contains("scripts/docs-fix-drafts.vox"))
         })
         .expect("open-self-heal-draft-prs must invoke scripts/docs-fix-drafts.vox");
-    assert_eq!(
-        fix_drafts_step["env"]["VOX_SECRETS_BACKEND"].as_str(),
-        Some("env_only"),
-        "Synthesize guarded Tier-2 self-heal Draft PRs step must set VOX_SECRETS_BACKEND: env_only"
+    // CR-15: Job 2 holds write tokens and MUST hold ZERO LLM provider API keys.
+    let draft_job_str = serde_yaml::to_string(draft_job).expect("serialize draft job");
+    assert!(
+        !draft_job_str.contains("OPENROUTER_API_KEY") && !draft_job_str.contains("GEMINI_API_KEY"),
+        "open-self-heal-draft-prs must NOT hold OPENROUTER_API_KEY or GEMINI_API_KEY (CR-15)"
     );
+    assert!(
+        !draft_job_str.contains("SSOT_AUTOREGEN_TOKEN") && draft_job_str.contains("github.token"),
+        "open-self-heal-draft-prs must use github.token and NEVER SSOT_AUTOREGEN_TOKEN so draft pushes do not stampede PR CI"
+    );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["run"]
+                .as_str()
+                .is_some_and(|r| r.contains("audit docs --write-patch-plan"))
+        }),
+        "verify-claims-readonly must synthesize patch plan via --write-patch-plan (CR-15)"
+    );
+    assert!(
+        verify_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/upload-artifact@"))
+                && s["with"]["name"]
+                    .as_str()
+                    .is_some_and(|n| n.contains("docs-self-heal-patch-plan-"))
+        }),
+        "verify-claims-readonly must upload docs-self-heal-patch-plan artifact (CR-15)"
+    );
+    assert!(
+        draft_steps.iter().any(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/download-artifact@"))
+                && s["with"]["name"]
+                    .as_str()
+                    .is_some_and(|n| n.contains("docs-self-heal-patch-plan-"))
+        }),
+        "open-self-heal-draft-prs must download docs-self-heal-patch-plan artifact (CR-15)"
+    );
+    assert!(
+        fix_drafts_step["run"]
+            .as_str()
+            .is_some_and(|r| r.contains("--from-patch-plan")),
+        "scripts/docs-fix-drafts.vox must consume --from-patch-plan from Job 1 (CR-15)"
+    );
+    for (job_name, job) in [
+        ("verify-claims-readonly", verify_job),
+        ("open-self-heal-draft-prs", draft_job),
+    ] {
+        for step in job["steps"].as_sequence().unwrap() {
+            if let Some(uses) = step["uses"].as_str() {
+                if uses.starts_with("./") {
+                    continue;
+                }
+                let (_, ref_part) = uses.split_once('@').unwrap();
+                assert!(
+                    ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "docs-self-heal.yml/{job_name} must pin full 40-char SHA, got `{uses}`"
+                );
+            }
+        }
+    }
     assert!(
         fix_drafts_step["env"]["PROMOTION_ELIGIBLE"]
             .as_str()
@@ -1517,12 +1679,16 @@ fn self_heal_has_no_write_job() {
         !yml.contains("x-access-token:${GH_TOKEN}@"),
         "docs-self-heal.yml must NOT embed GH_TOKEN in git remote URL argv"
     );
+    let persist_run = persist_step["run"]
+        .as_str()
+        .expect("persist step must define run:");
     assert!(
         yml.contains("contracts/reports/docs-freshness/llm-verify-cache.v1.json")
             && yml.contains("contracts/reports/docs-freshness/bot-metrics.v1.json")
-            && yml.contains("bot/docs-self-heal-state")
-            && yml.contains("--draft"),
-        "open-self-heal-draft-prs must persist llm-verify-cache.v1.json + bot-metrics.v1.json onto --draft branch bot/docs-self-heal-state"
+            && persist_run.contains("bot/docs-self-heal-state")
+            && persist_run.contains("--force-with-lease")
+            && !persist_run.contains("gh pr create"),
+        "open-self-heal-draft-prs must persist llm-verify-cache.v1.json + bot-metrics.v1.json onto branch bot/docs-self-heal-state via --force-with-lease WITHOUT opening a nightly Draft PR"
     );
 
     let nightly_report = std::fs::read_to_string(root.join(".github/workflows/nightly-report.yml"))
@@ -1532,4 +1698,88 @@ fn self_heal_has_no_write_job() {
             && nightly_report.contains("- Docs Self-Heal"),
         "nightly-report.yml must list both Docs Drift Refresh and Docs Self-Heal"
     );
+}
+
+#[test]
+fn setup_rust_and_docs_quality_pin_full_shas() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let setup_rust = std::fs::read_to_string(root.join(".github/actions/setup-rust/action.yml"))
+        .expect("read setup-rust/action.yml");
+    let setup_doc: serde_yaml::Value =
+        serde_yaml::from_str(&setup_rust).expect("setup-rust/action.yml must parse as YAML");
+    for step in setup_doc["runs"]["steps"]
+        .as_sequence()
+        .expect("setup-rust steps")
+    {
+        if let Some(uses) = step["uses"].as_str() {
+            if uses.starts_with("./") {
+                continue;
+            }
+            let (_, ref_part) = uses
+                .split_once('@')
+                .unwrap_or_else(|| panic!("setup-rust uses missing @ref: {uses}"));
+            assert!(
+                ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                "setup-rust/action.yml must pin full 40-char SHA, got `{uses}`"
+            );
+        }
+    }
+
+    let docs_quality = std::fs::read_to_string(root.join(".github/workflows/docs-quality.yml"))
+        .expect("read docs-quality.yml");
+    let dq_doc: serde_yaml::Value =
+        serde_yaml::from_str(&docs_quality).expect("docs-quality.yml must parse as YAML");
+    assert_eq!(
+        dq_doc["permissions"]["contents"].as_str(),
+        Some("read"),
+        "docs-quality.yml top-level permissions.contents must be read"
+    );
+    assert!(
+        dq_doc["permissions"]["pull-requests"].is_null(),
+        "docs-quality.yml must NOT grant pull-requests permission at workflow top level"
+    );
+    assert_eq!(
+        dq_doc["jobs"]["docs-quality"]["permissions"]["contents"].as_str(),
+        Some("read"),
+        "docs-quality job must set permissions.contents: read"
+    );
+    assert_eq!(
+        dq_doc["jobs"]["docs-quality"]["permissions"]["pull-requests"].as_str(),
+        Some("write"),
+        "docs-quality job must set permissions.pull-requests: write"
+    );
+    assert!(
+        dq_doc["jobs"]["generator-drift"]["permissions"]["pull-requests"].is_null(),
+        "generator-drift job must stay strictly read-only without pull-requests: write"
+    );
+    assert!(
+        docs_quality.contains("pnpm dlx markdownlint-cli2@0.25.0"),
+        "docs-quality.yml must pin markdownlint-cli2@0.25.0"
+    );
+    for (job_key, job_val) in dq_doc["jobs"].as_mapping().expect("docs-quality jobs") {
+        let Some(steps) = job_val["steps"].as_sequence() else {
+            continue;
+        };
+        for step in steps {
+            if let Some(uses) = step["uses"].as_str() {
+                if uses.starts_with("./") {
+                    continue;
+                }
+                let (_, ref_part) = uses.split_once('@').unwrap_or_else(|| {
+                    panic!("docs-quality.yml/{job_key:?} uses missing @ref: {uses}")
+                });
+                assert!(
+                    ref_part.len() == 40 && ref_part.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "docs-quality.yml/{job_key:?} must pin full 40-char SHA, got `{uses}`"
+                );
+                if uses.starts_with("actions/checkout@") {
+                    assert_eq!(
+                        step["with"]["persist-credentials"].as_bool(),
+                        Some(false),
+                        "docs-quality.yml/{job_key:?} actions/checkout must set persist-credentials: false"
+                    );
+                }
+            }
+        }
+    }
 }

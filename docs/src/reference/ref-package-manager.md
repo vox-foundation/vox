@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 training_rationale: "Author-facing map for dependency and workspace crates."
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-package/src/lib.rs"
+  - "crates/vox-package-types/src/lib.rs"
+  - "crates/vox-package/src/lib.rs"
 ---
 
 # Reference: package manager and workspace
@@ -32,3 +36,10 @@ Implementation crates:
 
 - [FFI](./ref-ffi.md)
 - [Portability SSOT](./vox-portability-ssot.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-package" -->
+- **Crate:** `vox-package` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-package/Cargo.toml`](../../../crates/vox-package/Cargo.toml) · **API:** [`vox-package`](../api/vox-package.generated.md)
+- **Description:** Vox package manager: Vox.toml manifests, vox.lock, content-addressed artifact cache, registry client, dependency resolver.
+<!-- openwiki:auto:end -->

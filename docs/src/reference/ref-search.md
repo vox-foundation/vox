@@ -8,6 +8,11 @@ domain: "knowledge"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-gui/src/main.rs"
+  - "crates/vox-search/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # Search & Hybrid Retrieval Reference
@@ -65,3 +70,10 @@ Inside the native Tauri 2 desktop workbench (`vox-gui`), three complementary ent
 - **[Tutorial: Managing Knowledgebases, Self-Healing OpenWiki & the Doc Studio](../tutorials/tut-knowledgebase-and-openwiki.mdx)** — Full hands-on setup for federated indexing, Graphify PPR, and 5-layer OpenWiki generation.
 - **[Tutorial: Deep Research, Knowledge Preflight & Scientia Publication](../tutorials/tut-deep-research-and-scientia.mdx)** — Pairing Live KB Prior-Art Preflight with multi-wave research steering.
 - **[Decorators Reference](ref-decorators.md)** &amp; **[Language Syntax Reference](ref-syntax.md)** — Core grammar keywords and decorator contracts.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-search" -->
+- **Crate:** `vox-search` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-search/Cargo.toml`](../../../crates/vox-search/Cargo.toml) · **API:** [`vox-search`](../api/vox-search.generated.md)
+- **Description:** Shared local-first retrieval execution: memory hybrid, repo inventory, document chunks (RAG), policy, and optional lexical/vector backends
+<!-- openwiki:auto:end -->

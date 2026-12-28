@@ -5,6 +5,11 @@ category: "How-To Guides"
 status: "current"
 training_eligible: true
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/mens/spoke-scope-policy.v1.yaml"
+  - "crates/vox-ml-cli/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Train MENS on macOS with Metal
@@ -139,3 +144,30 @@ On Apple Silicon, Vox supports **`ProviderType::OmlxLocal`** (`http://127.0.0.1:
    VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci spoke-policy-guard
    ```
 2. **1-GPU Metal Residency Preflight:** Unified Apple Silicon memory must run **at most one** heavy Metal GPU workload at a time. `vox-ml-cli` automatically runs `preflight_omlx_metal_residency` (`GET {VOX_OMLX_BASE_URL}/models` with `.no_proxy()`) before starting Candle Metal QLoRA training and fails closed if `oMLX` currently holds active Metal models or times out under GPU load. Unload or stop `oMLX` before starting `vox mens train`, then reload exported MLX adapters (`adapter_config.json` + `adapters.safetensors` via `export_candle_qlora_to_mlx`) into `oMLX` `EnginePool` for serving.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="env-vars:VOX_MENS" -->
+| Env Var | Description | Default / Notes |
+|---|---|---|
+| `VOX_MENS_ACT_F32` | MENS QLoRA: force F32 activations/embeddings (escape hatch when BF16 matmul paths fail). | kind: `bool` · owner: `vox-plugin-mens-candle-cuda` |
+| `VOX_MENS_ADAPTER_DIGEST` | Digest of the MENS adapter serving chat, recorded in training-trace provenance; unset or blank omits it. | kind: `string` · owner: `vox-orchestrator-mcp` |
+| `VOX_MENS_BACKGROUND` | MENS training / eval CLI: run GPU work in background mode. | kind: `bool` · owner: `vox-cli` |
+| `VOX_MENS_DEVICE` | MENS pipeline training device override (e.g. cuda, metal) for mens CLI workflows. | kind: `string` · owner: `vox-cli` |
+| `VOX_MENS_DOMAIN` | MENS pipeline domain selector for mens CLI workflows. | kind: `string` · owner: `vox-cli` |
+| `VOX_MENS_EPOCHS` | MENS training epoch override for mens CLI workflows. | kind: `int` · owner: `vox-cli` |
+| `VOX_MENS_EXPERIMENTAL_OPTIMIZER` | TODO | kind: `string` · owner: `vox-secrets` |
+| `VOX_MENS_FORCE_TRAIN` | MENS: force training even when caches suggest skipping. | kind: `bool` · owner: `vox-cli` |
+| `VOX_MENS_GATE_INNER` | TODO | kind: `string` · owner: `vox-cli` |
+| `VOX_MENS_GC_SEGMENTS` | MENS QLoRA: gradient-checkpoint segment count when activation checkpointing is enabled. | kind: `int` · owner: `vox-plugin-mens-candle-cuda` |
+| `VOX_MENS_GRADIENT_CHECKPOINTING` | MENS training: enable activation gradient checkpointing to reduce VRAM (default off for small models). | kind: `bool` · owner: `vox-ml-cli` |
+| `VOX_MENS_HF_STAGE_DIR` | Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory. | kind: `path` · owner: `vox-populi` |
+| `VOX_MENS_LANE_G_OUTPUT_DIR` | Referenced from workspace sources; locate callsites with rg. | kind: `string` · owner: `vox-cli` |
+| `VOX_MENS_NO_PREFIX_CACHE` | Set to 1 to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request. | default: `0` · kind: `bool` · owner: `vox-plugin-mens-candle-metal` |
+| `VOX_MENS_PRESET` | MENS pipeline training preset override for mens CLI workflows. | kind: `string` · owner: `vox-cli` |
+| `VOX_MENS_SCORECARD_MAX_TOKENS` | TODO | kind: `string` · owner: `vox-secrets` |
+| `VOX_MENS_SKIP_EVAL` | MENS: skip evaluation phase. | kind: `bool` · owner: `vox-cli` |
+| `VOX_MENS_SKIP_MIX` | MENS: skip mix-precision stages when supported. | kind: `bool` · owner: `vox-cli` |
+| `VOX_MENS_TRAIN_JSONL_STRICT` | TODO | kind: `string` · owner: `vox-secrets` |
+| `VOX_MENS_TRAIN_JSON_STRICT` | TODO | kind: `string` · owner: `vox-secrets` |
+<!-- openwiki:auto:end -->

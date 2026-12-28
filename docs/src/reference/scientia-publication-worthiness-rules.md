@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/scientia/publication-worthiness.schema.json"
+  - "contracts/scientia/publication-worthiness.default.yaml"
+  - "contracts/scientia/distribution.topic-packs.yaml"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 ## SCIENTIA publication worthiness rules

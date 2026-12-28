@@ -319,13 +319,19 @@ Vox separates durable shared engineering standards from repo-specific architectu
 The catalog below is synchronized in-place inside `docs/src/` by `vox ci wiki-sync`:
 
 {/* openwiki:auto:start id="openwiki-canonical-regions-catalog" */}
-| Document | Region ID | SSOT Input |
-|---|---|---|
-| [`docs/src/architecture/docs-system-ssot.md`](../architecture/docs-system-ssot.md) | `docs-ssot-generator-inventory` | Ordered SSOT regenerators parsed from `scripts/ssot-regen.vox` plus subsystem hub count |
-| [`docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md`](../architecture/openwiki-self-healing-docs-ssot-2026.md) | `openwiki-engine-anchors` | OpenWiki module dependency graph and `#Lstart-Lend` public function anchors from `crates/vox-doc-pipeline/src/pipeline/openwiki*.rs` |
-| [`docs/src/architecture/where-things-live.md`](../architecture/where-things-live.md) | `workspace-layer-summary` | Live L0–L5 crate counts and subsystem hub links derived from `docs/src/architecture/layers.toml` |
-| [`docs/src/explanation/expl-architecture.md`](../explanation/expl-architecture.md) | `compiler-pipeline-inventory` | Compiler & codegen crate topology derived from `docs/src/architecture/layers.toml` and `crates/*/src/lib.rs` |
-| [`docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx`](./tut-knowledgebase-and-openwiki.mdx) | `openwiki-canonical-regions-catalog` | Two-pass catalog of all active in-place `openwiki:auto` regions discovered under `docs/src/` |
+Active in-place `openwiki:auto` regions: **83** across **83** canonical documents under `docs/src/`.
+
+| Region Family | Region Count | Hosting Pages | SSOT Input |
+|---|---|---|---|
+| `cli-subcommand:*` | 3 | 3 | Active `vox-cli` commands filtered by subcommand prefix from `contracts/cli/command-registry.yaml` |
+| `compiler-pipeline-inventory` | 1 | 1 | Compiler & codegen crate topology derived from `docs/src/architecture/layers.toml` and `crates/*/src/lib.rs` |
+| `crate-overview:*` | 66 | 66 | Crate layer, Cargo.toml description, and top exported symbols from `docs/src/architecture/layers.toml` and `crates/&lt;crate&gt;/` |
+| `docs-ssot-generator-inventory` | 1 | 1 | Ordered SSOT regenerators parsed from `scripts/ssot-regen.vox` plus subsystem hub count |
+| `env-vars:*` | 4 | 4 | Environment variable reference filtered by prefix from `contracts/config/env-vars.v1.yaml` |
+| `mcp-tools:*` | 5 | 5 | Active MCP tools filtered by name prefix from `contracts/mcp/tool-registry.canonical.yaml` |
+| `openwiki-canonical-regions-catalog` | 1 | 1 | Two-pass catalog of all active in-place `openwiki:auto` regions discovered under `docs/src/` |
+| `openwiki-engine-anchors` | 1 | 1 | OpenWiki module dependency graph and `#Lstart-Lend` public function anchors from `crates/vox-doc-pipeline/src/pipeline/openwiki*.rs` |
+| `workspace-layer-summary` | 1 | 1 | Live L0–L5 crate counts and subsystem hub links derived from `docs/src/architecture/layers.toml` |
 {/* openwiki:auto:end */}
 
 ## Common Pitfalls &amp; Operational Recipes

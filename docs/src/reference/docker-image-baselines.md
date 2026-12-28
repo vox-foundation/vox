@@ -4,6 +4,8 @@ description: "How to record cold-start and health-check timing for Vox OCI image
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Docker image baselines

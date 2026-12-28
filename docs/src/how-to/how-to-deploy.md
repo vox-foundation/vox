@@ -7,6 +7,10 @@ training_eligible: true
  
 schema_type: "HowTo"
 keywords: ["deploy Vox app", "Vox production deployment", "Docker Vox", "self-host Vox"]
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/ref_orchestrator.vox"
 ---
 # How-To: Deploy to Production
 
@@ -155,3 +159,13 @@ Since Vox uses SQLite for the data layer and durability journal, ensure you moun
 - [CLI Reference](../reference/cli.md) — All `vox container` and `vox deploy` options.
 - [Runtime Explanation](../explanation/expl-actors-workflows.md) — Understanding the runtime environment.
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-container" -->
+- **Crate:** `vox-container` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-container/Cargo.toml`](../../../crates/vox-container/Cargo.toml) · **API:** [`vox-container`](../api/vox-container.generated.md)
+- **Description:** OCI container runtime abstraction for Vox — supports Docker and Podman
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `log_exec_risk` | [`crates/vox-container/src/lib.rs#L30-L49`](../../../crates/vox-container/src/lib.rs#L30-L49) |
+<!-- openwiki:auto:end -->

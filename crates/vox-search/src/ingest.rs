@@ -15,7 +15,7 @@ use walkdir::WalkDir;
 use vox_db::{ContextTrustTier, StoreError, VoxDb};
 
 fn blake3_hex(data: &[u8]) -> String {
-    blake3::hash(data).to_hex().to_string()
+    vox_crypto::hex_encode(&vox_crypto::secure_hash(data))
 }
 
 /// Ingest all `.md` files under `root` (e.g. `docs/src`) into the searchable corpus.

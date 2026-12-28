@@ -139,8 +139,30 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             auto_apply,
             apply_proposal,
             reject_proposal,
+            enroll_anchors,
         } => {
             let target_root = repo_root.unwrap_or_else(|| root.clone());
+            if enroll_anchors {
+                let apply_write = write && !read_only;
+                let rep = vox_doc_pipeline::claims::wiki_enroll::enroll_reader_code_anchors(
+                    &target_root,
+                    apply_write,
+                )?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                } else {
+                    println!(
+                        "wiki-sync enroll-anchors OK (write={}, scanned={}, already_anchored={}, enrolled={}, skipped={}, anchors_added={})",
+                        apply_write,
+                        rep.scanned_reader_pages,
+                        rep.already_anchored_pages,
+                        rep.enrolled_pages,
+                        rep.skipped_no_high_confidence_anchor,
+                        rep.total_anchors_added
+                    );
+                }
+                return Ok(());
+            }
             let ext_override = if read_only {
                 let ctx = vox_repository::discover_repository_or_fallback(&target_root);
                 vox_repository::vox_user_home_dir().ok().map(|h| {
@@ -695,6 +717,20 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                 vox_cli_ci::gui_tour_parity::Freshness::Strict
             },
         ),
+        CiCmd::L10nCheck => {
+            let report = crate::l10n_engine::check::run_l10n_check(&root)?;
+            if !report.errors.is_empty() {
+                for err in &report.errors {
+                    eprintln!("l10n-check ERROR: {err}");
+                }
+                anyhow::bail!("l10n-check failed with {} error(s)", report.errors.len());
+            }
+            println!(
+                "l10n-check OK ({} files, {} entries)",
+                report.checked_files, report.checked_entries
+            );
+            Ok(())
+        }
         CiCmd::LineEndings { all, base, autofix } => {
             vox_cli_ci::line_endings::run(&root, all, base, autofix)
         }
@@ -1460,22 +1496,8 @@ pub(crate) fn run_canonical_wiki_sync(
     since_commit: Option<&str>,
     strict: bool,
 ) -> Result<CanonicalWikiSyncReport> {
-    // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
-    // malformed marker never leaves partial edits behind.
-    let inplace_preflight =
-        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
-            target_root,
-            false,
-        );
-    if let Err(ref err) = inplace_preflight
-        && err.is_marker_syntax_error()
-    {
-        return Err(anyhow!(err.to_string()));
-    }
-
     let mut warnings = Vec::new();
-    let mut repaired_anchor_pages = Vec::new();
-    if let Some(sha) = since_commit {
+    let changed_sources = if let Some(sha) = since_commit {
         match vox_doc_pipeline::pipeline::openwiki_heal::resolve_git_changed_files_since(
             target_root,
             sha,
@@ -1485,42 +1507,58 @@ pub(crate) fn run_canonical_wiki_sync(
         {
             vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Skipped { warning } => {
                 warnings.push(warning);
+                Vec::new()
             }
-            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Files(files) => {
-                if !files.is_empty() {
-                    repaired_anchor_pages =
-                        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
-                            target_root,
-                            &files,
-                            None,
-                            strict,
-                            write,
-                        )
-                        .map_err(|e| anyhow!(e))?;
-                }
-            }
+            vox_doc_pipeline::pipeline::openwiki_heal::GitRangeResolution::Files(files) => files,
         }
     } else {
-        let changed_sources =
-            run_body_helpers::ssot_drift::git_modified_non_doc_sources(target_root);
-        if !changed_sources.is_empty() {
-            repaired_anchor_pages =
-                vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
-                    target_root,
-                    &changed_sources,
-                    None,
-                    strict,
-                    write,
-                )
-                .map_err(|e| anyhow!(e))?;
-        }
+        run_body_helpers::ssot_drift::git_modified_non_doc_sources(target_root)
+    };
+
+    let has_non_doc_source = changed_sources.iter().any(|f| {
+        let trimmed = f.trim().replace('\\', "/");
+        !trimmed.is_empty()
+            && !trimmed.starts_with("docs/")
+            && !trimmed.starts_with(".planning/")
+            && !trimmed.ends_with(".md")
+            && !trimmed.ends_with(".mdx")
+    });
+    // Preflight canonical marker syntax before mutating shifted anchors or hubs on disk so a
+    // malformed marker never leaves partial edits behind. `None` lets `sync_canonical_docs_auto_regions`
+    // lazily extract a snapshot only when a page uses a polyglot region, and lets
+    // `check_or_heal_git_diff_anchors_with_snapshot` extract only `changed_sources`.
+    let inplace_preflight =
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
+            target_root,
+            None,
+            false,
+        );
+    if let Err(ref err) = inplace_preflight
+        && err.is_marker_syntax_error()
+    {
+        return Err(anyhow!(err.to_string()));
     }
+
+    let repaired_anchor_pages = if has_non_doc_source {
+        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors_with_snapshot(
+            target_root,
+            &changed_sources,
+            None,
+            strict,
+            write,
+            None,
+        )
+        .map_err(|e| anyhow!(e))?
+    } else {
+        Vec::new()
+    };
 
     let hubs = vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(target_root, write)
         .map_err(|e| anyhow!(e))?;
     let inplace = if write {
-        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions(
+        vox_doc_pipeline::pipeline::openwiki_inplace::sync_canonical_docs_auto_regions_with_snapshot(
             target_root,
+            None,
             true,
         )
         .map_err(|e| anyhow!(e))?

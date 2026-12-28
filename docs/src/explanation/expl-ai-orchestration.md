@@ -8,6 +8,11 @@ domain: "orchestration"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # AI Agent Orchestration
@@ -76,3 +81,10 @@ Because Vox exposes functions directly to reasoning engines, security is modeled
 - [Managing Knowledgebases & Self-Healing OpenWiki](../tutorials/tut-knowledgebase-and-openwiki.mdx)
 - [Deep Research & Scientia Publication](../tutorials/tut-deep-research-and-scientia.mdx)
 - [The Security Model](expl-security.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-orchestrator" -->
+- **Crate:** `vox-orchestrator` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-orchestrator/Cargo.toml`](../../../crates/vox-orchestrator/Cargo.toml) · **API:** [`vox-orchestrator`](../api/vox-orchestrator.generated.md)
+- **Description:** Multi-agent file-affinity task router. Queue/lock/oplog in vox-orchestrator-queue; MCP protocol tools in vox-orchestrator-mcp.
+<!-- openwiki:auto:end -->

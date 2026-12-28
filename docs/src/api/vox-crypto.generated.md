@@ -55,6 +55,8 @@ graph {
     vox_cli_research -> vox_crypto
     node vox_compiler: "vox-compiler"
     vox_compiler -> vox_crypto
+    node vox_doc_pipeline: "vox-doc-pipeline"
+    vox_doc_pipeline -> vox_crypto
     node vox_gui: "vox-gui"
     vox_gui -> vox_crypto
     node vox_identity: "vox-identity"
@@ -65,8 +67,6 @@ graph {
     vox_oauth_pkce -> vox_crypto
     node vox_orchestrator: "vox-orchestrator"
     vox_orchestrator -> vox_crypto
-    node vox_orchestrator_mcp: "vox-orchestrator-mcp"
-    vox_orchestrator_mcp -> vox_crypto
 }
 ```
 
@@ -80,6 +80,7 @@ graph {
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-compiler`](./vox-compiler.generated.md) | Direct workspace dependent |
+| [`vox-doc-pipeline`](./vox-doc-pipeline.generated.md) | Direct workspace dependent |
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-identity`](./vox-identity.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |

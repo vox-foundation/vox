@@ -4,6 +4,11 @@ description: "Onboarding for vox-populi HTTP transport and operators"
 category: "How-To Guides"
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-populi/src/transport/router.rs"
+  - "crates/vox-populi/tests/http_control_plane.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Contributing — Populi / mens HTTP

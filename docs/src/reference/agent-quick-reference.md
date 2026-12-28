@@ -6,6 +6,12 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator/src/lib.rs"
+  - "crates/vox-openclaw-runtime/src/lib.rs"
+  - "crates/vox-gamify/src/lib.rs"
+  - "crates/vox-compiler/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Agent Quick Reference
@@ -49,3 +55,15 @@ Memory-write APIs are not a simple retirement pair: for writing facts, use `Memo
 - Governance strict rules: [`docs/agents/governance.md`](../../agents/governance.md)
 - Contributor entry hub: [`docs/src/contributors/contributor-hub.md`](../contributors/contributor-hub.md)
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="mcp-tools:vox_a2a_" -->
+| Tool | Description | Subsystem / Lane |
+|---|---|---|
+| `vox_a2a_ack` | Acknowledge a message in an agent's inbox. | `ai` |
+| `vox_a2a_broadcast` | Broadcast an A2A message to all agents. | `ai` |
+| `vox_a2a_history` | Query the A2A message audit trail. | `ai` |
+| `vox_a2a_inbox` | Read unacknowledged messages in an agent's inbox. | `ai` |
+| `vox_a2a_send` | Send a targeted A2A message from one agent to another. | `ai` |
+| `vox_a2a_tasks` | Returns the full DAG of current orchestrator tasks. | `ai` |
+<!-- openwiki:auto:end -->

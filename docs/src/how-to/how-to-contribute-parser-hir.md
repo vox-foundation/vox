@@ -4,6 +4,12 @@ description: "Onboarding for vox-compiler frontend, HIR lowering, and diagnostic
 category: "How-To Guides"
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-compiler/src/lexer/mod.rs"
+  - "crates/vox-compiler/src/parser/mod.rs"
+  - "crates/vox-compiler/src/hir/lower/mod.rs"
+  - "crates/vox-compiler/src/hir/validate.rs"
+  - "crates/vox-compiler/src/typeck/mod.rs"
 ---
 
 # Contributing — parser and HIR

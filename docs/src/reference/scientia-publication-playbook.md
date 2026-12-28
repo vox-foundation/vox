@@ -5,6 +5,10 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Scientia publication failure playbook

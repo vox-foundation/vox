@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/mobile_test.vox"
 ---
 # How-To: Test Your Logic
 
@@ -94,3 +98,11 @@ vox test src/
 ## Related
 - [CLI Reference](../reference/cli.md) — `vox test` flags and configuration.
 - [Durable Workflows](../tutorials/tut-workflow-durability.md) — Understanding testable workflows.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="cli-subcommand:test" -->
+| Command | Status | Product Lane | Feature Gate |
+|---|---|---|---|
+| `vox test` | `active` | `app` | — |
+<!-- openwiki:auto:end -->

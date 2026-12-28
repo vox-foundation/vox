@@ -15,6 +15,52 @@ const __sidebarOrder = JSON.parse(readFileSync(__sidebarOrderPath, 'utf8'));
 const SECTION_ORDER = __sidebarOrder.sections;
 const COLLAPSED_SECTIONS = new Set(__sidebarOrder.collapsed_sections ?? []);
 
+const SECTION_L10N_KEYS = {
+  'Getting Started': 'docs_ui.section.getting_started',
+  Tutorials: 'docs_ui.section.tutorials',
+  'How-To Guides': 'docs_ui.section.how_to',
+  'Language Reference': 'docs_ui.section.reference',
+  'API Reference — Crates': 'docs_ui.section.api_reference',
+  Examples: 'docs_ui.section.examples',
+  Concepts: 'docs_ui.section.concepts',
+  Library: 'docs_ui.section.library',
+  'Architecture Decisions (ADRs)': 'docs_ui.section.adrs',
+  'Architecture SSOTs': 'docs_ui.section.architecture',
+  Contributors: 'docs_ui.section.contributors',
+  'CI & Quality': 'docs_ui.section.ci_quality',
+  Operations: 'docs_ui.section.operations',
+  Internals: 'docs_ui.section.internals',
+};
+
+function loadSectionTranslations(repoRoot) {
+  const locales = [
+    ['zh-Hans', 'zh-Hans'],
+    ['ja', 'ja'],
+    ['ko', 'ko'],
+    ['es', 'es'],
+    ['pt-BR', 'pt-BR'],
+    ['de', 'de'],
+    ['fr', 'fr'],
+  ];
+  const bySection = new Map();
+  for (const [bcp47, fileCode] of locales) {
+    const filePath = join(repoRoot, 'contracts/l10n/messages/docs_ui', `${fileCode}.json`);
+    try {
+      const raw = JSON.parse(readFileSync(filePath, 'utf8'));
+      for (const [sectionLabel, msgKey] of Object.entries(SECTION_L10N_KEYS)) {
+        const translated = raw?.[msgKey];
+        if (typeof translated === 'string' && translated.trim().length > 0) {
+          if (!bySection.has(sectionLabel)) bySection.set(sectionLabel, {});
+          bySection.get(sectionLabel)[bcp47] = translated;
+        }
+      }
+    } catch {
+      // Locale catalog not yet synced — omit translation so Starlight falls back to English.
+    }
+  }
+  return bySection;
+}
+
 // Status values that earn a sidebar badge so users know a page is not yet stable.
 // Normal/Verified/Unanchored pages do NOT emit sidebar badges to prevent badge spam.
 const STATUS_BADGE = {
@@ -50,6 +96,7 @@ const DOMAIN_GROUP_ORDER = [
 // Curated high-value Architecture pages users look for first (Pinned at top of Architecture SSOTs)
 const PINNED_ARCHITECTURE_LINKS = new Map([
   ['architecture/where-things-live',                    { order: 1, label: 'Where Things Live (Crate Map)' }],
+  ['architecture/subsystems/indexgenerated',            { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/subsystems/index.generated',           { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/subsystems',                           { order: 2, label: 'Subsystem Atlas (L0–L5)' }],
   ['architecture/agentos-ssot-2026',                    { order: 3, label: 'AgentOS & Orchestrator SSOT' }],
@@ -123,7 +170,12 @@ function parseCrateLayers(repoRoot) {
 
 function cleanSidebarTitle(title, link) {
   let cleaned = String(title || '').trim();
-  if (link && link.startsWith('api/') && link !== 'api/index.generated') {
+  if (
+    link &&
+    link.startsWith('api/') &&
+    link !== 'api/indexgenerated' &&
+    link !== 'api/index.generated'
+  ) {
     cleaned = cleaned.replace(/\s+API Reference\s*\(generated\)$/i, '');
   }
   cleaned = cleaned.replace(/\s*\(Generated\)$/i, '');
@@ -198,7 +250,7 @@ function collectPages(dir, root, repoRoot, ledger, excludedRoutes) {
           title:          cleanSidebarTitle(data.title || entry.replace(/\.mdx?$/i, ''), rel),
           link:           rel,
           fileBase:       entry.replace(/\.mdx?$/i, ''),
-          isGenerated:    entry.endsWith('.generated.md'),
+          isGenerated:    /\.generated\.mdx?$/i.test(entry),
           category:       data.category || null,
           domain:         data.domain || null,
           topic:          data.topic || null,
@@ -232,11 +284,15 @@ function buildApiCratesSection(items, crateLayers, sortFn) {
   const byLayer = new Map([[0, []], [1, []], [2, []], [3, []], [4, []], [5, []]]);
 
   for (const p of items) {
-    if (p.link === 'api/index.generated' || p.fileBase === 'index.generated') {
+    if (
+      p.link === 'api/indexgenerated' ||
+      p.link === 'api/index.generated' ||
+      p.fileBase.toLowerCase() === 'index.generated'
+    ) {
       overviewItems.push(makeItem(p, true, 'Crate API Overview & Index'));
       continue;
     }
-    const crateName = p.fileBase.replace(/\.generated$/, '');
+    const crateName = p.fileBase.replace(/\.generated$/i, '');
     const layer = crateLayers.get(crateName) ?? 3;
     const bucket = byLayer.get(layer) ?? byLayer.get(3);
     bucket.push(makeItem(p, true));
@@ -393,6 +449,7 @@ export function getSidebar(options = {}) {
 
   const ledger = options.ledger ?? loadFreshnessLedger(options.ledgerPath);
   const crateLayers = parseCrateLayers(repoRoot);
+  const sectionTranslations = loadSectionTranslations(repoRoot);
   const excludedRoutes = loadManagedRedirectFroms(repoRoot);
   const allPages = collectPages(docsSrc, docsSrc, repoRoot, ledger, excludedRoutes);
 
@@ -444,11 +501,21 @@ export function getSidebar(options = {}) {
       sectionItems = items.map((p) => makeItem(p, true));
     }
 
-    sidebar.push({
-      label: section,
-      items: sectionItems,
-      collapsed: COLLAPSED_SECTIONS.has(section),
-    });
+    const translations = sectionTranslations.get(section);
+    sidebar.push(
+      translations
+        ? {
+            label: section,
+            translations,
+            items: sectionItems,
+            collapsed: COLLAPSED_SECTIONS.has(section),
+          }
+        : {
+            label: section,
+            items: sectionItems,
+            collapsed: COLLAPSED_SECTIONS.has(section),
+          }
+    );
     grouped.delete(section);
   }
 
@@ -500,14 +567,27 @@ export function getSidebar(options = {}) {
       });
     }
 
-    sidebar.push({
-      label: 'Internals',
-      collapsed: true,
-      items: [
-        ...internalsRootItems.map((p) => makeItem(p, false)),
-        ...internalsSubgroups,
-      ],
-    });
+    const internalsTranslations = sectionTranslations.get('Internals');
+    sidebar.push(
+      internalsTranslations
+        ? {
+            label: 'Internals',
+            translations: internalsTranslations,
+            collapsed: true,
+            items: [
+              ...internalsRootItems.map((p) => makeItem(p, false)),
+              ...internalsSubgroups,
+            ],
+          }
+        : {
+            label: 'Internals',
+            collapsed: true,
+            items: [
+              ...internalsRootItems.map((p) => makeItem(p, false)),
+              ...internalsSubgroups,
+            ],
+          }
+    );
   }
 
   return sidebar;

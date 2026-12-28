@@ -5,6 +5,10 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-compiler/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Research Notes: Achieving Serverless-like Performance with MCP
 

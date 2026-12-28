@@ -4,6 +4,10 @@ description: "Wire Claude Desktop, Cursor, or any MCP client to vox_validate_sou
 category: "How-To Guides"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "crates/vox-compiler/src/lib.rs"
 ---
 
 # Point your AI coding assistant at the Vox MCP validator
@@ -158,3 +162,15 @@ Full list and severity rules: [crates/vox-codegen/src/web_ir/validate.rs](../../
 - [Svelte-Mineable Features Implementation Plan §Phase A](../architecture/svelte-mineable-features-implementation-plan-2026.md) — the plan that scoped this tool surface.
 - [`docs/src/.well-known/llms.txt`](../.well-known/llms.txt) — agent-discovery surface; this how-to is reachable from there.
 - [contracts/mcp/tool-registry.canonical.yaml](../../../contracts/mcp/tool-registry.canonical.yaml) — full tool registry the stdio MCP server exposes.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="mcp-tools:vox_validate" -->
+| Tool | Description | Subsystem / Lane |
+|---|---|---|
+| `vox_validate_diagram` | Validate a VoxDiagram (graph or sequence) and return every diagnostic with machine-applicable fixes, the canonical source and stats; optionally convert a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing. | `ai` |
+| `vox_validate_file` | Validate a .vox file using the full compiler pipeline (lexer → parser → typeck → HIR). | `app` |
+| `vox_validate_mermaid` | Validate and repair Mermaid diagrams in Markdown or raw Mermaid source with line-accurate diagnostics. | `ai` |
+| `vox_validate_source` | Validate Vox source code passed as a string (no filesystem read). Returns LSP-style diagnostics with stable codes and structured autofix suggestions for the iterative AI-assistant repair loop. | `app` |
+| `vox_validate_vuv` | Validate Vox/VUV source against the compile-time GUI guarantees (contrast, layer-occlusion, a11y, structural web-IR) without writing files. | `ai` |
+<!-- openwiki:auto:end -->

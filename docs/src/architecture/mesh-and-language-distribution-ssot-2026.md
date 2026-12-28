@@ -154,7 +154,7 @@ GpuCompute, Mutate }`.
 **`GpuCompute`** is the effect of running on a GPU/accelerator (CUDA, Metal, MPS, mlx). Required by
 `@inference` and `@training_step` declarations from the [MENS plan](mesh-mens-distributed-training-and-execution-plan-2026.md)
 (`Mn-T4`, `Mn-T5`). The compiler infers `GpuCompute` for any function transitively calling a
-`vox-inference` or `vox-distributed-training` builtin; declared `@uses(gpu)` declares it
+`vox-populi` (`inference` or `distributed_training` module; formerly proposed as *vox-inference* / *vox-distributed-training*) builtin; declared `@uses(gpu)` declares it
 explicitly.
 
 **`Mutate`** is the effect of mutating in-process state outside the workflow journal — the
@@ -505,7 +505,7 @@ is gated on CLI fluency and we ship a working tool nobody can use.
 | `P4-T9` | **Run-row drawer with full event tree + trace_id deep-link** | wires `vox.mesh.trace_id` from Phase 0 T8 | |
 | `P4-T10` | **Privacy-class indicator** on every job + every span | enforces `vox.mesh.privacy_class` from S1 obs spec | |
 | `P4-T11` | **Onboarding wizard for joining someone else's mesh** | inverse of T2; paste invite → become a worker | |
-| `P4-T12` | **Mesh-wide model registry view** — "which LoRA / Ollama tag lives where" | new `vox-mesh-models` query | Answers "who can run llama-70b?" before dispatch |
+| `P4-T12` | **Mesh-wide model registry view** — "which LoRA / Ollama tag lives where" | new *vox-mesh-models* query (planned, unshipped) | Answers "who can run llama-70b?" before dispatch |
 
 **Acceptance.**
 
@@ -581,7 +581,7 @@ or a SaaS to depend on.*
 | ID | Task | Files | Notes |
 |---|---|---|---|
 | `P6-T1` | **Federation envelope shape** — op-fragment compatible-in-concept with ATProto/ForgeFed (signed Activity-object) | extends `OpFragmentEnvelope` from Phase 3 | Adopt the *shape*, not the transport; ActivityPub is too verbose |
-| `P6-T2` | **Optional public attestation registry** — signed JSON manifest in a known git repo, like ATProto DID-doc | new `vox populi attest publish` subcommand | Lets a new node bootstrap discovery without a Vox-owned server |
+| `P6-T2` | **Optional public attestation registry** — signed JSON manifest in a known git repo, like ATProto DID-doc | new *vox populi attest publish* subcommand (planned, unshipped) | Lets a new node bootstrap discovery without a Vox-owned server |
 | `P6-T3` | **Tier-4 micro-VM sandbox interface** (firecracker/kata) | extend [`vox-skill-runtime`](../../../crates/vox-skill-runtime/) trait; mock impl ships first | Real impl deferred to v1.x; pre-wire the seam |
 | `P6-T4` | **Redundant-execution voting** for deterministic batch jobs (BOINC adaptive replication) | new `RedundancyPolicy` in `WorkerDonationPolicy`; dispatch path forks N-redundant on declared-deterministic tasks | Adaptive: only re-verify untrusted hosts; skip for trust-tier-3 peers |
 | `P6-T5` | **TEE attestation interface** (stubbed; H100 / SEV-SNP impl deferred) | extend `TaskResult.attestation` with optional `tee_quote` field | Build the *envelope*, not the implementation |
@@ -630,10 +630,10 @@ type-enforced override authority over priority.
 | `Hp-T3` | `TaskPriority { value, source: PrioritySource }` typed partial order | `crates/vox-orchestrator-types/src/agent_types/`; dispatcher reorder API | `PrioritySource = Developer \| Orchestrator \| LearningPolicy`; Developer dominates orchestrator dominates learning |
 | `Hp-T4` | New `DeveloperOverride` capability token | slots into the sealed-trait facade introduced in `P3-T6` | Mutating a `Developer`-sourced priority requires this token; only hopper intake / dashboard can mint |
 | `Hp-T5` | Hopper persistence schema (Option B forward-compat) | new vox-db table `hopper_inbox(item_id PK, intent, affinity_hints JSON, classified_priority, source, batch_id, state, produced_at)` | Lands in `P3-T9`'s op-log projection registry as a new `HopperInbox` projection |
-| `Hp-T6` | Dashboard `/api/v2/hopper/{inbox,assigned,history}` + WS `/api/v2/hopper/events` | `crates/vox-dashboard/src/api/hopper.rs` (new); UI panel | Co-equal with `P4-T13`; uses canonical WS convention from §5.6 (`/v1/ws` topic, NOT `/api/v2/hopper/events`); routes through canonical audit-log writer per §5.7. |
+| `Hp-T6` | Dashboard `/api/v2/hopper/{inbox,assigned,history}` + WS `/api/v2/hopper/events` | new hopper route in `crates/vox-gui/src/commands/` (formerly proposed as *vox-dashboard/src/api/hopper.rs*); UI panel | Co-equal with `P4-T13`; uses canonical WS convention from §5.6 (`/v1/ws` topic, NOT `/api/v2/hopper/events`); routes through canonical audit-log writer per §5.7. |
 | `Hp-T7` | Worktree-per-batch lifecycle hook | Claude Code harness convention; document under `docs/src/contributors/` | Each hopper batch maps to one branch and one PR; auto-archive worktree at batch close |
 | `Hp-T8` | Mid-flight reprioritization state machine: `Inbox → Triaged → Assigned → Started → CommitMinted → Pushed → Closed` | dispatcher; persisted to vox-db (Option B+) | Reprioritization allowed at every state with state-dependent semantics (re-queue / cooperative pause / no-op-but-affects-next) |
-| `Hp-T9` | Optional opt-in `vox-priority-policy` crate | new L2 crate; emits advisory `priority_suggestion` events; never mutates developer-set priorities | Off by default; opt-in via `[hopper.learning_policy.enabled = true]`; future MENS application surface (see MENS §6) |
+| `Hp-T9` | Optional opt-in *vox-priority-policy* crate (planned, unshipped) | new L2 crate; emits advisory `priority_suggestion` events; never mutates developer-set priorities | Off by default; opt-in via `[hopper.learning_policy.enabled = true]`; future MENS application surface (see MENS §6) |
 
 **Acceptance.**
 
@@ -736,8 +736,8 @@ they'll do without running them. `vox workflow preview <fn>(args)` (P1-T8)
 type-checks, infers effects, and projects the schedule of activities that
 *would* run, without doing them. For LLM authors this is the single
 highest-leverage tool — they can self-verify before dispatch. Generalizes
-in Phase 2 to `vox dispatch preview` (orchestrator routing) and `vox mesh
-preview` (mesh effects). Operators run all three before touching production.
+in Phase 2 to `vox dispatch preview` (orchestrator routing) and *vox mesh
+preview* (mesh effects; planned, unshipped). Operators run all three before touching production.
 
 ### 4.8 Op-log projections — one source of mesh state
 
@@ -928,7 +928,7 @@ addressed.
 | 8 | Activity dedup key changes after refactor → re-execution → external side effect duplication | High | Med | Auto-derived `activity_id` from span+arg-hash | `P1-T4` |
 | 9 | Op-fragment with unknown parent stalls forever (producer offline) | Med | High | Bounded queue + DLQ to vox-db; surface in dashboard | `P3-T8` |
 | 10 | Force-push-ish op via banned-list bypass (raw `Command::new("git")`) | Low | Very High | Arch-check rule | `P3-T7` |
-| 11 | Hopper admission policy starves queues; system *looks* hung | Med | High | CLI fallthrough (`vox task submit --bypass-hopper`); dashboard surfaces inbox depth | `Hp-T1` |
+| 11 | Hopper admission policy starves queues; system *looks* hung | Med | High | CLI fallthrough (*vox task submit --bypass-hopper*, planned); dashboard surfaces inbox depth | `Hp-T1` |
 | 12 | Single-intake hopper = single point of failure; hopper crash drops in-flight intake | Low | High | Persist inbox (Option B) once P3-T1 lands; CLI fallthrough always available | `Hp-T5` |
 | 13 | Submitter-side spot-check sampling at p=0.01 cannot meet >99% sensitivity over 100 jobs (math: 1-(0.99)^100 ≈ 63%, not 99%); raise default to p=0.05 | High | Med | Default p=0.05 in `[mesh.attestation.spot_check_rate]`; 100-job acceptance updated to read "≥99% over 100 jobs at p=0.05" | `P5-T5` |
 | 14 | Three phase plans drafted three different vox-db migration schemes (`BASELINE_VERSION` bump vs date-stamped SQL vs numeric SQL); landing them as drafted produces a confused schema-evolution story | Med | High | §5.5 canonical policy; phase plans updated in their next revision | `P2-T5`, `P3-T1`, `Hp-T5` |
@@ -1047,7 +1047,7 @@ in the plan above and should be answered before that task ships.
    [tooling-convergence-findings-2026.md](tooling-convergence-findings-2026.md);
    should mesh-health (probe correctness, lock backlog, oplog lag,
    attestation freshness) join the same surface, or stay in
-   `vox populi audit`?
+   *vox populi audit* (planned, unshipped)?
    *(Blocks tooling-convergence Phase 3 work.)*
 
 8. **Federation envelope shape compatibility.** Should op-fragment envelope

@@ -310,6 +310,7 @@
     "vox-doc-pipeline": [
       "vox-bounded-fs",
       "vox-compiler",
+      "vox-crypto",
       "vox-diagram",
       "vox-graph-reader",
       "vox-kb-facets",

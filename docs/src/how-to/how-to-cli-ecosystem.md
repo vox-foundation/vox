@@ -5,6 +5,11 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-lsp/src/lib.rs"
+  - "crates/vox-package/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Ecosystem & Tooling
 
@@ -46,10 +51,10 @@ Ship a single statically-linked binary containing frontend + backend + SQLite:
 
 ```bash
 # Release build targeting Linux
-vox bundle app.vox --release --target x86_64-unknown-linux-musl
+vox bundle build --release --target x86_64-unknown-linux-musl
 
 # Debug build (default)
-vox bundle app.vox
+vox bundle build
 ```
 
 ### `vox test`
@@ -64,7 +69,7 @@ This compiles the test functions to Rust `#[test]` blocks and runs them with `ca
 
 ### `vox fmt`
 
-**Minimal binary today:** `vox fmt` **exits with an error** until `vox-fmt` matches the current AST. Formatting work lives in the `vox-fmt` crate.
+**Minimal binary today:** `vox fmt` **exits with an error** until the formatter (`crates/vox-cli/src/commands/fmt.rs`) matches the current AST.
 
 ```bash
 vox fmt app.vox
@@ -86,9 +91,9 @@ See [Language Server](#language-server-lsp) below for details.
 
 **`vox install` is removed** (no CLI subcommand). Use **`vox add`**, **`vox lock`**, **`vox sync`**, and **`vox pm`** per [`reference/cli.md`](../reference/cli.md); see the full mapping in [`pm-migration-2026.md`](../reference/pm-migration-2026.md).
 
-### `vox vendor`
+### Offline vendoring (`vox pm vendor`)
 
-Offline trees: use **`vox pm vendor`**. Populate `.vox_modules/dl/` with **`vox sync`** first.
+Offline trees: use **`vox pm vendor`** (no top-level `vendor` subcommand). Populate `.vox_modules/dl/` with **`vox sync`** first.
 
 ---
 

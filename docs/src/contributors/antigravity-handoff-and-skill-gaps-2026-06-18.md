@@ -35,19 +35,19 @@ Each plan task is tagged **`[PARALLEL-SAFE]`** or **`[SEQUENTIAL]`**:
 
 | Plan reference | In-repo path (use this) |
 | --- | --- |
-| Writing plans | `crates/vox-skills/skills/superpowers/writing-plans.skill.md` |
-| Subagent-driven execution | `crates/vox-skills/skills/superpowers/subagent-driven-development.skill.md` |
-| TDD (red-green-refactor) | `crates/vox-skills/skills/superpowers/test-driven-development.skill.md` |
-| Systematic debugging | `crates/vox-skills/skills/superpowers/systematic-debugging.skill.md` |
+| Writing plans | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| Subagent-driven execution | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| TDD (red-green-refactor) | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| Systematic debugging | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
 | Brainstorming | `crates/vox-skills/skills/superpowers/brainstorming.skill.md` (NOW NATIVE) |
-| Dispatching parallel agents | `crates/vox-skills/skills/superpowers/dispatching-parallel-agents.skill.md` (NOW NATIVE) |
-| Verification-before-completion | `crates/vox-skills/skills/superpowers/verification-before-completion.skill.md` (NOW NATIVE) |
-| Code review | `crates/vox-skills/skills/superpowers/requesting-code-review.skill.md` (NOW NATIVE) |
-| Git worktrees | `crates/vox-skills/skills/superpowers/using-git-worktrees.skill.md` (NOW NATIVE) |
+| Dispatching parallel agents | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| Verification-before-completion | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| Code review | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
+| Git worktrees | _(removed from `crates/vox-skills/skills/superpowers/`; load via Antigravity plugin/skill cache)_ |
 | Deep research | `crates/vox-skills/skills/superpowers/deep-research.skill.md` (NOW NATIVE) |
 | Research (lightweight web) | `crates/vox-skills/skills/superpowers/research.skill.md` (NOW NATIVE) |
 
-> **Update 2026-06-18:** all eleven skills are now in the Vox native library under `crates/vox-skills/skills/superpowers/`. Antigravity mounts repo skills from `.agents/skills/`; ensure that path resolves to (or symlinks/copies) `crates/vox-skills/skills/superpowers/` so Gemini can load every skill above. The §5 entries below are quick-reference summaries — the authoritative skill is the file.
+> **Update:** Only `brainstorming`, `deep-research`, `research`, `antigravity-pipeline`, and `delegate-gemini` currently ship as `.skill.md` files under `crates/vox-skills/skills/superpowers/`. The remaining skills referenced in §5 are loaded externally from the agent harness skill cache when available. The §5 entries below are quick-reference summaries.
 
 Policy the agent must obey throughout: `AGENTS.md` (root), plus the Vox-specific rules in `CLAUDE.md`/`GEMINI.md` — notably **VoxLang-first automation** (no `.ps1`/`.sh`/`.py`; use `vox run scripts/*.vox`), **never `cargo fmt --all`** (use `cargo fmt -p <crate>`), and **`.md` under `docs/src/` needs YAML frontmatter**.
 
@@ -60,7 +60,7 @@ These five skills are now native (paths in §4). The summaries below are a fast 
 ### 5.1 brainstorming
 
 **Use when:** a task requires a design choice the plan did not fully specify.
-**Do:** (1) State the decision in one sentence. (2) List 2–3 concrete options with one-line trade-offs. (3) Pick one and record *why* in a comment or commit message. **Do NOT** start coding until the choice is written down. For Gemini 3.5 Flash: never invent a fourth "clever" option that requires APIs you have not verified exist.
+**Do:** (1) State the decision in one sentence. (2) List 2–3 concrete options with one-line trade-offs. (3) Pick one and record _why_ in a comment or commit message. **Do NOT** start coding until the choice is written down. For Gemini 3.5 Flash: never invent a fourth "clever" option that requires APIs you have not verified exist.
 
 ### 5.2 dispatching-parallel-agents
 

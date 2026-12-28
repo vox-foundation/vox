@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/operations/catalog.v1.yaml"
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-cli/build.rs"
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-cli/src/command_catalog.rs"
 ---
 
 # Command compliance

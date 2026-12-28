@@ -3,6 +3,14 @@
 use crate::commands::diagnostics::doctor::common::Check;
 
 pub fn run(checks: &mut Vec<Check>) {
+    run_from(&std::env::current_dir().unwrap_or_default(), checks);
+}
+
+/// These rows lint contracts in the Vox source tree; users have none of them.
+fn run_from(start: &std::path::Path, checks: &mut Vec<Check>) {
+    if crate::contributor_mode::locate_workspace_root_from(start).is_none() {
+        return;
+    }
     let root = vox_repository::resolve_repo_root_for_ci();
 
     let ml_surface = root.join("contracts/cli/ml-cli-surface.v1.json");
@@ -29,6 +37,8 @@ pub fn run(checks: &mut Vec<Check>) {
         },
     ));
 
+    // Rationale: Read local git HEAD SHA to compare against graph-coverage built_at commit.
+    // vox-arch-check: allow git-exec
     let head_sha = std::process::Command::new("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(&root)
@@ -92,4 +102,17 @@ pub fn run(checks: &mut Vec<Check>) {
         graph_detail.0,
         graph_detail.1,
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract_lints_are_absent_outside_a_checkout() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let mut checks = Vec::new();
+        run_from(tmp.path(), &mut checks);
+        assert!(checks.is_empty());
+    }
 }

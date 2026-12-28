@@ -52,11 +52,11 @@ Shared local-first retrieval execution for MCP, orchestrator, CLI, and A2A bridg
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
+| [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-kb-facets`](./vox-kb-facets.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
-| [`vox-crypto`](./vox-crypto.generated.md) | Development |
 
 ## Public API Surface
 

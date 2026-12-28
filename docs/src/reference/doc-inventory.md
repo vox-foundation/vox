@@ -5,6 +5,9 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-doc-inventory/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Doc inventory verifier (SSOT)

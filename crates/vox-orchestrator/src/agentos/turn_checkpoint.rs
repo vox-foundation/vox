@@ -169,6 +169,8 @@ fn reverse(
         }
     }
 
+    // Edited outside the rewound turns at any point: leave the whole file alone.
+    source.retain(|path, _| !skipped.contains(path));
     let mut steps = Vec::new();
     for (path, rev) in source {
         let target = entry(root, &rev, &path)?;
@@ -424,6 +426,27 @@ mod tests {
         let out = undo_rewind_files(dir, "s1", 3, &open).unwrap().unwrap();
         assert_eq!(out.restored, ["d", "d/sub/x"]);
         assert!(dir.join("d/sub/x").exists());
+    }
+
+    #[test]
+    fn a_hand_edit_between_two_rewound_turns_leaves_the_file_alone() {
+        let tmp = repo();
+        let dir = tmp.path();
+        let write = |text: &str| std::fs::write(dir.join("a.txt"), text).unwrap();
+        write("a0\n");
+        Git::run_git(dir, None, &["add", "-A"]).unwrap();
+        Git::run_git(dir, None, &["commit", "-qm", "base"]).unwrap();
+        turn(dir, 1, || write("turn one\n"));
+        write("by hand\n");
+        turn(dir, 3, || write("turn two\n"));
+
+        let out = rewind_files(dir, "s1", 0, 1, &open).unwrap().unwrap();
+        assert!(out.restored.is_empty(), "{out:?}");
+        assert_eq!(out.skipped, ["a.txt"]);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("a.txt")).unwrap(),
+            "turn two\n"
+        );
     }
 
     #[test]

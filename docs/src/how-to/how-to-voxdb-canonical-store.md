@@ -5,6 +5,9 @@ category: "How-To Guides"
 training_eligible: false
 
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Canonical VoxDB / Codex store

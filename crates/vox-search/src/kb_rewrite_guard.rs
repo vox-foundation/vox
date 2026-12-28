@@ -49,8 +49,84 @@ pub struct RewriteGuardReport {
     pub body_outside_summary_untouched: bool,
     pub retired_surface_violations: Vec<String>,
     pub dropped_numbers: Vec<String>,
+    #[serde(default)]
+    pub uncited_new_numbers: Vec<String>,
     pub dropped_negations: Vec<String>,
     pub unresolved_backtick_tokens: Vec<String>,
+}
+
+fn is_wildcard_number(n: &str) -> bool {
+    matches!(n, "0" | "1")
+}
+
+/// Evaluate numeric grounding between original and rewritten text against `cited_numbers`.
+/// Returns `(unjustified_dropped_numbers, uncited_new_numbers)`.
+///
+/// Rules:
+/// - Every newly introduced number (`new_nums \ orig_nums`) MUST exist in `cited_numbers`.
+/// - Dropped numbers (`orig_nums \ new_nums`) are never excused by pre-existing numbers or by
+///   wildcard literals (`"0"` / `"1"`) appearing in cited code; non-wildcard dropped numbers
+///   require at least as many distinct non-wildcard newly introduced cited replacements, and
+///   zero uncited new numbers may be fabricated.
+fn check_numeric_grounding(
+    orig_nums: &BTreeSet<String>,
+    new_nums: &BTreeSet<String>,
+    cited_numbers: &BTreeSet<String>,
+) -> (Vec<String>, Vec<String>) {
+    let added: Vec<&String> = new_nums.difference(orig_nums).collect();
+    let uncited_new: Vec<String> = added
+        .iter()
+        .filter(|n| !cited_numbers.contains(**n))
+        .map(|n| (*n).clone())
+        .collect();
+
+    let non_wildcard_cited_added_count = added
+        .iter()
+        .filter(|n| cited_numbers.contains(**n) && !is_wildcard_number(n.as_str()))
+        .count();
+    let wildcard_cited_added = added
+        .iter()
+        .any(|n| cited_numbers.contains(*n) && is_wildcard_number(n.as_str()));
+
+    let mut non_wildcard_drops = Vec::new();
+    let mut wildcard_drops = Vec::new();
+    for d in orig_nums.difference(new_nums) {
+        if is_wildcard_number(d.as_str()) {
+            wildcard_drops.push(d.clone());
+        } else {
+            non_wildcard_drops.push(d.clone());
+        }
+    }
+
+    if non_wildcard_drops.is_empty() && wildcard_drops.is_empty() {
+        return (Vec::new(), uncited_new);
+    }
+
+    if !uncited_new.is_empty() {
+        let mut all_dropped = non_wildcard_drops;
+        all_dropped.extend(wildcard_drops);
+        all_dropped.sort();
+        return (all_dropped, uncited_new);
+    }
+
+    let mut dropped_numbers = Vec::new();
+    let non_wildcard_covered = non_wildcard_drops.len() <= non_wildcard_cited_added_count;
+    let remaining_non_wildcard_budget = if non_wildcard_covered {
+        non_wildcard_cited_added_count.saturating_sub(non_wildcard_drops.len())
+    } else {
+        dropped_numbers.extend(non_wildcard_drops);
+        0
+    };
+
+    if !wildcard_drops.is_empty()
+        && !wildcard_cited_added
+        && remaining_non_wildcard_budget < wildcard_drops.len()
+    {
+        dropped_numbers.extend(wildcard_drops);
+    }
+
+    dropped_numbers.sort();
+    (dropped_numbers, uncited_new)
 }
 
 /// Verify a page-one summary rewrite with optional citation-justified numbers (`D-05`).
@@ -83,20 +159,8 @@ pub fn verify_page_one_rewrite_with_cited_numbers(
 
     let orig_nums = extract_numeric_tokens(&orig_summary);
     let new_nums = extract_numeric_tokens(&new_summary);
-    // Any dropped number from orig_nums is flagged unless justified by cited_numbers in new_nums
-    // Specifically: if a number was dropped, it is allowed IF new_nums contains at least one number from cited_numbers
-    // or if the dropped number itself is accounted for, or simply: dropped numbers not justified by cited_numbers.
-    // D-05: "ALLOWS a numeric literal change (e.g. 32 -> 33) when cited_numbers extracted from on-disk [path:Lstart-Lend] spans contains 33."
-    // Also: "new_nums.iter().any(|n| cited_numbers.contains(n))" justifies the numeric replacement!
-    let dropped_numbers: Vec<String> = orig_nums
-        .difference(&new_nums)
-        .filter(|dropped| {
-            // If the rewritten summary introduced a number from cited_numbers, the numeric change is justified.
-            let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
-            !has_cited_replacement && !cited_numbers.contains(*dropped)
-        })
-        .cloned()
-        .collect();
+    let (dropped_numbers, uncited_new_numbers) =
+        check_numeric_grounding(&orig_nums, &new_nums, cited_numbers);
 
     let orig_negs = extract_negation_tokens(&orig_summary);
     let new_negs = extract_negation_tokens(&new_summary);
@@ -114,6 +178,7 @@ pub fn verify_page_one_rewrite_with_cited_numbers(
         && !new_summary.is_empty()
         && retired_surface_violations.is_empty()
         && dropped_numbers.is_empty()
+        && uncited_new_numbers.is_empty()
         && dropped_negations.is_empty()
         && unresolved_backtick_tokens.is_empty();
 
@@ -123,6 +188,7 @@ pub fn verify_page_one_rewrite_with_cited_numbers(
         body_outside_summary_untouched,
         retired_surface_violations,
         dropped_numbers,
+        uncited_new_numbers,
         dropped_negations,
         unresolved_backtick_tokens,
     }
@@ -177,8 +243,19 @@ fn split_summary_and_body(md: &str) -> (String, String, String) {
     (body.trim().to_string(), String::new(), String::new())
 }
 
+fn strip_line_range_citations(text: &str) -> String {
+    static CITATION_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = CITATION_RE.get_or_init(|| {
+        regex::Regex::new(r"(?:\[[^\s\[\]]+:L\d+(?:-L\d+)?\]|[^\s()\[\]]+#L\d+(?:-L\d+)?)")
+            .expect("valid line-range citation regex")
+    });
+    re.replace_all(text, " ").into_owned()
+}
+
 fn extract_numeric_tokens(text: &str) -> BTreeSet<String> {
-    text.split(|c: char| !c.is_ascii_digit() && c != '.')
+    let cleaned = strip_line_range_citations(text);
+    cleaned
+        .split(|c: char| !c.is_ascii_digit() && c != '.')
         .map(|s| s.trim_matches('.'))
         .filter(|s| !s.is_empty() && s.chars().any(|c| c.is_ascii_digit()))
         .map(str::to_string)
@@ -372,19 +449,13 @@ pub fn verify_section_rewrite(
         )
         .collect();
 
-    // Number preservation in the edited section:
-    // If a number present in orig_edited_text is missing from new_edited_text,
-    // it is flagged unless new_edited_text contains a number from cited_numbers, or cited_numbers contains it.
+    // Number preservation and grounding in the edited section:
+    // Every newly introduced number must exist in `cited_numbers`, and `"0"`/`"1"` cannot act as
+    // universal wildcards excusing unrelated dropped numbers.
     let orig_nums = extract_numeric_tokens(&orig_edited_text);
     let new_nums = extract_numeric_tokens(&new_edited_text);
-    let dropped_numbers: Vec<String> = orig_nums
-        .difference(&new_nums)
-        .filter(|dropped| {
-            let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
-            !has_cited_replacement && !cited_numbers.contains(*dropped)
-        })
-        .cloned()
-        .collect();
+    let (dropped_numbers, uncited_new_numbers) =
+        check_numeric_grounding(&orig_nums, &new_nums, cited_numbers);
 
     let orig_negs = extract_negation_tokens(&orig_edited_text);
     let new_negs = extract_negation_tokens(&new_edited_text);
@@ -404,6 +475,7 @@ pub fn verify_section_rewrite(
         && !touches_summary_block
         && retired_surface_violations.is_empty()
         && dropped_numbers.is_empty()
+        && uncited_new_numbers.is_empty()
         && dropped_negations.is_empty()
         && unresolved_backtick_tokens.is_empty();
 
@@ -415,6 +487,7 @@ pub fn verify_section_rewrite(
             && !touches_summary_block,
         retired_surface_violations,
         dropped_numbers,
+        uncited_new_numbers,
         dropped_negations,
         unresolved_backtick_tokens,
     }
@@ -715,5 +788,73 @@ mod tests {
             rep_page_good.passed,
             "page rewrite with cited numbers should pass: {rep_page_good:?}"
         );
+    }
+
+    #[test]
+    fn numeric_guard_rejects_zero_one_wildcard_bypass_and_uncited_new_numbers() {
+        let allowed = BTreeSet::new();
+        let zero_one_cited: BTreeSet<String> =
+            ["0".to_string(), "1".to_string()].into_iter().collect();
+
+        // 1. Pre-existing "0" in cited code must NOT excuse dropping "32" in summary or section
+        let orig_page = "# Page\n<!-- kb:summary -->\nLimit is 32 requests with 0 retries.\n<!-- /kb:summary -->\n";
+        let dropped_page = "# Page\n<!-- kb:summary -->\nLimit is unlimited with 0 retries.\n<!-- /kb:summary -->\n";
+        let rep_preexisting = verify_page_one_rewrite_with_cited_numbers(
+            orig_page,
+            dropped_page,
+            &allowed,
+            &zero_one_cited,
+        );
+        assert!(
+            !rep_preexisting.passed,
+            "pre-existing 0 in cited code must not excuse dropping 32: {rep_preexisting:?}"
+        );
+        assert_eq!(rep_preexisting.dropped_numbers, vec!["32"]);
+
+        // 2. Newly introduced "0" or "1" from cited code must NOT excuse dropping unrelated "32"
+        let orig_sec = "# Page\n\nLimit is 32 requests and timeout is 60 seconds.\n";
+        let replace_with_one = "# Page\n\nLimit is 1 request and timeout is 60 seconds.\n";
+        let rep_one =
+            verify_section_rewrite(orig_sec, replace_with_one, 3, 3, &allowed, &zero_one_cited);
+        assert!(
+            !rep_one.passed,
+            "introducing 1 from cited code must not act as wildcard excusing dropped 32: {rep_one:?}"
+        );
+        assert_eq!(rep_one.dropped_numbers, vec!["32"]);
+
+        let replace_with_zero = "# Page\n\nLimit is 0 requests and timeout is 60 seconds.\n";
+        let rep_zero =
+            verify_section_rewrite(orig_sec, replace_with_zero, 3, 3, &allowed, &zero_one_cited);
+        assert!(
+            !rep_zero.passed,
+            "introducing 0 from cited code must not act as wildcard excusing dropped 32: {rep_zero:?}"
+        );
+        assert_eq!(rep_zero.dropped_numbers, vec!["32"]);
+
+        // 3. Newly introduced uncited number (e.g. 999 alongside cited 33) must be rejected
+        let cited_33: BTreeSet<String> = ["33".to_string()].into_iter().collect();
+        let fabricated_sec = "# Page\n\nLimit is 33 requests and timeout is 999 seconds.\n";
+        let rep_fab = verify_section_rewrite(orig_sec, fabricated_sec, 3, 3, &allowed, &cited_33);
+        assert!(
+            !rep_fab.passed,
+            "uncited new number 999 must be rejected: {rep_fab:?}"
+        );
+        assert_eq!(rep_fab.uncited_new_numbers, vec!["999"]);
+
+        // 4. One cited replacement (33) must not excuse dropping two numbers (32 and 60)
+        let double_drop = "# Page\n\nLimit is 33 requests.\n";
+        let rep_double = verify_section_rewrite(orig_sec, double_drop, 3, 3, &allowed, &cited_33);
+        assert!(
+            !rep_double.passed,
+            "single cited replacement must not excuse dropping multiple numbers: {rep_double:?}"
+        );
+        assert_eq!(rep_double.dropped_numbers, vec!["32", "60"]);
+
+        // 5. Introducing a new uncited number when original had no numbers must fail
+        let no_num_orig = "# Page\n\nPipeline uses default timeout.\n";
+        let no_num_new = "# Page\n\nPipeline uses 999 second timeout.\n";
+        let rep_no_num = verify_section_rewrite(no_num_orig, no_num_new, 3, 3, &allowed, &cited_33);
+        assert!(!rep_no_num.passed);
+        assert_eq!(rep_no_num.uncited_new_numbers, vec!["999"]);
     }
 }
