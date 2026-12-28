@@ -149,9 +149,11 @@ mod tests {
 
     #[tokio::test]
     async fn observer_loop_exits_cleanly_on_shutdown_signal() {
-        let mut cfg = crate::config::OrchestratorConfig::default();
-        cfg.observer_enabled = true;
-        cfg.observer_poll_interval_ms = 50;
+        let cfg = crate::config::OrchestratorConfig {
+            observer_enabled: true,
+            observer_poll_interval_ms: 50,
+            ..Default::default()
+        };
         let orch = Arc::new(Orchestrator::new(cfg));
         let (tx, rx) = tokio::sync::watch::channel(false);
         let handle = tokio::spawn(run_observer_loop_with_shutdown(orch, rx));
