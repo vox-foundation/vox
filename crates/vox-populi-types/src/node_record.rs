@@ -45,6 +45,9 @@ pub struct NodeRecord {
     /// When true, scheduler should not place new work here (drain-only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maintenance: Option<bool>,
+    /// When true, node is operator-paused (distinct from maintenance drain and quarantine).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<bool>,
     /// When set and `maintenance` is true, maintenance is treated as cleared at this
     /// Unix ms (lazy sweep + gate checks).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,6 +107,12 @@ pub struct NodeRecord {
     pub cpu_usage_pct: Option<f32>,
     /// Available system memory in bytes for Wave 5 resource-aware scheduling.
     pub memory_free_bytes: Option<u64>,
+    /// Available disk space on the worker in megabytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk_free_mb: Option<u64>,
+    /// Measured packet loss percentage (0.0–100.0).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packet_loss_pct: Option<f32>,
     /// The user ID of the node owner (assigned securely from the join token).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_vox_user_id: Option<String>,
@@ -120,6 +129,14 @@ pub struct NodeRecord {
     /// `None` means no failures occurred, or the summary was not produced by a pipeline run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probe_failures: Option<Vec<String>>,
+}
+
+impl NodeRecord {
+    /// Whether this node is currently paused by an operator (distinct from maintenance and quarantine).
+    #[must_use]
+    pub fn is_paused(&self) -> bool {
+        self.paused.unwrap_or(false)
+    }
 }
 
 /// Serializable registry file (`.vox/cache/populi/local-registry.json`).
@@ -333,5 +350,26 @@ mod merge_tests {
         let incoming = file(1, None, vec![node("y", 100, "remote")]);
         let merged = merge_registry_by_last_seen(local, incoming);
         assert_eq!(merged.nodes[0].version, "local");
+    }
+
+    #[test]
+    fn paused_node_distinct_from_maintenance_and_quarantined() {
+        let mut n = node("n1", 100, "0.9.0");
+        assert!(!n.is_paused());
+        assert_eq!(n.maintenance, None);
+        assert_eq!(n.quarantined, None);
+
+        n.paused = Some(true);
+        assert!(n.is_paused());
+        assert!(!node_maintenance_blocks_new_work(100, &n));
+        assert_ne!(n.quarantined, Some(true));
+
+        // Maintenance or quarantine alone must not report as paused.
+        let mut m = node("n2", 100, "0.9.0");
+        m.maintenance = Some(true);
+        m.quarantined = Some(true);
+        assert!(!m.is_paused());
+        assert!(node_maintenance_blocks_new_work(100, &m));
+        assert_eq!(m.quarantined, Some(true));
     }
 }

@@ -16,7 +16,8 @@ mod nodes;
 // Re-export everything visible to `transport/` (same as the old flat `handlers.rs`).
 // Handler functions must be pub(crate) in their modules so they can be re-exported here.
 pub(super) use a2a::{
-    a2a_ack, a2a_inbox, a2a_lease_renew, admin_maintenance, admin_quarantine, deliver_a2a,
+    a2a_ack, a2a_inbox, a2a_lease_renew, admin_maintenance, admin_pause, admin_quarantine,
+    deliver_a2a,
 };
 pub(super) use dispatch::{dispatch_results_poll, dispatch_script, execute_on_worker, queue_stats};
 pub(super) use federation::{federation_announce, federation_directory};

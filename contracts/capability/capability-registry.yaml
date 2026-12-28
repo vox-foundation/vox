@@ -24184,6 +24184,22 @@ curated:
   mcp_tool: vox_memory_store
   cli_path: null
   parameters: null
+- id: mcp.vox_mesh_discover_peers
+  title: Mesh Discover Peers
+  description_human: null
+  description_model: Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_mesh_discover_peers
+  cli_path: null
+  parameters: null
 - id: mcp.vox_mesh_dispatch
   title: Mesh Dispatch
   description_human: null
@@ -24198,6 +24214,38 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_mesh_dispatch
+  cli_path: null
+  parameters: null
+- id: mcp.vox_mesh_mint_token
+  title: Mesh Mint Token
+  description_human: null
+  description_model: Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_mesh_mint_token
+  cli_path: null
+  parameters: null
+- id: mcp.vox_mesh_node_lifecycle
+  title: Mesh Node Lifecycle
+  description_human: null
+  description_model: Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_mesh_node_lifecycle
   cli_path: null
   parameters: null
 - id: mcp.vox_mesh_nodes
@@ -24230,6 +24278,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_mesh_queue_stats
+  cli_path: null
+  parameters: null
+- id: mcp.vox_mesh_revoke_token
+  title: Mesh Revoke Token
+  description_human: null
+  description_model: Revoke a previously minted mesh enrollment token by token_id.
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: false
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_mesh_revoke_token
   cli_path: null
   parameters: null
 - id: mcp.vox_models_preference_set

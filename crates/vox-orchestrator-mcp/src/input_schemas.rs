@@ -360,6 +360,10 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_mesh_nodes" => {}
         "vox_mesh_queue_stats" => {}
         "vox_mesh_dispatch" => {}
+        "vox_mesh_mint_token" => {}
+        "vox_mesh_revoke_token" => {}
+        "vox_mesh_discover_peers" => {}
+        "vox_mesh_node_lifecycle" => {}
         "vox_plugin_list" => {}
         "vox_plugin_catalog" => {}
         "vox_plugin_info" => {}

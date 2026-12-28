@@ -55,15 +55,18 @@ pub fn auth_allows_deliver(ctx: &PopuliAuthContext) -> bool {
 }
 
 /// Admin-only routes (mesh legacy token or `VOX_MESH_ADMIN_TOKEN`).
+///
+/// Peer `NodeSignature` auth is strictly worker-plane; it must never mutate
+/// cluster-wide admin controls (pause/quarantine/maintenance/lease-revoke).
 #[must_use]
 pub fn auth_allows_admin_route(ctx: &PopuliAuthContext) -> bool {
     match ctx {
         PopuliAuthContext::FullAccess => true,
         PopuliAuthContext::Role(PopuliBearerRole::Mesh)
-        | PopuliAuthContext::Role(PopuliBearerRole::Admin)
-        | PopuliAuthContext::NodeSignature { .. } => true,
+        | PopuliAuthContext::Role(PopuliBearerRole::Admin) => true,
         PopuliAuthContext::Role(PopuliBearerRole::Worker)
-        | PopuliAuthContext::Role(PopuliBearerRole::Submitter) => false,
+        | PopuliAuthContext::Role(PopuliBearerRole::Submitter)
+        | PopuliAuthContext::NodeSignature { .. } => false,
     }
 }
 
@@ -351,6 +354,22 @@ mod semcov_behavior_tests {
         assert!(
             !auth_allows_admin_route(&sub),
             "submitter must be rejected from admin routes"
+        );
+    }
+
+    #[test]
+    fn node_signature_cannot_access_admin_routes() {
+        let peer = PopuliAuthContext::NodeSignature {
+            node_id: "peer-1".to_string(),
+            pubkey_hex: "aa".repeat(32),
+        };
+        assert!(
+            auth_allows_worker_plane(&peer),
+            "authenticated peer may use worker plane"
+        );
+        assert!(
+            !auth_allows_admin_route(&peer),
+            "authenticated peer must NOT access admin routes"
         );
     }
 

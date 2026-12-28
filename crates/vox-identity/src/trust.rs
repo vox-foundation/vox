@@ -84,7 +84,45 @@ impl TrustedNodeRegistry {
         }
         let vec: Vec<&TrustedNode> = nodes.values().collect();
         let data = serde_json::to_string_pretty(&vec)?;
-        fs::write(path, data)?;
+        let nonce = vox_crypto::hex_encode(&vox_crypto::random_bytes_32());
+        let file_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("trusted_nodes.json");
+        let tmp = path.with_file_name(format!(
+            ".{file_name}.{}.{}.tmp",
+            std::process::id(),
+            &nonce[..12]
+        ));
+        let write_res: std::io::Result<()> = (|| {
+            #[cfg(unix)]
+            {
+                use std::io::Write as _;
+                use std::os::unix::fs::OpenOptionsExt as _;
+                let mut f = fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&tmp)?;
+                f.write_all(data.as_bytes())?;
+                f.sync_all()?;
+            }
+            #[cfg(not(unix))]
+            {
+                use std::io::Write as _;
+                let mut f = fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&tmp)?;
+                f.write_all(data.as_bytes())?;
+                f.sync_all()?;
+            }
+            fs::rename(&tmp, path)
+        })();
+        if write_res.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        write_res?;
         Ok(())
     }
 
@@ -198,5 +236,19 @@ mod tests {
         reg.add("keyless".into(), String::new(), None).expect("add");
 
         assert!(reg.lookup_by_pubkey_hex("").is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn save_writes_owner_only_permissions_and_cleans_temp_file() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("trusted_nodes.json");
+        TrustedNodeRegistry::at(path.clone())
+            .add("node-priv".into(), "11".repeat(32), Some("host".into()))
+            .expect("add");
+        let mode = fs::metadata(&path).expect("metadata").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "trusted_nodes.json must be owner-only (0600)");
+        assert!(!path.with_extension("json.tmp").exists());
     }
 }

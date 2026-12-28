@@ -276,6 +276,417 @@ pub struct AdminMaintenanceRequest {
     pub maintenance_for_ms: Option<u64>,
 }
 
+/// Operator pause toggle (distinct from maintenance drain and quarantine).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminPauseRequest {
+    /// `NodeRecord::id`.
+    pub node_id: String,
+    /// When true, scheduler skips this node for new dispatches.
+    pub paused: bool,
+}
+
+/// Persisted operator overrides for a node id so heartbeats never clobber admin state
+/// and removed nodes are not resurrected by late heartbeats.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeOverrideEntry {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paused: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarantined: Option<bool>,
+    #[serde(default)]
+    pub removed: bool,
+}
+
+/// Atomic JSON write-through store for [`NodeOverrideEntry`] records.
+#[derive(Debug, Clone)]
+pub struct NodeOverrideStore {
+    entries: Arc<std::sync::RwLock<std::collections::BTreeMap<String, NodeOverrideEntry>>>,
+    persist_path: Option<PathBuf>,
+}
+
+impl NodeOverrideStore {
+    /// Default on-disk path (`~/.vox/cache/populi/node-overrides.json`).
+    #[must_use]
+    pub fn default_path() -> PathBuf {
+        vox_config::paths::dot_vox_user_dir()
+            .join("cache")
+            .join("populi")
+            .join("node-overrides.json")
+    }
+
+    /// In-memory-only store (safe for unit tests without touching `~/.vox`).
+    #[must_use]
+    pub fn in_memory() -> Self {
+        Self {
+            entries: Arc::new(std::sync::RwLock::new(std::collections::BTreeMap::new())),
+            persist_path: None,
+        }
+    }
+
+    /// Load persisted overrides from `path` (or start empty if missing/unparseable)
+    /// and write through future updates atomically.
+    #[must_use]
+    pub fn load_or_new(path: PathBuf) -> Self {
+        let map = if path.is_file() {
+            std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .unwrap_or_default()
+        } else {
+            std::collections::BTreeMap::new()
+        };
+        Self {
+            entries: Arc::new(std::sync::RwLock::new(map)),
+            persist_path: Some(path),
+        }
+    }
+
+    #[must_use]
+    pub fn get(&self, node_id: &str) -> Option<NodeOverrideEntry> {
+        self.entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(node_id)
+            .cloned()
+    }
+
+    pub fn set_paused(&self, node_id: &str, paused: bool) {
+        self.mutate(node_id, |entry| {
+            entry.paused = Some(paused);
+        });
+    }
+
+    pub fn set_maintenance(&self, node_id: &str, maintenance: bool) {
+        self.mutate(node_id, |entry| {
+            entry.maintenance = Some(maintenance);
+        });
+    }
+
+    pub fn set_quarantined(&self, node_id: &str, quarantined: bool) {
+        self.mutate(node_id, |entry| {
+            entry.quarantined = Some(quarantined);
+        });
+    }
+
+    pub fn mark_removed(&self, node_id: &str) {
+        self.mutate(node_id, |entry| {
+            entry.removed = true;
+        });
+    }
+
+    /// Clear a `removed` tombstone so an administrator can re-admit a node.
+    pub fn clear_removed(&self, node_id: &str) {
+        self.mutate(node_id, |entry| {
+            entry.removed = false;
+        });
+    }
+
+    fn mutate(&self, node_id: &str, f: impl FnOnce(&mut NodeOverrideEntry)) {
+        let snapshot = {
+            let mut guard = self.entries.write().unwrap_or_else(|e| e.into_inner());
+            let entry = guard.entry(node_id.to_string()).or_default();
+            f(entry);
+            self.persist_path.as_ref().map(|_| guard.clone())
+        };
+        if let (Some(path), Some(map)) = (&self.persist_path, snapshot) {
+            Self::persist_atomic(path, &map);
+        }
+    }
+
+    fn persist_atomic(
+        path: &std::path::Path,
+        map: &std::collections::BTreeMap<String, NodeOverrideEntry>,
+    ) {
+        let Ok(json) = serde_json::to_string_pretty(map) else {
+            return;
+        };
+        if let Err(e) = write_private_atomic(path, &json) {
+            tracing::warn!(path = %path.display(), error = %e, "node override persist failed");
+        }
+    }
+}
+
+/// Write UTF-8 content atomically with owner-only permissions (`0o600` on Unix)
+/// using a unique per-write temporary file created with `create_new(true)`.
+fn write_private_atomic(path: &std::path::Path, content: &str) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let nonce = vox_crypto::hex_encode(&vox_crypto::random_bytes_32());
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("state.json");
+    let tmp = path.with_file_name(format!(
+        ".{file_name}.{}.{}.tmp",
+        std::process::id(),
+        &nonce[..12]
+    ));
+    let write_res: std::io::Result<()> = (|| {
+        #[cfg(unix)]
+        {
+            use std::io::Write as _;
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&tmp)?;
+            f.write_all(content.as_bytes())?;
+            f.sync_all()?;
+        }
+        #[cfg(not(unix))]
+        {
+            use std::io::Write as _;
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)?;
+            f.write_all(content.as_bytes())?;
+            f.sync_all()?;
+        }
+        std::fs::rename(&tmp, path)
+    })();
+    if write_res.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    write_res
+}
+
+/// Persisted metadata for a single-use enrollment token (BLAKE3 digest only; never plaintext).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnrollmentTokenRecord {
+    pub token_id: String,
+    pub token_blake3_hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub created_unix_ms: u64,
+    pub expires_unix_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consumed_unix_ms: Option<u64>,
+    #[serde(default)]
+    pub revoked: bool,
+}
+
+/// Single-use, TTL-bounded enrollment token store keeping only BLAKE3 digests via `vox_crypto::secure_hash`.
+#[derive(Debug, Clone, Default)]
+pub struct EnrollmentTokenStore {
+    records: Arc<std::sync::RwLock<Vec<EnrollmentTokenRecord>>>,
+    persist_path: Option<PathBuf>,
+}
+
+impl EnrollmentTokenStore {
+    /// Default on-disk path (`~/.vox/cache/populi/enrollment-tokens.json`, BLAKE3 digests only).
+    #[must_use]
+    pub fn default_path() -> PathBuf {
+        vox_config::paths::dot_vox_user_dir()
+            .join("cache")
+            .join("populi")
+            .join("enrollment-tokens.json")
+    }
+
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Load persisted BLAKE3-only enrollment token records from `path` and write through future mutations.
+    #[must_use]
+    pub fn load_or_new(path: PathBuf) -> Self {
+        let records = if path.is_file() {
+            std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        Self {
+            records: Arc::new(std::sync::RwLock::new(records)),
+            persist_path: Some(path),
+        }
+    }
+
+    fn reload_if_persisted_locked(&self, guard: &mut Vec<EnrollmentTokenRecord>) {
+        let Some(path) = &self.persist_path else {
+            return;
+        };
+        if !path.is_file() {
+            return;
+        }
+        if let Ok(raw) = std::fs::read_to_string(path)
+            && let Ok(disk_records) = serde_json::from_str::<Vec<EnrollmentTokenRecord>>(&raw)
+        {
+            *guard = disk_records;
+        }
+    }
+
+    fn persist_snapshot_locked(&self, snapshot: &[EnrollmentTokenRecord]) {
+        let Some(path) = &self.persist_path else {
+            return;
+        };
+        let Ok(json) = serde_json::to_string_pretty(snapshot) else {
+            return;
+        };
+        if let Err(e) = write_private_atomic(path, &json) {
+            tracing::warn!(path = %path.display(), error = %e, "enrollment token persist failed");
+        }
+    }
+
+    /// Mint a new single-use enrollment token valid for `ttl_secs`, returning `(plaintext_token, record)`.
+    /// Only the BLAKE3 digest of `plaintext_token` is stored.
+    #[must_use]
+    pub fn mint(&self, ttl_secs: u64, label: Option<String>) -> (String, EnrollmentTokenRecord) {
+        self.mint_at(ttl_secs, label, crate::now_ms())
+    }
+
+    /// Deterministic clock variant of [`Self::mint`] for tests.
+    #[must_use]
+    pub fn mint_at(
+        &self,
+        ttl_secs: u64,
+        label: Option<String>,
+        now_ms: u64,
+    ) -> (String, EnrollmentTokenRecord) {
+        let plaintext = format!(
+            "vox_enr_{}",
+            vox_crypto::hex_encode(&vox_crypto::random_bytes_32())
+        );
+        let token_id = format!(
+            "enr-{}",
+            &vox_crypto::hex_encode(&vox_crypto::random_bytes_32())[..12]
+        );
+        let digest = vox_crypto::secure_hash(plaintext.as_bytes());
+        let token_blake3_hex = vox_crypto::hex_encode(&digest);
+        let record = EnrollmentTokenRecord {
+            token_id,
+            token_blake3_hex,
+            label,
+            created_unix_ms: now_ms,
+            expires_unix_ms: now_ms.saturating_add(ttl_secs.saturating_mul(1000)),
+            consumed_unix_ms: None,
+            revoked: false,
+        };
+        let mut guard = self.records.write().unwrap_or_else(|e| e.into_inner());
+        self.reload_if_persisted_locked(&mut guard);
+        if guard.len() > 1024 {
+            guard.retain(|r| {
+                !r.revoked && r.consumed_unix_ms.is_none() && now_ms < r.expires_unix_ms
+            });
+        }
+        guard.push(record.clone());
+        self.persist_snapshot_locked(&guard);
+        (plaintext, record)
+    }
+
+    /// Validate and consume `plaintext_token` at `now_ms`. Enforces TTL expiry, revocation, and single-use.
+    pub fn consume(
+        &self,
+        plaintext_token: &str,
+        now_ms: u64,
+    ) -> Result<EnrollmentTokenRecord, String> {
+        let digest_hex =
+            vox_crypto::hex_encode(&vox_crypto::secure_hash(plaintext_token.trim().as_bytes()));
+        let mut guard = self.records.write().unwrap_or_else(|e| e.into_inner());
+        self.reload_if_persisted_locked(&mut guard);
+        if guard.len() > 1024 {
+            guard.retain(|r| {
+                !r.revoked && r.consumed_unix_ms.is_none() && now_ms < r.expires_unix_ms
+            });
+        }
+        let Some(rec) = guard
+            .iter_mut()
+            .find(|r| auth::bearer_token_eq(&r.token_blake3_hex, &digest_hex))
+        else {
+            return Err("unknown enrollment token".to_string());
+        };
+        if rec.revoked {
+            return Err("enrollment token revoked".to_string());
+        }
+        if rec.consumed_unix_ms.is_some() {
+            return Err("enrollment token already consumed".to_string());
+        }
+        if now_ms >= rec.expires_unix_ms {
+            return Err("enrollment token expired".to_string());
+        }
+        rec.consumed_unix_ms = Some(now_ms);
+        let cloned = rec.clone();
+        self.persist_snapshot_locked(&guard);
+        Ok(cloned)
+    }
+
+    /// Revoke a token by `token_id`. Returns `true` if a live token was revoked.
+    pub fn revoke(&self, token_id: &str) -> bool {
+        let mut guard = self.records.write().unwrap_or_else(|e| e.into_inner());
+        self.reload_if_persisted_locked(&mut guard);
+        let mut did_revoke = false;
+        if let Some(rec) = guard.iter_mut().find(|r| r.token_id == token_id)
+            && !rec.revoked
+        {
+            rec.revoked = true;
+            did_revoke = true;
+        }
+        if did_revoke {
+            self.persist_snapshot_locked(&guard);
+        }
+        did_revoke
+    }
+
+    /// Return all unrevoked, unconsumed tokens whose TTL has not expired at `now_ms`.
+    #[must_use]
+    pub fn list_active(&self, now_ms: u64) -> Vec<EnrollmentTokenRecord> {
+        let mut guard = self.records.write().unwrap_or_else(|e| e.into_inner());
+        self.reload_if_persisted_locked(&mut guard);
+        guard
+            .iter()
+            .filter(|r| !r.revoked && r.consumed_unix_ms.is_none() && now_ms < r.expires_unix_ms)
+            .cloned()
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod enrollment_token_store_tests {
+    #[test]
+    fn enrollment_token_ttl_expiry_single_use_and_blake3_only_storage() {
+        let store = super::EnrollmentTokenStore::new();
+        let t0 = 1_700_000_000_000u64;
+
+        let (tok_use, rec_use) = store.mint_at(60, Some("worker-a".into()), t0);
+        let (tok_exp, rec_exp) = store.mint_at(10, Some("worker-b".into()), t0);
+        let (tok_rev, rec_rev) = store.mint_at(60, Some("worker-c".into()), t0);
+
+        let serialized = serde_json::to_string(&rec_use).expect("serialize record");
+        assert!(
+            !serialized.contains(&tok_use),
+            "plaintext enrollment token must never be stored"
+        );
+        let expected_digest = vox_crypto::hex_encode(&vox_crypto::secure_hash(tok_use.as_bytes()));
+        assert_eq!(rec_use.token_blake3_hex, expected_digest);
+
+        assert_eq!(store.list_active(t0 + 1_000).len(), 3);
+
+        let consumed = store
+            .consume(&tok_use, t0 + 5_000)
+            .expect("first consume succeeds");
+        assert_eq!(consumed.token_id, rec_use.token_id);
+        assert_eq!(consumed.consumed_unix_ms, Some(t0 + 5_000));
+        let replay = store.consume(&tok_use, t0 + 6_000);
+        assert!(replay.is_err(), "second consume must fail");
+
+        assert!(store.revoke(&rec_rev.token_id));
+        assert!(!store.revoke(&rec_rev.token_id));
+        assert!(store.consume(&tok_rev, t0 + 6_000).is_err());
+
+        assert_eq!(store.list_active(t0 + 9_999).len(), 1);
+        assert_eq!(store.list_active(t0 + 10_000).len(), 0);
+        assert_eq!(rec_exp.expires_unix_ms, t0 + 10_000);
+        assert!(store.consume(&tok_exp, t0 + 10_000).is_err());
+    }
+}
+
 /// Operator removal of a remote execution lease row (does not require holder cooperation).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdminExecLeaseRevokeRequest {
@@ -423,6 +834,10 @@ pub struct PopuliTransportState {
     pub offline_mode: Arc<AtomicBool>,
     /// Bounded in-memory audit ledger of outbound transmission attempts.
     pub privacy_ledger: Arc<privacy_ledger::PrivacyLedger>,
+    /// Persisted operator overrides for node paused/maintenance/quarantined/removed state.
+    pub node_overrides: Arc<NodeOverrideStore>,
+    /// Single-use enrollment token store (BLAKE3 digests only).
+    pub enrollment_tokens: Arc<EnrollmentTokenStore>,
 }
 
 impl Default for PopuliTransportState {
@@ -542,6 +957,8 @@ impl PopuliTransportState {
             bootstrap_peers: Vec::new(),
             offline_mode: Arc::new(AtomicBool::new(privacy_ledger::offline_from_env())),
             privacy_ledger: Arc::new(privacy_ledger::PrivacyLedger::new()),
+            node_overrides: Arc::new(NodeOverrideStore::in_memory()),
+            enrollment_tokens: Arc::new(EnrollmentTokenStore::new()),
         }
     }
 
@@ -603,6 +1020,12 @@ impl PopuliTransportState {
                 .and_then(|v| v.trim().parse::<u64>().ok())
                 .filter(|ms| *ms > crate::now_ms());
         s.privacy_ledger = privacy_ledger::process_ledger();
+        s.node_overrides = Arc::new(NodeOverrideStore::load_or_new(
+            NodeOverrideStore::default_path(),
+        ));
+        s.enrollment_tokens = Arc::new(EnrollmentTokenStore::load_or_new(
+            EnrollmentTokenStore::default_path(),
+        ));
         s
     }
 
@@ -690,6 +1113,12 @@ impl PopuliTransportState {
             mesh_store: None,
             offline_mode: Arc::new(AtomicBool::new(privacy_ledger::offline_from_env())),
             privacy_ledger: privacy_ledger::process_ledger(),
+            node_overrides: Arc::new(NodeOverrideStore::load_or_new(
+                NodeOverrideStore::default_path(),
+            )),
+            enrollment_tokens: Arc::new(EnrollmentTokenStore::load_or_new(
+                EnrollmentTokenStore::default_path(),
+            )),
         })
     }
 

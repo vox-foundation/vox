@@ -7,9 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 use vox_orchestrator_queue::pity_queue::{
-    PityFairQueue, PityQueueSnapshot, QueuePityPolicy, QueuePriorityTier, QueueTask,
+    PityFairQueue, PityQueueSnapshot as RawQueueSnapshot, QueuePityPolicy, QueuePriorityTier,
+    QueueTask,
 };
-use vox_orchestrator_types::pity_types::{DispatchTargetKind, PityScoreBreakdown};
+use vox_orchestrator_types::pity_types::{
+    DispatchTargetKind, PitySchedulePolicy, PityScoreBreakdown,
+};
 use vox_orchestrator_types::project_capsule::{AgentSourceKind, ProjectPriorityTier};
 
 /// Privacy/cost posture derived from Clutch or repository policy.
@@ -96,7 +99,37 @@ fn parse_source(s: &str) -> AgentSourceKind {
     }
 }
 
-fn to_breakdown(snap: PityQueueSnapshot, target: DispatchTargetKind) -> PityScoreBreakdown {
+/// Inspectable queued task entry for [`PityQueueSnapshot`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PityQueueItemDto {
+    pub task_id: String,
+    pub agent_source: String,
+    pub breakdown: PityScoreBreakdown,
+}
+
+/// Live read-only snapshot of the pity dispatcher queue and policy.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PityQueueSnapshot {
+    pub policy: PitySchedulePolicy,
+    pub pending_count: usize,
+    pub items: Vec<PityQueueItemDto>,
+    pub foreground_share_pct: f32,
+    pub active_local_model: Option<String>,
+}
+
+fn to_schedule_policy(policy: &QueuePityPolicy) -> PitySchedulePolicy {
+    PitySchedulePolicy {
+        grace_window_ms: policy.grace_window_ms,
+        aging_alpha: policy.aging_alpha,
+        aging_gamma: policy.aging_gamma,
+        starvation_ceiling_ms: policy.starvation_ceiling_ms,
+        foreground_monopoly_cap: policy.foreground_monopoly_cap,
+        model_affinity_bonus: policy.model_affinity_bonus,
+        vram_swap_penalty: policy.vram_swap_penalty,
+    }
+}
+
+fn to_breakdown(snap: RawQueueSnapshot, target: DispatchTargetKind) -> PityScoreBreakdown {
     PityScoreBreakdown {
         task_id: snap.task_id,
         project_id: snap.project_id,
@@ -118,6 +151,7 @@ fn to_breakdown(snap: PityQueueSnapshot, target: DispatchTargetKind) -> PityScor
 /// Multi-source orchestrator dispatcher combining [`PityFairQueue`], GPU model
 /// affinity scoring, and Clutch privacy-safe target selection.
 pub struct PityDispatcher {
+    policy: QueuePityPolicy,
     queue: PityFairQueue,
     /// Metadata keyed by `(project_id, task_id, enqueued_at_ms)` using a VecDeque
     /// per `(task_id)`? Better: monotonic sequence prevents duplicate `task_id`
@@ -125,8 +159,10 @@ pub struct PityDispatcher {
     next_seq: u64,
     task_privacy: std::collections::HashMap<
         String,
-        std::collections::VecDeque<(u64, TaskPrivacyPolicy, Option<String>)>,
+        std::collections::VecDeque<(u64, TaskPrivacyPolicy, Option<String>, AgentSourceKind)>,
     >,
+    recent_tiers: std::collections::VecDeque<ProjectPriorityTier>,
+    active_local_model: Option<String>,
     saturation_threshold: f64,
 }
 
@@ -135,9 +171,12 @@ impl PityDispatcher {
     #[must_use]
     pub fn new(policy: QueuePityPolicy) -> Self {
         Self {
-            queue: PityFairQueue::new(policy),
+            queue: PityFairQueue::new(policy.clone()),
+            policy,
             next_seq: 0,
             task_privacy: std::collections::HashMap::new(),
+            recent_tiers: std::collections::VecDeque::new(),
+            active_local_model: None,
             saturation_threshold: 0.90,
         }
     }
@@ -149,7 +188,12 @@ impl PityDispatcher {
         self.task_privacy
             .entry(req.task_id.clone())
             .or_default()
-            .push_back((seq, req.privacy, req.requested_model.clone()));
+            .push_back((
+                seq,
+                req.privacy,
+                req.requested_model.clone(),
+                req.agent_source,
+            ));
         self.queue.enqueue(QueueTask {
             task_id: req.task_id,
             project_id: req.project_id,
@@ -164,6 +208,51 @@ impl PityDispatcher {
     #[must_use]
     pub fn pending_len(&self) -> usize {
         self.queue.len()
+    }
+
+    /// Read-only snapshot of live queue status with monotonic wait aging at `now_ms`.
+    /// Does not mutate or pop any queued entries.
+    #[must_use]
+    pub fn snapshot_queue_status(&self, now_ms: u64) -> PityQueueSnapshot {
+        let scores = self
+            .queue
+            .peek_scores(now_ms, self.active_local_model.as_deref());
+        let items = scores
+            .into_iter()
+            .map(|snap| {
+                let (privacy, req_model, agent_source) = self
+                    .task_privacy
+                    .get(&snap.task_id)
+                    .and_then(|q| q.front())
+                    .map(|(_, p, m, s)| (*p, m.as_deref(), *s))
+                    .unwrap_or((TaskPrivacyPolicy::LocalOnly, None, AgentSourceKind::UiTab));
+                let (target, _) =
+                    self.choose_target(req_model, privacy, snap.ceiling_override, &[]);
+                let breakdown = to_breakdown(snap, target);
+                PityQueueItemDto {
+                    task_id: breakdown.task_id.clone(),
+                    agent_source: source_label(agent_source).to_owned(),
+                    breakdown,
+                }
+            })
+            .collect();
+        let foreground_share_pct = if self.recent_tiers.is_empty() {
+            0.0
+        } else {
+            let fg_count = self
+                .recent_tiers
+                .iter()
+                .filter(|t| **t == ProjectPriorityTier::ForegroundInteractive)
+                .count();
+            (fg_count as f32 / self.recent_tiers.len() as f32) * 100.0
+        };
+        PityQueueSnapshot {
+            policy: to_schedule_policy(&self.policy),
+            pending_count: self.queue.len(),
+            items,
+            foreground_share_pct,
+            active_local_model: self.active_local_model.clone(),
+        }
     }
 
     /// Inspect ranked score breakdowns without dequeueing.
@@ -185,7 +274,7 @@ impl PityDispatcher {
                     .task_privacy
                     .get(&snap.task_id)
                     .and_then(|q| q.front())
-                    .map(|(_, p, m)| (*p, m.as_deref()))
+                    .map(|(_, p, m, _)| (*p, m.as_deref()))
                     .unwrap_or((TaskPrivacyPolicy::LocalOnly, None));
                 let (target, _) =
                     self.choose_target(req_model, privacy, snap.ceiling_override, nodes);
@@ -297,12 +386,18 @@ impl PityDispatcher {
             .iter()
             .find(|n| n.is_local && n.available)
             .and_then(|n| n.resident_model.as_deref());
+        self.active_local_model = local_resident.map(str::to_owned);
         let (task, snap) = self.queue.pop_next(now_ms, local_resident)?;
+        let window = self.policy.monopoly_window_len.max(1);
+        if self.recent_tiers.len() == window {
+            self.recent_tiers.pop_front();
+        }
+        self.recent_tiers.push_back(from_queue_tier(task.tier));
         let privacy = self
             .task_privacy
             .get_mut(&task.task_id)
             .and_then(|q| q.pop_front())
-            .map(|(_, p, _)| p)
+            .map(|(_, p, _, _)| p)
             .unwrap_or(TaskPrivacyPolicy::LocalOnly);
         if self
             .task_privacy
@@ -465,5 +560,50 @@ mod tests {
         let dec = d.dispatch_next(100, &nodes).unwrap();
         assert_eq!(dec.target, DispatchTargetKind::LanMeshPeer);
         assert_eq!(dec.node_id.as_deref(), Some("lan-1"));
+    }
+
+    #[test]
+    fn snapshot_queue_status_ages_monotonically_without_popping() {
+        let mut d = PityDispatcher::new(QueuePityPolicy::default());
+        d.enqueue(req(
+            "aging-bg",
+            AgentSourceKind::Mcp,
+            ProjectPriorityTier::ActiveBackground,
+            Some("qwen3-coder"),
+            TaskPrivacyPolicy::LocalOnly,
+            0,
+        ));
+
+        let snap_t0 = d.snapshot_queue_status(0);
+        assert_eq!(d.pending_len(), 1);
+        assert_eq!(snap_t0.pending_count, 1);
+        assert_eq!(snap_t0.items.len(), 1);
+        assert_eq!(snap_t0.items[0].task_id, "aging-bg");
+        assert_eq!(snap_t0.items[0].agent_source, "mcp");
+        assert_eq!(snap_t0.items[0].breakdown.wait_ms, 0);
+        assert_eq!(snap_t0.items[0].breakdown.pity_bonus, 0.0);
+        assert_eq!(
+            snap_t0.items[0].breakdown.ceiling_remaining_ms,
+            snap_t0.policy.starvation_ceiling_ms
+        );
+        assert_eq!(snap_t0.items[0].breakdown.queue_position, 1);
+        assert_eq!(
+            snap_t0.items[0].breakdown.dispatch_target,
+            DispatchTargetKind::LocalGpu
+        );
+
+        let snap_t15 = d.snapshot_queue_status(15_000);
+        assert_eq!(d.pending_len(), 1, "snapshot must not pop queued tasks");
+        assert_eq!(snap_t15.pending_count, 1);
+        assert_eq!(snap_t15.items.len(), 1);
+        assert_eq!(snap_t15.items[0].breakdown.wait_ms, 15_000);
+        assert!(
+            snap_t15.items[0].breakdown.pity_bonus > snap_t0.items[0].breakdown.pity_bonus,
+            "pity_bonus must advance monotonically"
+        );
+        assert!(snap_t15.items[0].breakdown.total_score > snap_t0.items[0].breakdown.total_score);
+        assert_eq!(snap_t15.items[0].breakdown.ceiling_remaining_ms, 0);
+        assert!(snap_t15.items[0].breakdown.ceiling_override);
+        assert_eq!(snap_t15.items[0].breakdown.queue_position, 1);
     }
 }

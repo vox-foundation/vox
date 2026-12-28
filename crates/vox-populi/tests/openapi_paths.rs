@@ -40,6 +40,7 @@ fn openapi_paths_match_transport_router() {
         "/v1/populi/a2a/lease-renew".to_string(),
         "/v1/populi/admin/exec-lease/revoke".to_string(),
         "/v1/populi/admin/maintenance".to_string(),
+        "/v1/populi/admin/pause".to_string(),
         "/v1/populi/admin/quarantine".to_string(),
         "/v1/populi/bootstrap/exchange".to_string(),
         "/v1/populi/exec/lease/grant".to_string(),

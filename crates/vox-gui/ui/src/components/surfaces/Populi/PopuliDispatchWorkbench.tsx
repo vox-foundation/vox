@@ -25,6 +25,7 @@ export interface PopuliDispatchWorkbenchProps {
   probing: boolean;
   probes: Partial<Record<ProbeKey, ProbeState>>;
   gamifyEnabled?: boolean;
+  preferredTargetNodeId?: string | null;
   pushToast: (item: Toast) => void;
   onCadenceChange: (next: number) => void;
   onCadenceCommit: (next: number) => void;
@@ -45,18 +46,25 @@ export function PopuliDispatchWorkbench({
   probing,
   probes,
   gamifyEnabled,
+  preferredTargetNodeId = null,
   pushToast,
   onCadenceChange,
   onCadenceCommit,
   onRunProbes,
   onAfterDispatch,
 }: PopuliDispatchWorkbenchProps) {
-  const [targetNode, setTargetNode] = useState<string>('');
+  const [targetNode, setTargetNode] = useState<string>(preferredTargetNodeId ?? '');
   const [taskKind, setTaskKind] = useState<string>('');
   const [source, setSource] = useState<string>('');
   const [dispatching, setDispatching] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<string>('');
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    if (preferredTargetNodeId) {
+      setTargetNode(preferredTargetNodeId);
+    }
+  }, [preferredTargetNodeId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -285,15 +293,15 @@ export function PopuliDispatchWorkbench({
       </div>
 
       {dispatchResult && (
-        <pre
+        <div
           role="region"
           tabIndex={0}
           aria-label="Dispatch result"
           aria-live="polite"
-          className="max-h-56 overflow-auto rounded-md border border-border-subtle bg-bg-elevated p-3 font-mono text-[11px] text-text-primary"
+          className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border-subtle bg-bg-elevated p-3 font-mono text-[11px] text-text-primary"
         >
           {dispatchResult}
-        </pre>
+        </div>
       )}
     </section>
   );
