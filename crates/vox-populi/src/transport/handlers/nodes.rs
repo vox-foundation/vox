@@ -810,8 +810,7 @@ mod tests {
             Json(minimal_record("node-a")),
         )
         .await
-        .err()
-        .expect("heartbeat for removed node must fail");
+        .expect_err("heartbeat for removed node must fail");
         assert_eq!(err.0, StatusCode::CONFLICT);
         assert!(
             st.inner.read().await.nodes.is_empty(),
@@ -825,8 +824,7 @@ mod tests {
             Json(minimal_record("node-a")),
         )
         .await
-        .err()
-        .expect("join for removed node must fail");
+        .expect_err("join for removed node must fail");
         assert_eq!(join_err.0, StatusCode::CONFLICT);
 
         // 4. After clear_removed, re-join succeeds and still enforces paused override.
@@ -857,8 +855,7 @@ mod tests {
 
         let err = require_claimer_worker_gate(&st, "paused-peer")
             .await
-            .err()
-            .expect("paused node must be blocked from claiming");
+            .expect_err("paused node must be blocked from claiming");
         assert_eq!(err.0, StatusCode::FORBIDDEN);
     }
 
@@ -885,8 +882,7 @@ mod tests {
                 Json(minimal_record("node-a"))
             )
             .await
-            .err()
-            .expect("spoofed join rejected")
+            .expect_err("spoofed join rejected")
             .0,
             StatusCode::FORBIDDEN
         );
@@ -897,8 +893,7 @@ mod tests {
                 Json(minimal_record("node-a"))
             )
             .await
-            .err()
-            .expect("spoofed heartbeat rejected")
+            .expect_err("spoofed heartbeat rejected")
             .0,
             StatusCode::FORBIDDEN
         );
@@ -911,8 +906,7 @@ mod tests {
                 })
             )
             .await
-            .err()
-            .expect("spoofed leave rejected")
+            .expect_err("spoofed leave rejected")
             .0,
             StatusCode::FORBIDDEN
         );
