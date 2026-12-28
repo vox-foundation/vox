@@ -1,0 +1,20 @@
+{
+  "thing": "aci-default",
+  "schema_version": 1,
+  "measured_at": "2026-12-28T09:45:06.063779+00:00",
+  "corpus_hash": "blake3:b8bace182b554318fe4ad4be44874295ec40d65dfc8a8a51f4e390980f527f1c",
+  "corpus_size": 1,
+  "llm_panel": [],
+  "reproducibility": {
+    "temperature": 0.0,
+    "seed": 42,
+    "attempts_per_fixture": 5
+  },
+  "results": {
+    "overall_pass_rate": 1.0
+  },
+  "threshold": {
+    "target": 1.0,
+    "met": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "thing": "retirement",
+  "schema_version": 1,
+  "measured_at": "2026-12-28T09:45:25.606878+00:00",
+  "corpus_hash": "blake3:442fa4d50f7eb4eb887cdf352df4f5a5aaab54933db62a70586ca5c41eba1be1",
+  "corpus_size": 24,
+  "llm_panel": [],
+  "reproducibility": {
+    "temperature": 0.0,
+    "seed": 42,
+    "attempts_per_fixture": 5
+  },
+  "results": {
+    "overall_pass_rate": 1.0
+  },
+  "threshold": {
+    "target": 1.0,
+    "met": true
+  }
+}
