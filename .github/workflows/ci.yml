@@ -211,6 +211,19 @@ jobs:
             echo "no dependency changes"
           fi
 
+      # All rules in docs/src/architecture/layers.toml. Not tied to the affected crates: the
+      # rules also read docs, apps/ and contracts/. A debug build reuses the cache restored
+      # above. Only a change confined to .planning/ skips it; an unknown change list runs it.
+      - name: Architecture check
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          if [ -s /tmp/changed.txt ] && ! grep -qv '^\.planning/' /tmp/changed.txt; then
+            echo "only .planning/ changed; no architecture rule reads it"
+            exit 0
+          fi
+          cargo run -p vox-arch-check --locked
+
       - name: Clippy (affected)
         if: steps.affected.outputs.p_args != ''
         run: cargo clippy ${{ steps.affected.outputs.p_args }} --all-targets --locked -- -D warnings

@@ -21,16 +21,35 @@ pub struct ArchCheckFixture {
 impl ArchCheckFixture {
     /// Minimal clean workspace — both crates pass all checks.
     pub fn clean() -> Self {
-        Self::new_with(LONG_DESCRIPTION)
+        Self::new_with(LONG_DESCRIPTION, "pub fn fine() {}\n")
     }
 
     /// Workspace with a description violation on vox-beta (too short).
     pub fn with_description_violation() -> Self {
-        Self::new_with("short")
+        Self::new_with("short", "pub fn fine() {}\n")
     }
 
-    fn new_with(beta_description: &str) -> Self {
-        let layers_toml = "[crates.vox-alpha]\nlayer = 0\n\n[crates.vox-beta]\nlayer = 1\n";
+    /// Workspace with one hit for a `forbidden_pattern` rule. Every fixture has the rule.
+    pub fn with_forbidden_pattern_violation() -> Self {
+        Self::new_with(LONG_DESCRIPTION, "pub fn bad() { fixture_banned_call() }\n")
+    }
+
+    fn new_with(beta_description: &str, alpha_extra_source: &str) -> Self {
+        let layers_toml = r#"[guards]
+forbidden_pattern = "error"
+
+[crates.vox-alpha]
+layer = 0
+
+[crates.vox-beta]
+layer = 1
+
+[[forbidden_pattern]]
+name = "fixture-banned-call"
+pattern = 'fixture_banned_call\('
+file_glob = "crates/**/*.rs"
+reason = "Only the fixture uses this rule."
+"#;
         let wtl_md = format!(
             "# WTL\n\n`crates/vox-alpha/` — {LONG_DESCRIPTION}\n`crates/vox-beta/` — {beta_description}\n"
         );
@@ -45,6 +64,7 @@ impl ArchCheckFixture {
             .with_changelog("0.1.0", "2020-01-01")
             .with_extra_file("docs/src/architecture/layers.toml", layers_toml)
             .with_extra_file("docs/src/architecture/where-things-live.md", wtl_md)
+            .with_extra_file("crates/vox-alpha/src/extra.rs", alpha_extra_source)
             .build()
             .expect("build arch-check fixture");
         Self { ws }
