@@ -517,6 +517,9 @@ mod tests {
             vox: "test".into(),
             task_kinds: vec![TaskKind::VoxScript],
             addrs: server_addr.ip_addrs().copied().collect(),
+            rtt_ms: None,
+            engines: Vec::new(),
+            inference: None,
         };
         let job_id = JobId(77);
         let err = run_on_peer_with_timeout(

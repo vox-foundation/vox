@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { installTauriMock } from './lib/tauriMock';
 import { addMockInitScript } from './lib/tauriMockShared';
 import { addRichMockInitScript } from './lib/tauriMockRich';
 
-const OUT_DIR =
-  '/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/cv-flywheel';
+const OUT_DIR = process.env.VOX_CV_OUT_DIR ?? join(tmpdir(), 'vox-mesh-cv-flywheel');
 
 test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Flywheel', () => {
   test.beforeAll(() => {
