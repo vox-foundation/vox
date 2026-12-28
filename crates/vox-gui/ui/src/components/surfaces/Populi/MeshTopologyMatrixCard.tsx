@@ -501,7 +501,6 @@ export function MeshTopologyMatrixCard({
                     tabIndex={0}
                     data-testid={`populi-topology-node-${node.id}`}
                     aria-pressed={isSelected}
-                    aria-label={`Select node ${node.label} (${poolLabel}, ${getStatusLabel(node.status)})`}
                     onClick={() => onSelectNode(node.id)}
                     onMouseEnter={() => setHoveredNodeId(node.id)}
                     onMouseLeave={() =>
