@@ -106,7 +106,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-${{ steps.rust.outputs.toolchain }}-
       - name: Install system deps (dbus, required by wry/keyring on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Build vox-cli (downstream artifact)
@@ -186,7 +188,9 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev ripgrep
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev ripgrep
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -546,7 +550,9 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -697,7 +703,9 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -829,7 +837,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -900,7 +910,9 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -1268,7 +1280,9 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       - uses: ./.github/actions/setup-rust
@@ -1480,7 +1494,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
         if: ${{ !cancelled() && (runner.os == 'Linux') }}
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
       - id: rust
         uses: ./.github/actions/setup-rust
@@ -1593,7 +1609,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
@@ -2062,7 +2080,9 @@ jobs:
         if: ${{ !cancelled() }}
 
       - name: Install Linux build dependencies
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
@@ -2098,7 +2118,7 @@ jobs:
           shared-key: workspace
           save-if: false   # restore-only: cache-seed.yml on main writes the shared `workspace` cache
       - name: Install system deps (dbus/GTK/WebKit)
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+        uses: ./.github/actions/install-linux-system-deps
         timeout-minutes: 90
         if: ${{ !cancelled() }}
       # The desktop smoke scaffolds a React app and runs `pnpm install`.

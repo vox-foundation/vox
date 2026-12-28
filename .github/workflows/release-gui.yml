@@ -101,9 +101,9 @@ jobs:
         # libasound2-dev: vox-gui's cpal mic-capture (desktop speech-to-text) pulls
         # alsa-sys, whose build script needs the ALSA dev headers (see the same
         # note in gui-cross-build.yml — this workflow was missing it).
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libappindicator3-dev librsvg2-dev patchelf libasound2-dev
 
       - name: Typecheck frontend (tsc --noEmit)
         working-directory: ./crates/vox-gui/ui

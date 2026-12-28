@@ -80,7 +80,9 @@ jobs:
         if: runner.os == 'Linux'
         # libasound2-dev: vox-gui's cpal mic-capture (desktop speech-to-text) pulls
         # alsa-sys, whose build script needs the ALSA dev headers.
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libasound2-dev
+        uses: ./.github/actions/install-linux-system-deps
+        with:
+          extra-packages: libasound2-dev
 
       - uses: pnpm/action-setup@v6
         with:
