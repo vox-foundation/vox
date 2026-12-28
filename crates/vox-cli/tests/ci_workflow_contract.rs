@@ -2316,3 +2316,106 @@ cp -RP "$FAKE/$id/$name/." "$dest/"
         assert!(!Path::new(&pwned).exists());
     }
 }
+
+/// Runs the real corpus-feedback gate scripts from the workflow, the way GitHub runs them.
+#[cfg(unix)]
+mod corpus_feedback_gate {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    fn script(name: &str) -> String {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../.github/workflows/cr-l8-corpus-feedback.yml"
+        );
+        let doc: serde_yaml::Value =
+            serde_yaml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        doc["jobs"]
+            .as_mapping()
+            .unwrap()
+            .values()
+            .filter_map(|job| job["steps"].as_sequence())
+            .flatten()
+            .find(|step| step["name"].as_str() == Some(name))
+            .and_then(|step| step["run"].as_str())
+            .unwrap_or_else(|| panic!("no script in step {name:?}"))
+            .to_string()
+    }
+
+    fn gate_passes(name: &str, output: &str, recorded: &str) -> bool {
+        let script = script(name).replace(&format!("${{{{ {output} }}}}"), recorded);
+        // Any other expression is irrelevant here, but bash cannot parse it.
+        let script = regex::Regex::new(r"\$\{\{.*?\}\}")
+            .unwrap()
+            .replace_all(&script, "")
+            .into_owned();
+        Command::new("bash")
+            .args(["-e", "-c", &script])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    }
+
+    /// The exit code the aggregate step records when its `cargo` command exits with `code`.
+    fn recorded_exit(code: i32) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        let cargo = dir.path().join("cargo");
+        std::fs::write(&cargo, format!("#!/bin/sh\nexit {code}\n")).unwrap();
+        std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let output = dir.path().join("output");
+        std::fs::write(&output, "").unwrap();
+        let path = format!(
+            "{}:{}",
+            dir.path().display(),
+            std::env::var("PATH").unwrap()
+        );
+        Command::new("bash")
+            .args(["-e", "-c", &script("Aggregate corpus-feedback report")])
+            .current_dir(dir.path())
+            .env("PATH", path)
+            .env("GITHUB_OUTPUT", &output)
+            .output()
+            .unwrap();
+        std::fs::read_to_string(&output)
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("EXIT="))
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    #[test]
+    fn corpus_feedback_gate_follows_the_exit_code_of_its_command() {
+        for (code, passes) in [(0, true), (2, true), (1, false), (3, false), (101, false)] {
+            let recorded = recorded_exit(code);
+            assert_eq!(recorded, code.to_string(), "exit code must be recorded");
+            assert_eq!(
+                gate_passes(
+                    "Gate on substantive failure modes",
+                    "steps.aggregate.outputs.EXIT",
+                    &recorded
+                ),
+                passes,
+                "cargo exit {code}"
+            );
+        }
+    }
+
+    #[test]
+    fn corpus_feedback_gates_fail_without_a_recorded_exit_code() {
+        for (name, output) in [
+            (
+                "Gate on substantive failure modes",
+                "steps.aggregate.outputs.EXIT",
+            ),
+            ("Gate on substantive drift", "steps.parity.outputs.EXIT"),
+        ] {
+            assert!(gate_passes(name, output, "0"), "{name}: 0 is a pass");
+            assert!(
+                !gate_passes(name, output, ""),
+                "{name}: empty is not a pass"
+            );
+        }
+    }
+}
