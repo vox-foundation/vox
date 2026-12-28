@@ -1,14 +1,12 @@
 ---
 title: "Mesh, Orchestrator & Clutch Reality-vs.-Fantasy Forensic Audit (2026)"
 description: "Evidence-backed call-graph audit classifying Vox mesh transport, hardware telemetry, orchestrator loops, lease fencing, and Clutch hybrid routing as live, fragile, stubbed, or doc-only."
-category: "architecture"
-topic: "mesh-orchestrator-audit"
-domain: "mesh"
+category: "Architecture SSOTs"
+topic: "agent-orchestrator"
+domain: "orchestration"
 status: "current"
-authorship: "ai-assisted"
+authorship: "llm-assisted"
 authorship_model: "Gemini"
-training_eligible: true
-training_rationale: "Forensic architecture audit of Vox distributed mesh, orchestrator, and Clutch routing."
 ---
 
 # Mesh, Orchestrator & Clutch Reality-vs.-Fantasy Forensic Audit (2026)
@@ -126,6 +124,4 @@ Real `iroh` QUIC pairing and telemetry probes were executed between `aarch64-app
   2. **No direct `vox mesh exec` CLI verb + missing `vox` on Windows `PATH`:** Windows `mesh join` logged `vox_bin=vox error=program not found`; `mesh_cli.rs` exposes pairing/trust/`verify-live` only, while `.vox` job dispatch lives at the `vox-mesh-transport` library/orchestrator layer.
   3. **Feature-flag drift:** `./target/release/vox-ml-cli` (`1f274a4d4`) lacked `--features populi`; live probes required `/Users/brbrainerd/.cargo/bin/vox-ml-cli` (`65f2dbdb1`).
 - **Automated transport gate (`cargo test --broker-run-timeout 900 -p vox-mesh-transport`):** `92 passed; 0 failed; 11 ignored` (`59` lib, `3` `interp_executor`, `7` `mailbox`, `23` `security`, `exit 0` in `6m14s`).
-- **Fixed listener port & `vox mesh exec` follow-ups (2026-12-27):** Added `DEFAULT_LISTENER_PORT = 41920` / `bind_on_port` (`--port` / `VOX_MESH_PORT` on `mesh join`) and direct `vox-ml-cli mesh exec <peer> <script.vox>` (`bind_on_port_reuses_fixed_udp_port_across_restarts`: `1/1`, `mesh_cli`: `8/8`). Live Mac → Windows `mesh exec win-cpu mesh_ping.vox --json` verified both fail-closed error propagation before Windows installed `vox.exe` (`{"ok":false,"output":"spawn vox: program not found"}`, `exit 1`) and full sandboxed remote execution after Windows installed `vox 0.7.0+build.7340 (e961c9902)` (`{"peer":"ab5b4ea7c490ab4d77420a70321ab0c066558833790396041de185b7d6453f6b","ok":true,"output":"mesh-exec-ok\n"}`, `exit 0`).
-
-See [`.planning/mesh-audit/MESH_REALITY_VS_FANTASY.md`](../../../.planning/mesh-audit/MESH_REALITY_VS_FANTASY.md) for the full line-level forensic report.
+- **Fixed listener port & `vox mesh exec` follow-ups (2026-12-27):** Added `DEFAULT_LISTENER_PORT = 41920` / `bind_on_port` (`--port` or listener port env override on `mesh join`) and direct `vox-ml-cli mesh exec <peer> <script.vox>` (`bind_on_port_reuses_fixed_udp_port_across_restarts`: `1/1`, `mesh_cli`: `8/8`). Live Mac → Windows `mesh exec win-cpu mesh_ping.vox --json` verified both fail-closed error propagation before Windows installed `vox.exe` (`{"ok":false,"output":"spawn vox: program not found"}`, `exit 1`) and full sandboxed remote execution after Windows installed the `vox` binary (version 0.7.0+build.7340, commit `e961c9902`) (`{"peer":"ab5b4ea7c490ab4d77420a70321ab0c066558833790396041de185b7d6453f6b","ok":true,"output":"mesh-exec-ok\n"}`, `exit 0`).
