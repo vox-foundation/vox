@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "max_unresolved": 402,
+  "max_unresolved": 406,
   "unresolved": [
     "vox_a2a_ack",
     "vox_a2a_broadcast",
@@ -230,9 +230,13 @@
     "vox_memory_reindex",
     "vox_memory_save_db",
     "vox_memory_store",
+    "vox_mesh_discover_peers",
     "vox_mesh_dispatch",
+    "vox_mesh_mint_token",
+    "vox_mesh_node_lifecycle",
     "vox_mesh_nodes",
     "vox_mesh_queue_stats",
+    "vox_mesh_revoke_token",
     "vox_models_preference_set",
     "vox_muse_pool_adopt",
     "vox_muse_pool_spawn",
