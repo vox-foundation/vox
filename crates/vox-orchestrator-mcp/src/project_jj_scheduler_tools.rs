@@ -23,9 +23,10 @@
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use serde::{Deserialize, Serialize};
+use vox_orchestrator::pity_dispatcher::PityQueueItemDto;
 use vox_orchestrator::project_coordinator::{capsule_from_record, capsule_to_record};
 use vox_orchestrator::vcs_bridge;
-use vox_orchestrator_types::pity_types::{PitySchedulePolicy, PityScoreBreakdown};
+use vox_orchestrator_types::pity_types::PitySchedulePolicy;
 use vox_orchestrator_types::project_capsule::{ProjectCapsuleV1, validate_project_slug};
 use vox_repository::ProjectCapsuleStore;
 
@@ -46,7 +47,9 @@ pub struct JjWorkspaceStatusDto {
 pub struct SchedulerQueueStatusDto {
     pub policy: PitySchedulePolicy,
     pub pending_count: usize,
-    pub items: Vec<PityScoreBreakdown>,
+    pub items: Vec<PityQueueItemDto>,
+    pub foreground_share_pct: f32,
+    pub active_local_model: Option<String>,
 }
 
 fn validate_op_hex(op_id: &str) -> Result<String, String> {
@@ -154,11 +157,18 @@ pub async fn jj_op_restore(state: &ServerState, args: serde_json::Value) -> Stri
 }
 
 /// Return read-only pity-timer scheduler policy and active queue score breakdowns.
-pub async fn scheduler_queue_status(_state: &ServerState, _args: serde_json::Value) -> String {
+pub async fn scheduler_queue_status(state: &ServerState, _args: serde_json::Value) -> String {
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let snap = state.orchestrator.pity_scheduler_snapshot(now_ms);
     let dto = SchedulerQueueStatusDto {
-        policy: PitySchedulePolicy::default(),
-        pending_count: 0,
-        items: Vec::new(),
+        policy: snap.policy,
+        pending_count: snap.pending_count,
+        items: snap.items,
+        foreground_share_pct: snap.foreground_share_pct,
+        active_local_model: snap.active_local_model,
     };
     ToolResult::ok(dto).to_json()
 }
@@ -239,11 +249,47 @@ mod tests {
             policy: PitySchedulePolicy::default(),
             pending_count: 0,
             items: Vec::new(),
+            foreground_share_pct: 0.0,
+            active_local_model: None,
         };
         let s = serde_json::to_string(&dto).unwrap();
         let back: SchedulerQueueStatusDto = serde_json::from_str(&s).unwrap();
         assert_eq!(back.pending_count, 0);
         assert_eq!(back.policy.starvation_ceiling_ms, 15_000);
+        assert_eq!(back.foreground_share_pct, 0.0);
+        assert!(back.active_local_model.is_none());
+    }
+
+    #[tokio::test]
+    async fn scheduler_queue_status_reads_live_orchestrator_pity_snapshot() {
+        let state = ServerState::new_test().await;
+        state
+            .orchestrator
+            .spawn_agent("pity-worker")
+            .expect("spawn agent");
+        state
+            .orchestrator
+            .submit_task(
+                "live-pity-task",
+                vec![],
+                Some(vox_orchestrator::TaskPriority::Background),
+                None,
+                None,
+            )
+            .await
+            .expect("submit task");
+
+        let raw = scheduler_queue_status(&state, serde_json::json!({})).await;
+        let parsed: serde_json::Value = serde_json::from_str(&raw).expect("valid json");
+        assert_eq!(parsed["success"].as_bool(), Some(true));
+        let data = &parsed["data"];
+        assert_eq!(data["pending_count"].as_u64(), Some(1));
+        let items = data["items"].as_array().expect("items array");
+        assert_eq!(items.len(), 1);
+        assert!(items[0]["task_id"].as_str().is_some());
+        assert!(items[0]["agent_source"].as_str().is_some());
+        assert!(items[0]["breakdown"]["total_score"].as_f64().is_some());
+        assert!(data["foreground_share_pct"].as_f64().is_some());
     }
 
     #[test]

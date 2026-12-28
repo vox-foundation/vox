@@ -94,11 +94,22 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         ),
 
         // ── Vox Populi mesh (control-plane preferred, local fallback) ───────
-        "vox_mesh_nodes" | "vox_mesh_queue_stats" => {
-            parse_obj(r#"{"type":"object","additionalProperties":false}"#)
-        }
+        "vox_mesh_nodes" => parse_obj(
+            r#"{"type":"object","properties":{"node_id":{"type":"string","description":"Optional node id filter"}},"additionalProperties":false}"#,
+        ),
+        "vox_mesh_queue_stats" => parse_obj(r#"{"type":"object","additionalProperties":false}"#),
         "vox_mesh_dispatch" => parse_obj(
             r#"{"type":"object","anyOf":[{"required":["source"]},{"required":["script"]}],"properties":{"source":{"type":"string","minLength":1,"description":".vox source to execute remotely"},"script":{"type":"string","minLength":1,"description":"Alias for `source`"},"node_id":{"type":"string","description":"Optional target node id"},"task_kind":{"type":"string"},"min_vram_mb":{"type":"integer","minimum":0}},"additionalProperties":false}"#,
+        ),
+        "vox_mesh_mint_token" => parse_obj(
+            r#"{"type":"object","properties":{"ttl_secs":{"type":"integer","minimum":60,"maximum":86400,"description":"Token TTL in seconds (default 900)"},"label":{"type":"string","description":"Optional human-readable label for the enrollment token"}},"additionalProperties":false}"#,
+        ),
+        "vox_mesh_revoke_token" => parse_obj(
+            r#"{"type":"object","required":["token_id"],"properties":{"token_id":{"type":"string","minLength":1,"description":"Enrollment token id to revoke"}},"additionalProperties":false}"#,
+        ),
+        "vox_mesh_discover_peers" => parse_obj(r#"{"type":"object","additionalProperties":false}"#),
+        "vox_mesh_node_lifecycle" => parse_obj(
+            r#"{"type":"object","required":["node_id","action"],"properties":{"node_id":{"type":"string","minLength":1,"description":"Target mesh node id"},"action":{"type":"string","enum":["pause","resume","drain","quarantine","unquarantine","remove","readmit"],"description":"Lifecycle action to apply"}},"additionalProperties":false}"#,
         ),
 
         // ── Plugins (installed + catalog) ───────────────────────────────────

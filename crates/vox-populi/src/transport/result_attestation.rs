@@ -1,7 +1,6 @@
 //! Optional BLAKE3 + Ed25519 attestation for `job_result` / `job_fail` A2A deliveries.
 
 use base64::Engine as _;
-use ed25519_dalek::{Signature, VerifyingKey};
 
 /// Parse a 32-byte Ed25519 verifying key from **64-char hex** (case-insensitive) or Standard **base64**.
 pub(super) fn parse_ed25519_public_key_bytes(raw: &str) -> Result<[u8; 32], String> {
@@ -74,11 +73,14 @@ pub(super) fn enforce_deliver_attestation(
                 "populi: VOX_MESH_WORKER_RESULT_VERIFY_KEY is not configured (required when attestation is present)"
                     .to_string()
             })?;
-            let vk = VerifyingKey::from_bytes(vk_bytes)
+            let vk = vox_crypto::verifying_key_from_bytes(vk_bytes)
                 .map_err(|_| "populi: invalid configured worker verify key".to_string())?;
             let digest = parse_blake3_hex(dh)?;
-            let computed = *blake3::hash(payload.as_bytes()).as_bytes();
-            if computed != digest {
+            let computed = vox_crypto::secure_hash(payload.as_bytes());
+            if !super::auth::bearer_token_eq(
+                &vox_crypto::hex_encode(&computed),
+                &vox_crypto::hex_encode(&digest),
+            ) {
                 return Err("populi: payload_blake3_hex does not match payload".into());
             }
             let sig_bytes = base64::engine::general_purpose::STANDARD
@@ -88,9 +90,9 @@ pub(super) fn enforce_deliver_attestation(
                 .as_slice()
                 .try_into()
                 .map_err(|_| "populi: Ed25519 signature must be 64 bytes".to_string())?;
-            let signature = Signature::from_bytes(&sig_arr);
-            vk.verify_strict(&digest, &signature)
-                .map_err(|_| "populi: worker_ed25519_sig_b64 verification failed".to_string())?;
+            if !vox_crypto::verify(&vk, &digest, &sig_arr) {
+                return Err("populi: worker_ed25519_sig_b64 verification failed".to_string());
+            }
             Ok(())
         }
     }

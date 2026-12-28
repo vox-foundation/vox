@@ -280,6 +280,7 @@ pub fn node_record_for_current_process(node_id: String, listen_addr: Option<Stri
         visibility: env.visibility.clone(),
         ed25519_pub_key_b64: None,
         maintenance: None,
+        paused: None,
         maintenance_until_unix_ms: None,
         provider: None,
         gpu_total_count: None,
@@ -299,6 +300,8 @@ pub fn node_record_for_current_process(node_id: String, listen_addr: Option<Stri
         host_triple: Some(current_target_triple().to_string()),
         cpu_usage_pct: None,
         memory_free_bytes: None,
+        disk_free_mb: None,
+        packet_loss_pct: None,
         probe_failures: None,
     };
     // Layer A: Hardware Registry (DXGI/DRM Native + NVML fallback/precision)

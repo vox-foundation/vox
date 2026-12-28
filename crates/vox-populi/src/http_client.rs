@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use crate::transport::{
     A2AAckRequest, A2ADeliverRequest, A2AInboxRequest, A2AInboxResponse, A2ALeaseRenewRequest,
-    A2AStoredMessage, AdminExecLeaseRevokeRequest, AdminMaintenanceRequest, AdminQuarantineRequest,
-    DispatchRequest, DispatchResponse, LeaveRequest, MeshQueueStats, RemoteExecLeaseGrantRequest,
-    RemoteExecLeaseGrantResponse, RemoteExecLeaseListResponse, RemoteExecLeaseReleaseRequest,
-    RemoteExecLeaseRenewRequest,
+    A2AStoredMessage, AdminExecLeaseRevokeRequest, AdminMaintenanceRequest, AdminPauseRequest,
+    AdminQuarantineRequest, DispatchRequest, DispatchResponse, LeaveRequest, MeshQueueStats,
+    RemoteExecLeaseGrantRequest, RemoteExecLeaseGrantResponse, RemoteExecLeaseListResponse,
+    RemoteExecLeaseReleaseRequest, RemoteExecLeaseRenewRequest,
 };
 use crate::{NodeRecord, PopuliRegistryError, PopuliRegistryFile};
 use reqwest_middleware::ClientWithMiddleware;
@@ -612,6 +612,26 @@ impl PopuliHttpClient {
             .await
             .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
         Self::ensure_success_with_context(resp, "admin_maintenance").await?;
+        Ok(())
+    }
+
+    /// `POST /v1/populi/admin/pause` — requires mesh/admin bearer.
+    pub async fn admin_pause(
+        &self,
+        node_id: &str,
+        paused: bool,
+    ) -> Result<(), PopuliRegistryError> {
+        let url = format!("{}/v1/populi/admin/pause", self.base);
+        let req = AdminPauseRequest {
+            node_id: node_id.to_string(),
+            paused,
+        };
+        let resp = self
+            .auth(self.post_json(&url, &req)?)
+            .send()
+            .await
+            .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
+        Self::ensure_success_with_context(resp, "admin_pause").await?;
         Ok(())
     }
 

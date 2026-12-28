@@ -27,8 +27,26 @@ pub(crate) async fn dispatch_script(
     }
 
     let nodes = st.inner.read().await;
+    let now_ms = crate::now_ms();
     let target = if let Some(id) = &req.node_id {
-        nodes.nodes.iter().find(|n| n.id == *id).cloned()
+        let Some(found) = nodes.nodes.iter().find(|n| n.id == *id) else {
+            return Err(ResponseErr(
+                StatusCode::NOT_FOUND,
+                format!("populi: target node {id} not found"),
+            ));
+        };
+        if found.quarantined == Some(true)
+            || found.is_paused()
+            || node_maintenance_blocks_new_work(now_ms, found)
+        {
+            return Err(ResponseErr(
+                StatusCode::CONFLICT,
+                format!(
+                    "populi: target node {id} is unavailable (paused, draining, or quarantined)"
+                ),
+            ));
+        }
+        Some(found.clone())
     } else {
         select_best_node(&nodes.nodes, &req).cloned()
     };
@@ -163,7 +181,11 @@ fn select_best_node<'a>(nodes: &'a [NodeRecord], req: &DispatchRequest) -> Optio
     let now_ms = crate::now_ms();
     let mut candidates: Vec<_> = nodes
         .iter()
-        .filter(|n| n.quarantined != Some(true) && !node_maintenance_blocks_new_work(now_ms, n))
+        .filter(|n| {
+            n.quarantined != Some(true)
+                && !n.is_paused()
+                && !node_maintenance_blocks_new_work(now_ms, n)
+        })
         .filter(|n| {
             // Stale telemetry decay: exclude nodes whose heartbeat exceeded TTL.
             if n.last_seen_unix_ms > 0
@@ -314,11 +336,11 @@ pub(crate) async fn execute_on_worker(
             )
         })?;
 
-    // Phase 2: Integrity Verification
+    // Phase 2: Integrity Verification (via vox-crypto, constant-time compare)
     if let Some(expected_hex) = &req.source_blake3_hex {
-        let actual_hash = blake3::hash(&source_bytes);
-        let actual_hex = actual_hash.to_hex().to_string();
-        if &actual_hex != expected_hex {
+        let actual_hex = vox_crypto::hex_encode(&vox_crypto::secure_hash(&source_bytes));
+        let expected_norm = expected_hex.trim().to_ascii_lowercase();
+        if !super::super::auth::bearer_token_eq(&actual_hex, &expected_norm) {
             return Err(ResponseErr(
                 StatusCode::BAD_REQUEST,
                 format!(
@@ -514,5 +536,15 @@ mod select_best_node_tests {
         let nodes = [warm, cold];
         let best = select_best_node(&nodes, &req).unwrap();
         assert_eq!(best.id, "warm");
+    }
+
+    #[test]
+    fn skips_paused_nodes() {
+        let mut paused = node("paused-idle", Some(1.0), 64, 4);
+        paused.paused = Some(true);
+        let active = node("active-busy", Some(70.0), 8, 1);
+        let nodes = [paused, active];
+        let best = select_best_node(&nodes, &plain_req()).unwrap();
+        assert_eq!(best.id, "active-busy");
     }
 }

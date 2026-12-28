@@ -2252,6 +2252,15 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_mesh_discover_peers",
+      "mcp_tool": "vox_mesh_discover_peers",
+      "implicit": false,
+      "title": "Mesh Discover Peers",
+      "description_model": "Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_mesh_dispatch",
       "mcp_tool": "vox_mesh_dispatch",
       "implicit": false,
@@ -2260,6 +2269,28 @@
       "side_effect_class": "spawns_process",
       "scope_kind": "global",
       "reversible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_mint_token",
+      "mcp_tool": "vox_mesh_mint_token",
+      "implicit": false,
+      "title": "Mesh Mint Token",
+      "description_model": "Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_node_lifecycle",
+      "mcp_tool": "vox_mesh_node_lifecycle",
+      "implicit": false,
+      "title": "Mesh Node Lifecycle",
+      "description_model": "Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": true,
       "curated": true
     },
     {
@@ -2278,6 +2309,17 @@
       "title": "Mesh Queue Stats",
       "description_model": "Vox Populi mesh pending-queue stats (control plane preferred, local queue_depth fallback).",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_revoke_token",
+      "mcp_tool": "vox_mesh_revoke_token",
+      "implicit": false,
+      "title": "Mesh Revoke Token",
+      "description_model": "Revoke a previously minted mesh enrollment token by token_id.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": false,
       "curated": true
     },
     {

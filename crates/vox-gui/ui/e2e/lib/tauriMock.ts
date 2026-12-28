@@ -156,32 +156,180 @@ export function installTauriMock(viewKey: string): void {
 
   const mcpResult = (tool: string, targs?: any) => {
     if (tool.includes('mesh_nodes')) {
+      const lifecycleOverrides = ((window as any).__MOCK_MESH_LIFECYCLE__ ??= {}) as Record<string, any>;
+      const applyOv = (n: any) => {
+        const ov = lifecycleOverrides[n.id];
+        if (!ov) return n;
+        if (ov === 'removed') return null;
+        return {
+          ...n,
+          status: ov === 'pause' ? 'paused' : ov === 'drain' ? 'maintenance' : 'online',
+          paused: ov === 'pause',
+          maintenance: ov === 'drain',
+        };
+      };
+      const baseNodes = [
+        {
+          id: 'node-a',
+          status: 'online',
+          vram_gb: 24,
+          host_triple: 'aarch64-apple-darwin',
+          gpu_summary: 'Apple M3 Max · 24 GB Unified',
+          gpu_model_name: 'Apple M3 Max',
+          gpu_vram_total_mb: 24576,
+          accelerator_free_mb: 12288,
+          cpu_usage_pct: 28,
+          memory_free_bytes: 18 * 1024 * 1024 * 1024,
+          disk_free_mb: 240 * 1024,
+          packet_loss_pct: 0,
+          paused: false,
+          maintenance: false,
+          quarantined: false,
+          loaded_llm_models: ['mens-8b'],
+          pool_id: 'local',
+          rtt_ms: 2,
+          is_local_host: true,
+          trust_tier: 'verified',
+          advertised_models: ['mens-8b', 'mens/e2e-smoke-metal'],
+          last_seen_unix_ms: Date.now() - 12_000,
+          version: '0.6.0',
+        },
+        {
+          id: 'node-b',
+          status: 'online',
+          vram_gb: 12,
+          host_triple: 'x86_64-unknown-linux-gnu',
+          gpu_summary: 'NVIDIA RTX 4070 Ti · 12 GB VRAM',
+          gpu_model_name: 'NVIDIA RTX 4070 Ti',
+          gpu_vram_total_mb: 12288,
+          accelerator_free_mb: 6144,
+          cpu_usage_pct: 41,
+          memory_free_bytes: 22 * 1024 * 1024 * 1024,
+          disk_free_mb: 512 * 1024,
+          packet_loss_pct: 0.2,
+          paused: false,
+          maintenance: false,
+          quarantined: false,
+          loaded_llm_models: ['qwen-coder-7b'],
+          pool_id: 'lan',
+          rtt_ms: 9,
+          is_local_host: false,
+          trust_tier: 'trusted',
+          advertised_models: ['qwen-coder-7b', 'deepseek/deepseek-flash'],
+          last_seen_unix_ms: Date.now() - 28_000,
+          version: '0.6.0',
+        },
+      ];
+      const nodes = baseNodes.map(applyOv).filter(Boolean);
       return {
         source: 'local_registry',
         queue_depth: 2,
-        nodes: [
+        node_count: nodes.length,
+        nodes,
+        edges: [],
+      };
+    }
+    if (tool === 'vox_mesh_mint_token') {
+      const ttlSecs = Number(targs?.ttl_secs ?? 900);
+      const tokenId = `tok-${Date.now().toString(36)}`;
+      return {
+        token_id: tokenId,
+        token: `vox_enr_${tokenId}_demo`,
+        expires_at_ms: Date.now() + ttlSecs * 1000,
+        label: targs?.label ? String(targs.label) : null,
+      };
+    }
+    if (tool === 'vox_mesh_revoke_token') {
+      return {
+        token_id: String(targs?.token_id ?? 'tok-unknown'),
+        revoked: true,
+      };
+    }
+    if (tool === 'vox_mesh_discover_peers') {
+      return {
+        tailscale_available: true,
+        peers: [
           {
-            id: 'node-a',
-            status: 'online',
-            vram_gb: 24,
-            host_triple: 'aarch64-apple-darwin',
-            gpu_summary: 'Apple M3 Max · 24 GB Unified',
-            trust_tier: 'verified',
-            advertised_models: ['mens-8b', 'mens/e2e-smoke-metal'],
-            last_seen_unix_ms: Date.now() - 12_000,
+            id: 'ts-studio-1',
+            host_name: 'studio-linux.tailnet',
+            address: '100.64.0.14:8765',
+            source: 'tailscale',
+            needs_ticket: true,
+            os_label: 'Linux x86_64',
           },
           {
-            id: 'node-b',
-            status: 'online',
-            vram_gb: 12,
-            host_triple: 'x86_64-unknown-linux-gnu',
-            gpu_summary: 'NVIDIA RTX 4070 Ti · 12 GB VRAM',
-            trust_tier: 'trusted',
-            advertised_models: ['qwen-coder-7b', 'deepseek/deepseek-flash'],
-            last_seen_unix_ms: Date.now() - 28_000,
+            id: 'lan-mini-2',
+            host_name: 'mac-mini.local',
+            address: '192.168.1.42:8765',
+            source: 'lan',
+            needs_ticket: true,
+            os_label: 'macOS arm64',
           },
         ],
-        edges: [],
+        error: null,
+      };
+    }
+    if (tool === 'vox_mesh_node_lifecycle') {
+      const nodeId = String(targs?.node_id ?? '');
+      const action = String(targs?.action ?? 'pause');
+      const overrides = ((window as any).__MOCK_MESH_LIFECYCLE__ ??= {}) as Record<string, any>;
+      overrides[nodeId] = action === 'remove' ? 'removed' : action;
+      return {
+        node_id: nodeId,
+        action,
+        override_persisted: true,
+        control_plane_applied: true,
+        control_plane_error: null,
+      };
+    }
+    if (tool === 'vox_scheduler_queue_status') {
+      return {
+        active_local_model: 'mens-8b',
+        foreground_share_pct: 68,
+        entries: [
+          {
+            task_id: 'mesh-job-101',
+            agent_source: 'ui_tab',
+            breakdown: {
+              task_id: 'mesh-job-101',
+              project_id: 'proj-alpha',
+              tier: 'foreground_interactive',
+              base_weight: 100,
+              wait_ms: 850,
+              grace_remaining_ms: 1150,
+              pity_bonus: 0,
+              ceiling_remaining_ms: 14150,
+              ceiling_override: false,
+              affinity_bonus: 25,
+              swap_penalty: 0,
+              total_score: 125,
+              queue_position: 1,
+              dispatch_target: 'local_gpu',
+              model_resident: 'mens-8b',
+            },
+          },
+          {
+            task_id: 'mesh-job-102',
+            agent_source: 'cli',
+            breakdown: {
+              task_id: 'mesh-job-102',
+              project_id: 'proj-beta',
+              tier: 'active_background',
+              base_weight: 40,
+              wait_ms: 9400,
+              grace_remaining_ms: 0,
+              pity_bonus: 36,
+              ceiling_remaining_ms: 5600,
+              ceiling_override: false,
+              affinity_bonus: 0,
+              swap_penalty: 10,
+              total_score: 66,
+              queue_position: 2,
+              dispatch_target: 'lan_mesh_peer',
+              model_resident: 'qwen-coder-7b',
+            },
+          },
+        ],
       };
     }
     if (tool.includes('mesh_queue_stats')) {
@@ -2510,6 +2658,93 @@ export function installTauriMock(viewKey: string): void {
             mix_rebuilt: Boolean(args?.request?.auto_sync ?? true),
             snapshot: null,
           };
+        case 'concilium_placement':
+          return {
+            generated_at_ms: Date.now(),
+            head_seq: 122,
+            gossip_cadence_ms: 250,
+            source: 'local_registry',
+            queue_depth: 2,
+            nodes: [
+              {
+                node_id: 'node-a',
+                display_name: 'Local Host MENS GPU',
+                tier: 'local_mens_gpu',
+                status: 'online',
+                host_triple: 'aarch64-apple-darwin',
+                gpu_summary: 'Apple M3 Max · 24 GB Unified',
+                vram_used_mb: 12288,
+                vram_total_mb: 24576,
+                kv_cache_warm_prefixes: 4,
+                advertised_models: ['mens-8b', 'mens/e2e-smoke-metal'],
+                docked_workers: [
+                  {
+                    agent_id: 'agent-1',
+                    roster_name: 'aquila',
+                    status: 'working',
+                    tok_per_sec: 48.2,
+                    workspace_mode: 'share',
+                    file_lock_prefix: 'crates/vox-gui/ui/src/components/surfaces/Populi/',
+                  },
+                ],
+              },
+              {
+                node_id: 'node-b',
+                display_name: 'Populi Peer Beta',
+                tier: 'populi_quic_peer',
+                status: 'online',
+                host_triple: 'x86_64-unknown-linux-gnu',
+                gpu_summary: 'NVIDIA RTX 4070 Ti · 12 GB VRAM',
+                vram_used_mb: 6144,
+                vram_total_mb: 12288,
+                rtt_ms: 9,
+                advertised_models: ['qwen-coder-7b'],
+                docked_workers: [
+                  {
+                    agent_id: 'agent-2',
+                    roster_name: 'verifier',
+                    status: 'parked',
+                    tok_per_sec: 0,
+                    workspace_mode: 'inherit',
+                    file_lock_prefix: null,
+                  },
+                ],
+              },
+            ],
+            lock_matrix: [
+              {
+                prefix: 'crates/vox-gui/ui/src/components/surfaces/Populi/',
+                holder_agent: 'aquila',
+                exclusive: true,
+                compute_tier: 'local_mens_gpu',
+                workspace_mode: 'share',
+                waiters: ['verifier'],
+                contended: true,
+                acquired_seq: 122,
+              },
+            ],
+          };
+        case 'list_trusted_nodes': {
+          const store = ((window as any).__MOCK_TRUSTED_NODES__ ??= [
+            { node_id: 'node-a', trust_tier: 'verified', label: 'Local M3 Max' },
+            { node_id: 'node-b', trust_tier: 'trusted', label: 'LAN RTX 4070 Ti' },
+          ]);
+          return store.map((n: any) => ({ ...n }));
+        }
+        case 'trust_mesh_node': {
+          const nid = String(args?.node_id ?? args?.nodeId ?? '');
+          const store = ((window as any).__MOCK_TRUSTED_NODES__ ??= []);
+          if (nid && !store.some((n: any) => n.node_id === nid)) {
+            store.push({ node_id: nid, trust_tier: 'trusted', label: nid });
+          }
+          return { ok: true, node_id: nid, trusted: true };
+        }
+        case 'untrust_mesh_node': {
+          const nid = String(args?.node_id ?? args?.nodeId ?? '');
+          const store = ((window as any).__MOCK_TRUSTED_NODES__ ??= []);
+          (window as any).__MOCK_TRUSTED_NODES__ = store.filter((n: any) => n.node_id !== nid);
+          return { ok: true, node_id: nid, trusted: false };
+        }
         default: {
           const ev = shared.eventPluginResponse(cmd, args);
           if (ev !== undefined) return ev;

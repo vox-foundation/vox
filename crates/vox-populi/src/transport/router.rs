@@ -15,7 +15,7 @@ use tracing::{info, warn};
 use super::PopuliTransportState;
 use super::auth::{PopuliAuthContext, PopuliMeshAuthRuntime};
 use super::handlers::{
-    a2a_ack, a2a_inbox, a2a_lease_renew, admin_exec_lease_revoke, admin_maintenance,
+    a2a_ack, a2a_inbox, a2a_lease_renew, admin_exec_lease_revoke, admin_maintenance, admin_pause,
     admin_quarantine, bootstrap_exchange, deliver_a2a, dispatch_results_poll, dispatch_script,
     exec_lease_grant, exec_lease_list, exec_lease_release, exec_lease_renew, execute_on_worker,
     federation_announce, federation_directory, health, heartbeat, join_node, leave_node,
@@ -86,6 +86,7 @@ pub fn router(state: PopuliTransportState) -> Router {
         .route("/v1/populi/a2a/lease-renew", post(a2a_lease_renew))
         .route("/v1/populi/admin/quarantine", post(admin_quarantine))
         .route("/v1/populi/admin/maintenance", post(admin_maintenance))
+        .route("/v1/populi/admin/pause", post(admin_pause))
         .route("/v1/populi/dispatch", post(dispatch_script))
         .route(
             "/v1/populi/dispatch/result/{dispatch_id}",

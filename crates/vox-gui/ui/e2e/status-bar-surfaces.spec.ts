@@ -99,7 +99,7 @@ test.describe('status bar cards (chat-surfaces plan 3a)', () => {
     const bar = page.getByTestId('bottom-status-bar');
     await expect(bar.getByTestId('bottom-status-bar-engine')).toContainText('9 agents · 44 queued');
     await expect(bar.getByTestId('bottom-status-bar-spend')).toContainText('$12.34 / $50.00');
-    await expect(bar.getByTestId('bottom-status-bar-mesh')).toContainText('2/2 online');
+    await expect(bar.getByTestId('bottom-status-bar-mesh')).toContainText('2/3 online');
     await expect(bar.getByTestId('bottom-status-bar-routing')).toContainText('Auto → acme/widget-flash (offline)');
     await expect(bar.getByTestId('bottom-status-bar-routing')).not.toContainText('20260901');
     await expect(bar.getByTestId('bottom-status-bar-needs-you')).toContainText(/Needs you\d+/);

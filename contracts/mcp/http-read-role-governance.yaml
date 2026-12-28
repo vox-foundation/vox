@@ -21,6 +21,7 @@ read_role_tools:
   - vox_kb_cite
   - vox_kb_get
   - vox_kb_search
+  - vox_mesh_discover_peers
   - vox_mesh_nodes
   - vox_mesh_queue_stats
   - vox_orchestrator_persistence_outbox_lifecycle
