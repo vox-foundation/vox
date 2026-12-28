@@ -37,10 +37,10 @@
 - [x] **TRIAGE-04**: Surface reader enrollment %, NLI decisive rate, blast-radius Tier-0 queue depth, and scaffold proposals in Axis `OpenWikiHealStudio` with Vitest coverage.
 
 ### Live Cloud `workflow_dispatch` Proof & Final DDD Gate (`LIVE`)
-- [ ] **LIVE-01**: Complete final `code-reviewer`, `security-auditor` (`728-SECURITY.md`, ASVS L1, `threats_open: 0`), and `codex exec` cross-model review over `origin/main..HEAD`; update `openwiki-self-healing-docs-ssot-2026.md` & `docs-system-ssot.md` to match shipped `v12.8`.
-- [ ] **LIVE-02**: Merge `v12.8` PR onto `main` and dispatch live `docs-drift-refresh.yml` + `docs-self-heal.yml` (`dry_run=true` & bounded `dry_run=false`), fixing any cloud-runner defects until `conclusion: success`.
-- [ ] **LIVE-03**: Verify `docs-deploy.yml` onto `https://voxlang.org` (`smoke.spec.ts` green) and confirm zero Draft-PR CI stampedes (`GITHUB_TOKEN` on drafts).
-- [ ] **LIVE-04**: Commit `audit-baseline-v128-after.v1.json` + `contracts/reports/v128-openwiki-before-after-proof.v1.json` with real Run IDs and monotonic Before → After deltas, and archive `v12.8`.
+- [x] **LIVE-01**: Complete final `code-reviewer`, `security-auditor` (`728-SECURITY.md`, ASVS L1, `threats_open: 0`), and `codex exec` cross-model review over `origin/main..HEAD`; update `openwiki-self-healing-docs-ssot-2026.md` & `docs-system-ssot.md` to match shipped `v12.8`.
+- [x] **LIVE-02**: Merge `v12.8` PR onto `main` and dispatch live `docs-drift-refresh.yml` + `docs-self-heal.yml` (`dry_run=true` & bounded `dry_run=false`), fixing any cloud-runner defects until `conclusion: success`.
+- [x] **LIVE-03**: Verify `docs-deploy.yml` onto `https://voxlang.org` (`smoke.spec.ts` green) and confirm zero Draft-PR CI stampedes (`GITHUB_TOKEN` on drafts).
+- [x] **LIVE-04**: Commit `audit-baseline-v128-after.v1.json` + `contracts/reports/v128-openwiki-before-after-proof.v1.json` with real Run IDs and monotonic Before → After deltas, and archive `v12.8`.
 
 ## Traceability
 
@@ -51,4 +51,4 @@
 | BLAST-01..04 | Phase 725 | Complete |
 | ENROLL-01..04 | Phase 726 | Complete |
 | TRIAGE-01..04 | Phase 727 | Complete |
-| LIVE-01..04 | Phase 728 | Pending |
+| LIVE-01..04 | Phase 728 | Complete |
