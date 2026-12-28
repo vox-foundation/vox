@@ -1210,7 +1210,27 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             json,
             annotate,
             strict,
-        } => vox_cli_ci::job_timings::run(run_id, threshold_mins, limit, json, annotate, strict),
+            report,
+            since,
+            until,
+            commits_since,
+            commits_ref,
+            data_ref,
+        } => {
+            if report {
+                vox_cli_ci::job_timings::run_report(
+                    &root,
+                    &since.unwrap_or_default(),
+                    &until.unwrap_or_default(),
+                    commits_since.as_deref(),
+                    &commits_ref,
+                    &data_ref,
+                    json,
+                )
+            } else {
+                vox_cli_ci::job_timings::run(run_id, threshold_mins, limit, json, annotate, strict)
+            }
+        }
         CiCmd::NomenclatureGuard { json } => vox_cli_ci::nomenclature_guard::run(&root, json),
         CiCmd::RetiredSymbolCheck => retired_symbol_check::run(&root),
         CiCmd::SyncIgnoreFiles { verify } => vox_cli_ci::sync_ignore_files::run(&root, verify),
