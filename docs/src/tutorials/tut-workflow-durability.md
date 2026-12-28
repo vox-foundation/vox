@@ -9,6 +9,10 @@ domain: "runtime"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/getting_started.vox"
 ---
 # Tutorial: Workflow Durability
 
@@ -95,3 +99,10 @@ The `with` block provides execution options for the activity:
 - [Knowledgebases, Self-Healing OpenWiki & Doc Studio](tut-knowledgebase-and-openwiki.mdx) — Automate 5-layer docs sync and repair across your repository.
 - [Language Syntax](../reference/ref-syntax.md) — Explore advanced workflow expressions.
 - [First App](tut-first-app.md) — Integrate a workflow into your task list.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-journal" -->
+- **Crate:** `vox-journal` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-journal/Cargo.toml`](../../../crates/vox-journal/Cargo.toml) · **API:** [`vox-journal`](../api/vox-journal.generated.md)
+- **Description:** Generic append-only JSON Lines file journal for Vox. Crash-safe via per-record sync_data; replays on open. Used as the durable substrate by vox-workflow-runtime, vox-actor-runtime, and the mobile-shipped vox-runtime-rn (via uniffi).
+<!-- openwiki:auto:end -->

@@ -14,6 +14,9 @@ use walkdir::WalkDir;
 
 pub const MANAGED_REDIRECTS_START: &str = "# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS";
 pub const MANAGED_REDIRECTS_END: &str = "# END OPENWIKI-CONSOLIDATED-REDIRECTS";
+/// Maximum total redirect rules permitted in Cloudflare Pages `_redirects`
+/// (leaves 500-rule safety headroom below Cloudflare Pages' 2,000 static redirect cap).
+pub const MAX_CLOUDFLARE_REDIRECT_RULES: usize = 1_500;
 
 static RE_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[a-z0-9]+").unwrap());
 static RE_ISO_DATE: LazyLock<Regex> =
@@ -198,9 +201,8 @@ pub(crate) fn starlight_doc_slug(rel_from_docs_src: &str) -> String {
         .iter()
         .find_map(|e| lower.strip_suffix(&format!(".{e}")))
         .unwrap_or(&lower);
-    let no_gen = no_ext.strip_suffix(".generated").unwrap_or(no_ext);
     let mut seen: HashMap<String, u32> = HashMap::new();
-    let segs: Vec<String> = no_gen
+    let segs: Vec<String> = no_ext
         .split('/')
         .filter(|seg| !seg.is_empty())
         .map(|seg| {
@@ -1338,8 +1340,296 @@ pub fn upsert_managed_redirects_section(
     out
 }
 
-/// Write or update the managed redirects block in `docs-astro/public/_redirects` idempotently (`ORG-01`).
-/// Returns `Ok(true)` if the file changed, `Ok(false)` if already up to date.
+/// Load the normalized lowercase source routes (`/foo/`) inside the managed
+/// `# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS` ... `# END OPENWIKI-CONSOLIDATED-REDIRECTS`
+/// block of `docs-astro/public/_redirects` (matching `setup-content.mjs` and `page-index.mjs`).
+#[must_use]
+pub fn load_managed_redirect_source_routes(repo_root: &Path) -> HashSet<String> {
+    let mut froms = HashSet::new();
+    let redirects_path = repo_root.join("docs-astro/public/_redirects");
+    let Ok(content) = fs::read_to_string(&redirects_path) else {
+        return froms;
+    };
+    let mut in_managed = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed == MANAGED_REDIRECTS_START {
+            in_managed = true;
+            continue;
+        }
+        if trimmed == MANAGED_REDIRECTS_END {
+            in_managed = false;
+            continue;
+        }
+        if !in_managed || trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        if let (Some(raw_from), Some(_raw_to)) = (parts.next(), parts.next()) {
+            let clean = raw_from.trim().to_ascii_lowercase();
+            if clean.is_empty() || clean.ends_with('*') {
+                continue;
+            }
+            let norm = if clean == "/" {
+                "/".to_string()
+            } else {
+                format!("/{}/", clean.trim_matches('/'))
+            };
+            froms.insert(norm);
+        }
+    }
+    froms
+}
+
+/// True when `page_path` resolves to a `docs/src/` Markdown page whose Starlight public URL
+/// is listed in `managed_froms` (as loaded by [`load_managed_redirect_source_routes`]).
+#[must_use]
+pub fn is_managed_redirect_source_doc(
+    repo_root: &Path,
+    page_path: &str,
+    managed_froms: &HashSet<String>,
+) -> bool {
+    if managed_froms.is_empty() {
+        return false;
+    }
+    let raw_path = Path::new(page_path);
+    let rel_str = if raw_path.is_absolute() {
+        raw_path
+            .strip_prefix(repo_root)
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|_| page_path.to_string())
+    } else {
+        page_path.to_string()
+    };
+    let norm = norm_rel_path(&rel_str);
+    let lower = norm.to_ascii_lowercase();
+    if !norm.starts_with("docs/src/") || !(lower.ends_with(".md") || lower.ends_with(".mdx")) {
+        return false;
+    }
+    let route = doc_path_to_public_url(&norm);
+    managed_froms.contains(&route)
+}
+
+fn format_yaml_superseded_by(canonical_doc_path: &str) -> Result<String, String> {
+    let trimmed = canonical_doc_path.trim();
+    if trimmed.is_empty() {
+        return Err("superseded_by target must not be empty".to_string());
+    }
+    if trimmed.contains('\n') || trimmed.contains('\r') || trimmed.contains('\0') {
+        return Err("superseded_by must not contain control characters".to_string());
+    }
+    let quoted = serde_json::to_string(trimmed)
+        .map_err(|e| format!("failed to escape superseded_by value: {e}"))?;
+    Ok(format!("superseded_by: {quoted}"))
+}
+
+/// Demote a still-`status: "current"` (or omitted-status) document with valid YAML frontmatter
+/// to `status: "deprecated"` and `superseded_by: "<canonical_doc_path>"`, preserving UTF-8 BOM
+/// and LF/CRLF line endings. Already non-current or frontmatter-less docs are returned unchanged.
+fn demote_duplicate_source_markdown(
+    markdown: &str,
+    canonical_doc_path: &str,
+) -> Result<String, String> {
+    let superseded_line = format_yaml_superseded_by(canonical_doc_path)?;
+    let (bom, rest) = match markdown.strip_prefix('\u{feff}') {
+        Some(r) => ("\u{feff}", r),
+        None => ("", markdown),
+    };
+    let eol = if rest.contains("\r\n") { "\r\n" } else { "\n" };
+
+    let open_len = if rest.starts_with("---\r\n") {
+        5
+    } else if rest.starts_with("---\n") {
+        4
+    } else {
+        0
+    };
+    if open_len == 0 {
+        return Ok(markdown.to_string());
+    }
+
+    let open_delim = &rest[..open_len];
+    let after_open = &rest[open_len..];
+    let mut offset = 0usize;
+    let mut fm_end = None;
+    for line in after_open.split_inclusive('\n') {
+        let clean = line.trim_end_matches(&['\r', '\n'][..]).trim();
+        if clean == "---" || clean == "..." {
+            fm_end = Some(offset);
+            break;
+        }
+        offset += line.len();
+    }
+    let Some(end) = fm_end else {
+        return Ok(markdown.to_string());
+    };
+
+    let fm_slice = &after_open[..end];
+    let tail = &after_open[end..];
+
+    let mut status = "current".to_string();
+    if let Ok(yaml) = serde_yaml::from_str::<serde_yaml::Value>(fm_slice)
+        && let Some(map) = yaml.as_mapping()
+    {
+        if let Some(s) = map
+            .get(serde_yaml::Value::String("status".to_string()))
+            .and_then(|v| v.as_str())
+            && !s.trim().is_empty()
+        {
+            status = s.trim().to_ascii_lowercase();
+        }
+    } else {
+        for line in fm_slice.lines() {
+            let trimmed = line.trim();
+            if let Some(v) = trimmed.strip_prefix("status:") {
+                let s = v
+                    .trim()
+                    .trim_matches('"')
+                    .trim_matches('\'')
+                    .to_ascii_lowercase();
+                if !s.is_empty() {
+                    status = s;
+                }
+            }
+        }
+    }
+
+    if status != "current" {
+        return Ok(markdown.to_string());
+    }
+
+    let mut updated_fm = String::with_capacity(fm_slice.len() + superseded_line.len() + 64);
+    let mut replaced_status = false;
+    let mut replaced_superseded = false;
+
+    for line in fm_slice.split_inclusive('\n') {
+        let line_eol = if line.ends_with("\r\n") {
+            "\r\n"
+        } else if line.ends_with('\n') {
+            "\n"
+        } else {
+            ""
+        };
+        let content_part = line.trim_end_matches(&['\r', '\n'][..]);
+        if !replaced_status && content_part.starts_with("status:") {
+            updated_fm.push_str("status: \"deprecated\"");
+            updated_fm.push_str(if line_eol.is_empty() { eol } else { line_eol });
+            replaced_status = true;
+        } else if !replaced_superseded && content_part.starts_with("superseded_by:") {
+            updated_fm.push_str(&superseded_line);
+            updated_fm.push_str(if line_eol.is_empty() { eol } else { line_eol });
+            replaced_superseded = true;
+        } else {
+            updated_fm.push_str(line);
+        }
+    }
+
+    if !replaced_status {
+        if !updated_fm.is_empty() && !updated_fm.ends_with('\n') {
+            updated_fm.push_str(eol);
+        }
+        updated_fm.push_str("status: \"deprecated\"");
+        updated_fm.push_str(eol);
+    }
+    if !replaced_superseded {
+        if !updated_fm.is_empty() && !updated_fm.ends_with('\n') {
+            updated_fm.push_str(eol);
+        }
+        updated_fm.push_str(&superseded_line);
+        updated_fm.push_str(eol);
+    }
+
+    Ok(format!("{bom}{open_delim}{updated_fm}{tail}"))
+}
+
+fn validate_redirect_plans_against_existing(
+    existing_redirects_text: &str,
+    plans: &[ClusterConsolidationPlan],
+) -> Result<(), String> {
+    let (unmanaged_froms, unmanaged_tos, mut graph) =
+        parse_existing_unmanaged_redirects(existing_redirects_text);
+    let mut managed_from_to: BTreeMap<String, String> = BTreeMap::new();
+
+    for plan in plans {
+        for (raw_from, raw_to, _code) in &plan.redirects {
+            let from_norm = normalize_redirect_url_for_graph(raw_from);
+            let to_norm = normalize_redirect_url_for_graph(raw_to);
+            if from_norm.is_empty() || to_norm.is_empty() {
+                return Err(format!(
+                    "invalid empty redirect rule in cluster `{}`: `{raw_from}` -> `{raw_to}`",
+                    plan.cluster_id
+                ));
+            }
+            if from_norm == to_norm {
+                return Err(format!(
+                    "redirect self-loop detected in cluster `{}`: `{from_norm}` -> `{to_norm}`",
+                    plan.cluster_id
+                ));
+            }
+            if let Some(prev_to) = managed_from_to.get(&from_norm) {
+                if prev_to != &to_norm {
+                    return Err(format!(
+                        "redirect source collision: `{from_norm}` maps to both `{prev_to}` and `{to_norm}`"
+                    ));
+                }
+                continue;
+            }
+            if matches_existing_from_or_wildcard(&unmanaged_froms, &from_norm) {
+                return Err(format!(
+                    "redirect source collision: `{from_norm}` conflicts with an existing unmanaged redirect"
+                ));
+            }
+            if matches_existing_from_or_wildcard(&unmanaged_froms, &to_norm) {
+                return Err(format!(
+                    "redirect target collision: `{to_norm}` (from `{from_norm}`) is already redirected by an unmanaged rule"
+                ));
+            }
+            if unmanaged_tos.contains(&from_norm) {
+                return Err(format!(
+                    "redirect target collision: source `{from_norm}` is already a target of an existing unmanaged redirect"
+                ));
+            }
+            if creates_redirect_cycle(&graph, &from_norm, &to_norm) {
+                return Err(format!(
+                    "redirect loop detected: adding `{from_norm}` -> `{to_norm}` creates a cycle"
+                ));
+            }
+            managed_from_to.insert(from_norm.clone(), to_norm.clone());
+            graph.entry(from_norm).or_default().push(to_norm);
+        }
+    }
+
+    for (from_norm, to_norm) in &managed_from_to {
+        if managed_from_to.contains_key(to_norm) {
+            return Err(format!(
+                "redirect target collision: managed target `{to_norm}` (from `{from_norm}`) is also a managed redirect source"
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn path_has_symlink_component(repo_root: &Path, rel: &str) -> bool {
+    let mut cur = repo_root.to_path_buf();
+    for comp in Path::new(rel).components() {
+        if let Component::Normal(seg) = comp {
+            cur.push(seg);
+            if let Ok(meta) = fs::symlink_metadata(&cur)
+                && meta.file_type().is_symlink()
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Write or update the managed redirects block in `docs-astro/public/_redirects` idempotently (`ORG-01`, `TRIAGE-01`),
+/// enforcing the Cloudflare `<= MAX_CLOUDFLARE_REDIRECT_RULES` total-rule cap, target-route collision/loop rejection,
+/// and path-jailed demotion of still-`status: "current"` duplicate source pages to `status: "deprecated"` with
+/// `superseded_by: "<canonical_doc_path>"` (never touching `*.generated.md` or `archive/`).
+/// Returns `Ok(true)` if `_redirects` or any duplicate source page changed, `Ok(false)` if already up to date.
 pub fn write_consolidated_redirects(
     repo_root: &Path,
     plans: &[ClusterConsolidationPlan],
@@ -1352,17 +1642,95 @@ pub fn write_consolidated_redirects(
         String::new()
     };
     validate_managed_redirects_markers(&existing)?;
+    validate_redirect_plans_against_existing(&existing, plans)?;
+
     let updated = upsert_managed_redirects_section(&existing, plans);
-    if target.is_file() && updated == existing {
-        return Ok(false);
+    let total_rules = updated
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .count();
+    if total_rules > MAX_CLOUDFLARE_REDIRECT_RULES {
+        return Err(format!(
+            "refusing to write _redirects: {total_rules} redirect rule(s) exceed MAX_CLOUDFLARE_REDIRECT_RULES ({MAX_CLOUDFLARE_REDIRECT_RULES})"
+        ));
     }
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
+
+    let mut demotions_to_write: Vec<(PathBuf, String)> = Vec::new();
+    let mut seen_demotion_paths: HashSet<PathBuf> = HashSet::new();
+    for plan in plans {
+        let canonical_rel = norm_rel_path(&plan.canonical_path);
+        for raw_retired in &plan.retired_paths {
+            let trimmed_raw = raw_retired.trim();
+            let norm_ret = norm_rel_path(trimmed_raw);
+            let lower = norm_ret.to_ascii_lowercase();
+            if is_archive_path(&norm_ret)
+                || lower.ends_with(".generated.md")
+                || lower.ends_with(".generated.mdx")
+            {
+                continue;
+            }
+            let raw_path = Path::new(trimmed_raw);
+            let syntactically_safe = !trimmed_raw.is_empty()
+                && !trimmed_raw.contains('\\')
+                && !raw_path.is_absolute()
+                && !raw_path.components().any(|c| {
+                    matches!(
+                        c,
+                        Component::ParentDir | Component::RootDir | Component::Prefix(_)
+                    )
+                })
+                && norm_ret.starts_with("docs/src/");
+
+            if !syntactically_safe || path_has_symlink_component(repo_root, &norm_ret) {
+                super::llm_verifier::validate_jailed_doc_path(repo_root, trimmed_raw)?;
+                return Err(format!(
+                    "refusing out-of-scope duplicate demotion path: {raw_retired}"
+                ));
+            }
+
+            let candidate = repo_root.join(&norm_ret);
+            match fs::symlink_metadata(&candidate) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => {
+                    return Err(format!(
+                        "failed to inspect duplicate source {}: {e}",
+                        candidate.display()
+                    ));
+                }
+                Ok(_) => {}
+            }
+
+            let canon_full = super::llm_verifier::validate_jailed_doc_path(repo_root, &norm_ret)?;
+            if !seen_demotion_paths.insert(canon_full.clone()) {
+                continue;
+            }
+            let original = fs::read_to_string(&canon_full)
+                .map_err(|e| format!("failed to read {}: {e}", canon_full.display()))?;
+            let demoted = demote_duplicate_source_markdown(&original, &canonical_rel)?;
+            if demoted != original {
+                demotions_to_write.push((canon_full, demoted));
+            }
+        }
     }
-    fs::write(&target, updated)
-        .map_err(|e| format!("failed to write {}: {e}", target.display()))?;
-    Ok(true)
+
+    let redirects_changed = !target.is_file() || updated != existing;
+    if redirects_changed {
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
+        }
+        fs::write(&target, updated)
+            .map_err(|e| format!("failed to write {}: {e}", target.display()))?;
+    }
+
+    let demoted_any = !demotions_to_write.is_empty();
+    for (canon_full, content) in demotions_to_write {
+        fs::write(&canon_full, content)
+            .map_err(|e| format!("failed to write {}: {e}", canon_full.display()))?;
+    }
+
+    Ok(redirects_changed || demoted_any)
 }
 
 /// Shrink-only ratchet for KB facet backlog paths (`DEBT-03`):
@@ -1440,7 +1808,43 @@ mod tests {
             "docs/src/reference/env-vars.generated.md"
         );
         let redirects = render_redirects_block(&plans);
-        assert_eq!(redirects, "/ref/env-vars/ /reference/env-vars/ 301");
+        assert_eq!(
+            redirects,
+            "/ref/env-vars/ /reference/env-varsgenerated/ 301"
+        );
+    }
+
+    #[test]
+    fn starlight_doc_slug_matches_doc_slug_mjs_parity() {
+        assert_eq!(starlight_doc_slug("index.generated.md"), "indexgenerated");
+        assert_eq!(
+            starlight_doc_slug("architecture/subsystems/index.generated.md"),
+            "architecture/subsystems/indexgenerated"
+        );
+        assert_eq!(
+            starlight_doc_slug("api/index.generated.md"),
+            "api/indexgenerated"
+        );
+        assert_eq!(
+            starlight_doc_slug("vox-cli.generated.md"),
+            "vox-cligenerated"
+        );
+        assert_eq!(
+            starlight_doc_slug("api/vox-cli.generated.md"),
+            "api/vox-cligenerated"
+        );
+        assert_eq!(starlight_doc_slug("qwen-3.7-eval.md"), "qwen-37-eval");
+        assert_eq!(
+            starlight_doc_slug("architecture/qwen-3.7-eval.md"),
+            "architecture/qwen-37-eval"
+        );
+        assert_eq!(starlight_doc_slug("index.md"), "");
+        assert_eq!(starlight_doc_slug("tutorials/index.md"), "tutorials");
+        assert_eq!(
+            doc_path_to_public_url("docs/src/api/vox-cli.generated.md"),
+            "/api/vox-cligenerated/"
+        );
+        assert_eq!(doc_path_to_public_url("docs/src/index.md"), "/");
     }
 
     #[test]
@@ -1877,5 +2281,166 @@ mod tests {
                 "writer must fail closed on malformed markers"
             );
         }
+    }
+
+    #[test]
+    fn write_consolidated_redirects_enforces_cloudflare_cap_collision_guard_and_demotes_current_sources()
+     {
+        let repo = TempRepoGuard::new("triage-01-consolidation");
+
+        // 1. Cloudflare <= 1,500 rule cap fails closed without modifying _redirects
+        repo.write("docs-astro/public/_redirects", "/legacy/ /new/ 301\n");
+        let over_cap_redirects: Vec<(String, String, u16)> = (0..MAX_CLOUDFLARE_REDIRECT_RULES)
+            .map(|i| (format!("/old-{i}/"), format!("/canon-{i}/"), 301u16))
+            .collect();
+        let over_cap_plan = vec![ClusterConsolidationPlan {
+            cluster_id: "over-cap".into(),
+            canonical_path: "docs/src/reference/canon.md".into(),
+            retired_paths: Vec::new(),
+            redirects: over_cap_redirects,
+        }];
+        let cap_err = write_consolidated_redirects(&repo.0, &over_cap_plan)
+            .expect_err("1,501 total rules must exceed MAX_CLOUDFLARE_REDIRECT_RULES");
+        assert!(
+            cap_err.contains("MAX_CLOUDFLARE_REDIRECT_RULES"),
+            "unexpected cap error: {cap_err}"
+        );
+        assert_eq!(
+            fs::read_to_string(repo.0.join("docs-astro/public/_redirects")).unwrap(),
+            "/legacy/ /new/ 301\n",
+            "_redirects must remain untouched on cap failure"
+        );
+
+        // 2. Target-route collisions, conflicting sources, self-loops, and cycles fail closed
+        let self_loop = vec![ClusterConsolidationPlan {
+            cluster_id: "self-loop".into(),
+            canonical_path: "docs/src/reference/a.md".into(),
+            retired_paths: Vec::new(),
+            redirects: vec![("/reference/a/".into(), "/reference/a/".into(), 301)],
+        }];
+        assert!(write_consolidated_redirects(&repo.0, &self_loop).is_err());
+
+        let target_chain_collision = vec![
+            ClusterConsolidationPlan {
+                cluster_id: "c1".into(),
+                canonical_path: "docs/src/reference/b.md".into(),
+                retired_paths: Vec::new(),
+                redirects: vec![("/reference/a/".into(), "/reference/b/".into(), 301)],
+            },
+            ClusterConsolidationPlan {
+                cluster_id: "c2".into(),
+                canonical_path: "docs/src/reference/c.md".into(),
+                retired_paths: Vec::new(),
+                redirects: vec![("/reference/b/".into(), "/reference/c/".into(), 301)],
+            },
+        ];
+        assert!(write_consolidated_redirects(&repo.0, &target_chain_collision).is_err());
+
+        let unmanaged_target_collision = vec![ClusterConsolidationPlan {
+            cluster_id: "unmanaged-target".into(),
+            canonical_path: "docs/src/reference/other.md".into(),
+            retired_paths: Vec::new(),
+            redirects: vec![("/new/".into(), "/reference/other/".into(), 301)],
+        }];
+        assert!(write_consolidated_redirects(&repo.0, &unmanaged_target_collision).is_err());
+
+        let unmanaged_source_collision = vec![ClusterConsolidationPlan {
+            cluster_id: "unmanaged-source".into(),
+            canonical_path: "docs/src/reference/legacy.md".into(),
+            retired_paths: Vec::new(),
+            redirects: vec![("/reference/x/".into(), "/legacy/".into(), 301)],
+        }];
+        assert!(write_consolidated_redirects(&repo.0, &unmanaged_source_collision).is_err());
+
+        // 3. Duplicate source demotion (BOM + CRLF preserved; legacy/generated/archive untouched)
+        repo.write(
+            "docs/src/reference/canon.md",
+            "---\ntitle: \"Canon\"\nstatus: \"current\"\n---\n\n# Canon\n",
+        );
+        repo.write(
+            "docs/src/ref/dup-current.md",
+            "\u{feff}---\r\ntitle: \"Dup Current\"\r\nstatus: \"current\"\r\n---\r\n\r\nBody\r\n",
+        );
+        repo.write(
+            "docs/src/ref/dup-legacy.md",
+            "---\ntitle: \"Dup Legacy\"\nstatus: \"legacy\"\n---\n\nBody\n",
+        );
+        repo.write(
+            "docs/src/ref/dup-auto.generated.md",
+            "---\ntitle: \"Dup Generated\"\nstatus: \"current\"\n---\n\nBody\n",
+        );
+        repo.write(
+            "docs/src/archive/dup-archived.md",
+            "---\ntitle: \"Dup Archived\"\nstatus: \"current\"\n---\n\nBody\n",
+        );
+
+        let valid_plans = vec![ClusterConsolidationPlan {
+            cluster_id: "canon-cluster".into(),
+            canonical_path: "docs/src/reference/canon.md".into(),
+            retired_paths: vec![
+                "docs/src/ref/dup-current.md".into(),
+                "docs/src/ref/dup-legacy.md".into(),
+                "docs/src/ref/dup-auto.generated.md".into(),
+                "docs/src/archive/dup-archived.md".into(),
+            ],
+            redirects: vec![
+                ("/ref/dup-current/".into(), "/reference/canon/".into(), 301),
+                ("/ref/dup-legacy/".into(), "/reference/canon/".into(), 301),
+            ],
+        }];
+
+        assert!(write_consolidated_redirects(&repo.0, &valid_plans).expect("write valid plans"));
+        let demoted_current =
+            fs::read_to_string(repo.0.join("docs/src/ref/dup-current.md")).unwrap();
+        assert!(demoted_current.starts_with("\u{feff}---\r\n"));
+        assert!(demoted_current.contains("status: \"deprecated\"\r\n"));
+        assert!(
+            demoted_current.contains("superseded_by: \"docs/src/reference/canon.md\"\r\n"),
+            "missing superseded_by in:\n{demoted_current}"
+        );
+        assert!(
+            !demoted_current.replace("\r\n", "").contains('\n'),
+            "CRLF must be preserved"
+        );
+
+        // Already non-current, generated, and archive docs must remain untouched
+        let untouched_legacy =
+            fs::read_to_string(repo.0.join("docs/src/ref/dup-legacy.md")).unwrap();
+        assert!(untouched_legacy.contains("status: \"legacy\""));
+        assert!(!untouched_legacy.contains("superseded_by:"));
+        let untouched_gen =
+            fs::read_to_string(repo.0.join("docs/src/ref/dup-auto.generated.md")).unwrap();
+        assert!(untouched_gen.contains("status: \"current\""));
+        let untouched_archive =
+            fs::read_to_string(repo.0.join("docs/src/archive/dup-archived.md")).unwrap();
+        assert!(untouched_archive.contains("status: \"current\""));
+
+        // Second write is idempotent
+        assert!(!write_consolidated_redirects(&repo.0, &valid_plans).expect("second write"));
+
+        // 4. Managed redirect route loader & doc helper
+        let managed_froms = load_managed_redirect_source_routes(&repo.0);
+        assert!(managed_froms.contains("/ref/dup-current/"));
+        assert!(managed_froms.contains("/ref/dup-legacy/"));
+        assert!(!managed_froms.contains("/legacy/"));
+        assert!(is_managed_redirect_source_doc(
+            &repo.0,
+            "docs/src/ref/dup-current.md",
+            &managed_froms
+        ));
+        assert!(!is_managed_redirect_source_doc(
+            &repo.0,
+            "docs/src/reference/canon.md",
+            &managed_froms
+        ));
+
+        // 5. Unsafe traversal retired path fails closed via validate_jailed_doc_path
+        let unsafe_plan = vec![ClusterConsolidationPlan {
+            cluster_id: "unsafe".into(),
+            canonical_path: "docs/src/reference/canon.md".into(),
+            retired_paths: vec!["docs/src/../escape.md".into()],
+            redirects: vec![("/ref/dup-current/".into(), "/reference/canon/".into(), 301)],
+        }];
+        assert!(write_consolidated_redirects(&repo.0, &unsafe_plan).is_err());
     }
 }

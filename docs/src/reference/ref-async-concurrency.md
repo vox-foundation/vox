@@ -6,6 +6,9 @@ status: "current"
 training_eligible: true
 training_rationale: "Clarifies parse-level vs runtime-level async behavior for agents."
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-lsp/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Reference: async and concurrency
@@ -29,3 +32,10 @@ schema_type: "TechArticle"
 
 - [Syntax](./ref-syntax.md)
 - [FFI and interop](./ref-ffi.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-actor-runtime" -->
+- **Crate:** `vox-actor-runtime` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-actor-runtime/Cargo.toml`](../../../crates/vox-actor-runtime/Cargo.toml) · **API:** [`vox-actor-runtime`](../api/vox-actor-runtime.generated.md)
+- **Description:** Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives.
+<!-- openwiki:auto:end -->

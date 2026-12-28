@@ -5,6 +5,9 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "contracts/scientia/distribution.schema.json"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Scientia publication: operator inputs vs system-derived fields

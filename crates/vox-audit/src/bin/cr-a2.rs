@@ -339,6 +339,8 @@ fn json_parses(body: &str) -> bool {
 ///   - `*.test-corpus.*` — corpus samples for a test
 ///   - `contracts/eval/*/runs/*` — recorded eval-run outputs (tallies,
 ///     transcripts) conforming to that eval's manifest
+///   - `contracts/l10n/messages/**/*.json` — flat `BTreeMap<String, String>`
+///     locale string tables governed by `contracts/l10n/{locales,l10n-lock}.v1.json`
 ///
 /// The contract these conform to (e.g. an OpenClaw protocol schema, or
 /// `dispatch-events.v1.schema.json` / `finding-candidate.v1.schema.json`
@@ -368,6 +370,9 @@ fn is_data_not_contract(rel_path: &str) -> bool {
         return true;
     }
     if lower.starts_with("contracts/eval/") && lower.contains("/runs/") {
+        return true;
+    }
+    if lower.starts_with("contracts/l10n/messages/") && lower.ends_with(".json") {
         return true;
     }
     // Generated files — annotating them is futile (the next regen
@@ -519,6 +524,16 @@ mod tests {
         assert!(!is_data_not_contract(
             "contracts/eval/diagram-authoring/manifest.v1.json"
         ));
+    }
+
+    #[test]
+    fn data_not_contract_excludes_l10n_message_tables_but_keeps_l10n_contracts() {
+        assert!(is_data_not_contract("contracts/l10n/messages/cli/en.json"));
+        assert!(is_data_not_contract(
+            "contracts/l10n/messages/docs_ui/zh-Hans.json"
+        ));
+        assert!(!is_data_not_contract("contracts/l10n/locales.v1.json"));
+        assert!(!is_data_not_contract("contracts/l10n/l10n-lock.v1.json"));
     }
 
     #[test]

@@ -2,9 +2,44 @@
   "schema_version": 1,
   "failures": [
     {
+      "url": "file:///home/runner/work/vox/vox/architecture/chat-auto-cv-flywheel-routing-ssot-2026",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/architecture/v1-release-criteria",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/architecture/vox-vs-ts-empirical-benchmark-2026",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/architecture/where-things-live",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
       "url": "file:///home/runner/work/vox/vox/assets/axis/axis_dual_mode_architecture.webp",
       "status": "File not found. Check if file exists and path is correct",
       "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/federated-kb-openwiki-arch.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/chat-multidock-light-2560.webp",
@@ -19,17 +54,22 @@
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/discovery-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md", "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-dark-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md", "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-light-2560.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/reference/gui-navigation.md", "docs/src/tutorials/tut-getting-started.md"]
+      "sources": ["docs/src/reference/gui-navigation.md", "docs/src/tutorials/tut-getting-started.md", "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/harness-health-light-1280.webp",
@@ -37,24 +77,34 @@
       "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
     },
     {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/memory-dark-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
+    },
+    {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/memory-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md", "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/publications-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md", "docs/src/tutorials/tut-deep-research-and-scientia.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/research-dark-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-deep-research-and-scientia.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/research-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md", "docs/src/tutorials/tut-deep-research-and-scientia.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/scientia-light-1280.webp",
       "status": "File not found. Check if file exists and path is correct",
-      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md", "docs/src/tutorials/tut-deep-research-and-scientia.mdx"]
     },
     {
       "url": "file:///home/runner/work/vox/vox/assets/axis/hd/theme-dark-1280.webp",
@@ -77,9 +127,119 @@
       "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
     },
     {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/vox-search-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/scientia-research-arxiv-flywheel.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/tutorials/tut-deep-research-and-scientia.mdx"]
+    },
+    {
       "url": "file:///home/runner/work/vox/vox/assets/voxlang-frontpage-loadtime-before-after.webp",
       "status": "File not found. Check if file exists and path is correct",
       "sources": ["docs/src/architecture/voxlang-frontpage-perf-and-gui-tour-cv-ssot-2026.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/contributors/contributor-hub",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/explanation/why-vox-for-ai",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/external-app-bootstrap",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/how-to-ai-agents",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/how-to-author-views",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/how-to-axis-workbench",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/how-to-scientia-publication",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/how-to/how-to-train-mens-macos-metal",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/cli",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/installation",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/ref-decorators",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/ref-syntax",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/stability",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/reference/vox-web-stack",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-deep-research-and-scientia",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-getting-started",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-getting-started#2-5-minute-single-file-full-stack-app",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-knowledgebase-and-openwiki",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-ui-integration",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/tutorials/tut-workflow-durability",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/index.mdx"]
     },
     {
       "url": "https://casrai.org/guides/statistical-fraud-detection-grim-sprite-statcheck",

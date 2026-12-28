@@ -684,8 +684,40 @@ tools:
   side_effect_class: writes_files
   requires:
   - db
+- name: vox_chat_session_get
+  description: Read one GUI chat session's display transcript.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - db
+- name: vox_chat_session_list
+  description: List GUI chat sessions, newest first.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - db
 - name: vox_chat_session_rename
   description: Rename a GUI chat session.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - db
+- name: vox_chat_session_rewind
+  description: Rewind a GUI chat session to a message; later messages and the file changes of their turns are reversed.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - db
+- name: vox_chat_session_unrewind
+  description: Undo the latest rewind of a GUI chat session, restoring its messages and files.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator

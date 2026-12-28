@@ -4,6 +4,10 @@ description: Canonical governance profile and schema for MCP HTTP read-token too
 category: "Language Reference"
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/mcp/http-read-role-governance.yaml"
+  - "contracts/mcp/http-read-role-governance.schema.json"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # MCP HTTP read-role governance contract

@@ -15,29 +15,88 @@
 //   vox run scripts/docs-fix-drafts.vox
 //   vox run scripts/docs-fix-drafts.vox -- --dry-run
 //   vox run scripts/docs-fix-drafts.vox -- --from-patch-plan path/to/patch-plan.v1.json
+//   vox run scripts/docs-fix-drafts.vox -- --self-test
 
-fn main() {
-    let args = std.env.args();
-    let mut dry_run = false;
-    let mut patch_plan = "";
+fn has_flag(xs: list[str], target: str) to bool {
     let mut i = 0;
+    while i < xs.len() {
+        if xs.get(i).unwrap() == target {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn parse_cli_args(args: list[str]) to dict {
+    let mut dry_run = false;
+    let mut self_test = false;
+    let mut patch_plan = "";
+    let mut err = "";
+    let mut i = 1;
     while i < args.len() {
         let a = args.get(i).unwrap();
-        if a == "--dry-run" {
+        if a == "--" {
+            i = i + 1;
+            continue;
+        } else if a == "--dry-run" {
             dry_run = true;
+        } else if a == "--self-test" {
+            self_test = true;
         } else if a == "--from-patch-plan" {
             if i + 1 >= args.len() {
-                print("docs-fix-drafts: `--from-patch-plan` requires a file path");
-                process.exit(2);
+                err = "docs-fix-drafts: `--from-patch-plan` requires a file path";
+                break;
             }
             i = i + 1;
             patch_plan = args.get(i).unwrap();
         } else {
-            print("docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run, --from-patch-plan <file>)");
-            process.exit(2);
+            err = "docs-fix-drafts: unknown flag `" + a + "` (supported: --dry-run, --from-patch-plan <file>, --self-test)";
+            break;
         }
         i = i + 1;
     }
+    return {
+        dry_run: dry_run,
+        self_test: self_test,
+        patch_plan: patch_plan,
+        err: err
+    };
+}
+
+fn run_self_test() to Unit {
+    let p1 = parse_cli_args(["/work/scripts/docs-fix-drafts.vox", "--from-patch-plan", "/tmp/plan.json", "--dry-run"]);
+    assert(p1.err == "");
+    assert(p1.dry_run == true);
+    assert(p1.patch_plan == "/tmp/plan.json");
+
+    let p2 = parse_cli_args(["scripts/docs-fix-drafts.vox", "--", "--dry-run"]);
+    assert(p2.err == "");
+    assert(p2.dry_run == true);
+    assert(p2.patch_plan == "");
+
+    let p3 = parse_cli_args(["scripts/docs-fix-drafts.vox", "--from-patch-plan"]);
+    assert(p3.err.contains("requires a file path"));
+
+    let p4 = parse_cli_args(["scripts/docs-fix-drafts.vox", "--bogus"]);
+    assert(p4.err.contains("unknown flag `--bogus`"));
+}
+
+fn main() {
+    let args = std.env.args();
+    if has_flag(args, "--self-test") {
+        run_self_test();
+        print("docs-fix-drafts: self-test OK");
+        return;
+    }
+
+    let parsed = parse_cli_args(args);
+    if parsed.err != "" {
+        print(parsed.err);
+        process.exit(2);
+    }
+    let dry_run = parsed.dry_run;
+    let patch_plan = parsed.patch_plan;
 
     let mut cmd_args = ["audit", "docs", "--eval-golden-drift", "--self-heal-plan", "--open-draft-prs"];
     if patch_plan != "" {

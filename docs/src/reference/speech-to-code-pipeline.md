@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/speech-to-code/speech_trace.schema.json"
+  - "contracts/speech-to-code/vox_grammar_artifact.json"
+  - "contracts/speech-to-code/benchmark-fixtures.manifest.txt"
+  - "crates/vox-speech/src/lib.rs"
+  - "crates/vox-cli/src/lib.rs"
 ---
 
 # Speech-to-code pipeline

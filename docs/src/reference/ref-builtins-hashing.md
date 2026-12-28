@@ -5,6 +5,11 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-cli/src/lib.rs"
+  - "crates/vox-actor-runtime/src/lib.rs"
+  - "crates/vox-corpus/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 # Hashing & Identity Builtins
 

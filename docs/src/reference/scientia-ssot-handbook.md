@@ -8,6 +8,12 @@ domain: "knowledge"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/scientia/discovery-signal.schema.json"
+  - "contracts/scientia/machine-suggestion-block.schema.json"
+  - "crates/vox-db/src/schema/domains/publish_cloud.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # SCIENTIA SSOT handbook
@@ -81,10 +87,10 @@ Job-layer preflight uses `last_error_class = "preflight"`. Adapter errors use `S
 | Layer | SSOT location |
 |-------|----------------|
 | Schema | `crates/vox-db/src/schema/domains/publish_cloud.rs` |
-| Store ops | `crates/vox-db/src/store/ops_publication.rs` |
-| Worker / adapters | `crates/vox-publisher/src/scholarly/external_jobs.rs`, `crates/vox-publisher/src/scholarly/` |
-| CLI implementation | `crates/vox-cli/src/commands/db.rs` (handlers), `db_cli/subcommands.rs` (Clap), `scientia.rs` (facade); publication helpers in `commands/db/publication.rs` (`publication-preflight` / `publication-status` include gate-aware `manual_required` plus ordered `next_actions`) |
-| MCP | `crates/vox-orchestrator/src/mcp_tools/tools/scientia_tools.rs`, `dispatch.rs`, `input_schemas.rs` |
+| Store ops | `crates/vox-db/src/store/ops_publication/mod.rs` |
+| Worker / adapters | `crates/vox-publisher/src/scholarly/external/mod.rs`, `crates/vox-publisher/src/scholarly/` |
+| CLI implementation | `crates/vox-cli/src/commands/db/mod.rs` (handlers), `db_cli/subcommands.rs` (Clap), `scientia.rs` (facade); publication helpers in `commands/db/publication.rs` (`publication-preflight` / `publication-status` include gate-aware `manual_required` plus ordered `next_actions`) |
+| MCP | `crates/vox-orchestrator-mcp/src/scientia_tools/mod.rs`, `dispatch.rs`, `input_schemas.rs` |
 | CLI contract | `contracts/cli/command-registry.yaml` |
 | MCP contract | `contracts/mcp/tool-registry.canonical.yaml` |
 | Human reference | `docs/src/reference/cli.md`, this handbook |
@@ -97,7 +103,7 @@ Job-layer preflight uses `last_error_class = "preflight"`. Adapter errors use `S
 | Semantic prior-art similarity (cosine + Embedder seam) + embedding cache | `crates/vox-publisher/src/scientia_semantic.rs`; vox-db `scientia_embedding_cache` (`crates/vox-db/src/store/ops_embedding_cache.rs`) |
 | Automated discovery producers (commit watcher, code-uniqueness) | `crates/vox-publisher/src/scientia_producers/` — CLI: `vox scientia discovery-watch` (resumable via `scientia_producer_cursor`) |
 | Discovery inbox + `scientia.discovery.surfaced` WS topic | vox-db `scientia_discovery_inbox`; `crates/vox-orchestrator-mcp/src/http_gateway/scientia_feed.rs` |
-| Archive-run orchestrator | `crates/vox-publisher/src/archive_run.rs` (executor `crates/vox-cli/src/commands/db/publication/archive_run.rs`) — CLI: `vox scientia publication-archive-run` (autofill-gate → approval → Zenodo → Software Heritage → receipt) |
+| Archive-run orchestrator | `crates/vox-publisher/src/archive_run.rs` — CLI: `vox scientia publication-archive-run` (autofill-gate → approval → Zenodo → Software Heritage → receipt) |
 
 **Rule:** Add behavior in **store + publisher** first; then CLI; then MCP + contracts; then docs. Never document a command that is not in `command-registry.yaml` when `ref_cli_required` applies.
 

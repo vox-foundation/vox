@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
 ---
 
 # Vox Webhook Integration
@@ -72,3 +74,9 @@ manager.send_all("Build failed on main branch").await;
 ```
 
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-orchestrator-mcp" -->
+- **Crate:** `vox-orchestrator-mcp` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-orchestrator-mcp/Cargo.toml`](../../../crates/vox-orchestrator-mcp/Cargo.toml) · **API:** [`vox-orchestrator-mcp`](../api/vox-orchestrator-mcp.generated.md)
+- **Description:** MCP (Model Context Protocol) tool layer for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 4.
+<!-- openwiki:auto:end -->

@@ -5,6 +5,12 @@ category: "How-To Guides"
 training_eligible: true
 
 schema_type: "HowTo"
+code_anchors:
+  - "crates/vox-orchestrator/Cargo.toml"
+  - "crates/vox-cli/src/dei_daemon.rs"
+  - "crates/vox-actor-runtime/src/model_resolution.rs"
+  - "crates/vox-orchestrator/src/runtime.rs"
+  - "crates/vox-config/src/inference.rs"
 ---
 
 <!-- markdownlint-disable MD025 -->

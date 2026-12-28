@@ -7,6 +7,11 @@ topic: "deployment"
 domain: "platform"
 authorship: "llm-assisted"
 authorship_model: "claude-3-5-sonnet"
+code_anchors:
+  - "contracts/gui/command-backends.v1.yaml"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
+  - "contracts/config/env-vars.v1.yaml"
 ---
 
 # Running Vox as a server
@@ -177,3 +182,10 @@ are locked while connected.
 
 **Known limits.** The orchestrator status stream is not relayed from the server (agent events are);
 the GUI permission mode is not forwarded, so dangerous tools follow the server's approval default.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-orchestrator-mcp" -->
+- **Crate:** `vox-orchestrator-mcp` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-orchestrator-mcp/Cargo.toml`](../../../crates/vox-orchestrator-mcp/Cargo.toml) · **API:** [`vox-orchestrator-mcp`](../api/vox-orchestrator-mcp.generated.md)
+- **Description:** MCP (Model Context Protocol) tool layer for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 4.
+<!-- openwiki:auto:end -->

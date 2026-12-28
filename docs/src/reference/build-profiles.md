@@ -3,6 +3,12 @@ title: "Build profiles"
 description: "Named cargo build profiles for Vox: lean CLI, full desktop, and planned targets."
 category: "Language Reference"
 status: "current"
+code_anchors:
+  - "crates/vox-arch-check/src/main.rs"
+  - "crates/vox-arch-check/src/lib.rs"
+  - "crates/vox-gamify/src/lib.rs"
+  - "crates/vox-gui/src/main.rs"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Build profiles
@@ -44,3 +50,14 @@ and by the `vox ci profile-parity` gate:
 | Crate-count budget | `contracts/reports/lean-cli-profile.v1.json` |
 | arch-check enforcement | `crates/vox-arch-check/src/main.rs` Rule 20 |
 | CI gate | `.github/workflows/ci.yml` `Profile parity` step |
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-build-meta" -->
+- **Crate:** `vox-build-meta` · **Layer:** `L0` · **Kind:** `library` · **Manifest:** [`crates/vox-build-meta/Cargo.toml`](../../../crates/vox-build-meta/Cargo.toml) · **API:** [`vox-build-meta`](../api/vox-build-meta.generated.md)
+- **Description:** Build-time helper that emits VOX_BUILD_NUMBER and VOX_GIT_HASH. Add to [build-dependencies] and call vox_build_meta::emit() from build.rs.
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `fn` | `emit` | [`crates/vox-build-meta/src/lib.rs#L23-L33`](../../../crates/vox-build-meta/src/lib.rs#L23-L33) |
+<!-- openwiki:auto:end -->

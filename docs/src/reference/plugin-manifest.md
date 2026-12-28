@@ -4,6 +4,10 @@ description: "Schema for the Plugin.toml file every Vox plugin ships."
 category: "Language Reference"
 status: "current"
 training_eligible: true
+code_anchors:
+  - "crates/vox-skills/src/lib.rs"
+  - "contracts/cli/command-registry.yaml"
+  - "contracts/mcp/tool-registry.canonical.yaml"
 ---
 
 # Plugin Manifest (Plugin.toml)
@@ -148,3 +152,14 @@ vox ci agentskills-compliance
 ## Validation
 
 The manifest is parsed at host startup and validated against this schema. Failures are reported by `vox plugin doctor` with the offending field path.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-skills" -->
+- **Crate:** `vox-skills` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-skills/Cargo.toml`](../../../crates/vox-skills/Cargo.toml) · **API:** [`vox-skills`](../api/vox-skills.generated.md)
+- **Description:** Skill marketplace and plugin architecture for the Vox agent system
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `enum` | `SkillError` | [`crates/vox-skills/src/lib.rs#L49-L85`](../../../crates/vox-skills/src/lib.rs#L49-L85) |
+<!-- openwiki:auto:end -->

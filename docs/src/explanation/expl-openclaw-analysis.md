@@ -5,6 +5,12 @@ category: "Concepts"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/openclaw/protocol/connect.challenge.json"
+  - "contracts/openclaw/protocol/connect.hello-ok.json"
+  - "contracts/openclaw/protocol/subscriptions.list.response.json"
+  - "contracts/openclaw/discovery/well-known.response.json"
+  - "contracts/openclaw/discovery/well-known.minimal.json"
 ---
 # OpenClaw Competitive Analysis
 

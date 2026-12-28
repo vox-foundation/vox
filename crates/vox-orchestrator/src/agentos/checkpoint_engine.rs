@@ -38,7 +38,7 @@ impl GitPlumbingCheckpointStore {
         format!("refs/vox/checkpoints/{thread_id}/restore-point/{label}")
     }
 
-    fn run_git(
+    pub(super) fn run_git(
         repo_root: &Path,
         index_file: Option<&Path>,
         args: &[&str],

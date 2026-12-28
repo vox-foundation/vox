@@ -3,6 +3,8 @@ title: "shipped-v0.4"
 category: "Language Reference"
 status: "current"
 training_eligible: false
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 # What's Shipped Today
 

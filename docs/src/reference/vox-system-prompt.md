@@ -6,6 +6,10 @@ status: "current"
 training_eligible: true
 training_rationale: "Canonical LLM primer for Vox syntax; high-value for MENS training corpus and agent bootstrapping."
 sort_order: 50
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
+  - "crates/vox-compiler/src/lib.rs"
+  - "examples/golden/type_system.vox"
 ---
 
 # Vox Language System Prompt
@@ -122,3 +126,10 @@ Vox models are often used in agentic loops. When acting as an agent:
 5. Prefer tagged unions over nullable types
 6. Use `component` (not `@component`) for reactive UI; emit TSX via codegen for React interop
 7. Standardize on ChatML `<|im_start|>` and `<|im_end|>` markers for multi-turn sessions
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

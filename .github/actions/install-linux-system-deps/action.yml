@@ -76,12 +76,14 @@ runs:
         }
 
         # A stalled mirror (notably azure.archive.ubuntu.com) used to hold this step
-        # past the 30-min job cap (exit 124). Bound every network wait, force IPv4,
-        # disable HTTP pipelining, cap each apt attempt at 180s (--kill-after=15),
-        # and rotate Ubuntu archive mirrors on failure/timeout instead of retrying
-        # the same stalled host.
+        # past the 30-min job cap (exit 124) or leave dpkg interrupted mid-unpack.
+        # Avoid recommended desktop/multimedia bloat, bound every network wait, force
+        # IPv4, disable HTTP pipelining, cap downloads at 180s (--kill-after=15),
+        # keep downloaded .deb files across mirror rotations, and run local unpack
+        # separately with dpkg recovery so a network timeout cannot corrupt dpkg.
         apt_opts=(
           -y
+          --no-install-recommends
           -o Acquire::Retries=2
           -o Acquire::ForceIPv4=true
           -o Acquire::http::Timeout=20
@@ -107,7 +109,7 @@ runs:
 
         reset_apt_state() {
           disable_flaky_apt_lists
-          sudo apt-get clean
+          sudo env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
           sudo rm -rf /var/lib/apt/lists/*
         }
 
@@ -132,11 +134,16 @@ runs:
             continue
           fi
 
-          if apt install "${pkgs[@]}"; then
+          if ! apt install --download-only "${pkgs[@]}"; then
+            echo "::warning::apt-get download failed or timed out (attempt ${attempt}/${#mirrors[@]})"
+            continue
+          fi
+
+          if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" install --no-download "${pkgs[@]}"; then
             installed=1
             break
           fi
-          echo "::warning::apt-get install failed or timed out (attempt ${attempt}/${#mirrors[@]})"
+          echo "::warning::apt-get unpack/install failed (attempt ${attempt}/${#mirrors[@]})"
         done
 
         if [[ "$installed" -ne 1 ]]; then

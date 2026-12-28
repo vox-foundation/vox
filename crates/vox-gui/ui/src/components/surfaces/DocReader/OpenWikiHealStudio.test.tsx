@@ -417,4 +417,75 @@ describe('OpenWikiHealStudio & OpenWikiDiffPane', () => {
 
     expect(violations).toEqual([]);
   });
+
+  it('renders flywheel telemetry strip and Scaffold badge for scaffold proposals', async () => {
+    mockInvokeMcpTool.mockImplementation((tool: string, args?: Record<string, unknown>) => {
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_status') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              initialized: true,
+              page_count: 6,
+              total_pages: 6,
+              auto_region_count: 6,
+              stale_pages: [],
+              pages: [],
+              reader_enrolled_anchors_pct: 84.5,
+              reader_auto_regions_pct: 62.0,
+              nli_decisive_rate_pct: 71.2,
+              blast_radius_tier0_count: 4,
+              scaffold_candidate_count: 2,
+              open_draft_pr_count: 1,
+            },
+          },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_list') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              proposals: [
+                {
+                  id: 'scaffold-new-crate',
+                  repository_id: 'vox-main',
+                  doc_path: 'docs/src/reference/new-crate.md',
+                  tier: 2,
+                  status: 'pending',
+                  proposal_kind: 'scaffold',
+                  summary: 'Draft initial reference page for vox-new-crate.',
+                  unified_diff: '--- /dev/null\n+++ b/docs/src/reference/new-crate.md\n+# New Crate',
+                  original_hash: '',
+                  patched_markdown: '# New Crate',
+                  evidence_citations: [],
+                  gate_report_json: {},
+                },
+              ],
+            },
+          },
+        });
+      }
+      return Promise.resolve({ is_error: false, result: { success: true, data: {} } });
+    });
+
+    render(<OpenWikiHealStudio />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('openwiki-flywheel-telemetry')).toBeDefined();
+    });
+
+    const telemetryText = screen.getByTestId('openwiki-flywheel-telemetry').textContent ?? '';
+    expect(telemetryText).toContain('Anchor Enrollment: 84.5%');
+    expect(telemetryText).toContain('Living Region Coverage: 62%');
+    expect(telemetryText).toContain('NLI Decisive Rate: 71.2%');
+    expect(telemetryText).toContain('Tier-0 Queue: 4');
+    expect(telemetryText).toContain('Scaffold Proposals: 2');
+    expect(telemetryText).toContain('Open Draft PRs: 1');
+
+    const proposalRow = screen.getByTestId('openwiki-proposal-row-scaffold-new-crate');
+    expect(proposalRow.textContent).toContain('Scaffold');
+  });
 });

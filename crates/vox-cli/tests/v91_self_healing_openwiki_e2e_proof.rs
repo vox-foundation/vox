@@ -511,7 +511,9 @@ async fn v91_polyglot_external_repo_self_healing_openwiki_e2e_proof() {
     // Mount deterministic content-matched wiremock responses on the OpenAI chat completions path
     Mock::given(method("POST"))
         .and(path("/chat/completions"))
-        .and(body_string_contains("You audit documentation against code"))
+        .and(body_string_contains(
+            "You are a strict NLI documentation auditor.",
+        ))
         .and(body_string_contains("timeout of 30 seconds"))
         .respond_with(
             ResponseTemplate::new(200)
@@ -524,7 +526,9 @@ async fn v91_polyglot_external_repo_self_healing_openwiki_e2e_proof() {
 
     Mock::given(method("POST"))
         .and(path("/chat/completions"))
-        .and(body_string_contains("You audit documentation against code"))
+        .and(body_string_contains(
+            "You are a strict NLI documentation auditor.",
+        ))
         .and(body_string_contains("timeout of 45 seconds"))
         .respond_with(
             ResponseTemplate::new(200)

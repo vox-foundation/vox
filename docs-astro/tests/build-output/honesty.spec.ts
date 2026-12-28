@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import matter from 'gray-matter';
 import { readDist, DIST_DIR } from '../lib/dist';
 // @ts-ignore
 import { listDocPages, noindexRoutes } from '../../src/utils/page-index.mjs';
@@ -37,48 +36,29 @@ test.describe('Build Output: Page Status & Honesty (HONEST-01, HONEST-02)', () =
   });
 
   test('all research and roadmap pages have noindex meta', () => {
-    // Find all research and roadmap docs under docs/src
-    function walk(dir: string, fileList: string[] = []): string[] {
-      const files = readdirSync(dir, { withFileTypes: true });
-      for (const file of files) {
-        const fullPath = join(dir, file.name);
-        if (file.isDirectory()) {
-          if (file.name === 'archive' || file.name === '.well-known') continue;
-          walk(fullPath, fileList);
-        } else if (file.name.endsWith('.md') || file.name.endsWith('.mdx')) {
-          fileList.push(fullPath);
-        }
-      }
-      return fileList;
-    }
+    // @ts-ignore
+    const allPages: Array<{ id: string; status: string }> = listDocPages(DOCS_SRC, {
+      repoRoot: REPO_ROOT,
+    });
+    const researchOrRoadmapIds: string[] = [];
 
-    const allDocs = walk(DOCS_SRC);
-    const researchOrRoadmapPages: string[] = [];
-
-    for (const docPath of allDocs) {
-      const raw = readFileSync(docPath, 'utf8');
-      const { data } = matter(raw);
-      const status = typeof data.status === 'string' ? data.status.trim().toLowerCase() : '';
+    for (const page of allPages) {
+      const status = typeof page.status === 'string' ? page.status.trim().toLowerCase() : '';
       if (status === 'research' || status === 'roadmap') {
-        const rel = docPath.slice(DOCS_SRC.length + 1).replace(/\.mdx?$/, '');
-        researchOrRoadmapPages.push(rel);
+        researchOrRoadmapIds.push(page.id);
       }
     }
 
-    expect(researchOrRoadmapPages.length).toBeGreaterThan(100);
+    expect(researchOrRoadmapIds.length).toBeGreaterThan(100);
 
     let missingNoindex = 0;
     const failures: string[] = [];
 
-    for (const rel of researchOrRoadmapPages) {
-      try {
-        const html = readDist(rel);
-        if (!html.includes('name="robots" content="noindex"')) {
-          missingNoindex++;
-          failures.push(rel);
-        }
-      } catch {
-        // Some pages might map differently (e.g. index)
+    for (const id of researchOrRoadmapIds) {
+      const html = readDist(id);
+      if (!html.includes('name="robots" content="noindex"')) {
+        missingNoindex++;
+        failures.push(id);
       }
     }
 

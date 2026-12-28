@@ -5,6 +5,12 @@ category: "Language Reference"
 training_eligible: true
 
 schema_type: "TechArticle"
+code_anchors:
+  - "contracts/codex-api.openapi.yaml"
+  - "contracts/speech-to-code/speech_trace.schema.json"
+  - "crates/vox-speech/src/lib.rs"
+  - "crates/vox-orchestrator-mcp/src/lib.rs"
+  - "crates/vox-lsp/src/lib.rs"
 ---
 
 # Speech capture architecture

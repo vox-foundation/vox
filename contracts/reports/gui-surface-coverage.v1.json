@@ -566,6 +566,10 @@
       "feature_gate": null
     },
     {
+      "path": "chat unrewind",
+      "feature_gate": null
+    },
+    {
       "path": "check",
       "feature_gate": null
     },
@@ -4682,10 +4686,12 @@
     "chat.session.append",
     "chat.session.archive",
     "chat.session.create",
+    "chat.session.get",
     "chat.session.rename",
     "chat.sessions",
     "chat.stream.cancel",
     "chat.stream.resume",
+    "chat.unrewind",
     "check",
     "check.file.owner",
     "check.mood",

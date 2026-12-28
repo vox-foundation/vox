@@ -6,6 +6,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::Path;
 
+pub use super::consolidation::{
+    is_managed_redirect_source_doc, load_managed_redirect_source_routes,
+};
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GrandfatheredDeficit {
     pub fingerprint: String,
@@ -175,6 +179,17 @@ pub fn is_active_corpus_page(page_path: &str) -> bool {
     true
 }
 
+/// Repo-aware variant of [`is_active_corpus_page`] that also excludes duplicate source pages
+/// whose Starlight route is listed in `managed_froms` (loaded via [`load_managed_redirect_source_routes`]).
+pub fn is_active_corpus_page_in_repo(
+    repo_root: &Path,
+    page_path: &str,
+    managed_froms: &HashSet<String>,
+) -> bool {
+    is_active_corpus_page(page_path)
+        && !is_managed_redirect_source_doc(repo_root, page_path, managed_froms)
+}
+
 #[derive(Debug, Clone)]
 pub struct DriftGateResult {
     pub passed: bool,
@@ -307,6 +322,27 @@ pub fn evaluate_corpus_ratchet(
     evaluate_scoped_gate(
         findings,
         is_active_corpus_page,
+        baseline,
+        Some(ratchet),
+        suppressions,
+        today,
+    )
+}
+
+/// Repo-aware variant of [`evaluate_corpus_ratchet`] that excludes consolidated duplicate source
+/// pages present in `docs-astro/public/_redirects`'s managed redirect block.
+pub fn evaluate_corpus_ratchet_in_repo(
+    repo_root: &Path,
+    findings: &[RealityAuditFinding],
+    baseline: &BaselineFile,
+    ratchet: &CorpusRatchetFile,
+    suppressions: &SuppressionsFile,
+    today: NaiveDate,
+) -> DriftGateResult {
+    let managed_froms = load_managed_redirect_source_routes(repo_root);
+    evaluate_scoped_gate(
+        findings,
+        |p| is_active_corpus_page_in_repo(repo_root, p, &managed_froms),
         baseline,
         Some(ratchet),
         suppressions,
@@ -644,5 +680,97 @@ mod tests {
             .map(|d| d.fingerprint.as_str())
             .collect();
         assert_eq!(fps, vec!["fp-dup-shifted", "fp-exact"]);
+    }
+
+    #[test]
+    fn corpus_ratchet_in_repo_excludes_managed_redirect_duplicate_sources() {
+        let dir = std::env::temp_dir().join(format!(
+            "vox-gate-managed-redirects-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("docs-astro/public")).expect("create public dir");
+        fs::write(
+            dir.join("docs-astro/public/_redirects"),
+            concat!(
+                "/legacy-unmanaged/ /target/ 301\n",
+                "# BEGIN OPENWIKI-CONSOLIDATED-REDIRECTS\n",
+                "/ref/env-vars/ /reference/env-vars/ 301\n",
+                "# END OPENWIKI-CONSOLIDATED-REDIRECTS\n",
+            ),
+        )
+        .expect("write _redirects");
+
+        let managed_froms = load_managed_redirect_source_routes(&dir);
+        assert!(!is_active_corpus_page_in_repo(
+            &dir,
+            "docs/src/ref/env-vars.md",
+            &managed_froms
+        ));
+        assert!(is_active_corpus_page_in_repo(
+            &dir,
+            "docs/src/reference/env-vars.md",
+            &managed_froms
+        ));
+
+        let today = NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let baseline = BaselineFile {
+            schema_version: 1,
+            generated_at: "2026-12-27T00:00:00Z".to_string(),
+            deficits: Vec::new(),
+        };
+        let ratchet = CorpusRatchetFile {
+            schema_version: 1,
+            generated_at: "2026-12-27T00:00:00Z".to_string(),
+            deficits: Vec::new(),
+        };
+        let suppressions = SuppressionsFile {
+            schema_version: 1,
+            suppressions: Vec::new(),
+        };
+
+        let redirected_finding = sample_finding(
+            "doc-deficit-dup",
+            "fp-dup",
+            "docs/src/ref/env-vars.md",
+            "vox-pm",
+        );
+        let active_finding = sample_finding(
+            "doc-deficit-active",
+            "fp-active",
+            "docs/src/reference/env-vars.md",
+            "vox-pm",
+        );
+
+        let res_redirected_only = evaluate_corpus_ratchet_in_repo(
+            &dir,
+            std::slice::from_ref(&redirected_finding),
+            &baseline,
+            &ratchet,
+            &suppressions,
+            today,
+        );
+        assert!(
+            res_redirected_only.passed,
+            "managed redirect duplicate source must be excluded from corpus ratchet"
+        );
+        assert!(res_redirected_only.new_deficits.is_empty());
+
+        let res_with_active = evaluate_corpus_ratchet_in_repo(
+            &dir,
+            &[redirected_finding, active_finding],
+            &baseline,
+            &ratchet,
+            &suppressions,
+            today,
+        );
+        assert!(!res_with_active.passed);
+        assert_eq!(res_with_active.new_deficits.len(), 1);
+        assert_eq!(
+            res_with_active.new_deficits[0].fingerprint.as_deref(),
+            Some("fp-active")
+        );
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

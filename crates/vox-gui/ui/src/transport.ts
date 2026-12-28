@@ -1804,12 +1804,10 @@ export function chatForkSession(
 export function chatRewindToTurn(
   sessionId: string,
   targetMessageId: number,
-  restoreVcsCheckpoint = true,
 ): Promise<ChatRewindOutcomeDto> {
   return safeInvoke<ChatRewindOutcomeDto>('chat_rewind_to_turn', {
     sessionId,
     targetMessageId,
-    restoreVcsCheckpoint,
   });
 }
 

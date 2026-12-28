@@ -6,6 +6,8 @@ status: "current"
 training_eligible: true
 training_rationale: "Grounds tooling and docs in lexer truth."
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/lexer/token.rs"
 ---
 
 # Reference: literals
@@ -39,3 +41,10 @@ Normative lexer: [`crates/vox-compiler/src/lexer/token.rs`](../../../crates/vox-
 
 - [Operator precedence](./ref-operator-precedence.md)
 - [Type system](./ref-type-system.md)
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->

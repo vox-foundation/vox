@@ -32,6 +32,8 @@ import {
   chatConsensusRun,
   chatForkSession,
   chatRewindToTurn,
+  type ChatRewindOutcomeDto,
+  invokeCmd,
   compactChatUpTo,
   editChatMessageInPlace,
   regenerateChatTurn,
@@ -54,6 +56,29 @@ import {
   shouldPersistThreadMutation,
 } from '../../../lib/chat/chunkedThreadLoader';
 
+function rewindSummary(r: ChatRewindOutcomeDto): string {
+  const chat = `Rewound: ${r.dropped_messages} later messages set aside.`;
+  const undo = `Undo with: vox chat unrewind ${r.session_id}`;
+  if (r.files_error) return `${chat} Files were NOT restored: ${sanitizeErrorForToast(r.files_error)}. ${undo}`;
+  if (!r.files) return `${chat} No file checkpoint, so files were not changed. ${undo}`;
+  const kept = r.files.skipped.length
+    ? ` Left alone (edited since): ${r.files.skipped.join(', ')}.`
+    : '';
+  return `${chat} ${r.files.restored.length} files restored.${kept} ${undo}`;
+}
+
+/** Database id of a message. A turn sent since the last reload still has a client id. */
+async function storedMessageId(sessionId: string, msg: ChatMessage): Promise<number> {
+  if (/^\d+$/.test(msg.id)) return Number(msg.id);
+  const rows = await invokeCmd<Array<{ id: number; role: string; content: string }>>(
+    'chat_get_messages',
+    { sessionId, limit: 500 },
+  );
+  const row = [...rows].reverse().find((r) => r.role === msg.role && r.content === msg.text);
+  if (!row) throw new Error('this message is not saved yet');
+  return row.id;
+}
+
 export { renderStructuredMessageText };
 
 interface ChatTranscriptProps {
@@ -70,8 +95,6 @@ interface ChatTranscriptProps {
   forkFromMessageId?: number | null;
   /** Callback when a session is branched from a turn (`BRANCH-REWIND-01`). */
   onSessionBranched?: (newSessionId: string, fromMessageId: number) => void;
-  /** Callback when a session is rewound to a turn (`BRANCH-REWIND-03`). */
-  onSessionRewound?: (toMessageId: number, checkpointOpId: string) => void;
   onNavigate?: (viewKey: string) => void;
 }
 
@@ -461,7 +484,6 @@ export function ChatTranscript({
   parentSessionId = null,
   forkFromMessageId = null,
   onSessionBranched,
-  onSessionRewound,
   onNavigate,
 }: ChatTranscriptProps) {
   const [verbosity, setVerbosity] = useChatVerbosity();
@@ -608,15 +630,13 @@ export function ChatTranscript({
 
   const handleRewindTurn = (msg: ChatMessage) => {
     if (!sessionId) return;
-    const msgNum = parseNumericTurnId(msg.id);
-    void chatRewindToTurn(sessionId, msgNum, true)
+    void storedMessageId(sessionId, msg)
+      .then((id) => chatRewindToTurn(sessionId, id))
       .then((rewound) => {
-        setBranchBanner(
-          `Rewound to turn #${rewound.rewound_to_message_id} (${rewound.vcs_checkpoint_op_id})`,
-        );
-        onSessionRewound?.(rewound.rewound_to_message_id, rewound.vcs_checkpoint_op_id);
+        setBranchBanner(rewindSummary(rewound));
+        window.dispatchEvent(new CustomEvent('vox://chat-rewound', { detail: { sessionId } }));
       })
-      .catch(() => {});
+      .catch((err) => setBranchBanner(`Rewind failed: ${sanitizeErrorForToast(err)}`));
   };
 
   const handleEditInPlace = (msg: ChatMessage, newContent: string) => {

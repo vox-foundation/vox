@@ -400,6 +400,15 @@ fn finish_diagram(mut body: String) -> Result<String, String> {
 
 /// Extract polyglot 5-layer architectural facts from any repository root deterministically.
 pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot {
+    extract_polyglot_wiki_snapshot_for_paths(repo_root, None)
+}
+
+/// Extract polyglot 5-layer architectural facts, optionally restricted to an explicit set of
+/// normalized repo-relative paths (`only_rel_paths`). When `Some`, skips walking the whole tree.
+pub fn extract_polyglot_wiki_snapshot_for_paths(
+    repo_root: &Path,
+    only_rel_paths: Option<&BTreeSet<String>>,
+) -> PolyglotWikiSnapshot {
     let repo_name = repo_root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -413,7 +422,11 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
     let mut gui_surfaces: Vec<PolyglotSymbolAnchor> = Vec::new();
     let mut workflows: Vec<PolyglotSymbolAnchor> = Vec::new();
 
-    if let Ok(raw_layers) = fs::read_to_string(repo_root.join("docs/src/architecture/layers.toml"))
+    let parse_layers =
+        only_rel_paths.is_none_or(|allowed| allowed.contains("docs/src/architecture/layers.toml"));
+    if parse_layers
+        && let Ok(raw_layers) =
+            fs::read_to_string(repo_root.join("docs/src/architecture/layers.toml"))
     {
         stacks.insert("Rust/Cargo".to_string());
         for entry in parse_layers_toml(&raw_layers) {
@@ -433,29 +446,59 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
 
     let pages_rel = format!("{}/", openwiki_pages_rel(repo_root));
     let mut files: Vec<(String, PathBuf)> = Vec::new();
-    let walker = ignore::WalkBuilder::new(repo_root)
-        .hidden(false)
-        .git_ignore(true)
-        .git_global(false)
-        .git_exclude(false)
-        .parents(false)
-        .follow_links(false)
-        .filter_entry(|e| !is_ignored_dir_name(e.depth(), e.file_type(), e.file_name()))
-        .build();
-    for entry in walker.flatten() {
-        if !entry.file_type().is_some_and(|t| t.is_file()) {
-            continue;
+    if let Some(allowed) = only_rel_paths {
+        let Ok(canon_root) = repo_root.canonicalize() else {
+            return PolyglotWikiSnapshot::default();
+        };
+        for raw_rel in allowed {
+            let rel = raw_rel.trim().replace('\\', "/");
+            let rel_path = Path::new(&rel);
+            let safe_rel = !rel.is_empty()
+                && !rel_path.is_absolute()
+                && !rel_path.components().any(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::ParentDir
+                            | std::path::Component::RootDir
+                            | std::path::Component::Prefix(_)
+                    )
+                });
+            if !safe_rel || rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
+                continue;
+            }
+            let path = repo_root.join(&rel);
+            let no_symlink_escape = path
+                .canonicalize()
+                .is_ok_and(|canon| canon.starts_with(&canon_root));
+            if path.is_file() && no_symlink_escape {
+                files.push((rel, path));
+            }
         }
-        let path = entry.path().to_path_buf();
-        let rel = path
-            .strip_prefix(repo_root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        if rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
-            continue;
+    } else {
+        let walker = ignore::WalkBuilder::new(repo_root)
+            .hidden(false)
+            .git_ignore(true)
+            .git_global(false)
+            .git_exclude(false)
+            .parents(false)
+            .follow_links(false)
+            .filter_entry(|e| !is_ignored_dir_name(e.depth(), e.file_type(), e.file_name()))
+            .build();
+        for entry in walker.flatten() {
+            if !entry.file_type().is_some_and(|t| t.is_file()) {
+                continue;
+            }
+            let path = entry.path().to_path_buf();
+            let rel = path
+                .strip_prefix(repo_root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if rel.starts_with(&pages_rel) || rel.starts_with("docs/src/archive/") {
+                continue;
+            }
+            files.push((rel, path));
         }
-        files.push((rel, path));
     }
     files.sort_by(|a, b| a.0.cmp(&b.0));
 
@@ -2210,9 +2253,18 @@ pub fn openwiki_status(
     repo_root: &Path,
     output_override: Option<&Path>,
 ) -> Result<OpenWikiStatusReport, String> {
-    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
     let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let specs = render_polyglot_openwiki_pages_at(&snapshot, pages_up(repo_root, output_override))?;
+    openwiki_status_with_snapshot(repo_root, &snapshot, output_override)
+}
+
+/// Check live OpenWiki status without mutating disk files, reusing a pre-extracted `&PolyglotWikiSnapshot`.
+pub fn openwiki_status_with_snapshot(
+    repo_root: &Path,
+    snapshot: &PolyglotWikiSnapshot,
+    output_override: Option<&Path>,
+) -> Result<OpenWikiStatusReport, String> {
+    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
+    let specs = render_polyglot_openwiki_pages_at(snapshot, pages_up(repo_root, output_override))?;
     let mut pages = Vec::new();
     let mut stale_pages = 0usize;
 
@@ -2253,8 +2305,124 @@ pub fn openwiki_status(
         manifest_present: manifest_path.is_file(),
         wiki_dir: wiki_dir.display().to_string(),
         manifest_path: manifest_path.display().to_string(),
-        detected_stacks: snapshot.detected_stacks,
+        detected_stacks: snapshot.detected_stacks.clone(),
         total_pages: specs.len(),
+        pages,
+        stale_pages,
+    })
+}
+
+/// Check OpenWiki status quickly from the cached `manifest.v1.json` and on-disk wiki pages
+/// without walking or re-extracting the repository. Returns `None` when the manifest is absent,
+/// unreadable, or invalid so callers can fall back to [`openwiki_status`].
+pub fn openwiki_fast_manifest_status(
+    repo_root: &Path,
+    output_override: Option<&Path>,
+) -> Option<OpenWikiStatusReport> {
+    let (wiki_dir, manifest_path) = resolve_paths(repo_root, output_override);
+    if !fs::symlink_metadata(&manifest_path)
+        .ok()
+        .is_some_and(|m| m.file_type().is_file())
+    {
+        return None;
+    }
+    let canon_wiki = wiki_dir.canonicalize().ok()?;
+    let raw_manifest = vox_bounded_fs::read_utf8_path_capped(&manifest_path).ok()?;
+    let manifest: OpenWikiManifest = serde_json::from_str(&raw_manifest).ok()?;
+
+    let mut pages = Vec::with_capacity(manifest.pages.len());
+    let mut stale_pages = 0usize;
+
+    for entry in &manifest.pages {
+        if entry.rel_path.is_empty()
+            || entry.rel_path.contains('\\')
+            || entry.rel_path.contains('\0')
+        {
+            return None;
+        }
+        let rel_path = Path::new(&entry.rel_path);
+        if rel_path.is_absolute() {
+            return None;
+        }
+        let mut normal_segments = Vec::new();
+        for comp in rel_path.components() {
+            match comp {
+                std::path::Component::Normal(seg) => normal_segments.push(seg),
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir
+                | std::path::Component::RootDir
+                | std::path::Component::Prefix(_) => return None,
+            }
+        }
+        if normal_segments.is_empty() {
+            return None;
+        }
+
+        let mut cur = wiki_dir.clone();
+        let mut missing = false;
+        for seg in &normal_segments {
+            cur.push(seg);
+            match fs::symlink_metadata(&cur) {
+                Ok(meta) => {
+                    if meta.file_type().is_symlink() {
+                        return None;
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    missing = true;
+                    break;
+                }
+                Err(_) => return None,
+            }
+        }
+
+        if missing || !fs::symlink_metadata(&cur).ok()?.file_type().is_file() {
+            stale_pages += 1;
+            let expected_ids: Vec<String> = entry.region_hashes.keys().cloned().collect();
+            pages.push(OpenWikiPageStatus {
+                rel_path: entry.rel_path.clone(),
+                exists: false,
+                region_ids: expected_ids.clone(),
+                stale: true,
+                stale_regions: expected_ids,
+            });
+            continue;
+        }
+        let canon_target = cur.canonicalize().ok()?;
+        if !canon_target.starts_with(&canon_wiki) {
+            return None;
+        }
+        let text = vox_bounded_fs::read_utf8_path_capped(&canon_target).ok()?;
+        let regions = extract_openwiki_auto_regions(&text);
+        let mut stale_regions = Vec::new();
+        for (id, expected_hash) in &entry.region_hashes {
+            match regions.get(id) {
+                Some(body) if hash_normalized_code(body) == *expected_hash => {}
+                _ => stale_regions.push(id.clone()),
+            }
+        }
+        let stale = !stale_regions.is_empty();
+        if stale {
+            stale_pages += 1;
+        }
+        pages.push(OpenWikiPageStatus {
+            rel_path: entry.rel_path.clone(),
+            exists: true,
+            region_ids: regions.into_keys().collect(),
+            stale,
+            stale_regions,
+        });
+    }
+
+    let total_pages = pages.len();
+    let initialized = !pages.is_empty() && pages.iter().all(|p| p.exists);
+    Some(OpenWikiStatusReport {
+        initialized,
+        manifest_present: true,
+        wiki_dir: wiki_dir.display().to_string(),
+        manifest_path: manifest_path.display().to_string(),
+        detected_stacks: manifest.detected_stacks,
+        total_pages,
         pages,
         stale_pages,
     })
@@ -2380,5 +2548,193 @@ mod fence_merge_regression_tests {
             extract_openwiki_auto_regions(mismatched).is_empty(),
             "mismatched JSX end must not close HTML start in extract"
         );
+    }
+
+    #[test]
+    fn openwiki_fast_manifest_status_tracks_absence_clean_init_and_modified_pages() {
+        let root = std::env::temp_dir().join(format!(
+            "vox-openwiki-fast-manifest-status-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"fast-status-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/lib.rs"),
+            "/// Greeting helper.\npub fn greet() -> bool { true }\n",
+        )
+        .unwrap();
+
+        // 1. Before init, no manifest exists -> returns None.
+        assert!(openwiki_fast_manifest_status(&root, None).is_none());
+
+        // 2. Right after openwiki_init -> initialized with 0 stale pages.
+        openwiki_init(&root, None).expect("openwiki_init");
+        let clean = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status must return Some after openwiki_init");
+        assert!(clean.initialized, "{clean:?}");
+        assert!(clean.manifest_present, "{clean:?}");
+        assert_eq!(clean.stale_pages, 0, "{clean:?}");
+        assert_eq!(clean.total_pages, 6, "{clean:?}");
+        assert!(
+            clean
+                .pages
+                .iter()
+                .all(|p| p.exists && !p.stale && p.stale_regions.is_empty()),
+            "{clean:?}"
+        );
+
+        // Verify openwiki_status_with_snapshot agrees with clean state.
+        let snapshot = extract_polyglot_wiki_snapshot(&root);
+        let live = openwiki_status_with_snapshot(&root, &snapshot, None)
+            .expect("openwiki_status_with_snapshot");
+        assert!(live.initialized);
+        assert_eq!(live.stale_pages, 0);
+        assert_eq!(live.total_pages, clean.total_pages);
+
+        // 2b. Editing human prose outside `openwiki:auto` regions must NOT mark the page stale.
+        let readme_path = openwiki_pages_dir(&root).join("README.md");
+        let orig = fs::read_to_string(&readme_path).unwrap();
+        let human_edited =
+            format!("{orig}\nExtra human architecture commentary outside auto fences.\n");
+        fs::write(&readme_path, &human_edited).unwrap();
+        let after_human_edit = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status after human prose edit");
+        assert_eq!(
+            after_human_edit.stale_pages, 0,
+            "human prose edits outside openwiki:auto fences must not mark page stale: {after_human_edit:?}"
+        );
+
+        // 3. Mutate inside an `openwiki:auto` region -> fast status detects stale_pages >= 1.
+        let mutated = human_edited.replace("Repository:", "MutatedRepository:");
+        assert_ne!(human_edited, mutated);
+        fs::write(&readme_path, &mutated).unwrap();
+
+        let dirty = openwiki_fast_manifest_status(&root, None)
+            .expect("fast manifest status still Some when page is mutated");
+        assert!(
+            dirty.stale_pages >= 1,
+            "expected stale_pages >= 1 after modifying README.md: {dirty:?}"
+        );
+        let readme_status = dirty
+            .pages
+            .iter()
+            .find(|p| p.rel_path == "README.md")
+            .expect("README.md page entry");
+        assert!(readme_status.exists);
+        assert!(readme_status.stale);
+        assert!(
+            readme_status
+                .stale_regions
+                .contains(&"repo-overview".to_string()),
+            "expected repo-overview in stale_regions: {:?}",
+            readme_status.stale_regions
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn extract_for_paths_rejects_parent_traversal_and_external_symlink() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("vox-poly-jail-{}-{ns}", std::process::id()));
+        let root = base.join("repo");
+        let outside = base.join("outside");
+        fs::create_dir_all(root.join("crates/demo/src")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            root.join("crates/demo/src/lib.rs"),
+            "pub fn inside_ok() {}\n",
+        )
+        .unwrap();
+        let secret = outside.join("outside.rs");
+        fs::write(&secret, "pub fn leaked_outside_sym() {}\n").unwrap();
+        std::os::unix::fs::symlink(&secret, root.join("crates/demo/src/escape.rs")).unwrap();
+
+        let allowed: BTreeSet<String> = [
+            "crates/demo/src/lib.rs".to_string(),
+            "crates/demo/src/escape.rs".to_string(),
+            "../outside.rs".to_string(),
+        ]
+        .into_iter()
+        .collect();
+        let snap = extract_polyglot_wiki_snapshot_for_paths(&root, Some(&allowed));
+        assert!(
+            !snap
+                .interfaces
+                .iter()
+                .any(|s| s.name == "leaked_outside_sym" || s.rel_path.contains("escape.rs")),
+            "external symlink leaked into snapshot: {snap:?}"
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn openwiki_fast_manifest_status_rejects_parent_traversal_and_symlink_rel_paths() {
+        let ns = std::time::UNIX_EPOCH
+            .elapsed()
+            .unwrap_or_default()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "vox-openwiki-manifest-jail-{}-{ns}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("repo");
+        let outside = base.join("outside.md");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(&outside, "# Secret outside file\n").unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"jail-demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("src/lib.rs"), "pub fn ok() {}\n").unwrap();
+
+        openwiki_init(&root, None).expect("openwiki_init");
+        let (wiki_dir, manifest_path) = resolve_paths(&root, None);
+        let _ = &wiki_dir;
+        let orig_manifest = fs::read_to_string(&manifest_path).unwrap();
+
+        // 1. Parent traversal (`../`) in manifest `rel_path` must return `None`.
+        let mut parsed: OpenWikiManifest = serde_json::from_str(&orig_manifest).unwrap();
+        parsed.pages[0].rel_path = "../outside.md".to_string();
+        fs::write(
+            &manifest_path,
+            serde_json::to_string_pretty(&parsed).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            openwiki_fast_manifest_status(&root, None).is_none(),
+            "parent traversal rel_path in manifest.v1.json must be rejected"
+        );
+
+        // 2. Symlinked `rel_path` inside `wiki_dir` must return `None`.
+        #[cfg(unix)]
+        {
+            let link = wiki_dir.join("symlinked.md");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            let mut sym_manifest: OpenWikiManifest = serde_json::from_str(&orig_manifest).unwrap();
+            sym_manifest.pages[0].rel_path = "symlinked.md".to_string();
+            fs::write(
+                &manifest_path,
+                serde_json::to_string_pretty(&sym_manifest).unwrap(),
+            )
+            .unwrap();
+            assert!(
+                openwiki_fast_manifest_status(&root, None).is_none(),
+                "symlinked rel_path in manifest.v1.json must be rejected"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

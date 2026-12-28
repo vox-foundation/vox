@@ -38,6 +38,42 @@ pub(crate) fn apply_repair_escalation_to_config(
     }
 }
 
+/// The directory whose files chat turns change and rewind restores.
+pub(crate) fn checkpoint_root(state: &ServerState) -> &std::path::Path {
+    state
+        .workspace_root
+        .as_deref()
+        .unwrap_or(&state.repository.root)
+}
+
+/// Snapshot before a tool call that can change files, filed under the chat position
+/// so `vox_chat_session_rewind` can reverse it. Unknown tool names count as writers.
+pub(crate) async fn begin_turn_checkpoint<'s>(
+    state: &ServerState,
+    session_id: Option<&'s str>,
+    tool: &str,
+) -> Option<(vox_orchestrator::agentos::turn_checkpoint::Segment, &'s str)> {
+    use vox_mcp_registry::SideEffectClass::{Destructive, SpawnsProcess, WritesFiles};
+    let changes_files = crate::scope_guard::WRITE_TOOLS.contains(&tool)
+        || vox_mcp_registry::registry_entry(tool).is_none_or(|e| {
+            matches!(
+                e.side_effect_class,
+                WritesFiles | SpawnsProcess | Destructive
+            )
+        });
+    let session_id = session_id.filter(|s| !s.is_empty())?;
+    if !changes_files {
+        return None;
+    }
+    let anchor = state.db.as_ref()?.chat_max_message_id().await.ok()?;
+    let segment = vox_orchestrator::agentos::turn_checkpoint::begin(
+        checkpoint_root(state),
+        session_id,
+        anchor,
+    )?;
+    Some((segment, session_id))
+}
+
 /// Apply post-tool confidence escalation (`DEC-02`, `DEC-03`).
 ///
 /// - When `pack` is `None`: returns `false` and leaves `config` and `telemetry` untouched.
@@ -468,6 +504,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             &mut dispatch_args,
             schemashield_attempts.get(&call.name).copied().unwrap_or(0),
         );
+        let turn_segment = begin_turn_checkpoint(state, session_id, &call.name).await;
         let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
             .scope(
                 trace_ctx,
@@ -481,6 +518,15 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 ),
             )
             .await;
+        if let Some((segment, session)) = turn_segment
+            && let Err(e) = vox_orchestrator::agentos::turn_checkpoint::finish(
+                checkpoint_root(state),
+                session,
+                segment,
+            )
+        {
+            tracing::warn!(error = %e, "turn checkpoint: after-snapshot failed");
+        }
         if let Some((ref bg_session, ref wid)) = bg_work_id {
             state
                 .thread_run_queue

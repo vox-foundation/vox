@@ -114,7 +114,16 @@ const REPO_TREE_TOOLING_FILES: &[&str] = &[
     // `vox ci gui-vuv-sync`
     "crates/vox-codegen/src/gui_vuv_sync.rs",
     // OpenWiki doc heal: cites line numbers of the live contract file.
-    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/mod.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/blast_radius.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/anchor_repair.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/anchor_matching.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/git_helpers.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/prose_slice.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/retired_fixes.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier1_heal.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier2_gates.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier2_patch.rs",
 ];
 
 fn is_repo_tree_tooling(rel: &str) -> bool {

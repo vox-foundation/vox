@@ -8,6 +8,12 @@ domain: "security"
 authorship: "llm-assisted"
 authorship_model: "claude-3-5-sonnet"
 training_eligible: false
+code_anchors:
+  - "crates/vox-plugin-catalog/catalog.toml"
+  - "contracts/gui/surface-registry.v1.yaml"
+  - "contracts/gui/command-backends.v1.yaml"
+  - "crates/vox-mcp-registry/src/lib.rs"
+  - "crates/vox-orchestrator-d/src/lib.rs"
 ---
 
 # Capability profiles
@@ -160,3 +166,10 @@ When Axis is attached remotely, a surface renders iff it is in `axis_surfaces` a
 
 Axis client-side error codes: `local_only`, `not_remote_capable`, `version_mismatch`,
 `tls_pin_required`, `tls_pin_mismatch`, `unauthorized`, `unreachable`, `invalid_url`, `insecure_url`.
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-capability-registry" -->
+- **Crate:** `vox-capability-registry` · **Layer:** `L2` · **Kind:** `library` · **Manifest:** [`crates/vox-capability-registry/Cargo.toml`](../../../crates/vox-capability-registry/Cargo.toml) · **API:** [`vox-capability-registry`](../api/vox-capability-registry.generated.md)
+- **Description:** Transport-independent capability registry (YAML SSOT) + Mens chat tool descriptors
+<!-- openwiki:auto:end -->

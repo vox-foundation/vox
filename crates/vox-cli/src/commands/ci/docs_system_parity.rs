@@ -149,6 +149,11 @@ pub const GATE_PROBES: &[Probe] = &[
         needle: "audit docs --update-ledger",
     },
     Probe {
+        gate_id: "docs-drift-refresh",
+        source_rel: ".github/workflows/docs-drift-refresh.yml",
+        needle: "bot/docs-corpus-triage",
+    },
+    Probe {
         gate_id: "docs-self-heal",
         source_rel: ".github/workflows/docs-self-heal.yml",
         needle: "scripts/docs-fix-drafts.vox",

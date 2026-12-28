@@ -5,6 +5,12 @@ category: "Language Reference"
 status: "current"
 training_eligible: true
 training_rationale: "Authoritative reference for skill discovery, installation, and agent-facing MCP tools."
+code_anchors:
+  - "crates/vox-plugin-catalog/catalog.toml"
+  - "crates/vox-orchestrator-mcp/src/chat_tools/skill_catalog.rs"
+  - "crates/vox-gui/ui/src/hooks/useInstalledSkills.ts"
+  - "crates/vox-gui/ui/src/lib/installedSkills.ts"
+  - "crates/vox-search/src/lib.rs"
 ---
 
 # Vox Skill Marketplace
@@ -112,3 +118,14 @@ Tool-linked plugin skills live under `crates/vox-plugin-skill-*` and are declare
 - Research: `docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md`
 - Plan: `docs/superpowers/plans/2026-06-16-universal-skill-bundle-cursor-import.md`
 - AGENTS.md §Agent Skills
+
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-skills" -->
+- **Crate:** `vox-skills` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-skills/Cargo.toml`](../../../crates/vox-skills/Cargo.toml) · **API:** [`vox-skills`](../api/vox-skills.generated.md)
+- **Description:** Skill marketplace and plugin architecture for the Vox agent system
+
+| Kind | Symbol | Source Anchor |
+|---|---|---|
+| `enum` | `SkillError` | [`crates/vox-skills/src/lib.rs#L49-L85`](../../../crates/vox-skills/src/lib.rs#L49-L85) |
+<!-- openwiki:auto:end -->

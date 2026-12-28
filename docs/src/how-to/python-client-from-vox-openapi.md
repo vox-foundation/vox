@@ -8,6 +8,8 @@ domain: "language"
 authorship: "llm-assisted"
 authorship_model: "grok-4.7"
 training_eligible: false
+code_anchors:
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Generate a Python client from Vox OpenAPI

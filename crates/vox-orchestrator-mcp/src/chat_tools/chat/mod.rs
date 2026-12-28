@@ -15,6 +15,10 @@ pub mod system_prompt_vars;
 pub mod term_mentions;
 mod turn_events;
 
+#[cfg(test)]
+pub(crate) use agent_loop::begin_turn_checkpoint;
+pub(crate) use agent_loop::checkpoint_root;
+pub(crate) use history::forget_session_context;
 pub use history::{
     chat_compact_up_to, chat_edit_message_in_place, chat_history, chat_queue_steer,
     chat_regenerate, chat_stream_cancel, chat_stream_resume,

@@ -5,6 +5,9 @@ category: "Language Reference"
 status: current
 
 schema_type: "TechArticle"
+code_anchors:
+  - "crates/vox-compiler/src/vox-ir.v1.schema.json"
+  - "contracts/cli/command-registry.yaml"
 ---
 
 # Vox IR Specification
@@ -112,3 +115,9 @@ While internal HIR layouts may evolve between compiler versions, **Vox IR** (v2.
 - [HIR Reference](./hir-legacy-inventory.md)
 - [WebIR Strategy](../adr/012-internal-web-ir-strategy.md)
 
+## Live Reference (Auto-Synced)
+
+<!-- openwiki:auto:start id="crate-overview:vox-compiler" -->
+- **Crate:** `vox-compiler` · **Layer:** `L3` · **Kind:** `library` · **Manifest:** [`crates/vox-compiler/Cargo.toml`](../../../crates/vox-compiler/Cargo.toml) · **API:** [`vox-compiler`](../api/vox-compiler.generated.md)
+- **Description:** Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
+<!-- openwiki:auto:end -->
