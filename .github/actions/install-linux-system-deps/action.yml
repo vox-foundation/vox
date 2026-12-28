@@ -133,19 +133,35 @@ runs:
         }
 
         # Cached .debs first: with a complete set apt has nothing to fetch, so no
-        # mirror is contacted. Naming "${pkgs[@]}" as well covers a partial set.
+        # mirror is contacted. pkgs.txt records what the set was downloaded for; a
+        # smaller set (restored through restore-keys) is dropped and rebuilt, or
+        # it would be saved again under the larger set's key.
         # No --no-download here: apt rejects local files with it ("Pathname to
         # install is not absolute") when the set upgrades libc.
         debs="$HOME/.cache/vox-apt-debs"
-        if compgen -G "${debs}/*.deb" > /dev/null; then
-          if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" install "${debs}"/*.deb "${pkgs[@]}"; then
+        covered() {
+          local p
+          for p in "${pkgs[@]}"; do
+            grep -qxF -- "$p" "$debs/pkgs.txt" 2>/dev/null || return 1
+          done
+        }
+        cache_failed=0
+        if covered; then
+          # An empty lists dir: the image ships package lists, and apt fetches a
+          # version listed there from the mirror instead of using the local file.
+          # Sandbox user root so apt can read files under a private home dir.
+          mkdir -p "${debs}.lists/partial"
+          if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" \
+              -o "Dir::State::Lists=${debs}.lists" -o APT::Sandbox::User=root \
+              install "${debs}"/*.deb "${pkgs[@]}"; then
             echo "Installed system deps from the cached .deb files"
             exit 0
           fi
           echo "::warning::cached .deb install failed; falling back to the Ubuntu mirrors"
-          rm -rf "$debs"
+          cache_failed=1
           sudo env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
         fi
+        rm -rf "$debs"
         sudo apt-get clean
 
         mirrors=(
@@ -175,8 +191,13 @@ runs:
           fi
 
           # Copy for the cache before installing, in case apt cleans the archives.
-          mkdir -p "$debs"
-          cp /var/cache/apt/archives/*.deb "$debs"/ 2>/dev/null || true
+          # Not after a failed cached install: what it left installed would be
+          # missing from the download, and the saved set would be incomplete.
+          if [[ "$cache_failed" -eq 0 ]]; then
+            mkdir -p "$debs"
+            cp /var/cache/apt/archives/*.deb "$debs"/ 2>/dev/null || true
+            printf '%s\n' "${pkgs[@]}" > "$debs/pkgs.txt"
+          fi
 
           if sudo env DEBIAN_FRONTEND=noninteractive timeout --kill-after=30 300 apt-get "${apt_opts[@]}" install --no-download "${pkgs[@]}"; then
             installed=1
