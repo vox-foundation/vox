@@ -160,6 +160,32 @@ jobs:
           grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
           echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
 
+      # Shadow recording: what a narrower selection (changed crates + direct dependents) would
+      # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
+      # First attempt only, so a re-run cannot replace the result of a shard that failed.
+      - name: Shadow plan (recording only)
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          P_ARGS: ${{ steps.affected.outputs.p_args }}
+        run: |
+          ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
+            --graph contracts/ci/crate-graph.v1.json --shadow-ran="$P_ARGS" \
+            --shadow-plan-out /tmp/shadow-plan.json
+
+      - name: Upload shadow plan
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-plan
+          path: /tmp/shadow-plan.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       # A toolchain bump brings a wave of new clippy/rustdoc lints that a warm
       # clippy cache hides. On such a PR we run clippy + rustdoc `-D warnings`
       # and skip nextest (nightly runs the suite after merge) to stay in budget.
@@ -324,6 +350,41 @@ jobs:
             exit 0
           fi
           cargo nextest run -p vox-populi --features transport --test redteam_injecagent_wasp --locked
+
+      # Shadow recording, second half: compare this shard's failures with the narrow set. It runs
+      # after every step that can fail, so `job.status` covers them all.
+      - name: Download shadow plan
+        if: always() && github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/download-artifact@v8
+        with:
+          name: shadow-plan
+          path: /tmp/shadow
+
+      - name: Shadow record (recording only)
+        if: always() && github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          ./target/debug/vox ci affected-crates \
+            --shadow-junit target/nextest/ci-gate/junit.xml \
+            --shadow-plan /tmp/shadow/shadow-plan.json \
+            --shadow-job-status "$JOB_STATUS" --out /tmp/shadow-shard.json
+
+      - name: Upload shadow record
+        if: always() && github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-shard-${{ matrix.shard }}
+          path: /tmp/shadow-shard.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Warn when the leg nears its 30-min cap
         if: always()

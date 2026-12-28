@@ -1077,6 +1077,21 @@ pub enum CiCmd {
         /// Crates never placed in a shard (repeatable), e.g. `vox-gui`.
         #[arg(long)]
         exclude: Vec<String>,
+        /// Record only: write the shadow plan (what ran, what the narrow rule would run) here.
+        #[arg(long)]
+        shadow_plan_out: Option<String>,
+        /// With `--shadow-plan-out`: the cargo package selection the workflow used.
+        #[arg(long, allow_hyphen_values = true)]
+        shadow_ran: Option<String>,
+        /// Record only: compare this nextest JUnit file with `--shadow-plan`, write to `--out`.
+        #[arg(long)]
+        shadow_junit: Option<String>,
+        /// With `--shadow-junit`: the plan file to compare with.
+        #[arg(long)]
+        shadow_plan: Option<String>,
+        /// With `--shadow-junit`: the status of the test job (`success`, `failure`, …).
+        #[arg(long)]
+        shadow_job_status: Option<String>,
     },
     /// Advisory multi-surface checklist for harness/GUI diffs.
     #[command(name = "hit-every-surface")]
