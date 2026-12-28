@@ -195,6 +195,7 @@ impl crate::orchestrator::Orchestrator {
                                             idempotency_key: key,
                                             task_id: tid,
                                             reason: Some("orchestrator_cancel".to_string()),
+                                            fencing_epoch: None,
                                         };
                                         let timeout_ms = cfg.populi_http_timeout_ms.max(500);
                                         let lease_id =

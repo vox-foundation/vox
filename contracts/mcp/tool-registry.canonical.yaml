@@ -652,7 +652,7 @@ tools:
   side_effect_class: writes_files
   requires: []
 - name: vox_chat_regenerate
-  description: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description: Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
@@ -783,7 +783,7 @@ tools:
   side_effect_class: read_only
   requires: []
 - name: vox_checkpoint_restore
-  description: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description: Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator

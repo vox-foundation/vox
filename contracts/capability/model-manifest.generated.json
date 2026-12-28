@@ -787,7 +787,7 @@
       "mcp_tool": "vox_chat_regenerate",
       "implicit": false,
       "title": "Chat Regenerate",
-      "description_model": "Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.",
+      "description_model": "Rewind a chat transcript to a user turn, reverse the file changes the replaced turns made (hand edits, untracked files and the Git index are kept), and optionally re-run the prompt.",
       "side_effect_class": "destructive",
       "curated": true
     },
@@ -940,7 +940,7 @@
       "mcp_tool": "vox_checkpoint_restore",
       "implicit": false,
       "title": "Checkpoint Restore",
-      "description_model": "Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.",
+      "description_model": "Restore the working tree to a thread's Git checkpoint without touching the index, saving the replaced state under refs/vox/undo/ first.",
       "side_effect_class": "destructive",
       "curated": true
     },

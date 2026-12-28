@@ -29,6 +29,16 @@ pub enum MeshCli {
         /// Human-readable label recorded beside the peer, e.g. the machine's name.
         #[arg(long)]
         label: Option<String>,
+        /// Fixed UDP listener port when waiting for peers (defaults to `VOX_MESH_PORT` or 41920).
+        #[arg(long)]
+        port: Option<u16>,
+    },
+    /// Execute a local `.vox` script on a trusted peer over QUIC (`InterpExecutor`).
+    Exec {
+        /// Peer label or `EndpointId` prefix from `vox mesh list`.
+        peer: String,
+        /// Path to the `.vox` script file to execute remotely.
+        script: PathBuf,
     },
     /// Print this node's `EndpointId` and ticket without waiting.
     Id,
@@ -44,6 +54,12 @@ pub enum MeshCli {
         /// Rotating orphans every peer that trusted the old key. Required.
         #[arg(long)]
         yes: bool,
+    },
+    /// Probe live host CPU/GPU/VRAM telemetry, local model residency, reachable trusted peers, and redacted cloud key presence.
+    VerifyLive {
+        /// Report redacted Clavis cloud API key readiness (never prints key values).
+        #[arg(long)]
+        probe_cloud: bool,
     },
 }
 
@@ -176,10 +192,27 @@ pub async fn run(cmd: MeshCli, json: bool) -> Result<()> {
             Ok(())
         }
 
-        MeshCli::Join { ticket, yes, label } => match ticket {
+        MeshCli::Join {
+            ticket,
+            yes,
+            label,
+            port,
+        } => match ticket {
             None => {
                 let sk = identity::load_or_create(&key_path())?;
-                let ep = vox_mesh_transport::endpoint::bind(sk).await?;
+                let target_port = resolve_listener_port(port);
+                let ep = match vox_mesh_transport::bind_on_port(sk.clone(), Some(target_port)).await
+                {
+                    Ok(ep) => ep,
+                    Err(e) => {
+                        tracing::warn!(
+                            port = target_port,
+                            error = %e,
+                            "could not bind fixed mesh listener port; falling back to ephemeral port"
+                        );
+                        vox_mesh_transport::endpoint::bind(sk).await?
+                    }
+                };
                 println!("Your ticket — paste it on the other machine:\n");
                 println!("  vox mesh join {}\n", EndpointTicket::new(ep.addr()));
                 println!("endpoint-id: {}", ep.id());
@@ -282,7 +315,218 @@ pub async fn run(cmd: MeshCli, json: bool) -> Result<()> {
                 Ok(())
             }
         },
+        MeshCli::Exec { peer, script } => {
+            let trust = MeshTrust::at(&trust_path());
+            let rows = trust.rows();
+            let target = resolve_trusted_peer(&rows, &peer)?.clone();
+            let target_id: EndpointId = target
+                .endpoint_id
+                .parse()
+                .context("stored peer endpoint_id is invalid")?;
+            let addrs: Vec<std::net::SocketAddr> =
+                target.addrs.iter().filter_map(|a| a.parse().ok()).collect();
+            if addrs.is_empty() {
+                anyhow::bail!(
+                    "trusted peer '{}' has no stored socket addresses; re-pair with `vox mesh join <ticket>`",
+                    target.label.as_deref().unwrap_or(&target.endpoint_id)
+                );
+            }
+            let payload = std::fs::read(&script)
+                .with_context(|| format!("failed to read script {}", script.display()))?;
+            let mut addr = iroh::EndpointAddr::new(target_id);
+            for a in addrs {
+                addr = addr.with_ip_addr(a);
+            }
+            let sk = identity::load_or_create(&key_path())?;
+            let ep = vox_mesh_transport::endpoint::bind(sk).await?;
+            let resp_res: Result<vox_mesh_transport::JobResponse> = async {
+                let conn = ep
+                    .connect(addr, vox_mesh_transport::ALPN)
+                    .await
+                    .with_context(|| format!("could not connect to peer '{}'", peer))?;
+                let (mut send, mut recv) = conn.open_bi().await?;
+                let job_id = vox_mesh_transport::JobId(
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(1),
+                );
+                vox_mesh_transport::protocol::write_frame(
+                    &mut send,
+                    &vox_mesh_transport::Hello::current(),
+                )
+                .await?;
+                vox_mesh_transport::protocol::write_frame(
+                    &mut send,
+                    &vox_mesh_transport::JobRequest::Run {
+                        job_id,
+                        kind: vox_mesh_transport::TaskKind::VoxScript,
+                        payload_bytes: payload.len() as u64,
+                    },
+                )
+                .await?;
+                vox_mesh_transport::protocol::write_frame(&mut send, &payload).await?;
+                send.finish()?;
+                let max_resp = vox_mesh_transport::JobLimits::default()
+                    .max_output_bytes
+                    .saturating_add(1024);
+                let resp: vox_mesh_transport::JobResponse =
+                    vox_mesh_transport::protocol::read_frame(&mut recv, max_resp).await?;
+                conn.close(0u32.into(), b"exec");
+                Ok(resp)
+            }
+            .await;
+            ep.close().await;
+            let resp = resp_res?;
+            match resp {
+                vox_mesh_transport::JobResponse::Output(bytes) => {
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                    if json {
+                        println!(
+                            "{}",
+                            serde_json::json!({
+                                "peer": target.endpoint_id,
+                                "ok": true,
+                                "output": text,
+                            })
+                        );
+                    } else {
+                        print!("{text}");
+                    }
+                    Ok(())
+                }
+                vox_mesh_transport::JobResponse::Failed(msg) => {
+                    if json {
+                        println!(
+                            "{}",
+                            serde_json::json!({
+                                "peer": target.endpoint_id,
+                                "ok": false,
+                                "output": msg,
+                            })
+                        );
+                    }
+                    anyhow::bail!("remote execution failed on {}: {msg}", target.endpoint_id);
+                }
+                other => {
+                    anyhow::bail!("unexpected mesh response: {other:?}");
+                }
+            }
+        }
+        MeshCli::VerifyLive { probe_cloud } => {
+            let report = collect_verify_live_report(probe_cloud).await;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "node_id: {}",
+                    report["node_id"].as_str().unwrap_or("unknown")
+                );
+                println!(
+                    "gpu_model: {}",
+                    report["gpu_model_name"].as_str().unwrap_or("none")
+                );
+                println!("accelerator_free_mb: {}", report["accelerator_free_mb"]);
+                println!("loaded_llm_models: {}", report["loaded_llm_models"]);
+                println!("reachable_peers: {}", report["reachable_peers_count"]);
+                if probe_cloud {
+                    println!(
+                        "openrouter_key_configured: {}",
+                        report["openrouter_key_configured"]
+                    );
+                }
+            }
+            Ok(())
+        }
     }
+}
+
+fn resolve_listener_port(cli_port: Option<u16>) -> u16 {
+    resolve_listener_port_with_env(cli_port, std::env::var("VOX_MESH_PORT").ok().as_deref())
+}
+
+fn resolve_listener_port_with_env(cli_port: Option<u16>, env_val: Option<&str>) -> u16 {
+    cli_port
+        .or_else(|| env_val.and_then(|v| v.trim().parse::<u16>().ok()))
+        .unwrap_or(vox_mesh_transport::DEFAULT_LISTENER_PORT)
+}
+
+fn resolve_trusted_peer<'a>(
+    rows: &'a [vox_mesh_transport::TrustedEndpoint],
+    query: &str,
+) -> Result<&'a vox_mesh_transport::TrustedEndpoint> {
+    let q = query.trim();
+    if q.is_empty() {
+        anyhow::bail!("peer label or endpoint_id prefix cannot be empty");
+    }
+    if let Some(exact) = rows.iter().find(|r| r.label.as_deref() == Some(q)) {
+        return Ok(exact);
+    }
+    let matches: Vec<&vox_mesh_transport::TrustedEndpoint> = rows
+        .iter()
+        .filter(|r| r.endpoint_id.starts_with(q))
+        .collect();
+    match matches.as_slice() {
+        [only] => Ok(*only),
+        [] => anyhow::bail!("no trusted peer matches '{q}'"),
+        _ => anyhow::bail!("ambiguous peer prefix '{q}'; supply more characters"),
+    }
+}
+
+async fn sample_live_host_cpu_and_memory() -> (f32, u64) {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_cpu_usage();
+    tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
+    (sys.global_cpu_usage(), sys.available_memory())
+}
+
+async fn collect_verify_live_report(probe_cloud: bool) -> serde_json::Value {
+    let mut rec = vox_populi::node_record_for_current_process("verify-live".into(), None);
+    let (cpu_pct, mem_free) = sample_live_host_cpu_and_memory().await;
+    rec.cpu_usage_pct = Some(cpu_pct);
+    rec.memory_free_bytes = Some(mem_free);
+    let loaded_llm_models = vox_populi::transport::probe_local_inference_residency(
+        vox_populi::transport::DEFAULT_LOCAL_INFERENCE_ENDPOINTS,
+    )
+    .await;
+    let reachable_peers = match identity::load_or_create(&key_path()) {
+        Ok(sk) => match vox_mesh_transport::endpoint::bind(sk).await {
+            Ok(ep) => {
+                let trust = std::sync::Arc::new(MeshTrust::at(&trust_path()));
+                let peers = vox_mesh_transport::directory(&ep, &trust).await;
+                ep.close().await;
+                peers
+                    .into_iter()
+                    .map(|p| p.endpoint_id.to_string())
+                    .collect::<Vec<_>>()
+            }
+            Err(_) => Vec::new(),
+        },
+        Err(_) => Vec::new(),
+    };
+    let openrouter_key_configured = if probe_cloud {
+        serde_json::json!(
+            vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey).is_present()
+        )
+    } else {
+        serde_json::Value::Null
+    };
+    serde_json::json!({
+        "node_id": rec.id,
+        "host_triple": rec.host_triple,
+        "gpu_total_count": rec.gpu_total_count,
+        "gpu_model_name": rec.gpu_model_name,
+        "gpu_vram_total_mb": rec.gpu_vram_total_mb,
+        "accelerator_free_mb": rec.accelerator_free_mb,
+        "cpu_usage_pct": rec.cpu_usage_pct,
+        "memory_free_bytes": rec.memory_free_bytes,
+        "loaded_llm_models": loaded_llm_models,
+        "reachable_peers_count": reachable_peers.len(),
+        "reachable_peers": reachable_peers,
+        "openrouter_key_configured": openrouter_key_configured,
+    })
 }
 
 #[cfg(test)]
@@ -320,5 +564,66 @@ mod tests {
     fn garbage_is_refused_with_a_message_naming_what_was_expected() {
         let e = peer_of("not-a-ticket").unwrap_err().to_string();
         assert!(e.contains("ticket"), "{e}");
+    }
+
+    #[test]
+    fn verify_live_cli_variant_exists_with_probe_cloud_flag() {
+        let _ = MeshCli::VerifyLive { probe_cloud: true };
+    }
+
+    #[tokio::test]
+    async fn sample_live_host_cpu_and_memory_returns_real_values() {
+        let (cpu_pct, mem_free) = sample_live_host_cpu_and_memory().await;
+        assert!(
+            (0.0..=100.0).contains(&cpu_pct),
+            "unexpected cpu_pct: {cpu_pct}"
+        );
+        assert!(mem_free > 0, "expected non-zero available system memory");
+    }
+
+    #[test]
+    fn resolve_listener_port_prefers_cli_then_env_then_default() {
+        assert_eq!(
+            resolve_listener_port_with_env(Some(42000), Some("43000")),
+            42000
+        );
+        assert_eq!(resolve_listener_port_with_env(None, Some("43000")), 43000);
+        assert_eq!(
+            resolve_listener_port_with_env(None, Some("not-a-port")),
+            vox_mesh_transport::DEFAULT_LISTENER_PORT
+        );
+        assert_eq!(
+            resolve_listener_port_with_env(None, None),
+            vox_mesh_transport::DEFAULT_LISTENER_PORT
+        );
+    }
+
+    #[test]
+    fn resolve_trusted_peer_matches_label_and_endpoint_prefix() {
+        let rows = vec![
+            vox_mesh_transport::TrustedEndpoint {
+                endpoint_id: "ab5b4ea7c490ab4d".into(),
+                label: Some("win-cpu".into()),
+                level: TrustLevel::Sandboxed,
+                addrs: vec!["192.168.1.2:41920".into()],
+            },
+            vox_mesh_transport::TrustedEndpoint {
+                endpoint_id: "ab99001122334455".into(),
+                label: Some("linux-gpu".into()),
+                level: TrustLevel::Sandboxed,
+                addrs: vec![],
+            },
+        ];
+        assert_eq!(
+            resolve_trusted_peer(&rows, "win-cpu").unwrap().endpoint_id,
+            "ab5b4ea7c490ab4d"
+        );
+        assert_eq!(
+            resolve_trusted_peer(&rows, "ab5b").unwrap().endpoint_id,
+            "ab5b4ea7c490ab4d"
+        );
+        assert!(resolve_trusted_peer(&rows, "").is_err());
+        assert!(resolve_trusted_peer(&rows, "ab").is_err());
+        assert!(resolve_trusted_peer(&rows, "missing").is_err());
     }
 }

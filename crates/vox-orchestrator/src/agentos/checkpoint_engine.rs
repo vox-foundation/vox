@@ -2,6 +2,7 @@
 //! shadow checkpoint store (`T3-WORKTREE-VCS-02`).
 
 use super::mutation_classifier::mutation_kind_for_tool;
+use super::turn_checkpoint::{FileRestore, restore_snapshot};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
@@ -164,34 +165,34 @@ impl GitPlumbingCheckpointStore {
         )
     }
 
-    /// Restores the working tree to `target_ref` and deletes checkpoint refs for turns `> target_turn`.
+    /// Restores the files under `repo_root` to the `target_turn` checkpoint. The index, HEAD
+    /// and ignored files are never written.
+    ///
+    /// The replaced state is first saved as `<undo>/after`, and checkpoint refs for turns
+    /// `> target_turn` move to `<undo>/turn/<n>`. Returns `<undo>`
+    /// (`refs/vox/undo/<thread_id>/<time>`) and what changed.
     pub fn restore_checkpoint(
         repo_root: &Path,
         thread_id: &str,
         target_turn: u32,
         max_known_turn: u32,
-    ) -> Result<(), String> {
+    ) -> Result<(String, FileRestore), String> {
         let target_ref = Self::checkpoint_ref_name(thread_id, target_turn);
-        Self::run_git(
-            repo_root,
-            None,
-            &[
-                "restore",
-                "--source",
-                &target_ref,
-                "--worktree",
-                "--staged",
-                "--",
-                ".",
-            ],
-        )?;
-        // Remove untracked files created after the target checkpoint
-        let _ = Self::run_git(repo_root, None, &["clean", "-fd"]);
+        let time = std::time::UNIX_EPOCH
+            .elapsed()
+            .map_err(|e| e.to_string())?
+            .as_nanos();
+        let undo = format!("refs/vox/undo/{thread_id}/{time}");
+        let outcome = restore_snapshot(repo_root, thread_id, &target_ref, &undo)?;
         for turn in (target_turn + 1)..=max_known_turn {
             let stale_ref = Self::checkpoint_ref_name(thread_id, turn);
-            let _ = Self::run_git(repo_root, None, &["update-ref", "-d", &stale_ref]);
+            let keep = format!("{undo}/turn/{turn}");
+            // A turn without a checkpoint has nothing to move.
+            if Self::run_git(repo_root, None, &["update-ref", &keep, &stale_ref]).is_ok() {
+                Self::run_git(repo_root, None, &["update-ref", "-d", &stale_ref])?;
+            }
         }
-        Ok(())
+        Ok((undo, outcome))
     }
 
     /// Lists all checkpoints (`refs/vox/checkpoints/<thread_id>/**`) stored in the repository.
@@ -279,5 +280,62 @@ mod tests {
         assert!(diff.contains("+v2"));
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn restore_keeps_the_index_and_can_recover_what_it_replaced() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let git = |args: &[&str]| GitPlumbingCheckpointStore::run_git(dir, None, args).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+        git(&["init", "-q"]);
+        git(&["config", "user.email", "vox@test.local"]);
+        git(&["config", "user.name", "Vox Test"]);
+        git(&["config", "core.autocrlf", "false"]);
+        write(".gitignore", "ignored.txt\n");
+        write("a.txt", "a0\n");
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "base"]);
+        write("kept.txt", "untracked at checkpoint\n");
+        GitPlumbingCheckpointStore::capture_checkpoint(dir, "t1", 1).unwrap();
+        write("a.txt", "a2\n");
+        GitPlumbingCheckpointStore::capture_checkpoint(dir, "t1", 2).unwrap();
+
+        write("a.txt", "staged\n");
+        git(&["add", "a.txt"]);
+        write("a.txt", "hand edit\n");
+        write("new.txt", "made later\n");
+        write("ignored.txt", "secret\n");
+        let index = git(&["ls-files", "--stage"]);
+
+        let (undo, out) = GitPlumbingCheckpointStore::restore_checkpoint(dir, "t1", 1, 2).unwrap();
+        assert_eq!(out.restored, ["a.txt", "new.txt"]);
+        assert_eq!(read("a.txt").as_deref(), Some("a0\n"));
+        assert_eq!(read("new.txt"), None);
+        assert_eq!(
+            read("kept.txt").as_deref(),
+            Some("untracked at checkpoint\n")
+        );
+        assert_eq!(read("ignored.txt").as_deref(), Some("secret\n"));
+        assert_eq!(git(&["ls-files", "--stage"]), index);
+
+        let saved = |rev: &str| git(&["show", rev]);
+        assert_eq!(saved(&format!("{undo}/after:a.txt")), "hand edit");
+        assert_eq!(saved(&format!("{undo}/after:new.txt")), "made later");
+        assert_eq!(saved(&format!("{undo}/turn/2:a.txt")), "a2");
+        assert_eq!(
+            GitPlumbingCheckpointStore::list_checkpoints(dir, "t1")
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // A missing checkpoint changes nothing.
+        assert!(GitPlumbingCheckpointStore::restore_checkpoint(dir, "t1", 9, 9).is_err());
+        assert_eq!(
+            read("kept.txt").as_deref(),
+            Some("untracked at checkpoint\n")
+        );
     }
 }
