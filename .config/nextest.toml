@@ -100,3 +100,7 @@ setup = "dead_proxy_unix"
 [[profile.ci-gate.scripts]]
 platform = { host = "cfg(windows)" }
 setup = "dead_proxy_win"
+
+# Read by the shadow recording steps in ci.yml (path: target/nextest/ci-gate/junit.xml).
+[profile.ci-gate.junit]
+path = "junit.xml"

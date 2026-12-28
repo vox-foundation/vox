@@ -21,7 +21,7 @@ pub struct TestRuntimeReportOpts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum CaseStatus {
+pub(crate) enum CaseStatus {
     Passed,
     Skipped,
     Failure,
@@ -29,12 +29,12 @@ enum CaseStatus {
 }
 
 #[derive(Debug, Clone)]
-struct RawCase {
-    name: String,
-    classname: Option<String>,
+pub(crate) struct RawCase {
+    pub(crate) name: String,
+    pub(crate) classname: Option<String>,
     file: Option<String>,
     time_secs: f64,
-    status: CaseStatus,
+    pub(crate) status: CaseStatus,
     rerun_or_flaky_children: usize,
 }
 
@@ -116,7 +116,7 @@ fn classify_body(body: &str) -> (CaseStatus, usize) {
     (status, rerun_or_flaky)
 }
 
-fn scan_testcases(xml: &str) -> Result<Vec<RawCase>> {
+pub(crate) fn scan_testcases(xml: &str) -> Result<Vec<RawCase>> {
     let mut out = Vec::new();
     let mut search = 0usize;
     while let Some(rel) = xml[search..].find("<testcase") {
