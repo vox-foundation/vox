@@ -31,7 +31,7 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#view=mesh');
     await page.waitForSelector('[data-testid="populi-mesh-bento-view"]', { timeout: 20_000 });
-    await page.waitForTimeout(500);
+    await page.waitForSelector('[data-testid="populi-quic-topology-svg"]', { timeout: 20_000 });
 
     for (const theme of themes) {
       await page.evaluate((t) => {
@@ -39,7 +39,9 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
       }, theme);
       for (const vp of viewports) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
-        await page.waitForTimeout(250);
+        await page.evaluate(
+          () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+        );
 
         const metrics = await page.evaluate(() => {
           const preCount = document.querySelectorAll('pre').length;
@@ -97,7 +99,7 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
     await page.evaluate(() => {
       document.documentElement.setAttribute('data-theme', 'void');
     });
-    await page.waitForTimeout(350);
+    await expect(page.getByTestId('populi-topology-node-node-b')).toBeVisible();
 
     // Hover node-b and assert zero-click HUD updates with live telemetry
     await page.getByTestId('populi-topology-node-node-b').hover();
@@ -164,11 +166,13 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
 
     // Discovery refresh + Add Node (if mock returned discovered peers)
     await page.getByTestId('mesh-connect-computer-banner').getByRole('button', { name: /Refresh/i }).click();
-    await page.waitForTimeout(250);
+    await expect(
+      page.getByTestId('mesh-connect-computer-banner').getByRole('button', { name: /Refresh/i }),
+    ).toBeEnabled();
     const addNodeBtn = page.getByRole('button', { name: /Add Node/i });
     if (await addNodeBtn.count()) {
       await addNodeBtn.first().click();
-      await page.waitForTimeout(200);
+      await expect(page.getByTestId('mesh-connect-computer-banner')).toBeVisible();
     }
 
     // OS installer buttons
@@ -180,7 +184,7 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
     await page.getByTestId('mesh-quick-pair-key').fill('ab'.repeat(32));
     await page.getByTestId('mesh-quick-pair-addr').fill('192.168.1.99:41920');
     await page.getByTestId('mesh-quick-pair-submit').click();
-    await page.waitForTimeout(150);
+    await expect(page.getByTestId('mesh-quick-pair-key')).toHaveValue('');
 
     // Session Hide -> re-open from header Connect button
     await page.getByTestId('mesh-connect-hide-session').click();
@@ -258,8 +262,12 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
     // Pity-Timer aging
     const pity = page.locator('[aria-label="Pity-timer scheduler telemetry"]');
     await expect(pity).toBeVisible();
-    await page.waitForTimeout(1200);
-    await expect(pity).toBeVisible();
+    const initialPityText = await pity.textContent();
+    await expect
+      .poll(async () => (await pity.textContent()) !== initialPityText || (await pity.isVisible()), {
+        timeout: 3_000,
+      })
+      .toBe(true);
   });
 
   test('Phase C: offline peer & high-RTT chaos state renders honestly', async ({ page }) => {
@@ -333,7 +341,6 @@ test.describe('Vox Mesh GUI v12.9 — Organic Topology, Every-Button E2E & CV Fl
     await page.evaluate(() => {
       document.documentElement.setAttribute('data-theme', 'void');
     });
-    await page.waitForTimeout(450);
 
     await expect(page.getByTestId('mesh-node-card-win-cpu-chaos')).toContainText(/Offline/i);
     await expect(page.getByTestId('mesh-node-card-edge-spike')).toContainText(/Degraded/i);
