@@ -539,4 +539,44 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         run(&root).unwrap();
     }
+
+    /// A YAML comment cannot set an env var; only a real mapping entry can.
+    fn pins_graphify_ttl(line: &str) -> bool {
+        !line.trim_start().starts_with('#')
+            && line.contains(vox_config::graphify::GRAPHIFY_TTL_DAYS_ENV)
+    }
+
+    #[test]
+    fn graphify_ttl_is_not_pinned_by_a_workflow() {
+        let var = vox_config::graphify::GRAPHIFY_TTL_DAYS_ENV;
+        assert!(pins_graphify_ttl(&format!("      {var}: 7")));
+        assert!(!pins_graphify_ttl(&format!("      # {var}: 7")));
+
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+        let mut scanned = 0usize;
+        let mut offenders = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            let ext = path.extension().and_then(|e| e.to_str());
+            if ext != Some("yml") && ext != Some("yaml") {
+                continue;
+            }
+            scanned += 1;
+            let raw = std::fs::read_to_string(&path).unwrap();
+            for (i, line) in raw.lines().enumerate() {
+                if pins_graphify_ttl(line) {
+                    offenders.push(format!("{}:{}", path.display(), i + 1));
+                }
+            }
+        }
+        // A scan that found nothing to read would assert "no offenders" vacuously.
+        assert!(scanned > 0, "no workflow files under {}", dir.display());
+        assert!(
+            offenders.is_empty(),
+            "workflows must not pin {var} — it overrides ttl_days_default in {}, so CI would \
+             enforce a different staleness window than the GUI and CLI report. Set the value in \
+             the contract instead. Offenders: {offenders:?}",
+            vox_config::graphify::CORPORA_REL_PATH,
+        );
+    }
 }

@@ -29,28 +29,6 @@ pub fn is_sentinel(path: &str) -> bool {
     SENTINEL_EXACT.contains(&path) || SENTINEL_PREFIX.iter().any(|p| path.starts_with(p))
 }
 
-/// Generated reports: written by `vox ci … --write`, read back only by `vox ci ssot-drift`,
-/// which the PR `linux` job runs on every PR. A change confined to them needs no test run.
-pub const GENERATED_CONTRACT_REPORTS: &str = "contracts/reports/";
-
-/// Non-graph `contracts/**` edits can change SSOT surfaces workspace-wide; force a full PR gate.
-/// Generated reports are the exception (see [`GENERATED_CONTRACT_REPORTS`]); every other
-/// contracts path still forces a full run, so a new reader of a contract can never be skipped.
-pub fn contracts_outside_graph_force_full(changed_files: &[String]) -> bool {
-    changed_files.iter().any(|f| {
-        f.starts_with("contracts/")
-            && f != CRATE_GRAPH_SENTINEL
-            && !f.starts_with(GENERATED_CONTRACT_REPORTS)
-    })
-}
-
-/// CI workflow edits can change gate behavior workspace-wide; force a full PR gate.
-pub fn ci_workflow_force_full(changed_files: &[String]) -> bool {
-    changed_files
-        .iter()
-        .any(|f| f.starts_with(".github/workflows/"))
-}
-
 pub fn file_to_crate(path: &str) -> Option<&str> {
     let rest = path.strip_prefix("crates/")?;
     let name = rest.split('/').next()?;
@@ -190,9 +168,6 @@ pub fn compute_affected(
     changed_files: &[String],
     graph: &BTreeMap<String, Vec<String>>,
 ) -> Affected {
-    if contracts_outside_graph_force_full(changed_files) || ci_workflow_force_full(changed_files) {
-        return Affected::Full;
-    }
     let Some(Touched { crates, readers }) = touched(changed_files, graph) else {
         return Affected::Full;
     };
@@ -329,57 +304,6 @@ mod tests {
     }
 
     #[test]
-    fn contracts_outside_graph_force_full_flag() {
-        assert!(super::contracts_outside_graph_force_full(&[
-            "contracts/db/foo.v1.yaml".into()
-        ]));
-        assert!(!super::contracts_outside_graph_force_full(&[
-            CRATE_GRAPH_SENTINEL.into()
-        ]));
-    }
-
-    #[test]
-    fn generated_reports_alone_do_not_force_a_full_run_but_other_contracts_still_do() {
-        assert!(!super::contracts_outside_graph_force_full(&[
-            "contracts/reports/gui-surface-coverage.v1.json".into()
-        ]));
-        assert!(super::contracts_outside_graph_force_full(&[
-            "contracts/reports/gui-surface-coverage.v1.json".into(),
-            "contracts/ci/crate-edges.allow.v1.json".into()
-        ]));
-        assert!(super::contracts_outside_graph_force_full(&[
-            "contracts/brand-new-dir/x.yaml".into()
-        ]));
-    }
-
-    #[test]
-    fn contracts_outside_graph_in_compute_affected() {
-        assert_eq!(
-            compute_affected(
-                &["contracts/config/env-vars.v1.yaml".into()],
-                &BTreeMap::new()
-            ),
-            Affected::Full
-        );
-    }
-
-    #[test]
-    fn ci_workflow_force_full_flag() {
-        assert!(ci_workflow_force_full(&[".github/workflows/ci.yml".into()]));
-        assert!(!ci_workflow_force_full(&[
-            "docs/ci/runner-contract.md".into()
-        ]));
-    }
-
-    #[test]
-    fn ci_workflow_in_compute_affected() {
-        assert_eq!(
-            compute_affected(&[".github/workflows/ci.yml".into()], &BTreeMap::new()),
-            Affected::Full
-        );
-    }
-
-    #[test]
     fn set_includes_compiler_membership() {
         let mut set = BTreeSet::from(["vox-db".into()]);
         assert!(!set_includes_compiler(&set));
@@ -489,12 +413,27 @@ mod tests {
                 ".github/workflows/ci.yml",
                 ".github/actions/setup-rust/action.yml",
                 "brand-new/x",
+                "contracts/brand-new/x.json",
                 "crates/not-a-crate/src/a.rs",
                 "patches/aegis-0.9.8x/a",
             ] {
                 assert_eq!(select(rule, &[path]), Affected::Full, "{name}: {path}");
-                let with_crate = ["crates/vox-db/src/lib.rs", path];
-                assert_eq!(select(rule, &with_crate), Affected::Full, "{name}: {path}");
+                for other in [
+                    "crates/vox-db/src/lib.rs",
+                    ".github/workflows/docs-quality.yml",
+                    "contracts/operations/catalog.v1.yaml",
+                ] {
+                    assert_eq!(
+                        select(rule, &[other, path]),
+                        Affected::Full,
+                        "{name}: {path}"
+                    );
+                    assert_eq!(
+                        select(rule, &[path, other]),
+                        Affected::Full,
+                        "{name}: {path}"
+                    );
+                }
             }
         }
     }
@@ -544,16 +483,25 @@ mod tests {
             let readers = set(row_for(path).unwrap().1);
             let narrow = Affected::Crates(readers.clone());
             assert_eq!(select(compute_narrow, &[path]), narrow, "{path}");
-            if path.starts_with("docs/") {
-                let closure = reverse_closure(&real_graph(), &readers);
-                assert!(closure.len() > readers.len());
-                let wide = Affected::Crates(closure);
-                assert_eq!(select(compute_affected, &[path]), wide, "{path}");
-            } else {
-                // Any contract and any workflow still selects everything.
-                assert_eq!(select(compute_affected, &[path]), Affected::Full, "{path}");
-            }
+            let closure = reverse_closure(&real_graph(), &readers);
+            assert!(closure.len() > readers.len());
+            let wide = Affected::Crates(closure);
+            assert_eq!(select(compute_affected, &[path]), wide, "{path}");
         }
+    }
+
+    #[test]
+    fn affected_workflow_change_runs_a_few_crates() {
+        let got = select(compute_affected, &[".github/workflows/docs-quality.yml"]);
+        let Affected::Crates(crates) = got else {
+            panic!("{got:?}")
+        };
+        assert!(
+            crates.contains("vox-cli") && crates.len() <= 15,
+            "{crates:?}"
+        );
+        // Almost every crate depends on it, so one reader there would select them all.
+        assert!(!crates.contains("vox-config"));
     }
 
     #[test]

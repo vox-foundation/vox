@@ -1,8 +1,9 @@
 //! Guard: the graphify staleness TTL has exactly one source of truth.
 //!
 //! `resolve_ttl_days` lets `VOX_GRAPHIFY_TTL_DAYS` override the contract value.
-//! That is fine for an ad-hoc local run, but a workflow that pins it makes CI
-//! enforce a different TTL from the one the GUI edits and the CLI reports.
+//! That is fine for an ad-hoc local run, but a workflow must not pin it. The test for that is
+//! `graphify_ttl_is_not_pinned_by_a_workflow` in `vox-cli-ci`: here, every workflow change
+//! would select this crate and almost every other one, because they depend on it.
 
 use std::path::{Path, PathBuf};
 
@@ -16,47 +17,8 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn no_workflow_pins_the_graphify_ttl_env_var() {
-    let dir = repo_root().join(".github/workflows");
-    let mut scanned = 0usize;
-    let mut offenders = Vec::new();
-    for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display())) {
-        let path = entry.expect("dir entry").path();
-        let ext = path.extension().and_then(|e| e.to_str());
-        if ext != Some("yml") && ext != Some("yaml") {
-            continue;
-        }
-        scanned += 1;
-        let raw = std::fs::read_to_string(&path).expect("read workflow");
-        for (i, line) in raw.lines().enumerate() {
-            // A YAML comment cannot set an env var; only a real mapping entry can.
-            if line.trim_start().starts_with('#') {
-                continue;
-            }
-            if line.contains(vox_config::graphify::GRAPHIFY_TTL_DAYS_ENV) {
-                offenders.push(format!("{}:{}", path.display(), i + 1));
-            }
-        }
-    }
-    // A scan that found nothing to read would assert "no offenders" vacuously.
-    assert!(
-        scanned > 0,
-        "no workflow files found under {} — this guard scanned nothing",
-        dir.display()
-    );
-    assert!(
-        offenders.is_empty(),
-        "workflows must not pin VOX_GRAPHIFY_TTL_DAYS — it overrides \
-         ttl_days_default in {}, so CI would enforce a different staleness \
-         window than the GUI and CLI report. Set the value in the contract \
-         instead. Offenders: {offenders:?}",
-        vox_config::graphify::CORPORA_REL_PATH,
-    );
-}
-
-#[test]
 fn contract_ttl_is_the_value_every_caller_resolves() {
-    // The invariant the guard above protects: absent an env override, the
+    // The invariant that the workflow guard protects: absent an env override, the
     // contract value is what every caller sees. Asserted through the pure
     // helper rather than by reading (or mutating) process env, which would
     // make this test order-dependent under the parallel test runner.
