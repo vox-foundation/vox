@@ -2983,9 +2983,10 @@ mod queue_scope {
         }
     }
 
-    /// The bot job runs a binary that another job built, so everything else about it is tight.
+    /// The bot job runs the binary that `build` made. A hijacked action in either job could
+    /// reach the token with write access.
     #[test]
-    fn only_the_bot_job_can_write_and_its_actions_are_pinned() {
+    fn only_the_bot_job_can_write_and_actions_before_it_are_pinned() {
         let doc = parse(CI);
         assert_eq!(doc["permissions"]["contents"].as_str(), Some("read"));
         assert_eq!(doc["permissions"].as_mapping().unwrap().len(), 1);
@@ -3008,9 +3009,11 @@ mod queue_scope {
             Some("${{ steps.commit.outputs.pushed }}")
         );
         let sha = regex::Regex::new(r"^[^@]+@[0-9a-f]{40}$").unwrap();
-        for step in bot["steps"].as_sequence().unwrap() {
-            if let Some(uses) = step["uses"].as_str() {
-                assert!(uses.starts_with("./") || sha.is_match(uses), "{uses}");
+        for job in [bot, &doc["jobs"]["build"]] {
+            for step in job["steps"].as_sequence().unwrap() {
+                if let Some(uses) = step["uses"].as_str() {
+                    assert!(uses.starts_with("./") || sha.is_match(uses), "{uses}");
+                }
             }
         }
         // A step that hangs must fail the step, before the job's own limit cancels the job.

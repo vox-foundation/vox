@@ -45,7 +45,8 @@ jobs:
       shard_4_p_args: ${{ steps.affected.outputs.shard_4_p_args }}
       shard_5_p_args: ${{ steps.affected.outputs.shard_5_p_args }}
     steps:
-      - uses: actions/checkout@v7
+      # Pinned to SHAs: `ssot-autoregen` runs the binary built here in a job that can write.
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         id: checkout
         timeout-minutes: 3
         continue-on-error: true   # retried below
@@ -53,7 +54,7 @@ jobs:
           fetch-depth: 0
       - name: Retry actions/checkout
         if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         timeout-minutes: 3
         with:
           fetch-depth: 0
@@ -62,11 +63,11 @@ jobs:
         with:
           components: rustfmt, clippy
           cache: "false"   # Swatinem below is the only Rust cache; PRs never write it
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: workspace
           save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-deny
 
@@ -79,7 +80,7 @@ jobs:
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
 
       - name: Upload vox CLI and tools
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vox-cli-bin-${{ github.sha }}
           path: |
@@ -137,7 +138,7 @@ jobs:
         if: github.event_name == 'pull_request' && github.run_attempt == 1
         continue-on-error: true
         timeout-minutes: 2
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shadow-plan
           path: /tmp/shadow-plan.json
@@ -780,10 +781,10 @@ jobs:
       contents: write   # job-scoped override (workflow default is contents: read) to push the regen commit
     steps:
       # Pinned to immutable SHAs because this job has `contents: write` (tags can be
-      # re-pointed after creation). SHAs verified equal to v6 / v4 at PR time. The rest of
-      # ci.yml intentionally uses tag refs per repo convention — only this privileged job is
-      # hardened. persist-credentials:false avoids leaving the clone token in .git/config;
-      # the push step below authenticates explicitly via PUSH_TOKEN.
+      # re-pointed after creation), and so is `build`, whose binary runs here. The rest of
+      # ci.yml intentionally uses tag refs per repo convention. persist-credentials:false avoids
+      # leaving the clone token in .git/config; the push step below authenticates explicitly via
+      # PUSH_TOKEN.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         id: checkout
         timeout-minutes: 3
