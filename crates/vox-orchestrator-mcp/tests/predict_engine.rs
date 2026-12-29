@@ -451,11 +451,10 @@ async fn go(h: &Harness, privacy: &PredictPrivacyCfg, req: &PredictRequest) -> P
     run(req, &deps).await
 }
 
+/// Port 1 refuses connections. Not a port that was opened and closed: the system can give
+/// that one to a test server running in parallel, which then answers.
 fn dead_endpoint() -> String {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = l.local_addr().unwrap().port();
-    drop(l);
-    format!("http://127.0.0.1:{port}")
+    "http://127.0.0.1:1".into()
 }
 
 #[tokio::test]
