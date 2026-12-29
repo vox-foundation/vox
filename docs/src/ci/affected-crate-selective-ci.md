@@ -33,7 +33,7 @@ category: "CI & Quality"
 
 An empty list of changed paths also selects the whole workspace: it means that the change is unknown.
 
-Until the next step of this work, two older rules come first: any edit under `contracts/`, except the generated `contracts/reports/**`, and any edit under `.github/workflows/` select the whole workspace.
+Other workflows and contracts have no special rule: they select their readers. The nightly run still tests the whole workspace, so it also catches a reader that the map does not list.
 
 ### Adding a row to the reader map
 
@@ -77,7 +77,7 @@ Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
 Every PR run also records what a **narrow rule** would have run: the changed crates plus their direct dependents, instead of the full closure. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
 
-- **Narrow rule** (`compute_narrow`): the same rule for each path as above, without the two older rules. It adds the direct dependents of a changed crate, and readers without their dependents. All paths stay in `changed_paths`.
+- **Narrow rule** (`compute_narrow`): the same rule for each path as above. It adds the direct dependents of a changed crate, and readers without their dependents. All paths stay in `changed_paths`.
 - **Where:** the `linux` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
 - **Miss:** a failed crate outside the narrow set (`misses`). `misses_beyond_closure` lists failed crates that even today's closure does not contain.
 - **Unscored is not clean:** a missing result, a failed setup script or a job that broke without a failed test puts the shard in `unscored_shards`. Count such a run as unknown.

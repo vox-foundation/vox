@@ -50,7 +50,7 @@ pub const ROWS: &[Row] = &[
     (".env.example", &["vox-orchestrator-mcp"], &["vox-gui"]), // a name check
     (".git-blame-ignore-revs", &[], &[]),
     (".gitattributes", &["vox-cli-ci", "vox-graph-reader"], &[]),
-    (".github", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-config", "vox-doc-inventory", "vox-doc-pipeline"], &[]),
+    (".github", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-doc-inventory", "vox-doc-pipeline"], &[]),
     (".gitignore", &["vox-cli-review", "vox-doc-pipeline", "vox-graph-reader", "vox-integration-tests", "vox-orchestrator", "vox-orchestrator-mcp", "vox-vcs"], &[]),
     (".gitleaks.toml", &[], &[]),
     (".lycheeignore", &["vox-cli"], &[]),
@@ -94,7 +94,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/capabilities", &["vox-capability-registry", "vox-cli"], &[]),
     ("contracts/capability", &["vox-capability-registry", "vox-cli", "vox-cli-research", "vox-codegen", "vox-orchestrator-mcp"], &[]),
     ("contracts/channels", &["vox-cli-ci"], &[]),
-    ("contracts/channels.v1.yaml", &[], &[]),
+    ("contracts/channels.v1.yaml", &["vox-codegen"], &[]),
     ("contracts/ci", &["vox-arch-check", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-graph-reader", "vox-orchestrator-mcp"], &[]),
     ("contracts/cli", &["vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-doc-pipeline", "vox-ml-cli", "vox-orchestrator-mcp"], &["vox-gui"]), // the running app reads it, but no test does
     ("contracts/code-audit", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-code-audit", "vox-compiler", "vox-config", "vox-rule-pack"], &["vox-gui"]), // a text field in a test
@@ -224,7 +224,7 @@ pub const ROWS: &[Row] = &[
     ("patches/qlora-rs-1.0.5", &["vox-corpus", "vox-plugin-mens-candle-core", "vox-plugin-mens-candle-cuda", "vox-plugin-mens-candle-metal", "vox-populi"], &[]),
     ("patches/webview2-com-sys-0.38.2", &[], &[]),
     ("rustfmt.toml", &["vox-cli"], &[]),
-    ("scripts", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-compiler", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-graph-reader", "vox-ml-cli", "vox-openclaw-runtime", "vox-rn-codegen", "vox-speech", "vox-terminal-core"], &["vox-gui", "vox-orchestrator-types", "vox-scientia"]), // sample paths, temp folders, and the `scripts` field of package.json
+    ("scripts", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-compiler", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-graph-reader", "vox-ml-cli", "vox-openclaw-runtime", "vox-rn-codegen", "vox-speech", "vox-terminal-core"], &["vox-codegen", "vox-gui", "vox-orchestrator-types", "vox-scientia"]), // sample paths, temp folders, and the `scripts` field of package.json
     ("tests", &["vox-arch-check", "vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-cli-tests", "vox-code-audit", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-diagram", "vox-doc-pipeline", "vox-drift-check", "vox-effort-audit", "vox-effort-route", "vox-eval", "vox-graph-reader", "vox-integration-tests", "vox-langtool", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-browser", "vox-populi", "vox-publisher", "vox-scientia", "vox-search"], &["vox-gui"]), // one recording, opened only when a speech model is installed, which CI does not have
     ("tools", &["vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-doc-pipeline", "vox-eval", "vox-llm-egress", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-host", "vox-research-shim", "vox-scientia"], &["vox-gui"]), // a JSON field in a test
     ("tree-sitter-vox", &["vox-cli-ci", "vox-cli-review", "vox-grammar-export"], &[]),
@@ -433,13 +433,19 @@ fn unlisted_readers(
         p.split_once('/').map_or(p, |(first, _)| first)
     }
     let tops: BTreeSet<&str> = rows.iter().map(|r| top(r.0)).collect();
-    for file in tracked {
-        let Some(name) = file_to_crate(file).filter(|n| is_crate(n)) else {
-            continue;
-        };
+    static INCLUDED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"#\[path = "(?:\.\./)+([^/"]+)/"#).expect("valid regex"));
+    let mut queue: Vec<(&str, &str)> = tracked
+        .iter()
+        .filter_map(|f| Some((*f, file_to_crate(f).filter(|n| is_crate(n))?)))
+        .collect();
+    let own_files = queue.len();
+    let mut next = 0;
+    while let Some(&(file, name)) = queue.get(next) {
+        next += 1;
         if !file.ends_with(".rs")
             || file.starts_with("crates/vox-gui/ui/")
-            || NOT_SCANNED.contains(file)
+            || NOT_SCANNED.contains(&file)
         {
             continue;
         }
@@ -449,6 +455,14 @@ fn unlisted_readers(
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(e).with_context(|| format!("reading {file}")),
         };
+        // A folder below `crates/` that is no crate can be compiled into one (`vox-codegen-ts`).
+        // What that code reads, the crate reads.
+        if next <= own_files {
+            for m in INCLUDED.captures_iter(&source).filter(|m| !is_crate(&m[1])) {
+                let of_folder = |f: &&&str| file_to_crate(f) == Some(&m[1]);
+                queue.extend(tracked.iter().filter(of_folder).map(|f| (*f, name)));
+            }
+        }
         for (line, text) in path_texts(&source) {
             if !tops.contains(top(&text)) {
                 continue;
@@ -687,6 +701,21 @@ mod tests {
             "{got:?}"
         );
     }
+
+    /// `vox-codegen` compiles the folder `vox-codegen-ts`, which is not a crate.
+    #[test]
+    fn reader_map_reports_a_reader_in_an_included_folder() {
+        let rows = rows_without("contracts/channels.v1.yaml", "vox-codegen");
+        let got = problems(&repo_root(), &rows).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(
+            got[0].starts_with(
+                "crate `vox-codegen` names `contracts/channels.v1.yaml` (crates/vox-codegen-ts/"
+            ),
+            "{got:?}"
+        );
+    }
+
     #[test]
     fn reader_map_reports_a_path_without_a_row() {
         let got = paths_without_row(ROWS, &["brand-new/x", "README.md"], &|_| false);
