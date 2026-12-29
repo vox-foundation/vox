@@ -549,74 +549,6 @@ pub fn run(repo_root: &Path) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// Five tests in this module touch the REAL `crates/vox-gui/src` /
-    /// `crates/vox-cli/src` trees (some read them clean, others briefly
-    /// inject a probe file). They must serialize against each other so a
-    /// probe test's file write/cleanup can never race another test's scan of
-    /// the same directory — otherwise a "must be clean" assertion can
-    /// observe a sibling test's still-present probe file and fail.
-    ///
-    /// An in-process `std::sync::Mutex` does NOT do this under
-    /// `cargo nextest`, which runs each test in its own OS process by
-    /// default (unlike plain `cargo test`'s thread-based parallelism this
-    /// was originally written for) — a process-local mutex provides zero
-    /// mutual exclusion across processes. Confirmed as the cause of
-    /// intermittent CI failures: `harness_trust_guard_catches_*` tests
-    /// failing their final "guard must pass again once the probe is
-    /// removed" check with "found 1 violation(s)", i.e. seeing a *different*
-    /// concurrently-running test's probe file. Use a real cross-process
-    /// advisory lock (atomic exclusive file creation) instead.
-    struct CrossProcessLock {
-        path: PathBuf,
-    }
-
-    impl CrossProcessLock {
-        /// Acquire the lock at `path`, spin-waiting until `timeout` elapses.
-        /// `path` must live outside every directory `run()` scans (`target/`
-        /// is never walked by the guard), or the lock file itself could be
-        /// misread as a probe artifact.
-        fn acquire(path: PathBuf, timeout: std::time::Duration) -> Self {
-            let start = std::time::Instant::now();
-            loop {
-                match std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)
-                {
-                    Ok(_) => return Self { path },
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                        assert!(
-                            start.elapsed() <= timeout,
-                            "timed out after {timeout:?} waiting for cross-process test lock \
-                             at {} — a prior test run may have crashed while holding it; \
-                             delete the file and retry",
-                            path.display()
-                        );
-                        // drift-allow(timeout-literal,duplicate-numeric-literal): test fixture duration, not an HTTP request timeout; a shared constant needs a vox-config edge
-                        std::thread::sleep(std::time::Duration::from_millis(50));
-                    }
-                    Err(e) => panic!("failed to acquire lock file {}: {e}", path.display()),
-                }
-            }
-        }
-    }
-
-    impl Drop for CrossProcessLock {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.path);
-        }
-    }
-
-    fn real_tree_lock(root: &Path) -> CrossProcessLock {
-        let lock_dir = root.join("target");
-        std::fs::create_dir_all(&lock_dir).ok();
-        CrossProcessLock::acquire(
-            lock_dir.join(".harness_trust_guard_real_tree.lock"),
-            // drift-allow(timeout-literal,duplicate-numeric-literal): test fixture duration, not an HTTP request timeout; a shared constant needs a vox-config edge
-            std::time::Duration::from_secs(30),
-        )
-    }
-
     fn real_repo_root() -> PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -629,49 +561,41 @@ mod tests {
     /// the guard's own "no false positives on today's tree" acceptance check.
     #[test]
     fn harness_trust_guard_passes_on_real_repo() {
-        let root = real_repo_root();
-        let _guard = real_tree_lock(&root);
-        run(&root).expect("harness-trust-guard must pass on the current repo");
+        run(&real_repo_root()).expect("harness-trust-guard must pass on the current repo");
     }
 
-    /// RED test: inject a known violation — a temporary probe file under
-    /// `crates/vox-gui/src` containing a disallowed `Orchestrator::new(...)`
-    /// construction — and confirm the guard catches it. Mirrors the
-    /// probe-and-clean-up pattern used to verify the T0.1 retired-symbol
-    /// check: write the probe into the REAL tree (so this exercises the same
-    /// `crates/vox-gui/src` walk `run()` uses in production, not a synthetic
-    /// fixture directory), assert the guard fails with the probe present,
-    /// then remove the probe and assert the guard is clean again — using a
-    /// `Drop` guard so the probe is removed even if an assertion panics.
+    /// Write `body` to `<temp root>/<dir_rel>/<filename>` and return the temp
+    /// root plus the probe path. Never inject into the real tree: nextest runs
+    /// other tests that walk it at the same time (`retired_symbol_check`'s
+    /// `real_tree` failed on a probe that vanished mid-walk).
+    fn temp_repo_with_probe(
+        dir_rel: &str,
+        filename: &str,
+        body: &str,
+    ) -> (tempfile::TempDir, PathBuf) {
+        let root = tempfile::tempdir().expect("tempdir");
+        let dir = root.path().join(dir_rel);
+        std::fs::create_dir_all(&dir).expect("create probe dir");
+        let probe_path = dir.join(filename);
+        std::fs::write(&probe_path, body).expect("write probe file");
+        (root, probe_path)
+    }
+
+    /// RED test: inject a known violation — a probe file under
+    /// `crates/vox-gui/src` of a temporary repo root containing a disallowed
+    /// `Orchestrator::new(...)` construction — and confirm [`run`] catches it,
+    /// then remove the probe and assert the guard is clean again.
     #[test]
     fn harness_trust_guard_catches_injected_constructor_violation() {
-        let root = real_repo_root();
-        let _guard = real_tree_lock(&root);
-        let probe_path = root
-            .join("crates/vox-gui/src")
-            .join("__harness_trust_guard_probe__.rs");
-
-        struct CleanupProbe(PathBuf);
-        impl Drop for CleanupProbe {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(&self.0);
-            }
-        }
-
-        assert!(
-            !probe_path.exists(),
-            "probe file must not already exist: {}",
-            probe_path.display()
-        );
-        std::fs::write(
-            &probe_path,
-            "// T2.4 harness-trust-guard self-test probe — must be removed by the test.\n\
+        let (tmp, probe_path) = temp_repo_with_probe(
+            "crates/vox-gui/src",
+            "__harness_trust_guard_probe__.rs",
+            "// T2.4 harness-trust-guard self-test probe.\n\
              fn probe() {\n    let _orch = Orchestrator::new(Default::default());\n}\n",
-        )
-        .expect("write probe file");
-        let _cleanup = CleanupProbe(probe_path.clone());
+        );
+        let root = tmp.path();
 
-        let result = run(&root);
+        let result = run(root);
         assert!(
             result.is_err(),
             "harness-trust-guard must fail with the probe's Orchestrator::new(...) present"
@@ -682,20 +606,16 @@ mod tests {
             "error message should mention violation(s), got: {msg}"
         );
 
-        drop(_cleanup);
-        assert!(
-            !probe_path.exists(),
-            "probe file must be removed after cleanup"
-        );
-        run(&root).expect("harness-trust-guard must pass again once the probe is removed");
+        std::fs::remove_file(&probe_path).expect("remove probe file");
+        run(root).expect("harness-trust-guard must pass again once the probe is removed");
     }
 
     /// Small helper shared by the three T2.4-follow-up regression tests
     /// below: write `body` to a probe file named like a test submodule
-    /// (`*_tests.rs`) under `crates/vox-gui/src`, run the guard both via the
+    /// (`*_tests.rs`) in a temporary repo root, run the guard both via the
     /// specific lower-level `scan_fn` (for a precise, per-violation-text
     /// assertion) and via the full end-to-end [`run`] (for integration
-    /// coverage), then clean up and assert the guard is clean again. This
+    /// coverage), then remove the probe and assert the guard is clean again. This
     /// reproduces the review's exact false-negative shape: production code
     /// with no `#[cfg(test)]` anywhere, sitting in a file whose *name* looks
     /// like a test file but which no parent module ever actually declares
@@ -707,24 +627,8 @@ mod tests {
         expect_needle: &str,
         scan_fn: impl Fn(&[PathBuf], &Path) -> Vec<String>,
     ) {
-        let root = real_repo_root();
-        let _guard = real_tree_lock(&root);
-        let probe_path = root.join(probe_dir_rel).join(probe_filename);
-
-        struct CleanupProbe(PathBuf);
-        impl Drop for CleanupProbe {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(&self.0);
-            }
-        }
-
-        assert!(
-            !probe_path.exists(),
-            "probe file must not already exist: {}",
-            probe_path.display()
-        );
-        std::fs::write(&probe_path, body).expect("write probe file");
-        let _cleanup = CleanupProbe(probe_path.clone());
+        let (tmp, probe_path) = temp_repo_with_probe(probe_dir_rel, probe_filename, body);
+        let root = tmp.path();
 
         // Sanity: this probe file is NOT declared by any parent module as a
         // `#[cfg(test)]` submodule, so it must not be exempted whole-file.
@@ -735,7 +639,7 @@ mod tests {
 
         // Precise check: the specific scan function must emit a violation
         // whose text names the pattern it caught.
-        let scan_violations = scan_fn(std::slice::from_ref(&probe_path), &root);
+        let scan_violations = scan_fn(std::slice::from_ref(&probe_path), root);
         assert_eq!(
             scan_violations.len(),
             1,
@@ -750,7 +654,7 @@ mod tests {
         // End-to-end check: the full `run()` (which is what `vox ci
         // harness-trust-guard` actually invokes) must also fail with the
         // probe present.
-        let result = run(&root);
+        let result = run(root);
         assert!(
             result.is_err(),
             "harness-trust-guard must FAIL for production code with no #[cfg(test)] in a \
@@ -758,12 +662,8 @@ mod tests {
              wrongly let this through (T2.4 follow-up regression)"
         );
 
-        drop(_cleanup);
-        assert!(
-            !probe_path.exists(),
-            "probe file must be removed after cleanup"
-        );
-        run(&root).expect("harness-trust-guard must pass again once the probe is removed");
+        std::fs::remove_file(&probe_path).expect("remove probe file");
+        run(root).expect("harness-trust-guard must pass again once the probe is removed");
     }
 
     /// T2.4 review stress test #1: a file named like a test submodule
