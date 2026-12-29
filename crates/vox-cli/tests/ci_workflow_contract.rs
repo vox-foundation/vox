@@ -609,7 +609,7 @@ fn ci_tests_are_sharded_out_of_the_linux_leg() {
 }
 
 /// A checkout whose download stalls must give up, so `actions/checkout` can retry it.
-/// Without this, git waits until the job's 30-minute limit kills it.
+/// This does not catch every stall: see `ci_checkout_is_bounded_and_retried`.
 #[test]
 fn ci_checkout_gives_up_on_a_stalled_download() {
     let ci: serde_yaml::Value = serde_yaml::from_str(include_str!(concat!(
@@ -643,6 +643,90 @@ fn ci_checkout_gives_up_on_a_stalled_download() {
         !out.status.success() && err.contains("too slow"),
         "git did not give up on the stalled download: {err}"
     );
+}
+
+/// Every checkout that could hold a job until its own limit, or that is not retried.
+fn checkout_violations(ci_yml: &str) -> Vec<String> {
+    let doc: serde_yaml::Value = serde_yaml::from_str(ci_yml).expect("ci.yml must parse as YAML");
+    let is_checkout = |s: &serde_yaml::Value| {
+        s["uses"]
+            .as_str()
+            .is_some_and(|u| u.starts_with("actions/checkout@"))
+    };
+    let mut out = Vec::new();
+    for (job, body) in doc["jobs"].as_mapping().unwrap() {
+        let job = job.as_str().unwrap();
+        let steps = body["steps"].as_sequence().unwrap();
+        let checkouts: Vec<usize> = (0..steps.len())
+            .filter(|i| is_checkout(&steps[*i]))
+            .collect();
+        for i in &checkouts {
+            if !steps[*i]["timeout-minutes"]
+                .as_u64()
+                .is_some_and(|m| m <= 3)
+            {
+                out.push(format!(
+                    "{job}: checkout must have timeout-minutes of 3 or less"
+                ));
+            }
+        }
+        // `changes` is not retried: when it fails, the job behind it runs anyway.
+        if checkouts.is_empty() || job == "changes" {
+            continue;
+        }
+        let &[first, second] = checkouts.as_slice() else {
+            out.push(format!("{job}: needs one checkout and one retry"));
+            continue;
+        };
+        let (a, b) = (&steps[first], &steps[second]);
+        if second != first + 1 || a["uses"] != b["uses"] || a["with"] != b["with"] {
+            out.push(format!(
+                "{job}: the retry must directly repeat the checkout"
+            ));
+        }
+        if a["id"].as_str() != Some("checkout") || a["continue-on-error"].as_bool() != Some(true) {
+            out.push(format!(
+                "{job}: a failed first checkout must reach the retry"
+            ));
+        }
+        if b["if"].as_str() != Some("steps.checkout.outcome == 'failure'") {
+            out.push(format!(
+                "{job}: the retry must run when the first checkout failed"
+            ));
+        }
+        // Otherwise the job would go on without the source.
+        if !b["continue-on-error"].is_null() {
+            out.push(format!("{job}: a failed retry must fail the job"));
+        }
+    }
+    out
+}
+
+/// On 2026-12-29 git's own stall limit was in force and a fetch still hung for 30 minutes, so the
+/// step needs a limit that does not depend on git.
+#[test]
+fn ci_checkout_is_bounded_and_retried() {
+    let yml = include_str!("../../../.github/workflows/ci.yml");
+    assert_eq!(checkout_violations(yml), Vec::<String>::new());
+
+    // The check itself must be able to fail.
+    let at = yml.find("id: checkout").unwrap();
+    let retry = at + yml[at..].find("name: Retry actions/checkout").unwrap();
+    for (from, to, start) in [
+        ("timeout-minutes: 3", "timeout-minutes: 30", at),
+        ("timeout-minutes: 3", "timeout-minutes: 30", retry),
+        ("continue-on-error: true", "continue-on-error: false", at),
+        ("outcome == 'failure'", "conclusion == 'failure'", retry),
+        ("fetch-depth: 0", "fetch-depth: 1", retry),
+        (
+            "timeout-minutes: 3",
+            "timeout-minutes: 3\n        continue-on-error: true",
+            retry,
+        ),
+    ] {
+        let broken = format!("{}{}", &yml[..start], yml[start..].replacen(from, to, 1));
+        assert_eq!(checkout_violations(&broken).len(), 1, "{from} -> {to}");
+    }
 }
 
 #[test]
