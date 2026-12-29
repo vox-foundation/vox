@@ -1,6 +1,7 @@
 # PR / merge-queue gate. Hosted, ≤30 min (workflow_policy_guard enforces the cap).
-# Slow lanes live in nightly.yml. Run the heavy leg locally in Docker:
-#   act pull_request -j linux
+# Slow lanes live in nightly.yml. Run the heavy leg locally in Docker (`build` runs first and
+# hands its binaries over as an artifact):
+#   act pull_request -j linux --artifact-server-path /tmp/act-artifacts
 # `gate` is a thin aggregator that owns the branch-protection required context.
 name: CI
 
@@ -26,21 +27,191 @@ env:
   GIT_HTTP_LOW_SPEED_TIME: "60" # seconds
 
 jobs:
-  linux:
-    name: Linux (fmt, guards, clippy — affected)
+  # Builds vox once for every job of this run and decides which tests are due. The checks and the
+  # tests both wait only for this job, so a slow clippy no longer delays the tests.
+  build:
+    name: Build vox CLI and plan tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       p_args: ${{ steps.affected.outputs.p_args }}
       run_tests: ${{ steps.plan.outputs.run_tests }}
-      ci_changes_ui: ${{ steps.ci_changes.outputs.ui }}
-      ci_changes_nextest: ${{ steps.ci_changes.outputs.nextest }}
+      toolchain: ${{ steps.bump.outputs.toolchain }}
+      drift: ${{ steps.drift.outputs.drift }}
       shard_list: ${{ steps.affected.outputs.shard_list }}
       shard_1_p_args: ${{ steps.affected.outputs.shard_1_p_args }}
       shard_2_p_args: ${{ steps.affected.outputs.shard_2_p_args }}
       shard_3_p_args: ${{ steps.affected.outputs.shard_3_p_args }}
       shard_4_p_args: ${{ steps.affected.outputs.shard_4_p_args }}
       shard_5_p_args: ${{ steps.affected.outputs.shard_5_p_args }}
+    steps:
+      # Pinned to SHAs: `ssot-autoregen` runs the binary built here in a job that can write.
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        timeout-minutes: 3
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install-linux-system-deps
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: rustfmt, clippy
+          cache: "false"   # Swatinem below is the only Rust cache; PRs never write it
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: workspace
+          save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
+        with:
+          tool: cargo-deny
+
+      # One command: building a tool on its own picks other features and compiles 217 crates
+      # again. ssot-autoregen uses the same binary as the checks, because feature-gated commands
+      # change what the generators write.
+      - name: Build vox CLI and the tools CI runs
+        run: |
+          cargo build -p vox-cli -p vox-drift-check -p vox-doc-pipeline --locked
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+
+      - name: Upload vox CLI and tools
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vox-cli-bin-${{ github.sha }}
+          path: |
+            target/debug/vox
+            target/debug/vox-drift-check
+            target/debug/vox-doc-pipeline
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Affected crates
+        id: affected
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          [ -n "$BASE_SHA" ] || { echo "::error::no base SHA"; exit 1; }
+          git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt
+          # No path filter here: `affected.rs` holds the only rule, with the reader map for paths
+          # outside the crates. An unknown path and an empty list are `full` there.
+          # --shards: crate-level groups balanced by size; each test shard compiles and runs only
+          # its own group (hash-partition shards each compiled every test binary, 17-19 min).
+          ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
+            --graph contracts/ci/crate-graph.v1.json --github-output /tmp/affected.out \
+            --shards 5 --exclude vox-gui
+          full=$(grep -E '^full=' /tmp/affected.out | tail -1 | cut -d= -f2 || true)
+          args=$(grep -E '^affected_p_args=' /tmp/affected.out | tail -1 | cut -d= -f2- || true)
+          # Fail closed: without an explicit `full=false` and an args line → whole workspace.
+          # An args line that is there but empty means that nothing reads the changed files.
+          if [ "$full" != "false" ] || ! grep -q '^affected_p_args=' /tmp/affected.out; then
+            args="--workspace --exclude vox-gui"
+          fi
+          # vox-gui needs ui/dist + sidecar files (tauri-build); the `gui-rust` job tests it.
+          args=$(echo "$args" | sed 's/-p vox-gui//g' | xargs)
+          echo "p_args=$args" >> "$GITHUB_OUTPUT"
+          grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
+          echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Shadow recording: what a narrower selection (changed crates + direct dependents) would
+      # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
+      # First attempt only, so a re-run cannot replace the result of a shard that failed.
+      - name: Shadow plan (recording only)
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        shell: bash
+        env:
+          P_ARGS: ${{ steps.affected.outputs.p_args }}
+        run: |
+          ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
+            --graph contracts/ci/crate-graph.v1.json --shadow-ran="$P_ARGS" \
+            --shadow-plan-out /tmp/shadow-plan.json
+
+      - name: Upload shadow plan
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shadow-plan
+          path: /tmp/shadow-plan.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # A toolchain bump brings a wave of new clippy/rustdoc lints that a warm
+      # clippy cache hides. On such a PR we run clippy + rustdoc `-D warnings`
+      # and skip nextest (nightly runs the suite after merge) to stay in budget.
+      - name: Toolchain bump?
+        id: bump
+        shell: bash
+        run: |
+          if grep -qx 'rust-toolchain.toml' /tmp/changed.txt; then
+            echo "toolchain=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "toolchain=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Advisories are date-dependent (a clean PR can go red overnight with no
+      # code change), so they stay nightly-only; licenses/bans/sources are
+      # deterministic for a given lockfile and belong in the required leg.
+      - name: cargo-deny licenses/bans/sources (dependency changes only)
+        shell: bash
+        run: |
+          if grep -qE '(^|/)Cargo\.(toml|lock)$|^deny\.toml$' /tmp/changed.txt; then
+            cargo deny check licenses bans sources
+          else
+            echo "no dependency changes"
+          fi
+
+      # Tests run in the sharded `tests` job below: the full-workspace suite's
+      # execution alone is ~21 min on a 4-core hosted runner, which cannot share a
+      # 30-min job with the vox build and clippy.
+      - name: Plan tests
+        id: plan
+        shell: bash
+        env:
+          P_ARGS: ${{ steps.affected.outputs.p_args }}
+          TOOLCHAIN: ${{ steps.bump.outputs.toolchain }}
+        run: |
+          if [ -n "$P_ARGS" ] && [ "$TOOLCHAIN" != "true" ]; then
+            echo "run_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_tests=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Last, because it rewrites files that the steps above read. If generated files are out of
+      # date, `ssot-autoregen` commits them before any test starts. On any problem here the tests
+      # just run. This is the merge commit, and the bot works on the branch head:
+      #   - only the merge commit drifts: the bot finds nothing to commit, the tests run, and the
+      #     fast tier fails until the author merges main;
+      #   - only the branch head drifts: the bot does not run, because the merged result is right.
+      - name: Generated files out of date?
+        id: drift
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          PATH="$PWD/target/debug:$PATH" ./target/debug/vox run scripts/ssot-regen.vox \
+            || echo "::warning::one or more SSOT regenerators failed (see log)"
+          git checkout -- contracts/reports/test-inventory.v1.json 2>/dev/null || true
+          if ! git diff --quiet; then
+            git diff --name-only
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  linux:
+    name: Linux (fmt, guards, clippy — affected)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Start budget clock
         shell: bash
@@ -66,25 +237,17 @@ jobs:
         with:
           shared-key: workspace
           save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
-      - uses: taiki-e/install-action@v2
+      - name: Download vox CLI and tools
+        uses: actions/download-artifact@v8
         with:
-          tool: cargo-nextest,cargo-deny
-
-      # vox plus the tool its fast tier calls; the tier never `cargo run`s a tool, and on CI a
-      # missing tool is an error (vox_cli_ci::installed_tool), so build it here.
-      - name: Build vox CLI and fast-tier tools
+          name: vox-cli-bin-${{ github.sha }}
+          path: target/debug
+      # The fast tier never `cargo run`s a tool, and on CI a missing tool is an error
+      # (vox_cli_ci::installed_tool). An artifact loses the execute bit.
+      - name: Put vox CLI and tools on PATH
         run: |
-          cargo build -p vox-cli --locked
-          cargo build -p vox-drift-check --locked
+          chmod +x target/debug/vox target/debug/vox-drift-check
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
-
-      - name: Upload vox CLI binary for test shards
-        uses: actions/upload-artifact@v4
-        with:
-          name: vox-cli-bin
-          path: target/debug/vox
-          if-no-files-found: error
-          retention-days: 1
 
       - name: Fast tier (same checks as local `vox ci pre-push`)
         env:
@@ -140,86 +303,6 @@ jobs:
       - name: DOM test-env ban (strict)
         run: ./target/debug/vox ci dom-test-env-ban
 
-      - name: Affected crates
-        id: affected
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-        run: |
-          set -euo pipefail
-          [ -n "$BASE_SHA" ] || { echo "::error::no base SHA"; exit 1; }
-          git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt
-          # No path filter here: `affected.rs` holds the only rule, with the reader map for paths
-          # outside the crates. An unknown path and an empty list are `full` there.
-          # --shards: crate-level groups balanced by size; each test shard compiles and runs only
-          # its own group (hash-partition shards each compiled every test binary, 17-19 min).
-          ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
-            --graph contracts/ci/crate-graph.v1.json --github-output /tmp/affected.out \
-            --shards 5 --exclude vox-gui
-          full=$(grep -E '^full=' /tmp/affected.out | tail -1 | cut -d= -f2 || true)
-          args=$(grep -E '^affected_p_args=' /tmp/affected.out | tail -1 | cut -d= -f2- || true)
-          # Fail closed: without an explicit `full=false` and an args line → whole workspace.
-          # An args line that is there but empty means that nothing reads the changed files.
-          if [ "$full" != "false" ] || ! grep -q '^affected_p_args=' /tmp/affected.out; then
-            args="--workspace --exclude vox-gui"
-          fi
-          # vox-gui needs ui/dist + sidecar files (tauri-build); the `gui-rust` job tests it.
-          args=$(echo "$args" | sed 's/-p vox-gui//g' | xargs)
-          echo "p_args=$args" >> "$GITHUB_OUTPUT"
-          grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
-          echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
-
-      # Shadow recording: what a narrower selection (changed crates + direct dependents) would
-      # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
-      # First attempt only, so a re-run cannot replace the result of a shard that failed.
-      - name: Shadow plan (recording only)
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
-        continue-on-error: true
-        timeout-minutes: 2
-        shell: bash
-        env:
-          P_ARGS: ${{ steps.affected.outputs.p_args }}
-        run: |
-          ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
-            --graph contracts/ci/crate-graph.v1.json --shadow-ran="$P_ARGS" \
-            --shadow-plan-out /tmp/shadow-plan.json
-
-      - name: Upload shadow plan
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/upload-artifact@v4
-        with:
-          name: shadow-plan
-          path: /tmp/shadow-plan.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # A toolchain bump brings a wave of new clippy/rustdoc lints that a warm
-      # clippy cache hides. On such a PR we run clippy + rustdoc `-D warnings`
-      # and skip nextest (nightly runs the suite after merge) to stay in budget.
-      - name: Toolchain bump?
-        id: bump
-        shell: bash
-        run: |
-          if grep -qx 'rust-toolchain.toml' /tmp/changed.txt; then
-            echo "toolchain=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "toolchain=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Advisories are date-dependent (a clean PR can go red overnight with no
-      # code change), so they stay nightly-only; licenses/bans/sources are
-      # deterministic for a given lockfile and belong in the required leg.
-      - name: cargo-deny licenses/bans/sources (dependency changes only)
-        shell: bash
-        run: |
-          if grep -qE '(^|/)Cargo\.(toml|lock)$|^deny\.toml$' /tmp/changed.txt; then
-            cargo deny check licenses bans sources
-          else
-            echo "no dependency changes"
-          fi
-
       # All rules in docs/src/architecture/layers.toml. Not tied to the affected crates: the
       # rules also read docs, apps/ and contracts/. A debug build reuses the cache restored
       # above. Only a change confined to .planning/ skips it; an unknown change list runs it.
@@ -227,37 +310,21 @@ jobs:
         timeout-minutes: 5
         shell: bash
         run: |
-          if [ -s /tmp/changed.txt ] && ! grep -qv '^\.planning/' /tmp/changed.txt; then
+          if [ -s /tmp/changed-for-matrix.txt ] && ! grep -qv '^\.planning/' /tmp/changed-for-matrix.txt; then
             echo "only .planning/ changed; no architecture rule reads it"
             exit 0
           fi
           cargo run -p vox-arch-check --locked
 
       - name: Clippy (affected)
-        if: steps.affected.outputs.p_args != ''
-        run: cargo clippy ${{ steps.affected.outputs.p_args }} --all-targets --locked -- -D warnings
+        if: needs.build.outputs.p_args != ''
+        run: cargo clippy ${{ needs.build.outputs.p_args }} --all-targets --locked -- -D warnings
 
       - name: Rustdoc -D warnings (toolchain bump)
-        if: steps.bump.outputs.toolchain == 'true'
+        if: needs.build.outputs.toolchain == 'true'
         run: cargo doc --workspace --exclude vox-gui --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
-
-      # Tests run in the sharded `tests` job below: the full-workspace suite's
-      # execution alone is ~21 min on a 4-core hosted runner, which cannot share a
-      # 30-min job with the vox build and clippy.
-      - name: Plan tests
-        id: plan
-        shell: bash
-        env:
-          P_ARGS: ${{ steps.affected.outputs.p_args }}
-          TOOLCHAIN: ${{ steps.bump.outputs.toolchain }}
-        run: |
-          if [ -n "$P_ARGS" ] && [ "$TOOLCHAIN" != "true" ]; then
-            echo "run_tests=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_tests=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Warn when the leg nears its 30-min cap
         if: always()
@@ -271,14 +338,21 @@ jobs:
 
   tests:
     name: Tests (affected, shard ${{ matrix.shard }})
-    needs: linux
-    if: needs.linux.outputs.run_tests == 'true'
+    # Not `linux`: a clippy failure fails the gate, but the tests need not wait for it.
+    needs: [build, ssot-autoregen]
+    # The bot job is skipped on most PRs, and without a status function that would skip this one
+    # too. `always()` is wrong here: it would start shards in the run that the bot's push has
+    # just cancelled.
+    if: >-
+      !cancelled() && needs.build.result == 'success'
+      && needs.build.outputs.run_tests == 'true'
+      && needs.ssot-autoregen.outputs.pushed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.linux.outputs.shard_list) }}
+        shard: ${{ fromJSON(needs.build.outputs.shard_list) }}
     steps:
       - name: Start budget clock
         shell: bash
@@ -307,16 +381,16 @@ jobs:
         with:
           tool: cargo-nextest,uv
 
-      - name: Download shared vox CLI binary from linux job
+      - name: Download vox CLI and tools
         uses: actions/download-artifact@v8
         with:
-          name: vox-cli-bin
+          name: vox-cli-bin-${{ github.sha }}
           path: target/debug
 
       - name: Stage shared vox CLI binary on PATH
         shell: bash
         run: |
-          chmod +x target/debug/vox
+          chmod +x target/debug/vox target/debug/vox-drift-check target/debug/vox-doc-pipeline
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
           echo "VOX_BIN=$PWD/target/debug/vox" >> "$GITHUB_ENV"
 
@@ -326,7 +400,7 @@ jobs:
       - name: Python worker prerequisites (vox-compiler shards)
         shell: bash
         env:
-          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          SHARD_P_ARGS: ${{ needs.build.outputs[format('shard_{0}_p_args', matrix.shard)] }}
         run: |
           if [[ " $SHARD_P_ARGS " != *" vox-compiler "* ]]; then
             echo "shard does not test vox-compiler; skipping"
@@ -346,7 +420,7 @@ jobs:
       - name: Prefetch Cargo crates before proxy egress lock
         shell: bash
         env:
-          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          SHARD_P_ARGS: ${{ needs.build.outputs[format('shard_{0}_p_args', matrix.shard)] }}
         run: |
           cargo fetch --locked
           if [[ " $SHARD_P_ARGS " == *" vox-cli-tests "* ]]; then
@@ -357,7 +431,7 @@ jobs:
         shell: bash
         env:
           # crate names validated by `vox ci affected-crates`; one balanced group per shard
-          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          SHARD_P_ARGS: ${{ needs.build.outputs[format('shard_{0}_p_args', matrix.shard)] }}
           # A.13 / v11.8: every examples/*.vox must parse strictly on PRs too, not only nightly.
           VOX_EXAMPLES_STRICT_PARSE: "1"
           CARGO_NET_OFFLINE: "true"
@@ -374,7 +448,7 @@ jobs:
       - name: Red-team prompt-injection regression (vox-populi shards)
         shell: bash
         env:
-          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          SHARD_P_ARGS: ${{ needs.build.outputs[format('shard_{0}_p_args', matrix.shard)] }}
         run: |
           if [[ " $SHARD_P_ARGS " != *" vox-populi "* ]]; then
             echo "shard does not test vox-populi; skipping"
@@ -650,61 +724,67 @@ jobs:
   gate:
     # Branch-protection required context — do not rename (required_context_guard).
     name: Check, Build, and Test (Rust)
-    needs: [linux, tests, ui, gui-rust]
+    needs: [build, linux, tests, ui, gui-rust]
     if: always()   # must still run (and fail) on a cancelled dep — a skipped gate satisfies branch protection's required-context check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: linux, tests, ui and gui-rust must all succeed
+      - name: build, linux, tests, ui and gui-rust must all succeed
         shell: bash
         env:
+          BUILD: ${{ needs.build.result }}
           LINUX: ${{ needs.linux.result }}
           TESTS: ${{ needs.tests.result }}
-          RUN_TESTS: ${{ needs.linux.outputs.run_tests }}
+          RUN_TESTS: ${{ needs.build.outputs.run_tests }}
           UI: ${{ needs.ui.result }}
           GUI_RUST: ${{ needs.gui-rust.result }}
         run: |
+          [ "$BUILD" = success ] || { echo "::error::build=$BUILD"; exit 1; }
           [ "$LINUX" = success ] || { echo "::error::linux=$LINUX"; exit 1; }
           [ "$UI" = success ] || { echo "::error::ui=$UI"; exit 1; }
           [ "$GUI_RUST" = success ] || { echo "::error::gui-rust=$GUI_RUST"; exit 1; }
-          # A skipped `tests` counts only when linux itself decided no tests were due
+          # A skipped `tests` counts only when build itself decided no tests were due
           # (no Rust changes, or a toolchain bump); every other non-success fails.
-          if [ "$RUN_TESTS" = true ]; then
-            [ "$TESTS" = success ] || { echo "::error::tests=$TESTS"; exit 1; }
-          else
-            [ "$TESTS" = skipped ] || { echo "::error::tests=$TESTS but linux planned no tests"; exit 1; }
-          fi
+          # Without a plan (neither true nor false) one of these two lines always fails.
+          [ "$RUN_TESTS" = false ] || [ "$TESTS" = success ] || { echo "::error::tests=$TESTS plan=$RUN_TESTS"; exit 1; }
+          [ "$RUN_TESTS" = true ] || [ "$TESTS" = skipped ] || { echo "::error::tests=$TESTS but build planned no tests"; exit 1; }
 
-  # SSOT auto-regenerate (PR helper, NON-required): regenerate the committed SSOT
-  # artifacts that guards-fast → `vox ci ssot-drift` verifies, and commit the result back
-  # to the PR branch. Removes the manual "regenerate after merge" round-trip — instead of
-  # ssot-drift hard-failing and a human running `vox ci <gen> --write` + committing, the bot
-  # does it. The generators are DETERMINISTIC (verified locally: a second run yields byte-
-  # identical output), so a re-run produces no diff → no commit → the loop self-terminates
-  # after at most one regen commit. Nothing `needs:` this job, so it can never block the
-  # required "Check, Build, and Test (Rust)" gate. Builds its own vox-cli (no `setup` job
-  # here to share an artifact with — the heavy Rust leg is `linux`, which builds its own).
+  # SSOT auto-regenerate (PR helper, NON-required): when `build` finds that the committed SSOT
+  # artifacts are out of date, regenerate them on the PR branch and commit the result, so that no
+  # human has to run `vox ci <gen> --write` after a failed `vox ci ssot-drift`. The generators are
+  # DETERMINISTIC (a second run yields byte-identical output), so the run on the bot's commit
+  # finds no drift and the loop ends after one regen commit.
+  #
+  # `tests` waits for this job, so the bot's push cancels a run that has not started its shards.
+  # It cannot block the required gate: if it fails, the tests run anyway.
   #
   # DEPLOYMENT PREREQUISITE: set repo secret `SSOT_AUTOREGEN_TOKEN` to a PAT or GitHub App
   # token with `contents: write`. The default GITHUB_TOKEN can push but its pushes do NOT
   # re-trigger workflows, so the required gate would not re-run on the bot's commit (PR would
   # be unmergeable). With the PAT, the bot's push starts a fresh CI run that re-verifies the
   # regenerated files. Without the secret it falls back to GITHUB_TOKEN: the bot still
-  # regenerates + commits, but a maintainer must nudge the gate (e.g. close/reopen the PR).
+  # regenerates + commits, the tests of the current run still run, but a maintainer must nudge the
+  # gate (e.g. close/reopen the PR).
   ssot-autoregen:
     name: SSOT auto-regenerate (PR)
     # Same-repo PRs only — fork PRs get a read-only token and fall back to manual regen.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.build.outputs.drift == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # cold build of vox-cli; 15 is too tight on a hosted runner
+    timeout-minutes: 15   # the steps below have shorter limits, so a hang fails the step first
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     permissions:
       contents: write   # job-scoped override (workflow default is contents: read) to push the regen commit
     steps:
       # Pinned to immutable SHAs because this job has `contents: write` (tags can be
-      # re-pointed after creation). SHAs verified equal to v6 / v4 at PR time. The rest of
-      # ci.yml intentionally uses tag refs per repo convention — only this privileged job is
-      # hardened. persist-credentials:false avoids leaving the clone token in .git/config;
-      # the push step below authenticates explicitly via PUSH_TOKEN.
+      # re-pointed after creation), and so is `build`, whose binary runs here. The rest of
+      # ci.yml intentionally uses tag refs per repo convention. persist-credentials:false avoids
+      # leaving the clone token in .git/config; the push step below authenticates explicitly via
+      # PUSH_TOKEN.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         id: checkout
         timeout-minutes: 3
@@ -725,17 +805,18 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: "false"
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - name: Download vox CLI and tools
+        timeout-minutes: 3
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          shared-key: workspace
-          save-if: false
-      - name: Build vox CLI
-        # Same build the linux gate verifies with (ci_workflow_contract pins it).
-        run: cargo build -p vox-cli --locked
+          name: vox-cli-bin-${{ github.sha }}
+          path: target/debug
       - name: Regenerate committed SSOT artifacts
+        timeout-minutes: 5
         shell: bash
         run: |
           set -uo pipefail
+          chmod +x target/debug/vox
           # The generator list lives in scripts/ssot-regen.vox (one list for CI and for
           # developers). Best-effort: a failing generator is a warning here; the ssot-drift
           # gate still verifies the result.
@@ -747,12 +828,15 @@ jobs:
           # current on main via its draft bot PR.
           git checkout -- contracts/reports/test-inventory.v1.json 2>/dev/null || true
       - name: Commit regenerated artifacts to the PR branch (only if drift)
+        id: commit
+        timeout-minutes: 3
         shell: bash
         env:
           PR_HEAD_REF: ${{ github.head_ref }}
           # PAT (preferred) makes the push re-trigger CI; github.token is the fallback.
           # Passed via env (not inline ${{ }}) to avoid expression injection in the run block.
           PUSH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
         run: |
           set -euo pipefail
           if git diff --quiet; then
@@ -770,3 +854,7 @@ jobs:
           # Explicit one-shot HTTPS token auth (checkout used persist-credentials:false, so no
           # credentials linger in .git/config for later steps). GITHUB_REPOSITORY is set by Actions.
           git push "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${PR_HEAD_REF}"
+          # A push with the default token starts no new run, so then this run must test.
+          if [ "$HAS_PAT" = true ]; then
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          fi

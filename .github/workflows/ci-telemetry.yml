@@ -21,7 +21,7 @@
 #   unscored_shards[]: shard, reason
 #   reason: why the plan is missing, else null
 # Limits. "Unscored" means unknown; never count it as "nothing missed":
-#   - A compile or clippy failure in the `linux` job leaves no test result.
+#   - A failed `build` job leaves no test result.
 #   - Cancelled runs are skipped.
 #   - The red-team step (vox-populi shard) writes no test result, so its failure makes the shard
 #     unscored. The same holds for a failed setup script and a build error in the shard.

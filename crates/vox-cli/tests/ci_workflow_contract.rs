@@ -366,32 +366,6 @@ fn playwright_web_server_is_not_started_through_pnpm() {
     );
 }
 
-/// The ssot-autoregen bot must build vox with exactly the features the `linux`
-/// gate verifies with: feature-gated commands (e.g. `ars ludus`) change what
-/// `gui-surface-coverage` / `command-sync` emit, so a divergent build makes
-/// the bot commit artifacts the gate then rejects as drift.
-#[test]
-fn ssot_autoregen_builds_vox_like_the_gate() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/ci.yml"
-    ));
-    let builds: Vec<&str> = yml
-        .lines()
-        .map(|l| l.trim().trim_start_matches("run: "))
-        .filter(|l| l.starts_with("cargo build -p vox-cli"))
-        .collect();
-    // linux + ssot-autoregen, plus the tests job's Python-worker binary.
-    assert!(
-        builds.len() >= 2,
-        "expected at least linux + ssot-autoregen builds: {builds:?}"
-    );
-    assert!(
-        builds.iter().all(|b| *b == builds[0]),
-        "every vox-cli build in ci.yml must match the gate's: {builds:?}"
-    );
-}
-
 #[test]
 fn ci_gate_is_hosted_capped_and_owns_required_context() {
     let yml = include_str!(concat!(
@@ -408,10 +382,6 @@ fn ci_gate_is_hosted_capped_and_owns_required_context() {
         "affected args must never build vox-gui"
     );
     assert!(
-        yml.contains("needs: [linux, tests, ui, gui-rust]"),
-        "required context aggregates linux + sharded tests + ui + gui-rust; windows is warn-only"
-    );
-    assert!(
         yml.contains("cargo deny check licenses bans sources"),
         "no date-dependent advisories in the required leg"
     );
@@ -426,41 +396,16 @@ fn ci_gate_is_hosted_capped_and_owns_required_context() {
 }
 
 #[test]
-fn ci_gate_job_runs_unconditionally_and_checks_both_deps() {
+fn ci_gate_job_runs_unconditionally() {
     // R2: `if: ${{ !cancelled() }}` still SKIPS `gate` on a cancelled run, and a
     // skipped check-run satisfies the required-context match (see
     // crates/vox-cli-ci/src/required_context_guard.rs module doc). `if: always()`
     // is the only spelling that runs `gate` (and therefore its own explicit
     // success checks) on every outcome, including cancellation.
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/ci.yml"
-    ));
-    assert!(
-        yml.contains("if: always()"),
-        "gate job must run unconditionally (`if: always()`), not `if: ${{ !cancelled() }}` \
-         — a skipped gate still satisfies the required-context check"
-    );
-    assert!(
-        !yml.contains("!cancelled()"),
-        "gate must not gate on !cancelled() — see required_context_guard.rs module doc"
-    );
-    assert!(
-        yml.contains(r#"[ "$GUI_RUST" = success ]"#) && yml.contains(r#"[ "$LINUX" = success ]"#),
-        "gate must explicitly check linux succeeded"
-    );
-    assert!(
-        yml.contains(r#"[ "$UI" = success ]"#),
-        "gate must explicitly check ui succeeded"
-    );
-    // A skipped `tests` would otherwise satisfy the gate exactly like R2's skipped
-    // gate: it may count only when linux itself planned no tests.
-    assert!(
-        yml.contains(r#"if [ "$RUN_TESTS" = true ]; then"#)
-            && yml.contains(r#"[ "$TESTS" = success ]"#)
-            && yml.contains(r#"[ "$TESTS" = skipped ]"#),
-        "gate must require tests=success whenever linux planned tests, and accept skipped only otherwise"
-    );
+    // `one_build::gate_*` runs the script itself.
+    let yml = include_str!("../../../.github/workflows/ci.yml");
+    let doc: serde_yaml::Value = serde_yaml::from_str(yml).unwrap();
+    assert_eq!(doc["jobs"]["gate"]["if"].as_str(), Some("always()"));
 }
 
 /// The quarantine (issue #569) applies to the PR gate only: the gate's shards run
@@ -549,25 +494,21 @@ fn ci_tests_are_sharded_out_of_the_linux_leg() {
         "/../../.github/workflows/ci.yml"
     ));
     assert!(
-        yml.contains("shard: ${{ fromJSON(needs.linux.outputs.shard_list) }}"),
-        "tests job must shard over the groups linux planned"
+        yml.contains("shard: ${{ fromJSON(needs.build.outputs.shard_list) }}"),
+        "tests job must shard over the planned groups"
     );
     assert!(
         yml.contains("--shards 5 --exclude vox-gui"),
-        "linux must plan crate-level shards (each shard compiles only its own crates)"
+        "build must plan crate-level shards (each shard compiles only its own crates)"
     );
     assert!(
-        yml.contains("needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)]"),
+        yml.contains("needs.build.outputs[format('shard_{0}_p_args', matrix.shard)]"),
         "each shard must run only its own group's crates"
-    );
-    assert!(
-        yml.contains("if: needs.linux.outputs.run_tests == 'true'"),
-        "tests job must key off linux's plan"
     );
     let linux = yml
         .split("\n  tests:\n")
         .next()
-        .expect("linux section precedes tests");
+        .expect("build and linux precede tests");
     assert!(
         !linux.contains("cargo nextest run"),
         "the linux leg must not also run nextest (that is what blew the 30-min cap)"
@@ -702,7 +643,7 @@ fn ci_linux_job_load_bearing_conditionals_are_present() {
         "/../../.github/workflows/ci.yml"
     ));
     assert!(
-        yml.contains("if: steps.bump.outputs.toolchain == 'true'"),
+        yml.contains("if: needs.build.outputs.toolchain == 'true'"),
         "rustdoc -D warnings step must be gated on a detected toolchain bump"
     );
     assert!(
@@ -1833,8 +1774,8 @@ fn setup_rust_and_docs_quality_pin_full_shas() {
 // ---- Shadow recording (docs/src/ci/affected-crate-selective-ci.md) ----
 
 const SHADOW_STEPS: [(&str, &str); 5] = [
-    ("linux", "Shadow plan (recording only)"),
-    ("linux", "Upload shadow plan"),
+    ("build", "Shadow plan (recording only)"),
+    ("build", "Upload shadow plan"),
     ("tests", "Download shadow plan"),
     ("tests", "Shadow record (recording only)"),
     ("tests", "Upload shadow record"),
@@ -2489,10 +2430,9 @@ fn arch_step_violations(ci_yml: &str) -> Vec<String> {
     if run.lines().last().map(str::trim) != Some("cargo run -p vox-arch-check --locked") {
         out.push("must end with the plain strict command".into());
     }
-    for before in ["Affected crates", "Upload vox CLI binary for test shards"] {
-        if position(before).is_none_or(|i| i > at) {
-            out.push(format!("must come after {before:?}"));
-        }
+    let before = "Job-matrix change flags (ci-changes)";
+    if position(before).is_none_or(|i| i > at) {
+        out.push(format!("must come after {before:?}, which writes its list"));
     }
     out
 }
@@ -2537,7 +2477,7 @@ fn architecture_check_skips_only_planning_changes() {
         .find(|s| s["name"].as_str() == Some(ARCH_STEP))
         .and_then(|s| s["run"].as_str())
         .unwrap()
-        .replace("/tmp/changed.txt", "changed.txt");
+        .replace("/tmp/changed-for-matrix.txt", "changed.txt");
     // (cargo was called, step passed)
     let run = |changed: Option<&str>, cargo_exit: i32| {
         let dir = tempfile::tempdir().unwrap();
@@ -2783,7 +2723,7 @@ mod queue_scope {
         );
         assert_eq!(
             needs(&ci["jobs"]["gate"]),
-            ["linux", "tests", "ui", "gui-rust"]
+            ["build", "linux", "tests", "ui", "gui-rust"]
         );
 
         // The nightly run covers what the queue skips.
@@ -2937,12 +2877,190 @@ mod queue_scope {
         }
     }
 
-    /// `gate` takes a skipped `tests` job only when `linux` planned none.
+    /// A status function is needed because `ssot-autoregen` is skipped on most PRs. `always()`
+    /// would start shards in a run that the bot's push has just cancelled.
     #[test]
-    fn tests_job_runs_exactly_when_tests_are_planned() {
+    fn tests_job_waits_for_the_build_and_the_bot_only() {
         let doc = parse(CI);
-        let cond = doc["jobs"]["tests"]["if"].as_str().unwrap();
-        assert_eq!(cond, "needs.linux.outputs.run_tests == 'true'");
+        let tests = &doc["jobs"]["tests"];
+        assert_eq!(needs(tests), ["build", "ssot-autoregen"]);
+        assert_eq!(
+            tests["if"].as_str(),
+            Some(
+                "!cancelled() && needs.build.result == 'success' \
+                 && needs.build.outputs.run_tests == 'true' \
+                 && needs.ssot-autoregen.outputs.pushed != 'true'"
+            )
+        );
+        assert_eq!(needs(&doc["jobs"]["linux"]), ["build"]);
+        assert!(doc["jobs"]["linux"]["if"].is_null());
+    }
+
+    #[test]
+    fn vox_is_built_once_and_shared() {
+        let builds = |yml: &str| yml.matches("cargo build -p vox-cli").count();
+        assert_eq!(builds(CI), 1);
+        let doc = parse(CI);
+        let jobs = &doc["jobs"];
+        let build = step(&jobs["build"], "Build vox CLI and the tools CI runs");
+        assert!(
+            build["run"].as_str().unwrap().contains(
+                "cargo build -p vox-cli -p vox-drift-check -p vox-doc-pipeline --locked\n"
+            )
+        );
+
+        let artifact = "vox-cli-bin-${{ github.sha }}";
+        let upload = &step(&jobs["build"], "Upload vox CLI and tools")["with"];
+        assert_eq!(upload["name"].as_str(), Some(artifact));
+        for tool in ["vox", "vox-drift-check", "vox-doc-pipeline"] {
+            let path = format!("target/debug/{tool}");
+            let paths = upload["path"].as_str().unwrap();
+            assert!(paths.lines().any(|l| l == path), "{path}");
+        }
+        for job in ["linux", "tests", "ssot-autoregen"] {
+            // Only `name` and `path`: a run id or a repository would fetch a foreign binary.
+            let with = &step(&jobs[job], "Download vox CLI and tools")["with"];
+            assert_eq!(with.as_mapping().unwrap().len(), 2, "{job}");
+            assert_eq!(with["name"].as_str(), Some(artifact), "{job}");
+            assert_eq!(with["path"].as_str(), Some("target/debug"), "{job}");
+        }
+    }
+
+    #[test]
+    fn build_plans_the_tests_and_linux_keeps_the_checks() {
+        let doc = parse(CI);
+        let names = |job: &str| -> Vec<String> {
+            let steps = doc["jobs"][job]["steps"].as_sequence().unwrap().iter();
+            steps
+                .filter_map(|s| s["name"].as_str().map(String::from))
+                .collect()
+        };
+        let (build, linux) = (names("build"), names("linux"));
+        for name in [
+            "Affected crates",
+            "Shadow plan (recording only)",
+            "Upload shadow plan",
+            "Toolchain bump?",
+            "Plan tests",
+            "cargo-deny licenses/bans/sources (dependency changes only)",
+        ] {
+            assert!(build.iter().any(|n| n == name), "{name}");
+            assert!(!linux.iter().any(|n| n == name), "{name}");
+        }
+        for name in [
+            "Fast tier (same checks as local `vox ci pre-push`)",
+            "Test health & Hourglass gate",
+            "Cross-harness scope hook unit tests",
+            "Job-matrix change flags (ci-changes)",
+            "Transfer budget (live measure + ratchet)",
+            "DOM test-env ban (strict)",
+            "Architecture check",
+            "Clippy (affected)",
+            "Rustdoc -D warnings (toolchain bump)",
+        ] {
+            assert!(linux.iter().any(|n| n == name), "{name}");
+        }
+        // The later jobs read these names; a missing output is an empty string there.
+        let outputs = &doc["jobs"]["build"]["outputs"];
+        for (name, value) in [
+            ("p_args", "affected.outputs.p_args"),
+            ("shard_list", "affected.outputs.shard_list"),
+            ("shard_1_p_args", "affected.outputs.shard_1_p_args"),
+            ("shard_2_p_args", "affected.outputs.shard_2_p_args"),
+            ("shard_3_p_args", "affected.outputs.shard_3_p_args"),
+            ("shard_4_p_args", "affected.outputs.shard_4_p_args"),
+            ("shard_5_p_args", "affected.outputs.shard_5_p_args"),
+            ("run_tests", "plan.outputs.run_tests"),
+            ("toolchain", "bump.outputs.toolchain"),
+            ("drift", "drift.outputs.drift"),
+        ] {
+            let value = format!("${{{{ steps.{value} }}}}");
+            assert_eq!(outputs[name].as_str(), Some(value.as_str()), "{name}");
+        }
+        let wanted = regex::Regex::new(r"needs\.build\.outputs\.(\w+)").unwrap();
+        for name in wanted.captures_iter(CI) {
+            assert!(!outputs[&name[1]].is_null(), "{}", &name[1]);
+        }
+    }
+
+    /// The bot job runs the binary that `build` made. A hijacked action in either job could
+    /// reach the token with write access.
+    #[test]
+    fn only_the_bot_job_can_write_and_actions_before_it_are_pinned() {
+        let doc = parse(CI);
+        assert_eq!(doc["permissions"]["contents"].as_str(), Some("read"));
+        assert_eq!(doc["permissions"].as_mapping().unwrap().len(), 1);
+        for (name, job) in doc["jobs"].as_mapping().unwrap() {
+            let bot = name.as_str() == Some("ssot-autoregen");
+            assert_eq!(job["permissions"].is_null(), !bot, "{name:?}");
+        }
+        let bot = &doc["jobs"]["ssot-autoregen"];
+        assert_eq!(needs(bot), ["build"]);
+        assert_eq!(
+            bot["if"].as_str(),
+            Some(
+                "github.event_name == 'pull_request' \
+                 && github.event.pull_request.head.repo.full_name == github.repository \
+                 && needs.build.outputs.drift == 'true'"
+            )
+        );
+        assert_eq!(
+            bot["outputs"]["pushed"].as_str(),
+            Some("${{ steps.commit.outputs.pushed }}")
+        );
+        let sha = regex::Regex::new(r"^[^@]+@[0-9a-f]{40}$").unwrap();
+        for job in [bot, &doc["jobs"]["build"]] {
+            for step in job["steps"].as_sequence().unwrap() {
+                if let Some(uses) = step["uses"].as_str() {
+                    assert!(uses.starts_with("./") || sha.is_match(uses), "{uses}");
+                }
+            }
+        }
+        // A step that hangs must fail the step, before the job's own limit cancels the job.
+        let limit = |v: &serde_yaml::Value| v["timeout-minutes"].as_u64().unwrap();
+        let steps: u64 = [
+            "Download vox CLI and tools",
+            "Regenerate committed SSOT artifacts",
+            "Commit regenerated artifacts to the PR branch (only if drift)",
+        ]
+        .iter()
+        .map(|name| limit(step(bot, name)))
+        .sum();
+        assert!(steps < limit(bot));
+    }
+
+    /// It rewrites files that the crate selection reads, and it must never cost a test run.
+    #[test]
+    fn drift_probe_is_last_and_cannot_fail_the_build() {
+        let doc = parse(CI);
+        let steps = doc["jobs"]["build"]["steps"].as_sequence().unwrap();
+        let probe = steps.last().unwrap();
+        assert_eq!(probe["id"].as_str(), Some("drift"));
+        assert_eq!(probe["continue-on-error"].as_bool(), Some(true));
+        assert!(probe["timeout-minutes"].as_u64().unwrap() <= 3);
+        assert_eq!(
+            probe["if"].as_str(),
+            Some(
+                "github.event_name == 'pull_request' \
+                 && github.event.pull_request.head.repo.full_name == github.repository"
+            )
+        );
+        // The bot must regenerate what the probe looked at.
+        let regen = step(
+            &doc["jobs"]["ssot-autoregen"],
+            "Regenerate committed SSOT artifacts",
+        );
+        for command in ["vox run scripts/ssot-regen.vox", "git checkout -- "] {
+            let lines = |s: &serde_yaml::Value| -> Vec<String> {
+                let run = s["run"].as_str().unwrap().replace("\\\n", " ");
+                let words = |l: &str| l.split_whitespace().collect::<Vec<_>>().join(" ");
+                let hits = run.lines().filter(|l| l.contains(command)).map(words);
+                hits.map(|l| l.split(" || ").next().unwrap().to_string())
+                    .collect()
+            };
+            assert_eq!(lines(probe).len(), 1, "{command}");
+            assert_eq!(lines(probe), lines(regen), "{command}");
+        }
     }
 
     /// Runs the real `changes` script in a repository with two commits.
@@ -3035,7 +3153,7 @@ mod queue_scope {
             fn run(repo: &Repo, base: &str, answer: &str, code: i32) -> Outcome {
                 let tmp = repo.0.path();
                 let doc = parse(CI);
-                let step = step(&doc["jobs"]["linux"], "Affected crates");
+                let step = step(&doc["jobs"]["build"], "Affected crates");
                 assert_eq!(step["shell"].as_str(), Some("bash"));
                 let step = step["run"].as_str().unwrap();
                 let step = step.replace("/tmp/", &format!("{}/", tmp.display()));
@@ -3134,6 +3252,185 @@ mod queue_scope {
                     got.asked.unwrap(),
                     ["README", "docs/é.md", "mens/a", "scripts/a"]
                 );
+            }
+        }
+
+        /// The real scripts behind the split into `build`, `linux` and `tests`.
+        mod one_build {
+            use super::*;
+
+            /// Runs a step script the way GitHub does: did it pass, and what did it output?
+            fn run(dir: &Path, script: &str, env: &[(&str, &str)]) -> (bool, String) {
+                let output = tempfile::NamedTempFile::new().unwrap();
+                let status = Command::new("bash")
+                    .args(["--noprofile", "--norc", "-eo", "pipefail", "-c", script])
+                    .current_dir(dir)
+                    .env_remove("GIT_DIR")
+                    .env_remove("GIT_WORK_TREE")
+                    .env_remove("GIT_INDEX_FILE")
+                    .env("GITHUB_OUTPUT", output.path())
+                    .envs(env.iter().copied())
+                    .output()
+                    .unwrap()
+                    .status;
+                let text = std::fs::read_to_string(output.path()).unwrap();
+                (status.success(), text.trim().to_string())
+            }
+
+            const NAMES: [&str; 6] = ["BUILD", "LINUX", "TESTS", "RUN_TESTS", "UI", "GUI_RUST"];
+            /// (values for `NAMES`, may the PR merge?)
+            const GATE_CASES: [([&str; 6], bool); 22] = {
+                const OK: &str = "success";
+                [
+                    ([OK, OK, OK, "true", OK, OK], true),
+                    ([OK, OK, "skipped", "false", OK, OK], true),
+                    (["failure", OK, OK, "true", OK, OK], false),
+                    (["cancelled", OK, OK, "true", OK, OK], false),
+                    (["skipped", OK, "skipped", "false", OK, OK], false),
+                    (["", OK, "skipped", "false", OK, OK], false),
+                    ([OK, "failure", OK, "true", OK, OK], false),
+                    ([OK, "cancelled", OK, "true", OK, OK], false),
+                    ([OK, "skipped", OK, "true", OK, OK], false),
+                    ([OK, OK, "skipped", "true", OK, OK], false),
+                    ([OK, OK, "failure", "true", OK, OK], false),
+                    ([OK, OK, "cancelled", "true", OK, OK], false),
+                    ([OK, OK, OK, "false", OK, OK], false),
+                    ([OK, OK, "failure", "false", OK, OK], false),
+                    ([OK, OK, OK, "", OK, OK], false),
+                    ([OK, OK, "skipped", "", OK, OK], false),
+                    ([OK, OK, "skipped", "no", OK, OK], false),
+                    ([OK, OK, OK, "true", "failure", OK], false),
+                    ([OK, OK, OK, "true", "skipped", OK], false),
+                    ([OK, OK, OK, "true", OK, "failure"], false),
+                    ([OK, OK, OK, "true", OK, "cancelled"], false),
+                    ([OK, OK, OK, "true", OK, "skipped"], false),
+                ]
+            };
+
+            fn wrong_gate_answers(script: &str) -> Vec<[&'static str; 6]> {
+                let dir = tempfile::tempdir().unwrap();
+                GATE_CASES
+                    .iter()
+                    .filter(|(values, merge)| {
+                        let env: Vec<_> = NAMES.into_iter().zip(*values).collect();
+                        run(dir.path(), script, &env).0 != *merge
+                    })
+                    .map(|(values, _)| *values)
+                    .collect()
+            }
+
+            #[test]
+            fn gate_passes_only_when_every_job_did_its_work() {
+                let doc = parse(CI);
+                let step = &doc["jobs"]["gate"]["steps"][0];
+                let env = step["env"].as_mapping().unwrap();
+                assert_eq!(env.len(), NAMES.len());
+                for (name, value) in NAMES.into_iter().zip([
+                    "build.result",
+                    "linux.result",
+                    "tests.result",
+                    "build.outputs.run_tests",
+                    "ui.result",
+                    "gui-rust.result",
+                ]) {
+                    let value = format!("${{{{ needs.{value} }}}}");
+                    assert_eq!(env[name].as_str(), Some(value.as_str()));
+                }
+                let script = step["run"].as_str().unwrap();
+                assert!(wrong_gate_answers(script).is_empty());
+
+                // Every line that can fail the gate is needed.
+                let checks: Vec<&str> = script.lines().filter(|l| l.contains("exit 1")).collect();
+                assert_eq!(checks.len(), 6);
+                for check in checks {
+                    let without = script.replacen(check, "", 1);
+                    assert!(!wrong_gate_answers(&without).is_empty(), "{check}");
+                }
+            }
+
+            const INVENTORY: &str = "contracts/reports/test-inventory.v1.json";
+
+            fn repo_with_reports() -> Repo {
+                Repo::new(&format!("put {INVENTORY} old; put generated old"), "")
+            }
+
+            #[test]
+            fn drift_probe_reports_only_what_the_bot_would_commit() {
+                let doc = parse(CI);
+                let steps = doc["jobs"]["build"]["steps"].as_sequence().unwrap();
+                let script = steps.last().unwrap()["run"].as_str().unwrap();
+                let inventory = format!("echo new > {INVENTORY}");
+                for (regen, drift) in [
+                    ("true", ""),
+                    ("echo new > generated", "drift=true"),
+                    (inventory.as_str(), ""),
+                    ("exit 1", ""),
+                    ("echo new > generated; exit 1", "drift=true"),
+                ] {
+                    let repo = repo_with_reports();
+                    let dir = repo.0.path().join("repo");
+                    let fake = format!(
+                        "mkdir -p target/debug\n\
+                         cat > target/debug/vox <<'EOF'\n#!/bin/bash\n\
+                         [ \"$*\" = 'run scripts/ssot-regen.vox' ] || exit 9\n{regen}\nEOF\n\
+                         chmod +x target/debug/vox\n"
+                    );
+                    bash(&dir, &fake, &[]);
+                    assert_eq!(run(&dir, script, &[]), (true, drift.into()), "{regen}");
+                }
+            }
+
+            /// `pushed=true` stops this run's tests, so a new run must be certain: only a push
+            /// with the personal token starts one.
+            #[test]
+            fn bot_reports_a_push_only_when_it_starts_a_new_run() {
+                use std::os::unix::fs::PermissionsExt;
+                let doc = parse(CI);
+                let name = "Commit regenerated artifacts to the PR branch (only if drift)";
+                let step = step(&doc["jobs"]["ssot-autoregen"], name);
+                assert_eq!(step["id"].as_str(), Some("commit"));
+                assert_eq!(
+                    step["env"]["HAS_PAT"].as_str(),
+                    Some("${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}")
+                );
+                let script = step["run"].as_str().unwrap();
+                let path = std::env::var("PATH").unwrap();
+                let answer = |script: &str, drift: bool, push_exit: i32, has_pat: &str| {
+                    let repo = repo_with_reports();
+                    let dir = repo.0.path().join("repo");
+                    if drift {
+                        std::fs::write(dir.join("generated"), "new").unwrap();
+                    }
+                    let bin = repo.0.path().join("bin");
+                    std::fs::create_dir(&bin).unwrap();
+                    let fake = format!(
+                        "#!/bin/bash\n[ \"$1\" = push ] && exit {push_exit}\n\
+                         PATH='{path}' exec git \"$@\"\n"
+                    );
+                    std::fs::write(bin.join("git"), fake).unwrap();
+                    let mode = std::fs::Permissions::from_mode(0o755);
+                    std::fs::set_permissions(bin.join("git"), mode).unwrap();
+                    let env = [
+                        ("PATH", &*format!("{}:{path}", bin.display())),
+                        ("HAS_PAT", has_pat),
+                        ("PUSH_TOKEN", "x"),
+                        ("PR_HEAD_REF", "branch"),
+                        ("GITHUB_REPOSITORY", "o/r"),
+                    ];
+                    run(&dir, script, &env)
+                };
+                assert_eq!(
+                    answer(script, true, 0, "true"),
+                    (true, "pushed=true".into())
+                );
+                assert_eq!(answer(script, true, 0, "false"), (true, "".into()));
+                assert_eq!(answer(script, true, 1, "true"), (false, "".into()));
+                assert_eq!(answer(script, false, 0, "true"), (true, "".into()));
+
+                let condition = r#"[ "$HAS_PAT" = true ]"#;
+                assert_eq!(script.matches(condition).count(), 1);
+                let without = script.replace(condition, "true");
+                assert_ne!(answer(&without, true, 0, "false"), (true, "".into()));
             }
         }
 

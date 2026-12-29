@@ -373,7 +373,7 @@ fn write_github_output(path: &str, lines: &str) -> std::io::Result<()> {
     write!(f, "{lines}")
 }
 
-/// What a PR run selected and what the narrow rule would select. Written by the `linux` job,
+/// What a PR run selected and what the narrow rule would select. Written by the `build` job,
 /// read by each test shard and by `ci-telemetry.yml`. It never decides which tests run.
 #[derive(Debug, Serialize, Deserialize)]
 struct ShadowPlan {
