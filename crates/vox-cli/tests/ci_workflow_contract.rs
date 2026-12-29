@@ -630,6 +630,7 @@ fn ci_checkout_gives_up_on_a_stalled_download() {
     // Real git against a server that accepts the connection and never answers.
     let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/x.git", server.local_addr().unwrap());
+    // vox-arch-check: allow git-exec (no repository; GitExec cannot pass these variables)
     let out = std::process::Command::new("git")
         .args(["ls-remote", &url])
         .env("GIT_HTTP_LOW_SPEED_LIMIT", limit)
@@ -2353,10 +2354,19 @@ cp -RP "$FAKE/$id/$name/." "$dest/"
     }
 }
 
+/// Puts a fake `cargo` in `dir` and returns a PATH that finds it first.
+#[cfg(unix)]
+fn path_with_fake_cargo(dir: &std::path::Path, script: &str) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let cargo = dir.join("cargo");
+    std::fs::write(&cargo, script).unwrap();
+    std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+    format!("{}:{}", dir.display(), std::env::var("PATH").unwrap())
+}
+
 /// Runs the real corpus-feedback gate scripts from the workflow, the way GitHub runs them.
 #[cfg(unix)]
 mod corpus_feedback_gate {
-    use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 
     fn script(name: &str) -> String {
@@ -2396,16 +2406,9 @@ mod corpus_feedback_gate {
     /// The exit code the aggregate step records when its `cargo` command exits with `code`.
     fn recorded_exit(code: i32) -> String {
         let dir = tempfile::tempdir().unwrap();
-        let cargo = dir.path().join("cargo");
-        std::fs::write(&cargo, format!("#!/bin/sh\nexit {code}\n")).unwrap();
-        std::fs::set_permissions(&cargo, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = super::path_with_fake_cargo(dir.path(), &format!("#!/bin/sh\nexit {code}\n"));
         let output = dir.path().join("output");
         std::fs::write(&output, "").unwrap();
-        let path = format!(
-            "{}:{}",
-            dir.path().display(),
-            std::env::var("PATH").unwrap()
-        );
         Command::new("bash")
             .args(["-e", "-c", &script("Aggregate corpus-feedback report")])
             .current_dir(dir.path())
@@ -2453,5 +2456,105 @@ mod corpus_feedback_gate {
                 "{name}: empty is not a pass"
             );
         }
+    }
+}
+
+const ARCH_STEP: &str = "Architecture check";
+
+/// Everything that would let the architecture check pass, or not run, on a violation.
+fn arch_step_violations(ci_yml: &str) -> Vec<String> {
+    let doc: serde_yaml::Value = serde_yaml::from_str(ci_yml).expect("ci.yml must parse as YAML");
+    let steps = doc["jobs"]["linux"]["steps"].as_sequence().unwrap();
+    let position = |name: &str| steps.iter().position(|s| s["name"].as_str() == Some(name));
+    let Some(at) = position(ARCH_STEP) else {
+        return vec!["step is missing".into()];
+    };
+    let step = &steps[at];
+    let mut out = Vec::new();
+    for key in ["if", "continue-on-error"] {
+        if step.get(key).is_some() {
+            out.push(format!("must not have `{key}`"));
+        }
+    }
+    let run = step["run"].as_str().unwrap_or_default();
+    if run.lines().last().map(str::trim) != Some("cargo run -p vox-arch-check --locked") {
+        out.push("must end with the plain strict command".into());
+    }
+    for before in ["Affected crates", "Upload vox CLI binary for test shards"] {
+        if position(before).is_none_or(|i| i > at) {
+            out.push(format!("must come after {before:?}"));
+        }
+    }
+    out
+}
+
+#[test]
+fn architecture_check_blocks_the_required_job() {
+    let yml = include_str!("../../../.github/workflows/ci.yml");
+    assert_eq!(arch_step_violations(yml), Vec::<String>::new());
+
+    // The check itself must be able to fail.
+    let name = format!("- name: {ARCH_STEP}\n");
+    let command = "cargo run -p vox-arch-check --locked";
+    for (from, to) in [
+        (
+            name.as_str(),
+            format!("{name}        continue-on-error: true\n"),
+        ),
+        (
+            name.as_str(),
+            format!("{name}        if: github.event_name == 'push'\n"),
+        ),
+        (name.as_str(), "- name: Something else\n".to_string()),
+        (command, format!("{command} -- --warn-only")),
+        (command, format!("{command} || true")),
+    ] {
+        assert_eq!(yml.matches(from).count(), 1, "{from}");
+        let broken = yml.replacen(from, &to, 1);
+        assert_eq!(arch_step_violations(&broken).len(), 1, "{to}");
+    }
+}
+
+/// Runs the real step script: what it skips, and that a failing check fails the step.
+#[cfg(unix)]
+#[test]
+fn architecture_check_skips_only_planning_changes() {
+    let yml = include_str!("../../../.github/workflows/ci.yml");
+    let doc: serde_yaml::Value = serde_yaml::from_str(yml).unwrap();
+    let script = doc["jobs"]["linux"]["steps"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"].as_str() == Some(ARCH_STEP))
+        .and_then(|s| s["run"].as_str())
+        .unwrap()
+        .replace("/tmp/changed.txt", "changed.txt");
+    // (cargo was called, step passed)
+    let run = |changed: Option<&str>, cargo_exit: i32| {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = format!("#!/bin/sh\ntouch called\nexit {cargo_exit}\n");
+        let path = path_with_fake_cargo(dir.path(), &fake);
+        if let Some(text) = changed {
+            std::fs::write(dir.path().join("changed.txt"), text).unwrap();
+        }
+        let status = std::process::Command::new("bash")
+            .args(["-eo", "pipefail", "-c", &script])
+            .current_dir(dir.path())
+            .env("PATH", path)
+            .output()
+            .unwrap()
+            .status;
+        (dir.path().join("called").exists(), status.success())
+    };
+    let planning = ".planning/ROADMAP.md\n.planning/a/b.md\n";
+    assert_eq!(run(Some(planning), 1), (false, true));
+    for changed in [
+        Some(".planning/ROADMAP.md\ndocs/src/a.md\n"),
+        Some("docs/.planning/a.md\n"),
+        Some(""),
+        None,
+    ] {
+        assert_eq!(run(changed, 0), (true, true), "{changed:?}");
+        assert_eq!(run(changed, 1), (true, false), "{changed:?}");
     }
 }

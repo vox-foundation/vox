@@ -70,6 +70,26 @@ fn arch_check_description_rule_fixture() {
     );
 }
 
+/// The exit code CI relies on: a forbidden pattern fails the run, a clean tree does not.
+#[test]
+fn arch_check_forbidden_pattern_fails_the_run() {
+    let run = |fixture: ArchCheckFixture| {
+        let out = Command::new(ArchCheckFixture::binary())
+            .current_dir(fixture.root())
+            .output()
+            .expect("spawn vox-arch-check");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let (ok, stderr) = run(ArchCheckFixture::clean());
+    assert!(ok, "clean fixture must pass; stderr:\n{stderr}");
+    let (ok, stderr) = run(ArchCheckFixture::with_forbidden_pattern_violation());
+    assert!(!ok, "a forbidden pattern must fail; stderr:\n{stderr}");
+    assert!(stderr.contains("fixture-banned-call"), "stderr:\n{stderr}");
+}
+
 // ── End-to-end test against the live workspace ──────────────────────────────
 
 /// Runs arch-check against the real workspace and asserts:
