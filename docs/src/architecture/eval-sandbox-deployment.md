@@ -106,7 +106,7 @@ If TLS verifies but you still see **503** / **`no available server`**, inspect C
 
 ### Step 5 — CI alignment (optional)
 
-After the public URL is green, push **`main`** or run **Deploy Hetzner (Coolify)** so **[`.github/workflows/deploy-hetzner.yml`](../../../.github/workflows/deploy-hetzner.yml)** Gate 3 passes.
+After the public URL is green, run **Deploy Hetzner (Coolify)** by hand so **[`.github/workflows/deploy-hetzner.yml`](../../../.github/workflows/deploy-hetzner.yml)** Gate 3 passes.
 
 ### Cloudflare (operator-only; not automated here)
 

@@ -2558,3 +2558,129 @@ fn architecture_check_skips_only_planning_changes() {
         assert_eq!(run(changed, 1), (true, false), "{changed:?}");
     }
 }
+
+/// What is wrong with a workflow's `on:` block, given the triggers it may have and
+/// example files that must (`hits`) and must not (`misses`) start it on a PR or push.
+fn trigger_violations(yml: &str, allowed: &[&str], hits: &[&str], misses: &[&str]) -> Vec<String> {
+    let doc: serde_yaml::Value = serde_yaml::from_str(yml).unwrap();
+    let on = yaml_on_mapping(&doc);
+    let names: Vec<&str> = on.keys().filter_map(serde_yaml::Value::as_str).collect();
+    let mut bad: Vec<String> = Vec::new();
+    for name in &names {
+        if !allowed.contains(name) {
+            bad.push(format!("unexpected trigger `{name}`"));
+        }
+    }
+    for name in allowed {
+        if !names.contains(name) {
+            bad.push(format!("missing trigger `{name}`"));
+        }
+    }
+    // GitHub's `*` stops at a slash.
+    let options = glob::MatchOptions {
+        require_literal_separator: true,
+        ..Default::default()
+    };
+    for event in ["pull_request", "push"] {
+        let Some(filters) = on.get(event) else {
+            continue;
+        };
+        let starts = |file: &str| match filters["paths"].as_sequence() {
+            None => true,
+            Some(paths) => paths.iter().any(|p| {
+                glob::Pattern::new(p.as_str().unwrap())
+                    .unwrap()
+                    .matches_with(file, options)
+            }),
+        };
+        bad.extend(
+            hits.iter()
+                .filter(|f| !starts(f))
+                .map(|f| format!("{event} ignores {f}")),
+        );
+        bad.extend(
+            misses
+                .iter()
+                .filter(|f| starts(f))
+                .map(|f| format!("{event} runs for {f}")),
+        );
+    }
+    bad
+}
+
+/// These four are not required checks. On every push to `main` they held runners that
+/// PRs were waiting for.
+#[test]
+fn advisory_workflows_do_not_run_on_ordinary_pushes() {
+    let read = |file: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../.github/workflows")
+            .join(file);
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+    };
+    let ordinary = "crates/vox-db/src/lib.rs";
+    let table: [(&str, &[&str], &[&str], &[&str]); 4] = [
+        (
+            "cr-l8-corpus-feedback.yml",
+            &["pull_request", "schedule", "workflow_dispatch"],
+            &[
+                "crates/vox-audit/src/lib.rs",
+                "contracts/reports/scripts-pass-baseline.txt",
+            ],
+            &[ordinary, "Cargo.lock", "scripts/foo.vox"],
+        ),
+        (
+            "cr-l-gates.yml",
+            &["pull_request", "schedule", "workflow_dispatch"],
+            &["crates/vox-audit/src/lib.rs"],
+            &[ordinary, "Cargo.lock"],
+        ),
+        (
+            "distribution-parity.yml",
+            &["pull_request", "push"],
+            &[
+                "crates/vox-gui/tauri.conf.json",
+                "crates/_public.toml",
+                "crates/vox-db/Cargo.toml",
+                "contracts/distribution/x.yaml",
+                "contracts/toolchain/workspace-toolchain.v1.yaml",
+            ],
+            &[ordinary, "Cargo.lock"],
+        ),
+        (
+            "deploy-hetzner.yml",
+            &["workflow_dispatch"],
+            &[],
+            &[ordinary],
+        ),
+    ];
+    for (file, allowed, hits, misses) in table {
+        let yml = read(file);
+        let bad = trigger_violations(&yml, allowed, hits, misses);
+        assert!(bad.is_empty(), "{file}: {bad:#?}");
+
+        // The check itself must notice an unfiltered push trigger.
+        let mut doc: serde_yaml::Value = serde_yaml::from_str(&yml).unwrap();
+        doc["on"]["push"] = serde_yaml::from_str("{branches: [main]}").unwrap();
+        let changed = serde_yaml::to_string(&doc).unwrap();
+        let bad = trigger_violations(&changed, allowed, hits, misses);
+        assert!(!bad.is_empty(), "{file}: a push trigger went unnoticed");
+    }
+
+    let cron = |file: &str| {
+        let doc: serde_yaml::Value = serde_yaml::from_str(&read(file)).unwrap();
+        let cron = doc["on"]["schedule"][0]["cron"].as_str().unwrap();
+        let days: Vec<String> = cron.split(' ').skip(2).map(str::to_string).collect();
+        days.join(" ")
+    };
+    assert_eq!(cron("cr-l8-corpus-feedback.yml"), "* * *", "must be daily");
+    assert_eq!(cron("cr-l-gates.yml"), "* * 1", "must be weekly");
+
+    let deploy: serde_yaml::Value = serde_yaml::from_str(&read("deploy-hetzner.yml")).unwrap();
+    for input in ["skip_tests", "skip_public_health_probe"] {
+        assert!(
+            !deploy["on"]["workflow_dispatch"]["inputs"][input].is_null(),
+            "deploy-hetzner.yml lost its `{input}` input"
+        );
+    }
+}

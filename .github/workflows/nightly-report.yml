@@ -17,6 +17,7 @@ on:
       - Setup Pipeline E2E
       - Build & Push vox-eval Docker Image
       - CR-L gates
+      - vox-audit gates (CR-L8 + stdlib-coverage)
       - CodeQL
       - Secret scan (gitleaks)
       - Differential gate (nightly, interp vs native)
