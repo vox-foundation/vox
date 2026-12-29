@@ -85,9 +85,11 @@ interactive and must be done by a human:
 
 ## 4. CI runner — `mobile-eas-build.yml`
 
-`.github/workflows/mobile-eas-build.yml` has two jobs:
+`.github/workflows/mobile-eas-build.yml` has two main jobs. A small `changes` job
+decides whether a merge queue entry needs `bundle`:
 
-- **`bundle`** — runs on every mobile-touching push/PR, **no account needed**.
+- **`bundle`** — runs on mobile-touching pushes and merge queue entries, on manual
+  runs, and on mobile-touching PRs with the `full-ci` label. **No account needed**.
   It generates the Expo app, swaps in `ci/expo-bundle-shim/vox-runtime-rn`,
   installs deps, and runs `npx expo export`. This is the real gate: it fails if
   the generated app doesn't bundle (exactly the class of bug — `import.meta`,

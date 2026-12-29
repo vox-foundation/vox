@@ -1,7 +1,8 @@
 name: Mobile EAS Build (RN/Expo)
 
 # Builds the React-Native/Expo mobile target end to end:
-#   1. `bundle` job (ALWAYS runs, no account needed) — generates the Expo app
+#   1. `bundle` job (no account needed; in the merge queue only when a change can
+#      affect it) — generates the Expo app
 #      with `vox build --target=mobile`, installs deps, and runs `expo export`
 #      to prove the generated app bundles. This is the real CI gate.
 #   2. `eas-build` job (runs ONLY when the `EXPO_TOKEN` secret is configured) —
@@ -22,12 +23,20 @@ on:
       - 'clients/runtime-rn/**'
       - '.github/workflows/mobile-eas-build.yml'
   pull_request:
+    # Every input of the bundle. Keep equal to the list in the `changes` job.
     paths:
       - 'apps/vox-mental-tracker/**'
-      - 'crates/vox-codegen/**'
-      - 'crates/vox-codegen-ts/**'
+      - 'crates/vox-codegen*/**'
+      - 'crates/vox-rn-codegen/**'
+      - 'crates/vox-compiler/**'
+      - 'crates/vox-ast/**'
+      - 'contracts/tokens/**'
+      - 'crates/vox-cli/src/commands/build.rs'
+      - 'crates/vox-cli/src/pipeline.rs'
       - 'crates/vox-runtime-rn/**'
       - 'clients/runtime-rn/**'
+      - 'ci/expo-bundle-shim/**'
+      - '.github/actions/setup-rust/**'
       - '.github/workflows/mobile-eas-build.yml'
   workflow_dispatch:
 
@@ -39,11 +48,56 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether a merge queue entry can affect the mobile bundle.
+  changes:
+    name: Change scope (merge queue)
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    # Each step has its own limit, and together they stay below this one. A step that hangs
+    # then fails the job, and the job behind it runs. A job that hits its own limit counts as
+    # cancelled, and the job behind it would be skipped.
+    timeout-minutes: 10
+    outputs:
+      mobile: ${{ steps.scope.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 3
+      - name: Fetch the base commit
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: git fetch --depth=1 origin "$BASE_SHA"
+      - name: Mobile-relevant changes?
+        id: scope
+        timeout-minutes: 3
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          # The answer is "false" only when every command worked and nothing matched.
+          # Keep the list equal to `on.pull_request.paths` above.
+          set -o pipefail
+          d=$(mktemp -d)
+          answer=true
+          rc=0
+          if [ -n "$BASE_SHA" ] \
+             && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA" HEAD > "$d/changed"; then
+            grep -E '^(apps/vox-mental-tracker|crates/(vox-codegen[^/]*|vox-rn-codegen|vox-compiler|vox-ast|vox-runtime-rn)|contracts/tokens|clients/runtime-rn|ci/expo-bundle-shim|\.github/actions/setup-rust)/|^(crates/vox-cli/src/(commands/build|pipeline)\.rs|\.github/workflows/mobile-eas-build\.yml)$' "$d/changed" || rc=$?
+            # grep exits 1 when nothing matches. Anything higher is an error.
+            if [ "$rc" -eq 1 ]; then answer=false; fi
+          fi
+          echo "base=$BASE_SHA changed_paths=$(wc -l < "$d/changed" || echo unknown) mobile=$answer"
+          echo "mobile=$answer" >> "$GITHUB_OUTPUT"
+
   # ── Gate that needs no Expo account: prove the generated app bundles. ──────
   bundle:
     name: Generate + export Expo bundle
-    # Tier: heavy (self-hosted). merge_group + 'full-ci' label only.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')
+    # On a PR only with the 'full-ci' label. In the merge queue only for mobile changes, or
+    # when `changes` could not tell. `changes` is skipped on other events, which without
+    # `!cancelled()` would skip this job too.
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')) && needs.changes.outputs.mobile != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -118,7 +172,7 @@ jobs:
     # rejects the workflow), so gate on the event here and check EXPO_TOKEN in a
     # step guard below. The job still skips cleanly until the maintainer adds the
     # EXPO_TOKEN secret.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && needs.bundle.result == 'success' && github.event_name == 'workflow_dispatch' }}
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:

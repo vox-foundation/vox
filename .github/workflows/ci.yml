@@ -486,11 +486,66 @@ jobs:
             echo "::warning::ui leg took ${mins} min (>80% of the 30-min cap) — cache, shard, or move work to nightly.yml"
           fi
 
+  # Decides whether a merge queue entry can affect the Windows build.
+  changes:
+    name: Change scope (merge queue)
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    # Each step has its own limit, and together they stay below this one. A step that hangs
+    # then fails the job, and the job behind it runs. A job that hits its own limit counts as
+    # cancelled, and the job behind it would be skipped.
+    timeout-minutes: 10
+    outputs:
+      windows: ${{ steps.scope.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 3
+      - name: Fetch the base commit
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: git fetch --depth=1 origin "$BASE_SHA"
+      - name: Windows-relevant changes?
+        id: scope
+        timeout-minutes: 3
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          # The answer is "false" only when every command worked and nothing matched.
+          set -o pipefail
+          export LC_ALL=C
+          d=$(mktemp -d)
+          answer=true
+          # grep and git grep exit 1 when nothing matches. Anything higher is an error.
+          find_any() { "$@" || [ $? -eq 1 ]; }
+          with_platform_code() {
+            find_any git -c core.quotepath=off grep -lE \
+              'cfg.*(windows|unix)|target_os|target_family|std::os::' "$1" -- '*.rs' '*Cargo.toml' \
+              | cut -d: -f2-
+          }
+          if [ -n "$BASE_SHA" ] \
+             && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA" HEAD | sort > "$d/changed" \
+             && find_any grep -E '^(Cargo\.(lock|toml)|rust-toolchain\.toml|\.github/workflows/ci\.yml)$|^(\.cargo|patches|crates/workspace-hack|\.github/actions/setup-rust)/|(^|/)build\.rs$' "$d/changed" > "$d/hits" \
+             && with_platform_code "$BASE_SHA" > "$d/platform" \
+             && with_platform_code HEAD >> "$d/platform" \
+             && sort -u -o "$d/platform" "$d/platform" \
+             && comm -12 "$d/changed" "$d/platform" >> "$d/hits" \
+             && [ ! -s "$d/hits" ]; then
+            answer=false
+          fi
+          echo "base=$BASE_SHA changed_paths=$(wc -l < "$d/changed" || echo unknown) windows=$answer"
+          echo "windows=$answer" >> "$GITHUB_OUTPUT"
+
   windows:
+    # Runs for Windows-relevant changes, and when `changes` could not tell. The nightly
+    # `windows-cache-seed` job runs the same command on everything else.
     # Warn-only until a seeded run proves it fits within the cap;
     # deliberately NOT in gate.needs.
     name: Windows compile check (merge queue, advisory)
-    if: github.event_name == 'merge_group'
+    needs: changes
+    if: (success() || failure()) && github.event_name == 'merge_group' && needs.changes.outputs.windows != 'false'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
