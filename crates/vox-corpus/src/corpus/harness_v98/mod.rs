@@ -75,6 +75,9 @@ pub struct HarnessV98Config {
     pub out_dir: PathBuf,
     #[serde(default)]
     pub learner_snapshot_paths: Vec<PathBuf>,
+    /// See [`HarnessV97Config::gsd_root`].
+    #[serde(default)]
+    pub gsd_root: Option<PathBuf>,
     pub max_live_session_rows: usize,
     pub max_agent_core_rows: usize,
     pub max_approx_tokens: usize,
@@ -87,6 +90,7 @@ impl Default for HarnessV98Config {
             repo_root: PathBuf::from("."),
             out_dir: PathBuf::from("target/dogfood_v98/harness_train"),
             learner_snapshot_paths: Vec::new(),
+            gsd_root: None,
             max_live_session_rows: 40,
             max_agent_core_rows: 300,
             max_approx_tokens: 920,
@@ -220,6 +224,7 @@ fn collect_agent_episodes_core_rows(
         max_approx_tokens: cfg.max_approx_tokens,
         seed: cfg.seed,
         learner_snapshot_paths: Vec::new(),
+        gsd_root: cfg.gsd_root.clone(),
     };
     build_harness_v97_corpus(&v97_cfg).context("build v97 base slices for agent_episodes_core")?;
 
@@ -662,10 +667,12 @@ mod tests {
         )
         .unwrap();
 
+        let gsd = crate::corpus::harness_union::gsd_fixture();
         let cfg = HarnessV98Config {
             repo_root: root,
             out_dir: tmp.path().join("out"),
             learner_snapshot_paths: vec![snap_path],
+            gsd_root: Some(gsd.path().to_path_buf()),
             ..Default::default()
         };
         let prov = build_harness_v98_corpus(&cfg).expect("build_harness_v98_corpus");

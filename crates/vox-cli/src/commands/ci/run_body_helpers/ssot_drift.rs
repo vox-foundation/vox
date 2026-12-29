@@ -521,6 +521,11 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
             ]),
         },
         SsotDriftStage {
+            name: "reader_map",
+            run: |root, _| vox_cli_ci::reader_map::check(root),
+            regen: None,
+        },
+        SsotDriftStage {
             name: "node_pnpm_ssot_guard",
             run: |root, _| vox_cli_ci::node_pnpm_ssot_guard::run(root),
             regen: None,
@@ -812,6 +817,7 @@ fn main() {
             "crate_api_docs",
             "wiki_sync",
             "docs_system_parity",
+            "reader_map",
             "ssot_regen_parity",
         ] {
             assert!(

@@ -93,6 +93,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `mcp_vox_surface_parity` | — |
 | `mens_scorecard` | — |
 | `overlay_parity` | — |
+| `reader_map` | — |
 | `retired_symbol_check` | — |
 | `scaling_audit` | — |
 | `scientia_novelty_ledger_contract` | — |

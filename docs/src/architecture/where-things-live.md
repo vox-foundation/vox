@@ -261,6 +261,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | AI-first language fixtures (taxonomy + seed catalog + lifecycle) | [`contracts/agentos/ai-first-fixtures.v1.yaml`](../../../contracts/agentos/ai-first-fixtures.v1.yaml) (JSON Schema: `contracts/agentos/ai-first-fixtures.v1.schema.json`) + narrative SSOT [`ai-first-fixtures-research-2026.md`](./ai-first-fixtures-research-2026.md). |
 | Local `act` configuration (catalog image pin, platform map) | `.actrc` (repo root) |
 | Extend `vox ci pre-push` modes / timing JSON | `crates/vox-cli/src/commands/ci/pre_push.rs` — add `Step` to `build_steps` or extend `PrePushOpts` |
+| Which crates read which files outside the crates (`contracts/`, `docs/`, `examples/`, ...), used to select tests | `ROWS` in `crates/vox-cli-ci/src/reader_map.rs`; checked by the `reader_map` stage of `vox ci ssot-drift` |
 | `vox ci dev-loop-audit` (AI/local compile-loop diagnostics) | `crates/vox-cli-ci/src/dev_loop_audit.rs` |
 | `vox ci docs-reality-audit` (doc/code audit artifacts + metrics) | `crates/vox-cli-ci/src/docs_reality_audit.rs` + `contracts/reports/docs-reality-audit/` |
 | `vox ci parse-status` (golden parse matrix → `examples/PARSE_STATUS.md`) | `crates/vox-cli-ci/src/parse_status.rs` |
