@@ -317,36 +317,6 @@ fn gui_cross_build_covers_three_os_with_webkit() {
     );
 }
 
-#[test]
-fn selective_ci_fail_closed_on_empty_affected() {
-    // The selective/affected lane lives in ci.yml; nightly.yml is schedule-only
-    // and always runs the full workspace, so it has no empty-affected case.
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/ci.yml"
-    ));
-    assert!(
-        yml.contains(r#"if [ "$full" != "false" ] || [ -z "$(echo "$args" | xargs)" ]"#),
-        "ci.yml must fail-closed to the full workspace when the affected set is empty"
-    );
-    assert!(
-        yml.contains(r#"args="--workspace --exclude vox-gui""#),
-        "ci.yml's fail-closed branch must widen to the full workspace"
-    );
-}
-
-#[test]
-fn selective_ci_workflow_changes_force_rust_gate() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/ci.yml"
-    ));
-    assert!(
-        yml.contains(r"\.github/workflows/)"),
-        "ci.yml filter must treat .github/workflows/ changes as rust_changed"
-    );
-}
-
 // cross_platform_pr_is_path_filtered removed: cross-platform-check.yml no
 // longer triggers on pull_request (moved to schedule, see
 // cross_platform_gate_is_required_three_os_matrix) — the PR path-filter it
@@ -452,10 +422,6 @@ fn ci_gate_is_hosted_capped_and_owns_required_context() {
     assert!(
         yml.contains("playwright test --project=chromium"),
         "UI changes must pass Playwright before merge"
-    );
-    assert!(
-        yml.contains(r"examples/|\.github/workflows/)"),
-        "examples-only diffs must reach the affected step"
     );
 }
 
@@ -663,54 +629,6 @@ fn ci_linux_job_load_bearing_conditionals_are_present() {
         yml.contains(r"^crates/vox-gui/|^crates/vox-orchestrator/src/orch_daemon/mod\.rs$"),
         "the ui job's change-detection filter must include the orch_daemon/mod.rs alternative"
     );
-}
-
-#[test]
-fn ci_affected_prefilter_regex_admits_contracts_and_dot_config() {
-    // G1: the "Affected crates" step's prefilter regex gates whether the whole
-    // affected-crates machinery even runs. It must admit `contracts/` (SSOT
-    // artifacts like crate-graph.v1.json) and `.config/` (e.g. nextest.toml) —
-    // both can change gate-relevant behavior — alongside every path
-    // `vox_cli_ci::affected::SENTINEL_EXACT` already treats as gate-relevant.
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/ci.yml"
-    ));
-    let doc: serde_yaml::Value = serde_yaml::from_str(yml).expect("ci.yml must parse as YAML");
-    let steps = doc["jobs"]["linux"]["steps"]
-        .as_sequence()
-        .expect("jobs.linux.steps must be a sequence");
-    let run = steps
-        .iter()
-        .find(|s| s["name"].as_str() == Some("Affected crates"))
-        .and_then(|s| s["run"].as_str())
-        .expect("linux job must have an 'Affected crates' step with a run: block");
-
-    let pattern = run
-        .split("grep -qE '")
-        .nth(1)
-        .and_then(|rest| rest.split('\'').next())
-        .expect("Affected crates step must contain a grep -qE '<pattern>' prefilter");
-
-    let re = regex::Regex::new(pattern).expect("prefilter regex must compile");
-
-    for sentinel in vox_cli_ci::affected::SENTINEL_EXACT {
-        assert!(
-            re.is_match(sentinel),
-            "prefilter regex {pattern:?} must match SENTINEL_EXACT entry {sentinel:?}"
-        );
-    }
-    for path in [
-        "contracts/x.yaml",
-        ".config/nextest.toml",
-        ".github/workflows/x.yml",
-        "examples/golden/x.vox",
-    ] {
-        assert!(
-            re.is_match(path),
-            "prefilter regex {pattern:?} must match {path:?}"
-        );
-    }
 }
 
 #[test]
@@ -2857,6 +2775,85 @@ mod queue_scope {
         }
     }
 
+    fn step<'a>(job: &'a serde_yaml::Value, name: &str) -> &'a serde_yaml::Value {
+        let steps = job["steps"].as_sequence().unwrap();
+        steps
+            .iter()
+            .find(|s| s["name"].as_str() == Some(name))
+            .unwrap_or_else(|| panic!("no step {name}"))
+    }
+
+    /// The filter in a step that decides if its job has work to do.
+    fn job_filter(job: &str, step_name: &str) -> regex::Regex {
+        let doc = parse(CI);
+        let run = step(&doc["jobs"][job], step_name)["run"].as_str().unwrap();
+        let pattern = run.split("grep -qE '").nth(1).unwrap();
+        regex::Regex::new(pattern.split('\'').next().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn gui_rust_filter_accepts_every_path_that_vox_gui_reads() {
+        let filter = job_filter("gui-rust", "vox-gui inputs changed?");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files: Vec<String> = vox_cli_ci::reader_map::ROWS
+            .iter()
+            .filter(|(_, readers, _)| readers.contains(&"vox-gui"))
+            .map(|(key, _, _)| match root.join(key).is_dir() {
+                true => format!("{key}/x"),
+                false => key.to_string(),
+            })
+            .collect();
+        assert!(files.len() > 5, "{files:?}");
+        files.extend([".github/actions/x/action.yml".into(), "Cargo.lock".into()]);
+        files.push("crates/vox-gui/src/lib.rs".into());
+        for file in &files {
+            assert!(filter.is_match(file), "{file}");
+        }
+        for file in ["docs/src/a.md", "Vox.toml.md", "crates/vox-db/src/lib.rs"] {
+            assert!(!filter.is_match(file), "{file}");
+        }
+    }
+
+    #[test]
+    fn ui_filter_accepts_the_gate_and_the_actions_it_uses() {
+        let filter = job_filter("ui", "UI changed?");
+        for file in [
+            ".github/workflows/ci.yml",
+            ".github/actions/x/action.yml",
+            "crates/vox-gui/ui/src/main.tsx",
+            "crates/vox-orchestrator/src/orch_daemon/mod.rs",
+        ] {
+            assert!(filter.is_match(file), "{file}");
+        }
+        assert!(!filter.is_match(".github/workflows/nightly.yml"));
+    }
+
+    /// A rename must list both names, and git must not quote a name.
+    #[test]
+    fn diffs_that_feed_a_decision_list_plain_names_without_renames() {
+        for (name, yml, count) in [("ci", CI, 6), ("nightly", NIGHTLY, 1)] {
+            let diffs: Vec<&str> = yml
+                .lines()
+                .filter(|l| l.contains("--name-only") && l.contains("HEAD"))
+                .collect();
+            assert_eq!(diffs.len(), count, "{name}: {diffs:#?}");
+            for diff in diffs {
+                assert!(
+                    diff.contains("git -c core.quotepath=off diff --no-renames --name-only"),
+                    "{name}: {diff}"
+                );
+            }
+        }
+    }
+
+    /// `gate` takes a skipped `tests` job only when `linux` planned none.
+    #[test]
+    fn tests_job_runs_exactly_when_tests_are_planned() {
+        let doc = parse(CI);
+        let cond = doc["jobs"]["tests"]["if"].as_str().unwrap();
+        assert_eq!(cond, "needs.linux.outputs.run_tests == 'true'");
+    }
+
     /// Runs the real `changes` script in a repository with two commits.
     #[cfg(unix)]
     mod script {
@@ -2927,6 +2924,125 @@ mod queue_scope {
 
             fn answer(&self, yml: &str) -> String {
                 self.answer_for(yml, &self.base(), &std::env::var("PATH").unwrap())
+            }
+        }
+
+        /// What the real "Affected crates" step does with a given answer of `vox`.
+        mod affected_step {
+            use super::*;
+
+            struct Outcome {
+                passed: bool,
+                /// `p_args` as the later steps see it.
+                p_args: Option<String>,
+                shard_list: Option<String>,
+                /// The changed paths that `vox` got, if it was called.
+                asked: Option<Vec<String>>,
+            }
+
+            /// Runs the step in `repo` with a fake `vox` that writes `answer` and exits `code`.
+            fn run(repo: &Repo, base: &str, answer: &str, code: i32) -> Outcome {
+                let tmp = repo.0.path();
+                let doc = parse(CI);
+                let step = step(&doc["jobs"]["linux"], "Affected crates");
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let step = step["run"].as_str().unwrap();
+                let step = step.replace("/tmp/", &format!("{}/", tmp.display()));
+                // `answer` is a file, and the step gets its exit code as text.
+                let script = format!(
+                    "rm -f ../asked ../affected.out ../output; touch ../output\n\
+                     mkdir -p target/debug\n\
+                     cat > target/debug/vox <<'EOF'\n\
+                     #!/bin/bash\n\
+                     while [ $# -gt 0 ]; do\n\
+                     case \"$1\" in\n\
+                     --changed) cp \"$2\" ../asked ;;\n\
+                     --github-output) printf '%s' \"$ANSWER\" > \"$2\" ;;\n\
+                     esac; shift; done\n\
+                     exit {code}\n\
+                     EOF\n\
+                     chmod +x target/debug/vox\n\
+                     (bash --noprofile --norc -eo pipefail -c \"$STEP\") >&2 && echo passed || echo failed\n"
+                );
+                let at = |name: &str| tmp.join(name).to_str().unwrap().to_string();
+                let env = [
+                    ("ANSWER", answer),
+                    ("STEP", &step),
+                    ("BASE_SHA", base),
+                    ("GITHUB_OUTPUT", &at("output")),
+                    ("GITHUB_STEP_SUMMARY", &at("summary")),
+                ];
+                let passed = bash(&tmp.join("repo"), &script, &env).trim() == "passed";
+                let output = std::fs::read_to_string(at("output")).unwrap();
+                let value = |name: &str| {
+                    let line = output.lines().find_map(|l| l.strip_prefix(name));
+                    line.map(String::from)
+                };
+                Outcome {
+                    passed,
+                    p_args: value("p_args="),
+                    shard_list: value("shard_list="),
+                    asked: std::fs::read_to_string(at("asked"))
+                        .ok()
+                        .map(|t| t.lines().map(String::from).collect()),
+                }
+            }
+
+            const WHOLE: &str = "--workspace --exclude vox-gui";
+
+            #[test]
+            fn affected_step_follows_the_answer_and_widens_without_one() {
+                let repo = Repo::new("", "");
+                let base = repo.base();
+                for (answer, p_args) in [
+                    ("full=false\naffected_p_args=\nshard_list=[]\n", ""),
+                    ("full=true\naffected_p_args=\nshard_list=[1]\n", WHOLE),
+                    (
+                        "full=false\naffected_p_args=-p vox-gui -p vox-db\nshard_list=[1]\n",
+                        "-p vox-db",
+                    ),
+                    ("affected_p_args=-p vox-db\nshard_list=[1]\n", WHOLE),
+                    ("affected_p_args=\nshard_list=[]\n", WHOLE),
+                    ("full=false\nshard_list=[1]\n", WHOLE),
+                ] {
+                    let got = run(&repo, &base, answer, 0);
+                    assert!(got.passed, "{answer}");
+                    assert_eq!(got.p_args.as_deref(), Some(p_args), "{answer}");
+                    let shards = answer.lines().find_map(|l| l.strip_prefix("shard_list="));
+                    assert_eq!(got.shard_list.as_deref(), shards, "{answer}");
+                }
+            }
+
+            #[test]
+            fn affected_step_fails_when_it_cannot_know() {
+                let repo = Repo::new("", "");
+                let good = "full=false\naffected_p_args=\nshard_list=[]\n";
+                assert!(run(&repo, &repo.base(), good, 0).passed);
+                assert!(!run(&repo, &repo.base(), good, 1).passed, "vox failed");
+                for base in ["", &"1".repeat(40)] {
+                    let got = run(&repo, base, good, 0);
+                    assert!(!got.passed && got.asked.is_none(), "base {base:?}");
+                }
+            }
+
+            #[test]
+            fn affected_step_asks_about_every_change() {
+                let good = "full=false\naffected_p_args=\nshard_list=[]\n";
+                // Every `Repo` changes README; a filter before `vox` would skip it.
+                let readme = Repo::new("", "");
+                let got = run(&readme, &readme.base(), good, 0);
+                assert_eq!(got.asked.unwrap(), ["README"]);
+
+                // Both names of a moved file, and a name git would quote.
+                let repo = Repo::new(
+                    "put mens/a 'the same long line in both commits'",
+                    "mkdir scripts; mv mens/a scripts/a; put docs/é.md x",
+                );
+                let got = run(&repo, &repo.base(), good, 0);
+                assert_eq!(
+                    got.asked.unwrap(),
+                    ["README", "docs/é.md", "mens/a", "scripts/a"]
+                );
             }
         }
 

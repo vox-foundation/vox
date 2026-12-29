@@ -135,7 +135,7 @@ jobs:
           echo "affects_gui=true" >> "$GITHUB_OUTPUT"
           echo "affects_web=true" >> "$GITHUB_OUTPUT"
           echo "affects_plugins=true" >> "$GITHUB_OUTPUT"
-          git diff --name-only HEAD~1...HEAD > /tmp/changed.txt
+          git -c core.quotepath=off diff --no-renames --name-only HEAD~1...HEAD > /tmp/changed.txt
           ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
             --graph contracts/ci/crate-graph.v1.json \
             | grep -E '^(affected_crates|affected_p_args)=' >> "$GITHUB_OUTPUT"

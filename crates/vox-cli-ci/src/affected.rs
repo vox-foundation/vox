@@ -1,32 +1,29 @@
 use crate::affected_cmd::valid_crate_name;
+use crate::reader_map::row_for;
 use crate::test_runtime_report::{CaseStatus, scan_testcases};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub const CRATE_GRAPH_SENTINEL: &str = "contracts/ci/crate-graph.v1.json";
 
+/// Paths that can change how every crate is built, linted or tested, or the PR gate itself.
+/// This and [`SENTINEL_PREFIX`] are the only list of paths that select the whole workspace.
 pub const SENTINEL_EXACT: &[&str] = &[
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
-    ".config/hakari.toml",
+    "clippy.toml",
+    ".github/workflows/ci.yml",
     CRATE_GRAPH_SENTINEL,
 ];
-pub const SENTINEL_PREFIX: &[&str] = &[".cargo/", "crates/workspace-hack/"];
+pub const SENTINEL_PREFIX: &[&str] = &[
+    ".cargo/",
+    ".config/",
+    ".github/actions/",
+    "contracts/toolchain/", // CI installs the Rust toolchain that this file names
+    "crates/workspace-hack/",
+];
 
 pub const COMPILER_CRATES: &[&str] = &["vox-compiler", "vox-codegen", "vox-integration-tests"];
-
-/// Crates whose tests read `examples/` (kept honest by `examples_consumers_matches_the_tree`).
-pub const EXAMPLES_CONSUMERS: &[&str] = &[
-    "vox-audit",
-    "vox-cli",
-    "vox-codegen",
-    "vox-compiler",
-    "vox-integration-tests",
-    "vox-ml-cli",
-    "vox-orchestrator-mcp",
-    "vox-rn-codegen",
-    "vox-workflow-runtime",
-];
 
 pub fn is_sentinel(path: &str) -> bool {
     SENTINEL_EXACT.contains(&path) || SENTINEL_PREFIX.iter().any(|p| path.starts_with(p))
@@ -147,60 +144,76 @@ pub enum Affected {
     Crates(BTreeSet<String>),
 }
 
+/// The crates that changed, and the crates that read a changed file outside the crates.
+struct Touched {
+    crates: BTreeSet<String>,
+    readers: BTreeSet<String>,
+}
+
+/// What the changed paths touch, or `None` for everything. The one rule for a path, in order:
+/// a build-wide path is everything; a file of a workspace crate is that crate; a path in the
+/// reader map is its readers, which can be none; any other path is unknown, so everything.
+///
+/// An empty list is everything too: it means that nobody knows what changed.
+fn touched(changed_files: &[String], graph: &BTreeMap<String, Vec<String>>) -> Option<Touched> {
+    if changed_files.is_empty() {
+        return None;
+    }
+    let mut out = Touched {
+        crates: BTreeSet::new(),
+        readers: BTreeSet::new(),
+    };
+    for path in changed_files {
+        if is_sentinel(path) {
+            return None;
+        }
+        if let Some(krate) = file_to_crate(path).filter(|k| graph.contains_key(*k)) {
+            out.crates.insert(krate.to_string());
+        } else {
+            let (_, readers, _) = row_for(path)?;
+            out.readers.extend(readers.iter().map(|r| r.to_string()));
+        }
+    }
+    Some(out)
+}
+
+fn some_or_none(crates: BTreeSet<String>) -> Affected {
+    if crates.is_empty() {
+        Affected::None
+    } else {
+        Affected::Crates(crates)
+    }
+}
+
+/// The rule CI uses: changed crates and readers, plus everything that depends on them.
 pub fn compute_affected(
     changed_files: &[String],
     graph: &BTreeMap<String, Vec<String>>,
 ) -> Affected {
-    if changed_files.iter().any(|f| is_sentinel(f)) {
+    if contracts_outside_graph_force_full(changed_files) || ci_workflow_force_full(changed_files) {
         return Affected::Full;
     }
-    if contracts_outside_graph_force_full(changed_files) {
+    let Some(Touched { crates, readers }) = touched(changed_files, graph) else {
         return Affected::Full;
-    }
-    if ci_workflow_force_full(changed_files) {
-        return Affected::Full;
-    }
-    let mut seeds: BTreeSet<String> = changed_files
-        .iter()
-        .filter_map(|f| file_to_crate(f))
-        .map(String::from)
-        .collect();
-    if changed_files.iter().any(|f| f.starts_with("examples/")) {
-        seeds.extend(EXAMPLES_CONSUMERS.iter().map(|s| s.to_string()));
-    }
-    if seeds.is_empty() {
-        return Affected::None;
-    }
-    Affected::Crates(reverse_closure(graph, &seeds))
+    };
+    let seeds = crates.into_iter().chain(readers).collect();
+    some_or_none(reverse_closure(graph, &seeds))
 }
 
 /// The narrow rule under evaluation (recorded by the shadow steps, never used to pick tests):
-/// changed crates plus their direct dependents, one hop instead of the full closure.
-///
-/// Only paths that can change every crate's build, or the PR gate itself, make it full.
-/// A path that belongs to no crate in the graph adds nothing.
+/// changed crates plus their direct dependents, one hop instead of the full closure, and the
+/// readers without their dependents.
 pub fn compute_narrow(changed_files: &[String], graph: &BTreeMap<String, Vec<String>>) -> Affected {
-    if changed_files.iter().any(|f| {
-        is_sentinel(f) || f == ".github/workflows/ci.yml" || f.starts_with(".github/actions/")
-    }) {
+    let Some(Touched { crates, readers }) = touched(changed_files, graph) else {
         return Affected::Full;
-    }
+    };
     let dependents = invert(graph);
-    let mut set: BTreeSet<String> = BTreeSet::new();
-    for krate in changed_files.iter().filter_map(|f| file_to_crate(f)) {
-        if graph.contains_key(krate) {
-            set.insert(krate.to_string());
-            set.extend(dependents.get(krate).into_iter().flatten().cloned());
-        }
+    let mut set = readers;
+    for krate in crates {
+        set.extend(dependents.get(&krate).into_iter().flatten().cloned());
+        set.insert(krate);
     }
-    if changed_files.iter().any(|f| f.starts_with("examples/")) {
-        set.extend(EXAMPLES_CONSUMERS.iter().map(|s| s.to_string()));
-    }
-    if set.is_empty() {
-        Affected::None
-    } else {
-        Affected::Crates(set)
-    }
+    some_or_none(set)
 }
 
 /// What one nextest JUnit file says about failures.
@@ -367,55 +380,6 @@ mod tests {
     }
 
     #[test]
-    fn examples_only_seeds_examples_consumers() {
-        let got = compute_affected(&["examples/golden/foo.vox".into()], &BTreeMap::new());
-        let want: BTreeSet<String> = EXAMPLES_CONSUMERS.iter().map(|s| s.to_string()).collect();
-        assert_eq!(got, Affected::Crates(want));
-    }
-
-    fn rs_files_mention_examples(dir: &std::path::Path) -> bool {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return false;
-        };
-        entries.flatten().any(|e| {
-            let p = e.path();
-            if p.is_dir() {
-                rs_files_mention_examples(&p)
-            } else {
-                // Comment-only mentions don't count (vox-cli-tests and vox-populi name
-                // `examples/` in doc comments but read their own local fixtures).
-                p.extension().is_some_and(|x| x == "rs")
-                    && std::fs::read_to_string(&p)
-                        .unwrap_or_default()
-                        .lines()
-                        .any(|l| {
-                            !l.trim_start().starts_with("//")
-                                && (l.contains("examples/") || l.contains(".join(\"examples\")"))
-                        })
-            }
-        })
-    }
-
-    /// Every crate whose integration tests (`tests/**/*.rs`) read `examples/` must be in
-    /// EXAMPLES_CONSUMERS, or an examples-only PR silently skips its tests. In-`src`
-    /// `#[cfg(test)]` readers can't be told apart from non-test mentions by a scan, so
-    /// they are listed by hand in SRC_TEST_READERS.
-    #[test]
-    fn examples_consumers_matches_the_tree() {
-        const SRC_TEST_READERS: &[&str] = &["vox-ml-cli"]; // eval_local_prompt.rs golden smoke test
-        let crates_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let mut expected: BTreeSet<String> =
-            SRC_TEST_READERS.iter().map(|s| s.to_string()).collect();
-        for krate in std::fs::read_dir(&crates_dir).unwrap().flatten() {
-            if rs_files_mention_examples(&krate.path().join("tests")) {
-                expected.insert(krate.file_name().to_string_lossy().to_string());
-            }
-        }
-        let listed: BTreeSet<String> = EXAMPLES_CONSUMERS.iter().map(|s| s.to_string()).collect();
-        assert_eq!(expected, listed, "update EXAMPLES_CONSUMERS");
-    }
-
-    #[test]
     fn set_includes_compiler_membership() {
         let mut set = BTreeSet::from(["vox-db".into()]);
         assert!(!set_includes_compiler(&set));
@@ -464,9 +428,9 @@ mod tests {
     }
 
     #[test]
-    fn docs_only_none() {
+    fn a_path_without_readers_selects_nothing() {
         assert_eq!(
-            compute_affected(&["docs/x.md".into()], &BTreeMap::new()),
+            compute_affected(&["packaging/x".into()], &BTreeMap::new()),
             Affected::None
         );
     }
@@ -493,34 +457,102 @@ mod tests {
         );
     }
 
-    #[test]
-    fn narrow_examples_take_the_consumers_without_their_dependents() {
-        let graph = BTreeMap::from([
-            ("vox-compiler".to_string(), vec![]),
-            ("x".to_string(), vec!["vox-compiler".to_string()]),
-        ]);
-        assert_eq!(
-            compute_narrow(&["examples/golden/foo.vox".into()], &graph),
-            Affected::Crates(set(EXAMPLES_CONSUMERS))
-        );
+    type Rule = fn(&[String], &BTreeMap<String, Vec<String>>) -> Affected;
+    const RULES: [(&str, Rule); 2] = [("wide", compute_affected), ("narrow", compute_narrow)];
+
+    fn real_graph() -> BTreeMap<String, Vec<String>> {
+        let json = include_str!("../../../contracts/ci/crate-graph.v1.json");
+        serde_json::from_str::<crate::affected_cmd::CrateGraph>(json)
+            .unwrap()
+            .crates
+    }
+
+    fn select(rule: Rule, paths: &[&str]) -> Affected {
+        let paths: Vec<String> = paths.iter().map(|s| s.to_string()).collect();
+        rule(&paths, &real_graph())
     }
 
     #[test]
-    fn narrow_is_full_only_for_build_wide_and_gate_paths() {
-        for full in [
-            "Cargo.lock",
-            ".github/workflows/ci.yml",
-            ".github/actions/setup-rust/action.yml",
-        ] {
-            assert_eq!(narrow(&[full]), Affected::Full, "{full}");
+    fn affected_full_for_build_wide_unknown_and_missing_paths() {
+        for (name, rule) in RULES {
+            assert_eq!(select(rule, &[]), Affected::Full, "{name}: empty list");
+            for path in [
+                "Cargo.toml",
+                "Cargo.lock",
+                "rust-toolchain.toml",
+                "clippy.toml",
+                ".cargo/config.toml",
+                ".config/nextest.toml",
+                "contracts/ci/crate-graph.v1.json",
+                "contracts/toolchain/workspace-toolchain.v1.yaml",
+                "crates/workspace-hack/Cargo.toml",
+                ".github/workflows/ci.yml",
+                ".github/actions/setup-rust/action.yml",
+                "brand-new/x",
+                "crates/not-a-crate/src/a.rs",
+                "patches/aegis-0.9.8x/a",
+            ] {
+                assert_eq!(select(rule, &[path]), Affected::Full, "{name}: {path}");
+                let with_crate = ["crates/vox-db/src/lib.rs", path];
+                assert_eq!(select(rule, &with_crate), Affected::Full, "{name}: {path}");
+            }
         }
-        for none in [
-            "contracts/x.yaml",
-            ".github/workflows/nightly.yml",
-            "crates/_public.toml",
-            "docs/a.md",
+    }
+
+    #[test]
+    fn affected_none_only_for_paths_listed_without_readers() {
+        for (name, rule) in RULES {
+            for path in ["packaging/x", ".planning/ROADMAP.md"] {
+                assert_eq!(select(rule, &[path]), Affected::None, "{name}: {path}");
+                let krate = "crates/vox-db/src/lib.rs";
+                assert_eq!(select(rule, &[krate, path]), select(rule, &[krate]));
+            }
+        }
+    }
+
+    #[test]
+    fn affected_selects_the_readers_of_each_family() {
+        for (name, rule) in RULES {
+            for (path, reader) in [
+                ("docs/src/reference/cli.md", "vox-doc-pipeline"),
+                ("mens/config/x.yaml", "vox-populi"),
+                ("scripts/ssot-regen.vox", "vox-cli"),
+                ("apps/editor/x", "vox-config"),
+                ("examples/golden/x.vox", "vox-compiler"),
+                ("README.md", "vox-doc-pipeline"),
+                ("AGENTS.md", "vox-doc-pipeline"),
+                ("patches/qlora-rs-1.0.5/src/lib.rs", "vox-populi"),
+                ("crates/vox-codegen-ts/src/emitter.rs", "vox-codegen"),
+                // Starts like `.github/actions/`, but is another folder.
+                (".github/actionsX/a", "vox-cli"),
+            ] {
+                match select(rule, &[path]) {
+                    Affected::Crates(c) => assert!(c.contains(reader), "{name}: {path}: {c:?}"),
+                    other => panic!("{name}: {path}: {other:?}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn affected_wide_adds_the_dependents_of_a_reader_and_narrow_does_not() {
+        for path in [
+            "docs/src/reference/cli.md",
+            "contracts/operations/catalog.v1.yaml",
+            ".github/workflows/docs-quality.yml",
         ] {
-            assert_eq!(narrow(&[none]), Affected::None, "{none}");
+            let readers = set(row_for(path).unwrap().1);
+            let narrow = Affected::Crates(readers.clone());
+            assert_eq!(select(compute_narrow, &[path]), narrow, "{path}");
+            if path.starts_with("docs/") {
+                let closure = reverse_closure(&real_graph(), &readers);
+                assert!(closure.len() > readers.len());
+                let wide = Affected::Crates(closure);
+                assert_eq!(select(compute_affected, &[path]), wide, "{path}");
+            } else {
+                // Any contract and any workflow still selects everything.
+                assert_eq!(select(compute_affected, &[path]), Affected::Full, "{path}");
+            }
         }
     }
 
