@@ -36,6 +36,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

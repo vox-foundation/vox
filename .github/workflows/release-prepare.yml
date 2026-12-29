@@ -58,9 +58,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         with:
           # Full history: git-cliff walks commits since the last tag, and
           # vox-build-meta derives the build number from the commit count.
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+        with:
           fetch-depth: 0
 
       - name: Install git-cliff
