@@ -115,8 +115,8 @@ pub const GATE_PROBES: &[Probe] = &[
     },
     Probe {
         gate_id: "sync-ignore-files",
-        source_rel: "crates/vox-cli/src/commands/ci/run_body_helpers/ssot_drift.rs",
-        needle: "sync-ignore-files",
+        source_rel: "crates/vox-cli/src/commands/ci/pre_push.rs",
+        needle: "step_sync_ignore_files",
     },
     Probe {
         gate_id: "playwright-docs",
@@ -448,10 +448,7 @@ pub fn check_parity(root: &Path, md: &str) -> Vec<String> {
                 }
                 Loc::SsotDrift => {
                     let stage_name = row.id.replace('-', "_");
-                    if row.id != "ssot-drift"
-                        && row.id != "sync-ignore-files"
-                        && !stages.contains(stage_name.as_str())
-                    {
+                    if row.id != "ssot-drift" && !stages.contains(stage_name.as_str()) {
                         errors.push(format!(
                             "{SSOT_DOC_REL}:{}: gate `{}` claims `ssot-drift`, but `{stage_name}` is not in ssot_drift_stages()",
                             row.line, row.id

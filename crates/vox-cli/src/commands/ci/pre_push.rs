@@ -524,6 +524,12 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
         run: Box::new(step_line_endings),
     });
 
+    v.push(OwnedStep {
+        label: "vox ci sync-ignore-files --verify".into(),
+        scope: None,
+        run: Box::new(step_sync_ignore_files),
+    });
+
     let ssot_relevant = changed_files.iter().any(|f| {
         f.starts_with("contracts/")
             || f.starts_with("crates/vox-cli/")
@@ -1593,6 +1599,11 @@ fn step_line_endings(root: &Path) -> Result<()> {
         }
         Err(e) => Err(e),
     }
+}
+
+/// Reports only: repairing here would silently undo a hand edit that belongs in `.voxignore`.
+fn step_sync_ignore_files(root: &Path) -> Result<()> {
+    vox_cli_ci::sync_ignore_files::run(root, true)
 }
 
 fn step_ssot_drift(root: &Path) -> Result<()> {
