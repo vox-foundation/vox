@@ -306,33 +306,3 @@ jobs:
             echo "::error::failed checks: $failed"
             exit 1
           fi
-
-  generator-drift:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          persist-credentials: false
-
-      - name: Install Rust toolchain
-        uses: ./.github/actions/setup-rust
-        with:
-          cache: "false"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          shared-key: workspace
-          save-if: false
-
-      - uses: ./.github/actions/install-linux-system-deps
-      - name: Build CLI
-        run: cargo build -p vox-cli
-
-      # Hard gate: was continue-on-error.  Pre-commit hook regenerates + stages
-      # these; CI verifies the result.  Silent drift is worse than a failed PR.
-      - name: Check ignore-file sync
-        run: ./target/debug/vox ci sync-ignore-files --verify
-
-      # Hard gate: was continue-on-error. Plugin catalog drift runs in ci.yml ssot-drift.
-      - name: Check CLI command surface
-        run: ./target/debug/vox ci command-sync

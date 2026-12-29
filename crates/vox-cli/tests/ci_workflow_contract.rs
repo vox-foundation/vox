@@ -1787,9 +1787,16 @@ fn setup_rust_and_docs_quality_pin_full_shas() {
         Some("write"),
         "docs-quality job must set permissions.pull-requests: write"
     );
-    assert!(
-        dq_doc["jobs"]["generator-drift"]["permissions"]["pull-requests"].is_null(),
-        "generator-drift job must stay strictly read-only without pull-requests: write"
+    let job_keys: Vec<_> = dq_doc["jobs"]
+        .as_mapping()
+        .expect("docs-quality jobs")
+        .keys()
+        .filter_map(|k| k.as_str())
+        .collect();
+    assert_eq!(
+        job_keys,
+        ["docs-quality"],
+        "a second job here builds vox again; short checks belong in the pre-push fast tier"
     );
     assert!(
         docs_quality.contains("pnpm dlx markdownlint-cli2@0.25.0"),

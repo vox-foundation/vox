@@ -142,7 +142,7 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: check-drift --> `vox audit docs --check-drift` | New freshness deficits on reader-facing `status: current` pages | docs-quality.yml | report |
 | <!-- gate: retired-symbol-check --> Retired-symbol check | Prose using symbols in `contracts/documentation/retired-symbols.v1.yaml`; `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md` and `.cursor/rules` are mandatory inputs | pre-push complete, nightly.yml | report |
 | <!-- gate: canonical-map-verify --> `canonical-map-verify` | A second canonical doc for a registered domain | pre-push complete, docs-quality.yml | report |
-| <!-- gate: sync-ignore-files --> `sync-ignore-files --verify` | Derived ignore files drifted from `.voxignore` | ssot-drift, ci.yml | report (pre-push fallback regenerates) |
+| <!-- gate: sync-ignore-files --> `sync-ignore-files --verify` | Derived ignore files drifted from `.voxignore` | pre-push fast, pre-push complete, ci.yml | report (pre-push fallback regenerates) |
 | <!-- gate: playwright-docs --> Build-output Playwright specs (`docs-astro/tests/build-output/`) | Alerts, archive exclusion, dates, honesty, links, `llms.txt`, repo mounts | docs-quality.yml | report |
 | <!-- gate: frontmatter-governance-parity --> `frontmatter_governance_parity.rs` | Governance page and lint rules disagree | cargo test -p vox-arch-check | report |
 | <!-- gate: overlay-parity --> Overlay parity (`overlay_parity` ssot-drift stage) | An overlay line contradicting a claim in `contracts/documentation/overlay-claims.v1.yaml`; a claim whose `AGENTS.md` anchor vanished; a missing overlay file | ssot-drift, pre-push fast, ci.yml | report |
