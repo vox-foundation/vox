@@ -2684,3 +2684,335 @@ fn advisory_workflows_do_not_run_on_ordinary_pushes() {
         );
     }
 }
+
+/// The merge queue jobs that run only when a change can affect them. `changes` decides.
+mod queue_scope {
+    const CI: &str = include_str!("../../../.github/workflows/ci.yml");
+    const MOBILE: &str = include_str!("../../../.github/workflows/mobile-eas-build.yml");
+    const NIGHTLY: &str = include_str!("../../../.github/workflows/nightly.yml");
+
+    fn parse(yml: &str) -> serde_yaml::Value {
+        serde_yaml::from_str(yml).unwrap()
+    }
+
+    fn needs(job: &serde_yaml::Value) -> Vec<&str> {
+        match &job["needs"] {
+            serde_yaml::Value::Sequence(all) => all.iter().filter_map(|n| n.as_str()).collect(),
+            one => one.as_str().into_iter().collect(),
+        }
+    }
+
+    /// `changes` is skipped outside the merge queue. GitHub then also skips every job behind
+    /// it, even an indirect one, unless its `if:` calls a status function. `always()` would
+    /// keep the job running in a cancelled run.
+    fn jobs_a_skipped_changes_job_would_stop(yml: &str) -> Vec<String> {
+        fn behind(jobs: &serde_yaml::Value, job: &serde_yaml::Value) -> bool {
+            needs(job)
+                .iter()
+                .any(|n| *n == "changes" || behind(jobs, &jobs[*n]))
+        }
+        let doc = parse(yml);
+        let jobs = &doc["jobs"];
+        jobs.as_mapping()
+            .unwrap()
+            .iter()
+            .filter(|(_, job)| behind(jobs, job))
+            .filter(|(_, job)| {
+                let cond = job["if"].as_str().unwrap_or("");
+                cond.contains("always()")
+                    || !["success()", "failure()", "cancelled()"]
+                        .iter()
+                        .any(|f| cond.contains(f))
+            })
+            .map(|(name, _)| name.as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn queue_scope_jobs_survive_a_skipped_changes_job() {
+        for yml in [CI, MOBILE] {
+            assert!(!parse(yml)["jobs"]["changes"].is_null());
+            assert_eq!(
+                jobs_a_skipped_changes_job_would_stop(yml),
+                Vec::<String>::new()
+            );
+        }
+        let mut old = parse(MOBILE);
+        old["jobs"]["eas-build"]["if"] = "${{ github.event_name == 'workflow_dispatch' }}".into();
+        let old = serde_yaml::to_string(&old).unwrap();
+        assert_eq!(jobs_a_skipped_changes_job_would_stop(&old), ["eas-build"]);
+    }
+
+    #[test]
+    fn queue_scope_wiring() {
+        let (ci, mobile, nightly) = (parse(CI), parse(MOBILE), parse(NIGHTLY));
+        for doc in [&ci, &mobile] {
+            let changes = &doc["jobs"]["changes"];
+            assert_eq!(
+                changes["if"].as_str(),
+                Some("github.event_name == 'merge_group'")
+            );
+            // A job that hits its own limit counts as cancelled, and the job behind it would
+            // be skipped. So a step must hit its limit first.
+            let limits: Vec<u64> = changes["steps"]
+                .as_sequence()
+                .unwrap()
+                .iter()
+                .map(|s| s["timeout-minutes"].as_u64().expect("step without a limit"))
+                .collect();
+            assert!(limits.iter().sum::<u64>() < changes["timeout-minutes"].as_u64().unwrap());
+        }
+
+        let windows = &ci["jobs"]["windows"];
+        assert_eq!(needs(windows), ["changes"]);
+        assert_eq!(
+            windows["if"].as_str(),
+            Some(
+                "(success() || failure()) && github.event_name == 'merge_group' \
+                 && needs.changes.outputs.windows != 'false'"
+            )
+        );
+        assert_eq!(
+            needs(&ci["jobs"]["gate"]),
+            ["linux", "tests", "ui", "gui-rust"]
+        );
+
+        // The nightly run covers what the queue skips.
+        let check = windows["steps"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .find_map(|s| s["run"].as_str())
+            .unwrap();
+        assert!(check.starts_with("cargo check --workspace"));
+        assert!(
+            nightly["jobs"].as_mapping().unwrap().values().any(|job| {
+                job["runs-on"].as_str() == Some("windows-latest")
+                    && job["steps"]
+                        .as_sequence()
+                        .is_some_and(|s| s.iter().any(|s| s["run"].as_str() == Some(check)))
+            }),
+            "no nightly Windows job runs `{check}`"
+        );
+
+        let bundle = &mobile["jobs"]["bundle"];
+        assert_eq!(needs(bundle), ["changes"]);
+        assert_eq!(
+            bundle["if"].as_str(),
+            Some(
+                "${{ !cancelled() && (github.event_name != 'pull_request' \
+                 || contains(github.event.pull_request.labels.*.name, 'full-ci')) \
+                 && needs.changes.outputs.mobile != 'false' }}"
+            )
+        );
+        let eas = &mobile["jobs"]["eas-build"];
+        assert_eq!(needs(eas), ["bundle"]);
+        assert_eq!(
+            eas["if"].as_str(),
+            Some(
+                "${{ !cancelled() && needs.bundle.result == 'success' \
+                 && github.event_name == 'workflow_dispatch' }}"
+            )
+        );
+    }
+
+    const MOBILE_FILES: [&str; 14] = [
+        "apps/vox-mental-tracker/a.vox",
+        "crates/vox-codegen/src/lib.rs",
+        "crates/vox-codegen-ts/src/lib.rs",
+        "crates/vox-rn-codegen/src/lib.rs",
+        "crates/vox-compiler/src/lib.rs",
+        "crates/vox-ast/src/lib.rs",
+        "contracts/tokens/a.json",
+        "crates/vox-cli/src/commands/build.rs",
+        "crates/vox-cli/src/pipeline.rs",
+        "crates/vox-runtime-rn/src/lib.rs",
+        "clients/runtime-rn/index.ts",
+        "ci/expo-bundle-shim/a/index.js",
+        ".github/actions/setup-rust/action.yml",
+        ".github/workflows/mobile-eas-build.yml",
+    ];
+    const NOT_MOBILE_FILES: [&str; 3] = [
+        "crates/vox-db/src/lib.rs",
+        "crates/vox-cli/src/main.rs",
+        "docs/a.md",
+    ];
+
+    #[test]
+    fn queue_scope_mobile_pr_paths_match_the_script() {
+        let doc = parse(MOBILE);
+        let paths = &super::yaml_on_mapping(&doc)["pull_request"]["paths"];
+        let starts = |file: &str| {
+            paths.as_sequence().unwrap().iter().any(|p| {
+                glob::Pattern::new(p.as_str().unwrap())
+                    .unwrap()
+                    .matches(file)
+            })
+        };
+        for file in MOBILE_FILES {
+            assert!(starts(file), "{file}");
+        }
+        for file in NOT_MOBILE_FILES {
+            assert!(!starts(file), "{file}");
+        }
+    }
+
+    /// Runs the real `changes` script in a repository with two commits.
+    #[cfg(unix)]
+    mod script {
+        use super::*;
+        use std::path::Path;
+        use std::process::Command;
+
+        fn bash(dir: &Path, script: &str, env: &[(&str, &str)]) -> String {
+            let out = Command::new("bash")
+                .args(["--noprofile", "--norc", "-eo", "pipefail", "-c", script])
+                .current_dir(dir)
+                // Set inside a git hook; they would point git at the real repository.
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_INDEX_FILE")
+                .envs(env.iter().copied())
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        }
+
+        /// `before` and `after` are shell commands that make the two commits.
+        struct Repo(tempfile::TempDir);
+        impl Repo {
+            fn new(before: &str, after: &str) -> Self {
+                let dir = tempfile::tempdir().unwrap();
+                let script = format!(
+                    "git init -q repo; cd repo\n\
+                     git config user.email t@example.com; git config user.name t\n\
+                     git config commit.gpgsign false; git config core.hooksPath /dev/null\n\
+                     put() {{ mkdir -p \"$(dirname \"$1\")\"; printf '%s\\n' \"$2\" > \"$1\"; }}\n\
+                     put README x\n{before}\ngit add -A; git commit -qm a\n\
+                     put README y\n{after}\ngit add -A; git commit -qm b\n"
+                );
+                bash(dir.path(), &script, &[]);
+                Self(dir)
+            }
+
+            fn answer_for(&self, yml: &str, base: &str, path: &str) -> String {
+                let doc = parse(yml);
+                let step = doc["jobs"]["changes"]["steps"]
+                    .as_sequence()
+                    .unwrap()
+                    .iter()
+                    .find(|s| s["id"].as_str() == Some("scope"))
+                    .unwrap();
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let output = self.0.path().join("output");
+                std::fs::write(&output, "").unwrap();
+                let env = [
+                    ("BASE_SHA", base),
+                    ("GITHUB_OUTPUT", output.to_str().unwrap()),
+                    ("PATH", path),
+                ];
+                bash(
+                    &self.0.path().join("repo"),
+                    step["run"].as_str().unwrap(),
+                    &env,
+                );
+                std::fs::read_to_string(output).unwrap().trim().to_string()
+            }
+
+            fn base(&self) -> String {
+                let out = bash(&self.0.path().join("repo"), "git rev-parse HEAD~1", &[]);
+                out.trim().to_string()
+            }
+
+            fn answer(&self, yml: &str) -> String {
+                self.answer_for(yml, &self.base(), &std::env::var("PATH").unwrap())
+            }
+        }
+
+        fn change(file: &str, text: &str) -> Repo {
+            Repo::new("", &format!("put '{file}' '{text}'"))
+        }
+
+        /// No base, an unknown base and a failing git command must all start the job.
+        fn runs_when_unsure(yml: &str, yes: &str, no: &str, git_commands: &[&str]) {
+            use std::os::unix::fs::PermissionsExt;
+            let repo = change("docs/a.md", "x");
+            let path = std::env::var("PATH").unwrap();
+            assert_eq!(repo.answer(yml), no);
+            assert_eq!(repo.answer_for(yml, "", &path), yes);
+            assert_eq!(repo.answer_for(yml, &"1".repeat(40), &path), yes);
+            let base = repo.base();
+            for broken in git_commands {
+                let bin = tempfile::tempdir().unwrap();
+                let git = bin.path().join("git");
+                let fake = format!(
+                    "#!/bin/bash\nfor a in \"$@\"; do [ \"$a\" = {broken} ] && exit 128; done\n\
+                     PATH='{path}' exec git \"$@\"\n"
+                );
+                std::fs::write(&git, fake).unwrap();
+                std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+                let path = format!("{}:{path}", bin.path().display());
+                assert_eq!(repo.answer_for(yml, &base, &path), yes, "git {broken}");
+            }
+        }
+
+        #[test]
+        fn queue_scope_windows_script() {
+            let (yes, no) = ("windows=true", "windows=false");
+            runs_when_unsure(CI, yes, no, &["diff", "grep"]);
+
+            let lib = "crates/a/src/lib.rs";
+            assert_eq!(change(lib, "fn a() {}").answer(CI), no);
+            for code in [
+                "#[cfg(windows)]",
+                "#[cfg(unix)]",
+                "#[cfg(target_os = \"macos\")]",
+                "use std::os::fd::AsFd;",
+            ] {
+                assert_eq!(change(lib, code).answer(CI), yes, "{code}");
+            }
+            for file in [
+                "Cargo.lock",
+                "Cargo.toml",
+                "rust-toolchain.toml",
+                ".cargo/config.toml",
+                "patches/x",
+                "crates/workspace-hack/Cargo.toml",
+                "crates/a/build.rs",
+                ".github/actions/setup-rust/action.yml",
+                ".github/workflows/ci.yml",
+            ] {
+                assert_eq!(change(file, "x").answer(CI), yes, "{file}");
+            }
+            let manifest = "crates/a/Cargo.toml";
+            assert_eq!(change(manifest, "[package]").answer(CI), no);
+            let target = "[target.\"cfg(windows)\".dependencies]";
+            assert_eq!(change(manifest, target).answer(CI), yes);
+
+            // Platform code that exists but did not change does not count. Code that was
+            // deleted or moved away does.
+            let put = format!("put {lib} '#[cfg(windows)]'");
+            assert_eq!(Repo::new(&put, "").answer(CI), no);
+            assert_eq!(Repo::new(&put, &format!("rm {lib}")).answer(CI), yes);
+            let moved = format!("mkdir docs; mv {lib} docs/lib.txt");
+            assert_eq!(Repo::new(&put, &moved).answer(CI), yes);
+        }
+
+        #[test]
+        fn queue_scope_mobile_script() {
+            let (yes, no) = ("mobile=true", "mobile=false");
+            runs_when_unsure(MOBILE, yes, no, &["diff"]);
+            for file in MOBILE_FILES {
+                assert_eq!(change(file, "x").answer(MOBILE), yes, "{file}");
+            }
+            for file in NOT_MOBILE_FILES {
+                assert_eq!(change(file, "x").answer(MOBILE), no, "{file}");
+            }
+            let codegen = "crates/vox-codegen/src/a.rs";
+            let moved = format!("mkdir docs; mv {codegen} docs/a.rs");
+            let repo = Repo::new(&format!("put {codegen} x"), &moved);
+            assert_eq!(repo.answer(MOBILE), yes);
+        }
+    }
+}
