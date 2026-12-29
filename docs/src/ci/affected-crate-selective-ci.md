@@ -6,7 +6,7 @@ category: "CI & Quality"
 
 # Affected-Crate Selective CI
 
-> **Status (2026-12-29):** the "Affected crates" step of the `linux` job in
+> **Status (2026-12-29):** the "Affected crates" step of the `build` job in
 > `.github/workflows/ci.yml` picks the crates; the `tests` job runs them in up to five shards.
 > Tooling: `vox-cli-ci` (`crates/vox-cli-ci/src/affected.rs`, `affected_cmd.rs`); graph SSOT:
 > `contracts/ci/crate-graph.v1.json`.
@@ -69,7 +69,7 @@ The "Affected crates" step writes the final cargo arguments to the GitHub job st
 - The step runs the whole workspace when the output has no `full=false` line or no `affected_p_args` line.
 - A line that is there but empty means that nothing is selected. Clippy and the test shards are then skipped, and the required check still reports success.
 - Every diff that feeds a decision uses `--no-renames`, so a moved file counts at its old and its new path.
-- The `ui` and `gui-rust` jobs start without waiting for `linux`, so each has its own filter. `ci_workflow_contract` keeps the `gui-rust` filter in step with the reader map.
+- The `ui` and `gui-rust` jobs start without waiting for `build`, so each has its own filter. `ci_workflow_contract` keeps the `gui-rust` filter in step with the reader map.
 
 Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
@@ -78,7 +78,7 @@ Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 Every PR run also records what a **narrow rule** would have run: the changed crates plus their direct dependents, instead of the full closure. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
 
 - **Narrow rule** (`compute_narrow`): the same rule for each path as above. It adds the direct dependents of a changed crate, and readers without their dependents. All paths stay in `changed_paths`.
-- **Where:** the `linux` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
+- **Where:** the `build` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
 - **Miss:** a failed crate outside the narrow set (`misses`). `misses_beyond_closure` lists failed crates that even today's closure does not contain.
 - **Unscored is not clean:** a missing result, a failed setup script or a job that broke without a failed test puts the shard in `unscored_shards`. Count such a run as unknown.
 
@@ -90,7 +90,7 @@ git show origin/ci-metrics:shadow/2026-12-29.jsonl | jq -s '
    missed: map(select(any(.parts[]; .misses != [])) | {run_id, misses: [.parts[].misses[]]})}'
 ```
 
-A run without test jobs (no crate reads the change, or a failed `linux` job) has no parts and says nothing about the rule; check `jobs`.
+A run without test jobs (no crate reads the change, or a failed `build` job) has no parts and says nothing about the rule; check `jobs`.
 
 **Agents:** after CI edits run `cargo nextest run -p vox-cli-ci affected reader_map shadow narrow junit` and `cargo nextest run -p vox-cli --test ci_workflow_contract`.
 

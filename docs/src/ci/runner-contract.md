@@ -50,8 +50,10 @@ only once they are green:
 
 - **`vox ci pre-push`** (fast / `--complete` / `--full`) is the supported
   entry point and mirrors the `linux` leg's fast tier.
-- **`act pull_request -j linux`** runs the PR gate's heavy leg in Docker
-  when you want the real workflow rather than the tier.
+- **`act pull_request -j linux --artifact-server-path /tmp/act-artifacts`**
+  runs the PR gate's heavy leg in Docker when you want the real workflow
+  rather than the tier. It runs `build` first, which hands over its binaries
+  as an artifact.
 - For a single failing job, run that job's exact command (e.g.
   `cargo run -q -p vox-arch-check`) instead of re-pushing to see.
 
