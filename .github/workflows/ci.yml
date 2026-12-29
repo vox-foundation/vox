@@ -18,8 +18,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # A stalled checkout download gives up after 60 s and is retried (three tries),
-  # instead of hanging until the job's time limit.
+  # git gives up on a download slower than this, and actions/checkout then retries it.
+  # It does not catch every stall (one fetch still hung for 30 minutes, cause unknown), so
+  # each checkout step also has a 3-minute limit and a second attempt. Checkouts normally
+  # take under a minute.
   GIT_HTTP_LOW_SPEED_LIMIT: "1000" # bytes per second
   GIT_HTTP_LOW_SPEED_TIME: "60" # seconds
 
@@ -44,6 +46,15 @@ jobs:
         shell: bash
         run: echo "GATE_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
       - uses: ./.github/actions/install-linux-system-deps
@@ -279,6 +290,15 @@ jobs:
         shell: bash
         run: echo "GATE_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0   # some tests diff against origin/main or HEAD~1
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0   # some tests diff against origin/main or HEAD~1
       - uses: ./.github/actions/install-linux-system-deps
@@ -424,6 +444,15 @@ jobs:
         shell: bash
         run: echo "GATE_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
       - name: UI changed?
@@ -550,6 +579,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/setup-rust
         with:
           cache: "false"
@@ -567,6 +603,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
       - name: vox-gui inputs changed?
@@ -666,6 +711,17 @@ jobs:
       # hardened. persist-credentials:false avoids leaving the clone token in .git/config;
       # the push step below authenticates explicitly via PUSH_TOKEN.
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        timeout-minutes: 3
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
