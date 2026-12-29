@@ -42,13 +42,12 @@ pub const ROWS: &[Row] = &[
     (".aiignore", &["vox-cli-ci", "vox-orchestrator-mcp"], &[]),
     (".claude", &["vox-build-queue", "vox-cli-ci", "vox-cli-review", "vox-config", "vox-drift-check", "vox-effort-audit", "vox-ml-cli", "vox-openclaw-runtime", "vox-orchestrator-mcp", "vox-plugin-host"], &[]),
     (".coderabbit.yaml", &[], &[]),
-    (".config", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-telemetry", "vox-terminal-core", "voxup"], &[]),
     (".cursor", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-review", "vox-config", "vox-gamify", "vox-orchestrator-mcp", "vox-plugin-host"], &[]),
     (".cursorignore", &["vox-cli-ci", "vox-orchestrator-mcp"], &[]),
     (".devcontainer", &[], &[]),
     (".dockerignore", &[], &[]),
     (".editorconfig", &[], &[]),
-    (".env.example", &["vox-gui", "vox-orchestrator-mcp"], &[]),
+    (".env.example", &["vox-orchestrator-mcp"], &["vox-gui"]), // a name check
     (".git-blame-ignore-revs", &[], &[]),
     (".gitattributes", &["vox-cli-ci", "vox-graph-reader"], &[]),
     (".github", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-config", "vox-doc-inventory", "vox-doc-pipeline"], &[]),
@@ -58,7 +57,7 @@ pub const ROWS: &[Row] = &[
     (".markdownlint.jsonc", &[], &[]),
     (".planning", &[], &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-gui", "vox-orchestrator", "vox-orchestrator-mcp", "vox-populi"]), // temp folders and path prefixes; the real folder only with an opt-in variable (corpus), a live ignored test (populi) or a path from the caller (cli-research, orchestrator)
     (".superpowers", &[], &[]),
-    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-gui", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &[]),
+    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &["vox-gui"]), // folders in the home folder or a temp folder
     (".voxignore", &["vox-cli", "vox-cli-ci", "vox-doc-pipeline", "vox-project-scaffold", "vox-repository", "vox-vcs"], &[]),
     (".voxindexingignore", &[], &[]),
     (".vscode", &[], &[]),
@@ -85,7 +84,6 @@ pub const ROWS: &[Row] = &[
     ("ci", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-config", "vox-corpus", "vox-db", "vox-db-types", "vox-doc-pipeline", "vox-effort-audit", "vox-graph-reader", "vox-orchestrator", "vox-plugin-host", "vox-scientia", "vox-secrets", "vox-terminal-core"], &["vox-gui"]), // a command name and rule ids
     ("clients", &["vox-cli", "vox-cli-ci", "vox-cli-tests", "vox-graph-reader"], &[]),
     ("cliff.toml", &[], &[]),
-    ("clippy.toml", &[], &[]),
     ("contracts/README.md", &[], &[]),
     ("contracts/accounts", &["vox-repository"], &[]),
     ("contracts/aci", &["vox-orchestrator-mcp"], &[]),
@@ -98,7 +96,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/channels", &["vox-cli-ci"], &[]),
     ("contracts/channels.v1.yaml", &[], &[]),
     ("contracts/ci", &["vox-arch-check", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-graph-reader", "vox-orchestrator-mcp"], &[]),
-    ("contracts/cli", &["vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-doc-pipeline", "vox-gui", "vox-ml-cli", "vox-orchestrator-mcp"], &[]),
+    ("contracts/cli", &["vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-doc-pipeline", "vox-ml-cli", "vox-orchestrator-mcp"], &["vox-gui"]), // the running app reads it, but no test does
     ("contracts/code-audit", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-code-audit", "vox-compiler", "vox-config", "vox-rule-pack"], &["vox-gui"]), // a text field in a test
     ("contracts/codex-api.openapi.yaml", &["vox-cli", "vox-cli-ci"], &[]),
     ("contracts/communication", &["vox-orchestrator", "vox-orchestrator-mcp"], &[]),
@@ -109,7 +107,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/dei", &["vox-cli-core"], &[]),
     ("contracts/diagnostics", &[], &[]),
     ("contracts/distribution", &["vox-cli", "vox-cli-ci", "voxup"], &[]),
-    ("contracts/documentation", &["vox-cli", "vox-cli-ci", "vox-code-audit", "vox-doc-pipeline", "vox-gui", "vox-kb-facets", "vox-orchestrator-mcp", "vox-repository", "vox-search"], &[]),
+    ("contracts/documentation", &["vox-cli", "vox-cli-ci", "vox-code-audit", "vox-doc-pipeline", "vox-kb-facets", "vox-orchestrator-mcp", "vox-repository", "vox-search"], &["vox-gui"]), // a sample path in a test
     ("contracts/eval", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-codegen", "vox-corpus", "vox-integration-tests", "vox-ml-cli", "vox-orchestrator-mcp", "vox-publisher"], &[]),
     ("contracts/frontend", &["vox-cli", "vox-cli-ci", "vox-codegen"], &[]),
     ("contracts/gamify", &["vox-config", "vox-gamify"], &[]),
@@ -159,9 +157,9 @@ pub const ROWS: &[Row] = &[
     ("contracts/reports/research", &["vox-research-shim"], &[]),
     ("contracts/reports/research-eval", &["vox-cli-research"], &[]),
     ("contracts/reports/scaling-audit", &["vox-cli-ci"], &[]),
-    ("contracts/reports/scientia-v76-after-closure.v1.json", &["vox-cli-research", "vox-gui", "vox-orchestrator-mcp"], &[]),
+    ("contracts/reports/scientia-v76-after-closure.v1.json", &["vox-cli-research", "vox-orchestrator-mcp"], &["vox-gui"]), // a field in a fake reply
     ("contracts/reports/scientia-v76-audit.v1.schema.json", &["vox-cli-research"], &[]),
-    ("contracts/reports/scientia-v76-before-baseline.v1.json", &["vox-cli-research", "vox-gui", "vox-orchestrator-mcp"], &[]),
+    ("contracts/reports/scientia-v76-before-baseline.v1.json", &["vox-cli-research", "vox-orchestrator-mcp"], &["vox-gui"]), // a field in a fake reply
     ("contracts/reports/stdlib-coverage", &["vox-audit"], &[]),
     ("contracts/reports/test-inventory.v1.json", &["vox-cli", "vox-cli-ci"], &[]),
     ("contracts/reports/toestub-remediation", &["vox-cli-ci"], &[]),
@@ -180,7 +178,6 @@ pub const ROWS: &[Row] = &[
     ("contracts/terminal", &["vox-audit", "vox-cli", "vox-cli-research", "vox-corpus", "vox-doc-pipeline", "vox-orchestrator"], &[]),
     ("contracts/toestub", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-code-audit"], &[]),
     ("contracts/tokens", &["vox-codegen"], &["vox-cli"]), // a sample path in a test
-    ("contracts/toolchain", &["vox-cli", "vox-cli-ci", "voxup"], &[]),
     ("contracts/workflow", &["vox-workflow-runtime"], &[]),
     ("crates/_frozen.md", &["vox-doc-pipeline"], &[]),
     ("crates/_public.toml", &["vox-cli", "vox-cli-ci", "voxup"], &[]),
@@ -209,7 +206,7 @@ pub const ROWS: &[Row] = &[
     ("docs/i18n", &["vox-cli"], &[]),
     ("docs/news", &["vox-cli-ci", "vox-orchestrator", "vox-publisher"], &[]),
     ("docs/plans", &["vox-doc-pipeline"], &[]),
-    ("docs/src", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-codegen", "vox-corpus", "vox-diagram", "vox-doc-inventory", "vox-doc-pipeline", "vox-drift-check", "vox-gui", "vox-integration-tests", "vox-ml-cli", "vox-orchestrator-mcp", "vox-plugin-mens-candle-core", "vox-populi", "vox-publisher", "vox-repository", "vox-scientia", "vox-search", "vox-terminal-core", "vox-wire-format-validator"], &["vox-db", "vox-eval", "vox-kb-facets", "vox-orchestrator", "vox-plugin-host", "vox-test-harness"]), // database keys, path rules and help text; test-harness: a temp folder
+    ("docs/src", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-codegen", "vox-corpus", "vox-diagram", "vox-doc-inventory", "vox-doc-pipeline", "vox-drift-check", "vox-integration-tests", "vox-ml-cli", "vox-orchestrator-mcp", "vox-plugin-mens-candle-core", "vox-populi", "vox-publisher", "vox-repository", "vox-scientia", "vox-search", "vox-terminal-core", "vox-wire-format-validator"], &["vox-db", "vox-eval", "vox-gui", "vox-kb-facets", "vox-orchestrator", "vox-plugin-host", "vox-test-harness"]), // database keys, path rules and help text; test-harness: a temp folder; gui: sample paths, and a layers.toml in a temp folder
     ("docs/superpowers", &["vox-cli", "vox-cli-ci", "vox-codegen", "vox-doc-pipeline", "vox-orchestrator-mcp", "vox-search"], &[]),
     ("drift-patterns.toml", &["vox-drift-check"], &[]),
     ("examples", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-codegen", "vox-compiler", "vox-corpus", "vox-doc-pipeline", "vox-drift-check", "vox-eval", "vox-integration-tests", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-populi", "vox-repository", "vox-research-shim", "vox-rn-codegen", "vox-workflow-runtime"], &["vox-db", "vox-gui", "vox-orchestrator-types", "vox-telemetry"]), // sample paths in memory
@@ -217,7 +214,7 @@ pub const ROWS: &[Row] = &[
     ("infra", &["vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-deploy-codegen", "vox-orchestrator-queue"], &[]),
     ("lefthook.yml", &["vox-build-queue", "vox-cli", "vox-cli-ci"], &[]),
     ("mens", &["vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-corpus", "vox-effort-route", "vox-eval", "vox-gui", "vox-integration-tests", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-mens-candle-cuda", "vox-plugin-mens-candle-metal", "vox-populi", "vox-search", "vox-speech", "vox-telemetry-otlp", "vox-workflow-runtime"], &["vox-actor-runtime", "vox-config", "vox-db", "vox-gamify", "vox-orchestrator-types", "vox-plugin-host", "vox-repository", "vox-scaling-policy", "vox-terminal-core"]), // model names such as `mens/x`, a label, or a default output path that no test opens
-    ("packaging", &[], &[]),
+    ("packaging", &[], &["vox-cli-ci"]), // a sample path in tests
     ("patches/README.md", &[], &[]),
     ("patches/aegis-0.9.8", &["vox-cli", "vox-codegen", "vox-corpus", "vox-db", "vox-gamify", "vox-gui", "vox-integration-tests", "vox-orchestrator", "vox-package", "vox-plugin-populi-mesh", "vox-populi", "vox-research-shim", "vox-scientia", "vox-secrets", "vox-sql", "vox-workflow-runtime"], &[]),
     ("patches/candle-core-0.10.2", &["vox-cli", "vox-ml-cli", "vox-plugin-mens-candle-core", "vox-plugin-mens-candle-cuda", "vox-plugin-mens-candle-metal", "vox-plugin-speech", "vox-populi", "vox-quantize"], &[]),
@@ -228,7 +225,7 @@ pub const ROWS: &[Row] = &[
     ("patches/webview2-com-sys-0.38.2", &[], &[]),
     ("rustfmt.toml", &["vox-cli"], &[]),
     ("scripts", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-compiler", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-graph-reader", "vox-ml-cli", "vox-openclaw-runtime", "vox-rn-codegen", "vox-speech", "vox-terminal-core"], &["vox-gui", "vox-orchestrator-types", "vox-scientia"]), // sample paths, temp folders, and the `scripts` field of package.json
-    ("tests", &["vox-arch-check", "vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-cli-tests", "vox-code-audit", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-diagram", "vox-doc-pipeline", "vox-drift-check", "vox-effort-audit", "vox-effort-route", "vox-eval", "vox-graph-reader", "vox-gui", "vox-integration-tests", "vox-langtool", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-browser", "vox-populi", "vox-publisher", "vox-scientia", "vox-search"], &[]),
+    ("tests", &["vox-arch-check", "vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-cli-tests", "vox-code-audit", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-diagram", "vox-doc-pipeline", "vox-drift-check", "vox-effort-audit", "vox-effort-route", "vox-eval", "vox-graph-reader", "vox-integration-tests", "vox-langtool", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-browser", "vox-populi", "vox-publisher", "vox-scientia", "vox-search"], &["vox-gui"]), // one recording, opened only when a speech model is installed, which CI does not have
     ("tools", &["vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-doc-pipeline", "vox-eval", "vox-llm-egress", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-host", "vox-research-shim", "vox-scientia"], &["vox-gui"]), // a JSON field in a test
     ("tree-sitter-vox", &["vox-cli-ci", "vox-cli-review", "vox-grammar-export"], &[]),
     ("vox-agent.json", &[], &[]),

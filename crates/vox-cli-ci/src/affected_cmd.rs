@@ -495,11 +495,17 @@ fn write_json(path: &str, value: &impl Serialize) -> Result<(), String> {
     std::fs::write(path, json + "\n").map_err(|e| format!("{path}: {e}"))
 }
 
+/// An unreadable input is an error. A default would look like "nothing changed" or "no crates".
+fn read_inputs(changed: &str, graph: &str) -> Result<(Vec<String>, CrateGraph), String> {
+    let list = read_list(changed).map_err(|e| format!("{changed}: {e}"))?;
+    let raw = std::fs::read_to_string(graph).map_err(|e| format!("{graph}: {e}"))?;
+    let parsed = serde_json::from_str(&raw).map_err(|e| format!("{graph}: {e}"))?;
+    Ok((list, parsed))
+}
+
 /// `--shadow-plan-out`: unreadable inputs are errors, so a wrong plan is never written.
 fn run_shadow_plan(changed: &str, graph: &str, ran: &str, out: &str) -> Result<(), String> {
-    let changed = read_list(changed).map_err(|e| format!("{changed}: {e}"))?;
-    let raw = std::fs::read_to_string(graph).map_err(|e| format!("{graph}: {e}"))?;
-    let graph: CrateGraph = serde_json::from_str(&raw).map_err(|e| format!("{graph}: {e}"))?;
+    let (changed, graph) = read_inputs(changed, graph)?;
     let plan = shadow_plan(changed, &graph, ran);
     write_json(out, &plan)?;
     println!(
@@ -600,11 +606,13 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
         };
     }
 
-    let changed = read_list(&changed_path).unwrap_or_default();
-
-    let graph: CrateGraph =
-        serde_json::from_str(&std::fs::read_to_string(&graph_path).unwrap_or_default())
-            .unwrap_or_default();
+    let (changed, graph) = match read_inputs(&changed_path, &graph_path) {
+        Ok(inputs) => inputs,
+        Err(e) => {
+            eprintln!("::error::{e}");
+            return 1;
+        }
+    };
 
     let path_flags = crate::affected::compute_path_flags(&changed);
     let aff = crate::affected::compute_affected(&changed, &graph.crates);
@@ -661,8 +669,8 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
             .filter(|w| w[0] == "--exclude")
             .map(|w| w[1].clone())
             .collect();
-        // Fail closed like ci.yml: an empty affected set means the whole workspace.
-        let pool: Vec<String> = if full || closure.is_empty() {
+        // An empty set that is not `full` means that nothing reads the changed files.
+        let pool: Vec<String> = if full {
             graph.crates.keys().cloned().collect()
         } else {
             closure.iter().cloned().collect()
@@ -754,52 +762,104 @@ mod tests {
         assert_eq!(all.len(), 4);
     }
 
-    /// R1: EXAMPLES_CONSUMERS (seeded by compute_affected for `examples/`
-    /// changes) must survive into the emitted `-p` args, not just the
-    /// `file_to_crate`-derived seeds. vox-compiler is one of the consumers
-    /// but is not itself named by any changed file here.
-    #[test]
-    fn examples_change_pulls_examples_consumers_into_p_args() {
+    /// Runs the command as CI does. `None` leaves that input file out.
+    fn select(changed: Option<&str>, graph: Option<&str>) -> (i32, Vec<String>) {
         let dir = tempfile::tempdir().expect("tempdir");
-        let crates: std::collections::BTreeMap<String, Vec<String>> =
-            crate::affected::EXAMPLES_CONSUMERS
-                .iter()
-                .map(|c| (c.to_string(), Vec::new()))
-                .collect();
-        let graph = super::CrateGraph {
-            schema_version: 1,
-            crates,
-        };
-        let graph_path = dir.path().join("graph.json");
-        std::fs::write(&graph_path, serde_json::to_string(&graph).unwrap()).unwrap();
-
-        let changed_path = dir.path().join("changed.txt");
-        std::fs::write(
-            &changed_path,
-            "crates/vox-cli/src/main.rs\nexamples/golden/foo.vox\n",
-        )
-        .unwrap();
-
-        let out_path = dir.path().join("gh_output.txt");
-        let code = run_affected_cmd(&[
-            "affected-crates".into(),
-            "--changed".into(),
-            changed_path.to_string_lossy().into_owned(),
-            "--graph".into(),
-            graph_path.to_string_lossy().into_owned(),
-            "--github-output".into(),
-            out_path.to_string_lossy().into_owned(),
-        ]);
-        assert_eq!(code, 0);
-        let out = std::fs::read_to_string(&out_path).unwrap();
-        let p_args_line = out
-            .lines()
-            .find(|l| l.starts_with("affected_p_args="))
-            .expect("affected_p_args line");
-        assert!(
-            p_args_line.contains("-p vox-compiler"),
-            "expected -p vox-compiler in {p_args_line:?}"
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        for (name, text) in [("changed.txt", changed), ("graph.json", graph)] {
+            if let Some(text) = text {
+                std::fs::write(at(name), text).unwrap();
+            }
+        }
+        let code = run_affected_cmd(
+            &[
+                "--changed",
+                &at("changed.txt"),
+                "--graph",
+                &at("graph.json"),
+                "--github-output",
+                &at("out"),
+                "--shards",
+                "5",
+                "--exclude",
+                "vox-gui",
+            ]
+            .map(String::from),
         );
+        let out = std::fs::read_to_string(at("out")).unwrap_or_default();
+        (code, out.lines().map(String::from).collect())
+    }
+
+    const GRAPH: &str = include_str!("../../../contracts/ci/crate-graph.v1.json");
+
+    #[test]
+    fn affected_cmd_fails_on_an_unreadable_input() {
+        let list = Some("crates/vox-db/src/lib.rs");
+        assert_eq!(select(list, Some(GRAPH)).0, 0);
+        for (what, changed, graph) in [
+            ("no list", None, Some(GRAPH)),
+            ("no graph", list, None),
+            ("malformed graph", list, Some("not json")),
+        ] {
+            assert_eq!(select(changed, graph), (1, vec![]), "{what}");
+        }
+        // The message names the file.
+        let readable = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+        for (changed, graph, named) in [
+            ("/no/such/list", readable, "/no/such/list"),
+            (readable, "/no/such/graph", "/no/such/graph"),
+            (readable, readable, readable),
+        ] {
+            let err = super::read_inputs(changed, graph).err().unwrap();
+            assert!(err.contains(named), "{err}");
+        }
+    }
+
+    #[test]
+    fn affected_cmd_selects_nothing_for_a_path_without_readers() {
+        let (code, out) = select(Some("packaging/x\n"), Some(GRAPH));
+        assert_eq!(code, 0);
+        for line in [
+            "full=false",
+            "affected_p_args=",
+            "shard_list=[]",
+            "shard_1_p_args=",
+        ] {
+            assert!(out.iter().any(|l| l == line), "{line}: {out:?}");
+        }
+    }
+
+    #[test]
+    fn affected_cmd_puts_every_crate_into_a_shard_when_nothing_is_known() {
+        let graph: super::CrateGraph = serde_json::from_str(GRAPH).unwrap();
+        for list in ["", "brand-new/x\n"] {
+            let (code, out) = select(Some(list), Some(GRAPH));
+            assert_eq!(code, 0);
+            assert!(out.iter().any(|l| l == "full=true"), "{list:?}: {out:?}");
+            let crates: usize = out
+                .iter()
+                .filter(|l| l.starts_with("shard_") && l.contains("_p_args="))
+                .map(|l| l.matches("-p ").count())
+                .sum();
+            assert_eq!(crates, graph.crates.len() - 1, "all but vox-gui");
+        }
+    }
+
+    #[test]
+    fn affected_cmd_puts_readers_into_p_args() {
+        for (changed, reader) in [
+            ("examples/golden/foo.vox", "vox-compiler"),
+            ("docs/src/reference/cli.md", "vox-doc-pipeline"),
+            ("crates/_public.toml", "voxup"),
+        ] {
+            let (code, out) = select(Some(changed), Some(GRAPH));
+            assert_eq!(code, 0, "{changed}");
+            let args = out
+                .iter()
+                .find_map(|l| l.strip_prefix("affected_p_args="))
+                .unwrap();
+            assert!(args.split(' ').any(|w| w == reader), "{changed}: {args}");
+        }
     }
 
     const ONE_FAILURE: &str = include_str!("../tests/fixtures/shadow/one-failure.xml");
@@ -880,7 +940,7 @@ mod tests {
 
     #[test]
     fn shadow_empty_narrow_set_misses_every_failure() {
-        let part = shadow_shard(Some("docs/a.md"), Some(ONE_FAILURE), "failure");
+        let part = shadow_shard(Some("packaging/x"), Some(ONE_FAILURE), "failure");
         assert_eq!(part["misses"], serde_json::json!(["vox-compiler"]));
     }
 
@@ -932,7 +992,7 @@ mod tests {
         .unwrap();
         let changed = vec![
             "crates/vox-db/src/lib.rs".to_string(),
-            "docs/a.md".to_string(),
+            "packaging/x".to_string(),
         ];
         let set = |names: &[&str]| {
             names

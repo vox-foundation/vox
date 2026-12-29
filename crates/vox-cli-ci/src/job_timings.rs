@@ -381,7 +381,8 @@ fn whole_workspace_share(
 ) -> WholeWorkspace {
     let full = commits
         .iter()
-        .filter(|paths| compute_affected(paths, graph) == Affected::Full)
+        // A commit without paths has no diff to judge; the rule itself calls an empty list full.
+        .filter(|paths| !paths.is_empty() && compute_affected(paths, graph) == Affected::Full)
         .count();
     WholeWorkspace {
         full,
@@ -485,6 +486,7 @@ pub fn run_report(
             "--first-parent",
             "-m",
             "-z",
+            "--no-renames",
             "--name-only",
             "--format=%x01",
             &format!("--since={commits_since}T00:00:00Z"),
@@ -759,13 +761,15 @@ mod tests {
     #[test]
     fn report_share_counts_commits_that_force_the_whole_workspace() {
         // The shape of `git log -z --name-only --format=%x01`, with a non-ASCII path.
-        let log =
-            "\u{1}\0\nCargo.lock\0docs/a.md\0\0\u{1}\0\ncrates/a/src/é.rs\0\0\u{1}\0\ndocs/b.md\0";
+        let log = "\u{1}\0\nCargo.lock\0packaging/a\0\0\u{1}\0\ncrates/a/src/é.rs\0\0\u{1}\0\npackaging/b\0";
         let commits = parse_commit_paths(log);
-        assert_eq!(commits[0], ["Cargo.lock", "docs/a.md"]);
+        assert_eq!(commits[0], ["Cargo.lock", "packaging/a"]);
         assert_eq!(commits[1], ["crates/a/src/é.rs"]);
-        let share = whole_workspace_share(&commits, &BTreeMap::new());
+        let graph = BTreeMap::from([("a".to_string(), vec![])]);
+        let share = whole_workspace_share(&commits, &graph);
         assert_eq!((share.full, share.commits), (1, 3));
+        let empty = whole_workspace_share(&[vec![]], &graph);
+        assert_eq!((empty.full, empty.commits), (0, 1));
         let none = whole_workspace_share(&parse_commit_paths(""), &BTreeMap::new());
         assert_eq!((none.commits, none.percent), (0, None));
     }

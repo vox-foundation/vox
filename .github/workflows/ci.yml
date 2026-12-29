@@ -107,9 +107,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${BASE_SHA:-}" ]; then
-            git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed-for-matrix.txt || true
+            git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed-for-matrix.txt || true
           else
-            git diff --name-only HEAD~1...HEAD > /tmp/changed-for-matrix.txt || true
+            git -c core.quotepath=off diff --no-renames --name-only HEAD~1...HEAD > /tmp/changed-for-matrix.txt || true
           fi
           ./target/debug/vox ci ci-changes --paths /tmp/changed-for-matrix.txt --github-output "$GITHUB_OUTPUT"
           {
@@ -148,16 +148,9 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$BASE_SHA" ] || { echo "::error::no base SHA"; exit 1; }
-          git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt
-          # Generated reports (contracts/reports/) are verified by the fast tier's ssot-drift
-          # above; a diff confined to them needs no clippy or tests. A file, not a pipe: under
-          # pipefail a `grep -q` that exits early would SIGPIPE the producer and skip tests.
-          grep -v '^contracts/reports/' /tmp/changed.txt > /tmp/changed-src.txt || true
-          if ! grep -qE '^(crates/|Cargo\.(toml|lock)|\.cargo/|rust-toolchain\.toml|contracts/|\.config/|examples/|\.github/workflows/)' /tmp/changed-src.txt; then
-            echo "No Rust changes — clippy/tests skipped."
-            echo "p_args=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt
+          # No path filter here: `affected.rs` holds the only rule, with the reader map for paths
+          # outside the crates. An unknown path and an empty list are `full` there.
           # --shards: crate-level groups balanced by size; each test shard compiles and runs only
           # its own group (hash-partition shards each compiled every test binary, 17-19 min).
           ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
@@ -165,8 +158,9 @@ jobs:
             --shards 5 --exclude vox-gui
           full=$(grep -E '^full=' /tmp/affected.out | tail -1 | cut -d= -f2 || true)
           args=$(grep -E '^affected_p_args=' /tmp/affected.out | tail -1 | cut -d= -f2- || true)
-          # Fail closed: anything but an explicit non-empty affected set → whole workspace.
-          if [ "$full" != "false" ] || [ -z "$(echo "$args" | xargs)" ]; then
+          # Fail closed: without an explicit `full=false` and an args line → whole workspace.
+          # An args line that is there but empty means that nothing reads the changed files.
+          if [ "$full" != "false" ] || ! grep -q '^affected_p_args=' /tmp/affected.out; then
             args="--workspace --exclude vox-gui"
           fi
           # vox-gui needs ui/dist + sidecar files (tauri-build); the `gui-rust` job tests it.
@@ -463,8 +457,8 @@ jobs:
         run: |
           # Fail closed: an empty base or a git error runs the UI tests.
           # The orch_daemon file is listed because a vitest reads it.
-          if [ -n "$BASE_SHA" ] && git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
-             && ! grep -qE '^crates/vox-gui/|^crates/vox-orchestrator/src/orch_daemon/mod\.rs$' /tmp/changed.txt; then
+          if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && ! grep -qE '^crates/vox-gui/|^crates/vox-orchestrator/src/orch_daemon/mod\.rs$|^\.github/(workflows/ci\.yml$|actions/)' /tmp/changed.txt; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -597,6 +591,7 @@ jobs:
 
   # The other jobs exclude vox-gui (tauri-build needs ui/dist and the sidecar files). Its
   # tests also read gate policy, contracts and populi/orchestrator code, so those trigger it.
+  # ci_workflow_contract keeps the filter in step with the vox-gui rows of the reader map.
   gui-rust:
     name: vox-gui Rust tests (runs only when its inputs change)
     runs-on: ubuntu-latest
@@ -621,8 +616,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           # Fail closed: an empty base or a git error runs the tests.
-          if [ -n "$BASE_SHA" ] && git diff --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
-             && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|mens/config/|contracts/(gui|mens|reports/mens)/|Cargo\.lock$|\.github/workflows/ci\.yml$)' /tmp/changed.txt; then
+          if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|(mens|apps|patches/aegis-0\.9\.8)/|contracts/(gui|mens|operations)/|contracts/reports/mens|Vox\.toml$|Cargo\.lock$|\.github/(workflows/ci\.yml$|actions/))' /tmp/changed.txt; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
