@@ -152,6 +152,10 @@ pub struct HarnessV97Config {
     /// Optional paths to sealed `TrainingRecordV2` JSONL snapshots produced by `vox learner run` (`LEARN-04`).
     #[serde(default)]
     pub learner_snapshot_paths: Vec<PathBuf>,
+    /// Root for the GSD harvest (skills and `.planning`), if it is not `repo_root`. The tests
+    /// set it, so that they do not depend on the planning files of this repository.
+    #[serde(default)]
+    pub gsd_root: Option<PathBuf>,
 }
 
 impl Default for HarnessV97Config {
@@ -164,6 +168,7 @@ impl Default for HarnessV97Config {
             max_approx_tokens: 1850,
             seed: 42,
             learner_snapshot_paths: Vec::new(),
+            gsd_root: None,
         }
     }
 }
@@ -2469,7 +2474,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         &mut dropped_schema_invalid,
     ));
     all_candidates.extend(collect_gsd_workflow_candidates(
-        &cfg.repo_root,
+        cfg.gsd_root.as_ref().unwrap_or(&cfg.repo_root),
         &mut dropped_schema_invalid,
     ));
     all_candidates.extend(collect_error_recovery_candidates(
@@ -2707,6 +2712,31 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     })
 }
 
+/// A small fixed `.planning` folder for the harness corpus tests.
+#[cfg(test)]
+pub(crate) fn gsd_fixture() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let phase = dir.path().join(".planning/phases/01-sample-phase");
+    fs::create_dir_all(&phase).expect("create phase folder");
+    for (path, text) in [
+        (
+            dir.path().join(".planning/PROJECT.md"),
+            "# Sample project\n\nA small project for tests.\n",
+        ),
+        (
+            phase.join("01-01-PLAN.md"),
+            "# Plan 01\n\nTask 1: write the parser.\nTask 2: test the parser.\n",
+        ),
+        (
+            phase.join("01-01-SUMMARY.md"),
+            "# Summary 01\n\nThe parser works. Lesson: test empty input first.\n",
+        ),
+    ] {
+        fs::write(path, text).expect("write fixture file");
+    }
+    dir
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2857,9 +2887,11 @@ mod tests {
             .to_path_buf();
         let tmp = tempfile::tempdir().expect("tempdir");
 
+        let gsd = gsd_fixture();
         let cfg = HarnessV97Config {
             repo_root: repo_root.clone(),
             out_dir: tmp.path().to_path_buf(),
+            gsd_root: Some(gsd.path().to_path_buf()),
             ..Default::default()
         };
         let prov = build_harness_v97_corpus(&cfg).expect("build_harness_v97_corpus");
@@ -2913,6 +2945,7 @@ mod tests {
         let mut saw_json = false;
         let mut saw_tool_response = false;
         let mut refusal_count = 0usize;
+        let mut saw_plan = false;
 
         for line in mono_raw.lines() {
             let v: Value = serde_json::from_str(line).expect("valid jsonl");
@@ -2932,6 +2965,14 @@ mod tests {
                     "refusal row must not parse as a tool call: {resp}"
                 );
             }
+            if v["task_family"].as_str() == Some("gsd_workflow") {
+                let source = Path::new(v["source"].as_str().unwrap());
+                assert!(
+                    source.starts_with(gsd.path()),
+                    "GSD rows must come from the fixture, not from this repository: {source:?}"
+                );
+                saw_plan |= source.ends_with("01-01-PLAN.md");
+            }
             if resp.contains("<function=") {
                 saw_xml = true;
             }
@@ -2943,6 +2984,7 @@ mod tests {
             }
         }
         assert_eq!(refusal_count, prov.out_of_scope_refusal_rows);
+        assert!(saw_plan, "the fixture's plan must become a row");
         assert!(saw_xml, "mono corpus must include XML tool_call format");
         assert!(saw_json, "mono corpus must include JSON tool_call format");
         assert!(
@@ -3067,10 +3109,12 @@ mod tests {
         )
         .expect("write learner snapshot");
 
+        let gsd = gsd_fixture();
         let cfg = HarnessV97Config {
             repo_root,
             out_dir: tmp.path().join("out"),
             learner_snapshot_paths: vec![snap_path],
+            gsd_root: Some(gsd.path().to_path_buf()),
             ..Default::default()
         };
         let prov = build_harness_v97_corpus(&cfg).expect("build harness v97 with live_session");
