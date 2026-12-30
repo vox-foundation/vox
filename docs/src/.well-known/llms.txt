@@ -17,6 +17,11 @@
 - [Operator Precedence Reference](https://voxlang.org/reference/ref-operator-precedence/): Operator precedence and associativity tables
 - [Parser Feature Matrix](https://voxlang.org/reference/parser-feature-matrix/): Implemented language syntax and grammar features
 
+## Surface References
+- [MCP tool reference](https://voxlang.org/reference/mcp-tool-registry-contract/): every MCP tool, its schema and contract
+- [GUI navigation](https://voxlang.org/reference/gui-navigation/): desktop app surfaces and how to reach them
+- [CLI reference](https://voxlang.org/reference/cli/): all `vox` subcommands
+
 ## Architecture & System SSOTs
 - [Wire Format v1 SSOT](https://voxlang.org/architecture/wire-format-v1-ssot/): Network protocol wire format specification
 - [Frontend Surface Ownership](https://voxlang.org/reference/frontend-surface-ownership/): UI and GUI surface boundaries and ownership
@@ -43,9 +48,6 @@
 - Docs: 0 CLI commands, 0 MCP tools, 0 GUI surfaces
 - Platform (other): 63 CLI commands, 149 MCP tools, 3 GUI surfaces
 
-- [MCP tool reference](https://voxlang.org/reference/mcp-tool-registry-contract/): every MCP tool, its schema and contract
-- [GUI navigation](https://voxlang.org/reference/gui-navigation/): desktop app surfaces and how to reach them
-- [CLI reference](https://voxlang.org/reference/cli/): all `vox` subcommands
 - [Capability index JSON](https://github.com/vox-foundation/vox/blob/main/contracts/capabilities/capability-index.v1.json): the machine-readable index this section is generated from
 
 Query it: `vox explain <thing>`, `vox features --domain <d>`, MCP `vox_capability_explain` / `vox_capability_features`.
