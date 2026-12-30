@@ -16,8 +16,9 @@ name: Docs Self-Heal
 #   back via bounded `git show`) and runs `scripts/docs-fix-drafts.vox` (<= 3
 #   `bot/doc-self-heal-<docs area>` Draft PRs, many pages each) strictly when Golden Drift Benchmark
 #   `promotion_eligible == 'true'`.
-# - Draft PRs only; never auto-merged. Uses `github.token` so draft pushes
-#   never stampede `pull_request` CI.
+# - Draft PRs only; never auto-merged. Only the step that opens them uses
+#   `SSOT_AUTOREGEN_TOKEN` (this repo bars `github.token` from creating PRs), so
+#   each draft runs `pull_request` CI; the <= 3 PR cap bounds that cost.
 
 on:
   schedule:
@@ -347,7 +348,7 @@ jobs:
         env:
           PROMOTION_ELIGIBLE: ${{ needs.verify-claims-readonly.outputs.promotion_eligible }}
           DRY_RUN: ${{ inputs.dry_run == true }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
