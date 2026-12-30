@@ -53,6 +53,9 @@ class <%= klass %> < Formula
 <% binaries.each_with_index do |bin, i| -%>
 <% if i.zero? -%>
     bin.install "<%= bin %>"
+<% if bin == "vox" -%>
+    bin.install "vox-orchestrator-d" if File.exist?("vox-orchestrator-d")
+<% end -%>
 <% else -%>
     resource("<%= bin %>").stage { bin.install "<%= bin %>" }
 <% end -%>
