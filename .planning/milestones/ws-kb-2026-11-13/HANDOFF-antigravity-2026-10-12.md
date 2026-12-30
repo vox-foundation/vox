@@ -26,7 +26,7 @@ mark it ready for review unless the user explicitly asks.
 
 | Thing | Value |
 |---|---|
-| Repo worktree (work ONLY here) | `/Users/brbrainerd/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826` |
+| Repo worktree (work ONLY here) | `/workspace/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826` |
 | Branch | `claude/vox-knowledge-base-research-2964d2` (tracks `origin/<same name>`) |
 | PR | https://github.com/vox-foundation/vox/pull/645, **draft**, base `main` |
 | GSD workstream | `kb` (every GSD command takes `--ws kb`) |

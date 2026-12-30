@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/009-populi-hosted-baas.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/009-populi-hosted-baas.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

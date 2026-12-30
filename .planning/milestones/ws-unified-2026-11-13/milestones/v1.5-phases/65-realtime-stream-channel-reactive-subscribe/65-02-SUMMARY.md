@@ -13,7 +13,7 @@ requirements-completed:
 
 ## Accomplishments
 - **Managed `ProcessRun` & Progress-Bar Frame Splitting (`STREAM-03`)**:
-  - Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
+  - Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
   - Properly distinguishes `\r` in-place progress frames (`tqdm`, FFmpeg `frame=... fps=...`) from `\n` / `\r\n` log lines while bounding memory to 5,000 events.
 
 ## Verification

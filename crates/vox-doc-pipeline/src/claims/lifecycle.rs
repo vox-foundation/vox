@@ -522,7 +522,6 @@ fn triage_corpus_lifecycle_inner(
             }
             if rel_str.starts_with("docs/src/architecture/history/")
                 || rel_str.starts_with("docs/src/architecture/planning-meta/")
-                || rel_str.starts_with("docs/src/architecture/fableforge-impl/")
             {
                 demotion_reasons.push("historical-subdirectory".to_string());
             }

@@ -212,23 +212,23 @@ Synthesized from SPEC classifications. `type` is a best-effort bucketing into ap
 - content: Governance SSOT for Vox feature sprawl limits: max 40 workspace crates, 50 kLOC compiler limit, projection-parity drift gate, crate modularization policy.
 - scope: crate sprawl limits, LOC budgets, projection parity, feature governance
 
-## FFScript Linter Engine Design (T-046)
-- source: docs/src/architecture/ffscript-linter-design-2026.md
+## external-dsl Linter Engine Design (T-046)
+- source: docs/src/architecture/external-dsl-linter.md
 - type: api-contract
-- content: TypeScript interface spec for pluggable FFScript linter: LintRule shape, 10+ default rules, severity levels, autofix, integration points with publish gate and CLI.
+- content: TypeScript interface spec for pluggable external-dsl linter: LintRule shape, 10+ default rules, severity levels, autofix, integration points with publish gate and CLI.
 - scope: linter engine, lint rules, validation, publish gate, TypeScript interface
 
-## FFScript Mutation API Spec (T-041)
-- source: docs/src/architecture/ffscript-mutation-api-spec-2026.md
+## external-dsl Mutation API Spec (T-041)
+- source: docs/src/architecture/external-dsl-mutations.md
 - type: api-contract
-- content: Full TypeScript interface for FFScriptDoc mutation API: 15 methods, branded types, JSON-Patch undo/redo, error hierarchy, Immer internals, Convex integration pattern.
-- scope: mutation API, FFScriptDoc, undo/redo, JSON Patch, type safety
+- content: Full TypeScript interface for external-dslDoc mutation API: 15 methods, branded types, JSON-Patch undo/redo, error hierarchy, Immer internals, Convex integration pattern.
+- scope: mutation API, external-dslDoc, undo/redo, JSON Patch, type safety
 
-## FFScript Panel Schema Spec (v0.2.0)
-- source: docs/src/architecture/ffscript-panel-schema-spec-2026.md
+## external-dsl Panel Schema Spec (v0.2.0)
+- source: docs/src/architecture/external-dsl-panel.md
 - type: schema
-- content: Authoritative Zod schema for Panel type in FFScript v0.2.0: aspect ratio, backgrounds, placements, bubbles, content rating, invariants, and v0.1→v0.2 migration.
-- scope: Panel schema, Zod validation, FFScript types, content rating, aspect ratio
+- content: Authoritative Zod schema for Panel type in external-dsl v0.2.0: aspect ratio, backgrounds, placements, bubbles, content rating, invariants, and v0.1→v0.2 migration.
+- scope: Panel schema, Zod validation, external-dsl types, content rating, aspect ratio
 
 ## Git Concurrency Policy
 - source: docs/src/architecture/git-concurrency-policy.md

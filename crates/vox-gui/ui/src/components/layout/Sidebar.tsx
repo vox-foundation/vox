@@ -457,7 +457,7 @@ export function Sidebar({
       }}
     >
       <div className="flex h-full min-h-0 flex-col px-2 pt-2.5 pb-2 overflow-hidden">
-        {/* Gigme-style Brand & Collapse/Expand Header */}
+        {/* Collapsible Brand & Collapse/Expand Header */}
         <div
           className={`vox-sidebar-header flex items-center ${
             collapsed ? 'justify-center px-1 pb-2.5' : 'justify-between px-2 pb-2.5'

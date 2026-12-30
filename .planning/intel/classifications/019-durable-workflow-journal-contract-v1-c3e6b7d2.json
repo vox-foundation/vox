@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/019-durable-workflow-journal-contract-v1.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/019-durable-workflow-journal-contract-v1.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

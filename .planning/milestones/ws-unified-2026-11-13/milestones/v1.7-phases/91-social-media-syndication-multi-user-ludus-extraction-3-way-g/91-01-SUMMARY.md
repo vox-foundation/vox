@@ -13,10 +13,10 @@ tech-stack:
   patterns: ["Transactional outbox with FOR UPDATE SKIP LOCKED and SHA-256 idempotency keys"]
 key-files:
   created:
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-syndication/Cargo.toml
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-syndication/src/lib.rs
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-syndication/src/outbox.rs
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-syndication/src/adapters/mod.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-syndication/Cargo.toml
+    - /workspace/dev/vox-ops/crates/vox-ops-syndication/src/lib.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-syndication/src/outbox.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-syndication/src/adapters/mod.rs
   modified: []
 key-decisions:
   - "Hosted all 9 live social OAuth/webhook adapters and rate-limit windows inside vox-ops-syndication so local CLI binaries never require live social refresh tokens."
@@ -37,4 +37,4 @@ completed: 2026-10-19
 - Implemented `SyndicationOutboxStore`, `CLAIM_OUTBOX_BATCH_SQL` (`FOR UPDATE SKIP LOCKED`), `ENQUEUE_OUTBOX_SQL` (`ON CONFLICT (idempotency_key) DO NOTHING`), exponential backoff, and `DeliveryReceiptRow` recording in `crates/vox-ops-syndication/src/outbox.rs`.
 
 ## Verification
-- `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-syndication` — passed.
+- `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-syndication` — passed.

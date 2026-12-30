@@ -246,7 +246,7 @@ async fn run_research_emits_scientia_events() {
 }
 
 #[tokio::test]
-#[ignore = "requires live web (SearXNG/DDG/Tavily) and optional API keys — owner: orchestrator sunset: 2026-12-31"]
+#[ignore = "requires live web (SearXNG/DDG/Tavily) and optional API keys — owner: orchestrator sunset: 2027-06-30"]
 async fn run_research_live_web_may_return_sources() {
     let query = ResearchQuery {
         query: "Rust programming language official website".into(),

@@ -9,7 +9,7 @@ completed: 2026-12-25
 
 ## Built
 - `crates/vox-vcs/src/jj_git_sync.rs` (`reconcile_colocated_git`, `annotate_file`) + `crates/vox-vcs/tests/jj_colocated_git_import_ddd.rs` (committed in `7dbec6537`).
-- Migrated [vcs.rs](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/vcs.rs) off raw `Command::new("jj")` subprocess calls onto `vox_orchestrator::vcs_bridge` (remains unwired in `commands/mod.rs`; `crates/vox-cli/Cargo.toml` untouched, zero new workspace edges).
+- Migrated [vcs.rs](file:///workspace/dev/vox/crates/vox-cli/src/commands/vcs.rs) off raw `Command::new("jj")` subprocess calls onto `vox_orchestrator::vcs_bridge` (remains unwired in `commands/mod.rs`; `crates/vox-cli/Cargo.toml` untouched, zero new workspace edges).
 
 ## Verification
 - `cargo test -p vox-vcs --test jj_colocated_git_import_ddd`: **2 passed; 0 failed** (`0.29s`).

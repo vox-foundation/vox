@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/007-qlora-rs-multi-layer-training-api.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/007-qlora-rs-multi-layer-training-api.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

@@ -370,3 +370,70 @@ fn constructor_patterns_of_the_wrong_type_do_not_take_the_payload_type() {
     let (_, errors) = bound_in_arm("Option[int]", "Nope");
     assert!(errors.iter().any(|m| m.contains("Nope")), "{errors:?}");
 }
+
+#[test]
+fn constructor_pattern_binds_from_the_subject_adt_when_variant_names_collide() {
+    let decls = "type A =\n    | Item(x: int)\ntype B =\n    | Item(x: str)\n";
+    // Without the subject type the variant lookup follows HashMap order, so repeat.
+    for (adt, want) in [("A", "int"), ("B", "str")].repeat(16) {
+        let src =
+            format!("{decls}fn f(v: {adt}) {{\n    match v {{\n        Item(x) => x\n    }}\n}}\n");
+        let (errors, hir) = check(&src);
+        let x = type_at(&src, &hir, "x");
+        assert_eq!(x, &HirType::Named(want.into()), "{adt}: {errors:?}");
+    }
+}
+
+#[test]
+fn alias_around_a_list_does_not_hide_an_unaliased_aggregation_inside_it() {
+    let (errors, _) = check(
+        "import std.frame\n@uses(python, fs)\nfn f() {\n    let _ = frame.scan_csv(\"a.csv\").group_by([\"m\"]).agg([[frame.col(\"v\").sum()].alias(\"n\")])\n}\n",
+    );
+    assert!(
+        errors.iter().any(|m| m.contains("requires .alias(name)")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn host_numeric_operators_need_matching_or_int_float_operands() {
+    let type_of = |left: &str, right: &str| {
+        let src = format!("fn f(a: {left}, b: {right}) {{\n    let r = a - b\n}}\n");
+        let (_, hir) = check(&src);
+        format!("{:?}", type_at(&src, &hir, "a - b"))
+    };
+    let int = type_of("int", "int");
+    let float = type_of("float", "float");
+    let decimal = type_of("dec", "dec");
+    assert!(
+        int != float && float != decimal && int != decimal,
+        "{int} {float} {decimal}"
+    );
+    assert_eq!(type_of("float", "int"), float);
+    assert_eq!(type_of("int", "float"), float);
+    let invalid = type_of("str", "str");
+    assert_ne!(decimal, invalid);
+    for (left, right) in [("int", "dec"), ("str", "float"), ("float", "str")] {
+        assert_eq!(type_of(left, right), invalid, "{left} - {right}");
+    }
+}
+
+#[test]
+fn a_bool_match_is_checked_for_exhaustiveness() {
+    let missing = "Non-exhaustive match on bool";
+    let (errors, _) = check("fn f(v: bool) {\n    match v {\n        Some(x) => 1\n    }\n}\n");
+    assert!(errors.iter().any(|m| m.contains(missing)), "{errors:?}");
+    let (errors, _) = check("fn f(v: bool) {\n    match v {\n        _ => 1\n    }\n}\n");
+    assert!(!errors.iter().any(|m| m.contains(missing)), "{errors:?}");
+}
+
+#[test]
+fn a_bare_binding_name_covers_the_remaining_variants() {
+    let (errors, _) = check(
+        "type C =\n    | Red\n    | Blue\nfn f(v: C) {\n    match v {\n        Red => 1\n        other => 2\n    }\n}\n",
+    );
+    assert!(
+        !errors.iter().any(|m| m.contains("Non-exhaustive")),
+        "{errors:?}"
+    );
+}

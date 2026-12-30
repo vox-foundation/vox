@@ -1,7 +1,8 @@
-# Vox Hybrid 4-Repository Federation Catalog (SSOT)
-# - `vox` (`.`): Core public monorepo workspace.
-# - `vox-ops` (`../vox-ops`, `optional: true`): Standalone private sibling repository; gracefully skipped when absent on public clones.
-# - `vox-axis` (`crates/vox-gui`) & `voxlang.org` (`docs-astro`): Canonical in-monorepo roots; `vox_repository::federation` automatically promotes external sibling checkouts (`../vox-axis`, `../voxlang.org`) as mirror targets when present on disk.
+# Vox Ecosystem Repository Catalog (SSOT)
+# - `vox` (`.`): Core public monorepo workspace (compiler, runtime, MCP, MENS, `crates/vox-gui`, `docs-astro`).
+# - `vox-ops` (`../vox-ops`, `optional: true`): Standalone private sibling repository (telemetry, cloud ops); gracefully skipped when absent on public clones.
+# - `vox.education` lives as a separate standalone product repository and is intentionally unfederated.
+# - `vox-axis` and `voxlang.org` are archived mirrors consolidated permanently into `vox`.
 schema_version: 1
 primary_repository_id: vox
 repositories:
@@ -17,11 +18,7 @@ repositories:
       - text_search
       - history_search
     shared_contracts:
-      - contracts/wire/
-      - contracts/ipc/
       - contracts/telemetry/
-      - contracts/gui/
-      - contracts/documentation/
     cargo_patch_crates: []
 
   - repository_id: vox-ops
@@ -36,37 +33,6 @@ repositories:
       - text_search
       - history_search
     shared_contracts:
-      - contracts/wire/
-      - contracts/ipc/
       - contracts/telemetry/
     cargo_patch_crates:
       - vox-ops
-
-  - repository_id: vox-axis
-    display_name: vox-axis
-    root_path: crates/vox-gui
-    access_mode: local
-    role: gui-surface
-    optional: false
-    capabilities:
-      - read_file
-      - list_files
-      - text_search
-    shared_contracts:
-      - contracts/gui/
-      - contracts/telemetry/
-    cargo_patch_crates: []
-
-  - repository_id: voxlang.org
-    display_name: voxlang.org
-    root_path: docs-astro
-    access_mode: local
-    role: docs-site
-    optional: false
-    capabilities:
-      - read_file
-      - list_files
-      - text_search
-    shared_contracts:
-      - contracts/documentation/
-    cargo_patch_crates: []

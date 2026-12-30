@@ -130,7 +130,7 @@
   },
   "helios_coolify_telemetry_and_learning": {
     "public_https_endpoint": "https://vox-telemetry.178-156-212-19.sslip.io",
-    "tailnet_https_endpoint": "https://helios.tail4f69a0.ts.net:14443",
+    "tailnet_https_endpoint": "https://ops-host.internal:14443",
     "custom_domain_router_ready": "https://telemetry.voxlang.org",
     "postgres_container": "q40ck888ggkkcsosgcwgc0oo",
     "database": "vox_ops",

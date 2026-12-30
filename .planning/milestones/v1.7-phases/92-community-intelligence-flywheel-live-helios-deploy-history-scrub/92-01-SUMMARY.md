@@ -5,4 +5,4 @@ Implemented `CommunityIntelligenceBundleV1` (`#[serde(deny_unknown_fields)]`) ac
 
 ## Verification Evidence
 - `cargo test -p vox-orchestrator --lib -- intelligence_bundle`: **2 passed; 0 failed**
-- `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-intelligence`: **2 passed; 0 failed**
+- `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-intelligence`: **2 passed; 0 failed**

@@ -18,7 +18,7 @@ missing_artifacts:
 ## Decisions
 
 ### Upgraded NU_OSC633 in [crates/vox-terminal-core/src/pty.rs](file:///User...
-Upgraded `NU_OSC633` in [`crates/vox-terminal-core/src/pty.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/pty.rs) to emit full `633;A`, `633;B`, `633;C`, `633;D;<exit>`, and `633;E;<cmd>` markers.
+Upgraded `NU_OSC633` in [`crates/vox-terminal-core/src/pty.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/pty.rs) to emit full `633;A`, `633;B`, `633;C`, `633;D;<exit>`, and `633;E;<cmd>` markers.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-01-SUMMARY.md
@@ -34,7 +34,7 @@ Added `diagnose_nu_posix_isms` and `run_nu_structured_capture` in `pty.rs` with 
 ---
 
 ### Added shell: Option<String> to OpenSpec in [crates/vox-terminal-core/src...
-Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/host.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/host.rs) and `InputIntent::StructuredShell` routing in [`crates/vox-terminal-core/src/input.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/input.rs) and [`crates/vox-terminal-core/src/session.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/session.rs).
+Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/host.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/host.rs) and `InputIntent::StructuredShell` routing in [`crates/vox-terminal-core/src/input.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/input.rs) and [`crates/vox-terminal-core/src/session.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/session.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-01-SUMMARY.md
@@ -42,7 +42,7 @@ Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/ho
 ---
 
 ### Added run_nu_structured and diagnose_nu_posix_isms in [crates/vox-cli/sr...
-Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs) and wired `structured_data` + `syntax_hints` into [`crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs).
+Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs) and wired `structured_data` + `syntax_hints` into [`crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -50,7 +50,7 @@ Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/c
 ---
 
 ### Extended [crates/vox-orchestrator-mcp/src/aci/envelope.rs](file:///Users...
-Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/src/aci/envelope.rs) to validate and preserve `structured_data` and `syntax_hints` inside `aci.execution_probe`.
+Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-mcp/src/aci/envelope.rs) to validate and preserve `structured_data` and `syntax_hints` inside `aci.execution_probe`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -58,7 +58,7 @@ Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///Users/brbra
 ---
 
 ### Added run_check_with_backend in [crates/vox-cli/src/commands/runtime/she...
-Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/check_terminal.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/check_terminal.rs) to route `nu`/`grammar` checks through `vox_container::exec_grammar`.
+Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/check_terminal.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/check_terminal.rs) to route `nu`/`grammar` checks through `vox_container::exec_grammar`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -66,7 +66,7 @@ Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/ch
 ---
 
 ### Authored spec-compliant [crates/vox-skills/skills/superpowers/nushell-st...
-Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///Users/brbrainerd/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
+Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///workspace/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-03-SUMMARY.md
@@ -74,7 +74,7 @@ Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structure
 ---
 
 ### Registered /nu in [crates/vox-terminal-core/src/commands.rs](file:///Use...
-Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
+Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-03-SUMMARY.md
@@ -82,7 +82,7 @@ Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///Users/b
 ---
 
 ### Added term-shell-mode-select (default | nu | vox) to [InputEditor.tsx](f...
-Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
+Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-04-SUMMARY.md
@@ -90,7 +90,7 @@ Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](fil
 ---
 
 ### Added structured JSON detection and term-block-structured-badge (structu...
-Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
+Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-04-SUMMARY.md

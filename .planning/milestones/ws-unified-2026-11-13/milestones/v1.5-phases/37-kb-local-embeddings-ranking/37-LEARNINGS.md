@@ -33,7 +33,7 @@ Add `contextual_prefix(title, heading_path, summary)` in `crates/vox-search/src/
 ## Lessons
 
 ### Verified in [crates/vox-actor-runtime/src/llm/embed.rs](file:///Users/br...
-Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/llm/embed.rs), [`crates/vox-search/src/embedding_env.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/embedding_env.rs), and [`crates/vox-search/src/embeddings.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/embeddings.rs).
+Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/llm/embed.rs), [`crates/vox-search/src/embedding_env.rs`](file:///workspace/dev/vox/crates/vox-search/src/embedding_env.rs), and [`crates/vox-search/src/embeddings.rs`](file:///workspace/dev/vox/crates/vox-search/src/embeddings.rs).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 37-VERIFICATION.md
@@ -41,7 +41,7 @@ Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///Users/brbraine
 ---
 
 ### Verified in [crates/vox-search/src/library/chunk.rs](file:///Users/brbra...
-Verified in [`crates/vox-search/src/library/chunk.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/library/chunk.rs) (`contextual_prefix`, `format_chunk_for_embedding`) and [`crates/vox-search/src/library/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/library/mod.rs) (`search_hybrid_with_taxonomy`).
+Verified in [`crates/vox-search/src/library/chunk.rs`](file:///workspace/dev/vox/crates/vox-search/src/library/chunk.rs) (`contextual_prefix`, `format_chunk_for_embedding`) and [`crates/vox-search/src/library/mod.rs`](file:///workspace/dev/vox/crates/vox-search/src/library/mod.rs) (`search_hybrid_with_taxonomy`).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 37-VERIFICATION.md

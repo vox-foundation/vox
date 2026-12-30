@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/031-deprecate-vox-vscode.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/031-deprecate-vox-vscode.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

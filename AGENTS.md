@@ -68,4 +68,4 @@ Do not emit retired symbols, crates, or env vars ([`contracts/documentation/reti
 
 ## Versioning Policy (SSOT)
 
-- Single source of truth is `Cargo.toml [workspace.package] version` (all `Plugin.toml` versions must equal it). Public GitHub pushes target `vox-foundation/*` (`vox`, `vox-axis`, `voxlang.org`, `vox-ops`); tool overlays in [`GEMINI.md`](GEMINI.md), [`CLAUDE.md`](CLAUDE.md), and [`.cursor/rules/`](.cursor/rules/) narrow this policy without replacing it.
+- Single source of truth is `Cargo.toml [workspace.package] version` (all `Plugin.toml` versions must equal it). Public GitHub pushes target `vox-foundation/vox` (private ops/telemetry lives in `vox-foundation/vox-ops`; `vox-axis` and `voxlang.org` are archived into the `vox` monorepo; `vox.education` is standalone); tool overlays in [`GEMINI.md`](GEMINI.md), [`CLAUDE.md`](CLAUDE.md), and [`.cursor/rules/`](.cursor/rules/) narrow this policy without replacing it.

@@ -19,7 +19,7 @@ Requirements: `OPS-03`, `E2E-04`.
 | Live compiled `vox-ops-auth-relay` HTTP probes (`127.0.0.1:18788`) | `curl --noproxy '*' /healthz`, `POST /v1/auth/email/start`, `POST /v1/sync/outbox` | `200 OK`: `{"ok":true}`, `{"challenge_id":"chal_...","delivery":"otp","expires_in_secs":300}`, `{"accepted":true,...}` |
 | How-to live verification doc lint | `cargo run -p vox-doc-pipeline -- --lint-only --paths how-to/axis-accounts-and-telemetry-live-verification.md` | `lint complete — no hard errors` |
 | Cross-repo contract parity | `cargo run -p vox-cli -- ci cross-repo-parity` | `cross-repo-parity OK (4/4 present repositories, 58 shared contract file(s) verified, skipped optional: [])` |
-| Playwright E2E regression (`E2E-01` + `E2E-02`) | `NO_PROXY="localhost,127.0.0.1" pnpm --dir crates/vox-gui/ui exec playwright test e2e/accounts-flow.spec.ts e2e/sidebar-gigme.spec.ts --project=chromium` | `7 passed` (`5.3s`) |
+| Playwright E2E regression (`E2E-01` + `E2E-02`) | `NO_PROXY="localhost,127.0.0.1" pnpm --dir crates/vox-gui/ui exec playwright test e2e/accounts-flow.spec.ts e2e/sidebar-external-booking-app.spec.ts --project=chromium` | `7 passed` (`5.3s`) |
 
 ## Operational Live Sign-In Note (`E2E-04`)
 - Loopback PKCE, GitHub device-flow polling, email OTP/magic-link against live `vox-ops-auth-relay`, encrypted sync outbox, and telemetry preview/validation are all automated and passing against localhost servers/binaries.

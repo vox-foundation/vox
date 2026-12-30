@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/008-populi-transport.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/008-populi-transport.md",
   "type": "ADR",
   "confidence": "medium",
   "manifest_override": true,

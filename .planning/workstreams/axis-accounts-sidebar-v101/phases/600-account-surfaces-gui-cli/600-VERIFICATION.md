@@ -22,7 +22,7 @@ Requirements: `SIDE-06`, `SURF-01`, `SURF-02`, `SURF-03`, `E2E-03`.
 | GUI Tauri account cmds | `cargo test -p vox-gui accounts::` | `account_commands_create_switch_list_and_sign_out` passed |
 | Frontend Vitest (accounts/sidebar/settings/transport) | `pnpm --dir crates/vox-gui/ui vitest run ...` (7 files) | `7 files passed, 73 tests passed` |
 | BottomStatusBar Vitest | `pnpm --dir crates/vox-gui/ui vitest run src/components/layout/BottomStatusBar.test.tsx` | `1 file passed, 32 tests passed` |
-| Playwright E2E smoke | `NO_PROXY="localhost,127.0.0.1" pnpm --dir crates/vox-gui/ui exec playwright test e2e/sidebar-gigme.spec.ts e2e/axis-brand.spec.ts --project=chromium` | `8 passed` (`9.7s`) |
+| Playwright E2E smoke | `NO_PROXY="localhost,127.0.0.1" pnpm --dir crates/vox-gui/ui exec playwright test e2e/sidebar-external-booking-app.spec.ts e2e/axis-brand.spec.ts --project=chromium` | `8 passed` (`9.7s`) |
 
 ## Verdict
 All Phase 600 acceptance criteria (`SIDE-06`, `SURF-01..03`, `E2E-03`) are verified green. Ready for Phase 601 (Direct OAuth Sign-In).

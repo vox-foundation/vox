@@ -143,7 +143,7 @@ This phase is not a rename, but it *is* a deletion-confirmation / doc-parity pha
 **Warning signs:** The row lives under a `[planned]` TOML table or a Markdown heading like "SCIENTIA pipeline phases" / "will be folded into ... when implemented" — that phrasing signals forward-looking, not backward-residue.
 
 ### Pitfall 3: Bare `grep`/native search tools silently redirected or blocked in this session's environment
-**What goes wrong:** A plain `grep -n pattern /Users/brbrainerd/dev/vox/Cargo.toml` command (even after `cd`-ing into the vox repo) can fail with `ERROR: path escapes project root ... (root: /Users/brbrainerd/dev/ramada)` — an unrelated sibling project's root — rather than searching the intended file.
+**What goes wrong:** A plain `grep -n pattern /workspace/dev/vox/Cargo.toml` command (even after `cd`-ing into the vox repo) can fail with `ERROR: path escapes project root ... (root: /workspace/dev/external-spatial-app)` — an unrelated sibling project's root — rather than searching the intended file.
 **Why it happens:** This environment has a project-root-scoped interception layer (observed this session) that appears to bind `grep` to a different project's root under some invocation shapes.
 **How to avoid:** Invoke `/usr/bin/grep` (or another tool) by absolute path, which was confirmed to bypass the interception and search the correct file/tree in this session.
 **Warning signs:** A search command returns a "path escapes project root" or similarly-worded sandboxing error naming a directory you did not intend to operate in.

@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/017-populi-lease-remote-execution.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/017-populi-lease-remote-execution.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

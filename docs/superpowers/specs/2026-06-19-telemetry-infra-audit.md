@@ -65,16 +65,16 @@ vox client (OTLP/HTTP logs JSON, hand-encoded)
 
 ## 3. Hosting decision
 
-**Decision: New Coolify project on FableForge, separate from existing Vox/Codex deployments.**
+**Decision: New Coolify project on external-narrative-app, separate from existing Vox/Codex deployments.**
 
 Rationale:
-- FableForge is the existing managed host; creates a new project instead of sharing with the Vox MCP service to avoid blast-radius coupling.
+- external-narrative-app is the existing managed host; creates a new project instead of sharing with the Vox MCP service to avoid blast-radius coupling.
 - ClickHouse runs as a Docker service in the same Coolify project (single-node, volume-backed, internal network).
 - Coolify manages TLS cert for the ingest endpoint (public HTTPS).
 - Grafana also runs as a Docker service in the same project (read-only user on ClickHouse).
 - The axum ingest binary is containerized via `vox deploy` (compose target, separate `Vox.toml`).
 
-**Fallback:** If FableForge Coolify capacity is constrained at Deploy time (Track D), fall back to a Hetzner CX21 (2vCPU/4GB) with Docker Compose directly.
+**Fallback:** If external-narrative-app Coolify capacity is constrained at Deploy time (Track D), fall back to a Hetzner CX21 (2vCPU/4GB) with Docker Compose directly.
 
 ---
 

@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/028-deprecate-stub-durability-grammar.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/028-deprecate-stub-durability-grammar.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

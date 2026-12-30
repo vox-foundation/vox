@@ -1,9 +1,9 @@
-# v10.1 Research Context — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+# v10.1 Research Context — Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry
 
 Workstream: `axis-accounts-sidebar-v101`. Phases start at 597. Brownfield (Vox Rust workspace + Tauri 2 `vox-gui`, React UI in `crates/vox-gui/ui`).
 
 ## User decisions (locked)
-- Sidebar: model on Gigme (`~/dev/gigme/app/components/AppNav.tsx`: 56px icon rail ↔ 220px, logo button expands, ChevronLeft collapses, `--bg-nav`/`--text-nav`/`--text-nav-dim`/`--border-subtle` tokens, pinned account row at bottom). Far-left drag bar snaps between icon rail and full width. **Never fully hidden** (remove hide/X + restore pill).
+- Sidebar: model on external-booking-app (`~/dev/external-booking-app/app/components/AppNav.tsx`: 56px icon rail ↔ 220px, logo button expands, ChevronLeft collapses, `--bg-nav`/`--text-nav`/`--text-nav-dim`/`--border-subtle` tokens, pinned account row at bottom). Far-left drag bar snaps between icon rail and full width. **Never fully hidden** (remove hide/X + restore pill).
 - Sign-in providers: Google, GitHub, Email magic link.
 - Auth backend: **Clerk as an optional provider behind a Vox auth trait**; a local offline profile always works without network.
 - Data: local VoxDb per account (+ per-account prefs) with **optional** sync to vox-ops Postgres. Sovereignty rule: vox must never depend on vox-ops (`vox ci standalone-sovereignty`).

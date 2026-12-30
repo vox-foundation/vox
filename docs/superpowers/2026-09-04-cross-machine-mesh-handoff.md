@@ -55,7 +55,7 @@ machine:
 From the Mac:
 
 ```bash
-ssh iacch@100.107.222.96          # or: ssh iacch@blaptop04.tail4f69a0.ts.net
+ssh iacch@100.107.222.96          # or: ssh iacch@blaptop04.tailnet-internal.ts.net
 ```
 
 Password authentication works today (Windows OpenSSH defaults to it).
@@ -103,7 +103,7 @@ both were live while this was verified.
 | Working tree | Clean except `graphify-out.pre-graphify-backup/` (untracked, pre-existing, safe to delete) |
 | Running vox processes | None. No `vox.exe`, no `vox-orchestrator-d.exe`. |
 | Stale mesh state | `.vox/populi/mesh.env` **deleted** — see the security note below |
-| Tailnet | `blaptop04` = `100.107.222.96`, online, tailnet `tail4f69a0.ts.net` |
+| Tailnet | `blaptop04` = `100.107.222.96`, online, tailnet `tailnet-internal.ts.net` |
 | Toolchain | Rust 1.96 (`rust-toolchain.toml`); no `cmake`, no `nasm` on PATH — and nothing needs them |
 
 ### Security note, acted on

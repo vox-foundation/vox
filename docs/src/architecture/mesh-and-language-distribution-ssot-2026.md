@@ -77,7 +77,7 @@ surfaces that make all of it operable; the developer-facing task-intake
 + capability + signed-envelope guarantees defined here.
 
 **Scope (out).** Pricing model internals (`vox-orchestrator::models`); skill
-catalog UX (`vox-skills`); FableForge / Ludus / Scientia application surfaces
+catalog UX (`vox-skills`); external / Ludus / Scientia application surfaces
 that ride atop the mesh (they get a paragraph each in §11.7 because they're
 the load test, not the substrate).
 
@@ -1175,8 +1175,6 @@ plan.
 
 ### 11.7 Application surfaces (load-test consumers)
 
-- [fableforge-roadmap-audit-2026-04-23.md](fableforge-roadmap-audit-2026-04-23.md)
-  — visual-novel platform; primary consumer of `@remote` for image/text gen
 - [ludus-adjudication-implementation-plan-2026.md](ludus-adjudication-implementation-plan-2026.md)
   — multi-agent collegium; primary consumer of trust ledger + reputation
 - [scientia-self-publication-finalization-plan-2026.md](scientia-self-publication-finalization-plan-2026.md)

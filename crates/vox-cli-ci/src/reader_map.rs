@@ -34,6 +34,9 @@ pub type Row = (
 );
 
 /// A row covers its path and everything below it. The longest matching row wins.
+///
+/// The `scope` step of `ci.yml` reads these lines as text before `vox` exists: one row per line,
+/// written like the others. `ci_workflow_contract` compares its answer with [`row_for`].
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     (".actrc", &[], &[]),
@@ -118,7 +121,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/index.yaml", &["vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-jsonschema-util", "vox-orchestrator"], &[]),
     ("contracts/intelligence", &[], &[]),
     ("contracts/journeys", &[], &[]),
-    ("contracts/kb", &["vox-cli", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
+    ("contracts/kb", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
     ("contracts/l10n", &["vox-audit", "vox-cli", "vox-foundation"], &[]),
     ("contracts/ludus", &["vox-gamify"], &[]),
     ("contracts/manifest", &[], &[]),

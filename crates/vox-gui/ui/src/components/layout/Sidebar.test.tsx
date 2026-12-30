@@ -377,14 +377,14 @@ describe('Sidebar remote gating', () => {
   });
 });
 
-describe('Sidebar Gigme toggle, never-hidden, and drag/keyboard separator', () => {
+describe('Sidebar brand toggle, never-hidden, and drag/keyboard separator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     window.localStorage.clear();
   });
 
-  it('omits hide/restore buttons and toggles full <-> rail via the single Gigme header button', () => {
+  it('omits hide/restore buttons and toggles full <-> rail via the single brand header button', () => {
     const setMode = vi.fn();
     const { rerender } = renderSidebar({ mode: 'full', setMode });
 

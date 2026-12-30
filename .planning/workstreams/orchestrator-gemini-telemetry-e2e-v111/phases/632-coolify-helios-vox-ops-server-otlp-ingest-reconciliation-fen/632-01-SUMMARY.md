@@ -8,7 +8,7 @@ provides:
   - "Reconciled `~/dev/vox-ops` workspace on `tokio-postgres` connection pools (`IngestDbPool` and `OpsReadDbPool` replacing paper `VecDeque`)"
   - "Fenced PostgreSQL 17 migration `sql/003_v111_multimode_providers_and_operator_views.sql` deployed to `helios` container `q40ck888ggkkcsosgcwgc0oo` (`vox_ops`)"
   - "Strict 3-role database privilege fencing (`vox_ops_owner`, `vox_ingest_app`, `vox_ops_app`) with verified 7-bit privilege vector `t|f|f|t|f|f|t` and explicit `SELECT` denial for `vox_ingest_app` on `telemetry_ingest.events`"
-  - "Dual HTTPS ingress operational: Coolify Traefik Let's Encrypt HTTPS (`https://vox-telemetry.178-156-212-19.sslip.io` and `https://telemetry.voxlang.org`) and Tailscale Serve (`https://helios.tail4f69a0.ts.net:14443`)"
+  - "Dual HTTPS ingress operational: Coolify Traefik Let's Encrypt HTTPS (`https://vox-telemetry.178-156-212-19.sslip.io` and `https://telemetry.voxlang.org`) and Tailscale Serve (`https://ops-host.internal:14443`)"
   - "Live end-to-end ingestion verified with `160` OTLP telemetry events recorded in `telemetry_ingest.events` without prompt/PII leakage"
 affects:
   - $HOME/dev/vox-ops/crates/vox-ops-db
@@ -49,11 +49,11 @@ completed: 2026-12-09
    - Configured Coolify Traefik reverse proxy with Let's Encrypt TLS:
      - Public sslip URL: `https://vox-telemetry.178-156-212-19.sslip.io`
      - Custom domain dynamic router: `https://telemetry.voxlang.org`
-   - Configured authenticated private ingress via Tailscale Serve: `https://helios.tail4f69a0.ts.net:14443` -> `http://127.0.0.1:8420`.
+   - Configured authenticated private ingress via Tailscale Serve: `https://ops-host.internal:14443` -> `http://127.0.0.1:8420`.
    - Verified live `/healthz` endpoint returning HTTP 200 with JSON status `{"status":"ok","db":"connected","fencing":"verified"}` across all entrypoints.
 
 4. **Clavis Credential Configuration & Live OTLP Ingestion (`COOL-04`):**
-   - Stored `VOX_TELEMETRY_UPLOAD_URL` (`https://helios.tail4f69a0.ts.net:14443/v1/logs`) and `VOX_TELEMETRY_UPLOAD_TOKEN` in Clavis vault (`~/.vox/clavis_vault.db`).
+   - Stored `VOX_TELEMETRY_UPLOAD_URL` (`https://ops-host.internal:14443/v1/logs`) and `VOX_TELEMETRY_UPLOAD_TOKEN` in Clavis vault (`~/.vox/clavis_vault.db`).
    - Granted explicit user consent via `vox telemetry consent grant`.
    - Executed live `vox telemetry preview` and `vox telemetry upload`, draining local pending OTLP batches.
    - Ingested `160` live OTLP telemetry events (`vox.model_call`, `vox.model_bench_case`, `vox.default_decision`, `vox.command`) verified directly in `telemetry_ingest.events`.
@@ -64,5 +64,5 @@ completed: 2026-12-09
 - `cargo test --workspace` in `$HOME/dev/vox-ops`: `30/30` tests passed across 9 crates.
 - Database privilege probe on `helios-postgres`: `t|f|f|t|f|f|t` privilege bitvector validated.
 - Security enforcement: `vox_ingest_app` denied `SELECT` on `telemetry_ingest.events`.
-- Dual ingress verification: `curl -sS -k https://helios.tail4f69a0.ts.net:14443/healthz` -> `200 OK`; Traefik router active on `telemetry.voxlang.org`.
+- Dual ingress verification: `curl -sS -k https://ops-host.internal:14443/healthz` -> `200 OK`; Traefik router active on `telemetry.voxlang.org`.
 - Live OTLP ingestion: `160` events ingested with strongly-typed BLAKE3 catalog slugs and enum-validated buckets.

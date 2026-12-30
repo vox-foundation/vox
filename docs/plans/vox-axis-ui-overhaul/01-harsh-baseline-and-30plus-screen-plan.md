@@ -13,7 +13,7 @@ authorship_model: claude-opus-5-5
 <!-- kb:summary -->
 This plan covers all 33 registered Vox Axis surfaces plus 5 unregistered ones. It is grounded in a 2026-12-18
 read-only audit of `crates/vox-gui/ui`. It merges the best visual-review loop from five repos (vox, vox.education,
-fableforge, ramada, gigme) into one before/after gate. Each screen gets a Roman density tier (A/B/C), the
+external-narrative-app, external-spatial-app, external-booking-app) into one before/after gate. Each screen gets a Roman density tier (A/B/C), the
 plain-English rename for its jargon, a plan to collapse its button cloud, and a checklist for its four states.
 The baseline numbers are measured from code. The visual verdicts are pending the Wave −1 capture, which is
 described below. Antigravity `neon` executes the plan through the DAG in `03-antigravity-neon-parallel-dag.md`.
@@ -59,12 +59,12 @@ The new loop does not replace any of the five. It chains the strongest idea from
 
 | Stage | Borrowed from | Mechanism | Pass rule |
 |---|---|---|---|
-| Baseline safety | **ramada** `tools/cv-flywheel.ts` | `--mode before` writes `artifacts/axis-overhaul/before-<date>/`; `after` refuses without baseline; no overwrite without `--force`; one shared Chromium | refusal = exit 2 |
-| Data safety | **gigme** `realDataFingerprint.ts` | sha256 of seeded fixtures before/after run; screens must render from fixtures, never live userdata | hash unchanged |
-| Deterministic DOM audit | **vox** `e2e/review/cv-flywheel.spec.ts` + **vox.education** `@devkit/visual-flywheel` `auditDomSnapshot` + **gigme** hard asserts | overflow, clipped controls, overlap pairs, controls < 44px, theme leaks, one `h1`, Sobel/contrast metrics | zero defects (gigme strictness) |
+| Baseline safety | **external-spatial-app** `tools/cv-flywheel.ts` | `--mode before` writes `artifacts/axis-overhaul/before-<date>/`; `after` refuses without baseline; no overwrite without `--force`; one shared Chromium | refusal = exit 2 |
+| Data safety | **external-booking-app** `realDataFingerprint.ts` | sha256 of seeded fixtures before/after run; screens must render from fixtures, never live userdata | hash unchanged |
+| Deterministic DOM audit | **vox** `e2e/review/cv-flywheel.spec.ts` + **vox.education** `@devkit/visual-flywheel` `auditDomSnapshot` + **external-booking-app** hard asserts | overflow, clipped controls, overlap pairs, controls < 44px, theme leaks, one `h1`, Sobel/contrast metrics | zero defects (external-booking-app strictness) |
 | Vision critics (7 lenses) | **vox.education** `.claude/agents/gui-critic-*.md` | layout, hierarchy, grouping, copy, a11y, ai-look, space; tiles + visible text; blinded before/after dirs | no open `major` |
 | Concept-art fidelity | **vox** `vlmVisionFlywheel.ts` q1–q5 + histogram vs `public/assets/romanesque/*.webp` | tier-appropriate plate per screen (see §3) | ≥ baseline, no regression |
-| Score gate | **fableforge** glass critic | weighted composite ≥ 85 **and** no critical defect (fail-closed) | both |
+| Score gate | **external-narrative-app** glass critic | weighted composite ≥ 85 **and** no critical defect (fail-closed) | both |
 | Critic calibration | **vox.education** `critic-score.ts` + planted defects | rebuild ~40 planted-defect pages from Axis surfaces; recall pinned to prompt/model/set hashes | 2 runs ≥ 90% recall before the gate is trusted |
 | Cost control | **vox** `gui-visual-review` `visus_review` cache | VLM calls keyed on screenshot sha256; unchanged screens are free | — |
 | Evidence | **vox.education** `critic-sheet.ts` | before/after contact sheets per screen at 390/1440, light+dark | sheet exists per screen |

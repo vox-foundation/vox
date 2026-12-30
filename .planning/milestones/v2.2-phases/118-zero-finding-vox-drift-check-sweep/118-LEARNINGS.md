@@ -43,7 +43,7 @@ missing_artifacts:
 ---
 
 ### DRIFT-ZERO-04 (vox-drift-check binary sync)
-**`DRIFT-ZERO-04` (`vox-drift-check` binary sync):** Rebuilt `vox-drift-check` (`cargo build -p vox-drift-check`) and installed to `/Users/brbrainerd/.cargo/bin/vox-drift-check`, reducing workspace warning findings from `23` to `0` (`✓ No drift findings at Warning level or above.`).
+**`DRIFT-ZERO-04` (`vox-drift-check` binary sync):** Rebuilt `vox-drift-check` (`cargo build -p vox-drift-check`) and installed to `/workspace/.cargo/bin/vox-drift-check`, reducing workspace warning findings from `23` to `0` (`✓ No drift findings at Warning level or above.`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 118-01-SUMMARY.md

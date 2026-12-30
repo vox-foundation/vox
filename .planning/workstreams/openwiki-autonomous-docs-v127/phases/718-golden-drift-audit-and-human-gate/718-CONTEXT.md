@@ -3,7 +3,7 @@
 **Gathered:** 2026-12-25
 **Status:** Ready for planning
 **Mode:** Autonomous with explicit `BENCH-02` human sign-off gate
-**Worktree:** `/Users/brbrainerd/dev/vox-wt-openwiki-v127` (`feat/openwiki-autonomous-docs-v127`)
+**Worktree:** `/workspace/dev/vox-wt-openwiki-v127` (`feat/openwiki-autonomous-docs-v127`)
 
 <domain>
 ## Phase Boundary

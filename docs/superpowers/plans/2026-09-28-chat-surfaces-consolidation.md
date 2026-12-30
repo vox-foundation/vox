@@ -133,7 +133,7 @@ value → Free / Efficient / Balanced / Genius) in `crates/vox-gui/ui/src/lib/tu
   - `export function modelStateHint(state: string | null | undefined): string | null`
   - `export function formatSpend(spent: number, cap: number | null): string`
 
-- [ ] **Step 0: Preconditions.** Run from `/Users/brbrainerd/dev/vox`:
+- [ ] **Step 0: Preconditions.** Run from `/workspace/dev/vox`:
   1. `rg -n -A16 "export interface RoutingSummary" crates/vox-gui/ui/src/types/tauri.ts` — the block must contain a line
      with `family`, a line with `resolved_from` and a line with `reason`.
   2. `rg -n "export function routingModelLabel|export const MODE_NAMES = Object.freeze" crates/vox-gui/ui/src/lib/turnEvents.ts`
@@ -353,7 +353,7 @@ describe('formatSpend', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/modelFamily.test.ts src/lib/routingSummary.test.ts src/config/budget.test.ts > target/3a-t1-red.txt 2>&1; tail -30 target/3a-t1-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/modelFamily.test.ts src/lib/routingSummary.test.ts src/config/budget.test.ts > target/3a-t1-red.txt 2>&1; tail -30 target/3a-t1-red.txt`
 Expected: FAIL — `modelFamily.test.ts` and `routingSummary.test.ts` cannot resolve `./modelFamily` / `./routingSummary`;
 `budget.test.ts` fails with `formatSpend is not a function` (or an import error). If any of the three files reports
 `passed`, STOP.
@@ -500,7 +500,7 @@ export function formatSpend(spent: number, cap: number | null): string {
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/modelFamily.test.ts src/lib/routingSummary.test.ts src/config/budget.test.ts 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/modelFamily.test.ts src/lib/routingSummary.test.ts src/config/budget.test.ts 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
 Expected: all tests pass; typecheck exits 0.
 
 - [ ] **Step 5: Mutation proofs** (restore after each; `git diff --stat` must show only this task's files).
@@ -518,7 +518,7 @@ Expected: all tests pass; typecheck exits 0.
 - [ ] **Step 6: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/lib/modelFamily.ts crates/vox-gui/ui/src/lib/modelFamily.test.ts crates/vox-gui/ui/src/lib/routingSummary.ts crates/vox-gui/ui/src/lib/routingSummary.test.ts crates/vox-gui/ui/src/config/budget.ts crates/vox-gui/ui/src/config/budget.test.ts"
 git add -- ${=F}
 git commit -m "feat(gui): family keys, routing-summary adapter and spend format" -- ${=F}
@@ -553,7 +553,7 @@ and reasons are long); `routingCardValue` now comes from `lib/routingSummary.ts`
     truncated (`truncate`, max 28ch) and hold the full value in `title`.
   - `AppShellProps`: removes `activeModel`, `pendingApprovals`; adds `routingSummary?`, `sessionSpentUsd?`.
 
-- [ ] **Step 0: Preconditions.** `cd /Users/brbrainerd/dev/vox && rg -n "export function formatSpend|export function routingCardValue" crates/vox-gui/ui/src/config/budget.ts crates/vox-gui/ui/src/lib/routingSummary.ts`
+- [ ] **Step 0: Preconditions.** `cd /workspace/dev/vox && rg -n "export function formatSpend|export function routingCardValue" crates/vox-gui/ui/src/config/budget.ts crates/vox-gui/ui/src/lib/routingSummary.ts`
   (2 hits); `rg -n "queue_depth" crates/vox-gui/ui/src/components/surfaces/Settings/HudTilesEditor.test.tsx` (2 hits:
   `HUD_TILE_LABELS.queue_depth` and `id: 'queue_depth'`). (Other `queue_depth` hits in `Dashboard*`, `dashboardLayout.ts`
   and `Mesh*` are unrelated dashboard-widget / mesh fields — leave them.) `rg -n "formatBudgetCap" crates/vox-gui/ui/src` (only `config/budget.ts` and `BottomStatusBar.tsx`);
@@ -827,7 +827,7 @@ describe('BottomStatusBar cards (chat-surfaces plan 3a)', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks/useHudTiles.test.ts src/components/layout/BottomStatusBar.test.tsx > target/3a-t2-red.txt 2>&1; tail -40 target/3a-t2-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks/useHudTiles.test.ts src/components/layout/BottomStatusBar.test.tsx > target/3a-t2-red.txt 2>&1; tail -40 target/3a-t2-red.txt`
 Expected: FAIL — `drops queue_depth and openrouter_spend…` (4 tiles returned), `labels are the card names`, every
 test in `BottomStatusBar cards (chat-surfaces plan 3a)` (no such test ids / labels today; the `agents` segment still
 exists), and the edited `renders every enabled tile…` (`Engine` not found). `still rejects an id that was never a
@@ -1287,7 +1287,7 @@ export function BottomStatusBar({
 
 - [ ] **Step 9: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks/useHudTiles.test.ts src/components/layout src/components/surfaces/Settings src/config src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks/useHudTiles.test.ts src/components/layout src/components/surfaces/Settings src/config src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
 Expected: all pass; typecheck exits 0. `git diff --numstat -- contracts/` shows one file with under 20 changed lines.
 
 - [ ] **Step 10: Mutation proofs** (restore after each; `git diff` must show only this task's edits).
@@ -1299,7 +1299,7 @@ Expected: all pass; typecheck exits 0. `git diff --numstat -- contracts/` shows 
 - [ ] **Step 11: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/hooks/useHudTiles.ts crates/vox-gui/ui/src/hooks/useHudTiles.test.ts crates/vox-gui/ui/src/components/surfaces/Settings/HudTilesEditor.test.tsx contracts/gui/hud-tiles.v1.yaml crates/vox-gui/ui/src/components/layout/BottomStatusBar.tsx crates/vox-gui/ui/src/components/layout/BottomStatusBar.test.tsx crates/vox-gui/ui/src/components/layout/AppShell.tsx crates/vox-gui/ui/src/App.tsx crates/vox-gui/ui/src/config/budget.ts"
 git add -- ${=F}
 git commit -m "feat(gui): status bar cards Engine, Spend, Mesh, Routing, Needs you" -- ${=F}
@@ -1549,7 +1549,7 @@ In `useChatExecutionData.test.ts` (edit only these lines):
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatExecutionRail.test.tsx src/hooks/useChatExecutionData.test.ts > target/3a-t3-red.txt 2>&1; tail -40 target/3a-t3-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatExecutionRail.test.tsx src/hooks/useChatExecutionData.test.ts > target/3a-t3-red.txt 2>&1; tail -40 target/3a-t3-red.txt`
 Expected FAIL, each for its behaviour: `countCompletedTurns` is not a function (the `countCompletedTurns` describe);
 no `Routing` region / no `execution-rail-routing` (the four routing tests and the lock-chip regression test, which fails
 only on its last assertion); the roster and Resources render (`renders no Agents roster…`); no `Session spend` region;
@@ -1746,7 +1746,7 @@ must print nothing (run from `crates/vox-gui/ui`).
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatExecutionRail.test.tsx src/hooks/useChatExecutionData.test.ts 2>&1 | tail -25`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatExecutionRail.test.tsx src/hooks/useChatExecutionData.test.ts 2>&1 | tail -25`
 Expected: all pass, including the kept context-meter, spend-spark, lock-chip and 05-05 waiting-lock tests. (Typecheck
 is not run here: App/ChatSurface still pass the removed props until Task 4.)
 
@@ -1830,7 +1830,7 @@ is not run here: App/ChatSurface still pass the removed props until Task 4.)
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatSurface.test.tsx > target/3a-t4-red.txt 2>&1; tail -25 target/3a-t4-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatSurface.test.tsx > target/3a-t4-red.txt 2>&1; tail -25 target/3a-t4-red.txt`
 Expected: the new test FAILS (ChatSurface does not pass `routing` to the rail, so `execution-rail-routing` never
 appears). Every other ChatSurface test passes. If the new test passes, STOP.
 
@@ -1913,7 +1913,7 @@ appears). Every other ChatSurface test passes. If the new test passes, STOP.
 
 - [ ] **Step 6: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks src/components/layout src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks src/components/layout src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
 Expected: all pass; typecheck exits 0.
 
 - [ ] **Step 7: Mutation proof.** In `ChatSurface.tsx` replace `      turnsCompleted={countCompletedTurns(messages)}` with
@@ -1923,7 +1923,7 @@ Expected: all pass; typecheck exits 0.
 - [ ] **Step 8: Commit (Claude Code)** — Tasks 3 and 4 in one commit.
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.test.tsx crates/vox-gui/ui/src/hooks/useChatExecutionData.ts crates/vox-gui/ui/src/hooks/useChatExecutionData.test.ts crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.tsx crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.test.tsx crates/vox-gui/ui/src/components/layout/surfaceComponents.tsx crates/vox-gui/ui/src/App.tsx"
 git add -- ${=F}
 git commit -m "feat(gui): chat rail shows this session and the next-turn routing pick" -- ${=F}
@@ -2105,7 +2105,7 @@ with
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/components/surfaces/Chat/GroundingCheckToggle.test.tsx src/App.test.tsx > target/3a-t5-red.txt 2>&1; tail -40 target/3a-t5-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/components/surfaces/Chat/GroundingCheckToggle.test.tsx src/App.test.tsx > target/3a-t5-red.txt 2>&1; tail -40 target/3a-t5-red.txt`
 Expected: FAIL — the six `DriveConsole vocabulary` tests, both new `RiskPopover extra controls` tests, the four
 edited GroundingCheckToggle tests, the three new Loquela tests and the edited App test. If any of those passes, STOP.
 
@@ -2318,7 +2318,7 @@ replace `      grounding: {enabled ? 'on' : 'off'}` with `      Check replies: {
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/components/surfaces/Chat src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/components/surfaces/Chat src/App.test.tsx 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
 Expected: all pass, including the untouched `renders all four clutch detents…` and `GroundingCheckToggle toolbar
 placement wiring`; typecheck exits 0.
 
@@ -2334,7 +2334,7 @@ placement wiring`; typecheck exits 0.
 - [ ] **Step 6: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/lib/driveConsole.ts crates/vox-gui/ui/src/components/surfaces/Loquela/DriveConsole.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/DriveConsole.test.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/RiskPopover.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/RiskPopover.test.tsx crates/vox-gui/ui/src/components/surfaces/Chat/GroundingCheckToggle.tsx crates/vox-gui/ui/src/components/surfaces/Chat/GroundingCheckToggle.test.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.test.tsx crates/vox-gui/ui/src/App.tsx crates/vox-gui/ui/src/App.test.tsx"
 git add -- ${=F}
 git commit -m "feat(gui): full mode names, Risk label, Check replies inside Risk" -- ${=F}
@@ -2396,7 +2396,7 @@ In `slashRouter.test.ts` delete the line `  formatSessionBudget,` from the impor
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela/Loquela.test.tsx src/lib/slashRouter.test.ts > target/3a-t6-red.txt 2>&1; tail -30 target/3a-t6-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela/Loquela.test.tsx src/lib/slashRouter.test.ts > target/3a-t6-red.txt 2>&1; tail -30 target/3a-t6-red.txt`
 Expected: FAIL — the three new Loquela tests (`session $1.23 / $50.00` is rendered; no Plan entry; and in the Run test only the `kbd` assertion fails — its `Run (Enter)` aria query already matches today, so that test is only partly RED by design).
 `slashRouter.test.ts` passes. If a new Loquela test passes, STOP.
 
@@ -2453,7 +2453,7 @@ whole `export function formatSessionBudget(…) { … }`.
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/lib/slashRouter.test.ts src/App.test.tsx 2>&1 | tail -20 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/lib/slashRouter.test.ts src/App.test.tsx 2>&1 | tail -20 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -15`
 Expected: all pass (including `hides Effort on Quick chat and shows it on Background task` and `renders trailingSlot
 at the far right…`); `rg -n formatSessionBudget crates/vox-gui/ui/src` prints nothing; typecheck exits 0.
 
@@ -2462,7 +2462,7 @@ at the far right…`); `rg -n formatSessionBudget crates/vox-gui/ui/src` prints 
 - [ ] **Step 6: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.test.tsx crates/vox-gui/ui/src/lib/slashRouter.ts crates/vox-gui/ui/src/lib/slashRouter.test.ts"
 git add -- ${=F}
 git commit -m "fix(gui): composer drops the mislabelled session spend and adds Plan" -- ${=F}
@@ -2562,7 +2562,7 @@ describe('StatusBarCluster honesty (plan 3a)', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/common/StatusBarCluster.test.tsx > target/3a-t7-red.txt 2>&1; tail -30 target/3a-t7-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/common/StatusBarCluster.test.tsx > target/3a-t7-red.txt 2>&1; tail -30 target/3a-t7-red.txt`
 Expected: FAIL — the edited toggle test (`Providers` not found) and both honesty tests. If either honesty test passes, STOP.
 
 - [ ] **Step 3: Implement** in `StatusBarCluster.tsx`.
@@ -2683,7 +2683,7 @@ with
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/common src/components/layout 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/common src/components/layout 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
 Expected: all pass (including `closes popover on Escape…` and `invokes onOpenDrawer…`); typecheck exits 0;
 `rg -n "Wikipedia \(Live\)|Plaintext|Online" crates/vox-gui/ui/src/components/common/StatusBarCluster.tsx` prints nothing.
 
@@ -2694,7 +2694,7 @@ Expected: all pass (including `closes popover on Escape…` and `invokes onOpenD
 - [ ] **Step 6: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/src/components/common/StatusBarCluster.tsx crates/vox-gui/ui/src/components/common/StatusBarCluster.test.tsx"
 git add -- ${=F}
 git commit -m "fix(gui): research popover shows only what the engine reported" -- ${=F}
@@ -2908,7 +2908,7 @@ describe('tauriMock model data comes from contract families', () => {
 
 - [ ] **Step 3: Run to verify failure; save the output; check the offender list**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/__tests__/noVersionedModelIds.test.ts e2e/lib/tauriMock.families.test.ts > target/3a-t8-red.txt 2>&1; tail -80 target/3a-t8-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/__tests__/noVersionedModelIds.test.ts e2e/lib/tauriMock.families.test.ts > target/3a-t8-red.txt 2>&1; tail -80 target/3a-t8-red.txt`
 Expected: both self-tests PASS; `src/ and e2e/ hold only family keys…` FAILS with an offender list; all three
 `tauriMock model data…` tests FAIL. Collect the distinct file paths in the offender list. They must be a subset of:
 `e2e/chat-trust-chips.spec.ts`, `e2e/lib/tauriMock.ts`, `e2e/lib/tauriMockRich.ts`, `src/lib/axisDrive.test.ts`,
@@ -2970,13 +2970,13 @@ replacement to that literal (versioned cloud id → its `familyKey`) and list ea
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
+Run: `cd /workspace/dev/vox && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run 2>&1 | tail -25 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
 Expected: the whole vitest suite passes (guard, seam test, and every test whose literals changed); typecheck exits 0.
 
 - [ ] **Step 6: Mutation proof — the guard catches a new versioned id.** Create
   `crates/vox-gui/ui/src/__tests__/mutantVersionedId.fixture.ts` containing exactly
   `export const MUTANT = 'anthropic/claude-opus-4.7';`. Run
-  `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/__tests__/noVersionedModelIds.test.ts > target/3a-t8-mutant-a.txt 2>&1; tail -15 target/3a-t8-mutant-a.txt`:
+  `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/__tests__/noVersionedModelIds.test.ts > target/3a-t8-mutant-a.txt 2>&1; tail -15 target/3a-t8-mutant-a.txt`:
   must FAIL naming `src/__tests__/mutantVersionedId.fixture.ts: anthropic/claude-opus-4.7`.
 
 - [ ] **Step 7: Delete exactly `crates/vox-gui/ui/src/__tests__/mutantVersionedId.fixture.ts`**, then mutation-prove
@@ -2991,7 +2991,7 @@ Expected: the whole vitest suite passes (guard, seam test, and every test whose 
 - [ ] **Step 8: Commit (Claude Code)**
 
 ```bash
-cd /Users/brbrainerd/dev/vox/crates/vox-gui/ui
+cd /workspace/dev/vox/crates/vox-gui/ui
 F="src/__tests__/noVersionedModelIds.test.ts e2e/lib/tauriMock.families.test.ts e2e/lib/tauriMock.ts e2e/lib/tauriMockRich.ts e2e/chat-trust-chips.spec.ts src/lib/axisDrive.test.ts src/lib/sessionChatStore.test.ts src/lib/modelPicker.test.ts src/lib/buildChatTurn.test.ts src/lib/chatCorrelation.test.ts src/components/surfaces/Chat/ChatModelPicker.test.tsx src/components/surfaces/Loquela/Loquela.test.tsx"
 git add -- ${=F}
 git commit -m "test(gui): mocks use contract families; guard against versioned model ids" -- ${=F}
@@ -3285,7 +3285,7 @@ test('a failed research status reads "unknown" with no green checks', async ({ p
 
 - [ ] **Step 4: Run**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/status-bar-surfaces.spec.ts e2e/chat-surfaces-consolidation.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line 2>&1 | tail -30 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/status-bar-surfaces.spec.ts e2e/chat-surfaces-consolidation.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line 2>&1 | tail -30 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -10`
 Expected: every test passes (the two original status-bar tests and the Phase 5 holding/waiting lock tests in
 `chat-trust-chips.spec.ts` included); the five PNGs exist under `crates/vox-gui/ui/review-bundle/latest/`. A failure
 that names a selector from Tasks 2–7 is a STOP (report the selector and the received text), not a reason to edit
@@ -3293,14 +3293,14 @@ source here. Exit 124 (hung) is a STOP.
 
 - [ ] **Step 5: Mutation proof — the rail and the card really follow the mock's `resolved_from`.** In
   `e2e/lib/tauriMock.ts` change `resolved_from: 'bootstrap', reason:` to `resolved_from: 'catalog', reason:`. Run
-  `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-surfaces-consolidation.spec.ts --project=chromium --reporter=line -g "the rail shows" > target/3a-t9-mutant.txt 2>&1; tail -20 target/3a-t9-mutant.txt`:
+  `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-surfaces-consolidation.spec.ts --project=chromium --reporter=line -g "the rail shows" > target/3a-t9-mutant.txt 2>&1; tail -20 target/3a-t9-mutant.txt`:
   the rail test must FAIL (the line reads `Routes to anthropic/claude-sonnet — …` without `(offline)`). Restore;
   `git diff -- crates/vox-gui/ui/e2e/lib/tauriMock.ts` prints nothing.
 
 - [ ] **Step 6: Commit (Claude Code)** — after viewing the five screenshots.
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 F="crates/vox-gui/ui/e2e/lib/invokeOverrides.ts crates/vox-gui/ui/e2e/status-bar-surfaces.spec.ts crates/vox-gui/ui/e2e/chat-surfaces-consolidation.spec.ts"
 git add -- ${=F}
 git commit -m "test(gui): Playwright specs for status bar cards, rail, composer, research" -- ${=F}

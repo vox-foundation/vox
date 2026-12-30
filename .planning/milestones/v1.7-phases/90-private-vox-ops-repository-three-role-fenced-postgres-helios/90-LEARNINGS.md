@@ -34,8 +34,8 @@ All 8 analytical views in intelligence_public.* enforce WITH (security_barrier =
 
 ---
 
-### Created /Users/brbrainerd/dev/vox-ops/Cargo.toml and crates/vox-ops-db w...
-Created `/Users/brbrainerd/dev/vox-ops/Cargo.toml` and `crates/vox-ops-db` with `#[serde(deny_unknown_fields)]` row structs (`TelemetryEventRow` and all 8 view row structs) and separated `IngestDbPool` / `OpsDbPool` handles.
+### Created /workspace/dev/vox-ops/Cargo.toml and crates/vox-ops-db w...
+Created `/workspace/dev/vox-ops/Cargo.toml` and `crates/vox-ops-db` with `#[serde(deny_unknown_fields)]` row structs (`TelemetryEventRow` and all 8 view row structs) and separated `IngestDbPool` / `OpsDbPool` handles.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 90-01-SUMMARY.md

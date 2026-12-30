@@ -15,7 +15,7 @@
 - Model: `google/gemini-3.8-flash` via OpenRouter. **No** MENS / VoxLocal / Ollama / free-floor substitution anywhere in chat or research when `VOX_MODEL_FORCE` is set.
 - **No-template rule:** no code path may produce answer prose that did not come from an LLM response. Failures surface as errors/failed stages with the real error text.
 - Done = spec §8 passes against the real stack. Mocked green is not done.
-- Work in worktree `/Users/brbrainerd/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826`, branch `claude/research-detection-chat-gui-05d826`. Do not push. Stage files by explicit path (other agents share the repo).
+- Work in worktree `/workspace/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826`, branch `claude/research-detection-chat-gui-05d826`. Do not push. Stage files by explicit path (other agents share the repo).
 - Test-first: every new `pub fn` gets a failing test before implementation (repo policy, `tdd-guard` hook).
 - Never read `docs/src/archive/`. Never run `cargo fmt --all`; format with `cargo fmt -p <crate>` or `vox run scripts/fmt.vox`.
 - No new workspace crate edges (`vox ci crate-edges`). Every crate used below already depends on what it needs.

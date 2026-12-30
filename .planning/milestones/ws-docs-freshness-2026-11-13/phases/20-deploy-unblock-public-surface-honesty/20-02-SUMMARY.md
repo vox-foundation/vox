@@ -20,7 +20,7 @@
   - Verified with `actionlint` and `yaml-parse-check`.
 
 ## Verification Evidence
-- `git-dates` loaded entries: `[git-dates] loaded 1031 date entries for /Users/brbrainerd/dev/vox`
+- `git-dates` loaded entries: `[git-dates] loaded 1031 date entries for /workspace/dev/vox`
 - `dates.spec.ts` output:
   - `Page date coverage: 968/971 (99.7%)`
   - `2 passed, 1 skipped` (skipped ignore-rev assertion as no current docs page has `4e98a0f87` as its newest commit)

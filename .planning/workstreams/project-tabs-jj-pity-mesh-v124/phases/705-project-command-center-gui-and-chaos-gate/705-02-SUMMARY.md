@@ -8,10 +8,10 @@ completed: 2026-12-25
 # 705-02 Summary — Shell Integration & Playwright E2E Spec
 
 ## Completed
-- [RepositoryProbeGrid.tsx](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Repository/RepositoryProbeGrid.tsx) — Extracted probe-lane buttons, `.vox` script runner, and terminal output well from `RepositoryView.tsx`.
-- [RepositoryView.tsx](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Repository/RepositoryView.tsx) — Now **261 lines** (down from 459); embeds `<ProjectCommandCenterPanel activeProjectId={activeProjectId} pushToast={pushToast} />` fed by `useProjectTabs()`.
-- [AppShell.tsx](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/layout/AppShell.tsx) — Wraps inner tree in `<ProjectTabProvider>` and renders `{projectTabsBar ?? <ProjectTabsBar />}` above `<BreadcrumbBar />`.
-- [project-tabs-command-center.spec.ts](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/e2e/project-tabs-command-center.spec.ts) — Playwright E2E spec covering `1280x800` & `960x640` overflow checks, tab switching, Change-ID visibility, and confirm-gated `vox_jj_op_restore`.
+- [RepositoryProbeGrid.tsx](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Repository/RepositoryProbeGrid.tsx) — Extracted probe-lane buttons, `.vox` script runner, and terminal output well from `RepositoryView.tsx`.
+- [RepositoryView.tsx](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Repository/RepositoryView.tsx) — Now **261 lines** (down from 459); embeds `<ProjectCommandCenterPanel activeProjectId={activeProjectId} pushToast={pushToast} />` fed by `useProjectTabs()`.
+- [AppShell.tsx](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/layout/AppShell.tsx) — Wraps inner tree in `<ProjectTabProvider>` and renders `{projectTabsBar ?? <ProjectTabsBar />}` above `<BreadcrumbBar />`.
+- [project-tabs-command-center.spec.ts](file:///workspace/dev/vox/crates/vox-gui/ui/e2e/project-tabs-command-center.spec.ts) — Playwright E2E spec covering `1280x800` & `960x640` overflow checks, tab switching, Change-ID visibility, and confirm-gated `vox_jj_op_restore`.
 
 ## Verification
 - `AppShell.test.tsx` — 4/4 passed

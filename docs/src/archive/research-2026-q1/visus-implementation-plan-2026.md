@@ -9,7 +9,7 @@ archived_date: 2026-04-18
 # Vox Visus: GUI Visual Intelligence Implementation Plan (2026)
 
 ## Overview
-This document outlines the transition roadmap for **Vox Visus**, the GUI Visual Intelligence track within the FableForge ecosystem. With the deterministic CSS pipeline and structural DOM isolation finalized, Visus will provide the necessary VLM-driven guardrails to detect visual hallucinations, hydration flashes, and z-index overlap bugs that static IR analysis cannot catch.
+This document outlines the transition roadmap for **Vox Visus**, the GUI Visual Intelligence track within the external-narrative-app ecosystem. With the deterministic CSS pipeline and structural DOM isolation finalized, Visus will provide the necessary VLM-driven guardrails to detect visual hallucinations, hydration flashes, and z-index overlap bugs that static IR analysis cannot catch.
 
 ## Current System State
 As of April 2026, the underlying persistence and routing models for Visus are already seeded in the architecture:

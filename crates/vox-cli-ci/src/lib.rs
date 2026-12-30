@@ -132,6 +132,7 @@ pub mod sccache_workflow_guard;
 pub mod scientia_heuristics_parity;
 pub mod scientia_worthiness_contract;
 pub mod screenshot_consumers;
+pub mod soc_guard;
 pub mod status;
 pub mod string_id_lint;
 pub mod suppression_review_gate;

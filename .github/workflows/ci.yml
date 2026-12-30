@@ -34,10 +34,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
+      compile: ${{ steps.scope.outputs.compile }}
       p_args: ${{ steps.affected.outputs.p_args }}
       run_tests: ${{ steps.plan.outputs.run_tests }}
       toolchain: ${{ steps.bump.outputs.toolchain }}
       drift: ${{ steps.drift.outputs.drift }}
+      metal: ${{ steps.metal.outputs.metal }}
       shard_list: ${{ steps.affected.outputs.shard_list }}
       shard_1_p_args: ${{ steps.affected.outputs.shard_1_p_args }}
       shard_2_p_args: ${{ steps.affected.outputs.shard_2_p_args }}
@@ -58,12 +60,38 @@ jobs:
         timeout-minutes: 3
         with:
           fetch-depth: 0
+      # A PR that changes only files no crate reads needs no compiler. This decides it before
+      # `vox` exists, from the rows of the reader map that have no readers and no slash. Every
+      # doubt, and every merge queue run, compiles.
+      - name: Does a crate read the changed files?
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          compile=true
+          unread=$(sed -nE 's|^    \("([^/"]+)", &\[\], .*|\1|p' crates/vox-cli-ci/src/reader_map.rs) || unread=
+          if [ "$EVENT" = pull_request ] && [ -n "$BASE_SHA" ] && [ -n "$unread" ] \
+             && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && [ -s /tmp/changed.txt ]; then
+            compile=false
+            while IFS= read -r path; do
+              case $'\n'"$unread"$'\n' in
+                *$'\n'"${path%%/*}"$'\n'*) ;;
+                *) compile=true; break ;;
+              esac
+            done < /tmp/changed.txt
+          fi
+          echo "compile=$compile" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/install-linux-system-deps
+        if: steps.scope.outputs.compile != 'false'
       - uses: ./.github/actions/setup-rust
         with:
           components: rustfmt, clippy
           cache: "false"   # Swatinem below is the only Rust cache; PRs never write it
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.scope.outputs.compile != 'false'
         with:
           shared-key: workspace
           save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
@@ -75,11 +103,13 @@ jobs:
       # again. ssot-autoregen uses the same binary as the checks, because feature-gated commands
       # change what the generators write.
       - name: Build vox CLI and the tools CI runs
+        if: steps.scope.outputs.compile != 'false'
         run: |
           cargo build -p vox-cli -p vox-drift-check -p vox-doc-pipeline --locked
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
 
       - name: Upload vox CLI and tools
+        if: steps.scope.outputs.compile != 'false'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vox-cli-bin-${{ github.sha }}
@@ -92,6 +122,7 @@ jobs:
 
       - name: Affected crates
         id: affected
+        if: steps.scope.outputs.compile != 'false'
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
@@ -119,11 +150,23 @@ jobs:
           grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
           echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
 
+      # The Metal plugin, the patched crates that it builds with, and what its job is made of.
+      # ci_workflow_contract compares this list with the reader map. No list means "due".
+      - name: Metal inputs changed?
+        id: metal
+        shell: bash
+        run: |
+          if [ -s /tmp/changed.txt ] && ! grep -qE '^(crates/vox-plugin-mens-candle-metal/|patches/(candle-core|candle-metal-kernels|peft-rs|qlora-rs)-[^/]+/|\.github/(workflows/ci\.yml$|actions/setup-rust/))' /tmp/changed.txt; then
+            echo "metal=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "metal=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # Shadow recording: what a narrower selection (changed crates + direct dependents) would
       # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
       # First attempt only, so a re-run cannot replace the result of a shard that failed.
       - name: Shadow plan (recording only)
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        if: github.event_name == 'pull_request' && github.run_attempt == 1 && steps.scope.outputs.compile != 'false'
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
@@ -135,7 +178,7 @@ jobs:
             --shadow-plan-out /tmp/shadow-plan.json
 
       - name: Upload shadow plan
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        if: github.event_name == 'pull_request' && github.run_attempt == 1 && steps.scope.outputs.compile != 'false'
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -194,7 +237,9 @@ jobs:
       #   - only the branch head drifts: the bot does not run, because the merged result is right.
       - name: Generated files out of date?
         id: drift
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: >-
+          github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+          && steps.scope.outputs.compile != 'false'
         continue-on-error: true
         timeout-minutes: 3
         shell: bash
@@ -210,6 +255,7 @@ jobs:
   linux:
     name: Linux (fmt, guards, clippy — affected)
     needs: build
+    if: needs.build.outputs.compile != 'false'   # skipped only when no crate reads the change
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -761,26 +807,55 @@ jobs:
         if: steps.gui.outputs.run == 'true'
         run: cargo test -p vox-gui --locked
 
+  # Patched Metal code (Apple GPU) compiles only on macOS, so no Linux job sees it. This compiles
+  # it with the plugin that uses it, but runs no Metal test. No cache: only `main` may write one,
+  # and nothing on `main` fills one for this.
+  metal:
+    name: Metal compile check (macOS, runs only when its inputs change)
+    needs: build
+    if: needs.build.outputs.metal != 'false'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - run: cargo check --all-targets -p vox-plugin-mens-candle-metal --locked
+
   gate:
     # Branch-protection required context — do not rename (required_context_guard).
     name: Check, Build, and Test (Rust)
-    needs: [build, linux, tests, ui, gui-rust]
+    needs: [build, linux, tests, ui, gui-rust, metal]
     if: always()   # must still run (and fail) on a cancelled dep — a skipped gate satisfies branch protection's required-context check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: build, linux, tests, ui and gui-rust must all succeed
+      - name: build, linux, tests, ui, gui-rust and metal must all succeed
         shell: bash
         env:
           BUILD: ${{ needs.build.result }}
+          COMPILE: ${{ needs.build.outputs.compile }}
           LINUX: ${{ needs.linux.result }}
           TESTS: ${{ needs.tests.result }}
           RUN_TESTS: ${{ needs.build.outputs.run_tests }}
           UI: ${{ needs.ui.result }}
           GUI_RUST: ${{ needs.gui-rust.result }}
+          METAL: ${{ needs.metal.result }}
+          METAL_DUE: ${{ needs.build.outputs.metal }}
         run: |
           [ "$BUILD" = success ] || { echo "::error::build=$BUILD"; exit 1; }
-          [ "$LINUX" = success ] || { echo "::error::linux=$LINUX"; exit 1; }
+          # `linux` and `tests` may be skipped only when build found that no crate reads the
+          # change. Without an answer (neither true nor false) one of these two lines fails.
+          [ "$COMPILE" = false ] || [ "$LINUX" = success ] || { echo "::error::linux=$LINUX compile=$COMPILE"; exit 1; }
+          [ "$COMPILE" = true ] || [ "$LINUX/$RUN_TESTS" = skipped/false ] || { echo "::error::linux=$LINUX plan=$RUN_TESTS but compile=$COMPILE"; exit 1; }
           [ "$UI" = success ] || { echo "::error::ui=$UI"; exit 1; }
           [ "$GUI_RUST" = success ] || { echo "::error::gui-rust=$GUI_RUST"; exit 1; }
           # A skipped `tests` counts only when build itself decided no tests were due
@@ -788,6 +863,8 @@ jobs:
           # Without a plan (neither true nor false) one of these two lines always fails.
           [ "$RUN_TESTS" = false ] || [ "$TESTS" = success ] || { echo "::error::tests=$TESTS plan=$RUN_TESTS"; exit 1; }
           [ "$RUN_TESTS" = true ] || [ "$TESTS" = skipped ] || { echo "::error::tests=$TESTS but build planned no tests"; exit 1; }
+          # A skipped `metal` counts only when build said that it is not due.
+          [ "$METAL" = success ] || [ "$METAL $METAL_DUE" = "skipped false" ] || { echo "::error::metal=$METAL due=$METAL_DUE"; exit 1; }
 
   # SSOT auto-regenerate (PR helper, NON-required): when `build` finds that the committed SSOT
   # artifacts are out of date, regenerate them on the PR branch and commit the result, so that no

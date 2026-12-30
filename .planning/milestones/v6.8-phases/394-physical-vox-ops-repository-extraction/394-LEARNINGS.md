@@ -17,8 +17,8 @@ missing_artifacts:
 
 ## Decisions
 
-### Initialized /Users/brbrainerd/dev/vox-ops (git init -b main) with a stan...
-Initialized `/Users/brbrainerd/dev/vox-ops` (`git init -b main`) with a standalone Cargo workspace (`Cargo.toml`, `edition = "2024"`, `version = "0.6.0"`, `license = "LicenseRef-VoxOps-Proprietary"`).
+### Initialized /workspace/dev/vox-ops (git init -b main) with a stan...
+Initialized `/workspace/dev/vox-ops` (`git init -b main`) with a standalone Cargo workspace (`Cargo.toml`, `edition = "2024"`, `version = "0.6.0"`, `license = "LicenseRef-VoxOps-Proprietary"`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 394-01-SUMMARY.md
@@ -41,8 +41,8 @@ Ported `vox-plugin-cloud` (RunPod, Vast.ai, Together AI provisioning adapters) a
 
 ---
 
-### Verified cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo....
-Verified `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml`: `7/7` tests passed.
+### Verified cargo test --manifest-path /workspace/dev/vox-ops/Cargo....
+Verified `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml`: `7/7` tests passed.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 394-01-SUMMARY.md

@@ -325,7 +325,7 @@ Add `pub mod reference;` to `models/mod.rs` now so the module compiles.
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::reference > target/routing-sm-t1a-red.txt 2>&1; tail -20 target/routing-sm-t1a-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::reference > target/routing-sm-t1a-red.txt 2>&1; tail -20 target/routing-sm-t1a-red.txt`
 Expected: FAIL to compile — `cannot find type RoutingReference`, `QualityPrior`, `proxy_quality`, `derive_tier_with`.
 
 - [ ] **Step 3: Types in `spec.rs`.** Directly after the closing `}` of `impl ModelCapabilities { … }` add:
@@ -599,7 +599,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 
 - [ ] **Step 7: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::reference models::tiering models::scoring 2>&1 | tail -15 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::reference models::tiering models::scoring 2>&1 | tail -15 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass (the fallback-equivalence test proves the `quality_score` refactor changed nothing for
 unstamped specs).
 
@@ -772,7 +772,7 @@ though its tier is not restamped — there are 43 paid prices; index `floor(0.93
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::routing_reference_tests > target/routing-sm-t1b-red.txt 2>&1; tail -20 target/routing-sm-t1b-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::routing_reference_tests > target/routing-sm-t1b-red.txt 2>&1; tail -20 target/routing-sm-t1b-red.txt`
 Expected: FAIL to compile — `no method named routing_reference` / `apply_routing_reference`.
 
 - [ ] **Step 3: Implement in `registry.rs`.**
@@ -879,7 +879,7 @@ mod tests {
 ```
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::routing_reference_tests 2>&1 | tail -12 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::routing_reference_tests 2>&1 | tail -12 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass. `rg -c "apply_routing_reference\(\);" crates/vox-orchestrator/src/orchestrator/catalog_refresh.rs`
 prints `4` (two merges, two promotion loops). Before the agent run, Claude runs the lefthook tdd-guard command
 (`lefthook.yml` `tdd-guard`) on `catalog_refresh.rs` and `registry.rs` and confirms both pass with the new tests.
@@ -1078,7 +1078,7 @@ mod family_inheritance_tests {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family catalog::tests::alias_targets models::tests::family_inheritance_tests > target/routing-sm-t2-red.txt 2>&1; tail -20 target/routing-sm-t2-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family catalog::tests::alias_targets models::tests::family_inheritance_tests > target/routing-sm-t2-red.txt 2>&1; tail -20 target/routing-sm-t2-red.txt`
 Expected: FAIL to compile — no field `is_alias_target`, no function `join_key` / `family_benchmarks`.
 
 - [ ] **Step 3: `spec.rs` + `virtual_models.rs`.** Directly after the `quality_prior` field add:
@@ -1168,7 +1168,7 @@ and delete the second, now duplicate, `let local = …;` further down in the loo
 
 - [ ] **Step 7: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family catalog models::tests::family_inheritance_tests models::tests::routing_reference_tests 2>&1 | tail -15 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family catalog models::tests::family_inheritance_tests models::tests::routing_reference_tests 2>&1 | tail -15 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass.
 
 - [ ] **Step 8 (Claude): mutation proofs** — (a) delete the `is_alias_target` early return →
@@ -1254,7 +1254,7 @@ usage key matches `openrouter` / `test/model`.)
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::scoring::tests > target/routing-sm-t3-red.txt 2>&1; tail -15 target/routing-sm-t3-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::scoring::tests > target/routing-sm-t3-red.txt 2>&1; tail -15 target/routing-sm-t3-red.txt`
 Expected: FAIL to compile — `cannot find function auto_score_parts`.
 
 - [ ] **Step 3: Implement.** Directly above `auto_score_model` add:
@@ -1363,7 +1363,7 @@ pub fn auto_score_model(
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::scoring 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::scoring 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass (the existing scoring suite pins the formula's behaviour).
 
 - [ ] **Step 6 (Claude): mutation proofs** — (a) `weight_sum: total_w` → `total_w + 1.0` →
@@ -1581,7 +1581,7 @@ not re-exported at `crate::types`, use the path `rg -n "pub struct Budget" crate
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::ranking > target/routing-sm-t4-red.txt 2>&1; tail -15 target/routing-sm-t4-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::ranking > target/routing-sm-t4-red.txt 2>&1; tail -15 target/routing-sm-t4-red.txt`
 Expected: FAIL to compile — `cannot find type Ranking` / `Exclusion`, no method `rank_with_filter`.
 
 - [ ] **Step 3: Implement `ranking.rs`** (above the tests). Do **not** touch `registry.rs` yet:
@@ -1856,7 +1856,7 @@ resolve (`super::ModelScore`, `StrengthTag`, `TaskCategory` re-exports), fix onl
   (its parameter stays `pred: impl FnMut(&ModelSpec) -> bool`). Remove imports that become unused.
 - [ ] **Step 6: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models:: runtime 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models:: runtime 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass. A pre-existing test that fails only on an exact-tie choice is a STOP: report it (the tie rule
 is the documented behaviour change).
 - [ ] **Step 7 (Claude): mutation proofs** — (a) `ranked.sort_by(|a, b| self.rank_order(b, a))` →
@@ -2025,7 +2025,7 @@ Append to `select.rs`'s `mod tests` (the one that imports `file_serial`):
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::select::tests::decide_alternatives > target/routing-sm-t5-red.txt 2>&1; tail -15 target/routing-sm-t5-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::select::tests::decide_alternatives > target/routing-sm-t5-red.txt 2>&1; tail -15 target/routing-sm-t5-red.txt`
 Expected: FAIL to compile — no field `ranking`, no `DispatchGate`, no `best_for_task_in_mode_keyed`.
 
 - [ ] **Step 3: `mode_select.rs`.** Add `pub ranking: crate::models::ranking::Ranking,` to `ModeSelection`. Replace
@@ -2199,7 +2199,7 @@ pub fn provider_budget_key(p: &crate::models::ProviderType) -> &'static str {
   `ModelSelectionDecision` is unchanged.
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::select 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5 && timeout 1500s cargo check -p vox-gui -p vox-cli -p vox-orchestrator-mcp 2>&1 | tail -3`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::select 2>&1 | tail -10 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5 && timeout 1500s cargo check -p vox-gui -p vox-cli -p vox-orchestrator-mcp 2>&1 | tail -3`
 Expected: all pass; the dependents compile.
 - [ ] **Step 6 (Claude): mutation proofs** — (a) `Some(Exclusion::FlagshipExcludedByMode)` → `Some(Exclusion::Filtered)`
   → `the_mode_ranking_explains_its_exclusions`; (b) `ranking: fallback` → `ranking: Default::default()` →
@@ -2368,7 +2368,7 @@ mod tests {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::health > target/routing-sm-t6-red.txt 2>&1; tail -12 target/routing-sm-t6-red.txt; timeout 1500s cargo test -p vox-cli --lib model_catalog >> target/routing-sm-t6-red.txt 2>&1; tail -8 target/routing-sm-t6-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::health > target/routing-sm-t6-red.txt 2>&1; tail -12 target/routing-sm-t6-red.txt; timeout 1500s cargo test -p vox-cli --lib model_catalog >> target/routing-sm-t6-red.txt 2>&1; tail -8 target/routing-sm-t6-red.txt`
 Expected: both FAIL to compile (`check_routing_health`, `routing_health_check` missing).
 
 - [ ] **Step 3: Implement `health.rs`** (above the tests):
@@ -2583,7 +2583,7 @@ pub(crate) fn routing_health_check(json: Option<&str>) -> Check {
   the `match` and say so.)
 - [ ] **Step 7: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::health 2>&1 | tail -8 && timeout 1500s cargo test -p vox-cli --lib model_catalog 2>&1 | tail -8 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::health 2>&1 | tail -8 && timeout 1500s cargo test -p vox-cli --lib model_catalog 2>&1 | tail -8 && timeout 1500s cargo test -p vox-orchestrator --lib 2>&1 | tail -5`
 Expected: all pass. `rg -n '"catalog_refresh"' crates/vox-cli` prints nothing.
 - [ ] **Step 8 (Claude): mutation proofs** — (a0) `sel.spec.cost_per_1k_output >= reference.elite_min_out` →
   `sel.spec.capabilities.tier == ModelTier::Elite` → `a_flagship_priced_pick_is_a_violation_whatever_its_label`;
@@ -2768,7 +2768,7 @@ mod tests {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui routing_explain > target/routing-sm-t7-red.txt 2>&1; tail -15 target/routing-sm-t7-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui routing_explain > target/routing-sm-t7-red.txt 2>&1; tail -15 target/routing-sm-t7-red.txt`
 Expected: FAIL to compile (`explanation_dto` missing). If `cargo test -p vox-gui` fails inside `tauri-build`
 ("resource path … doesn't exist" or missing `ui/dist`), that is the known fresh-worktree sidecar issue in AGENTS.md
 (Perennial Bug Patterns): STOP and report; do not "fix" it.
@@ -3044,7 +3044,7 @@ export interface RoutingHealth {
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui routing_explain 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -3`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui routing_explain 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -3`
 Expected: all pass; typecheck clean.
 - [ ] **Step 5 (Claude): mutation proofs** — (a) `.take(MAX_CANDIDATES)` removed →
   `the_explanation_is_built_from_the_ranking`; (b) `else { None }` in `price_out_per_m` → `Some(0.0)` →
@@ -3246,7 +3246,7 @@ describe('useRoutingExplanation', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/routingLabels.test.ts src/components/surfaces/Models/RoutingExplainer.test.tsx src/hooks/useRoutingExplanation.test.ts > target/routing-sm-t8-red.txt 2>&1; tail -20 target/routing-sm-t8-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/routingLabels.test.ts src/components/surfaces/Models/RoutingExplainer.test.tsx src/hooks/useRoutingExplanation.test.ts > target/routing-sm-t8-red.txt 2>&1; tail -20 target/routing-sm-t8-red.txt`
 Expected: FAIL (modules not found).
 
 - [ ] **Step 3: Implement.**
@@ -3477,7 +3477,7 @@ report: the label owner decides, this component does not.
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/routingLabels.test.ts src/components/surfaces/Models/RoutingExplainer.test.tsx src/hooks/useRoutingExplanation.test.ts src/lib/turnEvents.test.ts 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -3`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/routingLabels.test.ts src/components/surfaces/Models/RoutingExplainer.test.tsx src/hooks/useRoutingExplanation.test.ts src/lib/turnEvents.test.ts 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck 2>&1 | tail -3`
 Expected: all pass. (If `src/lib/turnEvents.test.ts` does not exist, drop it from the command.)
 - [ ] **Step 5 (Claude): mutation proofs** — (a) `priceLabel`: `if (perMillion == null) return '—'` removed → the price
   test; (b) `details` gets `open` → the disclosure test; (c) `healthState` always `'ok'` → the health test;

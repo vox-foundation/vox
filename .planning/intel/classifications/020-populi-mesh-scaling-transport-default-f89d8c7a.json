@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/020-populi-mesh-scaling-transport-default.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/020-populi-mesh-scaling-transport-default.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

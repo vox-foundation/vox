@@ -1,6 +1,6 @@
 ---
 title: "Cross-Repo Federation and Standalone Sovereignty SSOT"
-description: "Architecture and verification contracts for multi-repository federation across vox, vox-ops, vox-axis, and voxlang.org while ensuring offline standalone sovereignty."
+description: "Architecture and verification contracts for repository federation across vox and optional private vox-ops while ensuring offline standalone sovereignty."
 category: "Architecture SSOTs"
 status: "current"
 topic: "version-control"
@@ -12,36 +12,37 @@ authorship_model: "claude-opus-4-6"
 # Cross-Repo Federation and Standalone Sovereignty SSOT
 
 <!-- kb:summary -->
-This document defines the single source of truth for repository federation and standalone sovereignty across the Vox ecosystem. Multi-repository collaboration unites the public core (`vox`), private operations (`vox-ops`), desktop GUI client (`vox-axis`), and documentation portal (`voxlang.org`) through an explicit `.vox/repositories.yaml` contract spine. Shared wire, IPC, and telemetry contracts are verified with zero split-brain drift while absent optional checkouts are gracefully skipped. The public `vox` tree maintains strict standalone sovereignty with zero private runtime dependencies, decoupled default build targets, and offline-first default posture.
+This document defines the single source of truth for repository federation and standalone sovereignty across the Vox ecosystem. The public `vox` monorepo houses the core compiler, runtime, MCP, MENS, Axis desktop GUI (`crates/vox-gui`), and docs site (`docs-astro`). Optional private operations (`vox-ops`) connects through an explicit `.vox/repositories.yaml` contract spine covering `contracts/telemetry/`, verified with BLAKE3 parity and missing-file drift checks while absent optional checkouts are gracefully skipped. The former `vox-axis` and `voxlang.org` mirrors are archived into `vox`, and `vox.education` remains standalone. The public `vox` tree maintains strict standalone sovereignty with zero private runtime dependencies and offline-first defaults.
 <!-- /kb:summary -->
 
 ## Overview
 
-Vox coordinates multi-repository development across four federated surfaces while strictly preserving the standalone sovereignty of the open-source repository.
+Vox coordinates development across the public monorepo and its optional private operations sibling while strictly preserving standalone sovereignty of the open-source repository.
 
-The federated topology comprises:
-1. **`vox` (Core):** Public compiler, actor runtime, standard library, CLI, and contract schemas at `.`. Role: `core`.
-2. **`vox-ops` (Private Operations):** Infrastructure, private cluster orchestration, deployment runbooks, and internal services at `../vox-ops`. Role: `private-ops`, marked `optional: true`.
-3. **`vox-axis` (Desktop GUI Surface):** Tauri/Vite desktop application client at `crates/vox-gui`. Role: `gui-surface`.
-4. **`voxlang.org` (Documentation Portal):** Starlight documentation and Astro web surface at `docs-astro`. Role: `docs-site`.
+The topology comprises:
+1. **`vox` (Core Monorepo):** Public compiler, actor runtime, standard library, CLI, Axis desktop GUI (`crates/vox-gui`), documentation site (`docs-astro`), and contract schemas at `.`. Role: `core`.
+2. **`vox-ops` (Private Operations):** Infrastructure, private telemetry receiver, and cloud deployment stack at `../vox-ops`. Role: `private-ops`, marked `optional: true`.
+3. **`vox.education` (Standalone):** Separate product repository, intentionally unfederated.
+
+The former mirror repositories `vox-axis` and `voxlang.org` have been archived and consolidated permanently into `vox`.
 
 ```vox-diagram
 graph {
     direction: down
 
-    container siblings: "~/dev (Single Master Folder)" {
-        node vox: "vox (Core)"
+    container workspace: "Local Workspace" {
+        node vox: "vox (Public Monorepo)"
         node ops: "vox-ops (Private Ops - Optional)"
     }
 
-    container monorepo: "vox Workspace" {
-        node gui: "vox-axis (crates/vox-gui)"
-        node docs: "voxlang.org (docs-astro)"
+    container monorepo: "vox In-Tree Surfaces" {
+        node gui: "Axis GUI (crates/vox-gui)"
+        node docs: "Docs Site (docs-astro)"
     }
 
-    siblings.vox -> siblings.ops: "shared wire/IPC/telemetry"
-    siblings.vox -> monorepo.gui: "GUI contracts & telemetry"
-    siblings.vox -> monorepo.docs: "documentation contracts"
+    workspace.vox -> workspace.ops: "shared contracts/telemetry/"
+    workspace.vox -> monorepo.gui: "in-tree crate & UI"
+    workspace.vox -> monorepo.docs: "in-tree Astro portal"
 }
 ```
 
@@ -61,8 +62,6 @@ repositories:
     optional: false
     capabilities: [read_file, list_files, text_search, history_search]
     shared_contracts:
-      - contracts/wire/
-      - contracts/ipc/
       - contracts/telemetry/
   - repository_id: vox-ops
     display_name: vox-ops
@@ -72,8 +71,6 @@ repositories:
     optional: true
     capabilities: [read_file, list_files, text_search, history_search]
     shared_contracts:
-      - contracts/wire/
-      - contracts/ipc/
       - contracts/telemetry/
     cargo_patch_crates:
       - vox-ops
@@ -88,10 +85,10 @@ Repositories marked `optional: true` (such as `../vox-ops`) may be absent on sta
 
 ## Cross-Repo Contract Parity Verification
 
-The contract parity verification routine (`verify_cross_repo_contract_parity`) computes cryptographic BLAKE3 digests of shared wire, IPC, and telemetry contracts across all present repositories:
-- Any file matching `shared_contracts` paths that appears in more than one present repository is compared.
+The contract parity verification routine (`verify_cross_repo_contract_parity`) computes cryptographic BLAKE3 digests of shared telemetry contracts across all present repositories:
+- Any file under a `shared_contracts` prefix present in one repository is checked across every other present repository declaring that prefix.
+- If a file is missing from another present repository or has a different hash, a `ContractDrift` record identifies the conflicting repositories and digests (recording `"MISSING"` for absent files).
 - If all hashes match, the federation is in complete parity (`in_parity: true`).
-- If an out-of-sync contract is detected, a `ContractDrift` record identifies the conflicting repositories and digests.
 
 ## Standalone Sovereignty Invariants
 

@@ -2,7 +2,7 @@
 
 **Audit Date:** 2026-12-27
 **Milestone:** `v12.9` (`--ws vox-mesh-gui-live-cv-v129`, Phase 730 / Wave 0)
-**Concept Art Reference:** `/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg` (`957cc0af-2559-58a6-a1c6-b761785c6ae4.jpg`)
+**Concept Art Reference:** `/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg` (`957cc0af-2559-58a6-a1c6-b761785c6ae4.jpg`)
 **Canonical Docs Mirror:** [`docs/src/architecture/mesh-gui-reality-audit-2026.md`](../../docs/src/architecture/mesh-gui-reality-audit-2026.md)
 
 ## Classification Matrix
