@@ -27,7 +27,7 @@ Machine-readable scorecard: [`contracts/reports/t3-vox-ci-enforcement-scorecard.
 
 | Gem | Anchor |
 |---|---|
-| `check-changed` | `vox ci check-changed` + `contracts/ci/changed-path-owners.v1.yaml` |
+| `check-changed` | `vox ci check-changed` |
 | Transfer-budget artifact | `vox ci transfer-budget-report` |
 | Weighted shards | `contracts/ci/shard-weights.v1.json` |
 | PR size labels | `.github/workflows/pr-size.yml` |
