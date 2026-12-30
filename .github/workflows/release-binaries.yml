@@ -433,8 +433,9 @@ jobs:
             rm -rf "$dir"
             mkdir -p "$dir"
             tar -xzf "$f" -C "$dir"
-            bin="$(find "$dir" -type f -perm -u+x | head -1)"
-            [[ -n "$bin" ]] || { echo "::error::no executable in $f"; exit 1; }
+            # By name: the vox archive also holds vox-orchestrator-d, which has no --version.
+            bin="$dir/${f%%-"$RELEASE_TAG"-*}"
+            [[ -x "$bin" ]] || { echo "::error::no executable ${bin##*/} in $f"; exit 1; }
             ver_out="$("$bin" --version)"
             echo "$f -> $ver_out"
             if [[ "$ver_out" == *"+build.dev"* ]]; then

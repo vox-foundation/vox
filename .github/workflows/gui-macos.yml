@@ -99,10 +99,13 @@ jobs:
           for bin in vox vox-ml-cli; do
             archive="sidecar-archives/${bin}-${TAG}-${{ matrix.target }}.tar.gz"
             [[ -f "$archive" ]] || { echo "::error::missing $archive"; exit 1; }
-            # The archive must hold exactly one member, the binary by its bare
-            # name (no paths, no `..`), and it must extract as a regular file.
-            members="$(tar -tzf "$archive")"
-            [[ "$members" == "$bin" || "$members" == "./$bin" ]] || { echo "::error::unexpected members in $archive"; tar -tzf "$archive"; exit 1; }
+            # The archive must hold exactly the binary by its bare name (no paths,
+            # no `..`), for vox also its daemon, and the binary must extract as a
+            # regular file.
+            expected="$bin"
+            if [[ "$bin" == vox ]]; then expected=$'vox\nvox-orchestrator-d'; fi
+            members="$(tar -tzf "$archive" | sed 's|^\./||' | sort)"
+            [[ "$members" == "$expected" ]] || { echo "::error::unexpected members in $archive"; tar -tzf "$archive"; exit 1; }
             tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
             [[ -f "$dest/$bin" && ! -L "$dest/$bin" ]] || { echo "::error::$bin is not a regular file"; exit 1; }
             chmod +x "$dest/$bin"
