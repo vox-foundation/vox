@@ -112,6 +112,7 @@ fn non_oneshot_groups_do_not_auto_promote_to_generic_form() {
     assert!(!is_generic_form_safe("term"));
     assert!(!is_generic_form_safe("serve"));
     assert!(!is_generic_form_safe("lsp"));
+    assert!(!is_generic_form_safe("mcp"));
     assert!(is_generic_form_safe("audit"));
     assert_eq!(
         effective_tier_for_group("repl", RepresentationTier::None, 1),

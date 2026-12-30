@@ -65,6 +65,7 @@ pub fn classify_execution_profile(path: &[String]) -> ExecutionProfile {
         "repl" | "term" | "shell repl" => ExecutionProfile::InteractiveTty,
         "serve"
         | "lsp"
+        | "mcp"
         | "dev"
         | "share"
         | "mens serve"
