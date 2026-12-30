@@ -76,6 +76,7 @@ fn is_eligible_self_heal_doc_rel(rel: &str) -> bool {
         && !rel.split('/').any(|seg| seg == "..")
         && !rel.contains("/archive/")
         && !rel.contains("/.well-known/")
+        && is_autofix_eligible_path(rel)
         && !rel.ends_with(".generated.md")
         && !rel.ends_with(".generated.mdx")
         && (rel.ends_with(".md") || rel.ends_with(".mdx"))

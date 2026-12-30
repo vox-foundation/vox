@@ -293,6 +293,15 @@ pub fn collect_protected_lifecycle_paths(repo_root: &Path) -> BTreeMap<String, V
     protected
 }
 
+/// True when a page claims to describe how things are now, going by its frontmatter `status`.
+#[must_use]
+pub fn describes_the_present(content: &str) -> bool {
+    !matches!(
+        extract_frontmatter_status_and_body(content).0.as_str(),
+        "legacy" | "deprecated" | "research" | "roadmap" | "archived" | "superseded"
+    )
+}
+
 fn extract_frontmatter_status_and_body(content: &str) -> (String, Option<String>, &str) {
     let trimmed = content.trim_start_matches('\u{feff}');
     let mut status = "current".to_string();
@@ -527,10 +536,7 @@ fn triage_corpus_lifecycle_inner(
             }
         }
 
-        let is_non_current = matches!(
-            current_status.as_str(),
-            "legacy" | "deprecated" | "research" | "roadmap" | "archived" | "superseded"
-        );
+        let is_non_current = !describes_the_present(&content);
         let (disposition, reasons) = if !protection_reasons.is_empty() {
             protected_count += 1;
             if is_non_current || dead_mentions_count > 0 || !demotion_reasons.is_empty() {
@@ -1581,6 +1587,17 @@ mod tests {
                 "expected symlink refusal error, got: {err}"
             );
         }
+    }
+
+    #[test]
+    fn describes_the_present_goes_by_frontmatter_status() {
+        assert!(describes_the_present(
+            "---\nstatus: \"current\"\n---\n\n# T\n"
+        ));
+        assert!(describes_the_present("# No frontmatter\n"));
+        assert!(!describes_the_present(
+            "---\nstatus: \"roadmap\"\n---\n\n# T\n"
+        ));
     }
 
     #[test]

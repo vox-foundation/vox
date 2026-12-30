@@ -255,6 +255,23 @@ pub fn verify_tier2_candidate_four_gates(
             ));
         }
 
+        // A correction may reword an item, never silently drop it.
+        let items = |lines: &[&str]| {
+            lines
+                .iter()
+                .map(|l| l.trim_start())
+                .filter(|l| {
+                    l.starts_with(['|', '-', '*', '+'])
+                        || l.split_once(". ")
+                            .is_some_and(|(n, _)| n.parse::<u32>().is_ok())
+                })
+                .count()
+        };
+        if items(new_edited_lines) < items(orig_edited_lines) {
+            rewrite_guard_passed = false;
+            diagnostics.push("rewrite_guard: list item or table row dropped".to_string());
+        }
+
         // 2. Symbol-grounding guard: every newly introduced backticked token must appear as a
         // whole identifier token in on-disk evidence spans (or already exist in original_md).
         let orig_backticks = extract_backtick_tokens(original_md);
@@ -412,6 +429,30 @@ mod tests {
         .to_string();
         fs::write(root.join(&doc_rel), &orig_md).unwrap();
         (root, doc_rel, orig_md)
+    }
+
+    #[test]
+    fn body_section_guard_rejects_a_dropped_list_item() {
+        let (root, doc_rel, _) = setup_body_guard_fixture("items");
+        let page = |items: &str| {
+            format!(
+                "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nIntro.\n\n{items}\nEnd.\n"
+            )
+        };
+        let orig = page("- first thing it does\n- second thing it does\n- third thing it does\n");
+        let dropped = page("- first thing it does\n- a reworded third thing\n");
+        let reworded =
+            page("- first thing it does\n- another thing it does\n- third thing it does\n");
+        let cit = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let lost_item = |md: &str| {
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig, md, &cit)
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("list item or table row dropped"))
+        };
+        assert!(lost_item(&dropped));
+        assert!(!lost_item(&reworded));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -464,7 +464,7 @@ impl Default for DocVerifyBudget {
 
 /// Schema version for `llm-verify-cache.v1.json`; bumped whenever evidence-span hashing or
 /// judge prompt/cache semantics change (`BLAST-01`).
-pub const JUDGE_CACHE_SCHEMA_VERSION: u32 = 2;
+pub const JUDGE_CACHE_SCHEMA_VERSION: u32 = 3;
 
 /// Maximum permitted on-disk byte size for `llm-verify-cache.v1.json` (8 MiB) (`BLAST-01`).
 pub const MAX_VERIFY_CACHE_BYTES: usize = 8 * 1024 * 1024;
