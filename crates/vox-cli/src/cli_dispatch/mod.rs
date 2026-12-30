@@ -164,6 +164,7 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::ImportUi { .. } => "import_ui",
         Cli::ImportTypes { .. } => "import_types",
         Cli::L10n { .. } => "l10n",
+        Cli::Telemetry { .. } => "telemetry",
         _ => "unknown",
     }
 }

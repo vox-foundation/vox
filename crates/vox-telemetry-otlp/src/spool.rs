@@ -220,10 +220,10 @@ pub fn purge_spool_root(root: &Path) -> usize {
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or_default();
-            if name.ends_with(".json") || name.starts_with(".tmp-") {
-                if fs::remove_file(&path).is_ok() {
-                    removed += 1;
-                }
+            if (name.ends_with(".json") || name.starts_with(".tmp-"))
+                && fs::remove_file(&path).is_ok()
+            {
+                removed += 1;
             }
         }
     }

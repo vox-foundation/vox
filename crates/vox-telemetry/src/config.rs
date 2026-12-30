@@ -322,7 +322,7 @@ pub fn activate_surface_telemetry(surface: &'static str) {
 /// Returns the active surface tag (`cli`, `axis_gui`, `daemon`, `mcp`, or `unknown`).
 #[must_use]
 pub fn active_surface_name() -> &'static str {
-    *ACTIVE_SURFACE.get().unwrap_or(&"unknown")
+    ACTIVE_SURFACE.get().copied().unwrap_or("unknown")
 }
 
 #[doc(hidden)]
