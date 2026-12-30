@@ -66,7 +66,7 @@ export function negativeControlImport() {
 ];
 
 #[test]
-#[ignore = "requires node in PATH; run with --run-ignored ignored-only — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "runs in ts-emit-noemit.yml; requires node in PATH; run with --run-ignored ignored-only — owner: integration-tests sunset: 2027-06-30"]
 fn tsc_gate_rejects_deliberately_bad_typescript() {
     let scratch = ts_scratch_dir();
 

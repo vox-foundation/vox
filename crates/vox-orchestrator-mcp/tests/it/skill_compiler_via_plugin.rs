@@ -13,7 +13,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[tokio::test]
-#[ignore = "pending SP6 plugin_skills_bridge implementation — owner: orchestrator sunset: 2026-12-31"]
 async fn compiler_skill_loaded_via_plugin_bridge() {
     let tmp = tempfile::tempdir().expect("tempdir");
     // vox-plugin-host discover() walks for Plugin.toml; layout: <root>/<any-dir>/Plugin.toml
@@ -39,11 +38,8 @@ async fn compiler_skill_loaded_via_plugin_bridge() {
 
     // Bridge: discover plugins from tempdir and install into registry.
     // Parsing is done via vox_plugin_host::skill_parser::parse_skill_md internally.
-    vox_orchestrator::mcp_tools::plugin_skills_bridge::install_discovered_skills(
-        &registry,
-        tmp.path(),
-    )
-    .await;
+    vox_orchestrator_mcp::plugin_skills_bridge::install_discovered_skills(&registry, tmp.path())
+        .await;
 
     // The bridge parses the SKILL.md frontmatter, which declares id = "vox.compiler".
     let manifest = registry.get("vox.compiler");

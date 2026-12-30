@@ -193,4 +193,31 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&json).expect("json");
         assert_eq!(v["success"], true, "{json}");
     }
+
+    #[tokio::test]
+    async fn both_file_tools_reject_macros() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        fs::write(
+            dir.path().join("m.vox"),
+            "macro_rules! hello_world { () => {} }",
+        )
+        .expect("write");
+        let state = test_state_with_root(dir.path().to_path_buf());
+        let checked = crate::code_validator::vox_check(
+            &state,
+            crate::params::VoxCheckParams {
+                path: "m.vox".into(),
+            },
+        )
+        .await;
+        assert!(checked.contains("E091"), "{checked}");
+        let validated = crate::code_validator::validate_file(
+            &state,
+            crate::params::ValidateFileParams {
+                path: "m.vox".into(),
+            },
+        )
+        .await;
+        assert!(validated.contains("UNSUPPORTED_SYNTAX"), "{validated}");
+    }
 }
