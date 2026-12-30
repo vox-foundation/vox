@@ -843,7 +843,7 @@ The name was never implemented; no deprecation alias needed.
 > Extend the existing
 > [`scripts/ci/script-hygiene.vox`](../../../scripts/ci/script-hygiene.vox)
 > (or its CI wiring in
-> [`.github/workflows/cross-platform-check.yml`](../../../.github/workflows/cross-platform-check.yml)
+> `.github/workflows/cross-platform-check.yml` (deleted 2026-12)
 > — find the actual gate) to run `vox check` (not just parse) on every file
 > under `scripts/**/*.vox`. The job must fail on any check error.
 >

@@ -39,6 +39,7 @@ jobs:
       run_tests: ${{ steps.plan.outputs.run_tests }}
       toolchain: ${{ steps.bump.outputs.toolchain }}
       drift: ${{ steps.drift.outputs.drift }}
+      metal: ${{ steps.metal.outputs.metal }}
       shard_list: ${{ steps.affected.outputs.shard_list }}
       shard_1_p_args: ${{ steps.affected.outputs.shard_1_p_args }}
       shard_2_p_args: ${{ steps.affected.outputs.shard_2_p_args }}
@@ -148,6 +149,18 @@ jobs:
           echo "p_args=$args" >> "$GITHUB_OUTPUT"
           grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
           echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # The patched crates that the Metal plugin builds with, and what its job is made of.
+      # ci_workflow_contract compares this list with the reader map. No list means "due".
+      - name: Metal inputs changed?
+        id: metal
+        shell: bash
+        run: |
+          if [ -s /tmp/changed.txt ] && ! grep -qE '^(patches/(candle-core|candle-metal-kernels|peft-rs|qlora-rs)-[^/]+/|\.github/(workflows/ci\.yml$|actions/setup-rust/))' /tmp/changed.txt; then
+            echo "metal=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "metal=true" >> "$GITHUB_OUTPUT"
+          fi
 
       # Shadow recording: what a narrower selection (changed crates + direct dependents) would
       # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
@@ -537,7 +550,7 @@ jobs:
           fi
 
   ui:
-    name: GUI UI (typecheck, vitest, Playwright — runs only when crates/vox-gui changes)
+    name: JS checks (GUI UI, VS Code extension, visualizer — each runs only when it changes)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -564,21 +577,46 @@ jobs:
         run: |
           # Fail closed: an empty base or a git error runs the UI tests.
           # The orch_daemon file is listed because a vitest reads it.
+          list=false
           if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && list=true \
              && ! grep -qE '^crates/vox-gui/|^crates/vox-orchestrator/src/orch_daemon/mod\.rs$|^\.github/(workflows/ci\.yml$|actions/)' /tmp/changed.txt; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+          # Same rule for the packages outside crates/vox-gui: no list means "run".
+          scope() {
+            if [ "$list" = true ] && ! grep -qE "$2" /tmp/changed.txt; then echo "$1=false"; else echo "$1=true"; fi >> "$GITHUB_OUTPUT"
+          }
+          # The extension's compile step also reads the tool registry and the tool aliases.
+          scope vscode '^apps/editor/vox-vscode/|^contracts/mcp/tool-registry\.canonical\.yaml$|^crates/vox-orchestrator-mcp/src/tool_aliases\.rs$|^\.github/workflows/ci\.yml$'
+          scope visualizer '^apps/experimental/visualizer/|^\.github/workflows/ci\.yml$'
       - uses: pnpm/action-setup@v6
-        if: steps.ui.outputs.run == 'true'
+        if: steps.ui.outputs.run == 'true' || steps.ui.outputs.vscode == 'true' || steps.ui.outputs.visualizer == 'true'
         with:
           version: 11
       - uses: actions/setup-node@v7
-        if: steps.ui.outputs.run == 'true'
+        if: steps.ui.outputs.run == 'true' || steps.ui.outputs.vscode == 'true' || steps.ui.outputs.visualizer == 'true'
         with:
           node-version: '24'
           package-manager-cache: false   # no PR-scoped cache writes (cache is at 9.8/10 GB)
+      - name: VS Code extension
+        if: steps.ui.outputs.vscode == 'true'
+        timeout-minutes: 5
+        working-directory: apps/editor/vox-vscode
+        run: |
+          npm ci
+          npm run compile
+          npm run lint
+      - name: Visualizer
+        if: steps.ui.outputs.visualizer == 'true'
+        timeout-minutes: 5
+        working-directory: apps/experimental/visualizer
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+          pnpm run test:ingest
       # Only chromium is installed, so we select it explicitly: a bare
       # `pnpm test:e2e` would also select the firefox-review project.
       - name: Install, typecheck, vitest, Playwright
@@ -700,7 +738,7 @@ jobs:
   # tests also read gate policy, contracts and populi/orchestrator code, so those trigger it.
   # ci_workflow_contract keeps the filter in step with the vox-gui rows of the reader map.
   gui-rust:
-    name: vox-gui Rust tests (runs only when its inputs change)
+    name: vox-gui and cargo shim Rust tests (each runs only when its inputs change)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -723,20 +761,35 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           # Fail closed: an empty base or a git error runs the tests.
+          list=false
           if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
+             && list=true \
              && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|(mens|apps|patches/aegis-0\.9\.8)/|contracts/(gui|mens|operations)/|contracts/reports/mens|Vox\.toml$|Cargo\.lock$|\.github/(workflows/ci\.yml$|actions/))' /tmp/changed.txt; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Same rule for the cargo shim, which is not in the workspace: no list means "run".
+          if [ "$list" = true ] && ! grep -qE '^crates/(vox-cargo-shim|vox-build-queue)/|^rust-toolchain\.toml$' /tmp/changed.txt; then
+            echo "shim=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "shim=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: ./.github/actions/install-linux-system-deps
         if: steps.gui.outputs.run == 'true'
         with:
           extra-packages: libasound2-dev
       - uses: ./.github/actions/setup-rust
-        if: steps.gui.outputs.run == 'true'
+        if: steps.gui.outputs.run == 'true' || steps.gui.outputs.shim == 'true'
         with:
           cache: "false"
+      # It has no committed lockfile, so no --locked.
+      - name: Cargo shim
+        if: steps.gui.outputs.shim == 'true'
+        timeout-minutes: 8
+        run: |
+          cargo clippy --manifest-path crates/vox-cargo-shim/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml
       - uses: Swatinem/rust-cache@v2
         if: steps.gui.outputs.run == 'true'
         with:
@@ -754,15 +807,38 @@ jobs:
         if: steps.gui.outputs.run == 'true'
         run: cargo test -p vox-gui --locked
 
+  # Patched Metal code (Apple GPU) compiles only on macOS, so no Linux job sees it. This compiles
+  # it with the plugin that uses it, but runs no Metal test. No cache: only `main` may write one,
+  # and nothing on `main` fills one for this.
+  metal:
+    name: Metal compile check (macOS, runs only when its inputs change)
+    needs: build
+    if: needs.build.outputs.metal != 'false'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - run: cargo check --all-targets -p vox-plugin-mens-candle-metal --locked
+
   gate:
     # Branch-protection required context — do not rename (required_context_guard).
     name: Check, Build, and Test (Rust)
-    needs: [build, linux, tests, ui, gui-rust]
+    needs: [build, linux, tests, ui, gui-rust, metal]
     if: always()   # must still run (and fail) on a cancelled dep — a skipped gate satisfies branch protection's required-context check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: build, linux, tests, ui and gui-rust must all succeed
+      - name: build, linux, tests, ui, gui-rust and metal must all succeed
         shell: bash
         env:
           BUILD: ${{ needs.build.result }}
@@ -772,6 +848,8 @@ jobs:
           RUN_TESTS: ${{ needs.build.outputs.run_tests }}
           UI: ${{ needs.ui.result }}
           GUI_RUST: ${{ needs.gui-rust.result }}
+          METAL: ${{ needs.metal.result }}
+          METAL_DUE: ${{ needs.build.outputs.metal }}
         run: |
           [ "$BUILD" = success ] || { echo "::error::build=$BUILD"; exit 1; }
           # `linux` and `tests` may be skipped only when build found that no crate reads the
@@ -785,6 +863,8 @@ jobs:
           # Without a plan (neither true nor false) one of these two lines always fails.
           [ "$RUN_TESTS" = false ] || [ "$TESTS" = success ] || { echo "::error::tests=$TESTS plan=$RUN_TESTS"; exit 1; }
           [ "$RUN_TESTS" = true ] || [ "$TESTS" = skipped ] || { echo "::error::tests=$TESTS but build planned no tests"; exit 1; }
+          # A skipped `metal` counts only when build said that it is not due.
+          [ "$METAL" = success ] || [ "$METAL $METAL_DUE" = "skipped false" ] || { echo "::error::metal=$METAL due=$METAL_DUE"; exit 1; }
 
   # SSOT auto-regenerate (PR helper, NON-required): when `build` finds that the committed SSOT
   # artifacts are out of date, regenerate them on the PR branch and commit the result, so that no

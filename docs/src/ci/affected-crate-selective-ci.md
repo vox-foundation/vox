@@ -72,6 +72,7 @@ The "Affected crates" step writes the final cargo arguments to the GitHub job st
 - A line that is there but empty means that nothing is selected. Clippy and the test shards are then skipped, and the required check still reports success.
 - Every diff that feeds a decision uses `--no-renames`, so a moved file counts at its old and its new path.
 - The `ui` and `gui-rust` jobs start without waiting for `build`, so each has its own filter. `ci_workflow_contract` keeps the `gui-rust` filter in step with the reader map.
+- The `metal` job (macOS) runs unless `build` reports `metal=false`. A missing answer counts as due, and the required check accepts a skipped job only with that explicit `false`. The same test keeps its filter in step with the reader map.
 
 Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
