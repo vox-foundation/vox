@@ -2874,7 +2874,7 @@ mod queue_scope {
     /// A rename must list both names, and git must not quote a name.
     #[test]
     fn diffs_that_feed_a_decision_list_plain_names_without_renames() {
-        for (name, yml, count) in [("ci", CI, 6), ("nightly", NIGHTLY, 1)] {
+        for (name, yml, count) in [("ci", CI, 7), ("nightly", NIGHTLY, 1)] {
             let diffs: Vec<&str> = yml
                 .lines()
                 .filter(|l| l.contains("--name-only") && l.contains("HEAD"))
@@ -2905,7 +2905,11 @@ mod queue_scope {
             )
         );
         assert_eq!(needs(&doc["jobs"]["linux"]), ["build"]);
-        assert!(doc["jobs"]["linux"]["if"].is_null());
+        // Without a status function this also needs `build` to succeed.
+        assert_eq!(
+            doc["jobs"]["linux"]["if"].as_str(),
+            Some("needs.build.outputs.compile != 'false'")
+        );
     }
 
     #[test]
@@ -2985,6 +2989,7 @@ mod queue_scope {
             ("run_tests", "plan.outputs.run_tests"),
             ("toolchain", "bump.outputs.toolchain"),
             ("drift", "drift.outputs.drift"),
+            ("compile", "scope.outputs.compile"),
         ] {
             let value = format!("${{{{ steps.{value} }}}}");
             assert_eq!(outputs[name].as_str(), Some(value.as_str()), "{name}");
@@ -3054,7 +3059,8 @@ mod queue_scope {
             probe["if"].as_str(),
             Some(
                 "github.event_name == 'pull_request' \
-                 && github.event.pull_request.head.repo.full_name == github.repository"
+                 && github.event.pull_request.head.repo.full_name == github.repository \
+                 && steps.scope.outputs.compile != 'false'"
             )
         );
         // The bot must regenerate what the probe looked at.
@@ -3461,33 +3467,56 @@ for f in $FILES; do echo built > "$2/$f"; done
                 (status.success(), text.trim().to_string())
             }
 
-            const NAMES: [&str; 6] = ["BUILD", "LINUX", "TESTS", "RUN_TESTS", "UI", "GUI_RUST"];
+            const NAMES: [&str; 7] = [
+                "BUILD",
+                "COMPILE",
+                "LINUX",
+                "TESTS",
+                "RUN_TESTS",
+                "UI",
+                "GUI_RUST",
+            ];
             /// (values for `NAMES`, may the PR merge?)
-            const GATE_CASES: [([&str; 6], bool); 22] = {
+            const GATE_CASES: [([&str; 7], bool); 33] = {
                 const OK: &str = "success";
                 [
-                    ([OK, OK, OK, "true", OK, OK], true),
-                    ([OK, OK, "skipped", "false", OK, OK], true),
-                    (["failure", OK, OK, "true", OK, OK], false),
-                    (["cancelled", OK, OK, "true", OK, OK], false),
-                    (["skipped", OK, "skipped", "false", OK, OK], false),
-                    (["", OK, "skipped", "false", OK, OK], false),
-                    ([OK, "failure", OK, "true", OK, OK], false),
-                    ([OK, "cancelled", OK, "true", OK, OK], false),
-                    ([OK, "skipped", OK, "true", OK, OK], false),
-                    ([OK, OK, "skipped", "true", OK, OK], false),
-                    ([OK, OK, "failure", "true", OK, OK], false),
-                    ([OK, OK, "cancelled", "true", OK, OK], false),
-                    ([OK, OK, OK, "false", OK, OK], false),
-                    ([OK, OK, "failure", "false", OK, OK], false),
-                    ([OK, OK, OK, "", OK, OK], false),
-                    ([OK, OK, "skipped", "", OK, OK], false),
-                    ([OK, OK, "skipped", "no", OK, OK], false),
-                    ([OK, OK, OK, "true", "failure", OK], false),
-                    ([OK, OK, OK, "true", "skipped", OK], false),
-                    ([OK, OK, OK, "true", OK, "failure"], false),
-                    ([OK, OK, OK, "true", OK, "cancelled"], false),
-                    ([OK, OK, OK, "true", OK, "skipped"], false),
+                    ([OK, "true", OK, OK, "true", OK, OK], true),
+                    ([OK, "true", OK, "skipped", "false", OK, OK], true),
+                    (["failure", "true", OK, OK, "true", OK, OK], false),
+                    (["cancelled", "true", OK, OK, "true", OK, OK], false),
+                    (["skipped", "true", OK, "skipped", "false", OK, OK], false),
+                    (["", "true", OK, "skipped", "false", OK, OK], false),
+                    ([OK, "true", "failure", OK, "true", OK, OK], false),
+                    ([OK, "true", "cancelled", OK, "true", OK, OK], false),
+                    ([OK, "true", "skipped", OK, "true", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "true", OK, OK], false),
+                    ([OK, "true", OK, "failure", "true", OK, OK], false),
+                    ([OK, "true", OK, "cancelled", "true", OK, OK], false),
+                    ([OK, "true", OK, OK, "false", OK, OK], false),
+                    ([OK, "true", OK, "failure", "false", OK, OK], false),
+                    ([OK, "true", OK, OK, "", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "no", OK, OK], false),
+                    ([OK, "true", OK, OK, "true", "failure", OK], false),
+                    ([OK, "true", OK, OK, "true", "skipped", OK], false),
+                    ([OK, "true", OK, OK, "true", OK, "failure"], false),
+                    ([OK, "true", OK, OK, "true", OK, "cancelled"], false),
+                    ([OK, "true", OK, OK, "true", OK, "skipped"], false),
+                    // Nothing to compile: `linux` and the tests must both be skipped.
+                    ([OK, "false", "skipped", "skipped", "false", OK, OK], true),
+                    ([OK, "false", OK, "skipped", "false", OK, OK], false),
+                    ([OK, "false", "failure", "skipped", "false", OK, OK], false),
+                    (
+                        [OK, "false", "cancelled", "skipped", "false", OK, OK],
+                        false,
+                    ),
+                    ([OK, "false", "skipped", OK, "true", OK, OK], false),
+                    ([OK, "false", "skipped", "skipped", "true", OK, OK], false),
+                    ([OK, "", OK, OK, "true", OK, OK], false),
+                    ([OK, "", "skipped", "skipped", "false", OK, OK], false),
+                    ([OK, "no", OK, OK, "true", OK, OK], false),
+                    ([OK, "no", "skipped", "skipped", "false", OK, OK], false),
+                    ([OK, "true", "skipped", "skipped", "false", OK, OK], false),
                 ]
             };
 
@@ -3529,6 +3558,7 @@ for f in $FILES; do echo built > "$2/$f"; done
                 assert_eq!(env.len(), NAMES.len() + 2);
                 for (name, value) in names.zip([
                     "build.result",
+                    "build.outputs.compile",
                     "linux.result",
                     "tests.result",
                     "build.outputs.run_tests",
@@ -3545,10 +3575,209 @@ for f in $FILES; do echo built > "$2/$f"; done
 
                 // Every line that can fail the gate is needed.
                 let checks: Vec<&str> = script.lines().filter(|l| l.contains("exit 1")).collect();
-                assert_eq!(checks.len(), 7);
+                assert_eq!(checks.len(), 8);
                 for check in checks {
                     let without = script.replacen(check, "", 1);
                     assert!(!wrong_gate_answers(&without).is_empty(), "{check}");
+                }
+            }
+
+            const SCOPE: &str = "Does a crate read the changed files?";
+            const MAP: &str = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../vox-cli-ci/src/reader_map.rs"
+            );
+            const MAP_IN_REPO: &str = "crates/vox-cli-ci/src/reader_map.rs";
+
+            /// A step script of `build` that keeps its files in `tmp`.
+            fn build_script(name: &str, tmp: &Path) -> String {
+                let doc = parse(CI);
+                let step = step(&doc["jobs"]["build"], name);
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let script = step["run"].as_str().unwrap();
+                script.replace("/tmp/", &format!("{}/", tmp.display()))
+            }
+
+            /// The answer of the real script when `git diff` prints `changed` and exits `code`.
+            fn scope(dir: &Path, changed: &[&str], code: i32, event: &str) -> String {
+                use std::os::unix::fs::PermissionsExt;
+                let bin = dir.join("bin");
+                std::fs::create_dir_all(&bin).unwrap();
+                let list: String = changed.iter().map(|c| format!("{c}\n")).collect();
+                std::fs::write(dir.join("list"), list).unwrap();
+                let fake = format!("#!/bin/bash\ncat '{}/list'\nexit {code}\n", dir.display());
+                std::fs::write(bin.join("git"), fake).unwrap();
+                let mode = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(bin.join("git"), mode).unwrap();
+                let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+                let env = [("PATH", &*path), ("BASE_SHA", "base"), ("EVENT", event)];
+                let (passed, output) = run(dir, &build_script(SCOPE, dir), &env);
+                assert!(passed, "{changed:?}");
+                output
+            }
+
+            fn dir_with_map() -> tempfile::TempDir {
+                let dir = tempfile::tempdir().unwrap();
+                let map = dir.path().join(MAP_IN_REPO);
+                std::fs::create_dir_all(map.parent().unwrap()).unwrap();
+                std::fs::copy(MAP, map).unwrap();
+                dir
+            }
+
+            fn names_without_readers() -> Vec<&'static str> {
+                let rows = vox_cli_ci::reader_map::ROWS.iter();
+                rows.filter(|(key, readers, _)| readers.is_empty() && !key.contains('/'))
+                    .map(|(key, _, _)| *key)
+                    .collect()
+            }
+
+            /// The script reads `reader_map.rs` as text, before `vox` exists.
+            #[test]
+            fn scope_step_agrees_with_the_reader_map() {
+                use std::collections::BTreeMap;
+                let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+                let mut names: BTreeMap<String, BTreeMap<bool, String>> = BTreeMap::new();
+                for file in bash(&root, "git -c core.quotepath=off ls-files", &[]).lines() {
+                    let unread = vox_cli_ci::reader_map::row_for(file)
+                        .is_some_and(|(key, readers, _)| readers.is_empty() && !key.contains('/'));
+                    let name = file.split('/').next().unwrap().to_string();
+                    names.entry(name).or_default().insert(unread, file.into());
+                }
+                let dir = dir_with_map();
+                let mut skipped = 0;
+                for (name, files) in &names {
+                    // The script sees only the first part of a path.
+                    assert_eq!(files.len(), 1, "{name}: some files have readers: {files:?}");
+                    let (unread, file) = files.first_key_value().unwrap();
+                    let wanted = format!("compile={}", !unread);
+                    assert_eq!(
+                        scope(dir.path(), &[file], 0, "pull_request"),
+                        wanted,
+                        "{file}"
+                    );
+                    skipped += usize::from(*unread);
+                }
+                assert!(skipped > 5 && skipped < names.len(), "{skipped}");
+            }
+
+            #[test]
+            fn scope_step_compiles_unless_it_is_certain() {
+                let dir = dir_with_map();
+                let dir = dir.path();
+                let (yes, no, pr) = ("compile=true", "compile=false", "pull_request");
+                let planning = ".planning/a.md";
+                let all = names_without_readers();
+                assert_eq!(scope(dir, &all, 0, pr), no);
+                assert_eq!(scope(dir, &[planning, ".planning/b/c.md"], 0, pr), no);
+                for changed in [
+                    &[planning, "docs/a.md"][..],
+                    &["docs/a.md", planning],
+                    &["never-listed/a.md"],
+                    &["docs/.planning/a.md"],
+                    &[".planning2/a.md"],
+                    &["*"],
+                    &["\".planning/a\\nb\""], // git quotes a name with a line break
+                    &[],
+                ] {
+                    assert_eq!(scope(dir, changed, 0, pr), yes, "{changed:?}");
+                }
+                // A long list whose first name decides.
+                let mut long = vec!["docs/a.md"];
+                long.resize(20_000, planning);
+                assert_eq!(scope(dir, &long, 0, pr), yes);
+
+                assert_eq!(scope(dir, &[planning], 1, pr), yes, "git failed");
+                assert_eq!(scope(dir, &[planning], 0, "merge_group"), yes);
+                std::fs::write(dir.join(MAP_IN_REPO), "pub const ROWS: &[Row] = &[];\n").unwrap();
+                assert_eq!(scope(dir, &[planning], 0, pr), yes, "no row");
+                std::fs::remove_file(dir.join(MAP_IN_REPO)).unwrap();
+                assert_eq!(scope(dir, &[planning], 0, pr), yes, "no map");
+            }
+
+            /// With real git: both names of a moved file count, and an unknown base compiles.
+            #[test]
+            fn scope_step_reads_the_real_diff() {
+                let answer = |before: &str, after: &str, base: Option<&str>| {
+                    let copy = format!(
+                        "mkdir -p crates/vox-cli-ci/src; cp '{MAP}' {MAP_IN_REPO}\n{before}"
+                    );
+                    // `Repo` changes README in both commits; undo that.
+                    let repo = Repo::new(&copy, &format!("put README x\n{after}"));
+                    let real = repo.base();
+                    let env = [
+                        ("BASE_SHA", base.unwrap_or(&real)),
+                        ("EVENT", "pull_request"),
+                    ];
+                    let script = build_script(SCOPE, repo.0.path());
+                    run(&repo.0.path().join("repo"), &script, &env)
+                };
+                let is = |compile: bool| (true, format!("compile={compile}"));
+                let planning = "put .planning/a.md x";
+                assert_eq!(answer("", planning, None), is(false));
+                assert_eq!(answer("", planning, Some("")), is(true));
+                assert_eq!(answer("", planning, Some(&"1".repeat(40))), is(true));
+                let text = "'the same long line in both commits'";
+                assert_eq!(
+                    answer(
+                        &format!("put crates/a.rs {text}"),
+                        "mkdir .planning; mv crates/a.rs .planning/a.rs",
+                        None
+                    ),
+                    is(true)
+                );
+            }
+
+            #[test]
+            fn build_skips_only_what_compiles_when_nothing_reads_the_change() {
+                let doc = parse(CI);
+                let steps = doc["jobs"]["build"]["steps"].as_sequence().unwrap();
+                let label = |s: &serde_yaml::Value| -> String {
+                    let text = s["name"].as_str().or(s["uses"].as_str()).unwrap();
+                    text.split('@').next().unwrap().to_string()
+                };
+                let at = |name: &str| steps.iter().position(|s| label(s) == name).unwrap();
+                assert_eq!(at(SCOPE), at("Retry actions/checkout") + 1);
+                assert_eq!(steps[at(SCOPE)]["id"].as_str(), Some("scope"));
+                assert!(steps[at(SCOPE)]["if"].is_null());
+                let skipped: Vec<String> = steps
+                    .iter()
+                    .filter(|s| {
+                        let cond = s["if"].as_str().unwrap_or_default();
+                        cond.ends_with("steps.scope.outputs.compile != 'false'")
+                    })
+                    .map(label)
+                    .collect();
+                assert_eq!(
+                    skipped,
+                    [
+                        "./.github/actions/install-linux-system-deps",
+                        "Swatinem/rust-cache",
+                        "Build vox CLI and the tools CI runs",
+                        "Upload vox CLI and tools",
+                        "Affected crates",
+                        "Shadow plan (recording only)",
+                        "Upload shadow plan",
+                        "Generated files out of date?",
+                    ]
+                );
+            }
+
+            /// The licence rules have no reader in Rust, but cargo-deny reads them.
+            #[test]
+            fn cargo_deny_still_runs_when_nothing_is_compiled() {
+                let dir = dir_with_map();
+                let fake = "#!/bin/sh\n[ \"$1\" = deny ] && touch called\n";
+                let path = crate::path_with_fake_cargo(dir.path(), fake);
+                let name = "cargo-deny licenses/bans/sources (dependency changes only)";
+                let script = build_script(name, dir.path());
+                for (changed, called) in [
+                    (vec![".planning/a.md"], false),
+                    (names_without_readers(), true),
+                ] {
+                    let answer = scope(dir.path(), &changed, 0, "pull_request");
+                    assert_eq!(answer, "compile=false");
+                    assert!(run(dir.path(), &script, &[("PATH", &path)]).0);
+                    assert_eq!(dir.path().join("called").exists(), called, "{changed:?}");
                 }
             }
 

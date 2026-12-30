@@ -34,6 +34,9 @@ pub type Row = (
 );
 
 /// A row covers its path and everything below it. The longest matching row wins.
+///
+/// The `scope` step of `ci.yml` reads these lines as text before `vox` exists: one row per line,
+/// written like the others. `ci_workflow_contract` compares its answer with [`row_for`].
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     (".actrc", &[], &[]),
