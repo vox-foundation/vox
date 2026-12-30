@@ -272,6 +272,16 @@ pub fn verify_tier2_candidate_four_gates(
             diagnostics.push("rewrite_guard: list item or table row dropped".to_string());
         }
 
+        // A correction never repeats a heading the page already has.
+        let count = |lines: &[&str], h: &str| lines.iter().filter(|l| l.trim() == h).count();
+        if let Some(h) = new_edited_lines.iter().map(|l| l.trim()).find(|h| {
+            let was = count(&orig_lines, h);
+            h.starts_with('#') && was > 0 && count(&patched_lines, h) > was
+        }) {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!("rewrite_guard: heading `{h}` repeated"));
+        }
+
         // 2. Symbol-grounding guard: every newly introduced backticked token must appear as a
         // whole identifier token in on-disk evidence spans (or already exist in original_md).
         let orig_backticks = extract_backtick_tokens(original_md);
@@ -452,6 +462,23 @@ mod tests {
         };
         assert!(lost_item(&dropped));
         assert!(!lost_item(&reworded));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn body_section_guard_rejects_a_repeated_heading() {
+        let (root, doc_rel, orig) = setup_body_guard_fixture("heading");
+        let cit = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let good = orig.replace("30 seconds", "45 seconds");
+        let echoed = good.replace("Pipeline timeout", "# Guide\nPipeline timeout");
+        let repeated = |md: &str| {
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig, md, &cit)
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("repeated"))
+        };
+        assert!(repeated(&echoed));
+        assert!(!repeated(&good));
         let _ = fs::remove_dir_all(&root);
     }
 

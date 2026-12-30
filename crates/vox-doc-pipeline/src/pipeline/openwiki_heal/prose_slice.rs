@@ -165,6 +165,18 @@ pub fn extract_enclosing_prose_section(
     })
 }
 
+/// The rewriter is shown the section's heading for context and sometimes repeats it. The heading
+/// sits outside the replaced lines, so a repeated one would appear twice on the page.
+fn without_echoed_heading(replacement: &str, heading: Option<&str>) -> String {
+    let text = replacement.trim_start_matches('\n');
+    match (text.split_once('\n'), heading) {
+        (Some((first, rest)), Some(h)) if first.trim() == h => {
+            rest.trim_start_matches('\n').to_string()
+        }
+        _ => replacement.to_string(),
+    }
+}
+
 /// Synthesize a surgical, section-scoped Tier-2 prose heal patch (`D-05`, `LLM-HEAL-03`).
 /// Locates the enclosing paragraph of `claim_line`, executes `rewriter`, applies the section diff,
 /// validates all 4 deterministic gates via `verify_tier2_candidate_four_gates`, and optionally
@@ -216,6 +228,7 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
         .rewrite_section(doc_rel_path, &section, evidence_citations, evidence_spans)
         .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?
         .replace("\r\n", "\n");
+    let replacement = without_echoed_heading(&replacement, section.section_heading.as_deref());
 
     let orig_lines: Vec<&str> = norm_orig.lines().collect();
     let mut new_lines = Vec::with_capacity(orig_lines.len());
@@ -289,4 +302,25 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
             replacement_prose: replacement,
         }),
     })
+}
+
+#[cfg(test)]
+mod echoed_heading_tests {
+    use super::without_echoed_heading;
+
+    #[test]
+    fn only_a_repeat_of_the_section_heading_is_removed() {
+        let h = Some("## References");
+        assert_eq!(
+            without_echoed_heading("## References\n\n- a\n- b", h),
+            "- a\n- b"
+        );
+        for kept in ["- a\n- b", "## Other\n- a", "## References"] {
+            assert_eq!(without_echoed_heading(kept, h), kept);
+        }
+        assert_eq!(
+            without_echoed_heading("## References\n- a", None),
+            "## References\n- a"
+        );
+    }
 }
