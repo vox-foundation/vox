@@ -1,5 +1,7 @@
 bin = []
 
+# CI: the vox-audit test `examples_golden_doctor_green` compiles src/main.vox on PRs.
+# The web build is not checked: src/main.tsx imports dist/, which only `vox build` writes.
 [package]
 name = "marquee-app"
 version = "0.1.0"

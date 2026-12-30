@@ -3378,6 +3378,121 @@ mod queue_scope {
                 }
             }
 
+            /// These packages are not in the workspace, and no other PR check runs them.
+            #[test]
+            fn packages_outside_the_workspace_are_checked_when_they_change() {
+                const SHIM: &str = "--manifest-path crates/vox-cargo-shim/Cargo.toml";
+                let doc = parse(CI);
+                let (clippy, test) = (
+                    format!("cargo clippy {SHIM} --all-targets -- -D warnings"),
+                    format!("cargo test {SHIM}"),
+                );
+                let ui = ["pnpm/action-setup@", "actions/setup-node@"];
+                for (job, filter, output, name, folder, setup, commands, files) in [
+                    (
+                        "ui",
+                        "UI changed?",
+                        "vscode",
+                        "VS Code extension",
+                        Some("apps/editor/vox-vscode"),
+                        &ui[..],
+                        &["npm ci", "npm run compile", "npm run lint"][..],
+                        &[
+                            "apps/editor/vox-vscode/src/a.ts",
+                            "contracts/mcp/tool-registry.canonical.yaml",
+                            "crates/vox-orchestrator-mcp/src/tool_aliases.rs",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "ui",
+                        "UI changed?",
+                        "visualizer",
+                        "Visualizer",
+                        Some("apps/experimental/visualizer"),
+                        &ui[..],
+                        &[
+                            "pnpm install --frozen-lockfile",
+                            "pnpm run build",
+                            "pnpm run test:ingest",
+                        ][..],
+                        &[
+                            "apps/experimental/visualizer/src/a.ts",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "gui-rust",
+                        "vox-gui inputs changed?",
+                        "shim",
+                        "Cargo shim",
+                        None,
+                        &["./.github/actions/setup-rust"][..],
+                        &[&*clippy, &*test][..],
+                        &[
+                            "crates/vox-cargo-shim/src/main.rs",
+                            "crates/vox-build-queue/src/lib.rs",
+                            "rust-toolchain.toml",
+                        ][..],
+                    ),
+                ] {
+                    assert!(needs(&doc["jobs"]["gate"]).contains(&job));
+                    let job = &doc["jobs"][job];
+                    let filter = step(job, filter);
+                    let wanted = format!(
+                        "steps.{}.outputs.{output} == 'true'",
+                        filter["id"].as_str().unwrap()
+                    );
+
+                    let check = step(job, name);
+                    assert_eq!(check["if"].as_str(), Some(&*wanted));
+                    assert_eq!(check["working-directory"].as_str(), folder, "{name}");
+                    assert!(check["continue-on-error"].is_null(), "{name}");
+                    assert!(check["timeout-minutes"].as_u64().unwrap() <= 8, "{name}");
+                    let lines: Vec<&str> = check["run"].as_str().unwrap().lines().collect();
+                    assert_eq!(lines, commands, "{name}");
+                    let before = job["steps"].as_sequence().unwrap().iter();
+                    let before: Vec<_> = before.take_while(|s| *s != check).collect();
+                    for tool in setup {
+                        let uses = |s: &&&serde_yaml::Value| {
+                            s["uses"].as_str().is_some_and(|u| u.starts_with(tool))
+                        };
+                        let tool_step = before.iter().find(uses).unwrap();
+                        assert!(
+                            tool_step["if"].as_str().unwrap().contains(&wanted),
+                            "{tool}"
+                        );
+                    }
+
+                    // The real filter script. Every `Repo` changes README.
+                    let script = filter["run"].as_str().unwrap();
+                    let answer = |after: &str, base: Option<&str>| {
+                        let repo = Repo::new("", after);
+                        let real = repo.base();
+                        let script =
+                            script.replace("/tmp/", &format!("{}/", repo.0.path().display()));
+                        let env = [("BASE_SHA", base.unwrap_or(&real))];
+                        let (passed, out) = run(&repo.0.path().join("repo"), &script, &env);
+                        assert!(passed);
+                        let line = out
+                            .lines()
+                            .find_map(|l| l.strip_prefix(&*format!("{output}=")));
+                        line.unwrap().to_string()
+                    };
+                    for file in files {
+                        assert_eq!(answer(&format!("put {file} x"), None), "true", "{file}");
+                    }
+                    assert_eq!(answer("put docs/a.md x", None), "false", "{name}");
+                    assert_eq!(answer("", Some("HEAD")), "false", "{name}: no change");
+                    assert_eq!(answer("", Some("")), "true", "{name}: no base");
+                    assert_eq!(
+                        answer("", Some(&"1".repeat(40))),
+                        "true",
+                        "{name}: unknown base"
+                    );
+                }
+            }
+
             const INVENTORY: &str = "contracts/reports/test-inventory.v1.json";
 
             fn repo_with_reports() -> Repo {

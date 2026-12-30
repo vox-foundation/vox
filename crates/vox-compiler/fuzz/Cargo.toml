@@ -1,3 +1,5 @@
+# Not in CI: fuzzing needs a nightly compiler and cargo-fuzz, so this is a manual tool.
+# From crates/vox-compiler: `cargo +nightly fuzz run parse_vox`
 [package]
 name = "vox-compiler-fuzz"
 version = "0.0.0"
