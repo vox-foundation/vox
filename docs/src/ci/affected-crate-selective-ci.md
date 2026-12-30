@@ -33,6 +33,8 @@ category: "CI & Quality"
 
 An empty list of changed paths also selects the whole workspace: it means that the change is unknown.
 
+A PR that changes only top-level paths without readers, such as `.planning/**`, compiles nothing: the `scope` step of the `build` job decides this from the reader map, and the `linux` and `tests` jobs are skipped. The merge queue skips nothing, so checks that look at every file, such as line endings, still run before the merge.
+
 Other workflows and contracts have no special rule: they select their readers. The nightly run still tests the whole workspace, so it also catches a reader that the map does not list.
 
 ### Adding a row to the reader map
