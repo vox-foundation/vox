@@ -1004,8 +1004,8 @@ pub fn span_grounds_token(span: &EvidenceSpan, tok: &str) -> bool {
             .is_some_and(|(path, _)| path == tok)
 }
 
-/// Extract backticked code tokens from `prose` that appear as whole identifier tokens inside at
-/// least one evidence span's text (never matching citation file paths/extensions).
+/// Extract backticked code tokens from `prose` that at
+/// least one evidence span supports (see [`span_grounds_token`]).
 #[must_use]
 pub fn grounded_backtick_symbols_from_spans(
     prose: &str,
