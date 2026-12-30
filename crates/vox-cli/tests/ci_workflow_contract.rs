@@ -3185,6 +3185,178 @@ mod queue_scope {
             }
         }
 
+        /// The docs job takes the `vox` that CI built for the same commit, or builds it.
+        mod docs_build {
+            use super::*;
+
+            const DOCS: &str = include_str!("../../../.github/workflows/docs-quality.yml");
+            const SHA: &str = "1111111111111111111111111111111111111111";
+            const HEAD: &str = "2222222222222222222222222222222222222222";
+
+            /// `gh api` prints `RUNS`; `gh run download` leaves `FILES`, except for the run `BAD`.
+            const GH: &str = r#"#!/bin/bash
+echo "gh $*" >> "$LOG"
+if [ "$1" = api ]; then
+  [ "$RUNS" != fail ] || exit 1
+  [ -z "$RUNS" ] || printf '%s\n' $RUNS
+  exit 0
+fi
+run=$3
+while [ "$1" != -D ]; do shift; done
+for f in $FILES; do echo built > "$2/$f"; done
+[ "$run" != "$BAD" ] || exit 124
+"#;
+
+            struct Outcome {
+                passed: bool,
+                /// The line that says which build was used.
+                said: String,
+                /// Every call of `gh`, `timeout` and `cargo`.
+                calls: Vec<String>,
+                /// Both tools are in `target/debug` and executable.
+                ready: bool,
+            }
+
+            fn run(event: &str, runs: &str, files: &str, bad: &str, cargo: &str) -> Outcome {
+                use std::os::unix::fs::PermissionsExt;
+                let doc = parse(DOCS);
+                let step = step(&doc["jobs"]["docs-quality"], "Build docs tooling");
+                assert_eq!(step["id"].as_str(), Some("build_tools"));
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let env = &step["env"];
+                assert_eq!(env["GH_TOKEN"].as_str(), Some("${{ github.token }}"));
+                assert_eq!(
+                    env["HEAD_SHA"].as_str(),
+                    Some("${{ github.event.pull_request.head.sha || github.sha }}")
+                );
+
+                let dir = tempfile::tempdir().unwrap();
+                let bin = dir.path().join("bin");
+                std::fs::create_dir(&bin).unwrap();
+                for (name, text) in [
+                    ("gh", GH),
+                    (
+                        "timeout",
+                        "#!/bin/bash\necho \"timeout $1\" >> \"$LOG\"; shift; exec \"$@\"\n",
+                    ),
+                    (
+                        "cargo",
+                        "#!/bin/bash\necho \"cargo $*\" >> \"$LOG\"; exit $CARGO\n",
+                    ),
+                ] {
+                    std::fs::write(bin.join(name), text).unwrap();
+                    let mode = std::fs::Permissions::from_mode(0o755);
+                    std::fs::set_permissions(bin.join(name), mode).unwrap();
+                }
+                let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+                let log = dir.path().join("log");
+                let out = Command::new("bash")
+                    .args(["--noprofile", "--norc", "-eo", "pipefail", "-c"])
+                    .arg(step["run"].as_str().unwrap())
+                    .current_dir(dir.path())
+                    .env("PATH", path)
+                    .env("LOG", &log)
+                    .env("GITHUB_EVENT_NAME", event)
+                    .env("GITHUB_REPOSITORY", "o/r")
+                    .env("GITHUB_SHA", SHA)
+                    .env("HEAD_SHA", if event == "push" { SHA } else { HEAD })
+                    .envs([
+                        ("RUNS", runs),
+                        ("FILES", files),
+                        ("BAD", bad),
+                        ("CARGO", cargo),
+                    ])
+                    .output()
+                    .unwrap();
+                let text = String::from_utf8(out.stdout).unwrap();
+                let said: Vec<&str> = text.lines().filter(|l| l.starts_with("vox: ")).collect();
+                assert_eq!(said.len(), 1, "{text}");
+                let calls = std::fs::read_to_string(log).unwrap();
+                Outcome {
+                    passed: out.status.success(),
+                    said: said[0].to_string(),
+                    calls: calls.lines().map(String::from).collect(),
+                    ready: ["vox", "vox-doc-pipeline"].iter().all(|name| {
+                        std::fs::metadata(dir.path().join("target/debug").join(name))
+                            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                    }),
+                }
+            }
+
+            const ALL: &str = "vox vox-doc-pipeline vox-drift-check";
+            const BUILD: &str = "cargo build -p vox-cli -p vox-doc-pipeline";
+
+            #[test]
+            fn docs_build_takes_the_ci_build_of_the_same_commit() {
+                for (event, ci_event, head) in [
+                    ("push", "merge_group", SHA),
+                    ("pull_request", "pull_request", HEAD),
+                ] {
+                    // The first run has no build, the second one has.
+                    let got = run(event, "7 8", ALL, "7", "1");
+                    assert!(got.passed && got.ready, "{event}");
+                    assert_eq!(got.said, format!("vox: from CI run 8 for {SHA}"));
+                    let query = format!(
+                        "repos/o/r/actions/workflows/ci.yml/runs?event={ci_event}&head_sha={head}&"
+                    );
+                    assert!(got.calls[1].contains(&query), "{:?}", got.calls);
+                    let gh = |c: &&String| c.starts_with("gh run download ");
+                    let downloads: Vec<_> = got.calls.iter().filter(gh).collect();
+                    assert_eq!(downloads.len(), 2, "{:?}", got.calls);
+                    for call in downloads {
+                        assert!(call.contains(&format!("-n vox-cli-bin-{SHA} ")), "{call}");
+                    }
+                    // Each call to GitHub has a limit of two minutes.
+                    let limits = got.calls.iter().filter(|c| *c == "timeout 120").count();
+                    assert_eq!(limits, 3, "{:?}", got.calls);
+                }
+            }
+
+            #[test]
+            fn docs_build_builds_when_there_is_no_usable_build() {
+                for (runs, files, bad, why) in [
+                    ("fail", ALL, "", "lookup failed"),
+                    ("", ALL, "", "no CI run"),
+                    ("7", ALL, "7", "no build in CI run 7"),
+                    ("7", "vox", "", "incomplete build in CI run 7"),
+                    ("7", "vox-doc-pipeline", "", "incomplete build in CI run 7"),
+                ] {
+                    for event in ["push", "pull_request"] {
+                        let got = run(event, runs, files, bad, "0");
+                        assert!(got.passed && !got.ready, "{why}");
+                        assert_eq!(got.said, format!("vox: built here ({why})"));
+                        assert_eq!(got.calls.last().unwrap(), BUILD);
+                        let builds = got.calls.iter().filter(|c| c.starts_with("cargo"));
+                        assert_eq!(builds.count(), 1, "{:?}", got.calls);
+                        assert!(!run(event, runs, files, bad, "1").passed, "failed build");
+                    }
+                }
+            }
+
+            #[test]
+            fn docs_build_wiring() {
+                let doc = parse(DOCS);
+                let rights = |v: &serde_yaml::Value| -> Vec<String> {
+                    let all = v["permissions"].as_mapping().unwrap().iter();
+                    all.map(|(k, v)| format!("{}: {}", k.as_str().unwrap(), v.as_str().unwrap()))
+                        .collect()
+                };
+                assert_eq!(rights(&doc), ["contents: read"]);
+                assert_eq!(
+                    rights(&doc["jobs"]["docs-quality"]),
+                    ["contents: read", "pull-requests: write", "actions: read"]
+                );
+                let ci = parse(CI);
+                let upload = step(&ci["jobs"]["build"], "Upload vox CLI and tools");
+                let with = &upload["with"];
+                assert_eq!(with["name"].as_str(), Some("vox-cli-bin-${{ github.sha }}"));
+                let paths: Vec<_> = with["path"].as_str().unwrap().lines().collect();
+                for tool in ["target/debug/vox", "target/debug/vox-doc-pipeline"] {
+                    assert!(paths.contains(&tool), "{tool}");
+                }
+            }
+        }
+
         /// The real scripts behind the split into `build`, `linux` and `tests`.
         mod one_build {
             use super::*;
