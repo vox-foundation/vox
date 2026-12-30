@@ -225,8 +225,13 @@ impl<S: SessionSecretStore> AccountManager<S> {
         let now = now_rfc3339();
         index.accounts[pos].last_used_at = now;
         let updated = index.accounts[pos].clone();
+        let prev_active = index.active_account.clone();
         index.active_account = Some(updated.id.as_str().to_string());
         self.save_index_atomic_unlocked(&index)?;
+        drop(_guard);
+        if prev_active.as_deref() != Some(updated.id.as_str()) {
+            let _ = self.purge_account_telemetry_spool(updated.id.as_str(), None);
+        }
         Ok(updated)
     }
 
@@ -583,6 +588,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 .iter_mut()
                 .find(|a| a.id == parsed)
                 .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+            let was_enabled = rec.telemetry_attribution_enabled;
             rec.telemetry_attribution_enabled = enabled;
             if enabled {
                 if rec
@@ -597,9 +603,10 @@ impl<S: SessionSecretStore> AccountManager<S> {
             }
             let cloned = rec.clone();
             self.save_index_atomic_unlocked(&index)?;
-            cloned
+            (cloned, was_enabled)
         };
-        let purged = if !enabled {
+        let (updated, was_enabled) = updated;
+        let purged = if !enabled || !was_enabled {
             self.purge_account_telemetry_spool(parsed.as_str(), extra_spool_root)?
         } else {
             0
