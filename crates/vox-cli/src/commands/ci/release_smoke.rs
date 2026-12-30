@@ -208,13 +208,13 @@ fn reply_with_id(lines: &[String], id: u64) -> Option<&str> {
 /// Number of tools in a `tools/list` reply; an empty list is an error.
 fn tools_in_reply(line: &str) -> Result<usize> {
     let reply: Value = serde_json::from_str(line)
-        .with_context(|| format!("tools/list reply is not JSON: {line}"))?;
+        .with_context(|| format!("the tools/list reply is not JSON: {line}"))?;
     if let Some(error) = reply.get("error") {
-        bail!("tools/list failed: {error}");
+        bail!("the tools/list request failed: {error}");
     }
     match reply["result"]["tools"].as_array() {
         Some(tools) if !tools.is_empty() => Ok(tools.len()),
-        _ => bail!("tools/list returned no tools: {line}"),
+        _ => bail!("the server listed no tools: {line}"),
     }
 }
 
