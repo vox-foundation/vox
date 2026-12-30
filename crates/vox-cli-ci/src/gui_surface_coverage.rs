@@ -338,10 +338,10 @@ mod tests {
 
     /// The committed report must be byte-identical whatever cargo features the
     /// running `vox` was built with. `vox gamify` is compiled out of a default
-    /// build (`extras-ludus`) and `vox mcp` is compiled in but runtime-gated
-    /// (`mcp-server`); both must be listed, each marked with its real gate, and
-    /// the whole list must come from the feature-independent command registry,
-    /// not the compiled clap tree.
+    /// build (`extras-ludus`) and `vox mcp` is in every build; both must be
+    /// listed, each marked with its real gate or none, and the whole list must
+    /// come from the feature-independent command registry, not the compiled
+    /// clap tree.
     #[test]
     fn command_paths_are_feature_independent_and_marked_with_gate() {
         let root = vox_repository::resolve_repo_root_for_ci();
@@ -364,6 +364,9 @@ mod tests {
             .iter()
             .find(|p| p.contains("\"mcp\""))
             .expect("`mcp` listed");
-        assert!(mcp.contains("mcp-server"), "mcp must carry its gate: {mcp}");
+        assert!(
+            mcp.contains("feature_gate: None"),
+            "mcp is in every build, so it has no gate: {mcp}"
+        );
     }
 }

@@ -604,7 +604,11 @@ fn archive_ext() -> &'static str {
 
 /// Writes `into/bin` from a release archive (`.zip`, otherwise `.tar.gz`). Zip goes
 /// through our own `zip` dependency: `self_update`'s is an older, vulnerable release.
-fn extract_binary(archive: &std::path::Path, into: &std::path::Path, bin: &str) -> Result<()> {
+pub(crate) fn extract_binary(
+    archive: &std::path::Path,
+    into: &std::path::Path,
+    bin: &str,
+) -> Result<()> {
     if archive.extension().is_some_and(|e| e == "zip") {
         let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?)?;
         let mut entry = zip.by_name(bin)?;

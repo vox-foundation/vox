@@ -21,10 +21,6 @@ exemptions:
     owner: vox-cli
     reason: "Terminal-only interactive event dashboard behind feature `live`; live monitoring in GUI is provided by Runs and Dashboard views."
     review_by: "2027-01-31"
-  - group: mcp
-    owner: vox-cli
-    reason: "Server CLI entry point behind feature `mcp-server`; the GUI embeds the MCP runtime in-process rather than via CLI invocation."
-    review_by: "2027-01-31"
   - group: openclaw
     owner: vox-cli
     reason: "Experimental agent crawler behind feature `ars`; installed skills and agents are managed through the Skills surface."

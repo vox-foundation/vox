@@ -65,6 +65,7 @@ pub fn classify_execution_profile(path: &[String]) -> ExecutionProfile {
         "repl" | "term" | "shell repl" => ExecutionProfile::InteractiveTty,
         "serve"
         | "lsp"
+        | "mcp"
         | "dev"
         | "share"
         | "mens serve"
@@ -811,27 +812,25 @@ mod tests {
         );
     }
 
-    /// `vox mcp` and `vox stop` are unconditional clap variants (no `#[cfg]`)
-    /// whose handlers fall back to a runtime feature check (`mcp-server` /
-    /// `dei`) rather than being compiled out. Before the 2026-09-21 fix, the
-    /// command registry had no row for either path, so `merged_feature_gate`
-    /// silently returned `None` and the catalog reported `compiled_in: true,
-    /// feature_gate: None` — indistinguishable from a command that actually
-    /// works in a default build. Pin the real gate here.
+    /// `vox mcp` and `vox skill` work in every build, so neither has a gate.
+    /// `vox stop` is an unconditional clap variant whose handler falls back to a
+    /// runtime feature check (`dei`). Before the 2026-09-21 fix, the command
+    /// registry had no row for it, so `merged_feature_gate` silently returned
+    /// `None` and the catalog reported `compiled_in: true, feature_gate: None` —
+    /// indistinguishable from a command that actually works in a default build.
+    /// Pin the real gates here.
     #[test]
     fn stub_commands_report_their_real_feature_gate() {
         let catalog = run_on_big_stack(build_catalog);
-        let mcp = catalog
-            .entries
-            .iter()
-            .find(|e| e.path == ["mcp"])
-            .expect("`vox mcp` is compiled in (unconditional clap variant)");
-        assert!(mcp.compiled_in);
-        assert_eq!(
-            mcp.feature_gate.as_deref(),
-            Some("mcp-server"),
-            "vox mcp must report its real runtime feature gate, not null"
-        );
+        for path in ["mcp", "skill"] {
+            let entry = catalog
+                .entries
+                .iter()
+                .find(|e| e.path == [path])
+                .unwrap_or_else(|| panic!("`vox {path}` is compiled in"));
+            assert!(entry.compiled_in);
+            assert_eq!(entry.feature_gate, None, "vox {path} is in every build");
+        }
 
         let stop = catalog
             .entries

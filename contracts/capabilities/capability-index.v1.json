@@ -4190,21 +4190,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
           "skill"
         ],
         "invocation": "vox ars skill",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4238,7 +4238,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4246,14 +4246,14 @@
           "add"
         ],
         "invocation": "vox ars skill add",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4287,7 +4287,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4295,14 +4295,14 @@
           "context-assemble"
         ],
         "invocation": "vox ars skill context-assemble",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4336,7 +4336,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4344,14 +4344,14 @@
           "create"
         ],
         "invocation": "vox ars skill create",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4385,7 +4385,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4393,14 +4393,14 @@
           "discover"
         ],
         "invocation": "vox ars skill discover",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4434,7 +4434,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4442,14 +4442,14 @@
           "eval-task"
         ],
         "invocation": "vox ars skill eval-task",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4483,7 +4483,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4491,14 +4491,14 @@
           "info"
         ],
         "invocation": "vox ars skill info",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4532,7 +4532,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4540,14 +4540,14 @@
           "install"
         ],
         "invocation": "vox ars skill install",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4581,7 +4581,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4589,14 +4589,14 @@
           "list"
         ],
         "invocation": "vox ars skill list",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4630,7 +4630,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4638,14 +4638,14 @@
           "promote"
         ],
         "invocation": "vox ars skill promote",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4679,7 +4679,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4687,14 +4687,14 @@
           "run"
         ],
         "invocation": "vox ars skill run",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4728,7 +4728,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4736,14 +4736,14 @@
           "search"
         ],
         "invocation": "vox ars skill search",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4777,7 +4777,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4785,14 +4785,14 @@
           "suggest"
         ],
         "invocation": "vox ars skill suggest",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -4826,7 +4826,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "destructive",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ars",
@@ -4834,14 +4834,14 @@
           "uninstall"
         ],
         "invocation": "vox ars skill uninstall",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26298,7 +26298,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26306,14 +26306,14 @@
           "skill"
         ],
         "invocation": "vox ext ars skill",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26347,7 +26347,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26356,14 +26356,14 @@
           "add"
         ],
         "invocation": "vox ext ars skill add",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26397,7 +26397,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26406,14 +26406,14 @@
           "context-assemble"
         ],
         "invocation": "vox ext ars skill context-assemble",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26447,7 +26447,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26456,14 +26456,14 @@
           "create"
         ],
         "invocation": "vox ext ars skill create",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26497,7 +26497,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26506,14 +26506,14 @@
           "discover"
         ],
         "invocation": "vox ext ars skill discover",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26547,7 +26547,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26556,14 +26556,14 @@
           "eval-task"
         ],
         "invocation": "vox ext ars skill eval-task",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26597,7 +26597,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26606,14 +26606,14 @@
           "info"
         ],
         "invocation": "vox ext ars skill info",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26647,7 +26647,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26656,14 +26656,14 @@
           "install"
         ],
         "invocation": "vox ext ars skill install",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26697,7 +26697,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26706,14 +26706,14 @@
           "list"
         ],
         "invocation": "vox ext ars skill list",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26747,7 +26747,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26756,14 +26756,14 @@
           "promote"
         ],
         "invocation": "vox ext ars skill promote",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26797,7 +26797,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26806,14 +26806,14 @@
           "run"
         ],
         "invocation": "vox ext ars skill run",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26847,7 +26847,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26856,14 +26856,14 @@
           "search"
         ],
         "invocation": "vox ext ars skill search",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26897,7 +26897,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26906,14 +26906,14 @@
           "suggest"
         ],
         "invocation": "vox ext ars skill suggest",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -26947,7 +26947,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "destructive",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -26956,14 +26956,14 @@
           "uninstall"
         ],
         "invocation": "vox ext ars skill uninstall",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30673,21 +30673,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
           "skill"
         ],
         "invocation": "vox ext skill",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30721,7 +30721,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30729,14 +30729,14 @@
           "add"
         ],
         "invocation": "vox ext skill add",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30770,7 +30770,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30778,14 +30778,14 @@
           "context-assemble"
         ],
         "invocation": "vox ext skill context-assemble",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30819,7 +30819,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30827,14 +30827,14 @@
           "create"
         ],
         "invocation": "vox ext skill create",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30868,7 +30868,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30876,14 +30876,14 @@
           "discover"
         ],
         "invocation": "vox ext skill discover",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30917,7 +30917,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30925,14 +30925,14 @@
           "eval-task"
         ],
         "invocation": "vox ext skill eval-task",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -30966,7 +30966,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -30974,14 +30974,14 @@
           "info"
         ],
         "invocation": "vox ext skill info",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31015,7 +31015,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31023,14 +31023,14 @@
           "install"
         ],
         "invocation": "vox ext skill install",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31064,7 +31064,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31072,14 +31072,14 @@
           "list"
         ],
         "invocation": "vox ext skill list",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31113,7 +31113,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31121,14 +31121,14 @@
           "promote"
         ],
         "invocation": "vox ext skill promote",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31162,7 +31162,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31170,14 +31170,14 @@
           "run"
         ],
         "invocation": "vox ext skill run",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31211,7 +31211,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31219,14 +31219,14 @@
           "search"
         ],
         "invocation": "vox ext skill search",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31260,7 +31260,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31268,14 +31268,14 @@
           "suggest"
         ],
         "invocation": "vox ext skill suggest",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -31309,7 +31309,7 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "destructive",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "ext",
@@ -31317,14 +31317,14 @@
           "uninstall"
         ],
         "invocation": "vox ext skill uninstall",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
         "representation_tier": "generic_form",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -37314,20 +37314,20 @@
       "domain": "orchestrator",
       "product_lane": "platform",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "mcp"
         ],
         "invocation": "vox mcp",
-        "feature_gate": "mcp-server"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": null,
         "nav_label": null,
-        "representation_tier": "none",
-        "catalog_form": false
+        "representation_tier": "generic_form",
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -50968,20 +50968,20 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill"
         ],
         "invocation": "vox skill",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51015,21 +51015,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "spawns_process",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "add"
         ],
         "invocation": "vox skill add",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51065,21 +51065,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "context-assemble"
         ],
         "invocation": "vox skill context-assemble",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51113,21 +51113,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "create"
         ],
         "invocation": "vox skill create",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51161,21 +51161,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "read_only",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "discover"
         ],
         "invocation": "vox skill discover",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51211,21 +51211,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "eval-task"
         ],
         "invocation": "vox skill eval-task",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51259,21 +51259,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "read_only",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "info"
         ],
         "invocation": "vox skill info",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51309,21 +51309,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "writes_files",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "install"
         ],
         "invocation": "vox skill install",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51359,21 +51359,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "read_only",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "list"
         ],
         "invocation": "vox skill list",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51409,21 +51409,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "promote"
         ],
         "invocation": "vox skill promote",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51457,21 +51457,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "spawns_process",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "run"
         ],
         "invocation": "vox skill run",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51507,21 +51507,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "read_only",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "search"
         ],
         "invocation": "vox skill search",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51557,21 +51557,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": null,
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "suggest"
         ],
         "invocation": "vox skill suggest",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",
@@ -51605,21 +51605,21 @@
       "domain": "skills",
       "product_lane": "interop",
       "side_effect_class": "writes_files",
-      "tier": "feature_gated",
+      "tier": "advanced",
       "cli": {
         "path": [
           "skill",
           "uninstall"
         ],
         "invocation": "vox skill uninstall",
-        "feature_gate": "ars"
+        "feature_gate": null
       },
       "mcp": null,
       "gui": {
         "view_key": "skills",
         "nav_label": "Skills",
         "representation_tier": "live_backend",
-        "catalog_form": false
+        "catalog_form": true
       },
       "owner": {
         "crate": "vox-cli",

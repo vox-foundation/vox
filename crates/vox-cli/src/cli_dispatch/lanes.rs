@@ -352,7 +352,6 @@ pub(crate) async fn run_ars_cmd(cmd: latin_cmd::ArsCmd) -> anyhow::Result<()> {
         ArsCmd::Share { cmd } => {
             commands::extras::share_cli::run(cmd).await?;
         }
-        #[cfg(feature = "ars")]
         ArsCmd::Skill { cmd } => {
             commands::extras::skill_cmd::run(cmd).await?;
         }

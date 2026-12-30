@@ -27,6 +27,7 @@ mod pre_push;
 mod profile_parity;
 mod providers;
 mod release_build;
+pub mod release_smoke;
 #[cfg(test)]
 mod sccache_workflow_guard;
 mod status;

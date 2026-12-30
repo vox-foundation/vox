@@ -59,6 +59,7 @@ mod publication_archive_run_plan;
 mod publication_embedder_guard;
 mod publication_route_golden;
 mod query_all_guard_integration;
+mod release_smoke;
 mod row_serde_lint_integration;
 mod run_interp_limits;
 mod rust_import_pipeline_integration;

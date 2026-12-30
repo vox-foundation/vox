@@ -414,7 +414,6 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Snippet { cmd } => {
             crate::commands::extras::snippet_cli::run(cmd).await?;
         }
-        #[cfg(feature = "ars")]
         Cli::Skill { cmd } => {
             crate::commands::extras::skill_cmd::run(cmd).await?;
         }

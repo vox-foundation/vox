@@ -109,20 +109,20 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ars share list` | active | — | ars | interop | — |
 | `vox ars share publish` | active | — | ars | interop | — |
 | `vox ars share search` | active | — | ars | interop | — |
-| `vox ars skill` | active | ars | ars | interop | — |
-| `vox ars skill add` | active | ars | ars | interop | — |
-| `vox ars skill context-assemble` | active | ars | ars | interop | — |
-| `vox ars skill create` | active | ars | ars | interop | — |
-| `vox ars skill discover` | active | ars | ars | interop | — |
-| `vox ars skill eval-task` | active | ars | ars | interop | — |
-| `vox ars skill info` | active | ars | ars | interop | — |
-| `vox ars skill install` | active | ars | ars | interop | — |
-| `vox ars skill list` | active | ars | ars | interop | — |
-| `vox ars skill promote` | active | ars | ars | interop | — |
-| `vox ars skill run` | active | ars | ars | interop | — |
-| `vox ars skill search` | active | ars | ars | interop | — |
-| `vox ars skill suggest` | active | ars | ars | interop | — |
-| `vox ars skill uninstall` | active | ars | ars | interop | — |
+| `vox ars skill` | active | — | ars | interop | — |
+| `vox ars skill add` | active | — | ars | interop | — |
+| `vox ars skill context-assemble` | active | — | ars | interop | — |
+| `vox ars skill create` | active | — | ars | interop | — |
+| `vox ars skill discover` | active | — | ars | interop | — |
+| `vox ars skill eval-task` | active | — | ars | interop | — |
+| `vox ars skill info` | active | — | ars | interop | — |
+| `vox ars skill install` | active | — | ars | interop | — |
+| `vox ars skill list` | active | — | ars | interop | — |
+| `vox ars skill promote` | active | — | ars | interop | — |
+| `vox ars skill run` | active | — | ars | interop | — |
+| `vox ars skill search` | active | — | ars | interop | — |
+| `vox ars skill suggest` | active | — | ars | interop | — |
+| `vox ars skill uninstall` | active | — | ars | interop | — |
 | `vox ars snippet` | active | — | ars | interop | — |
 | `vox ars snippet export` | active | — | ars | interop | — |
 | `vox ars snippet save` | active | — | ars | interop | — |
@@ -566,20 +566,20 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ext ars share list` | active | — | — | interop | — |
 | `vox ext ars share publish` | active | — | — | interop | — |
 | `vox ext ars share search` | active | — | — | interop | — |
-| `vox ext ars skill` | active | ars | — | interop | — |
-| `vox ext ars skill add` | active | ars | — | interop | — |
-| `vox ext ars skill context-assemble` | active | ars | — | interop | — |
-| `vox ext ars skill create` | active | ars | — | interop | — |
-| `vox ext ars skill discover` | active | ars | — | interop | — |
-| `vox ext ars skill eval-task` | active | ars | — | interop | — |
-| `vox ext ars skill info` | active | ars | — | interop | — |
-| `vox ext ars skill install` | active | ars | — | interop | — |
-| `vox ext ars skill list` | active | ars | — | interop | — |
-| `vox ext ars skill promote` | active | ars | — | interop | — |
-| `vox ext ars skill run` | active | ars | — | interop | — |
-| `vox ext ars skill search` | active | ars | — | interop | — |
-| `vox ext ars skill suggest` | active | ars | — | interop | — |
-| `vox ext ars skill uninstall` | active | ars | — | interop | — |
+| `vox ext ars skill` | active | — | — | interop | — |
+| `vox ext ars skill add` | active | — | — | interop | — |
+| `vox ext ars skill context-assemble` | active | — | — | interop | — |
+| `vox ext ars skill create` | active | — | — | interop | — |
+| `vox ext ars skill discover` | active | — | — | interop | — |
+| `vox ext ars skill eval-task` | active | — | — | interop | — |
+| `vox ext ars skill info` | active | — | — | interop | — |
+| `vox ext ars skill install` | active | — | — | interop | — |
+| `vox ext ars skill list` | active | — | — | interop | — |
+| `vox ext ars skill promote` | active | — | — | interop | — |
+| `vox ext ars skill run` | active | — | — | interop | — |
+| `vox ext ars skill search` | active | — | — | interop | — |
+| `vox ext ars skill suggest` | active | — | — | interop | — |
+| `vox ext ars skill uninstall` | active | — | — | interop | — |
 | `vox ext ars snippet` | active | — | — | interop | — |
 | `vox ext ars snippet export` | active | — | — | interop | — |
 | `vox ext ars snippet save` | active | — | — | interop | — |
@@ -655,20 +655,20 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ext openclaw unsubscribe` | active | ars | — | interop | — |
 | `vox ext oratio` | active | oratio | — | interop | — |
 | `vox ext populi` | active | populi | — | interop | — |
-| `vox ext skill` | active | ars | — | interop | — |
-| `vox ext skill add` | active | ars | — | interop | — |
-| `vox ext skill context-assemble` | active | ars | — | interop | — |
-| `vox ext skill create` | active | ars | — | interop | — |
-| `vox ext skill discover` | active | ars | — | interop | — |
-| `vox ext skill eval-task` | active | ars | — | interop | — |
-| `vox ext skill info` | active | ars | — | interop | — |
-| `vox ext skill install` | active | ars | — | interop | — |
-| `vox ext skill list` | active | ars | — | interop | — |
-| `vox ext skill promote` | active | ars | — | interop | — |
-| `vox ext skill run` | active | ars | — | interop | — |
-| `vox ext skill search` | active | ars | — | interop | — |
-| `vox ext skill suggest` | active | ars | — | interop | — |
-| `vox ext skill uninstall` | active | ars | — | interop | — |
+| `vox ext skill` | active | — | — | interop | — |
+| `vox ext skill add` | active | — | — | interop | — |
+| `vox ext skill context-assemble` | active | — | — | interop | — |
+| `vox ext skill create` | active | — | — | interop | — |
+| `vox ext skill discover` | active | — | — | interop | — |
+| `vox ext skill eval-task` | active | — | — | interop | — |
+| `vox ext skill info` | active | — | — | interop | — |
+| `vox ext skill install` | active | — | — | interop | — |
+| `vox ext skill list` | active | — | — | interop | — |
+| `vox ext skill promote` | active | — | — | interop | — |
+| `vox ext skill run` | active | — | — | interop | — |
+| `vox ext skill search` | active | — | — | interop | — |
+| `vox ext skill suggest` | active | — | — | interop | — |
+| `vox ext skill uninstall` | active | — | — | interop | — |
 | `vox ext train` | deprecated | gpu+mens-dei | — | interop | — |
 | `vox fabrica` | active | — | fabrica | app | — |
 | `vox fabrica build` | active | — | fabrica | app | — |
@@ -793,7 +793,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox login` | active | — | ars | platform | — |
 | `vox logout` | active | — | ars | platform | — |
 | `vox lsp` | active | — | fabrica | app | — |
-| `vox mcp` | active | mcp-server | — | platform | — |
+| `vox mcp` | active | — | — | platform | — |
 | `vox memory` | active | — | codex | ai | — |
 | `vox memory search` | active | — | codex | ai | — |
 | `vox mens` | active | mens-base|gpu | mens | ai | — |
@@ -1076,20 +1076,20 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox shell` | active | — | — | platform | — |
 | `vox shell check` | active | — | — | platform | — |
 | `vox shell repl` | active | — | — | platform | — |
-| `vox skill` | active | ars | ars | interop | — |
-| `vox skill add` | active | ars | ars | interop | — |
-| `vox skill context-assemble` | active | ars | ars | interop | — |
-| `vox skill create` | active | ars | ars | interop | — |
-| `vox skill discover` | active | ars | ars | interop | — |
-| `vox skill eval-task` | active | ars | ars | interop | — |
-| `vox skill info` | active | ars | ars | interop | — |
-| `vox skill install` | active | ars | ars | interop | — |
-| `vox skill list` | active | ars | ars | interop | — |
-| `vox skill promote` | active | ars | ars | interop | — |
-| `vox skill run` | active | ars | ars | interop | — |
-| `vox skill search` | active | ars | ars | interop | — |
-| `vox skill suggest` | active | ars | ars | interop | — |
-| `vox skill uninstall` | active | ars | ars | interop | — |
+| `vox skill` | active | — | ars | interop | — |
+| `vox skill add` | active | — | ars | interop | — |
+| `vox skill context-assemble` | active | — | ars | interop | — |
+| `vox skill create` | active | — | ars | interop | — |
+| `vox skill discover` | active | — | ars | interop | — |
+| `vox skill eval-task` | active | — | ars | interop | — |
+| `vox skill info` | active | — | ars | interop | — |
+| `vox skill install` | active | — | ars | interop | — |
+| `vox skill list` | active | — | ars | interop | — |
+| `vox skill promote` | active | — | ars | interop | — |
+| `vox skill run` | active | — | ars | interop | — |
+| `vox skill search` | active | — | ars | interop | — |
+| `vox skill suggest` | active | — | ars | interop | — |
+| `vox skill uninstall` | active | — | ars | interop | — |
 | `vox snapshot` | active | — | — | platform | — |
 | `vox snapshot orphans` | active | — | — | platform | — |
 | `vox snippet` | active | — | ars | interop | — |

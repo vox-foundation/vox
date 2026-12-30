@@ -100,6 +100,6 @@ mod tests {
             .parent()
             .unwrap();
         let loaded = load_exemptions(root).expect("load repo exemptions");
-        assert_eq!(loaded.len(), 14);
+        assert_eq!(loaded.len(), 13);
     }
 }

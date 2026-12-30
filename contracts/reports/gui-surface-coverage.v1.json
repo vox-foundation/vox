@@ -339,59 +339,59 @@
     },
     {
       "path": "ars skill",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill add",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill context-assemble",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill create",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill discover",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill eval-task",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill info",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill install",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill list",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill promote",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill run",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill search",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill suggest",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars skill uninstall",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ars snippet",
@@ -2167,59 +2167,59 @@
     },
     {
       "path": "ext ars skill",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill add",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill context-assemble",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill create",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill discover",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill eval-task",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill info",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill install",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill list",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill promote",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill run",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill search",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill suggest",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars skill uninstall",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext ars snippet",
@@ -2523,59 +2523,59 @@
     },
     {
       "path": "ext skill",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill add",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill context-assemble",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill create",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill discover",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill eval-task",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill info",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill install",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill list",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill promote",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill run",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill search",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill suggest",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext skill uninstall",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "ext train",
@@ -3075,7 +3075,7 @@
     },
     {
       "path": "mcp",
-      "feature_gate": "mcp-server"
+      "feature_gate": null
     },
     {
       "path": "memory",
@@ -4203,59 +4203,59 @@
     },
     {
       "path": "skill",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill add",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill context-assemble",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill create",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill discover",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill eval-task",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill info",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill install",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill list",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill promote",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill run",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill search",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill suggest",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "skill uninstall",
-      "feature_gate": "ars"
+      "feature_gate": null
     },
     {
       "path": "snapshot",
