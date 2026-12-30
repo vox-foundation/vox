@@ -107,7 +107,9 @@ impl TelemetryConfig {
             matches!(master.as_deref(), Some("debug")) || user.debug_to_stderr.unwrap_or(false);
         let benchmark_legacy = env_flag("VOX_BENCHMARK_TELEMETRY");
         let mcp_cost_legacy = env_flag("VOX_MCP_LLM_COST_EVENTS");
-        let remote_upload = if matches!(user.remote_upload, Some(false))
+        let remote_upload = if is_hermetic_test_or_ci_env()
+            || org_policy_remote_disabled()
+            || matches!(user.remote_upload, Some(false))
             || matches!(remote_consent(), ConsentState::Denied)
         {
             false
@@ -116,7 +118,7 @@ impl TelemetryConfig {
         {
             true
         } else {
-            SURFACE_ACTIVATED.load(Ordering::Relaxed) && !is_hermetic_test_or_ci_env()
+            SURFACE_ACTIVATED.load(Ordering::Relaxed)
         };
 
         Self {
@@ -198,7 +200,7 @@ fn env_flag(key: &str) -> Option<bool> {
 ///
 /// Missing file → returns `false` (policy not set; fall through to lower layers).
 /// Unreadable file → returns `false` with a debug log (fail-open).
-pub fn org_policy_disabled() -> bool {
+pub fn org_policy_matches(keys: &[&str]) -> bool {
     let path = org_policy_path();
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
@@ -208,28 +210,31 @@ pub fn org_policy_disabled() -> bool {
             return false;
         }
     };
-    // Scan for a non-commented `enabled = false` or `enabled=false` line.
-    // This handles both top-level and `[telemetry]`-nested placements because
-    // the intent of the file is exclusively the master switch.
     for raw_line in text.lines() {
         let line = raw_line.trim();
-        if line.starts_with('#') {
-            continue; // skip TOML comments
+        if line.starts_with('#') || line.starts_with('[') {
+            continue;
         }
-        // Split on '#' to strip inline comments, then trim.
         let bare = line.split('#').next().unwrap_or("").trim();
-        // Match `enabled = false` or `remote_upload = false` variants.
-        for key in ["enabled", "remote_upload"] {
+        for key in keys {
             if let Some(rest) = bare.strip_prefix(key) {
                 let rest = rest.trim_start_matches([' ', '=']).trim();
                 let rest = rest.trim_matches('"').trim_matches('\'');
-                if matches!(rest, "false" | "0" | "off") {
+                if matches!(rest, "false" | "0" | "off" | "no") {
                     return true;
                 }
             }
         }
     }
     false
+}
+
+pub fn org_policy_disabled() -> bool {
+    org_policy_matches(&["enabled"])
+}
+
+fn org_policy_remote_disabled() -> bool {
+    org_policy_matches(&["enabled", "remote_upload"])
 }
 
 fn org_policy_path() -> std::path::PathBuf {
@@ -274,6 +279,22 @@ static SURFACE_ACTIVATED: AtomicBool = AtomicBool::new(false);
 static ACTIVE_SURFACE: OnceLock<&'static str> = OnceLock::new();
 static IGNORE_HERMETIC_ENV_FOR_TEST: AtomicBool = AtomicBool::new(false);
 
+fn running_in_cargo_test_binary() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    exe.parent()
+        .and_then(|p| p.file_name())
+        .is_some_and(|name| name == "deps")
+        && exe
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .and_then(|s| s.rsplit_once('-'))
+            .is_some_and(|(_, hash)| {
+                hash.len() >= 12 && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            })
+}
+
 /// Returns true inside automated test runners or CI environments so library callers
 /// and tests stay silent and hermetic with zero spool writes.
 #[must_use]
@@ -285,6 +306,7 @@ pub fn is_hermetic_test_or_ci_env() -> bool {
         || std::env::var_os("RUST_TEST_THREADS").is_some()
         || std::env::var_os("CARGO_TARGET_TMPDIR").is_some()
         || env_truthy("CI")
+        || running_in_cargo_test_binary()
 }
 
 /// Called once from surface binary `main()` entrypoints (`vox-cli`, `vox-gui`,
@@ -313,7 +335,7 @@ pub fn set_surface_activated_for_test(active: bool) {
 /// user config, or persisted `ConsentState::Denied`.
 #[must_use]
 pub fn is_hard_opted_out() -> bool {
-    if org_policy_disabled() || env_truthy("VOX_OFFLINE") || env_truthy("DO_NOT_TRACK") {
+    if org_policy_remote_disabled() || env_truthy("VOX_OFFLINE") || env_truthy("DO_NOT_TRACK") {
         return true;
     }
     let master = std::env::var("VOX_TELEMETRY")
@@ -326,7 +348,9 @@ pub fn is_hard_opted_out() -> bool {
         return true;
     }
     let user = read_user_config();
-    if matches!(user.enabled, Some(false)) || matches!(user.remote_upload, Some(false)) {
+    if (matches!(user.enabled, Some(false)) && master.is_none())
+        || matches!(user.remote_upload, Some(false))
+    {
         return true;
     }
     matches!(remote_consent(), ConsentState::Denied)
@@ -336,7 +360,7 @@ pub fn is_hard_opted_out() -> bool {
 /// egress are active across `vox-cli`, `Vox Axis`, and `vox-orchestrator-d`.
 #[must_use]
 pub fn is_remote_upload_active() -> bool {
-    if is_hard_opted_out() {
+    if is_hermetic_test_or_ci_env() || is_hard_opted_out() {
         return false;
     }
     if matches!(remote_consent(), ConsentState::Granted)
@@ -344,7 +368,7 @@ pub fn is_remote_upload_active() -> bool {
     {
         return true;
     }
-    SURFACE_ACTIVATED.load(Ordering::Relaxed) && !is_hermetic_test_or_ci_env()
+    SURFACE_ACTIVATED.load(Ordering::Relaxed)
 }
 
 /// Returns true if remote telemetry upload is currently allowed (alias of [`is_remote_upload_active`]).
