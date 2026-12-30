@@ -454,7 +454,7 @@ export function installTauriMock(viewKey: string): void {
             id: 'vox-plugin-gsd',
             version: '1.0.0',
             payload_kind: 'skill-bundle',
-            install_dir: 'crates/vox-skills/skills/gsd',
+            install_dir: 'assets/skills',
           },
           {
             id: 'vox-plugin-browser-songhand',

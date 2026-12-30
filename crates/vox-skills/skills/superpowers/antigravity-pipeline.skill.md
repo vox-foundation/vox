@@ -10,7 +10,7 @@ description: Use to run a full hardened Claude-Code->Gemini delegation loop - re
 You are the **architect + adversarial reviewer**; Gemini (via agy) is the **hands**. Merge is
 Always human-gated — the pipeline never merges to main. In-repo sub-skills:
 `crates/vox-skills/skills/superpowers/{brainstorming,delegate-gemini}.skill.md` and
-`crates/vox-skills/skills/gsd/{gsd-spec-phase,gsd-plan-phase,gsd-execute-phase,gsd-verify-work,gsd-code-review}.skill.md`.
+`assets/skills/{gsd-spec-phase,gsd-plan-phase,gsd-execute-phase,gsd-verify-work,gsd-code-review}/SKILL.md`.
 
 ## Stage 1 — Author
 0. **Flywheel.** Call `vox_agy_ledger_digest`. Inject the top recurring failure categories as
