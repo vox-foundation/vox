@@ -18,6 +18,9 @@
 //! 5. No bash step reads `$?` into a variable or output while `-e` is on: the step ends at
 //!    the failing command, so the code is only ever recorded as 0 (see [`unreachable_captures`]).
 //!
+//! 6. [`WORKFLOW_TABLE`] has one row for each workflow file, with its triggers in alphabetical
+//!    order, and no row for a file that is gone.
+//!
 //! Always fails on a violation. Runs inside `ssot-drift` (pre-push fast tier + ci.yml gate).
 
 use std::path::Path;
@@ -35,6 +38,7 @@ pub const SLOW_CAP_MINS: u64 = 180;
 pub const RELEASE_CAP_MINS: u64 = 360;
 pub const RELEASE_CAP_WORKFLOWS: &[&str] = &["release-binaries.yml"];
 pub const REPORT_WORKFLOW: &str = "nightly-report.yml";
+pub const WORKFLOW_TABLE: &str = "docs/src/ci/workflow-enumeration.md";
 /// Disabled at the repo level (`gh workflow disable`) — need a GPU runner
 /// that doesn't exist yet. `runs-on` here is dead until one is registered.
 pub const SELF_HOSTED_ALLOWLIST: &[&str] = &["ml_data_extraction.yml"];
@@ -253,6 +257,45 @@ pub fn missing_from_report(scheduled: &[String], listed: &[String]) -> Vec<Strin
         .collect()
 }
 
+/// Compares the rows of [`WORKFLOW_TABLE`] with `workflows` (file name, triggers).
+fn table_violations(table: &str, workflows: &[(String, String)]) -> Vec<String> {
+    let rows: Vec<(&str, &str)> = table
+        .lines()
+        .filter_map(|line| {
+            let (file, rest) = line
+                .strip_prefix("| `.github/workflows/")?
+                .split_once("` |")?;
+            Some((file, rest.split('|').next()?.trim()))
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (file, triggers) in workflows {
+        let found: Vec<&str> = rows
+            .iter()
+            .filter(|(f, _)| f == file)
+            .map(|(_, t)| *t)
+            .collect();
+        match found[..] {
+            [] => out.push(format!(
+                "{file} has no row in {WORKFLOW_TABLE} (triggers: {triggers})"
+            )),
+            [row] if row == triggers => {}
+            [row] => out.push(format!(
+                "{file} has the triggers `{triggers}`, but its row in {WORKFLOW_TABLE} says `{row}`"
+            )),
+            _ => out.push(format!("{file} has more than one row in {WORKFLOW_TABLE}")),
+        }
+    }
+    for (file, _) in rows {
+        if !workflows.iter().any(|(f, _)| f == file) {
+            out.push(format!(
+                "{WORKFLOW_TABLE} has a row for {file}, which does not exist"
+            ));
+        }
+    }
+    out
+}
+
 pub fn run(repo_root: &Path) -> Result<()> {
     let dir = repo_root.join(".github").join("workflows");
     if !dir.is_dir() {
@@ -267,6 +310,7 @@ pub fn run(repo_root: &Path) -> Result<()> {
     let mut violations = Vec::new();
     let mut scheduled = Vec::new();
     let mut listed = Vec::new();
+    let mut workflows = Vec::new();
     for path in paths {
         let file = path
             .file_name()
@@ -284,8 +328,14 @@ pub fn run(repo_root: &Path) -> Result<()> {
         if file == REPORT_WORKFLOW {
             listed = report_listed(&doc);
         }
+        let mut triggers: Vec<&str> = trigger_keys(&doc).into_iter().map(|(k, _)| k).collect();
+        triggers.sort_unstable();
+        workflows.push((file, triggers.join(", ")));
     }
     violations.extend(missing_from_report(&scheduled, &listed));
+    // A missing page reads as an empty table, so every workflow is reported.
+    let table = std::fs::read_to_string(repo_root.join(WORKFLOW_TABLE)).unwrap_or_default();
+    violations.extend(table_violations(&table, &workflows));
     if violations.is_empty() {
         println!("workflow-policy-guard OK");
         return Ok(());
@@ -532,6 +582,49 @@ mod tests {
             "on: [pull_request]\ndefaults: { run: { shell: pwsh } }\njobs:\n  a:\n    timeout-minutes: 10\n    steps:\n      - run: \"rc=$?\"",
         );
         assert!(check_doc("w.yml", &top).is_empty());
+    }
+
+    #[test]
+    fn workflow_table_names_each_workflow_once_with_its_triggers() {
+        let row = |file: &str, triggers: &str| {
+            format!("| `.github/workflows/{file}` | {triggers} | Why, or `a \\| b` | 1 min |\n")
+        };
+        let head = "# Page\n\n| File | Triggers | Purpose | Cost |\n|---|---|---|---|\n";
+        let good = [
+            row("a.yml", "merge_group, pull_request"),
+            row("b.yml", "push"),
+        ]
+        .concat();
+        let workflows = [
+            ("a.yml".to_string(), "merge_group, pull_request".to_string()),
+            ("b.yml".to_string(), "push".to_string()),
+        ];
+        let check = |rows: &str| table_violations(&format!("{head}{rows}"), &workflows);
+        assert_eq!(check(&good), Vec::<String>::new());
+
+        for (rows, file, says) in [
+            (row("a.yml", "merge_group, pull_request"), "b.yml", "no row"),
+            (
+                good.clone() + &row("c.yml", "push"),
+                "c.yml",
+                "does not exist",
+            ),
+            (
+                good.clone() + &row("b.yml", "push"),
+                "b.yml",
+                "more than one row",
+            ),
+            (
+                good.replace("| push |", "| schedule |"),
+                "b.yml",
+                "says `schedule`",
+            ),
+        ] {
+            let got = check(&rows);
+            assert_eq!(got.len(), 1, "{got:?}");
+            assert!(got[0].contains(file) && got[0].contains(says), "{got:?}");
+        }
+        assert_eq!(table_violations("", &workflows).len(), 2);
     }
 
     #[test]
