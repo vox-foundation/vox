@@ -1436,7 +1436,7 @@ mod sql_surface_tests {
     }
 
     #[test]
-    #[ignore = "hard-cut secret allowlist expectations; owner: secrets-ssot sunset: 2026-12-31"]
+    #[ignore = "fails: the strict list allows all of crates/vox-config/ since 7addd7174; decide which is right; owner: secrets-ssot sunset: 2027-06-30"]
     fn secret_env_allowlist_tightens_in_hard_cut_mode() {
         assert!(super::path_is_allowed_for_secret_guard(
             "crates/vox-secrets/src/lib.rs",

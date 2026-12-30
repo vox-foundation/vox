@@ -8,7 +8,7 @@ use vox_cli::commands::build;
 use vox_cli::frontend;
 
 #[tokio::test]
-#[ignore = "set VOX_WEB_VITE_SMOKE=1 and ensure pnpm is on PATH — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "runs in nightly.yml; set VOX_WEB_VITE_SMOKE=1 and ensure pnpm is on PATH — owner: integration-tests sunset: 2027-06-30"]
 async fn full_stack_minimal_vite_production_build() {
     let vite_smoke_resolved = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxWebViteSmoke);
     assert_eq!(

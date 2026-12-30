@@ -52,7 +52,7 @@ fn try_emit(src: &str) -> Result<usize, String> {
 }
 
 #[test]
-#[ignore = "reporting-only triage; run with --run-ignored ignored-only — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "reporting-only triage; run with --run-ignored ignored-only — owner: integration-tests sunset: 2027-06-30"]
 fn report_golden_fixtures_that_emit_typescript() {
     let dir = golden_dir();
     let files =
