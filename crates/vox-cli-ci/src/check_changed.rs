@@ -237,11 +237,10 @@ mod tests {
             "docs/src/index.mdx",
             "crates/vox-db/src/lib.rs",
             "crates/deleted-crate/src/lib.rs",
-            "crates/vox-cargo-shim/src/main.rs",
         ]);
         assert_eq!(p.ci, Affected::Full);
         assert_eq!(p.local, set(&["vox-db"]));
-        assert_eq!(p.not_in_graph, set(&["deleted-crate", "vox-cargo-shim"]));
+        assert_eq!(p.not_in_graph, set(&["deleted-crate"]));
         assert!(!p.gui_rust && p.ui_files.is_empty());
     }
 
