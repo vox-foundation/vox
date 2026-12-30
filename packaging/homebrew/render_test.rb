@@ -44,6 +44,15 @@ class RenderTest < Minitest::Test
     end
   end
 
+  # The archive of vox also holds its daemon; archives of older releases do not.
+  def test_daemon_is_installed_next_to_vox_when_the_archive_has_it
+    line = 'bin.install "vox-orchestrator-d" if File.exist?("vox-orchestrator-d")'
+    run_render(sums) do |_, _, files|
+      %w[vox.rb vox-full.rb].each { |f| assert_match(/bin\.install "vox"\n\s+#{Regexp.escape(line)}$/, files[f]) }
+      refute_includes files["vox-minimal.rb"], "vox-orchestrator-d"
+    end
+  end
+
   def test_missing_asset_aborts_naming_the_file
     run_render(sums(skip: "voxup-#{TAG}-x86_64-apple-darwin.tar.gz")) do |out, st, _|
       refute st.success?
