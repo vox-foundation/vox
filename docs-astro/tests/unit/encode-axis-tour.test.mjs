@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeAnimatedTour, encodeShot, encodeWebpTarget } from '../../scripts/encode-axis-tour.mjs';
+import { encodeAnimatedTour, encodeShot, encodeWebpTarget, isRetired, retiredAssetRecords } from '../../scripts/encode-axis-tour.mjs';
 
 const sharp = createRequire(fileURLToPath(new URL('../../package.json', import.meta.url)))('sharp');
 const dir = mkdtempSync(join(tmpdir(), 'encode-axis-'));
@@ -131,4 +131,13 @@ test('encodeAnimatedTour rejects unsafe tour paths before writing anything', asy
   assert.equal(existsSync(join(dir, good)), false, 'the safe path must not be written when a sibling path is rejected');
   assert.equal(existsSync(join(dir, 'escape.webp')), false);
   assert.equal(existsSync(join(dir, 'docs/src/other/outside-roots.webp')), false);
+});
+
+test('a retired shot keeps its committed asset records and needs them to exist', () => {
+  const shot = { id: 'mercatus', state: 'retired-mercatus', themes: ['light'], outputs: [1280] };
+  const rel = 'docs/src/assets/axis/hd/mercatus-light-1280.webp';
+  assert.equal(isRetired(shot), true);
+  assert.equal(isRetired({ state: 'default' }), false);
+  assert.deepEqual(retiredAssetRecords(shot, { [rel]: { bytes: 1 }, other: {} }), { [rel]: { bytes: 1 } });
+  assert.throws(() => retiredAssetRecords(shot, {}), /no committed asset record/);
 });
