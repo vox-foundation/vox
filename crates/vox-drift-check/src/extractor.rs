@@ -7,7 +7,7 @@ pub trait LanguageExtractor: Send + Sync {
     fn extract(&self, path: &Path, content: &str) -> Result<ExtractedFeatures>;
 }
 
-/// Extract crate name from path like `crates/vox-foo/src/lib.rs` → `"vox-foo"`.
+/// Extract crate name from a path, e.g. `crates/vox-foo/src/lib.rs` → `"vox-foo"`.
 pub fn crate_name_from_path(path: &Path) -> Option<String> {
     let mut components = path.components().peekable();
     while let Some(part) = components.next() {

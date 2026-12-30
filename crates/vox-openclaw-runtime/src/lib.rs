@@ -2,7 +2,7 @@
 //!
 //! Sandbox isolation, trust classification, OpenClaw skill marketplace
 //! integration, runtime context bundles, hook registry, and the lightweight
-//! task executor used by `vox skill eval`.
+//! task executor used to evaluate skills.
 //!
 //! Extracted from `vox-skills::ars_shim` (now retired). Consumers that
 //! previously imported `vox_skills::ars_shim::*` or `vox_ars::*` should

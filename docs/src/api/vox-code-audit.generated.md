@@ -61,7 +61,7 @@ own file where non-obvious heuristics exist.
 | `run_context` | Per-run canary / rollout flags for detectors (set by [`engine::ToestubEngine`]). |
 | `suppression` | Structured suppression store (`contracts/toestub/suppression.v1.schema.json`). |
 | `retirement_parity` | CR-L6 retirement-guard parity check — cross-references `contracts/retirement/retired-surfaces.v1.yaml` against the registered detectors and diagnostic IDs. Library home of the planned `vox ci retirement-audit` CLI command. |
-| `stdlib_parity` | Stdlib-coverage parity check (non-CR-L tooling gate). Three-way diff between binary registrations in `crates/vox-compiler/src/eval/builtins.rs`, doc claims in `docs/src/reference/ref-builtins-stdlib.md`, and corpus call sites under `scripts/`. Library home of the `vox audit stdlib-coverage` subcommand. See `docs/src/architecture/vox-stdlib-gap-audit-2026-05-23.md` §10 / §12.D. |
+| `stdlib_parity` | Stdlib-coverage parity check (non-CR-L tooling gate). Three-way diff between binary registrations in `crates/vox-compiler/src/eval/builtins.rs`, doc claims in `docs/src/reference/ref-builtins-stdlib.md`, and corpus call sites under `scripts/`. Library home of the `vox-audit stdlib-coverage` subcommand. See `docs/src/architecture/vox-stdlib-gap-audit-2026-05-23.md` §10 / §12.D. |
 | `engine` | Runs configured detectors over a [`scanner::Scanner`] snapshot and aggregates [`rules::Finding`]s. |
 | `report` | Renders findings to the terminal, JSON, or Markdown for CI and local CLI output. |
 | `review` | End-to-end **code review** flow: prompts, provider adapters (OpenAI, Ollama, …), SARIF/MD emit. |

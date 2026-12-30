@@ -71,7 +71,7 @@ impl std::error::Error for DurationParseError {}
 /// Parse a duration literal. See module docs for the accepted grammar.
 ///
 /// On error returns a structured [`DurationParseError`] — callers decide
-/// whether to convert to a compile-time diagnostic (`vox_codegen::emit_main_boot`)
+/// whether to convert to a compile-time diagnostic (`crates/vox-codegen/src/codegen_rust/emit/main_boot.rs`)
 /// or a runtime `anyhow::Error` (`workflow::plan::parse_duration_ms_str`).
 pub fn parse_duration_str(s: &str) -> Result<Duration, DurationParseError> {
     let s = s.trim();

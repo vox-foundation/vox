@@ -1,6 +1,6 @@
 //! OpenAI-compatible **non-streaming** chat completion JSON shapes (`/v1/chat/completions`).
 //!
-//! Streaming (`text/event-stream`) line assembly lives in `vox-openai-sse`.
+//! Streaming (`text/event-stream`) line assembly lives in [`sse`].
 
 mod chat_completion;
 pub mod sse;

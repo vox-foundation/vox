@@ -15,8 +15,8 @@ use vox_scientia::review::ApprovalToken;
 pub const SYNDICATION_HANDOFF_SCHEMA_JSON: &str =
     include_str!("../../../contracts/scientia/syndication-handoff.v1.schema.json");
 
-/// Server-bound handoff payload emitted by `vox scientia syndication-export` and consumed by
-/// `vox-ops-syndication` (`POST /v1/syndication/handoff`).
+/// Server-bound handoff payload, consumed by the private syndication service
+/// (`POST /v1/syndication/handoff`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SyndicationHandoffPayloadV1 {

@@ -37,7 +37,7 @@ pub mod retirement_parity;
 /// between binary registrations in `crates/vox-compiler/src/eval/builtins.rs`,
 /// doc claims in `docs/src/reference/ref-builtins-stdlib.md`, and corpus
 /// call sites under `scripts/`. Library home of the
-/// `vox audit stdlib-coverage` subcommand. See
+/// `vox-audit stdlib-coverage` subcommand. See
 /// `docs/src/architecture/vox-stdlib-gap-audit-2026-05-23.md` §10 / §12.D.
 pub mod stdlib_parity;
 

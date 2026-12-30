@@ -32,7 +32,7 @@ pub struct ModelRouteEvent {
 
 /// Emit a structured tracing event consumable by log aggregators.
 ///
-/// Target `vox_orchestrator::model_route` can be filtered in `RUST_LOG`.
+/// Filter it with `RUST_LOG=vox_orchestrator::model_route=info`.
 pub fn emit_model_route(ev: &ModelRouteEvent) {
     tracing::info!(
         target: "vox_orchestrator::model_route",

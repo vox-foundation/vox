@@ -11,7 +11,7 @@
 //! **Codex journal:** unless **`VOX_WORKFLOW_JOURNAL_CODEX_OFF=1`** disables it (and provided DB
 //! config resolves), `vox-cli`
 //! persists the interpreted journal after a successful run via `VoxDb::record_workflow_journal_entry`
-//! (see `docs/src/architecture/orchestration-unified-ssot.md`). Journal rows include
+//! (see `docs/src/reference/orchestration-unified.md`). Journal rows include
 //! **`ActivityStarted` / `ActivityCompleted`** with **`activity_id`** for idempotency hints and
 //! carry **`journal_version = 1`** in emitted event objects.
 //!
