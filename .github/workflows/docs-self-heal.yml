@@ -286,6 +286,10 @@ jobs:
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
 
+      # The checkout is a detached SHA, so the draft-PR base `main` has no local ref.
+      - name: Create local main for draft-PR worktrees
+        run: git rev-parse --verify -q main || git branch main origin/main
+
       - name: Hydrate prior bot-metrics.v1.json from bot/docs-self-heal-state (bounded)
         shell: bash
         env:

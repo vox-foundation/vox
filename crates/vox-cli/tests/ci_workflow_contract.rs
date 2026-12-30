@@ -99,8 +99,8 @@ fn linux_ci_runs_workspace_tests_and_windows_stack_wrappers_stay_cfg_gated() {
 
 #[test]
 fn nightly_runs_compile_suite_workspace_smoke() {
-    // These smokes live in nightly.yml: three release builds do not fit
-    // compile-matrix.yml's 30-min PR lane.
+    // These smokes live in nightly.yml: three release builds do not fit the
+    // 30-min cap of PR jobs.
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../.github/workflows/nightly.yml"
@@ -190,64 +190,11 @@ fn ml_workflow_grammar_drift_and_eval_stay_native() {
 }
 
 #[test]
-fn cross_platform_gate_is_required_three_os_matrix() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Runs on the weekly schedule, not pull_request/merge_group: the full
-    // Win/macOS/Ubuntu matrix (90m/60m) exceeds the fast-lane 30-min cap
-    // (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "cross-platform gate must trigger on schedule"
-    );
-    // All three target OSes must be present.
-    assert!(yml.contains("windows-latest"), "must cover Windows");
-    assert!(yml.contains("macos-latest"), "must cover macOS");
-    assert!(
-        yml.contains("ubuntu-latest"),
-        "must cover Ubuntu (gate name claims cross-platform)"
-    );
-    // Compilation must be proven on every OS (cheap `cargo check`).
-    assert!(
-        yml.contains("cargo check --workspace"),
-        "must `cargo check --workspace`"
-    );
-    assert!(
-        yml.contains("cargo clippy --workspace --exclude vox-gui --target ${{ matrix.target }} -- -D warnings"),
-        "must run workspace clippy -D warnings per target"
-    );
-    assert!(
-        yml.contains("cargo nextest run --workspace --exclude vox-gui"),
-        "must run workspace nextest"
-    );
-}
-
-#[test]
-fn cross_platform_gate_has_stable_required_job_name() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Branch protection pins the *job-level* `name:` field (under `jobs.<id>.name:`),
-    // not the workflow-level `name:` on line 1. The job-level name is indented with
-    // 4 spaces in standard GitHub Actions YAML. We assert the indented form so that
-    // renaming the workflow-level name does not produce a false-positive, and so that
-    // swapping the job name to match the workflow-level name is caught immediately.
-    assert!(
-        yml.contains("    name: Cross-Platform (Win/macOS/Ubuntu)"),
-        "cross-check job must carry the stable job-level name branch-protection requires \
-         (indented 4 spaces, under jobs.<id>:, not the top-level workflow name:)"
-    );
-}
-
-#[test]
 fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
     // Regression guard for the original Linux build break: `libc` must only
     // appear under `[target.'cfg(unix)'.dependencies]`, never as a bare
     // top-level `[dependencies]` entry. If someone reverts the target-gate or
-    // re-adds a bare `libc` dep, this test catches it before cross-platform CI.
+    // re-adds a bare `libc` dep, this test catches it on Linux.
     let cargo_toml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../crates/vox-ml-cli/Cargo.toml"
@@ -287,40 +234,6 @@ fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
         );
     }
 }
-
-#[test]
-fn gui_cross_build_covers_three_os_with_webkit() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
-    ));
-    assert!(
-        yml.contains("windows-latest")
-            && yml.contains("macos-latest")
-            && yml.contains("ubuntu-latest")
-    );
-    assert!(
-        yml.contains("./.github/actions/install-linux-system-deps"),
-        "Linux GUI build needs WebKitGTK (installed by the composite action)"
-    );
-    // `cargo gui-build` is the .cargo/config.toml alias for the same build with link.exe
-    // on Windows (lld-link cannot link vox-gui).
-    assert!(
-        yml.contains("cargo gui-build") || yml.contains("cargo build -p vox-gui"),
-        "must actually compile the GUI crate"
-    );
-    // Runs on schedule, not pull_request/merge_group: the full matrix build
-    // (90m) exceeds the fast-lane 30-min cap (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "gui-cross-build must run on schedule"
-    );
-}
-
-// cross_platform_pr_is_path_filtered removed: cross-platform-check.yml no
-// longer triggers on pull_request (moved to schedule, see
-// cross_platform_gate_is_required_three_os_matrix) — the PR path-filter it
-// asserted no longer exists.
 
 #[test]
 fn check_targets_declares_pr_scope() {
@@ -719,31 +632,19 @@ fn ssot_drift_includes_crate_graph_check() {
 fn vox_gui_is_tested_somewhere() {
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
+        "/../../.github/workflows/ci.yml"
     ));
-    // `cargo test -p vox-gui --test gui_tauri_prereqs` already exists; require the full suite.
-    // rfind (not find): the file has two "Stage Tauri external sidecar" steps
-    // (Windows, then Unix) before the full-suite step; `find` matches the
-    // Windows one, which happens to also precede `full` on this OS-ordered
-    // file but proves nothing about ordering relative to the step that
-    // actually runs on the same OS as `full`. rfind anchors on the step
-    // immediately preceding it.
-    // `cargo gui-test` is the .cargo/config.toml alias for the same suite with link.exe on Windows.
-    // Scope to the gui-cross-build job: the gui-windows-build-smoke job after it has its
-    // own sidecar staging step, which would otherwise win the rfind.
-    let yml = yml
-        .split_once("\n  gui-cross-build:")
-        .expect("gui-cross-build job")
+    let job = workflow_jobs(yml)
+        .into_iter()
+        .find(|(job, _)| *job == "gui-rust")
+        .expect("gui-rust job")
         .1;
-    let yml = yml
-        .split_once("\n  gui-windows-build-smoke:")
-        .map_or(yml, |(job, _)| job);
-    let full = yml
-        .find("cargo gui-test --locked")
-        .or_else(|| yml.find("cargo test -p vox-gui --locked"))
+    // The whole suite, not one `--test` target.
+    let full = job
+        .find("cargo test -p vox-gui --locked\n")
         .expect("full vox-gui test suite");
-    let sidecar = yml
-        .rfind("Stage Tauri external sidecar")
+    let sidecar = job
+        .find("uses: ./.github/actions/stage-tauri-sidecars")
         .expect("sidecar staging step");
     assert!(full > sidecar, "tests need the staged sidecar");
 }
@@ -913,8 +814,7 @@ fn every_vox_gui_compile_stages_sidecars_from_tauri_conf() {
     for known in [
         "release-gui.yml:build-tauri",
         "nightly-artifacts.yml:build-gui",
-        "gui-cross-build.yml:gui-cross-build",
-        "gui-cross-build.yml:gui-windows-build-smoke",
+        "ci.yml:gui-rust",
         "nightly.yml:gui-orchestrator-relaunch-smoke",
     ] {
         assert!(
@@ -3367,6 +3267,178 @@ mod queue_scope {
             }
         }
 
+        /// The docs job takes the `vox` that CI built for the same commit, or builds it.
+        mod docs_build {
+            use super::*;
+
+            const DOCS: &str = include_str!("../../../.github/workflows/docs-quality.yml");
+            const SHA: &str = "1111111111111111111111111111111111111111";
+            const HEAD: &str = "2222222222222222222222222222222222222222";
+
+            /// `gh api` prints `RUNS`; `gh run download` leaves `FILES`, except for the run `BAD`.
+            const GH: &str = r#"#!/bin/bash
+echo "gh $*" >> "$LOG"
+if [ "$1" = api ]; then
+  [ "$RUNS" != fail ] || exit 1
+  [ -z "$RUNS" ] || printf '%s\n' $RUNS
+  exit 0
+fi
+run=$3
+while [ "$1" != -D ]; do shift; done
+for f in $FILES; do echo built > "$2/$f"; done
+[ "$run" != "$BAD" ] || exit 124
+"#;
+
+            struct Outcome {
+                passed: bool,
+                /// The line that says which build was used.
+                said: String,
+                /// Every call of `gh`, `timeout` and `cargo`.
+                calls: Vec<String>,
+                /// Both tools are in `target/debug` and executable.
+                ready: bool,
+            }
+
+            fn run(event: &str, runs: &str, files: &str, bad: &str, cargo: &str) -> Outcome {
+                use std::os::unix::fs::PermissionsExt;
+                let doc = parse(DOCS);
+                let step = step(&doc["jobs"]["docs-quality"], "Build docs tooling");
+                assert_eq!(step["id"].as_str(), Some("build_tools"));
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let env = &step["env"];
+                assert_eq!(env["GH_TOKEN"].as_str(), Some("${{ github.token }}"));
+                assert_eq!(
+                    env["HEAD_SHA"].as_str(),
+                    Some("${{ github.event.pull_request.head.sha || github.sha }}")
+                );
+
+                let dir = tempfile::tempdir().unwrap();
+                let bin = dir.path().join("bin");
+                std::fs::create_dir(&bin).unwrap();
+                for (name, text) in [
+                    ("gh", GH),
+                    (
+                        "timeout",
+                        "#!/bin/bash\necho \"timeout $1\" >> \"$LOG\"; shift; exec \"$@\"\n",
+                    ),
+                    (
+                        "cargo",
+                        "#!/bin/bash\necho \"cargo $*\" >> \"$LOG\"; exit $CARGO\n",
+                    ),
+                ] {
+                    std::fs::write(bin.join(name), text).unwrap();
+                    let mode = std::fs::Permissions::from_mode(0o755);
+                    std::fs::set_permissions(bin.join(name), mode).unwrap();
+                }
+                let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+                let log = dir.path().join("log");
+                let out = Command::new("bash")
+                    .args(["--noprofile", "--norc", "-eo", "pipefail", "-c"])
+                    .arg(step["run"].as_str().unwrap())
+                    .current_dir(dir.path())
+                    .env("PATH", path)
+                    .env("LOG", &log)
+                    .env("GITHUB_EVENT_NAME", event)
+                    .env("GITHUB_REPOSITORY", "o/r")
+                    .env("GITHUB_SHA", SHA)
+                    .env("HEAD_SHA", if event == "push" { SHA } else { HEAD })
+                    .envs([
+                        ("RUNS", runs),
+                        ("FILES", files),
+                        ("BAD", bad),
+                        ("CARGO", cargo),
+                    ])
+                    .output()
+                    .unwrap();
+                let text = String::from_utf8(out.stdout).unwrap();
+                let said: Vec<&str> = text.lines().filter(|l| l.starts_with("vox: ")).collect();
+                assert_eq!(said.len(), 1, "{text}");
+                let calls = std::fs::read_to_string(log).unwrap();
+                Outcome {
+                    passed: out.status.success(),
+                    said: said[0].to_string(),
+                    calls: calls.lines().map(String::from).collect(),
+                    ready: ["vox", "vox-doc-pipeline"].iter().all(|name| {
+                        std::fs::metadata(dir.path().join("target/debug").join(name))
+                            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                    }),
+                }
+            }
+
+            const ALL: &str = "vox vox-doc-pipeline vox-drift-check";
+            const BUILD: &str = "cargo build -p vox-cli -p vox-doc-pipeline";
+
+            #[test]
+            fn docs_build_takes_the_ci_build_of_the_same_commit() {
+                for (event, ci_event, head) in [
+                    ("push", "merge_group", SHA),
+                    ("pull_request", "pull_request", HEAD),
+                ] {
+                    // The first run has no build, the second one has.
+                    let got = run(event, "7 8", ALL, "7", "1");
+                    assert!(got.passed && got.ready, "{event}");
+                    assert_eq!(got.said, format!("vox: from CI run 8 for {SHA}"));
+                    let query = format!(
+                        "repos/o/r/actions/workflows/ci.yml/runs?event={ci_event}&head_sha={head}&"
+                    );
+                    assert!(got.calls[1].contains(&query), "{:?}", got.calls);
+                    let gh = |c: &&String| c.starts_with("gh run download ");
+                    let downloads: Vec<_> = got.calls.iter().filter(gh).collect();
+                    assert_eq!(downloads.len(), 2, "{:?}", got.calls);
+                    for call in downloads {
+                        assert!(call.contains(&format!("-n vox-cli-bin-{SHA} ")), "{call}");
+                    }
+                    // Each call to GitHub has a limit of two minutes.
+                    let limits = got.calls.iter().filter(|c| *c == "timeout 120").count();
+                    assert_eq!(limits, 3, "{:?}", got.calls);
+                }
+            }
+
+            #[test]
+            fn docs_build_builds_when_there_is_no_usable_build() {
+                for (runs, files, bad, why) in [
+                    ("fail", ALL, "", "lookup failed"),
+                    ("", ALL, "", "no CI run"),
+                    ("7", ALL, "7", "no build in CI run 7"),
+                    ("7", "vox", "", "incomplete build in CI run 7"),
+                    ("7", "vox-doc-pipeline", "", "incomplete build in CI run 7"),
+                ] {
+                    for event in ["push", "pull_request"] {
+                        let got = run(event, runs, files, bad, "0");
+                        assert!(got.passed && !got.ready, "{why}");
+                        assert_eq!(got.said, format!("vox: built here ({why})"));
+                        assert_eq!(got.calls.last().unwrap(), BUILD);
+                        let builds = got.calls.iter().filter(|c| c.starts_with("cargo"));
+                        assert_eq!(builds.count(), 1, "{:?}", got.calls);
+                        assert!(!run(event, runs, files, bad, "1").passed, "failed build");
+                    }
+                }
+            }
+
+            #[test]
+            fn docs_build_wiring() {
+                let doc = parse(DOCS);
+                let rights = |v: &serde_yaml::Value| -> Vec<String> {
+                    let all = v["permissions"].as_mapping().unwrap().iter();
+                    all.map(|(k, v)| format!("{}: {}", k.as_str().unwrap(), v.as_str().unwrap()))
+                        .collect()
+                };
+                assert_eq!(rights(&doc), ["contents: read"]);
+                assert_eq!(
+                    rights(&doc["jobs"]["docs-quality"]),
+                    ["contents: read", "pull-requests: write", "actions: read"]
+                );
+                let ci = parse(CI);
+                let upload = step(&ci["jobs"]["build"], "Upload vox CLI and tools");
+                let with = &upload["with"];
+                assert_eq!(with["name"].as_str(), Some("vox-cli-bin-${{ github.sha }}"));
+                let paths: Vec<_> = with["path"].as_str().unwrap().lines().collect();
+                for tool in ["target/debug/vox", "target/debug/vox-doc-pipeline"] {
+                    assert!(paths.contains(&tool), "{tool}");
+                }
+            }
+        }
+
         /// The real scripts behind the split into `build`, `linux` and `tests`.
         mod one_build {
             use super::*;
@@ -3477,6 +3549,121 @@ mod queue_scope {
                 for check in checks {
                     let without = script.replacen(check, "", 1);
                     assert!(!wrong_gate_answers(&without).is_empty(), "{check}");
+                }
+            }
+
+            /// These packages are not in the workspace, and no other PR check runs them.
+            #[test]
+            fn packages_outside_the_workspace_are_checked_when_they_change() {
+                const SHIM: &str = "--manifest-path crates/vox-cargo-shim/Cargo.toml";
+                let doc = parse(CI);
+                let (clippy, test) = (
+                    format!("cargo clippy {SHIM} --all-targets -- -D warnings"),
+                    format!("cargo test {SHIM}"),
+                );
+                let ui = ["pnpm/action-setup@", "actions/setup-node@"];
+                for (job, filter, output, name, folder, setup, commands, files) in [
+                    (
+                        "ui",
+                        "UI changed?",
+                        "vscode",
+                        "VS Code extension",
+                        Some("apps/editor/vox-vscode"),
+                        &ui[..],
+                        &["npm ci", "npm run compile", "npm run lint"][..],
+                        &[
+                            "apps/editor/vox-vscode/src/a.ts",
+                            "contracts/mcp/tool-registry.canonical.yaml",
+                            "crates/vox-orchestrator-mcp/src/tool_aliases.rs",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "ui",
+                        "UI changed?",
+                        "visualizer",
+                        "Visualizer",
+                        Some("apps/experimental/visualizer"),
+                        &ui[..],
+                        &[
+                            "pnpm install --frozen-lockfile",
+                            "pnpm run build",
+                            "pnpm run test:ingest",
+                        ][..],
+                        &[
+                            "apps/experimental/visualizer/src/a.ts",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "gui-rust",
+                        "vox-gui inputs changed?",
+                        "shim",
+                        "Cargo shim",
+                        None,
+                        &["./.github/actions/setup-rust"][..],
+                        &[&*clippy, &*test][..],
+                        &[
+                            "crates/vox-cargo-shim/src/main.rs",
+                            "crates/vox-build-queue/src/lib.rs",
+                            "rust-toolchain.toml",
+                        ][..],
+                    ),
+                ] {
+                    assert!(needs(&doc["jobs"]["gate"]).contains(&job));
+                    let job = &doc["jobs"][job];
+                    let filter = step(job, filter);
+                    let wanted = format!(
+                        "steps.{}.outputs.{output} == 'true'",
+                        filter["id"].as_str().unwrap()
+                    );
+
+                    let check = step(job, name);
+                    assert_eq!(check["if"].as_str(), Some(&*wanted));
+                    assert_eq!(check["working-directory"].as_str(), folder, "{name}");
+                    assert!(check["continue-on-error"].is_null(), "{name}");
+                    assert!(check["timeout-minutes"].as_u64().unwrap() <= 8, "{name}");
+                    let lines: Vec<&str> = check["run"].as_str().unwrap().lines().collect();
+                    assert_eq!(lines, commands, "{name}");
+                    let before = job["steps"].as_sequence().unwrap().iter();
+                    let before: Vec<_> = before.take_while(|s| *s != check).collect();
+                    for tool in setup {
+                        let uses = |s: &&&serde_yaml::Value| {
+                            s["uses"].as_str().is_some_and(|u| u.starts_with(tool))
+                        };
+                        let tool_step = before.iter().find(uses).unwrap();
+                        assert!(
+                            tool_step["if"].as_str().unwrap().contains(&wanted),
+                            "{tool}"
+                        );
+                    }
+
+                    // The real filter script. Every `Repo` changes README.
+                    let script = filter["run"].as_str().unwrap();
+                    let answer = |after: &str, base: Option<&str>| {
+                        let repo = Repo::new("", after);
+                        let real = repo.base();
+                        let script =
+                            script.replace("/tmp/", &format!("{}/", repo.0.path().display()));
+                        let env = [("BASE_SHA", base.unwrap_or(&real))];
+                        let (passed, out) = run(&repo.0.path().join("repo"), &script, &env);
+                        assert!(passed);
+                        let line = out
+                            .lines()
+                            .find_map(|l| l.strip_prefix(&*format!("{output}=")));
+                        line.unwrap().to_string()
+                    };
+                    for file in files {
+                        assert_eq!(answer(&format!("put {file} x"), None), "true", "{file}");
+                    }
+                    assert_eq!(answer("put docs/a.md x", None), "false", "{name}");
+                    assert_eq!(answer("", Some("HEAD")), "false", "{name}: no change");
+                    assert_eq!(answer("", Some("")), "true", "{name}: no base");
+                    assert_eq!(
+                        answer("", Some(&"1".repeat(40))),
+                        "true",
+                        "{name}: unknown base"
+                    );
                 }
             }
 

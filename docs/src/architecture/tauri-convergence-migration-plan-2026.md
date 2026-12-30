@@ -1324,11 +1324,11 @@ rg "npx cap|cap sync|android/app/build" .github/workflows/mobile-e2e-android.yml
 **Why**: Compile matrix currently smokes help and native-binary workspace only.
 
 **Files to read first**:
-- `.github/workflows/compile-matrix.yml`
+- `.github/workflows/compile-matrix.yml` (deleted 2026-12)
 - `examples/compile-suite/README.md`
 
 **Files to modify**:
-- `.github/workflows/compile-matrix.yml`
+- `.github/workflows/compile-matrix.yml` (deleted 2026-12)
 - `crates/vox-cli/src/commands/ci/compile_matrix.rs` if local parity needs updating.
 
 **Step-by-step work**:

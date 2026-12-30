@@ -9,7 +9,6 @@ on:
   workflow_run:
     workflows:
       - Benchmarks (nightly, vox-compiler)
-      - Cross-Platform Check (Windows + macOS + Ubuntu)
       - Docs Drift Refresh
       - Axis Tour Refresh
       - CI Telemetry
@@ -24,7 +23,6 @@ on:
       - Mutation (nightly, vox-compiler)
       - Harness Eval (Nightly Live)
       - Mobile E2E - Android
-      - GUI Cross-Platform Build (Win/macOS/Ubuntu)
       - Nightly Artifacts
       - Nightly
       - OpenSSF Scorecard

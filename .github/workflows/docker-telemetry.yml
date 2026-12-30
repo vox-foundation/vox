@@ -1,3 +1,5 @@
+# Kept although nothing runs it on its own: it builds the image that
+# docker/vox-telemetry.compose.yml uses.
 name: Build & Push vox-telemetry-server Docker Image
 
 # Builds the telemetry ingest server image and pushes it to GHCR. vox is a PUBLIC
