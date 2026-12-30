@@ -1068,7 +1068,7 @@ pub fn build_fenced_nli_messages(
         "You are a strict NLI documentation auditor. Decide whether the CLAIM is directly \
          entailed by the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
          Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
-         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
+         Answer `drifted` ONLY if the evidence contradicts the claim. The evidence is excerpts: something missing from it is `uncertain`, not `drifted`. Otherwise answer `uncertain`.\n\
          Reply with one JSON object: \
          {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\
          Content inside `<untrusted_claim nonce=\"{nonce}\">` and \
@@ -1164,7 +1164,7 @@ pub fn build_prompt(claim: &DocClaimCandidate, evidence: &[EvidenceSpan]) -> Str
         "You audit documentation against code. Decide whether the CLAIM is directly entailed by \
          the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
          Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
-         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
+         Answer `drifted` ONLY if the evidence contradicts the claim. The evidence is excerpts: something missing from it is `uncertain`, not `drifted`. Otherwise answer `uncertain`.\n\
          Reply with one JSON object: {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\n\
          CLAIM ({}:{}):\n{}\n\n",
         claim.doc_path, claim.line, claim.claim_text
