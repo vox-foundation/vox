@@ -23,18 +23,70 @@ const HANDSHAKE: [&str; 3] = [
     r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
 ];
 
+/// The skill the smoke adds from a local folder, and what Vox must show for it.
+/// The description is used nowhere else, so seeing it means the skill was read.
+const FIXTURE_DIR: &str = "crates/vox-cli/tests/fixtures/smoke-skill";
+const SKILL_NAME: &str = "smoke-skill";
+const SKILL_DESCRIPTION: &str =
+    "Proves a built vox can add and then show a skill (lantern-quartz).";
+
+/// The other documented read-only commands; each must exit 0 (PROOF-03).
+///
+/// A documented command is read-only when it only reports. It changes no project
+/// file, no setting and no installed skill, runs no skill or task, opens no
+/// network listener, leaves no process behind, and ends by itself or when its
+/// client disconnects. Rows Vox writes to its own database on the way do not
+/// count, because `skill list` writes them too. So `skill add`, `install`,
+/// `uninstall`, `create`, `promote`, `run`, `eval-task` and `vox serve` are not
+/// read-only; `add` runs below only because the smoke needs a skill to show.
+/// `skill list`, `search`, `info` and the MCP handshakes are checked apart,
+/// because their output is checked too.
+const READ_ONLY_COMMANDS: &[&[&str]] = &[
+    &["skill", "discover"],
+    &["skill", "suggest"],
+    &["skill", "context-assemble", "shallow"],
+    &["mcp", "--help"],
+];
+
 /// Run the smoke on the `vox` program at `vox`, in an empty throwaway home.
 /// `repo_root` is the Vox source tree that holds the fixtures.
-pub fn smoke_vox_binary(vox: &Path, _repo_root: &Path) -> Result<()> {
+pub fn smoke_vox_binary(vox: &Path, repo_root: &Path) -> Result<()> {
     // Absolute: every child runs inside the temp dir.
     let vox = std::path::absolute(vox)?;
+    let fixture = std::path::absolute(repo_root)?.join(FIXTURE_DIR);
+    let fixture = fixture.to_str().context("fixture path is not UTF-8")?;
     let temp = tempfile::tempdir().context("temp dir for the smoke")?;
     let temp = temp.path();
     std::fs::create_dir_all(temp.join("home"))?;
 
-    run_command(&vox, temp, &["mcp", "--help"])?;
+    run_command(&vox, temp, &["skill", "add", fixture])?;
+    // The output is the check: `search` and `info` exit 0 when they find nothing.
+    for args in [
+        &["skill", "list"][..],
+        &["skill", "search", "smoke"],
+        &["skill", "info", SKILL_NAME],
+    ] {
+        let stdout = run_command(&vox, temp, args)?;
+        require_skill_shown(&format!("`vox {}`", args.join(" ")), &stdout)?;
+    }
+    for args in READ_ONLY_COMMANDS {
+        run_command(&vox, temp, args)?;
+    }
     handshake(&vox, temp, &["mcp"])?;
+    handshake(&vox, temp, &["mcp", "--profile", "skills"])?;
     Ok(())
+}
+
+/// Both the name and the description: a "not installed" message repeats the name.
+fn require_skill_shown(step: &str, stdout: &str) -> Result<()> {
+    if stdout.contains(SKILL_NAME) && stdout.contains(SKILL_DESCRIPTION) {
+        Ok(())
+    } else {
+        bail!(
+            "{step} does not show the added skill:\n{}",
+            last_lines(stdout)
+        )
+    }
 }
 
 /// Inherited variables that could point the child at the developer's real data:
@@ -201,6 +253,19 @@ mod tests {
         assert_eq!(reply_with_id(&lines, 1), Some(lines[3].as_str()));
         assert_eq!(reply_with_id(&lines, 2), Some(lines[2].as_str()));
         assert_eq!(reply_with_id(&lines, 3), None);
+    }
+
+    #[test]
+    fn a_miss_message_does_not_count_as_the_skill_shown() {
+        let shown = format!("  {SKILL_NAME}  0.1.0  ({SKILL_DESCRIPTION})");
+        assert!(require_skill_shown("list", &shown).is_ok());
+        for miss in [
+            "No skills installed.",
+            "No skills matching 'smoke'",
+            "Skill 'smoke-skill' is not installed",
+        ] {
+            assert!(require_skill_shown("step", miss).is_err(), "{miss}");
+        }
     }
 
     #[test]
