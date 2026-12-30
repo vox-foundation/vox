@@ -6,7 +6,7 @@ use std::path::Path;
 use vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit;
 
 use super::docs_cli::DocsAuditArgs;
-use super::self_heal_patch_plan::apply_section_edit_preserving_eol;
+use super::self_heal_patch_plan::{apply_section_edit_preserving_eol, spliced_prose};
 use super::self_heal_pr::{
     fetch_live_open_bot_draft_branches, materialize_draft_pr_files_in_temp_worktree,
     push_and_open_or_update_draft_pr, should_skip_new_draft_pr,
@@ -215,7 +215,7 @@ fn compose_page_patch(
     let edited = |e: &Tier2SectionEdit| e.line_end.saturating_sub(e.line_start) + 1;
     let mut edited_lines = first.candidate.section_edit.as_ref().map_or(0, edited);
     let page_lines = first.candidate.section_edit.as_ref().map_or(0, |e| {
-        (markdown.lines().count() + edited(e)).saturating_sub(e.replacement_prose.lines().count())
+        (markdown.lines().count() + edited(e)).saturating_sub(spliced_prose(e).split('\n').count())
     });
     for item in &items[1..] {
         let Some(edit) = item.candidate.section_edit.as_ref() else {

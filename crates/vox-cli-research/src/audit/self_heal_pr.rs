@@ -841,7 +841,8 @@ mod phase_717_heal_tests {
         assert_eq!(merged[0].0.modified_paths.len(), 1);
         assert_eq!(merged[0].1, ["---\ntitle: T\n---\n\n# T\n\nUno.\nDos.\n"]);
 
-        // 3c. Merged fixes together may not change more than half the page.
+        // 3c. Merged fixes together may not change more than half the page, and trailing
+        // newlines, which are never spliced in, do not make the page look shorter.
         let lines: String = (4..=13).map(|n| format!("Line {n}.\n")).collect();
         let body = format!("---\ntitle: T\n---\n{lines}");
         let fixes: Vec<_> = (4..=13)
@@ -849,7 +850,8 @@ mod phase_717_heal_tests {
                 let mut c = line_fix(n, "", "");
                 let (old, new) = (format!("Line {n}.\n"), format!("Fixed {n}."));
                 c.candidate.patched_markdown = body.replace(&old, &format!("{new}\n"));
-                c.candidate.section_edit.as_mut().unwrap().replacement_prose = new;
+                c.candidate.section_edit.as_mut().unwrap().replacement_prose =
+                    format!("{new}{}", "\n".repeat(20));
                 c
             })
             .collect();
