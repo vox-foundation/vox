@@ -18,7 +18,7 @@ missing_artifacts:
 ## Decisions
 
 ### Implemented plan_duplicate_cluster_consolidation and render_redirects_bl...
-Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
+Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 34-01-SUMMARY.md

@@ -1015,7 +1015,7 @@ async function auditCapture(
 }
 
 const PASS1_HARNESS_HEALTH_SEED_CSS = `
-  /* Scoped strictly inside the Harness Health workspace section so outer GigMe sidebar,
+  /* Scoped strictly inside the Harness Health workspace section so outer primary sidebar,
      top breadcrumb header, and bottom status bar remain 100% pixel-identical across the wipe! */
   [data-testid="surface-scroll-host"] {
     overflow-x: auto !important;
@@ -1147,7 +1147,7 @@ async function genericSurface(page: Page, view: string): Promise<void> {
  * Each entry is self-contained: it navigates by hash from whatever the previous shot left behind.
  */
 const SHOT_CHOREOGRAPHY: Record<string, (page: Page) => Promise<void>> = {
-  // v10.5 Living Polychrome Rome + v10.1 GigMe sidebar
+  // v10.5 Living Polychrome Rome + v10.1 primary sidebar
   'urbs-civilization': openUrbs,
 
   // Blast Radius inspector

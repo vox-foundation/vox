@@ -26,12 +26,12 @@ completed: 2026-10-15
 ## Accomplishments
 1. **Context-Aware `vox-lsp::CompletionEngine` (`crates/vox-lsp/src/completions.rs` & `server.rs`)**:
    - Upgraded `completions_for_document` to inspect trigger character (`@` -> decorator-only completions with docs, `:` / `->` -> `SURFACE_TYPE_NAMES` + user types), word prefixes, and document AST symbols.
-   - Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
+   - Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///workspace/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
    - Wired `self.documents` in LSP completion handler so active document text is passed.
 2. **Nushell Completion Generator & Doctor Check (`vox completions nushell`)**:
-   - Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
-   - Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
-   - Added Nushell (`~/.config/nushell/config.nu` and `%APPDATA%\nushell\config.nu`) check to `vox doctor` shell completion inspection in [`crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/completions.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/completions.rs).
+   - Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///workspace/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
+   - Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///workspace/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
+   - Added Nushell (`~/.config/nushell/config.nu` and `%APPDATA%\nushell\config.nu`) check to `vox doctor` shell completion inspection in [`crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/completions.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/diagnostics/doctor/checks_standard/completions.rs).
 3. **`nucleo`-Powered Multi-Source `discovery_suggest` (`crates/vox-gui/src/commands/discovery.rs`)**:
    - Enriched `Suggestion` with `kind`, `category`, `signature`, and `score` fields.
    - Upgraded `match_catalog` to rank terminal `/slash` commands, `!nu` Nushell pipelines, `--flag` completions, and subcommands via `FuzzyMatcher` (`nucleo`), with exact prefix and path subsequence boosts.

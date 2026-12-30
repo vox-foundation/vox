@@ -96,8 +96,8 @@
 - [ ] **Step 1: Create the worktree from `origin/main` and bring the graphify fix onto it**
 
 ```bash
-git -C /Users/brbrainerd/dev/vox worktree add .worktrees/repo-history-graph -b repo-history-graph origin/main
-cd /Users/brbrainerd/dev/vox/.worktrees/repo-history-graph
+git -C /workspace/dev/vox worktree add .worktrees/repo-history-graph -b repo-history-graph origin/main
+cd /workspace/dev/vox/.worktrees/repo-history-graph
 git cherry-pick ff50ba1e7
 git log --oneline origin/main..HEAD            # exactly one commit: ff50ba1e7's cherry-pick
 cargo test -p vox-graph-reader 2>&1 | tail -3  # all pass on the new base
@@ -109,8 +109,8 @@ If the cherry-pick conflicts, resolve it following AGENTS.md "Move + reformat = 
 
 ```bash
 mkdir -p docs/superpowers/specs docs/superpowers/plans
-cp /Users/brbrainerd/dev/vox/docs/superpowers/specs/2026-09-22-repo-history-graph-design.md docs/superpowers/specs/
-cp /Users/brbrainerd/dev/vox/docs/superpowers/plans/2026-09-22-repo-history-graph.md docs/superpowers/plans/
+cp /workspace/dev/vox/docs/superpowers/specs/2026-09-22-repo-history-graph-design.md docs/superpowers/specs/
+cp /workspace/dev/vox/docs/superpowers/plans/2026-09-22-repo-history-graph.md docs/superpowers/plans/
 ```
 
 - [ ] **Step 3: Apply "Spec deltas" 1–12 to the spec.**
@@ -3482,7 +3482,7 @@ git commit -m "feat(mcp): add vox_search_history tool over repo history facade"
 
 ```bash
 set -euo pipefail
-cd /Users/brbrainerd/dev/vox/.worktrees/repo-history-graph
+cd /workspace/dev/vox/.worktrees/repo-history-graph
 V=./target/release/vox
 ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/vox-cache/repo-history"
 EXT=$(sed -n 's/^pub const EXTRACTOR_VERSION: &str = "\(.*\)";/\1/p' crates/vox-graph-reader/src/ast.rs)

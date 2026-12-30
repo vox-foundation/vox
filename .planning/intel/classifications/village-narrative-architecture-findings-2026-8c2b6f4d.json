@@ -1,14 +1,14 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/architecture/village-narrative-architecture-findings-2026.md",
+  "source_path": "/workspace/dev/vox/docs/src/architecture/village-narrative-architecture-findings-2026.md",
   "type": "DOC",
   "confidence": "high",
   "manifest_override": false,
   "title": "Village Narrative Architecture Research Audit",
-  "summary": "Research audit on game narrative architecture with five-layer framework, critical LLM constraints, identified bugs, and preliminary recommendations for FableForge village.",
+  "summary": "Research audit on game narrative architecture with five-layer framework, critical LLM constraints, identified bugs, and preliminary recommendations for external-narrative-app village.",
   "scope": [
     "narrative architecture",
     "game design",
-    "FableForge village",
+    "external-narrative-app village",
     "LLM narration",
     "drama management",
     "story beats",

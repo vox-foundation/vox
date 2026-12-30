@@ -84,7 +84,7 @@ Regression tests:
 
 ## Verification
 
-Gates ran in the main checkout, `/Users/brbrainerd/dev/vox-voxdiagram`, on branch `milestone/v1.7-voxdiagram`.
+Gates ran in the main checkout, `/workspace/dev/vox-voxdiagram`, on branch `milestone/v1.7-voxdiagram`.
 
 - `cargo nextest run -p vox-doc-pipeline`: 98 of 98 passed.
 - `cargo nextest run -p vox-cli mermaid mermaid_lint_step`: 3 of 3 passed.
@@ -97,7 +97,7 @@ Gates ran in the main checkout, `/Users/brbrainerd/dev/vox-voxdiagram`, on branc
 ## Other notes
 
 - The `.planning/active-workstream` modification and the untracked `milestone.lock` were already present at the start and are untouched.
-- I did not modify `/Users/brbrainerd/dev/vox`, any Cargo or lock file, or `crate-edges`.
+- I did not modify `/workspace/dev/vox`, any Cargo or lock file, or `crate-edges`.
 
 ---
 

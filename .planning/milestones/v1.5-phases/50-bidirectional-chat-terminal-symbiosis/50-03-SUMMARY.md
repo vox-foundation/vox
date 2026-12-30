@@ -16,7 +16,7 @@ completed: 2026-10-15
 # Phase 50 Plan 03: `@term` Attention Chips & Ambient Terminal Context Pill Summary
 
 ## Accomplishments
-- Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
+- Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
 - Rendered `data-testid="loquela-ambient-term-pill"` in `Loquela` when failed or pinned terminal blocks exist in the active Console session.
 
 ## Verification

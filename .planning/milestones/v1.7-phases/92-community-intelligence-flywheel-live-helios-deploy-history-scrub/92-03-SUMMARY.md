@@ -7,7 +7,7 @@
 ## Accomplishments
 
 1. **Containerized & Deployed `vox-ops-server` Live on `helios` (`E2E-01`):**
-   - Authored `/Users/brbrainerd/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/Users/brbrainerd/dev/vox-ops/deploy/helios-compose.yml`.
+   - Authored `/workspace/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/workspace/dev/vox-ops/deploy/helios-compose.yml`.
    - Built `vox-ops:latest` on `helios` (`178.156.212.19`) under `/opt/vox-ops` and launched container `vox-ops-server` (`12cf029107d5`) on the `coolify` Docker network (`127.0.0.1:8420:8420`) wired to live PostgreSQL 17 container `q40ck888ggkkcsosgcwgc0oo` (`helios-postgres`).
 2. **Verified Live Endpoints & Three-Role PostgreSQL Privilege Fencing (`E2E-02`):**
    - `GET http://127.0.0.1:8420/healthz` -> `{"fenced_roles":["vox_ops_owner","vox_ingest_app","vox_ops_app"],"privilege_vector":"t|f|f|t|f|f|t","service":"vox-ops-server","status":"ok"}`.

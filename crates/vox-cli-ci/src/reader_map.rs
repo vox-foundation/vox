@@ -118,7 +118,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/index.yaml", &["vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-jsonschema-util", "vox-orchestrator"], &[]),
     ("contracts/intelligence", &[], &[]),
     ("contracts/journeys", &[], &[]),
-    ("contracts/kb", &["vox-cli", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
+    ("contracts/kb", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
     ("contracts/l10n", &["vox-audit", "vox-cli", "vox-foundation"], &[]),
     ("contracts/ludus", &["vox-gamify"], &[]),
     ("contracts/manifest", &[], &[]),

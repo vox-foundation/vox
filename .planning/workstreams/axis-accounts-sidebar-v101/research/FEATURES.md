@@ -1,6 +1,6 @@
 # Feature Research
 
-**Domain:** Desktop dev-tool (Tauri 2 + Rust CLI) multi-account identity, account switching, per-account data, opt-in account-linked telemetry, and a Gigme-style resizable icon-rail sidebar
+**Domain:** Desktop dev-tool (Tauri 2 + Rust CLI) multi-account identity, account switching, per-account data, opt-in account-linked telemetry, and a external-booking-app-style resizable icon-rail sidebar
 **Researched:** 2026-12-06
 **Confidence:** HIGH for sidebar + CLI patterns (direct code + well-known prior art: VS Code, Linear, Slack, `gh`), MEDIUM for Clerk-in-Tauri (no official Clerk desktop SDK; community plugin + loopback/PKCE pattern), MEDIUM for telemetry (the SSOT doc has no account/pseudonym language yet, so it needs a new section)
 
@@ -10,13 +10,13 @@
 
 | Feature | Why Expected | Complexity | Notes / Vox dependency |
 |---------|--------------|------------|------------------------|
-| **Sidebar never fully hidden** (icon rail ↔ expanded only) | Gigme, Linear, Slack, Discord all keep a persistent rail. Users get lost with a hidden nav plus a "restore" pill | LOW | Remove the `hidden` mode, the X/"Hide" button and the restore pill from `Sidebar.tsx`. Migrate persisted `vox_sidebar_mode=hidden` → `rail` in `shellPersistence.ts` and bump `contracts/gui/shell-persistence.v1.yaml` |
-| **Two snap widths: 56px rail / 220px expanded** | Gigme `AppNav.tsx` L378 `--rail-width: collapsed ? 56px : 220px`. Logo click expands, ChevronLeft collapses | LOW | Replace the 4-mode {0,64,208,252} model with a `collapsed: boolean` (rename the existing `vox_sidebar_mode` key's values to `rail`/`expanded`). Drop `wide` |
+| **Sidebar never fully hidden** (icon rail ↔ expanded only) | external-booking-app, Linear, Slack, Discord all keep a persistent rail. Users get lost with a hidden nav plus a "restore" pill | LOW | Remove the `hidden` mode, the X/"Hide" button and the restore pill from `Sidebar.tsx`. Migrate persisted `vox_sidebar_mode=hidden` → `rail` in `shellPersistence.ts` and bump `contracts/gui/shell-persistence.v1.yaml` |
+| **Two snap widths: 56px rail / 220px expanded** | external-booking-app `AppNav.tsx` L378 `--rail-width: collapsed ? 56px : 220px`. Logo click expands, ChevronLeft collapses | LOW | Replace the 4-mode {0,64,208,252} model with a `collapsed: boolean` (rename the existing `vox_sidebar_mode` key's values to `rail`/`expanded`). Drop `wide` |
 | **Drag handle that snaps** | VS Code and Linear sidebars resize by drag. The user asked for snap (not free width): release below the midpoint (~138px) → rail, above → expanded | MEDIUM | Pointer events on a 4–6px `role="separator" aria-orientation="vertical"` strip. Live width while dragging, snap on pointerup, keyboard ←/→ on the focused separator, double-click toggles. None of this exists today (no handle, no e2e) |
-| **Tooltips on rail icons** | Labels disappear in rail mode. Every rail app shows a hover/focus tooltip | LOW | Gigme uses a CSS `role="tooltip"`. Reuse the Vox tooltip primitive. Show it on focus too, not only hover |
-| **Theme tokens, not hex** | The app has slate/contrast themes, and the sidebar ignores them today | LOW | Map Gigme's `--bg-nav`, `--text-nav`, `--text-nav-dim`, `--border-subtle` onto `tokens*.generated.css` (add them to the token generator source, not to generated CSS) |
+| **Tooltips on rail icons** | Labels disappear in rail mode. Every rail app shows a hover/focus tooltip | LOW | external-booking-app uses a CSS `role="tooltip"`. Reuse the Vox tooltip primitive. Show it on focus too, not only hover |
+| **Theme tokens, not hex** | The app has slate/contrast themes, and the sidebar ignores them today | LOW | Map external-booking-app's `--bg-nav`, `--text-nav`, `--text-nav-dim`, `--border-subtle` onto `tokens*.generated.css` (add them to the token generator source, not to generated CSS) |
 | **Keyboard toggle (Mod+B)** | VS Code standard | LOW | Make Mod+B a plain rail↔expanded toggle. Today it cycles through a different order than the buttons do |
-| **Pinned account row at bottom of sidebar** | Gigme, Slack, Linear, VS Code (Accounts icon at the bottom of the activity bar) | LOW–MEDIUM | Rail mode: avatar only. Expanded mode: avatar, name, provider badge, chevron → account menu. Replaces the hardcoded "V" avatar and the `get_identity_summary` stub |
+| **Pinned account row at bottom of sidebar** | external-booking-app, Slack, Linear, VS Code (Accounts icon at the bottom of the activity bar) | LOW–MEDIUM | Rail mode: avatar only. Expanded mode: avatar, name, provider badge, chevron → account menu. Replaces the hardcoded "V" avatar and the `get_identity_summary` stub |
 | **Responsive auto-rail below a breakpoint** | Exists today (AppShell forces rail below 960px). Keep it | LOW | A forced rail must not overwrite the persisted user preference |
 | **Local/offline profile works with zero network** | Dev tools must run air-gapped. Locked decision | MEDIUM | The default profile `local:<os-user>` is created on first run. It has a full VoxDb and prefs and never needs sign-in |
 | **Sign in with Google, GitHub, email magic link** | Locked providers. Standard trio for dev tools | HIGH | Use the system browser + PKCE + loopback redirect (RFC 8252). Do not use an embedded webview: Google blocks embedded user agents, and passkeys and password managers only work in a real browser. Magic link: the email link lands on a hosted page that hands off via loopback, or the user pastes a code/OTP as a fallback |
@@ -93,7 +93,7 @@ E2E suite ──requires──> MockAuthProvider + tauriMock identity commands
 
 ### Launch With (v10.1)
 
-- [ ] Gigme-style sidebar: 56/220 snap, drag handle, no hidden mode, tokens, tooltips, Mod+B, persisted-mode migration, e2e. Visible win with no deps
+- [ ] external-booking-app-style sidebar: 56/220 snap, drag handle, no hidden mode, tokens, tooltips, Mod+B, persisted-mode migration, e2e. Visible win with no deps
 - [ ] Account model + `LocalProvider` + per-account VoxDb/prefs routing with migration. Foundation for everything else
 - [ ] Account row + switcher menu (add/switch/sign out/manage). The core UX
 - [ ] `AuthProvider` trait + `ClerkProvider` (Google, GitHub, email magic link/OTP) via system browser loopback PKCE; tokens in Clavis. Locked providers
@@ -132,9 +132,9 @@ E2E suite ──requires──> MockAuthProvider + tauriMock identity commands
 
 ## Competitor Feature Analysis
 
-| Feature | VS Code | Slack / Linear | `gh` CLI | Gigme | Our Approach |
+| Feature | VS Code | Slack / Linear | `gh` CLI | external-booking-app | Our Approach |
 |---------|---------|----------------|----------|-------|--------------|
-| Nav rail | Activity bar (hideable) + drag-resizable side bar | Persistent workspace/nav rail; Linear sidebar drag-resizable | — | 56↔220 rail, logo expands, ChevronLeft collapses, sticky account row | Gigme model + snap drag; never hidden |
+| Nav rail | Activity bar (hideable) + drag-resizable side bar | Persistent workspace/nav rail; Linear sidebar drag-resizable | — | 56↔220 rail, logo expands, ChevronLeft collapses, sticky account row | external-booking-app model + snap drag; never hidden |
 | Accounts entry | Accounts icon at the bottom of the activity bar, per-provider sessions | Workspace switcher (Slack), avatar menu (Linear) | `gh auth status` | Pinned account row at the bottom | Pinned row → switcher menu |
 | Multi-account | Multiple accounts per auth provider, per-extension account choice | Multiple workspaces, each its own data | Additive `login`, one active, `switch -u` | Single | Additive, one active, isolated DB per account |
 | Auth flow | System browser + localhost/URI handler redirect | Browser/magic link + deep link | Browser device code or PAT; token in keyring | Web | System browser loopback PKCE; paste-code/device fallback |
@@ -143,7 +143,7 @@ E2E suite ──requires──> MockAuthProvider + tauriMock identity commands
 
 ## Sources
 
-- Gigme `~/dev/gigme/app/components/AppNav.tsx` (L235 collapsed state, L378 `--rail-width` 56/220, sticky account row comments L384-395)
+- external-booking-app `~/dev/external-booking-app/app/components/AppNav.tsx` (L235 collapsed state, L378 `--rail-width` 56/220, sticky account row comments L384-395)
 - Vox survey: `.planning/workstreams/axis-accounts-sidebar-v101/research/CONTEXT.md`; `crates/vox-gui/Cargo.toml` (tauri-plugin-shell/dialog only; no deep-link/oauth plugin); `crates/vox-secrets/Cargo.toml` (`keyring` already present); `docs/src/architecture/telemetry-trust-ssot.md` (no pseudonym/account language → needs a section)
 - GitHub CLI multi-account (v2.40+): `gh auth login/switch/status/logout`, keyring token storage, `GH_TOKEN` override
 - Clerk + Tauri community practice: no official desktop SDK; `tauri-plugin-clerk` (community) caveats; loopback + PKCE recommended; RFC 8252 (OAuth for native apps)

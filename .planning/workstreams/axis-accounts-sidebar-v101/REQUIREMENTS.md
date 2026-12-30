@@ -1,15 +1,15 @@
-# Requirements — v10.1 Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+# Requirements — v10.1 Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry
 
 **Workstream:** `axis-accounts-sidebar-v101` · **Phases:** 598+ · **Research:** [research/SUMMARY.md](research/SUMMARY.md)
 
-**Core decisions:** Gigme (`~/dev/gigme/app/components/AppNav.tsx`) is the sidebar reference; sidebar is never fully hidden. Auth is a Vox-owned `VoxAuthProvider` trait with an always-on local offline profile and **direct OAuth** (Google, GitHub via system browser + RFC 8252 loopback PKCE; no Clerk). Email sign-in uses a vox-owned auth-relay contract (reference relay implemented in private `vox-ops`; vox never depends on vox-ops). Per-account local VoxDb; optional sync to vox-ops Postgres. Telemetry is opt-in, pseudonymous per account, governed by `telemetry-trust-ssot.md`. Account switch restarts daemons.
+**Core decisions:** external-booking-app (`~/dev/external-booking-app/app/components/AppNav.tsx`) is the sidebar reference; sidebar is never fully hidden. Auth is a Vox-owned `VoxAuthProvider` trait with an always-on local offline profile and **direct OAuth** (Google, GitHub via system browser + RFC 8252 loopback PKCE; no Clerk). Email sign-in uses a vox-owned auth-relay contract (reference relay implemented in private `vox-ops`; vox never depends on vox-ops). Per-account local VoxDb; optional sync to vox-ops Postgres. Telemetry is opt-in, pseudonymous per account, governed by `telemetry-trust-ssot.md`. Account switch restarts daemons.
 
 ## v1 Requirements
 
 ### Sidebar (SIDE)
 - [x] **SIDE-01**: User can drag the sidebar's edge separator to resize it, and it snaps to either the 56px icon rail or the full ~220px width on release.
 - [x] **SIDE-02**: User can resize the sidebar from the keyboard (separator role with ARIA values; arrow keys/Enter) and toggle rail↔full by double-clicking the separator.
-- [x] **SIDE-03**: User sees a single Gigme-style toggle (logo expands rail, chevron collapses full) and `Mod+B` toggles rail↔full with the same semantics; the hide/X button and floating restore pill are gone.
+- [x] **SIDE-03**: User sees a single external-booking-app-style toggle (logo expands rail, chevron collapses full) and `Mod+B` toggles rail↔full with the same semantics; the hide/X button and floating restore pill are gone.
 - [x] **SIDE-04**: User's previously persisted `hidden`/`default`/`wide` sidebar modes migrate to `rail`/`full` without loss, and the chosen width persists across restarts (contract `shell-persistence.v1.yaml` updated).
 - [x] **SIDE-05**: User sees the sidebar follow the active theme (default, slate, travertine, contrast) because all colors come from theme tokens, not hardcoded hex.
 - [x] **SIDE-06**: User sees a pinned account row at the sidebar bottom (avatar, name, provider) that opens an account menu (switch, add, settings, sign out) in both rail and full modes.

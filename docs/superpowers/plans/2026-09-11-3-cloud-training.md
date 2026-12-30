@@ -1292,7 +1292,7 @@ EOF
 
 ## Verification log
 
-Every command was run against the read-only checkout `/Users/brbrainerd/dev/vox-audit2` at `origin/main` **7295b4470** (`git log -1 --format=%H` → `7295b4470e322bbe02fe13f2f72492bc0975e411`).
+Every command was run against the read-only checkout `/workspace/dev/vox-audit2` at `origin/main` **7295b4470** (`git log -1 --format=%H` → `7295b4470e322bbe02fe13f2f72492bc0975e411`).
 
 | Claim | Command | Result |
 |---|---|---|

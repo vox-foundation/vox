@@ -17,7 +17,7 @@ missing_artifacts:
 ## Decisions
 
 ### Implemented extract_claim_candidates, is_valid_line_range_citation, and ...
-Implemented `extract_claim_candidates`, `is_valid_line_range_citation`, and `enforce_citation_requirement` in [`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/llm_verifier.rs) (`VERIFY-01`, `VERIFY-02`).
+Implemented `extract_claim_candidates`, `is_valid_line_range_citation`, and `enforce_citation_requirement` in [`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/llm_verifier.rs) (`VERIFY-01`, `VERIFY-02`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 35-01-SUMMARY.md

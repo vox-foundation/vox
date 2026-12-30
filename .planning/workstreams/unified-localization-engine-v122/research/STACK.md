@@ -6,7 +6,7 @@
 
 ## Recommended Stack
 
-Adapted from FableForge `v11.1` ("Unified Game Localization Engine") and constrained to Vox's actual React 19 + Vite 8 + Tauri 2, Rust workspace, and Astro 7.4 + Starlight 0.42 stack.
+Adapted from external-narrative-app `v11.1` ("Unified Game Localization Engine") and constrained to Vox's actual React 19 + Vite 8 + Tauri 2, Rust workspace, and Astro 7.4 + Starlight 0.42 stack.
 
 ### Core Technologies
 

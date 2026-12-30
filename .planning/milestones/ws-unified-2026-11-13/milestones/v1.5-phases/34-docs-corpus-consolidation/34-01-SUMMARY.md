@@ -18,7 +18,7 @@ completed: 2026-10-15
 # Phase 34 Plan 01: Docs Corpus Consolidation Summary
 
 ## Accomplishments
-- Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
+- Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
 - Implemented `ratchet_kb_facet_backlog` to guarantee `contracts/documentation/kb-facet-backlog.v1.yaml` only shrinks (`DEBT-03`).
 
 ## Verification

@@ -33,7 +33,7 @@ date: 2026-10-08
 
 Plan-01-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never touch `/Users/brbrainerd/dev/vox` outside `.worktrees/`.
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never touch `/workspace/dev/vox` outside `.worktrees/`.
 - Run every `cargo` command from the worktree root. If `vox` is not on `PATH`, replace `vox run …` / `vox ci …` with `./scripts/vox-dev.sh run …` / `./scripts/vox-dev.sh ci …`.
 - Between Task 2 and Task 13 the branch is **intentionally red** for `vox ci operations-verify` / `vox ci ssot-drift` (the gate is live, the catalog is not yet classified). Do not push until Task 13 is merged; the pre-push hook will (correctly) refuse.
 - Recorded deviation (also in `00-contracts.md`): `Subsystem` lives in `vox-mcp-registry`, not `vox-orchestrator-types`.

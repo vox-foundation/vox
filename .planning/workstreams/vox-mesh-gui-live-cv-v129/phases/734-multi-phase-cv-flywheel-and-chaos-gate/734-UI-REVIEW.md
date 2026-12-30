@@ -4,7 +4,7 @@
 **Milestone:** `v12.9` (`--ws vox-mesh-gui-live-cv-v129`)
 **Surfaces Audited:** `mesh` (`/#view=mesh`), `populi` (`/#view=populi`), `settings → Onboarding` (`/#view=settings`)
 **Themes & Viewports Inspected:** `arcane` (light) + `void` (dark) across `1440×900`, `1280×800`, `900×600`, `768×1024`
-**Screenshots:** `/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/cv-flywheel/` (git-safe, outside repo)
+**Screenshots:** `/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/cv-flywheel/` (git-safe, outside repo)
 
 ## Overall Score: **23 / 24** (0 Blockers, 1 pre-existing shell warning)
 

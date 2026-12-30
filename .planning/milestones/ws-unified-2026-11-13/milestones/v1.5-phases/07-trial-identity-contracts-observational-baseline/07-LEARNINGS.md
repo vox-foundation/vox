@@ -97,7 +97,7 @@ Adds a `BaselineStampedWithoutTables` guard.
 ---
 
 ### Added [crates/vox-db/src/schema/domains/trials.rs](file:///Users/brbrain...
-Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-db/src/schema/domains/trials.rs) (`SCHEMA_TRIALS`, `TRIAL_REQUIRED_TABLES`) and `llm_interactions.trial_run_label` (`idx_llm_interactions_trial`), bumped `BASELINE_VERSION` to `97`, updated [`contracts/db/baseline-version-policy.yaml`](file:///Users/brbrainerd/dev/vox/contracts/db/baseline-version-policy.yaml) (`0x538a3cfd1faf6bde088bc55401bbda62836a15eedc79417f60a88a3ebd2624fa`), and added the `StoreError::BaselineStampedWithoutTables` check in `store/open.rs`.
+Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///workspace/dev/vox/crates/vox-db/src/schema/domains/trials.rs) (`SCHEMA_TRIALS`, `TRIAL_REQUIRED_TABLES`) and `llm_interactions.trial_run_label` (`idx_llm_interactions_trial`), bumped `BASELINE_VERSION` to `97`, updated [`contracts/db/baseline-version-policy.yaml`](file:///workspace/dev/vox/contracts/db/baseline-version-policy.yaml) (`0x538a3cfd1faf6bde088bc55401bbda62836a15eedc79417f60a88a3ebd2624fa`), and added the `StoreError::BaselineStampedWithoutTables` check in `store/open.rs`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -105,7 +105,7 @@ Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///Users/brbrainerd/de
 ---
 
 ### Added GuardedConnection::transaction (BEGIN IMMEDIATE ..
-Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` under the connection mutex) and [`crates/vox-db/src/trials.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-db/src/trials.rs) (`register_campaign`, `seal_campaign`, `transition_campaign`, `record_trial_run_batch`, `partition_llm_spend`) with `PersistFailpoint` fault injection.
+Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` under the connection mutex) and [`crates/vox-db/src/trials.rs`](file:///workspace/dev/vox/crates/vox-db/src/trials.rs) (`register_campaign`, `seal_campaign`, `transition_campaign`, `record_trial_run_batch`, `partition_llm_spend`) with `PersistFailpoint` fault injection.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -113,7 +113,7 @@ Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` 
 ---
 
 ### Added generic canonical_json_bytes and compute_value_trusty_uri in [crat...
-Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/vox-orchestrator/src/preregistration/trusty_uri.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs) and `CampaignPreregV1`, `VerifiedCampaign`, `SignerAllowlist`, `SpendReservationLedger`, `GroupSequentialGate`, and `EnvironmentFingerprint` in [`crates/vox-orchestrator/src/preregistration/trial_core.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/trial_core.rs).
+Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/vox-orchestrator/src/preregistration/trusty_uri.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs) and `CampaignPreregV1`, `VerifiedCampaign`, `SignerAllowlist`, `SpendReservationLedger`, `GroupSequentialGate`, and `EnvironmentFingerprint` in [`crates/vox-orchestrator/src/preregistration/trial_core.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/preregistration/trial_core.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -121,7 +121,7 @@ Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/
 ---
 
 ### Added [crates/vox-research-shim/src/research/trial_scoring.rs](file:///U...
-Added [`crates/vox-research-shim/src/research/trial_scoring.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-research-shim/src/research/trial_scoring.rs) (`TrialSampleEvaluation`, `score_research_result`).
+Added [`crates/vox-research-shim/src/research/trial_scoring.rs`](file:///workspace/dev/vox/crates/vox-research-shim/src/research/trial_scoring.rs) (`TrialSampleEvaluation`, `score_research_result`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md

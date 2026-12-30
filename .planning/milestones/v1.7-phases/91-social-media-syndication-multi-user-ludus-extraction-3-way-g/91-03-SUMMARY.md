@@ -9,4 +9,4 @@ Completed the 3-way split of `gamify_*` and shadow telemetry tables:
 ## Verification Evidence
 - `cargo test -p vox-db --lib telemetry_sink`: **2 passed; 0 failed**
 - `cargo test -p vox-gamify --lib`: **229 passed; 0 failed**
-- `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-ludus`: **4 passed; 0 failed**
+- `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-ludus`: **4 passed; 0 failed**

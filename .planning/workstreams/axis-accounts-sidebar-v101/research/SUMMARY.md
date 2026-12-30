@@ -1,11 +1,11 @@
 # Project Research Summary
 
-**Milestone:** v10.1 — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry (`axis-accounts-sidebar-v101`)
+**Milestone:** v10.1 — Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry (`axis-accounts-sidebar-v101`)
 **Inputs:** [STACK.md](STACK.md), [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [PITFALLS.md](PITFALLS.md), [CONTEXT.md](CONTEXT.md)
 
 ## Executive Summary
 
-Two independent tracks. (1) Sidebar: replace the 4-mode/3-button Sidebar with a Gigme-style 56↔220px rail that snaps via a far-left/edge pointer-capture drag separator, never hides, uses theme tokens, and pins an account row — no auth dependency, ships first. (2) Accounts: a new L3 crate `vox-account` owns a `VoxAuthProvider` trait with an always-on `LocalOfflineProvider` and a feature-gated `ClerkProvider` (Clerk as generic OIDC IdP driven from Rust via system browser + RFC 8252 loopback PKCE, reusing `vox-oauth-pkce`). Each account gets its own VoxDb directory; CLI and GUI share one active-account pointer. Telemetry gets a single consent SSOT (fix GUI split-brain) plus a per-account opt-in random pseudonymous subject ID. vox-ops sync is an optional, vox-owned HTTP contract with no reverse dependency.
+Two independent tracks. (1) Sidebar: replace the 4-mode/3-button Sidebar with a external-booking-app-style 56↔220px rail that snaps via a far-left/edge pointer-capture drag separator, never hides, uses theme tokens, and pins an account row — no auth dependency, ships first. (2) Accounts: a new L3 crate `vox-account` owns a `VoxAuthProvider` trait with an always-on `LocalOfflineProvider` and a feature-gated `ClerkProvider` (Clerk as generic OIDC IdP driven from Rust via system browser + RFC 8252 loopback PKCE, reusing `vox-oauth-pkce`). Each account gets its own VoxDb directory; CLI and GUI share one active-account pointer. Telemetry gets a single consent SSOT (fix GUI split-brain) plus a per-account opt-in random pseudonymous subject ID. vox-ops sync is an optional, vox-owned HTTP contract with no reverse dependency.
 
 ## Key Findings
 
@@ -39,7 +39,7 @@ Two independent tracks. (1) Sidebar: replace the 4-mode/3-button Sidebar with a 
 ## Implications for Roadmap
 
 Suggested order (phases from 597):
-1. **597 Sidebar** — Gigme rail, drag snap, tokens, account row slot, e2e (parallel-safe with 598).
+1. **597 Sidebar** — external-booking-app rail, drag snap, tokens, account row slot, e2e (parallel-safe with 598).
 2. **598 Account core** — `vox-account` crate, LocalOfflineProvider, registry, per-account DB resolution + migration, keyring features fix.
 3. **599 Account surfaces** — Tauri commands, GUI account menu/switcher/settings, `vox auth` CLI, Playwright + CLI e2e on local/mock provider.
 4. **600 Telemetry** — consent SSOT unification, per-account opt-in pseudonymous ID, vox-ops ingest accepts subject id, SSOT doc update.

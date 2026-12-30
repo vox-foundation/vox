@@ -13,7 +13,7 @@ status: partial
 
 **Fixed at:** 2026-12-26T19:31:00Z
 **Source review:** `.planning/workstreams/openwiki-autonomous-docs-v127/phases/722-ddd-reconciliation-and-mutation-proof/722-REVIEW.md` (`c457259de`)
-**Verification worktree:** `/Users/brbrainerd/dev/vox-wt-openwiki-v127` (all builds/tests ran directly in this worktree)
+**Verification worktree:** `/workspace/dev/vox-wt-openwiki-v127` (all builds/tests ran directly in this worktree)
 **Iteration:** 1
 
 **Summary:**
@@ -91,5 +91,5 @@ status: partial
 ---
 
 _Fixed: 2026-12-26T19:31:00Z_
-_Fixer: Antigravity (in-place inside `/Users/brbrainerd/dev/vox-wt-openwiki-v127`)_
+_Fixer: Antigravity (in-place inside `/workspace/dev/vox-wt-openwiki-v127`)_
 _Iteration: 1_

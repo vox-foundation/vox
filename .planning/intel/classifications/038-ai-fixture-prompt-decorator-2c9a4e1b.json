@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/038-ai-fixture-prompt-decorator.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/038-ai-fixture-prompt-decorator.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

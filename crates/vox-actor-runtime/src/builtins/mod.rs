@@ -953,7 +953,7 @@ pub fn vox_process_run_ex(
     }
 }
 
-/// Bounded ring capacity for `std.process::ProcessRun` (`STREAM-03`, `brVideo` parity).
+/// Bounded ring capacity for `std.process::ProcessRun` (`STREAM-03` media pipeline parity).
 pub const PROCESS_RUN_RING_CAPACITY: usize = 5_000;
 
 /// Distinguishes normal newline-terminated log lines from carriage-return (`\r`)
@@ -2564,7 +2564,7 @@ impl CreditLedger {
     }
 }
 
-/// Deterministic offline tick catch-up (`SIM-02`, `fableforge` Melvor Engine parity).
+/// Deterministic offline tick catch-up (`SIM-02` deterministic idle-sim parity).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OfflineTickProgress {
     pub completed_ticks: u64,

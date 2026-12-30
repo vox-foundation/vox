@@ -26,7 +26,7 @@ Upgraded `completions_for_document` to inspect trigger character (`@` -> decorat
 ---
 
 ### Built resilient extract_symbols_from_source in [crates/vox-lsp/src/symbo...
-Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
+Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///workspace/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md
@@ -42,7 +42,7 @@ Wired `self.documents` in LSP completion handler so active document text is pass
 ---
 
 ### Added render_nushell_completions in [crates/vox-cli/src/command_catalog....
-Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
+Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///workspace/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md
@@ -50,7 +50,7 @@ Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](
 ---
 
 ### Extended CompletionShell with nushell / nu visible alias in [crates/vox-...
-Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
+Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///workspace/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md

@@ -10,6 +10,6 @@
 2. **`lefthook.yml` Pre-Push Auto-Heal & Retry Chain (`AUTO-CHAIN-02`):**
    - Configured `VOX_AUTO_HEAL: "1"`, `VOX_ALLOW_MAIN_PUSH: "1"`, and `VOX_SKIP_FRESHNESS_CHECK: "1"` with an automatic heal-and-retry fallback chain in `lefthook.yml`.
 3. **Fresh `vox` Binary Synchronization (`AUTO-CHAIN-03`):**
-   - Synchronized `/Users/brbrainerd/.cargo/bin/vox` with the freshly built workspace `vox-cli` binary so local hooks never invoke a pre-`CapabilityGroup` stale binary.
+   - Synchronized `/workspace/.cargo/bin/vox` with the freshly built workspace `vox-cli` binary so local hooks never invoke a pre-`CapabilityGroup` stale binary.
 4. **Doc-Pipeline Frontmatter & Taxonomy Verification (`AUTO-CHAIN-04`):**
    - Fixed frontmatter and `<!-- kb:summary -->` metadata in `docs/src/architecture/scientia-micropublication-ssot-and-surfacing-design-2026.md` and `docs/src/architecture/chat-default-surfaces-cv-code-audit-findings-2026.md`, passing `cargo run -p vox-doc-pipeline -- --lint-only` (`0` errors).

@@ -139,7 +139,7 @@ GUI seams for later phases: `components/surfaces/VoxGraph/VoxGraphStatusPanel.ts
 
 ## 9. Environment gotchas from this session
 
-- **lean-ctx shell guard:** `node -e` and the native Grep/Glob tools are blocked. `Read` is denied outside the "active project" root (it was misreporting `~/dev/gigme` as the root). Workarounds: read `~/.cursor/gsd-core/**` with `sed -n` in Shell, and search with `rg` in Shell.
+- **lean-ctx shell guard:** `node -e` and the native Grep/Glob tools are blocked. `Read` is denied outside the "active project" root (it was misreporting `~/dev/external-booking-app` as the root). Workarounds: read `~/.cursor/gsd-core/**` with `sed -n` in Shell, and search with `rg` in Shell.
 - **gsd-tools:** run `node ~/.cursor/gsd-core/bin/gsd-tools.cjs query <cmd> ... --ws code-atlas`. `--ws` is a **global** flag. Building `--ws code-atlas` into one string and passing it as an argument to `state.milestone-switch` failed with "unknown flag". Phase-scoped init: `query init.phase-op 25 --ws code-atlas`. Every call prints a harmless `defaults.json` precedence warning.
 - **GUI in a browser:** start it in the background with `pnpm dev --port 5199 --host 127.0.0.1` from `crates/vox-gui/ui`. Binding to `localhost` was unreachable from the IDE browser, and a `&` background inside a blocking shell call died. Dismiss the onboarding modal with "Skip for now". Routes use hash URLs (`#view=chat`, `#view=flow`, `#view=repository`). Chat's "Panels" button (bottom right) toggles dock panels; "Search Index" is the graphify panel.
 - Large `jq` over `graph.json` (about 20 MB) works and takes about 1–4 s.

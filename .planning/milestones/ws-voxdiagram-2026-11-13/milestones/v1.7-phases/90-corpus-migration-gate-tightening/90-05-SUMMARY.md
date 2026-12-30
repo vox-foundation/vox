@@ -69,7 +69,7 @@ Doc lint scoped to the file: `lint complete — no hard errors.` (both batches).
 
 ## Contact-sheet review (every PNG read: 6 in batch 9, 6 in batch 10)
 
-PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/b9/` and `b10/` (`<stem>.png` and `<stem>-column.png`). The tall column PNGs show the sticky site header drawn across the figure (element-screenshot artefact, noted in 90-02).
+PNGs under `/workspace/dev/vox-voxdiagram/target/vd-migration/b9/` and `b10/` (`<stem>.png` and `<stem>-column.png`). The tall column PNGs show the sticky site header drawn across the figure (element-screenshot artefact, noted in 90-02).
 
 | stem | doc:line | Mermaid shows | VoxDiagram shows | defects | disposition |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@ PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/b9/` and `b
 
 ### Block 06: dropped subgraph directions
 
-The importer dropped two `direction TB` lines (one per subgraph, `.mmd` lines 3 and 12). The root direction is `flowchart TD`, so the dropped `direction TB` equals what the containers get from the root anyway: the Mermaid render is also top-to-bottom inside both subgraphs. The drop is a no-op for this figure. Judgement: clearly readable, migrated, no allowlist entry, no hand restructuring. PNG: `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/b9/06-deep-research-full-surface-audit-and-roadmap-2026-l238.png` (column view: `...-l238-column.png`). Observation recorded for the grammar gap itself: VoxDiagram has no per-container direction, so a diagram that *relies* on a differing subgraph direction would lose it; nothing in the current corpus does.
+The importer dropped two `direction TB` lines (one per subgraph, `.mmd` lines 3 and 12). The root direction is `flowchart TD`, so the dropped `direction TB` equals what the containers get from the root anyway: the Mermaid render is also top-to-bottom inside both subgraphs. The drop is a no-op for this figure. Judgement: clearly readable, migrated, no allowlist entry, no hand restructuring. PNG: `/workspace/dev/vox-voxdiagram/target/vd-migration/b9/06-deep-research-full-surface-audit-and-roadmap-2026-l238.png` (column view: `...-l238-column.png`). Observation recorded for the grammar gap itself: VoxDiagram has no per-container direction, so a diagram that *relies* on a differing subgraph direction would lose it; nothing in the current corpus does.
 
 ### Deferred classes seen (recorded, not fixed)
 

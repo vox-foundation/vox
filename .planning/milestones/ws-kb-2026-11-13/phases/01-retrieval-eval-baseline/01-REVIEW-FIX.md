@@ -160,7 +160,7 @@ Two refactor commits precede the fixes. They are pure test moves that keep files
 
 ## Verification
 
-All verification ran in the **main checkout** (`workflow.use_worktrees: false`, at `/Users/brbrainerd/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826`). No isolated fixer worktree was created.
+All verification ran in the **main checkout** (`workflow.use_worktrees: false`, at `/workspace/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826`). No isolated fixer worktree was created.
 
 - `cargo nextest run -p vox-search`: 301 passed. This includes the `kb_*` unit tests and the `kb_eval_determinism`, `kb_eval_gate` and `kb_eval_golden_contract` integration tests.
 - `cargo nextest run -p vox-cli --lib commands::kb`: 24 passed.

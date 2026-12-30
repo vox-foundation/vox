@@ -17,7 +17,7 @@ missing_artifacts:
 ## Decisions
 
 ### Extended [crates/vox-actor-runtime/src/subscription.rs](file:///Users/br...
-Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/subscription.rs) with `SequencedStreamEvent`, `publish_sequenced`, and `replay_since(channel, last_event_id)` backed by a bounded 256-event replay ring per stream channel.
+Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/subscription.rs) with `SequencedStreamEvent`, `publish_sequenced`, and `replay_since(channel, last_event_id)` backed by a bounded 256-event replay ring per stream channel.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -25,7 +25,7 @@ Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///Users/brbraine
 ---
 
 ### Added emit_realtime_stream_and_channel_routes(module
-Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/vox-codegen/src/codegen_rust/emit/http.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-codegen/src/codegen_rust/emit/http.rs) emitting `/api/stream/<name>` (with `last-event-id` header replay), `/api/channel/<name>` (`WebSocketUpgrade`), and `/api/subscribe/<table>`.
+Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/vox-codegen/src/codegen_rust/emit/http.rs`](file:///workspace/dev/vox/crates/vox-codegen/src/codegen_rust/emit/http.rs) emitting `/api/stream/<name>` (with `last-event-id` header replay), `/api/channel/<name>` (`WebSocketUpgrade`), and `/api/subscribe/<table>`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -33,7 +33,7 @@ Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/
 ---
 
 ### Extended [crates/vox-codegen-ts/src/tanstack_query_emit.rs](file:///User...
-Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-codegen-ts/src/tanstack_query_emit.rs) with `useVoxReactiveTableQuery` (auto-invalidating `queryKey` on `/api/subscribe/${table}` SSE notifications) and `subscribeVoxEventStream`.
+Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///workspace/dev/vox/crates/vox-codegen-ts/src/tanstack_query_emit.rs) with `useVoxReactiveTableQuery` (auto-invalidating `queryKey` on `/api/subscribe/${table}` SSE notifications) and `subscribeVoxEventStream`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -41,7 +41,7 @@ Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///Users/brbr
 ---
 
 ### Added ProcessFrameKind (Line, CarriageReturnProgress), ProcessFrame, Pro...
-Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
+Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-02-SUMMARY.md
