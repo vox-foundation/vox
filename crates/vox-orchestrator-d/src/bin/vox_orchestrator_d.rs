@@ -204,15 +204,12 @@ impl Drop for KbRefreshCancelOnDrop {
 async fn async_main() -> anyhow::Result<()> {
     vox_foundation::tracing::try_init_from_default_env_stderr();
     vox_telemetry::config::activate_surface_telemetry("daemon");
-    {
+    let daemon_spool_sink: Arc<dyn vox_telemetry::TelemetryRecorder> = {
         let spool_root = vox_telemetry_otlp::spool::canonical_spool_root();
         let spool_sink = Arc::new(vox_telemetry_otlp::spool::SpoolSink::new(
             spool_root.clone(),
             "daemon",
         ));
-        vox_telemetry::set_global_recorder(Arc::new(vox_telemetry::CompositeRecorder::new(vec![
-            spool_sink,
-        ])));
 
         struct DaemonSpoolDrainer(PathBuf);
         #[async_trait::async_trait]
@@ -226,7 +223,8 @@ async fn async_main() -> anyhow::Result<()> {
         vox_orchestrator::orch_daemon::autonomic_worker::register_global_spool_drainer(Arc::new(
             DaemonSpoolDrainer(spool_root),
         ));
-    }
+        spool_sink
+    };
     let active_profile = resolve_daemon_profile()?;
     tracing::info!(profile = %active_profile.id_string(), "capability profile resolved");
 
@@ -279,6 +277,7 @@ async fn async_main() -> anyhow::Result<()> {
         profile.clone(),
         daemon_steps::plugins_install_dir(std::env::var("VOX_PLUGINS_DIR").ok()),
     );
+    ctx.spool_sink = Some(daemon_spool_sink);
     ctx.is_stdio_oneshot = is_stdio;
     let _kb_cancel_guard = KbRefreshCancelOnDrop(ctx.kb_refresh_cancel.clone());
     let outcome = boot_plan::run_boot_plan(
