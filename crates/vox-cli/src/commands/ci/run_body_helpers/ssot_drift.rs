@@ -51,16 +51,15 @@ pub(crate) fn run_stages(root: &Path, auto_heal: bool, stages: &[SsotDriftStage]
         eprintln!("ssot-drift  {:>6}ms  {}", elapsed, stage.name);
         if let Err(e) = res {
             eprintln!("ssot-drift  FAIL  {}: {:#}", stage.name, e);
-            failures.push((stage.name, e));
+            failures.push(match stage.regen {
+                Some(args) => format!("{} (fix: vox {})", stage.name, args.join(" ")),
+                None => stage.name.to_string(),
+            });
         }
     }
     if !failures.is_empty() {
         let n = failures.len();
-        let names = failures
-            .iter()
-            .map(|(name, _)| *name)
-            .collect::<Vec<_>>()
-            .join(", ");
+        let names = failures.join(", ");
         return Err(anyhow!(
             "ssot-drift: {n} stage(s) failed: {names} (later failures may cascade from earlier ones)"
         ));
@@ -147,71 +146,6 @@ pub(crate) fn regen_parity_failures(
             failures.push(format!(
                 "unknown argv {parsed:?} run by scripts/ssot-regen.vox matches no stage and no REGEN_ONLY row"
             ));
-        }
-    }
-
-    failures
-}
-
-pub(crate) fn lefthook_retry_failures(
-    lefthook_yml: &str,
-    stages: &[SsotDriftStage],
-) -> Vec<String> {
-    let mut failures = Vec::new();
-    let val: serde_yaml::Value = match serde_yaml::from_str(lefthook_yml) {
-        Ok(v) => v,
-        Err(e) => {
-            failures.push(format!("parse lefthook.yml: {e}"));
-            return failures;
-        }
-    };
-
-    let run_cmd = match val
-        .get("pre-push")
-        .and_then(|pp| pp.get("commands"))
-        .and_then(|c| c.get("pre-push"))
-        .and_then(|p| p.get("run"))
-        .and_then(|r| r.as_str())
-    {
-        Some(s) => s,
-        None => {
-            failures.push("missing pre-push.commands.pre-push.run in lefthook.yml".to_string());
-            return failures;
-        }
-    };
-
-    let stage_regens: Vec<Vec<String>> = stages
-        .iter()
-        .filter_map(|s| {
-            s.regen
-                .map(|r| r.iter().map(|arg| arg.to_string()).collect())
-        })
-        .collect();
-
-    let segments = run_cmd
-        .split("||")
-        .flat_map(|part| part.split("&&"))
-        .map(|s| s.trim().trim_matches(|c| c == '(' || c == ')').trim())
-        .filter(|s| !s.is_empty());
-
-    for segment in segments {
-        if segment.starts_with("vox run scripts/fmt.vox") {
-            continue;
-        }
-        if let Some(rest) = segment.strip_prefix("vox ") {
-            let words: Vec<String> = rest.split_whitespace().map(|s| s.to_string()).collect();
-            if words.len() >= 2 && words[0] == "ci" {
-                let subcmd = &words[1];
-                if subcmd == "line-endings" || subcmd == "sync-ignore-files" || subcmd == "pre-push"
-                {
-                    continue;
-                }
-                if !stage_regens.contains(&words) {
-                    failures.push(format!(
-                        "generator call in lefthook retry chain matches no stage regen argv: {segment}"
-                    ));
-                }
-            }
         }
     }
 
@@ -579,13 +513,7 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
                 let vox_src = vox_bounded_fs::read_utf8_path_capped(&vox_path)
                     .with_context(|| format!("read {}", vox_path.display()))?;
                 let stages = ssot_drift_stages();
-                let mut failures = regen_parity_failures(&vox_src, &stages, REGEN_ONLY);
-
-                let lefthook_path = root.join("lefthook.yml");
-                let lefthook_yml = vox_bounded_fs::read_utf8_path_capped(&lefthook_path)
-                    .with_context(|| format!("read {}", lefthook_path.display()))?;
-                failures.extend(lefthook_retry_failures(&lefthook_yml, &stages));
-
+                let failures = regen_parity_failures(&vox_src, &stages, REGEN_ONLY);
                 if !failures.is_empty() {
                     return Err(anyhow!(
                         "ssot_regen_parity failed:\n{}",
@@ -847,47 +775,6 @@ fn main() {
     }
 
     #[test]
-    fn lefthook_retry_failures_option_a_success() {
-        let fixture_stages = [SsotDriftStage {
-            name: "stage_cov",
-            run: bump_stage,
-            regen: Some(&["ci", "gui-surface-coverage", "--write"]),
-        }];
-        let lefthook_yml = r#"
-pre-push:
-  commands:
-    pre-push:
-      run: vox ci pre-push || (vox run scripts/fmt.vox -- --all && vox ci line-endings --autofix && vox ci sync-ignore-files && vox ci gui-surface-coverage --write && vox ci pre-push)
-"#;
-        let failures = lefthook_retry_failures(lefthook_yml, &fixture_stages);
-        assert!(
-            failures.is_empty(),
-            "expected no failures, got: {failures:?}"
-        );
-    }
-
-    #[test]
-    fn lefthook_retry_failures_option_a_unknown_generator() {
-        let fixture_stages = [SsotDriftStage {
-            name: "stage_cov",
-            run: bump_stage,
-            regen: Some(&["ci", "gui-surface-coverage", "--write"]),
-        }];
-        let lefthook_yml = r#"
-pre-push:
-  commands:
-    pre-push:
-      run: vox ci pre-push || (vox run scripts/fmt.vox -- --all && vox ci not-a-stage --write && vox ci pre-push)
-"#;
-        let failures = lefthook_retry_failures(lefthook_yml, &fixture_stages);
-        assert_eq!(failures.len(), 1);
-        assert!(
-            failures[0].contains("not-a-stage"),
-            "expected failure naming not-a-stage, got: {failures:?}"
-        );
-    }
-
-    #[test]
     fn run_ssot_drift_dispatches_cache_key_lint() {
         let stages = ssot_drift_stages();
         assert!(stages.iter().any(|s| s.name == "cache_key_lint"));
@@ -905,17 +792,37 @@ pre-push:
         assert!(stages.iter().any(|s| s.name == "capability_index"));
     }
 
+    /// The tier repairs a stale file itself, so a second run after a failure cannot help.
     #[test]
-    fn real_tree_lefthook_parity() {
-        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let lefthook_path = repo_root.join("lefthook.yml");
-        let lefthook_yml = std::fs::read_to_string(&lefthook_path)
-            .unwrap_or_else(|e| panic!("failed to read {}: {e}", lefthook_path.display()));
-        let stages = ssot_drift_stages();
-        let failures = lefthook_retry_failures(&lefthook_yml, &stages);
+    fn push_hook_runs_the_tier_once() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../lefthook.yml");
+        let hooks: serde_yaml::Value =
+            serde_yaml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let run = &hooks["pre-push"]["commands"]["pre-push"]["run"];
+        assert_eq!(run.as_str(), Some("vox ci pre-push"));
+    }
+
+    #[test]
+    fn failed_stage_names_its_generator() {
+        let stages = [
+            SsotDriftStage {
+                name: "with_generator",
+                run: |_, _| anyhow::bail!("stale"),
+                regen: Some(&["ci", "plugin-skill-parity", "--write"]),
+            },
+            SsotDriftStage {
+                name: "without_generator",
+                run: |_, _| anyhow::bail!("wrong"),
+                regen: None,
+            },
+        ];
+        let err = run_stages(Path::new("."), false, &stages).unwrap_err();
+        let msg = format!("{err:#}");
         assert!(
-            failures.is_empty(),
-            "real-tree lefthook parity failures:\n{failures:#?}"
+            msg.contains(
+                "with_generator (fix: vox ci plugin-skill-parity --write), without_generator"
+            ),
+            "{msg}"
         );
     }
 

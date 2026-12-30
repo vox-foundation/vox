@@ -70,7 +70,11 @@ vox run scripts/setup.vox
 Setup installs lefthook's hooks from `lefthook.yml` and the binaries they call (`vox`, `toestub`,
 `vox-drift-check`, via `cargo install --debug --target-dir target`, which reuses your dev build). The
 pre-push hook runs the installed **`vox ci pre-push`** (fast profile) and refuses a push to `main`; no
-hook ever builds. `vox ci install-hooks` re-runs just the lefthook step.
+hook ever builds. The hook runs the tier once: the tier repairs what it can, and a second run after a
+failure would only fail again. `vox ci install-hooks` re-runs just the lefthook step.
+
+To check a change before you push, run **`vox ci check-changed`**. It runs the same fast tier, then
+clippy and tests for the crates with changed files. `--dry-run` prints the commands.
 
 ## Bypass (emergency only)
 
