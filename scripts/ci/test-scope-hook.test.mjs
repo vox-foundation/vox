@@ -319,7 +319,20 @@ test('logs a command that only FULL=1 or CI=1 let through', () => {
     assert.equal(lines.length, 1, cmd);
     assert.equal(lines[0].command, 'cargo test --workspace', cmd);
   }
-  assert.equal(logOf(`FULL=1 cargo test --workspace ${'x'.repeat(900)}`)[0].command.length, 300);
+  assert.equal(logOf(`FULL=1 cargo test ${'x'.repeat(900)} --workspace`)[0].command.length, 300);
+});
+
+test('the log keeps flag names but no values, which can be secrets', () => {
+  for (const [cmd, logged] of [
+    ['act pull_request -s GITHUB_TOKEN=hush', 'act pull_request -s'],
+    ['act -sGITHUB_TOKEN=hush --secret=A=hush --env hush', 'act -s --secret --env'],
+    ['gh workflow run ci.yml -f token=hush', 'gh workflow run ci.yml -f'],
+    [`node -e "require('child_process').execSync('T=hush cargo test --workspace')"`, 'node -e'],
+    ['bash -c "act -s T=hush"', 'act -s'],
+    ['lockf -k hush.lock cargo test --workspace', 'cargo test --workspace'],
+  ]) {
+    assert.equal(logOf(cmd, { FULL: '1' })[0].command, logged, cmd);
+  }
 });
 
 test('logs nothing when nothing would have been blocked', () => {

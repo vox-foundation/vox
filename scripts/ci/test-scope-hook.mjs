@@ -464,11 +464,22 @@ function checkCargoTokens(tokens) {
   return null;
 }
 
+/** The words before the first flag, then flag names only: a value can be a secret. */
+function withoutValues(tokens) {
+  const first = tokens.findIndex((t) => t.startsWith('-'));
+  if (first < 0) return tokens.join(' ');
+  const flags = tokens
+    .slice(first)
+    .map((t) => t.match(/^(?:--[\w-]*|-\w)/)?.[0])
+    .filter(Boolean);
+  return [...tokens.slice(0, first), ...flags].join(' ');
+}
+
 /** The first rule that a segment breaks: `{ rule, command, bypass }`, or null. */
 function checkSegment(rawSeg) {
   const rawTokens = tokenize(rawSeg);
   const { tokens, bypass } = unwrapSegmentTokens(rawTokens);
-  const command = tokens.join(' ');
+  const command = withoutValues(tokens);
   if (!hasTimeoutBeforeLockf(rawTokens)) {
     return { rule: 'lockf-without-timeout', command, bypass: false };
   }
@@ -600,7 +611,7 @@ export function evaluateCommand(command, env = process.env) {
   return { allow: false, reason: denyMessage(hit.rule), rule: hit.rule };
 }
 
-/** One JSON line per override. Leading assignments are gone already: they can hold secrets. */
+/** One JSON line per override. `command` has no assignments and no flag values. */
 function logOverride({ rule, command }) {
   try {
     const file =
