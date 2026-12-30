@@ -120,13 +120,13 @@ jobs:
           grep -E '^(shard_list|shard_[0-9]+_p_args)=' /tmp/affected.out >> "$GITHUB_OUTPUT"
           echo "### Affected: \`$args\`" >> "$GITHUB_STEP_SUMMARY"
 
-      # The patched crates that the Metal plugin builds with, and what its job is made of.
+      # The Metal plugin, the patched crates that it builds with, and what its job is made of.
       # ci_workflow_contract compares this list with the reader map. No list means "due".
       - name: Metal inputs changed?
         id: metal
         shell: bash
         run: |
-          if [ -s /tmp/changed.txt ] && ! grep -qE '^(patches/(candle-core|candle-metal-kernels|peft-rs|qlora-rs)-[^/]+/|\.github/(workflows/ci\.yml$|actions/setup-rust/))' /tmp/changed.txt; then
+          if [ -s /tmp/changed.txt ] && ! grep -qE '^(crates/vox-plugin-mens-candle-metal/|patches/(candle-core|candle-metal-kernels|peft-rs|qlora-rs)-[^/]+/|\.github/(workflows/ci\.yml$|actions/setup-rust/))' /tmp/changed.txt; then
             echo "metal=false" >> "$GITHUB_OUTPUT"
           else
             echo "metal=true" >> "$GITHUB_OUTPUT"
