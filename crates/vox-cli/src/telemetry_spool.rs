@@ -11,7 +11,6 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
-use uuid::Uuid;
 
 const MAX_BATCH_BYTES: usize = 262_144;
 const SAFE_BATCH_PAYLOAD_BUDGET: usize = MAX_BATCH_BYTES - 4096;
@@ -25,20 +24,12 @@ pub const DEFAULT_MAX_SPOOL_BYTES: u64 = 10 * 1024 * 1024; // 10 MiB
 pub const DEFAULT_MAX_SPOOL_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60); // 7 days
 
 fn default_spool_root() -> PathBuf {
-    if let Ok(p) = std::env::var("VOX_TELEMETRY_SPOOL_DIR") {
-        let t = p.trim();
-        if !t.is_empty() {
-            return PathBuf::from(t);
-        }
-    }
-    // Anchored to the REPOSITORY ROOT, never to the current directory.
-    //
-    // This used to be `current_dir().join(".vox")`. Telemetry initializes before
-    // command dispatch (see lib.rs), so every `vox` invocation from a
-    // subdirectory created a fresh `.vox/telemetry-upload-queue/` right there.
-    // Two strays were found in a single afternoon, in different directories, and
-    // a stray `.vox` under `crates/` has broken cargo before now because the root
-    // manifest globs `crates/*`.
+    vox_telemetry_otlp::spool::canonical_spool_root()
+}
+
+/// Legacy workspace-local spool directory purged on opt-out (`CONSENT-03`).
+#[must_use]
+pub fn legacy_workspace_spool_root() -> PathBuf {
     vox_config::paths::repo_dot_vox_dir().join("telemetry-upload-queue")
 }
 
@@ -68,15 +59,12 @@ pub fn ensure_spool(root: &Path) -> Result<PathBuf> {
     Ok(p)
 }
 
-/// Append one JSON value as a new pending file, then enforce the spool's
-/// size/age caps so the queue can't grow without bound when nothing is
-/// draining it via `vox telemetry upload` (see `prune`).
+/// Append one JSON value atomically via sibling `.tmp` + `sync_data` + `fs::rename`,
+/// then enforce the spool's size/age caps.
 pub fn enqueue(root: &Path, value: &impl Serialize) -> Result<PathBuf> {
-    let pending = ensure_spool(root)?;
-    let id = Uuid::new_v4();
-    let path = pending.join(format!("{id}.json"));
-    let body = serde_json::to_vec_pretty(value).context("serialize telemetry payload")?;
-    fs::write(&path, body).with_context(|| format!("write {}", path.display()))?;
+    let val = serde_json::to_value(value).context("serialize telemetry payload")?;
+    let path = vox_telemetry_otlp::spool::enqueue_atomic(root, &val)
+        .with_context(|| format!("atomic enqueue under {}", root.display()))?;
     let _ = prune(root, DEFAULT_MAX_SPOOL_BYTES, DEFAULT_MAX_SPOOL_AGE);
     Ok(path)
 }
@@ -212,19 +200,18 @@ pub fn preview_pending_json(
     Ok((count, merged))
 }
 
-/// Delete every queued `.json` payload under `root/pending` (`TELEM-03`).
+/// Delete all pending `.json`/`.tmp-*`, `quarantine/*.json`, and `.spool-state.json`
+/// files under `root` (`CONSENT-03`).
 pub fn purge_pending(root: &Path) -> Result<usize> {
-    let pending = pending_dir(root);
-    if !pending.is_dir() {
-        return Ok(0);
-    }
-    let mut removed = 0usize;
-    for p in list_pending(root)? {
-        if fs::remove_file(&p).is_ok() {
-            removed += 1;
-        }
-    }
-    Ok(removed)
+    Ok(vox_telemetry_otlp::spool::purge_spool_root(root))
+}
+
+/// Purge canonical `~/.vox/telemetry-upload-queue`, legacy workspace `.vox/telemetry-upload-queue`,
+/// and any extra roots (`CONSENT-03`).
+pub fn purge_all_user_and_workspace_spools(extra: &[PathBuf]) -> usize {
+    let mut roots = vec![legacy_workspace_spool_root()];
+    roots.extend_from_slice(extra);
+    vox_telemetry_otlp::spool::purge_all_spools(&roots)
 }
 
 /// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON preview to `w`
@@ -423,6 +410,23 @@ pub async fn upload_pending_with_account(
             tracing::warn!(status = %status, "batch upload rejected");
             fail += batch_paths.len();
         }
+    }
+    if !dry_run {
+        let mut state = vox_telemetry_otlp::spool::load_spool_state(root);
+        state.pending_count_est = pending_count(root);
+        state.last_drain_attempt_unix = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if state.pending_count_est == 0 {
+            state.oldest_enqueue_unix = 0;
+        }
+        state.consecutive_failures = if fail > 0 && ok == 0 {
+            state.consecutive_failures.saturating_add(1)
+        } else {
+            0
+        };
+        let _ = vox_telemetry_otlp::spool::save_spool_state(root, &state);
     }
     Ok((ok, fail))
 }

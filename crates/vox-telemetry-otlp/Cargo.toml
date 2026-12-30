@@ -21,6 +21,7 @@ vox-telemetry = { workspace = true }
 vox-crypto = { path = "../vox-crypto" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+uuid = { workspace = true }
 reqwest = { workspace = true, optional = true }
 rustls-pemfile = { workspace = true, optional = true }
 governor = { workspace = true, optional = true }

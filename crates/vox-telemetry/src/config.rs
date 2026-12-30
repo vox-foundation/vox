@@ -9,6 +9,11 @@
 //!
 //! Phase D: all five layers are implemented.
 
+use std::sync::{
+    OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
+
 /// Master telemetry configuration.
 #[derive(Debug, Clone)]
 pub struct TelemetryConfig {
@@ -85,8 +90,12 @@ impl TelemetryConfig {
             .ok()
             .map(|v| v.to_ascii_lowercase());
         match master.as_deref() {
-            Some("off") | Some("0") | Some("false") => return Self::all_off(),
+            Some("off") | Some("0") | Some("false") | Some("no") => return Self::all_off(),
             _ => {}
+        }
+
+        if env_truthy("VOX_OFFLINE") || env_truthy("DO_NOT_TRACK") {
+            return Self::all_off();
         }
 
         // If user config set master=false but env didn't override it, honor user kill switch.
@@ -98,10 +107,21 @@ impl TelemetryConfig {
             matches!(master.as_deref(), Some("debug")) || user.debug_to_stderr.unwrap_or(false);
         let benchmark_legacy = env_flag("VOX_BENCHMARK_TELEMETRY");
         let mcp_cost_legacy = env_flag("VOX_MCP_LLM_COST_EVENTS");
+        let remote_upload = if matches!(user.remote_upload, Some(false))
+            || matches!(remote_consent(), ConsentState::Denied)
+        {
+            false
+        } else if matches!(user.remote_upload, Some(true))
+            || matches!(remote_consent(), ConsentState::Granted)
+        {
+            true
+        } else {
+            SURFACE_ACTIVATED.load(Ordering::Relaxed) && !is_hermetic_test_or_ci_env()
+        };
 
         Self {
             enabled: true,
-            remote_upload: user.remote_upload.unwrap_or(false),
+            remote_upload,
             research_metrics: benchmark_legacy.or(user.research_metrics).unwrap_or(true),
             model_calls: mcp_cost_legacy.or(user.model_calls).unwrap_or(true),
             agent_orchestration: user.agent_orchestration.unwrap_or(true),
@@ -128,11 +148,17 @@ pub fn is_master_enabled() -> bool {
     if org_policy_disabled() {
         return false;
     }
+    if env_truthy("VOX_OFFLINE") || env_truthy("DO_NOT_TRACK") {
+        return false;
+    }
     // Layer 3: env-var master switch (`off` is a hard kill).
     let master = std::env::var("VOX_TELEMETRY")
         .ok()
         .map(|v| v.to_ascii_lowercase());
-    if matches!(master.as_deref(), Some("off") | Some("0") | Some("false")) {
+    if matches!(
+        master.as_deref(),
+        Some("off") | Some("0") | Some("false") | Some("no")
+    ) {
         return false;
     }
     // Layer 2: user config — only honored when env isn't explicitly overriding.
@@ -142,10 +168,19 @@ pub fn is_master_enabled() -> bool {
     true
 }
 
+fn env_truthy(key: &str) -> bool {
+    env_flag(key).unwrap_or(false)
+}
+
 fn env_flag(key: &str) -> Option<bool> {
-    match std::env::var(key).ok()?.trim() {
-        "1" | "true" | "yes" => Some(true),
-        "0" | "false" | "no" => Some(false),
+    match std::env::var(key)
+        .ok()?
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
         _ => None,
     }
 }
@@ -183,12 +218,14 @@ pub fn org_policy_disabled() -> bool {
         }
         // Split on '#' to strip inline comments, then trim.
         let bare = line.split('#').next().unwrap_or("").trim();
-        // Match `enabled = false` / `enabled=false` / `enabled = 0` / `enabled = "false"`.
-        if let Some(rest) = bare.strip_prefix("enabled") {
-            let rest = rest.trim_start_matches([' ', '=']).trim();
-            let rest = rest.trim_matches('"').trim_matches('\'');
-            if matches!(rest, "false" | "0" | "off") {
-                return true;
+        // Match `enabled = false` or `remote_upload = false` variants.
+        for key in ["enabled", "remote_upload"] {
+            if let Some(rest) = bare.strip_prefix(key) {
+                let rest = rest.trim_start_matches([' ', '=']).trim();
+                let rest = rest.trim_matches('"').trim_matches('\'');
+                if matches!(rest, "false" | "0" | "off") {
+                    return true;
+                }
             }
         }
     }
@@ -231,13 +268,88 @@ pub enum ConsentState {
     Denied,
 }
 
-/// Returns true if remote telemetry upload is currently allowed.
-///
-/// `true` iff the master switch is enabled AND the user has explicitly granted
-/// remote consent. An `Unset` consent state (first-run prompt not yet shown)
-/// is treated as `Denied` (conservative default — nothing goes out).
+// ─── Surface-activated default-on anonymous telemetry (`CONSENT-01..02`) ────
+
+static SURFACE_ACTIVATED: AtomicBool = AtomicBool::new(false);
+static ACTIVE_SURFACE: OnceLock<&'static str> = OnceLock::new();
+static IGNORE_HERMETIC_ENV_FOR_TEST: AtomicBool = AtomicBool::new(false);
+
+/// Returns true inside automated test runners or CI environments so library callers
+/// and tests stay silent and hermetic with zero spool writes.
+#[must_use]
+pub fn is_hermetic_test_or_ci_env() -> bool {
+    if IGNORE_HERMETIC_ENV_FOR_TEST.load(Ordering::Relaxed) {
+        return false;
+    }
+    std::env::var_os("NEXTEST_RUN_ID").is_some()
+        || std::env::var_os("RUST_TEST_THREADS").is_some()
+        || std::env::var_os("CARGO_TARGET_TMPDIR").is_some()
+        || env_truthy("CI")
+}
+
+/// Called once from surface binary `main()` entrypoints (`vox-cli`, `vox-gui`,
+/// `vox-orchestrator-d`) to activate default-on anonymous telemetry when consent is `Unset`.
+/// Never activates inside `cargo test`, `nextest`, or `CI`.
+pub fn activate_surface_telemetry(surface: &'static str) {
+    let _ = ACTIVE_SURFACE.set(surface);
+    if !is_hermetic_test_or_ci_env() {
+        SURFACE_ACTIVATED.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Returns the active surface tag (`cli`, `axis_gui`, `daemon`, `mcp`, or `unknown`).
+#[must_use]
+pub fn active_surface_name() -> &'static str {
+    *ACTIVE_SURFACE.get().unwrap_or(&"unknown")
+}
+
+#[doc(hidden)]
+pub fn set_surface_activated_for_test(active: bool) {
+    IGNORE_HERMETIC_ENV_FOR_TEST.store(active, Ordering::Relaxed);
+    SURFACE_ACTIVATED.store(active, Ordering::Relaxed);
+}
+
+/// Returns true when any hard-off kill switch is active across org policy, env vars,
+/// user config, or persisted `ConsentState::Denied`.
+#[must_use]
+pub fn is_hard_opted_out() -> bool {
+    if org_policy_disabled() || env_truthy("VOX_OFFLINE") || env_truthy("DO_NOT_TRACK") {
+        return true;
+    }
+    let master = std::env::var("VOX_TELEMETRY")
+        .ok()
+        .map(|v| v.to_ascii_lowercase());
+    if matches!(
+        master.as_deref(),
+        Some("off") | Some("0") | Some("false") | Some("no")
+    ) {
+        return true;
+    }
+    let user = read_user_config();
+    if matches!(user.enabled, Some(false)) || matches!(user.remote_upload, Some(false)) {
+        return true;
+    }
+    matches!(remote_consent(), ConsentState::Denied)
+}
+
+/// Unified predicate controlling whether anonymous remote telemetry spooling and
+/// egress are active across `vox-cli`, `Vox Axis`, and `vox-orchestrator-d`.
+#[must_use]
+pub fn is_remote_upload_active() -> bool {
+    if is_hard_opted_out() {
+        return false;
+    }
+    if matches!(remote_consent(), ConsentState::Granted)
+        || matches!(read_user_config().remote_upload, Some(true))
+    {
+        return true;
+    }
+    SURFACE_ACTIVATED.load(Ordering::Relaxed) && !is_hermetic_test_or_ci_env()
+}
+
+/// Returns true if remote telemetry upload is currently allowed (alias of [`is_remote_upload_active`]).
 pub fn is_remote_allowed() -> bool {
-    is_master_enabled() && matches!(remote_consent(), ConsentState::Granted)
+    is_remote_upload_active()
 }
 
 /// Read the persisted consent state from `~/.config/vox/remote-consent`.
@@ -955,5 +1067,71 @@ mod semcov_wave6_tests {
             scan("enabled = off"),
             "`enabled = off` must trigger policy-disabled"
         );
+    }
+
+    #[test]
+    #[serial]
+    fn surface_activation_stays_silent_in_test_env_and_kill_switches_win() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let prev_xdg = std::env::var_os("XDG_CONFIG_HOME");
+        unsafe {
+            std::env::set_var("XDG_CONFIG_HOME", tmp.path());
+            std::env::remove_var("VOX_TELEMETRY");
+            std::env::remove_var("VOX_OFFLINE");
+            std::env::remove_var("DO_NOT_TRACK");
+        }
+
+        // Hermetic test runner / CI env blocks real activation
+        let prev_nextest = std::env::var_os("NEXTEST_RUN_ID");
+        unsafe {
+            std::env::set_var("NEXTEST_RUN_ID", "test-hermetic-1");
+        }
+        set_surface_activated_for_test(false);
+        assert!(is_hermetic_test_or_ci_env());
+        activate_surface_telemetry("cli");
+        assert!(!is_remote_upload_active());
+        unsafe {
+            match prev_nextest {
+                Some(v) => std::env::set_var("NEXTEST_RUN_ID", v),
+                None => std::env::remove_var("NEXTEST_RUN_ID"),
+            }
+        }
+
+        // When activated outside hermetic runner, Unset consent defaults to active
+        set_surface_activated_for_test(true);
+        assert!(is_remote_upload_active());
+        assert!(TelemetryConfig::from_env().remote_upload);
+
+        // Every single kill switch immediately disables upload
+        unsafe {
+            std::env::set_var("VOX_OFFLINE", "1");
+        }
+        assert!(!is_remote_upload_active());
+        unsafe {
+            std::env::remove_var("VOX_OFFLINE");
+            std::env::set_var("DO_NOT_TRACK", "1");
+        }
+        assert!(!is_remote_upload_active());
+        unsafe {
+            std::env::remove_var("DO_NOT_TRACK");
+            std::env::set_var("VOX_TELEMETRY", "off");
+        }
+        assert!(!is_remote_upload_active());
+        unsafe {
+            std::env::remove_var("VOX_TELEMETRY");
+        }
+
+        set_remote_consent(ConsentState::Denied);
+        assert!(!is_remote_upload_active());
+        assert!(!TelemetryConfig::from_env().remote_upload);
+
+        // Restore defaults
+        set_surface_activated_for_test(false);
+        unsafe {
+            match prev_xdg {
+                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
+                None => std::env::remove_var("XDG_CONFIG_HOME"),
+            }
+        }
     }
 }

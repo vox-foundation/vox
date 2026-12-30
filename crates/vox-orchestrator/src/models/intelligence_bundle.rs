@@ -98,8 +98,82 @@ pub struct DomainMisguidanceHotspotRowV1 {
 }
 
 /// Pinned Foundation bundle signer public keys (Ed25519 public key hex, 64 hex chars).
-pub const PINNED_FOUNDATION_BUNDLE_SIGNER_PUBKEYS: &[&str] =
-    &["f4b0c91e6d2387a5419c8e02b7d46f31a92c58e4071b6d39c2e8504f1a7b9362"];
+/// Includes live Helios key `da5d0516...` and legacy key `f4b0c91e...` for transition compatibility.
+pub const PINNED_FOUNDATION_BUNDLE_SIGNER_PUBKEYS: &[&str] = &[
+    "da5d05167c1ceef579ceafd7f2076aceb8287b48e4e1ad64bffcf15eeed40535",
+    "f4b0c91e6d2387a5419c8e02b7d46f31a92c58e4071b6d39c2e8504f1a7b9362",
+];
+
+/// Default public intelligence bundle base URLs (primary + live Helios fallback).
+pub const DEFAULT_INTELLIGENCE_BASE_URLS: &[&str] = &[
+    "https://telemetry.voxlang.org",
+    "https://vox-telemetry.178-156-212-19.sslip.io",
+];
+
+/// v2 prior row from `intelligence_*.v_model_arena_priors_30d`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelArenaPriorRowV2 {
+    pub arena_model_a_hash: String,
+    pub arena_model_b_hash: String,
+    pub task_category: String,
+    pub distinct_clients: i64,
+    pub total_events: i64,
+    pub a_win_rate: f64,
+    pub b_win_rate: f64,
+    pub tie_rate: f64,
+}
+
+/// v2 prior row from `intelligence_*.v_compiler_outcome_priors_14d`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompilerOutcomePriorRowV2 {
+    pub compiler_target: String,
+    pub exit_class: String,
+    pub distinct_clients: i64,
+    pub total_events: i64,
+    pub modal_duration_bucket: String,
+}
+
+/// v2 prior row from `intelligence_*.v_axis_usage_priors_14d`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AxisUsagePriorRowV2 {
+    pub axis_view: String,
+    pub axis_action: String,
+    pub outcome: String,
+    pub distinct_clients: i64,
+    pub total_events: i64,
+    pub modal_duration_bucket: String,
+}
+
+/// Signed `v2` intelligence bundle extending `v1` with arena, compiler, and Axis usage priors (`INTEL-04`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommunityIntelligenceBundleV2 {
+    pub schema_version: u32,
+    pub bundle_version: String,
+    #[serde(default)]
+    pub bundle_scope: BundleScope,
+    pub generated_at_ms: i64,
+    pub expires_at_ms: i64,
+    pub k_anonymity_floor: u32,
+    pub min_events_floor: u32,
+    pub laplace_epsilon: f64,
+    pub signer_public_key_hex: String,
+    pub ed25519_signature_hex: String,
+    pub model_routing_priors: Vec<ModelRoutingPriorRowV1>,
+    pub model_bench_spoke_priors: Vec<ModelBenchSpokePriorRowV1>,
+    pub error_surface_priors: Vec<ErrorSurfacePriorRowV1>,
+    pub default_decision_priors: Vec<DefaultDecisionPriorRowV1>,
+    pub prompt_profile_priors: Vec<PromptProfilePriorRowV1>,
+    pub skill_reliability_priors: Vec<SkillReliabilityPriorRowV1>,
+    pub training_throughput_priors: Vec<TrainingThroughputPriorRowV1>,
+    pub domain_misguidance_hotspots: Vec<DomainMisguidanceHotspotRowV1>,
+    pub model_arena_priors: Vec<ModelArenaPriorRowV2>,
+    pub compiler_outcome_priors: Vec<CompilerOutcomePriorRowV2>,
+    pub axis_usage_priors: Vec<AxisUsagePriorRowV2>,
+}
 
 /// Bundle distribution scope (`LEARN-01`, `LEARN-02`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -430,21 +504,27 @@ pub fn resolve_intelligence_bundle_url_for_scope(
     }
 }
 
-/// Resolve the remote intelligence bundle URL from an explicit override or
-/// `SecretId::VoxTelemetryUploadUrl` (`ROUTE-LEARN-02`).
+/// Resolve the remote intelligence bundle URL from an explicit override, process env,
+/// or compiled-in default public endpoints (`INTEL-04`). Requests `?scope=operator` ONLY
+/// when an operator bearer token is actually present in env.
 #[must_use]
 pub fn resolve_intelligence_bundle_url(endpoint_override: Option<&str>) -> Option<String> {
-    let raw = endpoint_override.map(str::to_owned).or_else(|| {
-        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadUrl)
-            .expose()
-            .map(str::to_owned)
-    })?;
-    let has_allowlist =
-        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryBundleSignerAllowlist)
-            .expose()
-            .map(|s| !s.trim().is_empty())
-            .unwrap_or(false);
-    resolve_intelligence_bundle_url_for_scope(&raw, has_allowlist)
+    let raw = endpoint_override
+        .map(str::to_owned)
+        .or_else(|| {
+            std::env::var("VOX_TELEMETRY_UPLOAD_URL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
+        .unwrap_or_else(|| DEFAULT_INTELLIGENCE_BASE_URLS[0].to_string());
+    let has_token = std::env::var("VOX_OPS_INGEST_TOKEN")
+        .or_else(|_| std::env::var("VOX_TELEMETRY_UPLOAD_TOKEN"))
+        .ok()
+        .is_some_and(|s| !s.trim().is_empty());
+    let has_allowlist = std::env::var("VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST")
+        .ok()
+        .is_some_and(|s| !s.trim().is_empty());
+    resolve_intelligence_bundle_url_for_scope(&raw, has_allowlist && has_token)
 }
 
 /// Non-blocking remote sync of `CommunityIntelligenceBundleV1` (`ROUTE-LEARN-02`).

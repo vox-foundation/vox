@@ -237,8 +237,7 @@ impl crate::orchestrator::Orchestrator {
             };
             let privacy_mode = crate::route_policy::inference_privacy_mode();
             let telemetry_cfg = vox_telemetry::TelemetryConfig::from_env();
-            let remote_consent_allowed =
-                telemetry_cfg.remote_upload && !vox_telemetry::org_policy_disabled();
+            let remote_consent_allowed = vox_telemetry::config::is_remote_upload_active();
             let cached_expires_at_ms =
                 crate::models::intelligence_bundle::load_cached_bundle_if_valid(None)
                     .map(|b| b.expires_at_ms);
