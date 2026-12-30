@@ -26,14 +26,19 @@ fn is_local_path_like(raw: &str) -> bool {
 
 /// Salt-hash or normalize-hash a model identifier.
 ///
-/// If `raw` looks like a local filesystem path, hash WITH `install_salt`.
-/// Otherwise (public catalog slug like `google/gemini-flash-latest`, `google-direct/gemini-flash-latest`,
-/// `openrouter/...`, `mens/qwen...`), normalize prefix and hash UNSALTED via BLAKE3 hex.
-/// This matches `intelligence_bundle::model_id_blake3_hex` 1:1 across clients while keeping
-/// local file paths salted.
+/// If `raw` looks like a local filesystem path or contains whitespace/non-ASCII characters,
+/// hash WITH `install_salt`. Otherwise (public catalog slug like `google/gemini-flash-latest`,
+/// `google-direct/gemini-flash-latest`, `openrouter/...`, `mens/qwen...`), normalize prefix
+/// and hash UNSALTED via BLAKE3 hex. This matches `intelligence_bundle::model_id_blake3_hex`
+/// 1:1 across clients while keeping local file paths and private identifiers salted.
 pub fn hash_model_identifier(raw: &str, install_salt: &str) -> String {
     let trimmed = raw.trim();
-    if is_local_path_like(trimmed) {
+    let is_public_slug = !trimmed.is_empty()
+        && !is_local_path_like(trimmed)
+        && trimmed.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'/' | b'-' | b'@')
+        });
+    if !is_public_slug {
         let mut buf = Vec::with_capacity(install_salt.len() + 1 + trimmed.len());
         buf.extend_from_slice(install_salt.as_bytes());
         buf.push(b':');
@@ -53,20 +58,47 @@ pub fn hash_model_identifier(raw: &str, install_salt: &str) -> String {
     }
 }
 
-/// Domain-separated deterministic BLAKE3 hash for closed/public Vox catalog identifiers
-/// (`rule`, `fixture`, `skill`). Local paths or strings containing whitespace/non-ASCII
-/// fall back to per-install salted hashing so private identifiers never leak.
+const PUBLIC_CATALOG_PREFIXES: &[&str] = &[
+    "vox",
+    "gsd",
+    "arch/",
+    "retired/",
+    "correctness/",
+    "security/",
+    "perf/",
+    "style/",
+    "toestub/",
+    "mens",
+    "scientia",
+    "ludus",
+    "oratio",
+    "clavis",
+    "builtin:",
+    "core:",
+    "skill:",
+    "fixture:",
+    "rule:",
+];
+
+/// Domain-separated deterministic BLAKE3 hash for built-in/public Vox catalog identifiers
+/// (`rule`, `fixture`, `skill`). Only identifiers matching an allowlisted public Vox catalog
+/// prefix hash deterministically across clients; private/custom org IDs, local paths, and
+/// non-ASCII strings fall back to per-install salted hashing so private identifiers never leak.
 pub fn hash_public_catalog_token(domain: &str, raw: &str, install_salt: &str) -> String {
     let trimmed = raw.trim();
-    let is_clean_catalog = !trimmed.is_empty()
+    let lower = trimmed.to_ascii_lowercase();
+    let is_allowlisted_public = !trimmed.is_empty()
         && !is_local_path_like(trimmed)
         && !trimmed.contains("/Users/")
         && !trimmed.contains("/home/")
         && trimmed
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'/' | b'-'));
-    if is_clean_catalog {
-        let input = format!("vox-telemetry:v1:{domain}:{}", trimmed.to_ascii_lowercase());
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':' | b'/' | b'-'))
+        && PUBLIC_CATALOG_PREFIXES
+            .iter()
+            .any(|prefix| lower.starts_with(prefix));
+    if is_allowlisted_public {
+        let input = format!("vox-telemetry:v1:{domain}:{lower}");
         hex_encode(&secure_hash(input.as_bytes()))
     } else {
         let input = format!("{install_salt}:vox-telemetry:v1:{domain}:{trimmed}");
@@ -698,6 +730,11 @@ mod tests {
         let local1 = hash_public_catalog_token("skill", "/Users/alice/my-skill", "salt-a");
         let local2 = hash_public_catalog_token("skill", "/Users/alice/my-skill", "salt-b");
         assert_ne!(local1, local2);
+
+        // Private/custom clean-ASCII IDs outside built-in prefixes MUST be salted
+        let custom1 = hash_public_catalog_token("skill", "acme-corp/internal-skill", "salt-a");
+        let custom2 = hash_public_catalog_token("skill", "acme-corp/internal-skill", "salt-b");
+        assert_ne!(custom1, custom2);
 
         let d1 = hash_domain_identifier("docs.rs", "salt-a");
         let d2 = hash_domain_identifier("DOCS.RS.", "salt-b");

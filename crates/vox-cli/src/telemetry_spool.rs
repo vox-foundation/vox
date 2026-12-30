@@ -174,12 +174,27 @@ fn build_otlp_batch(
 ) -> serde_json::Value {
     let mut merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(envelopes);
     if let Some(sub) = account_subject_id.map(str::trim).filter(|s| !s.is_empty())
-        && let Some(obj) = merged.as_object_mut()
+        && let Some(rls) = merged
+            .get_mut("resourceLogs")
+            .and_then(serde_json::Value::as_array_mut)
     {
-        obj.insert(
-            "account_subject_id".to_string(),
-            serde_json::Value::String(sub.to_string()),
-        );
+        for rl in rls {
+            if let Some(attrs) = rl
+                .pointer_mut("/resource/attributes")
+                .and_then(serde_json::Value::as_array_mut)
+            {
+                let already_set = attrs.iter().any(|a| {
+                    a.get("key").and_then(serde_json::Value::as_str)
+                        == Some("vox.account_subject_id")
+                });
+                if !already_set {
+                    attrs.push(serde_json::json!({
+                        "key": "vox.account_subject_id",
+                        "value": { "stringValue": sub }
+                    }));
+                }
+            }
+        }
     }
     merged
 }
@@ -613,15 +628,31 @@ mod prune_tests {
         )
         .unwrap();
 
+        let find_res_attr = |v: &serde_json::Value, key: &str| -> Option<String> {
+            v.pointer("/resourceLogs/0/resource/attributes")
+                .and_then(|a| a.as_array())
+                .and_then(|arr| {
+                    arr.iter().find_map(|item| {
+                        (item.get("key").and_then(|k| k.as_str()) == Some(key))
+                            .then(|| {
+                                item.pointer("/value/stringValue")
+                                    .and_then(|s| s.as_str())
+                                    .map(ToString::to_string)
+                            })
+                            .flatten()
+                    })
+                })
+        };
+
         let (c_none, v_none) = preview_pending_json(root, 10, None).unwrap();
         assert_eq!(c_none, 1);
-        assert!(v_none.get("account_subject_id").is_none());
+        assert!(find_res_attr(&v_none, "vox.account_subject_id").is_none());
 
         let (c_sub, v_sub) =
             preview_pending_json(root, 10, Some("tsub_0123456789abcdef0123456789abcdef")).unwrap();
         assert_eq!(c_sub, 1);
         assert_eq!(
-            v_sub.get("account_subject_id").and_then(|v| v.as_str()),
+            find_res_attr(&v_sub, "vox.account_subject_id").as_deref(),
             Some("tsub_0123456789abcdef0123456789abcdef")
         );
 

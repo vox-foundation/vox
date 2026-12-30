@@ -54,6 +54,7 @@ OTLP egress for vox-telemetry. The pure core (project/redact/otlp_json) always c
 | `otlp_json` | — |
 | `project` | — |
 | `redact` | — |
+| `spool` | — |
 | `upload` | — |
 
 ## Dependency Topology
@@ -68,6 +69,10 @@ graph {
     vox_telemetry_otlp -> vox_telemetry
     node vox_cli: "vox-cli"
     vox_cli -> vox_telemetry_otlp
+    node vox_gui: "vox-gui"
+    vox_gui -> vox_telemetry_otlp
+    node vox_orchestrator_d: "vox-orchestrator-d"
+    vox_orchestrator_d -> vox_telemetry_otlp
 }
 ```
 
@@ -76,15 +81,24 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
+| [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
+| [`vox-orchestrator-d`](./vox-orchestrator-d.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `fn` | `otlp_json::to_otlp_log` | `pub fn to_otlp_log(rec: &RedactedRecord, install_id: &str) -> Value` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L27-L59`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L27-L59) | Encode a `RedactedRecord` into an OTLP/HTTP logs JSON envelope.  The envelope is a minimal `resourceLogs` wrapper compatible with the OTLP/HTTP logs JSON framing (`Content-Type: application/json`). No `opentelemetry` SDK is used — we hand-encode the stable format with `serde_json` to avoid pulling the `logs` feature into the workspace-wide 0.29 otel pin.  `install_id` is normalized to 64 lowercase hex chars and added to `resource.attributes` so the server can group events by installation. |
-| `fn` | `otlp_json::merge_otlp_log_batch` | `pub fn merge_otlp_log_batch(envelopes: &[Value]) -> Value` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L82-L127`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L82-L127) | Merge multiple OTLP/HTTP log envelopes (or individual `logRecords`) into a single batched `resourceLogs` envelope (up to `batch.len()` records) so the uploader sends at most 1 HTTP POST per batch instead of `N` sequential requests (`TELEM-03`). |
-| `fn` | `upload::extract_root_certificates` | `pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate>` | [`crates/vox-telemetry-otlp/src/upload.rs#L14-L28`](../../../crates/vox-telemetry-otlp/src/upload.rs#L14-L28) | Extracts `reqwest::Certificate` instances from PEM-encoded bytes.  Skips invalid PEM items or malformed certificates cleanly. |
-| `fn` | `upload::upload_pending_otlp` | `pub async fn upload_pending_otlp(spool_dir: &Path, endpoint: &str) -> std::io::Result<usize>` | [`crates/vox-telemetry-otlp/src/upload.rs#L34-L36`](../../../crates/vox-telemetry-otlp/src/upload.rs#L34-L36) | Async OTLP/HTTP uploader (feature `remote` only).  Reads pending clean spool records and POSTs them to the central OTLP endpoint when `is_remote_allowed()` returns true. |
-| `fn` | `upload::upload_pending_otlp_with_auth` | `pub async fn upload_pending_otlp_with_auth(` | [`crates/vox-telemetry-otlp/src/upload.rs#L44`](../../../crates/vox-telemetry-otlp/src/upload.rs#L44) | Async OTLP/HTTP uploader with optional Bearer authentication token (`TELEM-02`, `TELEM-03`).  Enforces `vox_telemetry::config::is_remote_allowed()`, reads `.json` files from `spool_dir` (or `spool_dir/pending` if present), batches up to [`MAX_OTLP_BATCH_RECORDS`] records into a single `resourceLogs` envelope via [`merge_otlp_log_batch`], POSTs to `endpoint`, and deletes acknowledged files on HTTP 2xx. |
-| `struct` | `upload::PendingRecord` | `pub struct PendingRecord` | [`crates/vox-telemetry-otlp/src/upload.rs#L166-L169`](../../../crates/vox-telemetry-otlp/src/upload.rs#L166-L169) | A single pending record read from the spool, ready for upload. |
+| `struct` | `otlp_json::TelemetryResourceContext` | `pub struct TelemetryResourceContext` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L60-L68`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L60-L68) | Validated cohort resource envelope stamped onto every spooled OTLP event (`WIRE-03`). |
+| `fn` | `otlp_json::detect` | `pub fn detect(install_id: &str, surface: &str, account_subject_id: Option<String>) -> Self` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L72-L91`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L72-L91) | — |
+| `fn` | `otlp_json::to_otlp_log_with_resource` | `pub fn to_otlp_log_with_resource(` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L111`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L111) | Encode a `RedactedRecord` with full cohort resource envelope and unique `vox.record_id`. |
+| `fn` | `otlp_json::to_otlp_log` | `pub fn to_otlp_log(rec: &RedactedRecord, install_id: &str) -> Value` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L151-L154`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L151-L154) | Encode a `RedactedRecord` into an OTLP/HTTP logs JSON envelope using default CLI resource metadata. |
+| `fn` | `otlp_json::merge_otlp_log_batch` | `pub fn merge_otlp_log_batch(envelopes: &[Value]) -> Value` | [`crates/vox-telemetry-otlp/src/otlp_json.rs#L198-L249`](../../../crates/vox-telemetry-otlp/src/otlp_json.rs#L198-L249) | Merge multiple OTLP/HTTP log envelopes into batched `resourceLogs`, grouping records by their exact canonical `resource.attributes` tuple so cohort attributes (`vox.surface`, `vox.os`, `vox.arch`, `vox.version`, `vox.version_channel`, `vox.account_subject_id`) are never stripped or conflated across surfaces or accounts (`WIRE-03`). |
+| `fn` | `upload::backoff_secs_for_failures` | `pub fn backoff_secs_for_failures(consecutive_failures: u32) -> u64` | [`crates/vox-telemetry-otlp/src/upload.rs#L23-L27`](../../../crates/vox-telemetry-otlp/src/upload.rs#L23-L27) | Compute exponential backoff window in seconds capped at 1 hour (`60..=3600`). |
+| `fn` | `upload::resolve_default_endpoints` | `pub fn resolve_default_endpoints() -> Vec<String>` | [`crates/vox-telemetry-otlp/src/upload.rs#L31-L42`](../../../crates/vox-telemetry-otlp/src/upload.rs#L31-L42) | Resolve OTLP ingest endpoints from process env ONLY (zero Clavis/Keychain prompts). |
+| `fn` | `upload::env_operator_bearer_token` | `pub fn env_operator_bearer_token() -> Option<String>` | [`crates/vox-telemetry-otlp/src/upload.rs#L46-L56`](../../../crates/vox-telemetry-otlp/src/upload.rs#L46-L56) | Read an optional operator bearer token from process env ONLY (never touches Keychain). |
+| `fn` | `upload::extract_root_certificates` | `pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate>` | [`crates/vox-telemetry-otlp/src/upload.rs#L68-L82`](../../../crates/vox-telemetry-otlp/src/upload.rs#L68-L82) | Extracts `reqwest::Certificate` instances from PEM-encoded bytes.  Skips invalid PEM items or malformed certificates cleanly. |
+| `fn` | `upload::upload_pending_otlp_auto` | `pub async fn upload_pending_otlp_auto(spool_dir: &Path) -> std::io::Result<usize>` | [`crates/vox-telemetry-otlp/src/upload.rs#L87-L111`](../../../crates/vox-telemetry-otlp/src/upload.rs#L87-L111) | Drain `spool_dir` automatically using compiled-in public endpoints (with `sslip.io` fallback on DNS/connect failure) and optional env-only operator bearer token. Never prompts macOS Keychain or invokes Clavis. |
+| `fn` | `upload::upload_pending_otlp` | `pub async fn upload_pending_otlp(spool_dir: &Path, endpoint: &str) -> std::io::Result<usize>` | [`crates/vox-telemetry-otlp/src/upload.rs#L117-L119`](../../../crates/vox-telemetry-otlp/src/upload.rs#L117-L119) | Async OTLP/HTTP uploader (feature `remote` only).  Reads pending clean spool records and POSTs them to the central OTLP endpoint when `is_remote_upload_active()` returns true. |
+| `fn` | `upload::upload_pending_otlp_with_auth` | `pub async fn upload_pending_otlp_with_auth(` | [`crates/vox-telemetry-otlp/src/upload.rs#L135`](../../../crates/vox-telemetry-otlp/src/upload.rs#L135) | Async OTLP/HTTP uploader with optional Bearer authentication token (`SPOOL-04`).  Enforces `is_remote_upload_active()`, quarantines corrupt JSON and HTTP 400/413/422 poison pills, packs greedily within [`SAFE_OTLP_BATCH_BYTES`] (`252 KiB`), and updates `.spool-state.json` backoff counters. |
+| `struct` | `upload::PendingRecord` | `pub struct PendingRecord` | [`crates/vox-telemetry-otlp/src/upload.rs#L346-L349`](../../../crates/vox-telemetry-otlp/src/upload.rs#L346-L349) | A single pending record read from the spool, ready for upload. |
 
