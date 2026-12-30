@@ -1,9 +1,10 @@
 //! Bundled skills are instructions a model follows, so each one must be true: it names only
-//! tools that Vox registers, its manifest is valid, and the files it points at exist.
+//! tools that Vox registers, its manifest is valid, and the files it points at exist. Each skill also has one copy, so
+//! that a fix cannot miss the other one.
 //!
 //! There is no allowlist. If a correct sentence trips a check, reword the sentence.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use regex::Regex;
@@ -291,5 +292,103 @@ fn bundled_skills_check_reports_a_missing_file() {
         "Write `STATE.md`.",
     ] {
         assert!(missing(text).is_empty(), "{text}: {:?}", missing(text));
+    }
+}
+
+/// The one second copy that may exist. It is adapted to Vox on purpose and is not bundled;
+/// `assets/skills/brainstorming` is the upstream skill (decision D-08 of phase 751).
+const ADAPTED_BRAINSTORMING: &str = "crates/vox-skills/skills/superpowers/brainstorming.skill.md";
+
+/// The `name` in the frontmatter, or else the name of the directory or file.
+fn skill_name(file: &Path, text: &str) -> String {
+    let frontmatter = text
+        .trim_start_matches('\u{feff}')
+        .strip_prefix("---")
+        .and_then(|rest| rest.split("\n---").next())
+        .unwrap_or("");
+    let declared = frontmatter.lines().find_map(|line| {
+        let value = line.strip_prefix("name")?.trim_start();
+        let value = value.strip_prefix([':', '='])?;
+        Some(value.trim().trim_matches(['"', '\'']))
+    });
+    match declared {
+        Some(name) if !name.is_empty() => name.to_string(),
+        _ => match name_of(file).strip_suffix(".skill.md") {
+            Some(name) => name.to_string(),
+            None => name_of(file.parent().unwrap_or(file)).to_string(),
+        },
+    }
+}
+
+/// Skill names that more than one file has, as `name: path, path`.
+fn second_copies(skills: &[(String, PathBuf)]) -> Vec<String> {
+    let mut files: BTreeMap<&str, BTreeSet<&Path>> = BTreeMap::new();
+    for (name, file) in skills {
+        if file != Path::new(ADAPTED_BRAINSTORMING) {
+            files.entry(name).or_default().insert(file);
+        }
+    }
+    files
+        .into_iter()
+        .filter(|(_, files)| files.len() > 1)
+        .map(|(name, files)| {
+            let files: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
+            format!("{name}: {}", files.join(", "))
+        })
+        .collect()
+}
+
+#[test]
+fn bundled_skills_have_one_copy() {
+    let root = repo_root();
+    let listing = vox_git::read_only(&root, &["ls-files", "-z"]).expect("git ls-files");
+    let skills: Vec<(String, PathBuf)> = listing
+        .split('\0')
+        .map(Path::new)
+        .filter(|file| name_of(file) == "SKILL.md" || name_of(file).ends_with(".skill.md"))
+        .filter(|file| !file.iter().any(|part| part == "archive"))
+        .map(|file| {
+            // A link to a skill is not a second copy.
+            let real = root
+                .join(file)
+                .canonicalize()
+                .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            let shown = real.strip_prefix(&root).unwrap_or(&real).to_path_buf();
+            (skill_name(file, &read(&real)), shown)
+        })
+        .collect();
+    assert!(skills.len() > 40, "read only {} skill files", skills.len());
+
+    let copies = second_copies(&skills);
+    assert!(
+        copies.is_empty(),
+        "skills with a second copy:\n{}",
+        copies.join("\n")
+    );
+}
+
+#[test]
+fn bundled_skills_check_reports_a_second_copy() {
+    let skill = |file: &str, text: &str| (skill_name(Path::new(file), text), PathBuf::from(file));
+    let bundled = skill(
+        "a/brainstorming/SKILL.md",
+        "---\nname: brainstorming\n---\n",
+    );
+    let adapted = skill(ADAPTED_BRAINSTORMING, "---\nname: brainstorming\n---\n");
+    let allowed = [bundled.clone(), bundled.clone(), adapted.clone()];
+    assert!(second_copies(&allowed).is_empty(), "one file, listed twice");
+
+    // The name counts, not the path; without a name, the directory or file does.
+    for third in [
+        skill("b/other/SKILL.md", "---\nname = \"brainstorming\"\n---\n"),
+        skill("b/brainstorming/SKILL.md", "no frontmatter"),
+        skill("b/brainstorming.skill.md", "---\ndescription: d\n---\n"),
+    ] {
+        let copies = second_copies(&[bundled.clone(), adapted.clone(), third.clone()]);
+        let expected = format!(
+            "brainstorming: a/brainstorming/SKILL.md, {}",
+            third.1.display()
+        );
+        assert_eq!(copies, [expected]);
     }
 }
