@@ -2095,7 +2095,7 @@
       "implicit": false,
       "title": "List Mcp Servers",
       "description_model": "List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools.",
-      "side_effect_class": "writes_files",
+      "side_effect_class": "network",
       "curated": true
     },
     {
