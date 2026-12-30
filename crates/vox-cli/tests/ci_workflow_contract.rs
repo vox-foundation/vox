@@ -553,8 +553,9 @@ fn ci_checkout_gives_up_on_a_stalled_download() {
 }
 
 /// Every checkout that could hold a job until its own limit, or that is not retried.
-fn checkout_violations(ci_yml: &str) -> Vec<String> {
-    let doc: serde_yaml::Value = serde_yaml::from_str(ci_yml).expect("ci.yml must parse as YAML");
+fn checkout_violations(file: &str, yml: &str) -> Vec<String> {
+    let doc: serde_yaml::Value =
+        serde_yaml::from_str(yml).unwrap_or_else(|e| panic!("{file} must parse as YAML: {e}"));
     let is_checkout = |s: &serde_yaml::Value| {
         s["uses"]
             .as_str()
@@ -562,8 +563,11 @@ fn checkout_violations(ci_yml: &str) -> Vec<String> {
     };
     let mut out = Vec::new();
     for (job, body) in doc["jobs"].as_mapping().unwrap() {
-        let job = job.as_str().unwrap();
-        let steps = body["steps"].as_sequence().unwrap();
+        let job = format!("{file}/{}", job.as_str().unwrap());
+        // A job that calls a reusable workflow has no steps.
+        let Some(steps) = body["steps"].as_sequence() else {
+            continue;
+        };
         let checkouts: Vec<usize> = (0..steps.len())
             .filter(|i| is_checkout(&steps[*i]))
             .collect();
@@ -577,33 +581,45 @@ fn checkout_violations(ci_yml: &str) -> Vec<String> {
                 ));
             }
         }
-        // `changes` is not retried: when it fails, the job behind it runs anyway.
-        if checkouts.is_empty() || job == "changes" {
+        // Bounded but not retried. When a `changes` job fails, the job behind it runs anyway.
+        // `ml-cuda-health` may not contain `continue-on-error`, which the retry needs.
+        if [
+            "ci.yml/changes",
+            "mobile-eas-build.yml/changes",
+            "nightly.yml/ml-cuda-health",
+        ]
+        .contains(&job.as_str())
+        {
             continue;
         }
-        let &[first, second] = checkouts.as_slice() else {
-            out.push(format!("{job}: needs one checkout and one retry"));
-            continue;
-        };
-        let (a, b) = (&steps[first], &steps[second]);
-        if second != first + 1 || a["uses"] != b["uses"] || a["with"] != b["with"] {
-            out.push(format!(
-                "{job}: the retry must directly repeat the checkout"
-            ));
-        }
-        if a["id"].as_str() != Some("checkout") || a["continue-on-error"].as_bool() != Some(true) {
-            out.push(format!(
-                "{job}: a failed first checkout must reach the retry"
-            ));
-        }
-        if b["if"].as_str() != Some("steps.checkout.outcome == 'failure'") {
-            out.push(format!(
-                "{job}: the retry must run when the first checkout failed"
-            ));
-        }
-        // Otherwise the job would go on without the source.
-        if !b["continue-on-error"].is_null() {
-            out.push(format!("{job}: a failed retry must fail the job"));
+        for pair in checkouts.chunks(2) {
+            let &[first, second] = pair else {
+                out.push(format!("{job}: every checkout needs a retry"));
+                continue;
+            };
+            let (a, b) = (&steps[first], &steps[second]);
+            if second != first + 1 || a["uses"] != b["uses"] || a["with"] != b["with"] {
+                out.push(format!(
+                    "{job}: the retry must directly repeat the checkout"
+                ));
+            }
+            if a["continue-on-error"].as_bool() != Some(true) {
+                out.push(format!(
+                    "{job}: a failed first checkout must reach the retry"
+                ));
+            }
+            let on_failure = a["id"]
+                .as_str()
+                .map(|id| format!("steps.{id}.outcome == 'failure'"));
+            if on_failure.is_none() || b["if"].as_str() != on_failure.as_deref() {
+                out.push(format!(
+                    "{job}: the retry must run when the first checkout failed"
+                ));
+            }
+            // Otherwise the job would go on without the source.
+            if !b["continue-on-error"].is_null() {
+                out.push(format!("{job}: a failed retry must fail the job"));
+            }
         }
     }
     out
@@ -613,10 +629,23 @@ fn checkout_violations(ci_yml: &str) -> Vec<String> {
 /// step needs a limit that does not depend on git.
 #[test]
 fn ci_checkout_is_bounded_and_retried() {
-    let yml = include_str!("../../../.github/workflows/ci.yml");
-    assert_eq!(checkout_violations(yml), Vec::<String>::new());
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.github/workflows");
+    let mut violations = Vec::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|e| e == "yml" || e == "yaml") {
+            let file = path.file_name().unwrap().to_string_lossy();
+            violations.extend(checkout_violations(
+                &file,
+                &std::fs::read_to_string(&path).unwrap(),
+            ));
+        }
+    }
+    violations.sort();
+    assert!(violations.is_empty(), "{}", violations.join("\n"));
 
     // The check itself must be able to fail.
+    let yml = include_str!("../../../.github/workflows/ci.yml");
     let at = yml.find("id: checkout").unwrap();
     let retry = at + yml[at..].find("name: Retry actions/checkout").unwrap();
     for (from, to, start) in [
@@ -632,7 +661,8 @@ fn ci_checkout_is_bounded_and_retried() {
         ),
     ] {
         let broken = format!("{}{}", &yml[..start], yml[start..].replacen(from, to, 1));
-        assert_eq!(checkout_violations(&broken).len(), 1, "{from} -> {to}");
+        let found = checkout_violations("ci.yml", &broken);
+        assert_eq!(found.len(), 1, "{from} -> {to}");
     }
 }
 

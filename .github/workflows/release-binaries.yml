@@ -99,9 +99,18 @@ jobs:
             libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev
 
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 
@@ -367,6 +376,15 @@ jobs:
           - x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 
@@ -511,6 +529,13 @@ jobs:
       CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -591,6 +616,13 @@ jobs:
             libssl-dev libdbus-1-dev
 
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Trust the workspace for git (container)
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -665,6 +697,13 @@ jobs:
             libssl-dev libdbus-1-dev
 
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Trust the workspace for git (container)
         if: matrix.container != ''
@@ -707,9 +746,18 @@ jobs:
       CARGO_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 
@@ -763,9 +811,18 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 

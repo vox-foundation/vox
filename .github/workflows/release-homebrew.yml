@@ -37,6 +37,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - name: Require tap token
@@ -90,6 +99,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
@@ -102,6 +120,18 @@ jobs:
         run: |
           [ -n "$HOMEBREW_TAP_TOKEN" ] || { echo "::error::secret HOMEBREW_TAP_TOKEN is not set"; exit 1; }
       - uses: actions/checkout@v7
+        id: checkout2
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          repository: vox-foundation/homebrew-vox
+          ref: main
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Retry actions/checkout
+        if: steps.checkout2.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           repository: vox-foundation/homebrew-vox
           ref: main

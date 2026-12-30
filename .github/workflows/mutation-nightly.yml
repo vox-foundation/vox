@@ -58,6 +58,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       # keyring's secret-service backend links libdbus-1.
       - uses: ./.github/actions/install-linux-system-deps

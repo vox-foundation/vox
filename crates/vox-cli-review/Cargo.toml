@@ -26,7 +26,7 @@ walkdir = { workspace = true }
 vox-bounded-fs = { workspace = true }
 vox-code-audit = { workspace = true }
 vox-corpus = { workspace = true, features = ["database", "ast-extract"] }
-vox-db = { workspace = true }
+vox-db = { workspace = true, features = ["host-integration"] }
 vox-forge = { workspace = true, features = ["github"] }
 vox-git = { workspace = true }
 vox-graph-reader = { workspace = true }
