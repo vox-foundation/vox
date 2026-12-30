@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,8 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Generous for a slow runner; it exists so that no command can hang a release job.
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// `initialize` (id 1), `notifications/initialized`, `tools/list` (id 2).
 const HANDSHAKE: [&str; 3] = [
@@ -107,8 +109,16 @@ fn smoke_command(vox: &Path, temp: &Path) -> Command {
     cmd.current_dir(temp)
         .env("HOME", &home)
         .env("USERPROFILE", &home)
+        .env("APPDATA", home.join("appdata"))
+        .env("LOCALAPPDATA", home.join("localappdata"))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_DATA_HOME", home.join("share"))
+        .env("XDG_CACHE_HOME", home.join("cache"))
+        .env("XDG_STATE_HOME", home.join("state"))
         .env("VOX_HOME", home.join(".vox"))
         .env("VOX_DATA_DIR", temp.join("data"))
+        // On Windows the default ignores the profile variables above.
+        .env("VOX_PLUGINS_DIR", temp.join("plugins"))
         .env("VOX_DB_PATH", temp.join("vox.db"))
         // The OS keychain ignores HOME: stay out of the developer's.
         .env("VOX_SECRETS_KEYRING", "off")
@@ -120,18 +130,46 @@ fn smoke_command(vox: &Path, temp: &Path) -> Command {
 /// Run `vox <args>`, require exit 0, and return its stdout.
 fn run_command(vox: &Path, temp: &Path, args: &[&str]) -> Result<String> {
     let step = format!("`vox {}`", args.join(" "));
-    let out = smoke_command(vox, temp)
+    // Files, not pipes: nothing to drain while waiting.
+    let stdout_path = temp.join("command-stdout.log");
+    let stderr_path = temp.join("command-stderr.log");
+    let mut child = smoke_command(vox, temp)
         .args(args)
-        .output()
+        .stdin(Stdio::null())
+        .stdout(File::create(&stdout_path)?)
+        .stderr(File::create(&stderr_path)?)
+        .spawn()
         .with_context(|| format!("{step}: could not run {}", vox.display()))?;
-    if !out.status.success() {
-        bail!(
-            "{step} failed with {}:\n{}",
-            out.status,
-            last_lines(&String::from_utf8_lossy(&out.stderr))
-        );
+    let status = wait_with_deadline(&mut child, COMMAND_TIMEOUT);
+    let stderr = std::fs::read(&stderr_path).unwrap_or_default();
+    let stderr = last_lines(&String::from_utf8_lossy(&stderr));
+    let status = status.with_context(|| format!("{step} failed:\n{stderr}"))?;
+    if !status.success() {
+        bail!("{step} failed with {status}:\n{stderr}");
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(String::from_utf8_lossy(&std::fs::read(&stdout_path)?).into_owned())
+}
+
+/// Wait for `child` to end by itself; after `timeout`, stop it and fail.
+fn wait_with_deadline(child: &mut Child, timeout: Duration) -> Result<ExitStatus> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if Instant::now() >= deadline {
+            stop(child)?;
+            bail!("still running after {} seconds", timeout.as_secs());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Kill and reap `child`. Not an error when it has already ended.
+fn stop(child: &mut Child) -> Result<()> {
+    child.kill().context("could not stop the process")?;
+    child.wait().context("could not reap the process")?;
+    Ok(())
 }
 
 /// Start `vox <args>` as an MCP server, do the handshake, and require a tool list.
@@ -147,15 +185,15 @@ fn handshake(vox: &Path, temp: &Path, args: &[&str]) -> Result<()> {
         .spawn()
         .with_context(|| format!("{step}: could not run {}", vox.display()))?;
     let outcome = exchange(&mut child);
-    let _ = child.kill();
-    let _ = child.wait();
+    let stopped = stop(&mut child);
     outcome.with_context(|| {
         let stderr = std::fs::read(&stderr_path).unwrap_or_default();
         format!(
             "{step} failed; last stderr lines:\n{}",
             last_lines(&String::from_utf8_lossy(&stderr))
         )
-    })
+    })?;
+    stopped.with_context(|| format!("{step}: the server was left running"))
 }
 
 /// Send the three messages and check both replies. Closes stdin on return.
@@ -276,6 +314,38 @@ mod tests {
             format!("{err:#}").contains("vox-smoke-no-such-program"),
             "{err:#}"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_command_that_does_not_end_is_stopped_and_reported() {
+        let mut child = Command::new("sleep").arg("60").spawn().expect("sleep");
+        let err = wait_with_deadline(&mut child, Duration::from_millis(100))
+            .expect_err("must not wait for the end");
+        assert!(err.to_string().contains("still running"), "{err}");
+        assert!(child.try_wait().expect("status").is_some(), "left running");
+    }
+
+    #[test]
+    fn profile_folders_are_inside_the_temp_dir() {
+        let temp = Path::new("smoke-temp");
+        let cmd = smoke_command(Path::new("vox"), temp);
+        for name in [
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "XDG_CONFIG_HOME",
+            "XDG_DATA_HOME",
+            "XDG_CACHE_HOME",
+            "XDG_STATE_HOME",
+        ] {
+            let value = cmd.get_envs().find(|(k, _)| *k == name).and_then(|e| e.1);
+            assert!(
+                value.is_some_and(|v| Path::new(v).starts_with(temp)),
+                "{name}"
+            );
+        }
     }
 
     #[test]
