@@ -39,7 +39,7 @@ only after precision is proven.
 | Import cycles | `vox/import/cycle` (per-file) + `detect_import_cycles_in_batch` | Rust/Vox | Error | CI | Per-file wired; batch path exists but is not engine-wired. |
 | Arch layering / fan-in / LoC / orphan / generated-file drift | `vox-arch-check` (15 rules) | dep graph | Error (layering) / warn (rest) | CI | Existing. |
 | SSOT / generated-doc drift | `vox ci ssot-drift` (+ `ssot-autoregen` PR bot) | aggregate | blocking | pre-push fast / CI / merge-queue regen | Existing + PR bot from this PR. |
-| SSOT regeneration / hook parity drift | `ssot_regen_parity` (in `vox ci ssot-drift`) | Rust unit + CI stage | blocking | pre-push fast / CI | Verifies `scripts/ssot-regen.vox` and `lefthook.yml` against `ssot_drift_stages()`. |
+| SSOT regeneration parity drift | `ssot_regen_parity` (in `vox ci ssot-drift`) | Rust unit + CI stage | blocking | pre-push fast / CI | Verifies `scripts/ssot-regen.vox` against `ssot_drift_stages()`. |
 | Overlay contradicts AGENTS.md | `overlay_parity` | Rust stage, YAML claims + line regex | blocking | pre-push fast + PR CI linux via ssot-drift | anchors re-verified each run; line-scoped. |
 | Docs name a nonexistent CLI command/flag or call a shipped command planned | `docs_cli_claims` | Rust stage, pulldown-cmark mentions + clap tree | blocking | pre-push fast + PR CI linux via ssot-drift | short flags not checked; registry-only paths checked for existence only |
 | Guard passes when its input is missing (silent no-op) | `check_links` / `retired_symbol_check` / `check_docs_ssot` input checks | Rust guards | blocking | pre-push fast + PR CI | retired-input branches removed; mutation-proved by temp-dir tests |

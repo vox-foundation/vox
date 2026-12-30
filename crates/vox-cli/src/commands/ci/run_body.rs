@@ -48,7 +48,7 @@ use vox_cli_ci::retired_symbol_check;
 
 /// Whether a `vox ci` subcommand must pass the stale-binary freshness guard.
 ///
-/// `false` for read-only commands that carry no correctness verdict.
+/// `false` for commands whose result is not the final verdict.
 ///
 /// `ArtifactAudit` is exempt because it is read-only (never deletes,
 /// never mutates the workspace) and produces an inventory, not a pass/fail guard
@@ -61,8 +61,15 @@ use vox_cli_ci::retired_symbol_check;
 /// modes (`--hook`/`--changed-only`) are invoked by git/Claude Code hooks with
 /// `|| true`, so a refusal here would silently and permanently stop CI status from
 /// ever reaching an agent on a stale installed binary.
+///
+/// `CheckChanged` is advice before a push and hosted CI is the gate, as for the push hook. It
+/// warns about a stale binary itself. It is not read-only: its fast tier repairs files, so it
+/// lists the files that the tier changed.
 fn should_enforce_freshness(cmd: &CiCmd) -> bool {
-    !matches!(cmd, CiCmd::ArtifactAudit { .. } | CiCmd::Status { .. })
+    !matches!(
+        cmd,
+        CiCmd::ArtifactAudit { .. } | CiCmd::Status { .. } | CiCmd::CheckChanged { .. }
+    )
 }
 
 /// Run `vox ci` subcommand.
@@ -1188,18 +1195,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             base,
             dry_run,
             changed,
-            owners,
-            github_output,
-        } => vox_cli_ci::check_changed::run(
-            &root,
-            vox_cli_ci::check_changed::CheckChangedArgs {
-                base,
-                dry_run,
-                changed,
-                owners_file: owners,
-                github_output,
-            },
-        ),
+        } => super::pre_push::run_check_changed(&root, &base, changed.as_deref(), dry_run),
         CiCmd::Status { hook, changed_only } => {
             super::status::run(super::status::StatusArgs { hook, changed_only })
         }
@@ -1723,7 +1719,13 @@ mod gate_status_tests {
     }
 
     #[test]
-    fn freshness_exempts_read_only_but_guards_enforce() {
+    fn freshness_exempts_advice_but_guards_enforce() {
+        // An agent with a day-old binary must still get its checks; CI has the last word.
+        assert!(!should_enforce_freshness(&CiCmd::CheckChanged {
+            base: "origin/main".into(),
+            dry_run: false,
+            changed: None
+        }));
         // Hook modes run with `|| true`; a stale-binary refusal here would silently
         // and permanently stop CI status from reaching an agent — must stay exempt.
         assert!(!should_enforce_freshness(&CiCmd::Status {

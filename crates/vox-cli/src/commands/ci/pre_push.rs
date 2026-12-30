@@ -1232,6 +1232,169 @@ fn nextest_cargo_status(root: &Path, args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// `vox ci check-changed`: the fast tier, then clippy, tests and UI tests for the changed files.
+#[allow(unsafe_code)] // `set_var`: same single-threaded setup as `run`.
+pub fn run_check_changed(
+    root: &Path,
+    base: &str,
+    changed: Option<&Path>,
+    dry_run: bool,
+) -> Result<()> {
+    use vox_cli_ci::affected::Affected;
+    use vox_cli_ci::check_changed as cc;
+
+    let files = match changed {
+        Some(list) => cc::read_changed_list(list)?,
+        None => cc::git_changed_files(root, base)?,
+    };
+    if files.is_empty() {
+        println!("check-changed: no changed files, nothing to check");
+        return Ok(());
+    }
+    let plan = cc::plan(&files, &cc::load_graph(&root.join(cc::CRATE_GRAPH))?);
+    let crates: Vec<String> = plan.local.iter().cloned().collect();
+    let here = if crates.is_empty() {
+        "no crate".to_string()
+    } else {
+        crates.join(", ")
+    };
+    let in_ci = match &plan.ci {
+        Affected::Full => "the whole workspace".to_string(),
+        Affected::None => "no crate".to_string(),
+        Affected::Crates(c) => format!("{} crate(s)", c.len()),
+    };
+    println!(
+        "check-changed: {} changed file(s); tested here: {here}; tested by CI: {in_ci}",
+        files.len()
+    );
+    if plan.gui_rust {
+        println!("check-changed: vox-gui Rust files changed; CI tests that crate");
+    }
+    for name in &plan.not_in_graph {
+        if root.join("crates").join(name).join("Cargo.toml").exists() {
+            println!("check-changed: {name} is not in the crate graph and is not tested here");
+        }
+    }
+
+    let clippy = cc::clippy_args(&crates);
+    let test_crates = filter_nextest_packages(&crates);
+    let nextest = cc::nextest_args(&test_crates);
+    let ui_dir = root.join("crates/vox-gui/ui");
+    let mut vitest = vec!["exec", "vitest", "related"];
+    vitest.extend(plan.ui_files.iter().map(String::as_str));
+    vitest.push("--run");
+    // A deleted file has no related tests.
+    vitest.retain(|w| !w.starts_with("src/") || ui_dir.join(w).exists());
+    let run_ui = vitest.len() > 4;
+    let ui_ready = ui_dir.join("node_modules").exists();
+    let compile = ["run", "paraglide:compile"];
+
+    if dry_run {
+        println!("DRY-RUN: vox ci pre-push");
+        if !crates.is_empty() {
+            println!("DRY-RUN: cargo {}", clippy.join(" "));
+        }
+        if !test_crates.is_empty() {
+            println!("DRY-RUN: cargo {}", nextest.join(" "));
+        }
+        if run_ui {
+            for args in [&compile[..], &vitest] {
+                println!("DRY-RUN: pnpm --dir crates/vox-gui/ui {}", args.join(" "));
+            }
+        }
+        return Ok(());
+    }
+
+    let stale = crate::freshness::staleness_warning(root);
+    if let Some(warning) = &stale {
+        eprintln!("{warning}");
+    }
+    unsafe {
+        std::env::set_var("VOX_PREPUSH_BASE", base);
+        std::env::set_var(crate::freshness::SKIP_ENV, "1");
+    }
+
+    let before = changed_contents(root, base)?;
+    let tier = run(
+        root,
+        PrePushOpts {
+            quick: false,
+            complete: false,
+            full: false,
+            ci: false,
+            dry_run: false,
+            act: false,
+            report_json: None,
+            include_slow: false,
+            with_coverage: false,
+            since: None,
+            enforce_budgets: false,
+            skip_complete: false,
+        },
+    );
+    let after = changed_contents(root, base)?;
+    let mut repaired: Vec<&String> = after
+        .iter()
+        .filter(|(file, bytes)| before.get(*file) != Some(*bytes))
+        .map(|(file, _)| file)
+        .chain(before.keys().filter(|file| !after.contains_key(*file)))
+        .collect();
+    repaired.sort();
+    if !repaired.is_empty() {
+        println!("check-changed: the fast tier changed these files:");
+        for file in repaired {
+            println!("    {file}");
+        }
+        if stale.is_some() {
+            println!(
+                "    This vox is older than the tree: do not commit them, CI regenerates them."
+            );
+        }
+    }
+    tier?;
+
+    if !crates.is_empty() {
+        println!("==> cargo {}", clippy.join(" "));
+        cargo_status(root, &clippy.iter().map(String::as_str).collect::<Vec<_>>())?;
+    }
+    if !test_crates.is_empty() {
+        println!("==> cargo {}", nextest.join(" "));
+        nextest_cargo_status(
+            root,
+            &nextest.iter().map(String::as_str).collect::<Vec<_>>(),
+        )?;
+    }
+    if run_ui && !ui_ready {
+        println!(
+            "check-changed: UI tests skipped, CI runs them. To run them here: pnpm --dir crates/vox-gui/ui install --frozen-lockfile"
+        );
+    } else if run_ui {
+        for args in [&compile[..], &vitest] {
+            println!("==> pnpm {}", args.join(" "));
+            let status = Command::new(crate::frontend::pnpm_executable())
+                .args(args)
+                .current_dir(&ui_dir)
+                .status()
+                .context("spawn pnpm")?;
+            if !status.success() {
+                bail!("pnpm {} exited with {:?}", args.join(" "), status.code());
+            }
+        }
+    }
+    println!("check-changed: passed");
+    Ok(())
+}
+
+/// Every changed file with its bytes (`None` when deleted), to see what the tier rewrote.
+fn changed_contents(root: &Path, base: &str) -> Result<HashMap<String, Option<Vec<u8>>>> {
+    let files = vox_cli_ci::check_changed::git_changed_files(root, base)?;
+    let read = |file: String| {
+        let bytes = std::fs::read(root.join(&file)).ok();
+        (file, bytes)
+    };
+    Ok(files.into_iter().map(read).collect())
+}
+
 /// Diff base for pre-push checks: `override_ref` when set, else `origin/main`.
 fn base_ref_or_default(override_ref: Option<String>) -> String {
     override_ref.unwrap_or_else(|| "origin/main".into())

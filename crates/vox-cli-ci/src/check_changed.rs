@@ -1,159 +1,88 @@
-//! `vox ci check-changed` — t3code `check:changed` analog over Vox path owners.
+//! `vox ci check-changed`: what one diff needs, on this machine and in CI.
 //!
-//! Loads `contracts/ci/changed-path-owners.v1.yaml`, classifies a changed-file
-//! set as inert (no cargo) or owned (emit gate plan). Never invents a second
-//! affected-crate engine — pair with `vox ci affected-crates` for crate closure.
+//! CI's crate list comes from [`compute_affected`], the function CI itself uses. This machine
+//! tests less: only the crates that have a changed file. The runner is in `vox-cli`, next to
+//! the pre-push tier that it calls first.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
 use vox_orchestrator_mcp::git_exec::{GitExec, GitExecError};
 
-const DEFAULT_OWNERS: &str = "contracts/ci/changed-path-owners.v1.yaml";
+use crate::affected::{Affected, compute_affected, file_to_crate};
+use crate::affected_cmd::CrateGraph;
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct PathOwnersFile {
-    pub schema_version: u32,
-    #[serde(default)]
-    pub inert_prefixes: Vec<String>,
-    #[serde(default)]
-    pub owners: Vec<OwnerRule>,
-}
+pub const CRATE_GRAPH: &str = crate::affected::CRATE_GRAPH_SENTINEL;
+const UI_DIR: &str = "crates/vox-gui/ui/";
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct OwnerRule {
-    pub glob: String,
-    #[serde(default)]
-    pub owners: Vec<String>,
-    #[serde(default)]
-    pub gates: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct ChangePlan {
-    pub inert: bool,
-    pub owners: BTreeSet<String>,
-    pub gates: BTreeSet<String>,
-    pub files: Vec<String>,
+    /// What CI selects for the same files.
+    pub ci: Affected,
+    /// Workspace crates with a changed file, without `vox-gui` (its Rust build needs a built UI).
+    pub local: BTreeSet<String>,
+    /// Changed folders below `crates/` that the crate graph does not know.
+    pub not_in_graph: BTreeSet<String>,
+    /// `vox-gui` files outside the UI changed.
+    pub gui_rust: bool,
+    /// Changed UI sources, relative to the UI folder.
+    pub ui_files: Vec<String>,
 }
 
-pub fn load_owners(path: &Path) -> Result<PathOwnersFile> {
-    let raw = std::fs::read_to_string(path)
-        .with_context(|| format!("read path-owners contract {}", path.display()))?;
-    let parsed: PathOwnersFile =
-        serde_yaml::from_str(&raw).with_context(|| format!("parse {}", path.display()))?;
-    if parsed.schema_version != 1 {
-        bail!(
-            "unsupported schema_version {} in {}",
-            parsed.schema_version,
-            path.display()
-        );
-    }
-    Ok(parsed)
+pub fn load_graph(path: &Path) -> Result<CrateGraph> {
+    let raw = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    serde_json::from_str(&raw).with_context(|| format!("parse {}", path.display()))
 }
 
-fn normalize(p: &str) -> String {
-    p.replace('\\', "/")
-}
-
-fn is_inert(file: &str, prefixes: &[String]) -> bool {
-    let f = normalize(file);
-    prefixes.iter().any(|pre| {
-        let pre = normalize(pre);
-        f.starts_with(&pre)
-    })
-}
-
-/// Simple glob: `**` any depth, `*` one segment (no `/`).
-fn glob_match(pattern: &str, path: &str) -> bool {
-    let pat = normalize(pattern);
-    let path = normalize(path);
-    if pat == "**/*" || pat == "**" {
-        return true;
-    }
-    // Exact prefix forms ending with /**
-    if let Some(prefix) = pat.strip_suffix("/**") {
-        return path == prefix || path.starts_with(&format!("{prefix}/"));
-    }
-    if !pat.contains('*') {
-        return path == pat;
-    }
-    // Segment-wise match
-    let p_segs: Vec<&str> = pat.split('/').collect();
-    let f_segs: Vec<&str> = path.split('/').collect();
-    match_segs(&p_segs, &f_segs)
-}
-
-fn match_segs(pat: &[&str], file: &[&str]) -> bool {
-    if pat.is_empty() {
-        return file.is_empty();
-    }
-    match pat[0] {
-        "**" => {
-            if match_segs(&pat[1..], file) {
-                return true;
+pub fn plan(files: &[String], graph: &CrateGraph) -> ChangePlan {
+    let mut out = ChangePlan {
+        ci: compute_affected(files, &graph.crates),
+        local: BTreeSet::new(),
+        not_in_graph: BTreeSet::new(),
+        gui_rust: false,
+        ui_files: Vec::new(),
+    };
+    for file in files {
+        if let Some(ui) = file.strip_prefix(UI_DIR) {
+            if ui.starts_with("src/") && (ui.ends_with(".ts") || ui.ends_with(".tsx")) {
+                out.ui_files.push(ui.to_string());
             }
-            if file.is_empty() {
-                return false;
-            }
-            match_segs(pat, &file[1..])
-        }
-        "*" => {
-            if file.is_empty() {
-                return false;
-            }
-            match_segs(&pat[1..], &file[1..])
-        }
-        lit => {
-            if file.first() != Some(&lit) {
-                return false;
-            }
-            match_segs(&pat[1..], &file[1..])
-        }
-    }
-}
-
-pub fn plan_for_files(owners: &PathOwnersFile, files: &[String]) -> ChangePlan {
-    let files: Vec<String> = files.iter().map(|f| normalize(f)).collect();
-    if files.is_empty() {
-        return ChangePlan {
-            inert: true,
-            owners: BTreeSet::new(),
-            gates: BTreeSet::new(),
-            files,
-        };
-    }
-    let all_inert = files.iter().all(|f| is_inert(f, &owners.inert_prefixes));
-    if all_inert {
-        return ChangePlan {
-            inert: true,
-            owners: BTreeSet::new(),
-            gates: BTreeSet::new(),
-            files,
-        };
-    }
-    let mut owner_set = BTreeSet::new();
-    let mut gate_set = BTreeSet::new();
-    for f in &files {
-        if is_inert(f, &owners.inert_prefixes) {
             continue;
         }
-        for rule in &owners.owners {
-            if glob_match(&rule.glob, f) {
-                owner_set.extend(rule.owners.iter().cloned());
-                gate_set.extend(rule.gates.iter().cloned());
-                break;
+        match file_to_crate(file) {
+            Some("vox-gui") => out.gui_rust = true,
+            Some(krate) if graph.crates.contains_key(krate) => {
+                out.local.insert(krate.to_string());
             }
+            Some(other) => {
+                out.not_in_graph.insert(other.to_string());
+            }
+            None => {}
         }
     }
-    ChangePlan {
-        inert: false,
-        owners: owner_set,
-        gates: gate_set,
-        files,
-    }
+    out
+}
+
+fn with_packages(before: &[&str], crates: &[String], after: &[&str]) -> Vec<String> {
+    let packages = crates.iter().flat_map(|c| ["-p", c.as_str()]);
+    let words = before.iter().copied().chain(packages);
+    words
+        .chain(after.iter().copied())
+        .map(String::from)
+        .collect()
+}
+
+/// Same flags as the clippy step in `ci.yml`.
+pub fn clippy_args(crates: &[String]) -> Vec<String> {
+    let after = ["--all-targets", "--locked", "--", "-D", "warnings"];
+    with_packages(&["clippy"], crates, &after)
+}
+
+/// Same flags as the test shards in `ci.yml`.
+pub fn nextest_args(crates: &[String]) -> Vec<String> {
+    let after = ["--profile", "ci-gate", "--locked", "--no-tests=pass"];
+    with_packages(&["nextest", "run"], crates, &after)
 }
 
 fn git_stdout(git: &GitExec, args: &[&str]) -> Result<String> {
@@ -166,7 +95,8 @@ fn git_stdout(git: &GitExec, args: &[&str]) -> Result<String> {
     }
 }
 
-fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
+/// The merge-base diff plus uncommitted and untracked files.
+pub fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
     let git = GitExec::new(root);
     let mb = git_stdout(
         &git,
@@ -183,6 +113,8 @@ fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
         &[
             "-c",
             "core.autocrlf=false",
+            "-c",
+            "core.quotepath=off",
             "diff",
             "--name-only",
             "--no-renames",
@@ -201,6 +133,8 @@ fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
         &[
             "-c",
             "core.autocrlf=false",
+            "-c",
+            "core.quotepath=off",
             "ls-files",
             "--others",
             "--exclude-standard",
@@ -217,7 +151,8 @@ fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
     Ok(files)
 }
 
-fn read_changed_list(path: &Path) -> Result<Vec<String>> {
+/// `--changed`: one path per line.
+pub fn read_changed_list(path: &Path) -> Result<Vec<String>> {
     let raw = std::fs::read_to_string(path)
         .with_context(|| format!("read --changed {}", path.display()))?;
     Ok(raw
@@ -228,194 +163,118 @@ fn read_changed_list(path: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-pub struct CheckChangedArgs {
-    pub base: String,
-    pub dry_run: bool,
-    pub changed: Option<PathBuf>,
-    pub owners_file: Option<PathBuf>,
-    pub github_output: Option<PathBuf>,
-}
-
-/// Run `vox ci check-changed`. Returns Ok when inert or plan printed; never
-/// spawns cargo on inert-only diffs (enforced by not calling cargo here at all
-/// — non-inert dry-run only prints the plan; non-inert non-dry-run still only
-/// plans in v5.4 Phase 301 — execution of gates is left to pre-push/CI).
-pub fn run(root: &Path, args: CheckChangedArgs) -> Result<()> {
-    let owners_path = args
-        .owners_file
-        .unwrap_or_else(|| root.join(DEFAULT_OWNERS));
-    let owners = load_owners(&owners_path)?;
-    let files = if let Some(list) = args.changed.as_ref() {
-        read_changed_list(list)?
-    } else {
-        git_changed_files(root, &args.base)?
-    };
-    let plan = plan_for_files(&owners, &files);
-    println!(
-        "check-changed: {} file(s) vs {}",
-        plan.files.len(),
-        if args.changed.is_some() {
-            "--changed".to_string()
-        } else {
-            args.base.clone()
-        }
-    );
-    if plan.inert {
-        println!("check-changed: inert — no cargo / playwright invocations required");
-        write_github_output(args.github_output.as_deref(), true, &plan)?;
-        return Ok(());
-    }
-    println!(
-        "check-changed: owners=[{}]",
-        plan.owners.iter().cloned().collect::<Vec<_>>().join(", ")
-    );
-    if !plan.gates.is_empty() {
-        println!(
-            "check-changed: gates=[{}]",
-            plan.gates.iter().cloned().collect::<Vec<_>>().join(", ")
-        );
-    }
-    if args.dry_run {
-        println!("check-changed: dry-run — plan only (no cargo)");
-    } else {
-        println!(
-            "check-changed: non-inert — run `vox ci pre-push` / affected-crates for execution; this command does not spawn cargo"
-        );
-    }
-    write_github_output(args.github_output.as_deref(), false, &plan)?;
-    Ok(())
-}
-
-fn write_github_output(path: Option<&Path>, inert: bool, plan: &ChangePlan) -> Result<()> {
-    let Some(path) = path else {
-        return Ok(());
-    };
-    let owners = plan.owners.iter().cloned().collect::<Vec<_>>().join(",");
-    let body = format!(
-        "inert={}\nowners={}\nfile_count={}\n",
-        if inert { "true" } else { "false" },
-        owners,
-        plan.files.len()
-    );
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("create parent dir {}", parent.display()))?;
-    }
-    std::fs::write(path, body).with_context(|| format!("write {}", path.display()))?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::affected_cmd::run_affected_cmd;
 
-    fn sample_owners() -> PathOwnersFile {
-        PathOwnersFile {
-            schema_version: 1,
-            inert_prefixes: vec![
-                ".planning/".into(),
-                "docs/src/archive/".into(),
-                "crates/vox-gui/ui/review-bundle/".into(),
-            ],
-            owners: vec![
-                OwnerRule {
-                    glob: "crates/vox-gui/**".into(),
-                    owners: vec!["gui".into()],
-                    gates: vec!["gui-coverage-gate".into()],
-                },
-                OwnerRule {
-                    glob: "crates/**".into(),
-                    owners: vec!["rust".into()],
-                    gates: vec!["fmt".into()],
-                },
-                OwnerRule {
-                    glob: "contracts/**".into(),
-                    owners: vec!["contracts".into()],
-                    gates: vec!["ssot-drift".into()],
-                },
-                OwnerRule {
-                    glob: "**/*".into(),
-                    owners: vec!["misc".into()],
-                    gates: vec![],
-                },
-            ],
+    fn repo_file(rel: &str) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(rel)
+    }
+
+    fn plan_of(files: &[&str]) -> ChangePlan {
+        let files: Vec<String> = files.iter().map(|f| f.to_string()).collect();
+        plan(&files, &load_graph(&repo_file(CRATE_GRAPH)).unwrap())
+    }
+
+    fn set(crates: &[&str]) -> BTreeSet<String> {
+        crates.iter().map(|c| c.to_string()).collect()
+    }
+
+    /// The `full` and `affected_crates` lines that the command in `ci.yml` writes.
+    fn ci_lines(files: &[&str]) -> (String, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let changed = dir.path().join("changed.txt");
+        let out = dir.path().join("out.txt");
+        std::fs::write(&changed, files.join("\n")).unwrap();
+        let args = [
+            "--changed",
+            changed.to_str().unwrap(),
+            "--graph",
+            repo_file(CRATE_GRAPH).to_str().unwrap(),
+            "--github-output",
+            out.to_str().unwrap(),
+        ]
+        .map(String::from);
+        assert_eq!(run_affected_cmd(&args), 0);
+        let text = std::fs::read_to_string(out).unwrap();
+        let line = |key: &str| {
+            let found = text.lines().find_map(|l| l.strip_prefix(key));
+            found.unwrap_or_else(|| panic!("no {key} line")).to_string()
+        };
+        (line("full="), line("affected_crates="))
+    }
+
+    #[test]
+    fn selects_the_same_crates_as_ci() {
+        for files in [
+            &["crates/vox-db/src/lib.rs"][..],
+            &["crates/vox-db/src/lib.rs", "crates/vox-cli/src/lib.rs"],
+            &["contracts/cli/command-registry.yaml"],
+            &[".planning/STATE.md"],
+            &["Cargo.lock"],
+            &["no-such-place/file.txt"],
+            &[],
+        ] {
+            let ours = match plan_of(files).ci {
+                Affected::Full => ("true".to_string(), String::new()),
+                Affected::None => ("false".to_string(), String::new()),
+                Affected::Crates(c) => {
+                    let names: Vec<String> = c.into_iter().collect();
+                    ("false".to_string(), names.join(" "))
+                }
+            };
+            assert_eq!(ours, ci_lines(files), "{files:?}");
         }
     }
 
     #[test]
-    fn inert_only_planning_paths_need_no_cargo() {
-        let o = sample_owners();
-        let plan = plan_for_files(
-            &o,
-            &[
-                ".planning/STATE.md".into(),
-                ".planning/ROADMAP.md".into(),
-                "docs/src/archive/research-2026-q1/foo.md".into(),
-            ],
-        );
-        assert!(plan.inert, "planning+archive must be inert");
-        assert!(plan.owners.is_empty());
-        assert!(plan.gates.is_empty());
+    fn tests_only_crates_with_a_changed_file_here() {
+        let p = plan_of(&[
+            "Cargo.lock",
+            "docs/src/index.mdx",
+            "crates/vox-db/src/lib.rs",
+            "crates/deleted-crate/src/lib.rs",
+        ]);
+        assert_eq!(p.ci, Affected::Full);
+        assert_eq!(p.local, set(&["vox-db"]));
+        assert_eq!(p.not_in_graph, set(&["deleted-crate"]));
+        assert!(!p.gui_rust && p.ui_files.is_empty());
     }
 
     #[test]
-    fn rust_crate_change_is_not_inert() {
-        let o = sample_owners();
-        let plan = plan_for_files(&o, &["crates/vox-cli/src/lib.rs".into()]);
-        assert!(!plan.inert);
-        assert!(plan.owners.contains("rust"));
-        assert!(plan.gates.contains("fmt"));
+    fn gui_changes_never_build_the_gui_crate_here() {
+        let p = plan_of(&[
+            "crates/vox-gui/src/main.rs",
+            "crates/vox-gui/ui/src/App.tsx",
+            "crates/vox-gui/ui/src/lib/a.ts",
+            "crates/vox-gui/ui/src/index.css",
+            "crates/vox-gui/ui/e2e/smoke.spec.ts",
+        ]);
+        assert!(p.local.is_empty() && p.gui_rust);
+        assert_eq!(p.ui_files, ["src/App.tsx", "src/lib/a.ts"]);
+        assert!(!plan_of(&["crates/vox-gui/ui/src/App.tsx"]).gui_rust);
     }
 
     #[test]
-    fn mixed_inert_and_rust_is_not_inert() {
-        let o = sample_owners();
-        let plan = plan_for_files(
-            &o,
-            &[
-                ".planning/STATE.md".into(),
-                "crates/vox-db/src/lib.rs".into(),
-            ],
-        );
-        assert!(!plan.inert);
-        assert!(plan.owners.contains("rust"));
-    }
-
-    #[test]
-    fn gui_glob_beats_crates_glob() {
-        let o = sample_owners();
-        let plan = plan_for_files(&o, &["crates/vox-gui/ui/src/App.tsx".into()]);
-        assert!(!plan.inert);
-        assert!(plan.owners.contains("gui"));
-        assert!(!plan.owners.contains("rust"));
-    }
-
-    #[test]
-    fn committed_owners_contract_loads() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .canonicalize()
-            .expect("repo root");
-        let path = root.join(DEFAULT_OWNERS);
-        let loaded = load_owners(&path).expect("load committed contract");
-        assert_eq!(loaded.schema_version, 1);
-        assert!(!loaded.inert_prefixes.is_empty());
-        assert!(!loaded.owners.is_empty());
-        // Fixture: inert-only should stay inert against the real contract
-        let plan = plan_for_files(
-            &loaded,
-            &[
-                ".planning/REQUIREMENTS.md".into(),
-                ".planning/phases/x.md".into(),
-            ],
-        );
-        assert!(plan.inert);
-    }
-
-    #[test]
-    fn glob_double_star_prefix() {
-        assert!(glob_match("crates/**", "crates/vox-cli/src/a.rs"));
-        assert!(glob_match("crates/vox-gui/**", "crates/vox-gui/ui/x.ts"));
-        assert!(!glob_match("crates/vox-gui/**", "crates/vox-cli/src/a.rs"));
+    fn cargo_commands_match_ci() {
+        let crates = ["vox-cli".to_string(), "vox-db".to_string()];
+        let ci = std::fs::read_to_string(repo_file(".github/workflows/ci.yml")).unwrap();
+        for (args, needle) in [
+            (
+                clippy_args(&crates),
+                "run: cargo clippy ${{ needs.build.outputs.p_args }} ",
+            ),
+            (
+                nextest_args(&crates),
+                "run: cargo nextest run $SHARD_P_ARGS ",
+            ),
+        ] {
+            let line = args.join(" ");
+            let (_, flags) = line.split_once("-p vox-cli -p vox-db ").unwrap();
+            assert!(ci.contains(&format!("{needle}{flags}")), "{line}");
+        }
     }
 }
