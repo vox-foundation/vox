@@ -2,19 +2,45 @@
 /**
  * Cross-harness PreToolUse scope guard (`scripts/ci/test-scope-hook.mjs`)
  *
- * Enforces fast, crate-scoped local verification across Claude Code, Cursor,
- * and Antigravity by blocking workspace-wide Cargo/Nextest/Clippy/check/build/doc,
- * full/complete `vox ci pre-push`, `act`, untargeted UI Vitest runs, and
- * un-timeouted `lockf`/`flock` `local-ci.lock` commands unless `FULL=1` or `CI=1`
- * is explicitly set as a leading env assignment on the command segment.
+ * Claude Code, Cursor and Antigravity call this before each shell command. It blocks the
+ * commands in `RULES`: local runs that are wider than the diff, and commands that restart
+ * hosted CI. A leading `FULL=1` or `CI=1` lets a command through and logs it.
+ *
+ * It stops habits, not intent: a command inside a script file is not seen. The lines of a
+ * here-document count as commands, so such text can be blocked.
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
-export const DENY_MESSAGE =
-  "Blocked workspace-wide local run without FULL=1. Scope to touched crate ('cargo nextest run -p <crate>' / 'cargo check -p <crate>') or 'pnpm --dir crates/vox-gui/ui exec vitest related <files> --run'. Prefix FULL=1 only on explicit request.";
+/** Rule id to what was blocked and why. Each id has a row in the test's table. */
+export const RULES = {
+  'cargo-workspace': 'a cargo run over the whole workspace; hosted CI does that.',
+  'vox-pre-push-full': 'the full or complete pre-push profile; hosted CI covers it.',
+  'local-act': 'a local copy of the hosted workflows.',
+  'untargeted-vitest': 'the whole UI test suite; name the test files.',
+  'inline-script-spawn': 'an inline script that starts a workspace-wide run.',
+  'lockf-without-timeout':
+    'the shared build lock without a time limit; a stuck command would block every other repository.',
+  'gh-run-rerun':
+    'a CI rerun; it takes runners from other PRs and hides the cause. Read the failure first: `gh run view <id> --log-failed`.',
+  'gh-workflow-run-ci': 'a manual start of the main CI workflow; a push starts it.',
+  'git-empty-commit': 'an empty commit; it only restarts CI.',
+  'untargeted-playwright': 'the whole Playwright suite; name a spec file or use --grep.',
+  'cargo-mutants': 'a mutation run; the nightly workflow does that.',
+  'clippy-without-package': 'clippy over the whole workspace; name the crate with -p.',
+};
+
+export function denyMessage(rule) {
+  const ending =
+    rule === 'lockf-without-timeout'
+      ? 'Put `timeout 600s` in front. `vox ci check-changed` checks what your diff touches and needs no lock.'
+      : 'Run `vox ci check-changed`: it checks what your diff touches. Put FULL=1 in front only when the owner asked for this run; it is logged.';
+  return `Blocked: ${RULES[rule]} ${ending}`;
+}
 
 const SHELL_TOOL_NAME_RE =
   /^(?:Bash|Shell|run_command|ctx_shell|shell|ctx_execute|call_mcp_tool|mcp__.*__(?:ctx_)?shell)$/;
@@ -168,9 +194,9 @@ function parseLeadingEnv(tokens) {
   return { idx, fullOrCi };
 }
 
-function unwrapSegmentTokens(tokens, inheritedBypass = false) {
+function unwrapSegmentTokens(tokens) {
   let idx = 0;
-  let bypass = inheritedBypass;
+  let bypass = false;
 
   while (idx < tokens.length) {
     const lead = parseLeadingEnv(tokens.slice(idx));
@@ -237,6 +263,13 @@ function unwrapSegmentTokens(tokens, inheritedBypass = false) {
       continue;
     }
 
+    if (base === 'run-watched') {
+      const end = tokens.indexOf('--', idx);
+      if (end < 0) break;
+      idx = end + 1;
+      continue;
+    }
+
     if (base === 'lockf' || base === 'flock') {
       idx++;
       while (idx < tokens.length && tokens[idx].startsWith('-')) {
@@ -271,42 +304,72 @@ function hasTimeoutBeforeLockf(tokens) {
   return true;
 }
 
-function hasUntargetedVitestTokens(tokens) {
+/** The tool or script that `pnpm`, `pnpx` or `npx` runs, with its arguments. */
+function packageCommand(tokens) {
   const cmdBase = tokens[0]?.split('/').pop() || '';
-  if (cmdBase === 'pnpm' || cmdBase === 'pnpx' || cmdBase === 'npx') {
-    let i = 1;
-    while (i < tokens.length) {
-      const t = tokens[i];
-      if (t === '--dir' || t === '-C' || t === '--filter') {
-        i += 2;
-        continue;
-      }
-      if (t.startsWith('--dir=') || t.startsWith('-C=') || t.startsWith('-')) {
-        i++;
-        continue;
-      }
-      break;
-    }
-    if (i >= tokens.length) return false;
-    let sub = tokens[i];
-    if (sub === 'run' || sub === 'exec') {
-      i++;
-      if (i >= tokens.length) return false;
-      sub = tokens[i];
-    }
-    if (sub === 'test') {
-      const rest = tokens.slice(i + 1);
-      const positional = rest.filter((t) => !t.startsWith('-') && t !== '--');
-      return positional.length === 0;
-    }
-    if (sub === 'vitest') {
-      return isVitestArgsUntargeted(tokens.slice(i + 1));
-    }
-    return false;
+  if (cmdBase !== 'pnpm' && cmdBase !== 'pnpx' && cmdBase !== 'npx') {
+    return { tool: cmdBase, args: tokens.slice(1), script: '' };
   }
+  let i = 1;
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    i += ['--dir', '-C', '--filter'].includes(tokens[i]) ? 2 : 1;
+  }
+  if (tokens[i] === 'run' || tokens[i] === 'exec') i++;
+  const tool = tokens[i] ?? '';
+  return { tool, args: tokens.slice(i + 1), script: tool };
+}
 
-  if (cmdBase === 'vitest') {
-    return isVitestArgsUntargeted(tokens.slice(1));
+/** Words that are neither flags nor the values of `valueFlags`. */
+function positionals(args, valueFlags) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--') return [...out, ...args.slice(i + 1)];
+    if (valueFlags.has(args[i])) i++;
+    else if (!args[i].startsWith('-')) out.push(args[i]);
+  }
+  return out;
+}
+
+function hasUntargetedVitestTokens({ tool, args, script }) {
+  if (script === 'test') return args.every((t) => t.startsWith('-'));
+  return tool === 'vitest' && isVitestArgsUntargeted(args);
+}
+
+const PLAYWRIGHT_VALUE_FLAGS = new Set([
+  '--project', '--config', '-c', '--reporter', '--workers', '-j', '--retries', '--repeat-each',
+  '--timeout', '--global-timeout', '--max-failures', '--output', '--shard', '--trace', '--tsconfig',
+  '--grep-invert', '-gv', '--ui-host', '--ui-port',
+]);
+
+function hasUntargetedPlaywrightTokens({ tool, args, script }) {
+  let rest = args;
+  if (tool === 'playwright' && args[0] === 'test') rest = args.slice(1);
+  else if (script !== 'test:e2e') return false;
+  if (rest.some((t) => /^(?:--grep(?:=.*)?|-g|--last-failed|--list|--help)$/.test(t))) return false;
+  return positionals(rest, PLAYWRIGHT_VALUE_FLAGS).length === 0;
+}
+
+const GH_VALUE_FLAGS = new Set(['-R', '--repo', '-r', '--ref', '-f', '-F', '--field', '--raw-field']);
+
+function checkGhTokens(tokens) {
+  const [group, action, target = ''] = positionals(tokens.slice(1), GH_VALUE_FLAGS);
+  if (group === 'run' && action === 'rerun') return 'gh-run-rerun';
+  if (group === 'workflow' && action === 'run' && /^(?:CI|(?:.*\/)?ci\.yml)$/.test(target)) {
+    return 'gh-workflow-run-ci';
+  }
+  return null;
+}
+
+function isEmptyCommit(tokens) {
+  let i = 1;
+  while (i < tokens.length && tokens[i].startsWith('-')) {
+    i += ['-C', '-c', '--git-dir', '--work-tree'].includes(tokens[i]) ? 2 : 1;
+  }
+  if (tokens[i] !== 'commit') return false;
+  for (i++; i < tokens.length && tokens[i] !== '--'; i++) {
+    if (tokens[i] === '--allow-empty') return true;
+    // The next word is a message or a file name, also after `-am`.
+    if (/^(?:-[A-Za-z]*[mF]|--message|--file)$/.test(tokens[i])) i++;
   }
   return false;
 }
@@ -338,22 +401,18 @@ function isVitestArgsUntargeted(args) {
     '-t',
     '--testNamePattern',
   ]);
-  const positional = [];
-  for (let i = 0; i < sub.length; i++) {
-    const tok = sub[i];
-    if (tok === '--') {
-      positional.push(...sub.slice(i + 1));
-      break;
-    }
-    if (tok.startsWith('-')) {
-      if (!tok.includes('=') && valueFlags.has(tok) && i + 1 < sub.length) {
-        i++;
-      }
-      continue;
-    }
-    positional.push(tok);
-  }
-  return positional.length === 0;
+  return positionals(sub, valueFlags).length === 0;
+}
+
+/** `-p`, `--package`, or a manifest other than the workspace's own, before `--`. */
+function namesPackage(tokens) {
+  const end = tokens.indexOf('--');
+  const args = end < 0 ? tokens : tokens.slice(0, end);
+  return args.some((t, i) => {
+    if (/^(?:-p.*|--package(?:=.*)?)$/.test(t)) return true;
+    const manifest = t === '--manifest-path' ? args[i + 1] : t.match(/^--manifest-path=(.*)$/)?.[1];
+    return Boolean(manifest) && path.resolve(manifest) !== path.resolve('Cargo.toml');
+  });
 }
 
 function checkCargoTokens(tokens) {
@@ -385,6 +444,9 @@ function checkCargoTokens(tokens) {
   ) {
     if (hasWorkspaceScope) return 'cargo-workspace';
   }
+  const asksInfo = rest.some((t) => ['--list', '--help', '-h', '--version', '-V'].includes(t));
+  if (sub === 'mutants' && !asksInfo) return 'cargo-mutants';
+  if (sub === 'clippy' && !asksInfo && !namesPackage(tokens)) return 'clippy-without-package';
   if (sub === 'nextest' || sub === 'llvm-cov') {
     if (hasWorkspaceScope) return 'cargo-workspace';
   }
@@ -402,23 +464,53 @@ function checkCargoTokens(tokens) {
   return null;
 }
 
-function checkSegment(rawSeg, env) {
+/** The first rule that a segment breaks: `{ rule, command, bypass }`, or null. */
+function checkSegment(rawSeg) {
   const rawTokens = tokenize(rawSeg);
-  if (rawTokens.length === 0) return { allow: true };
-
+  const { tokens, bypass } = unwrapSegmentTokens(rawTokens);
+  const command = tokens.join(' ');
   if (!hasTimeoutBeforeLockf(rawTokens)) {
-    return { allow: false, reason: DENY_MESSAGE, rule: 'lockf-without-timeout' };
+    return { rule: 'lockf-without-timeout', command, bypass: false };
   }
+  if (tokens.length === 0) return null;
+  const inner = innerCommand(tokens);
+  if (inner !== null) {
+    const hit = findViolation(inner);
+    return hit && { ...hit, bypass: bypass || hit.bypass };
+  }
+  const rule = ruleFor(tokens);
+  return rule && { rule, command, bypass };
+}
 
-  const { tokens, bypass } = unwrapSegmentTokens(rawTokens, env.FULL === '1' || env.CI === '1');
-  if (bypass || tokens.length === 0) return { allow: true };
+/** The first broken rule that nothing lets through, else the first one that was let through. */
+function findViolation(command) {
+  const hits = splitSegments(command).map(checkSegment).filter(Boolean);
+  return hits.find((h) => !h.bypass) ?? hits[0] ?? null;
+}
 
+/** The command string that a shell wrapper runs, or null. */
+function innerCommand(tokens) {
+  const base = tokens[0].split('/').pop();
+  if (['bash', 'sh', 'zsh', 'dash', 'ksh'].includes(base)) {
+    const i = tokens.findIndex((t, idx) => idx > 0 && (t === '-c' || t === '-lc' || t === '-ec'));
+    if (i > 0 && i + 1 < tokens.length) return tokens[i + 1];
+  }
+  if (base === 'pwsh' || base === 'powershell' || base === 'powershell.exe') {
+    const i = tokens.findIndex((t, idx) => idx > 0 && /^(?:-command|-c)$/i.test(t));
+    if (i > 0 && i + 1 < tokens.length) return tokens.slice(i + 1).join(' ');
+  }
+  return null;
+}
+
+function ruleFor(tokens) {
   const cmd = tokens[0];
   const base = cmd.split('/').pop();
 
-  // Never block plain git/grep/echo metadata commands
+  if (base === 'git') return isEmptyCommit(tokens) ? 'git-empty-commit' : null;
+  if (base === 'gh') return checkGhTokens(tokens);
+
+  // Never block plain grep/echo commands
   if (
-    base === 'git' ||
     base === 'rg' ||
     base === 'grep' ||
     base === 'egrep' ||
@@ -431,27 +523,16 @@ function checkSegment(rawSeg, env) {
     base === 'head' ||
     base === 'tail'
   ) {
-    return { allow: true };
+    return null;
   }
 
-  // Shell wrappers: recursively check inner script string
-  if (base === 'bash' || base === 'sh' || base === 'zsh' || base === 'dash' || base === 'ksh') {
-    for (let i = 1; i < tokens.length; i++) {
-      if ((tokens[i] === '-c' || tokens[i] === '-lc' || tokens[i] === '-ec') && i + 1 < tokens.length) {
-        return evaluateCommand(tokens[i + 1], env);
-      }
-    }
-  }
   if (base === 'pwsh' || base === 'powershell' || base === 'powershell.exe') {
     for (let i = 1; i < tokens.length; i++) {
       const low = tokens[i].toLowerCase();
-      if ((low === '-command' || low === '-c') && i + 1 < tokens.length) {
-        return evaluateCommand(tokens.slice(i + 1).join(' '), env);
-      }
       if (low === '-file' && i + 1 < tokens.length && tokens[i + 1].endsWith('vox-dev.ps1')) {
         const rest = tokens.slice(i + 2);
         if (rest.includes('ci') && rest.includes('pre-push') && (rest.includes('--full') || rest.includes('--complete'))) {
-          return { allow: false, reason: DENY_MESSAGE, rule: 'vox-pre-push-full' };
+          return 'vox-pre-push-full';
         }
       }
     }
@@ -470,15 +551,15 @@ function checkSegment(rawSeg, env) {
           body,
         );
       if (spawns && workspaceRef) {
-        return { allow: false, reason: DENY_MESSAGE, rule: 'inline-script-spawn' };
+        return 'inline-script-spawn';
       }
-      return { allow: true };
+      return null;
     }
   }
 
   if (base === 'cargo' || base === 'cargo.exe') {
     const cargoRule = checkCargoTokens(tokens);
-    if (cargoRule) return { allow: false, reason: DENY_MESSAGE, rule: cargoRule };
+    if (cargoRule) return cargoRule;
   }
 
   if (
@@ -493,35 +574,46 @@ function checkSegment(rawSeg, env) {
       rest.includes('pre-push') &&
       (rest.includes('--full') || rest.includes('--complete'))
     ) {
-      return { allow: false, reason: DENY_MESSAGE, rule: 'vox-pre-push-full' };
+      return 'vox-pre-push-full';
     }
   }
 
   if (base === 'act') {
-    return { allow: false, reason: DENY_MESSAGE, rule: 'local-act' };
+    return 'local-act';
   }
 
-  if (hasUntargetedVitestTokens(tokens)) {
-    return { allow: false, reason: DENY_MESSAGE, rule: 'untargeted-vitest' };
-  }
+  const pkg = packageCommand(tokens);
+  if (hasUntargetedVitestTokens(pkg)) return 'untargeted-vitest';
+  if (hasUntargetedPlaywrightTokens(pkg)) return 'untargeted-playwright';
 
-  return { allow: true };
+  return null;
 }
 
+/** `override` is set when only `FULL=1` or `CI=1` let the command through. */
 export function evaluateCommand(command, env = process.env) {
   if (!command || typeof command !== 'string') return { allow: true };
-  if (env.FULL === '1' || env.CI === '1') return { allow: true };
-
-  const segments = splitSegments(command);
-  for (const rawSeg of segments) {
-    const res = checkSegment(rawSeg, env);
-    if (!res.allow) return res;
+  const hit = findViolation(command);
+  if (!hit) return { allow: true };
+  if (hit.bypass || env.FULL === '1' || env.CI === '1') {
+    return { allow: true, override: { rule: hit.rule, command: hit.command } };
   }
-
-  return { allow: true };
+  return { allow: false, reason: denyMessage(hit.rule), rule: hit.rule };
 }
 
-export function formatDenyResponse(harness, reason = DENY_MESSAGE) {
+/** One JSON line per override. Leading assignments are gone already: they can hold secrets. */
+function logOverride({ rule, command }) {
+  try {
+    const file =
+      process.env.VOX_FULL_LOG || path.join(os.homedir(), '.cache', 'vox', 'full-override.jsonl');
+    const line = { time: new Date().toISOString(), repo: process.cwd(), rule, command: command.slice(0, 300) };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+  } catch {
+    // The log is a trace, not a gate.
+  }
+}
+
+export function formatDenyResponse(harness, reason) {
   if (harness === 'cursor') {
     return {
       exitCode: 0,
@@ -583,6 +675,7 @@ function main() {
   const command = extractCommand(payload);
   const verdict = evaluateCommand(command, process.env);
   if (verdict.allow) {
+    if (verdict.override) logOverride(verdict.override);
     process.exit(0);
   }
 
