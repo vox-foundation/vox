@@ -8,10 +8,14 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
-/// Frozen BEIR retrieval snapshot excluded from Step 1 edits so `vox kb eval --gate`
-/// does not demand an agent-authored re-epoch on a PR. Scrubbed at root in Step 2
-/// (`git-filter-repo`) followed by a human-reviewed re-epoch on `main`.
-const FROZEN_CORPUS_CARVE_OUT: &str = "contracts/kb/eval/corpus.jsonl";
+/// Frozen eval snapshots excluded from Step 1 edits so tamper-evident checks (`vox kb eval --gate`
+/// and `human:`-stamped `case_sha256` rows in `golden-drift-eval-set.v2.json`) do not fail or
+/// require forged agent re-stamps on a PR. Scrubbed at root in Step 2 (`git-filter-repo`) followed
+/// by a human-reviewed re-epoch / re-stamp on `main`.
+const FROZEN_EVAL_CARVE_OUTS: &[&str] = &[
+    "contracts/kb/eval/corpus.jsonl",
+    "contracts/reports/docs-freshness/golden-drift-eval-set.v2.json",
+];
 
 fn exact_moat_markers() -> Vec<String> {
     vec![
@@ -40,9 +44,9 @@ fn lower_private_markers() -> Vec<String> {
         ["direct", "fail"].concat(),
         ["tail4f", "69a0"].concat(),
         ["helios.", "tail"].concat(),
-        ["/users/", "brbrainerd"].concat(),
-        ["\\users\\", "brbrainerd"].concat(),
-        ["/home/", "brbrainerd"].concat(),
+        ["/", "users/", "brbrainerd"].concat(),
+        ["\\", "users\\", "brbrainerd"].concat(),
+        ["/", "home/", "brbrainerd"].concat(),
     ]
 }
 
@@ -130,7 +134,7 @@ fn collect_candidate_files(root: &Path) -> Vec<String> {
 pub fn run(root: &Path) -> anyhow::Result<()> {
     let mut violations = Vec::new();
     for rel in collect_candidate_files(root) {
-        if rel == FROZEN_CORPUS_CARVE_OUT {
+        if FROZEN_EVAL_CARVE_OUTS.contains(&rel.as_str()) {
             continue;
         }
         let full = root.join(&rel);

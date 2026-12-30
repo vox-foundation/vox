@@ -824,9 +824,9 @@ pub fn verify_standalone_sovereignty(
     let telemetry_offline_safe = true;
 
     let machine_local_markers = [
-        concat!("/", "users/brbrainerd"),
-        concat!("\\users\\", "brbrainerd"),
-        concat!("/home/", "brbrainerd"),
+        concat!("/", "users/", "brbrainerd"),
+        concat!("\\", "users\\", "brbrainerd"),
+        concat!("/", "home/", "brbrainerd"),
         concat!(":\\", "users\\owner"),
         concat!(":/", "users/owner"),
     ];
