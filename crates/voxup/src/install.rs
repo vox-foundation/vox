@@ -799,6 +799,7 @@ mod tests {
         let exe_lt = crate::install_plan::exe_name("vox-langtool");
         let voxup_exe = crate::install_plan::exe_name("voxup");
         let tc_dir = dir.path().join("tc");
+        write_fake_binary(&tc_dir.join(daemon_exe()), 0x44);
         write_fake_binary(&tc_dir.join(&exe_lt), 0x11);
         write_fake_binary(&tc_dir.join(crate::install_plan::exe_name("vox")), 0x22);
         write_fake_binary(
@@ -829,6 +830,10 @@ mod tests {
                 .join(crate::install_plan::exe_name("vox-ml-cli"))
                 .exists()
         );
+        assert!(
+            !bin_dir.join(daemon_exe()).exists(),
+            "the daemon only comes with vox"
+        );
         assert!(voxup_canonical.exists(), "voxup is always placed");
         assert!(
             !home
@@ -837,6 +842,94 @@ mod tests {
                 .join(crate::install_plan::exe_name("vox"))
                 .exists()
         );
+    }
+
+    fn daemon_exe() -> String {
+        crate::install_plan::exe_name("vox-orchestrator-d")
+    }
+
+    /// Place the tier `[vox]` from `dir/tc` into `dir/bin`, with a fake home in `dir`
+    /// and `running_voxup` as the program doing it.
+    fn place_vox_tier(dir: &Path, running_voxup: &Path) -> Result<Vec<std::path::PathBuf>> {
+        let vox = crate::install_plan::exe_name("vox");
+        write_fake_binary(&dir.join("tc").join(vox), 0x22);
+        let bin_dir = dir.join("bin");
+        place_tier_binaries(
+            &dir.join("tc"),
+            &bin_dir,
+            &dir.join("home"),
+            &["vox".to_string()],
+            running_voxup,
+            &bin_dir.join(crate::install_plan::exe_name("voxup")),
+        )
+    }
+
+    fn downloaded_voxup(dir: &Path) -> std::path::PathBuf {
+        let voxup = dir.join("download").join("voxup");
+        write_fake_binary(&voxup, 0xBB);
+        voxup
+    }
+
+    #[test]
+    fn place_tier_binaries_places_the_daemon_from_the_vox_archive() {
+        let dir = tempdir().unwrap();
+        let daemon = dir.path().join("bin").join(daemon_exe());
+        write_fake_binary(&daemon, 0x01);
+        write_fake_binary(&dir.path().join("tc").join(daemon_exe()), 0x44);
+
+        let placed = place_vox_tier(dir.path(), &downloaded_voxup(dir.path())).unwrap();
+
+        assert!(placed.contains(&daemon), "{placed:?}");
+        assert_eq!(fs::read(&daemon).unwrap()[0], 0x44, "the old one stayed");
+    }
+
+    #[test]
+    fn place_tier_binaries_accepts_an_older_archive_without_the_daemon() {
+        let dir = tempdir().unwrap();
+        let placed = place_vox_tier(dir.path(), &downloaded_voxup(dir.path())).unwrap();
+        assert_eq!(placed.len(), 1, "{placed:?}");
+        assert!(!dir.path().join("bin").join(daemon_exe()).exists());
+    }
+
+    #[test]
+    fn place_tier_binaries_leaves_vox_alone_when_the_daemon_is_stuck() {
+        let dir = tempdir().unwrap();
+        let bin_dir = dir.path().join("bin");
+        let vox = bin_dir.join(crate::install_plan::exe_name("vox"));
+        write_fake_binary(&vox, 0x01);
+        write_fake_binary(&dir.path().join("tc").join(daemon_exe()), 0x44);
+        // Neither a delete nor a rename gets a full directory out of the way.
+        for name in [daemon_exe(), format!("{}.old", daemon_exe())] {
+            write_fake_binary(&bin_dir.join(name).join("file"), 0x02);
+        }
+
+        let err = place_vox_tier(dir.path(), &downloaded_voxup(dir.path())).unwrap_err();
+
+        let err = format!("{err:#}");
+        assert!(err.contains("vox-orchestrator-d"), "{err}");
+        assert_eq!(
+            err.contains("Stop-Process -Name vox-orchestrator-d"),
+            cfg!(windows),
+            "{err}"
+        );
+        assert_eq!(fs::read(&vox).unwrap()[0], 0x01, "vox was replaced");
+    }
+
+    /// `voxup update` runs from the very path that voxup is placed at.
+    #[test]
+    fn place_tier_binaries_keeps_the_running_voxup_when_it_is_already_in_place() {
+        let dir = tempdir().unwrap();
+        let voxup = dir
+            .path()
+            .join("bin")
+            .join(crate::install_plan::exe_name("voxup"));
+        write_fake_binary(&voxup, 0xBB);
+
+        let placed = place_vox_tier(dir.path(), &voxup);
+
+        assert!(voxup.exists(), "voxup deleted itself: {placed:?}");
+        placed.unwrap();
+        assert!(is_real_binary(&voxup));
     }
 
     #[test]
