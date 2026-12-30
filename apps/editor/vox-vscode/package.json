@@ -399,7 +399,6 @@
     "vscode:prepublish": "npm run compile",
     "generate:mcp-registry": "node ./scripts/generate-mcp-tool-registry.mjs",
     "check:mcp-parity": "node ./scripts/check-mcp-tool-parity.mjs",
-    "check:activation-parity": "node ./scripts/check-activation-parity.mjs",
     "compile": "npm run generate:mcp-registry && npm run check:mcp-parity && tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --max-warnings 100",
@@ -411,7 +410,7 @@
     "@types/vscode": "~1.150.0",
     "@vscode/vsce": "^4.1.1",
     "eslint": "^10.17.0",
-    "typescript": "^7.1.2",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"
   },
   "dependencies": {

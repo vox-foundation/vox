@@ -181,7 +181,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/workflow", &["vox-workflow-runtime"], &[]),
     ("crates/_frozen.md", &["vox-doc-pipeline"], &[]),
     ("crates/_public.toml", &["vox-cli", "vox-cli-ci", "voxup"], &[]),
-    ("crates/vox-cargo-shim", &[], &["vox-build-queue"]), // a sample argument in a test
+    ("crates/vox-cargo-shim", &[], &["vox-build-queue", "vox-cli"]), // a sample argument in a test; the CI contract test names its command
     ("crates/vox-codegen-svelte", &["vox-codegen"], &[]),
     ("crates/vox-codegen-ts", &["vox-arch-check", "vox-cli-ci", "vox-cli-research", "vox-codegen", "vox-compiler"], &["vox-cli"]), // a sample path in a test
     ("crates/vox-plugin-skill-compiler", &["vox-cli-ci", "vox-plugin-host"], &[]),
