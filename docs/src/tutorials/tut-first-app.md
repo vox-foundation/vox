@@ -115,7 +115,7 @@ Visit `http://localhost:3000` to see your collaborative task list in action!
 | `enum` | `CompletionShell` | [`crates/vox-cli/src/lib.rs#L93-L102`](../../../crates/vox-cli/src/lib.rs#L93-L102) |
 | `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L128-L135`](../../../crates/vox-cli/src/lib.rs#L128-L135) |
 | `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L140`](../../../crates/vox-cli/src/lib.rs#L140) |
-| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L833-L836`](../../../crates/vox-cli/src/lib.rs#L833-L836) |
-| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L923-L926`](../../../crates/vox-cli/src/lib.rs#L923-L926) |
-| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L930-L954`](../../../crates/vox-cli/src/lib.rs#L930-L954) |
+| `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L832-L835`](../../../crates/vox-cli/src/lib.rs#L832-L835) |
+| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L922-L925`](../../../crates/vox-cli/src/lib.rs#L922-L925) |
+| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L929-L953`](../../../crates/vox-cli/src/lib.rs#L929-L953) |
 <!-- openwiki:auto:end -->
