@@ -98,9 +98,10 @@ Filename prefixes are allowed when they improve scanability, but they are no lon
 ---
 
 ## References
+## References
 - [Diátaxis framework](https://diataxis.fr/)
 - [`../contributors/documentation-governance.md`](../contributors/documentation-governance.md)
-- `crates/vox-doc-pipeline/src/main.rs` — SUMMARY generation
+- `crates/vox-doc-pipeline/src/main.rs` — Documentation linter and corpus export
 - `.github/workflows/docs-deploy.yml` — docs deploy integration
 
 
