@@ -1329,11 +1329,13 @@ async function resetBetweenShots(page: Page): Promise<void> {
 }
 
 const SEEDED_STATE = 'pass1-seeded';
+/** A `retired-*` shot keeps its committed images; its panel no longer exists to capture. */
+const LIVE_SHOTS = MANIFEST.shots.filter((s) => !s.state.startsWith('retired-'));
 const ONLY = (process.env.VOX_TOUR_ONLY ?? '')
   .split(',')
   .map((id) => id.trim())
   .filter(Boolean);
-const SELECTED_SHOTS = ONLY.length ? MANIFEST.shots.filter((s) => ONLY.includes(s.id)) : MANIFEST.shots;
+const SELECTED_SHOTS = ONLY.length ? LIVE_SHOTS.filter((s) => ONLY.includes(s.id)) : LIVE_SHOTS;
 const SELECTED_CAPTURES = SELECTED_SHOTS.reduce((n, s) => n + s.themes.length, 0);
 
 test.use({
@@ -1354,7 +1356,7 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
 
     const shotIds = MANIFEST.shots.map((s) => s.id);
     expect(
-      MANIFEST.shots.filter((s) => !choreographyFor(s)).map((s) => s.id),
+      LIVE_SHOTS.filter((s) => !choreographyFor(s)).map((s) => s.id),
       'manifest shots[] with no SHOT_CHOREOGRAPHY entry and a non-default state (only `default` shots get genericSurface)',
     ).toEqual([]);
     expect(
@@ -1388,7 +1390,7 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
     const reportPath = join(OUT_DIR, 'cv-report.json');
     // The Pass-1 frame is deliberately defective (seeded), so it is not a CV-report record.
     const known = new Set(
-      MANIFEST.shots
+      LIVE_SHOTS
         .filter((s) => s.state !== SEEDED_STATE)
         .flatMap((s) => s.themes.map((t) => `${s.id}-${t}`)),
     );
