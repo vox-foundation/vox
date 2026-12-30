@@ -1,6 +1,6 @@
 # Phase 646 Summary: High-res screenshot SSOT and autonomous freshness
 
-Branch `docs/646-screenshot-ssot-plans` (worktree `/Users/brbrainerd/dev/vox-wt-646`), plans 646-01 to 646-07, nothing pushed. Per-plan detail: `646-0N-SUMMARY.md`.
+Branch `docs/646-screenshot-ssot-plans` (worktree `/workspace/dev/vox-wt-646`), plans 646-01 to 646-07, nothing pushed. Per-plan detail: `646-0N-SUMMARY.md`.
 
 ## Delivered against the requirements
 

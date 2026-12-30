@@ -79,7 +79,7 @@ This inventory anchors the ASR-primary broad-wave speech-to-code audit. A surfac
 
 - Streaming server: `crates/vox-oratio/src/serve.rs`, feature `serve`, expects s16le mono 16 kHz chunks.
 - HTTP audio: `examples/oratio/codexAudioTranscribe.ts` and `contracts/codex-api.openapi.yaml` describe `/api/audio/*`, but no `crates/vox-audio-ingress` exists in this checkout.
-- Env drift: `contracts/config/env-vars.v1.yaml` still assigns `VOX_ORATIO_STREAM_MAX_BUFFER_MS` and `VOX_ORATIO_WORKSPACE` to `vox-audio-ingress`.
+- Env drift (closed): `VOX_ORATIO_STREAM_MAX_BUFFER_MS` and `VOX_ORATIO_WORKSPACE` were removed from `contracts/config/env-vars.v1.yaml`; no code read them.
 
 ## Audit Consequences
 

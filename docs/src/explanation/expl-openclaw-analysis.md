@@ -14,7 +14,7 @@ code_anchors:
 ---
 # OpenClaw Competitive Analysis
 
-> **Canonical definition (Vox docs):** OpenClaw is an **open-source TypeScript agent platform**—a self-hosted gateway connecting chat platforms to LLMs with local tool access. **ClawHub** denotes its public **skills marketplace** (community skill bundles and discovery). Vox does not ship OpenClaw; integration is via **`vox openclaw`** (CLI, feature **`ars`**) and **`vox_skills::OpenClawClient`**. The short glossary entry cross-links here as SSOT.
+> **Canonical definition (Vox docs):** OpenClaw is an **open-source TypeScript agent platform**—a self-hosted gateway connecting chat platforms to LLMs with local tool access. **ClawHub** denotes its public **skills marketplace** (community skill bundles and discovery). Vox does not ship OpenClaw; integration is via **`vox openclaw`** (CLI, feature **`ars`**) and **`vox_openclaw_runtime::openclaw::OpenClawClient`**. The short glossary entry cross-links here as SSOT.
 >
 > **Status**: Research document — Feb 2026
 >

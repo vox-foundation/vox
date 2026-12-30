@@ -23,7 +23,7 @@ When changing what users type at `vox …`, treat these artifacts as one pipelin
 |-------|----------|----------------|
 | Human SSOT | `contracts/operations/catalog.v1.yaml` | Edit CLI rows under each operation's `cli:` block (`path`, `handler_rust`, `latin_ns`, …). |
 | Generated registry | `contracts/cli/command-registry.yaml` | Regenerate with **`vox ci operations-sync --target cli --write`** (do not hand-edit except via bootstrap workflows documented elsewhere). |
-| Embedded registry | `crates/vox-cli/src/command_contract.rs` (`include_str!`) | Rebuilt when the YAML changes (see `crates/vox-cli/build.rs` rerun-if-changed). |
+| Embedded registry | `crates/vox-cli-core/src/command_contract.rs` (`include_str!`) | Rebuilt when the YAML changes. |
 | Runtime parse tree | `crates/vox-cli/src/lib.rs` (`VoxCliRoot` / `Cli`) | Keep user-visible paths aligned with registry rows; dispatch lives in `cli_dispatch/` (including Latin lane rewrites). |
 | Discoverability output | `crates/vox-cli/src/command_catalog.rs` | Derived from the live **clap** tree — registry parity alone does not prove nested dispatch works. |
 | Compliance gate | **`vox ci command-compliance`** | Validates registry ↔ docs ↔ `lib.rs` ↔ compilerd/dei surfaces ↔ MCP ↔ capability rows (see table below). |

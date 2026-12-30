@@ -31,9 +31,9 @@ depend on `vox-mcp-registry` and `vox-orchestrator-d` / `vox-gui` reach it throu
 
 ## Branch / worktree
 
-- Worktree: `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles`, branch
+- Worktree: `/workspace/dev/vox/.worktrees/capability-profiles`, branch
   `feat/capability-profiles`, based on `origin/main`.
-- Never edit `/Users/brbrainerd/dev/vox` (main checkout) — it holds another session's uncommitted
+- Never edit `/workspace/dev/vox` (main checkout) — it holds another session's uncommitted
   model-bench WIP in `crates/vox-orchestrator/src/models/**`, `crates/vox-orchestrator-mcp/src/http_gateway/dashboard_api.rs`, `crates/vox-gui/**`.
 
 ## Types (crate `vox-mcp-registry`)

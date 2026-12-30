@@ -16,9 +16,9 @@ RN-codegen fix landed this cycle was verified visually and interactively:
 | What | Evidence |
 |---|---|
 | App compiles + bundles (Metro → Hermes 3 MB `.hbc`) | `npx expo export` succeeds |
-| Home screen renders natively (heading, subtitle, styled buttons) | `assets/mobile-proof-2026/home-screen.png` |
-| Interactivity: `useState` + `onPress` + `set_x` rewrite | counter `0 → 3` after taps — `assets/mobile-proof-2026/home-counter-3.png` |
-| Navigation: `link(href)` → expo-router `<Link>` | tap "Timeline" routes `index → timeline` — `assets/mobile-proof-2026/timeline-screen.png` |
+| Home screen renders natively (heading, subtitle, styled buttons) | [home-screen.png](../assets/mobile-proof-2026/home-screen.png) |
+| Interactivity: `useState` + `onPress` + `set_x` rewrite | counter `0 → 3` after taps — [home-counter-3.png](../assets/mobile-proof-2026/home-counter-3.png) |
+| Navigation: `link(href)` → expo-router `<Link>` | tap "Timeline" routes `index → timeline` — [timeline-screen.png](../assets/mobile-proof-2026/timeline-screen.png) |
 | Lifecycle: `on mount:` async load (awaited) | Timeline shows "Events stored: 0" (the awaited `health_event_count()` result) |
 | Cross-component import | `NavBar` renders on every screen |
 

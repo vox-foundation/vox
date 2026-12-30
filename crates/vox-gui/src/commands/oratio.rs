@@ -140,19 +140,39 @@ pub async fn oratio_transcribe(
     seconds: f32,
     domain_mode: Option<String>,
 ) -> Result<TranscribeResultDto, String> {
+    let started = std::time::Instant::now();
     #[cfg(feature = "oratio")]
-    {
-        imp::capture_and_transcribe(seconds, domain_mode).await
-    }
+    let res = imp::capture_and_transcribe(seconds, domain_mode).await;
     #[cfg(not(feature = "oratio"))]
-    {
+    let res = {
         let _ = (seconds, domain_mode);
         Err(
             "this build of vox-gui was compiled without the `oratio` feature; \
              rebuild with `--features oratio` to enable desktop speech-to-text"
                 .to_string(),
         )
-    }
+    };
+    let ms = started.elapsed().as_millis() as u64;
+    let duration_bucket = if ms < 1_000 {
+        "lt1s"
+    } else if ms < 5_000 {
+        "1_to_5s"
+    } else if ms < 30_000 {
+        "5_to_30s"
+    } else if ms < 300_000 {
+        "30s_to_5m"
+    } else {
+        "gt5m"
+    };
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::AxisUsage(
+        vox_telemetry::AxisUsageEvent {
+            surface_view: "oratio".to_string(),
+            action_kind: "oratio_transcribe".to_string(),
+            outcome: if res.is_ok() { "success" } else { "error" }.to_string(),
+            duration_bucket: duration_bucket.to_string(),
+        }
+    ));
+    res
 }
 #[cfg(all(test, feature = "oratio"))]
 mod tests {

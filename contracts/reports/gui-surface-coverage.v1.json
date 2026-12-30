@@ -6313,6 +6313,7 @@
     "suggest_evidence_improvements",
     "suggest_model_for_task",
     "switch_account",
+    "telemetry_record_axis_usage",
     "term_agent_cancel",
     "term_agent_explain_fix",
     "term_agent_prompt",

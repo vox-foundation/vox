@@ -34,7 +34,7 @@ Provide the deterministic simulation runtime primitives required by the `idle-sk
 ## Lessons
 
 ### Verified in [crates/vox-compiler/src/feature_matrix.rs](file:///Users/br...
-Verified in [`crates/vox-compiler/src/feature_matrix.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-compiler/src/feature_matrix.rs) via `DecoratorParitySummary`, `decorator_parity_summary()`, and `is_ladder_proven_decorator` (promoting `Form` and `RateLimit`).
+Verified in [`crates/vox-compiler/src/feature_matrix.rs`](file:///workspace/dev/vox/crates/vox-compiler/src/feature_matrix.rs) via `DecoratorParitySummary`, `decorator_parity_summary()`, and `is_ladder_proven_decorator` (promoting `Form` and `RateLimit`).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 69-VERIFICATION.md

@@ -35,9 +35,35 @@ async fn main() {
 
     // Whisper STT reaches vox-plugin-speech through the plugin host (loaded lazily on first use).
     commands::speech_plugin_backend::register();
-    vox_db::telemetry_sink::init_process_telemetry(None);
 
     let args: Vec<String> = std::env::args().collect();
+    let is_headless_or_manifest = args
+        .iter()
+        .any(|arg| arg == "--drive-headless" || arg == "--print-action-manifest-json");
+    if !is_headless_or_manifest {
+        vox_telemetry::config::activate_surface_telemetry("axis_gui");
+        let spool_root = vox_telemetry_otlp::spool::canonical_spool_root();
+        let spool_sink = std::sync::Arc::new(vox_telemetry_otlp::spool::SpoolSink::new(
+            spool_root.clone(),
+            "axis_gui",
+        ));
+        let composite =
+            std::sync::Arc::new(vox_telemetry::CompositeRecorder::new(vec![spool_sink]));
+        vox_telemetry::set_global_recorder(composite);
+
+        struct AxisSpoolDrainer(std::path::PathBuf);
+        #[async_trait::async_trait]
+        impl vox_orchestrator::orch_daemon::autonomic_worker::SpoolDrainer for AxisSpoolDrainer {
+            async fn drain_once(&self) -> anyhow::Result<usize> {
+                vox_telemetry_otlp::upload::upload_pending_otlp_auto(&self.0)
+                    .await
+                    .map_err(anyhow::Error::from)
+            }
+        }
+        vox_orchestrator::orch_daemon::autonomic_worker::register_global_spool_drainer(
+            std::sync::Arc::new(AxisSpoolDrainer(spool_root)),
+        );
+    }
     if args.iter().any(|arg| arg == "--drive-headless") {
         if let Err(err) = drive::headless::run_stdio() {
             eprintln!("{err}");
@@ -269,6 +295,7 @@ async fn main() {
             commands::telemetry::set_account_telemetry_opt_in,
             commands::telemetry::rotate_account_telemetry_id,
             commands::telemetry::preview_telemetry_spool,
+            commands::telemetry::telemetry_record_axis_usage,
             commands::harness::get_task_diff,
             commands::graphify::vox_graphify_status,
             commands::harness::list_repo_files,

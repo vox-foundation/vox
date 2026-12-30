@@ -21,7 +21,7 @@ status: all_fixed
 - Skipped: 0
 - Info: IN-04 is resolved as a side effect of WR-01. IN-01, IN-02 and IN-03 are not trivial and were left alone.
 
-Worktrees were disabled (`workflow.use_worktrees: false`). Every fix and every verification ran in the main checkout `/Users/brbrainerd/dev/vox-voxdiagram` on `milestone/v1.7-voxdiagram`. The review itself was committed first as `aa5c5de3f`.
+Worktrees were disabled (`workflow.use_worktrees: false`). Every fix and every verification ran in the main checkout `/workspace/dev/vox-voxdiagram` on `milestone/v1.7-voxdiagram`. The review itself was committed first as `aa5c5de3f`.
 
 ## Fixed Issues
 

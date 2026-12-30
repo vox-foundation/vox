@@ -20,9 +20,9 @@ completed: 2026-10-15
 # Phase 50 Plan 01: Terminal Security Levels L1..L5 & Control Handoff Engine Summary
 
 ## Accomplishments
-- Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/host.rs).
+- Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/host.rs).
 - Enforced `TermSecurityLevel::allows_agent_command` on `BlockOrigin::Agent` submissions and automatic `Autopilot -> Manual` drop whenever a user submits a command or types raw PTY bytes.
-- Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
+- Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
 
 ## Verification
 - `cargo --config 'build.rustc-wrapper=""' test -p vox-terminal-core` -> `43 passed; 0 failed`.

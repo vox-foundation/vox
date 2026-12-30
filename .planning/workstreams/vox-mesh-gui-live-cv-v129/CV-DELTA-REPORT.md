@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27
 **Workstream:** `vox-mesh-gui-live-cv-v129` (Phases `730–734`)
-**Concept Art:** `/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg`
+**Concept Art:** `/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg`
 **UI Review:** [`phases/734-multi-phase-cv-flywheel-and-chaos-gate/734-UI-REVIEW.md`](phases/734-multi-phase-cv-flywheel-and-chaos-gate/734-UI-REVIEW.md) (**23/24**, 0 Blockers)
 **DDD + Codex Audit:** [`DOUBT-AUDIT.md`](DOUBT-AUDIT.md) (`CRIT-01..09` + `CODEX-01..04` all reconciled)
 
@@ -17,7 +17,7 @@
 | **Node Lifecycle & Safety** | No `paused` state, RAM-only mutations, no self-node guard | Distinct `NodeRecord.paused`, persisted `NodeOverrideStore` surviving heartbeats/restarts, `PopuliHttpClient::admin_pause`, self-node guard disabling `Pause`/`Drain`/`Remove` on local host |
 | **Themes & Guards** | Unaudited for `arcane`+`void` parity | Zero raw hexes, zero `<pre>` tags, zero emojis/dingbats, zero `"Clutch"` labels, `axeViolations: 0` (critical/serious), `outerOverflowPx <= 1` across `1440×900`, `1280×800`, `900×600`, `768×1024` |
 
-## Screenshot Manifest (`/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/cv-flywheel/`)
+## Screenshot Manifest (`/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/cv-flywheel/`)
 
 - **Baseline:** `baseline-1440x900.png`, `baseline-1280x800.png`, `baseline-900x600.png`
 - **Phase A (Dual-Theme):** `v2-phaseA-arcane-1440x900.png`, `v2-phaseA-void-1440x900.png`, `v2-phaseA-void-1280x800.png`, `v2-phaseA-void-768x1024.png` (plus `arcane` equivalents)
@@ -39,7 +39,7 @@
   - `vox ci crate-edges`: **`OK (677 live in-tree edges within baseline)`**
   - `vox ci gui-cli-claims`: **0 findings in `Populi/` or `Mesh/`** (1 pre-existing finding in `RepositoryProbeGrid.tsx:100`)
   - Static UI guards (`ipcBoundaries`, `noRawNativeControlsGuard`, `toastBodyGuard`, `zeroEmojiAndDingbat`): **0 findings in any `Populi/`, `Mesh/`, or `Onboarding/` file**
-- **Known prebuilt `vox` binary lags:** `capability-index --write` and `gui-tour-parity --write-fingerprint` exited `1` because `/Users/brbrainerd/.cargo/bin/vox` (`fc663c7b3`) precedes schema updates in `two-way-parity-ratchet.v1.json` and `tour-manifest.v1.json`. Refresh `vox` from source before running those two CI generators.
+- **Known prebuilt `vox` binary lags:** `capability-index --write` and `gui-tour-parity --write-fingerprint` exited `1` because `/workspace/.cargo/bin/vox` (`fc663c7b3`) precedes schema updates in `two-way-parity-ratchet.v1.json` and `tour-manifest.v1.json`. Refresh `vox` from source before running those two CI generators.
 
 ## Post-Review Update — Streamlined Admin UX & Security Hardening (`CR-734-01..15`)
 

@@ -72,8 +72,8 @@ Merged pending spool files into standard OTLP/HTTP ExportLogsServiceRequest batc
 
 ---
 
-### Staged server/telemetry/ into /Users/brbrainerd/dev/vox-ops/legacy-click...
-Staged server/telemetry/ into /Users/brbrainerd/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace.
+### Staged server/telemetry/ into /workspace/dev/vox-ops/legacy-click...
+Staged server/telemetry/ into /workspace/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace.
 
 **Rationale:** Explicit decision recorded in summary frontmatter.
 **Source:** 89-02-SUMMARY.md
@@ -105,7 +105,7 @@ Unified `vox telemetry preview [--spool <PATH>] [--limit <N>] [--format json|tab
 ---
 
 ### Staged server/telemetry/ and contracts/telemetry/collection-taxonomy.v1....
-Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/Users/brbrainerd/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
+Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/workspace/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 89-02-SUMMARY.md
@@ -153,7 +153,7 @@ Added `multi_surface_model_router_and_db_shape_audit` in `crates/vox-orchestrato
 ## Lessons
 
 ### Location: [crates/vox-telemetry-otlp/src/upload.rs](file:///Users/brbrai...
-**Location:** [`crates/vox-telemetry-otlp/src/upload.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-telemetry-otlp/src/upload.rs)
+**Location:** [`crates/vox-telemetry-otlp/src/upload.rs`](file:///workspace/dev/vox/crates/vox-telemetry-otlp/src/upload.rs)
 
 **Context:** Surfaced in structured phase code review.
 **Source:** 89-REVIEW.md

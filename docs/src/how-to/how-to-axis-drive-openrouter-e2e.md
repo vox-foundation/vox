@@ -30,7 +30,7 @@ from the environment; configure the canonical
 `SecretId::OpenRouterApiKey` and inspect it with:
 
 ```bash
-vox secrets doctor
+vox secrets status
 ```
 
 The script prints a summary JSON object only after `reply_ok` succeeds. A
@@ -40,7 +40,7 @@ non-error assistant bubble, and a `submit_ok` event for the final turn.
 ## Troubleshooting
 
 - A missing selectable model means the OpenRouter secret is unavailable or
-  provider status could not be loaded. Run `vox secrets doctor`.
+  provider status could not be loaded. Run `vox secrets status`.
 - Step 0 stops a prior Drive session and best-effort kills a foreign
   `vox-orchestrator-d` so the GUI refuses adopt and spawns under
   `VOX_GUI_DRIVE=1` with the vault path + cloud keys. If `orch_fresh` is

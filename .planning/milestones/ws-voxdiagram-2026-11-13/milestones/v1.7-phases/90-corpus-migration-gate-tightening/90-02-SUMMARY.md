@@ -96,7 +96,7 @@ Populi: the state diagram imports as a `graph` with `start`/`end` terminal nodes
 
 ## Contact-sheet review (every PNG read)
 
-PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/b3/` and `b4/` (`<stem>.png` and `<stem>-column.png`, 8 each).
+PNGs under `/workspace/dev/vox-voxdiagram/target/vd-migration/b3/` and `b4/` (`<stem>.png` and `<stem>-column.png`, 8 each).
 
 | stem | doc:line | Mermaid shows | VoxDiagram shows | defects | disposition |
 |---|---|---|---|---|---|

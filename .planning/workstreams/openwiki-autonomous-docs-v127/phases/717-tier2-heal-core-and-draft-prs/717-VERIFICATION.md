@@ -7,7 +7,7 @@ requirements: [HEAL-01, HEAL-02, HEAL-03, HEAL-04]
 
 # Phase 717 Verification
 
-All automated checks passed in `/Users/brbrainerd/dev/vox-wt-openwiki-v127`:
+All automated checks passed in `/workspace/dev/vox-wt-openwiki-v127`:
 - `vox-doc-pipeline`: `201/201` tests (pre-remediation) + `8` `llm_verifier` + `15` `openwiki_heal` post-remediation; `clippy --tests -- -D warnings` exit `0`.
 - `vox-db`: `kb_heal_proposals` `2/2` passed.
 - `vox-search`: `promotion` `11/11` passed.

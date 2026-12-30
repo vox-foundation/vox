@@ -91,7 +91,7 @@ All training records conform to `TrainingRecordV2` (`schema_version = "vox.train
    - `ProviderType::VoxLocal` and `ProviderType::PopuliMesh` receive a first-class `0.92` local latency score fallback in `latency_score`.
    - `MensCatalog::refresh` and `ModelRegistry::register_mens_local_candidates` populate full 5-spoke `StrengthTag`s (`Generalist`, `Codegen`, `UiCodegen`, `Parsing`, `Debugging`, `Review`, `Security`, `Logic`, `InterAgent`, `Planning`) and `ModelCapabilities` (`supports_json`, `supports_jsonl`, `supports_tool_use`, `supports_native_tools`, `supports_reasoning`, `writes_vox`, `latency_p50_ms: Some(140)`).
    - `ModelRegistry::register_calibrated_mens_adapter` ingests `MensAdapterRegistryEntry`, populates `BenchEvidence` (`ModelConfidence::Confirmed`), `ModelScore`, and `arm_stats`, and `ModelRegistry::route_spoke_task(spoke)` routes all five `SpokeKind` tasks to the calibrated Mens adapter.
-2. **CLI Surfaces (`crates/vox-cli/src/commands/model/eval.rs`, `crates/vox-ml-cli/src/commands/mens/populi/mens_tail_subcommands.rs`)**:
+2. **CLI Surfaces (`crates/vox-cli/src/commands/model/mod.rs`, `crates/vox-ml-cli/src/commands/mens/populi/mens_tail_subcommands.rs`)**:
    - `vox model eval --mens-five-spokes [--flywheel-burnin] [--write-contracts]` executes the 25-problem 5-spoke before/after evaluation, verifies Axis `ModelRegistry` routing across all 5 spokes, and renders the Markdown delta table.
    - `vox mens eval-gate --five-spokes` runs the 5-spoke promotion gate and writes `mens_spoke_scorecard.json`.
 3. **Axis GUI Surface (`crates/vox-gui/src/commands/mens_run_reports.rs`, `MensTrainingView.tsx`)**:

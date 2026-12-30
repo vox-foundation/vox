@@ -51,7 +51,7 @@ This runbook covers **two** native paths:
 5. **Acceptance**: first log lines show **finite** loss; optional **`--qlora-ce-last-k 4`** for a stronger suffix LM signal (see SSOT).
 6. Thin wrapper (optional): [`scripts/mens/train_dogfood.vox`](../../../scripts/mens/train_dogfood.vox).
 
-- **Merge (Candle)**: in-tree **`vox mens merge-qlora`** (alias **`merge-adapter`**) or **`vox schola merge-qlora`** — same merge surface; produces **f32 safetensors** subsets — not Burn `*.bin`. See the SSOT train → merge → serve table in [`mens-training.md`](../reference/mens-training.md). **`vox mens serve` (Burn)** loads LoRA or merged **Burn** checkpoints; it does **not** load Candle merge-qlora safetensors. For querying merged QLoRA weights, use an external stack (e.g. export to HF/Ollama) or keep the **adapter** path your inference tool supports.
+- **Merge (Candle)**: in-tree **`vox mens merge-qlora`** (alias **`merge-adapter`**); produces **f32 safetensors** subsets — not Burn `*.bin`. See the SSOT train → merge → serve table in [`mens-training.md`](../reference/mens-training.md). To query a trained model locally, run **`vox mens serve --model <run_dir>`** on the training run directory (see [Mens local serving](../reference/mens-serving-ssot.md)). For merged weights, use an external stack (e.g. export to HF/Ollama).
 
 ## Burn LoRA path (non-Qwen or GPT-2-shaped HF)
 
@@ -174,13 +174,13 @@ uv run --project scripts render-model-card --run-dir mens/runs/v1
 
 Use this before claiming a full dogfood run is complete (CI cannot substitute for your GPU box).
 
-**Cursor / agents:** full **`vox ci mens-gate`** can exceed tool timeouts — use **`pwsh scripts/populi/release_training_gate.ps1 -Detach`** and tail **`target/mens-gate-logs/`** (see [mens-training.md](../reference/mens-training.md)).
+**Cursor / agents:** full **`vox ci mesh-gate`** can exceed tool timeouts — run **`vox run scripts/mens/gate_safe.vox`** instead (see [mens-training.md](../reference/mens-training.md)).
 
 1. **Corpus**: `mens corpus pairs` → **`target/dogfood/train.jsonl`**; `mens corpus mix --config mens/config/mix.yaml` → **`target/dogfood/train_mixed.jsonl`** (the trainer reads it with the default `--data-dir`; never copy it over `train.jsonl`).
 2. **Build**: **`cargo vox-cuda-release`** natively from a `vcvars64.bat` loaded interactive terminal (`nvcc` relies on absolute discovery and crashes in subshells).
 3. **Train**: `vox mens train --backend qlora --tokenizer hf --preset qwen_4080_16g` (or **`--preset 4080`**, same profile) + `--model`, `--data-dir`, `--output-dir`, `--device cuda`; keep `--qlora-require-full-proxy-stack` on for strict native shard completeness.
 4. **Artifacts**: Confirm **`candle_qlora_adapter.safetensors`**, **`candle_qlora_adapter_meta.json`**, **`populi_adapter_manifest_v3.json`**, **`training_manifest.json`**, **`telemetry.jsonl`** under the output dir.
-5. **Merge / serve**: Candle merge is **`vox schola merge-qlora`** (f32 shard subsets); **`vox mens serve`** stays Burn-only — see SSOT [Merge / export](../reference/mens-training.md#merge--export--inference).
+5. **Merge / serve**: Candle merge is **`vox mens merge-qlora`** (f32 shard subsets); **`vox mens serve`** serves a QLoRA run directory directly — see SSOT [Merge / export](../reference/mens-training.md#merge--export--inference).
 6. **Optional automation**: [`scripts/mens/train_dogfood.vox`](../../../scripts/mens/train_dogfood.vox) documents the native-tier dogfood entrypoint; see [scripts/README.md](../../../scripts/README.md).
 
 ## See Also

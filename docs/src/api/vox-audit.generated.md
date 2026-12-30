@@ -102,7 +102,7 @@ per-subcommand `gate` / `corpus` / `block_ga` / `cost_metered` fields.
 
 | Trait | Description |
 |---|---|
-| `Subcommand` | Trait every `vox audit <thing>` subcommand implements.  The umbrella runner (`vox audit all`) iterates over registered subcommands in `CrlGate::all()` order and aggregates their outcomes into a combined report at `contracts/reports/audit-all/<date>.json`. |
+| `Subcommand` | Trait every `vox-audit <thing>` subcommand implements.  The umbrella runner (`vox-audit all`) iterates over registered subcommands in `CrlGate::all()` order and aggregates their outcomes into a combined report at `contracts/reports/audit-all/<date>.json`. |
 
 ### Functions
 
@@ -175,7 +175,7 @@ graph {
 | `fn` | `workspace_root` | `pub fn workspace_root() -> std::path::PathBuf` | [`crates/vox-audit/src/lib.rs#L177-L196`](../../../crates/vox-audit/src/lib.rs#L177-L196) | Workspace-root locator: walks up from `CARGO_MANIFEST_DIR` looking for the top-level Cargo.toml that contains `[workspace]`. Used by subcommands to resolve contract paths. |
 | `struct` | `CommonArgs` | `pub struct CommonArgs` | [`crates/vox-audit/src/lib.rs#L200-L214`](../../../crates/vox-audit/src/lib.rs#L200-L214) | Common arguments shared by every subcommand. |
 | `struct` | `RunOutcome` | `pub struct RunOutcome` | [`crates/vox-audit/src/lib.rs#L232-L235`](../../../crates/vox-audit/src/lib.rs#L232-L235) | One run outcome: the report and the exit code the binary should return. |
-| `trait` | `Subcommand` | `pub trait Subcommand: Send + Sync` | [`crates/vox-audit/src/lib.rs#L242-L253`](../../../crates/vox-audit/src/lib.rs#L242-L253) | Trait every `vox audit <thing>` subcommand implements.  The umbrella runner (`vox audit all`) iterates over registered subcommands in `CrlGate::all()` order and aggregates their outcomes into a combined report at `contracts/reports/audit-all/<date>.json`. |
+| `trait` | `Subcommand` | `pub trait Subcommand: Send + Sync` | [`crates/vox-audit/src/lib.rs#L242-L253`](../../../crates/vox-audit/src/lib.rs#L242-L253) | Trait every `vox-audit <thing>` subcommand implements.  The umbrella runner (`vox-audit all`) iterates over registered subcommands in `CrlGate::all()` order and aggregates their outcomes into a combined report at `contracts/reports/audit-all/<date>.json`. |
 | `fn` | `registry` | `pub fn registry() -> Vec<Box<dyn Subcommand>>` | [`crates/vox-audit/src/lib.rs#L259-L279`](../../../crates/vox-audit/src/lib.rs#L259-L279) | Build the canonical registry of subcommands (2 CR-F foundation gates + 9 CR-L gates + 1 tooling gate).  Order matches `CrlGate::all()` and `contracts/ci/vox-audit-contract.v1.yaml` §subcommands. Tooling gates appear after the CR-L block. |
 | `fn` | `gate_from_name` | `pub fn gate_from_name(name: &str) -> Option<CrlGate>` | [`crates/vox-audit/src/lib.rs#L282-L284`](../../../crates/vox-audit/src/lib.rs#L282-L284) | Resolve a [`CrlGate`] from a stable thing-name string. |
 | `fn` | `run_gate` | `pub fn run_gate(gate: CrlGate, args: &CommonArgs) -> RunOutcome` | [`crates/vox-audit/src/lib.rs#L292-L302`](../../../crates/vox-audit/src/lib.rs#L292-L302) | Run a single subcommand by gate, returning its outcome.  Emits a `vox.audit.run` telemetry event for every invocation per `contracts/ci/vox-audit-contract.v1.yaml` §telemetry (A11, ratified 2026-05-15). `record_event!` is a no-op when no recorder is registered, so the emission adds zero cost to non-instrumented runs. |

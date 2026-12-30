@@ -271,7 +271,7 @@ In `crates/vox-orchestrator-mcp/src/chat_tools/chat/agent_loop.rs`, change `fn r
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events > target/turn-trace-t1-red.txt 2>&1; tail -20 target/turn-trace-t1-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events > target/turn-trace-t1-red.txt 2>&1; tail -20 target/turn-trace-t1-red.txt`
 Expected: FAIL to compile — `couldn't read ... contracts/gui/turn-event-kinds.v1.json`. Any other compile error is a STOP.
 
 - [ ] **Step 3: Create the contract.** Create `contracts/gui/turn-event-kinds.v1.json` with exactly:
@@ -339,7 +339,7 @@ Expected: FAIL to compile — `couldn't read ... contracts/gui/turn-event-kinds.
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events 2>&1 | tail -15`
 Expected: `3 passed`.
 
 - [ ] **Step 5: Mutation proofs.** Save a copy: `cp contracts/gui/turn-event-kinds.v1.json target/turn-trace-contract.bak`.
@@ -622,7 +622,7 @@ mod routing_tests {
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::provenance > target/turn-trace-t2a-red.txt 2>&1; timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events >> target/turn-trace-t2a-red.txt 2>&1; tail -30 target/turn-trace-t2a-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::provenance > target/turn-trace-t2a-red.txt 2>&1; timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events >> target/turn-trace-t2a-red.txt 2>&1; tail -30 target/turn-trace-t2a-red.txt`
 Expected: both FAIL to compile — `cannot find function resolved_from` / `cannot find type ResolvedFrom` / `PricingSource` not in scope, and `cannot find function routing_decision_event` / `test_spec` / `routing_reason`.
 
 - [ ] **Step 4: Implement provenance.** Insert above `#[cfg(test)]` in `provenance.rs`:
@@ -787,7 +787,7 @@ pub(crate) fn test_spec(
 
 - [ ] **Step 6: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::provenance 2>&1 | tail -8; timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::provenance 2>&1 | tail -8; timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events 2>&1 | tail -20`
 Expected: provenance `5 passed`; `turn_events` all pass (9 `routing_tests` + 3 `contract_tests`; `routing_decision` is still `planned` and `produced` has no arm for it). A `dead_code` warning for `routing_decision_event` / `routing_reason` is expected until Task 2b.
 
 - [ ] **Step 7: Mutation proofs.** (a) In `provenance.rs` delete the line `(_, PricingSource::Bootstrap) => ResolvedFrom::Bootstrap,`; run `timeout 1500s cargo test -p vox-orchestrator --lib models::provenance > target/turn-trace-t2a-mutant-a.txt 2>&1`; confirm `a_bootstrap_priced_cloud_spec_comes_from_the_bootstrap_file ... FAILED`; restore. (b) In `routing_reason` delete the line `Some(r) if r.starts_with("Fallback: requested") => FALLBACK_REASON,`; run `timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_events > target/turn-trace-t2a-mutant-b.txt 2>&1`; confirm `a_hostile_requested_id_is_never_echoed ... FAILED`; restore. (c) Replace `SelectionSource::UserOverride => "Your pick",` with `SelectionSource::UserOverride => rationale.unwrap_or("Your pick"),`; run into `target/turn-trace-t2a-mutant-c.txt`; confirm `a_hostile_requested_id_is_never_echoed ... FAILED`; restore. (d) Replace `if let Some(mode) = mode {` with `if let Some(mode) = mode.or(Some(ClutchProfile::Efficiency)) {`; run into `target/turn-trace-t2a-mutant-d.txt`; confirm `without_a_composer_mode_there_is_no_mode_or_objective ... FAILED`; restore. `git diff --stat` lists only `models/mod.rs` and `turn_events.rs` among tracked files (plus the new `provenance.rs`).
@@ -1045,7 +1045,7 @@ and replace the body of `standalone_events` with:
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events turn_trace_tests > target/turn-trace-t2b-red.txt 2>&1; tail -30 target/turn-trace-t2b-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events turn_trace_tests > target/turn-trace-t2b-red.txt 2>&1; tail -30 target/turn-trace-t2b-red.txt`
 Expected (compiles, fails on behaviour): `a_default_path_turn_starts_with_exactly_one_routing_decision ... FAILED` and `a_turn_without_a_composer_mode_claims_no_mode ... FAILED` (no routing event: `message.rs` is not wired), and `every_contract_example_equals_what_rust_emits ... FAILED` with "routing_decision has a Rust producer now". If either wiring test passes here, STOP: something else already emits the event.
 
 - [ ] **Step 3: Wire `try_run_agent_turn`.** In `message.rs`, directly after the line `let selection_reason = choice.rationale;` insert:
@@ -1082,7 +1082,7 @@ and, in the same function, replace the line `                events: outcome.eve
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events message:: 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events message:: 2>&1 | tail -20`
 Expected: all pass, including every pre-existing `message::tests` test and the two `turn_trace_tests`. A pre-existing test that fails is a STOP (name + assertion). If a wiring test fails only on `reason`, paste the actual value and STOP; do not change the expected string. The `dead_code` warning from Task 2a is gone.
 
 - [ ] **Step 6: Mutation proofs.** (a) Put back `events: outcome.events,` in place of the three-line `std::iter::once(...)` expression; run `timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_trace_tests > target/turn-trace-t2b-mutant-a.txt 2>&1`; confirm both wiring tests FAIL; restore. (b) Replace `clutch.and_then(vox_orchestrator::mode::ClutchProfile::from_label),` with `Some(vox_orchestrator::mode::ClutchProfile::Efficiency),`; run into `target/turn-trace-t2b-mutant-b.txt`; confirm both wiring tests FAIL (mode `efficiency` ≠ `genius`; mode present with no clutch); restore. `git diff --stat` lists only this task's files; the contract shows `1 deletion`.
@@ -1191,7 +1191,7 @@ because they are one seam; `typecheck` is the TS check.
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui commands::models > target/turn-trace-t3-red.txt 2>&1; tail -20 target/turn-trace-t3-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui commands::models > target/turn-trace-t3-red.txt 2>&1; tail -20 target/turn-trace-t3-red.txt`
 Expected: FAIL to compile — `cannot find function routing_provenance` and `struct RoutingSummaryDto has no field named family`. A failure inside `tauri-build` about a missing resource path is the fresh-worktree sidecar problem (AGENTS.md "Perennial Bug Patterns"): STOP and say so.
 
 - [ ] **Step 3: Implement.** In `RoutingSummaryDto`, directly after `pub decision_preview: Option<DecisionPreviewDto>,` add:
@@ -1264,7 +1264,7 @@ In `crates/vox-gui/ui/src/types/tauri.ts`, inside `export interface RoutingSumma
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui commands::models 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-gui --bin vox-gui commands::models 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
 Expected: all `commands::models::tests` pass (the three new and every existing one); typecheck exits 0.
 
 - [ ] **Step 5: Mutation proof.** In `routing_provenance` replace `vox_orchestrator::models::provenance::resolved_from(spec).as_str(),` with `"catalog",`; run `timeout 1500s cargo test -p vox-gui --bin vox-gui commands::models > target/turn-trace-t3-mutant.txt 2>&1`; confirm `routing_provenance_marks_a_bootstrap_pick_as_bootstrap ... FAILED`; restore; `git diff --stat` shows only the two files.
@@ -1388,7 +1388,7 @@ describe('turn-event contract (GUI side)', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx > target/turn-trace-t4-red.txt 2>&1; tail -20 target/turn-trace-t4-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx > target/turn-trace-t4-red.txt 2>&1; tail -20 target/turn-trace-t4-red.txt`
 Expected: FAIL — cannot resolve `../../../lib/turnEvents`.
 
 - [ ] **Step 3: Create the validator and label owner.** Create `crates/vox-gui/ui/src/lib/turnEvents.ts`:
@@ -1485,7 +1485,7 @@ export function routingModelLabel(e: TurnEventDto): string {
 
 - [ ] **Step 4: Run; the row must now fail on behaviour.**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx > target/turn-trace-t4-red2.txt 2>&1; tail -40 target/turn-trace-t4-red2.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx > target/turn-trace-t4-red2.txt 2>&1; tail -40 target/turn-trace-t4-red2.txt`
 Expected: exactly these 8 FAIL — `delegation_spawned: its example renders`, `research_milestone: its example renders`, `routing_decision: its example renders`, `skill_activated without skill_id renders nothing`, `tool_receipt without fulfilled renders nothing`, `tool_receipt without verified renders nothing`, `research_milestone never renders its model-supplied query`, `routing_decision without a mode still renders, with no mode text`; every other case passes. A different failure set is a STOP (paste it).
 
 - [ ] **Step 5: Implement the row.** In `ChatTurnEventRow.tsx`:
@@ -1553,7 +1553,7 @@ const CHIP =
 
 - [ ] **Step 6: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx src/components/surfaces/Chat/ChatTurnEventRow.test.tsx 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/turnEventContract.test.tsx src/components/surfaces/Chat/ChatTurnEventRow.test.tsx 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
 Expected: both files pass (every pre-existing `ChatTurnEventRow` test included); typecheck exits 0.
 
 - [ ] **Step 7: Mutation proofs.** (a) Delete the line `  if (!isKnownTurnEvent(event)) return null;`; run the contract test into `target/turn-trace-t4-mutant-a.txt`; confirm the three "without … renders nothing" cases for `skill_id`, `fulfilled` and `verified` FAIL; restore. (b) In the research branch replace `contradictions resolved` with `contradictions resolved · {String(event.query)}`; run into `target/turn-trace-t4-mutant-b.txt`; confirm `research_milestone never renders its model-supplied query` FAILS; restore. `git diff --stat` shows only `ChatTurnEventRow.tsx` among tracked files.
@@ -1760,7 +1760,7 @@ describe('summaryText', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts > target/turn-trace-t5-red.txt 2>&1; tail -15 target/turn-trace-t5-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts > target/turn-trace-t5-red.txt 2>&1; tail -15 target/turn-trace-t5-red.txt`
 Expected: FAIL — cannot resolve `./turnTrace`.
 
 - [ ] **Step 3: Implement.** Create `crates/vox-gui/ui/src/lib/turnTrace.ts`:
@@ -1899,7 +1899,7 @@ export function summaryText(s: TurnTraceSummary): string {
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
 Expected: all pass; typecheck exits 0.
 
 - [ ] **Step 5: Mutation proofs.** (a) Change `(verbosity === 'normal' && needsALook)` to `false`; run into `target/turn-trace-t5-mutant-a.txt`; confirm `default expansion follows verbosity` and `an unverified receipt without a claims verdict is a failed step, not an interrupt` FAIL; restore. (b) In `pushCoalesced` change `if (last && JSON.stringify(last.event) === JSON.stringify(e)) {` to `if (false) {`; run into `target/turn-trace-t5-mutant-b.txt`; confirm `coalesces identical consecutive events into one step with a count` FAILS; restore. (c) In the modelId fallback change `if (summary.modelLabel === null && typeof meta.modelId === 'string'` to `if (typeof meta.modelId === 'string'`; run into `target/turn-trace-t5-mutant-c.txt`; confirm `falls back to the message modelId, plainly, only when no routing decision exists` FAILS; restore. `git diff --stat` shows no tracked-file changes (both files are new).
@@ -2099,7 +2099,7 @@ describe('MessageBubble routing trace (replaces ModelBadge)', () => {
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx src/components/surfaces/Chat/ChatTranscript.test.tsx > target/turn-trace-t6-red.txt 2>&1; tail -30 target/turn-trace-t6-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx src/components/surfaces/Chat/ChatTranscript.test.tsx > target/turn-trace-t6-red.txt 2>&1; tail -30 target/turn-trace-t6-red.txt`
 Expected: `TurnTrace.test.tsx` fails to resolve `./TurnTrace`; in `ChatTranscript.test.tsx` exactly the two new `MessageBubble routing trace` tests fail (no `chat-trace-summary`; and for the hydrated one, the "Assistant" header is hidden because `modelId` is set and `ModelBadge` renders instead). Every other `ChatTranscript` test passes.
 
 - [ ] **Step 4: Implement the component.** Create `TurnTrace.tsx`:
@@ -2263,7 +2263,7 @@ with
 
 - [ ] **Step 7: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/lib 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/lib 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line`
 Expected: all vitest pass; typecheck exits 0; `3 passed` for the Phase 5 trust-chips spec (regression). A trust-chips failure is a STOP (paste the assertion).
 
 - [ ] **Step 8: Mutation proofs.** (a) Change `{trace.interrupts.map((item, i) => (` to `{expanded && trace.interrupts.map((item, i) => (`; run the `TurnTrace.test.tsx` vitest into `target/turn-trace-t6-mutant-a.txt`; confirm `an interrupt shows inline while the trace stays collapsed (quiet)` FAILS; restore. (b) In `ChatTranscript.tsx` change `((message.events?.length ?? 0) > 0 || (message.status === 'done' && !!message.modelId))` to `(message.events?.length ?? 0) > 0`; run the `ChatTranscript.test.tsx` vitest into `target/turn-trace-t6-mutant-b.txt`; confirm `a hydrated reply (modelId and latency, no events) keeps its attribution and the Assistant header` FAILS; restore. (c) Put back `!message.modelId && ` in the Assistant-header condition; run into `target/turn-trace-t6-mutant-c.txt`; confirm the same hydrated test FAILS; restore. `git diff --stat` shows `ChatTranscript.tsx`, `ChatTranscript.test.tsx` and the two deletions only.
@@ -2354,7 +2354,7 @@ describe('ChatTranscript verbosity control', () => {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatVerbosityControl.test.tsx src/components/surfaces/Chat/ChatTranscript.test.tsx > target/turn-trace-t7-red.txt 2>&1; tail -30 target/turn-trace-t7-red.txt`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/ChatVerbosityControl.test.tsx src/components/surfaces/Chat/ChatTranscript.test.tsx > target/turn-trace-t7-red.txt 2>&1; tail -30 target/turn-trace-t7-red.txt`
 Expected: `ChatVerbosityControl.test.tsx` fails to resolve `./ChatVerbosityControl`; the two new `ChatTranscript verbosity control` tests fail (no radio); every other `ChatTranscript` test passes.
 
 - [ ] **Step 3: Implement.** Create `ChatVerbosityControl.tsx`:
@@ -2422,7 +2422,7 @@ In `useChatVerbosity.ts`, replace the doc comment above `export function useChat
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks 2>&1 | tail -12 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks 2>&1 | tail -12 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck`
 Expected: all pass (including `useChatVerbosity.test.ts`); typecheck exits 0.
 
 - [ ] **Step 5: Mutation proof.** Change `onClick={() => onChange(o.value)}` to `onClick={() => {}}`; run the Step 4 vitest into `target/turn-trace-t7-mutant.txt`; confirm `reports the chosen level` and `Verbose opens a clean trace that Normal leaves collapsed, and persists the choice` FAIL; restore; `git diff --stat` shows only this task's files.
@@ -2603,7 +2603,7 @@ test('Verbose opens a clean trace and Quiet closes it, persisting the choice', a
 
 - [ ] **Step 2: Run**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-turn-trace.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line`
+Run: `cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-turn-trace.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line`
 Expected: `6 passed`. Then `ls crates/vox-gui/ui/review-bundle/latest/chat-trace-*.png` lists the three screenshots. Exit 124 is a STOP.
 
 - [ ] **Step 3: Prove the spec sees a collapse bug.** In `TurnTrace.tsx` change `hidden={!expanded}` to `hidden={false}`; run the Step 2 command for `e2e/chat-turn-trace.spec.ts` only into `target/turn-trace-t8-mutant.txt`; confirm `a clean turn shows one collapsed trace row that expands into its steps` FAILS on `toBeHidden`; restore; `git diff --stat` shows no tracked changes.
@@ -2753,7 +2753,7 @@ describe('golden turn (same example the Rust golden test checks)', () => {
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_trace_tests > target/turn-trace-t9-red.txt 2>&1; timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx >> target/turn-trace-t9-red.txt 2>&1; tail -40 target/turn-trace-t9-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_trace_tests > target/turn-trace-t9-red.txt 2>&1; timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx >> target/turn-trace-t9-red.txt 2>&1; tail -40 target/turn-trace-t9-red.txt`
 Expected: the two Task 2b wiring tests pass; `the_golden_turn_matches_the_contract ... FAILED` (right side is `Null`: no `golden_turn` yet); the vitest golden case fails with `contract has no golden_turn`. Save the `left:` value from the panic: Step 4's golden must equal it.
 
 - [ ] **Step 4: Add the golden to the contract.** In `contracts/gui/turn-event-kinds.v1.json` replace the last five lines
@@ -2801,7 +2801,7 @@ If the `left:` value saved in Step 3 differs from these two events in any field 
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events turn_trace_tests 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat 2>&1 | tail -10`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- turn_events turn_trace_tests 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat 2>&1 | tail -10`
 Expected: all pass, including Task 1's contract tests (the new top-level key is ignored by them) and `turnEventContract.test.tsx`.
 
 - [ ] **Step 6: Mutation proof.** In `message_turn_trace_tests.rs` change `const MODEL_ID: &str = "acme/widget-5.5";` to `const MODEL_ID: &str = "acme/widget-5.6";`; run `timeout 1500s cargo test -p vox-orchestrator-mcp --lib turn_trace_tests > target/turn-trace-t9-mutant.txt 2>&1`; confirm `the_golden_turn_matches_the_contract ... FAILED` with `acme/widget-5.6` on the left; restore; `git diff --stat` shows only this task's files, the contract growing by about 25 lines.
@@ -2823,7 +2823,7 @@ git commit -m "test(chat-trace): golden turn proves the engine's events are what
 
 - [ ] `timeout 1500s cargo clippy -p vox-orchestrator -p vox-orchestrator-mcp --all-targets -- -D warnings` and `timeout 1500s cargo clippy -p vox-gui --all-targets -- -D warnings` — clean for touched files.
 - [ ] `timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run` and `timeout 300s pnpm --dir crates/vox-gui/ui typecheck` — all green.
-- [ ] Regenerate the GUI honesty manifest (it lists `ModelBadge.tsx`): `cd /Users/brbrainerd/dev/vox/crates/vox-gui/ui && node scripts/inventory.mjs` (writes `docs/agents/gui-honesty-manifest.json`), then hand-edit `docs/agents/gui-honesty-triage.md`: remove the four `ModelBadge.tsx` rows (lines ~52 and ~195–198 today) and add one row for `TurnTrace.tsx` (summary toggle button, local state, KEEP). Commit both with a message naming this plan.
+- [ ] Regenerate the GUI honesty manifest (it lists `ModelBadge.tsx`): `cd /workspace/dev/vox/crates/vox-gui/ui && node scripts/inventory.mjs` (writes `docs/agents/gui-honesty-manifest.json`), then hand-edit `docs/agents/gui-honesty-triage.md`: remove the four `ModelBadge.tsx` rows (lines ~52 and ~195–198 today) and add one row for `TurnTrace.tsx` (summary toggle button, local state, KEEP). Commit both with a message naming this plan.
 - [ ] `timeout 1500s cargo run -q -p vox-cli -- ci pre-push` (fast tier); regenerate and commit any inventory it names.
 - [ ] Add a row to `docs/src/architecture/where-things-live.md`: "Chat turn trace (turn events, routing decision)" → contract `contracts/gui/turn-event-kinds.v1.json`, producers `crates/vox-orchestrator-mcp/src/chat_tools/chat/{agent_loop,turn_events}.rs`, provenance `crates/vox-orchestrator/src/models/provenance.rs`, GUI `lib/turnEvents.ts` (model/mode label owner), `lib/turnTrace.ts`, `components/surfaces/Chat/TurnTrace.tsx`.
 - [ ] View `review-bundle/latest/chat-trace-{collapsed,expanded,interrupt}.png`.

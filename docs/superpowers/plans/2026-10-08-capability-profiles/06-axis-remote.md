@@ -43,7 +43,7 @@ Copied verbatim from [`00-contracts.md`](./00-contracts.md) §Global constraints
 
 Plan-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
 - **Transport-crypto ledger (`contracts/crypto/transport-providers.v1.json`) is USER-AUTHORIZED-ONLY.** This plan adds no TLS provider. Task 4 contains a STOP checkpoint: if adding the dependencies changes the set of packages in `Cargo.lock`, stop and ask the user.
 - GUI changes must pass `pnpm --dir crates/vox-gui/ui typecheck`, `pnpm --dir crates/vox-gui/ui test` and `pnpm --dir crates/vox-gui/ui test:e2e` (AGENTS.md §GUI Visual Verification Invariant), with screenshots saved to `crates/vox-gui/ui/review-bundle/latest/`.
 - New UI IPC goes through `transport.ts` (`src/guards/ipcBoundaries.test.ts`). No new `vox://` event channels: adding one would also require `contracts/channels.v1.yaml` parity.
@@ -200,7 +200,7 @@ A fresh worktree has neither the release `vox` sidecar that `tauri-build` bundle
 - [ ] **Step 1: Build the sidecar.**
 
 ```bash
-cd /Users/brbrainerd/dev/vox/.worktrees/capability-profiles
+cd /workspace/dev/vox/.worktrees/capability-profiles
 vox run scripts/gui-build.vox || ./scripts/vox-dev.sh run scripts/gui-build.vox
 ```
 
@@ -4068,7 +4068,7 @@ openssl x509 -in cert.pem -outform DER | openssl dgst -sha3-256
 - [ ] **Step 2: Start a mesh-profile server.** Set the read/write bearer tokens through `vox secrets set` as plan 04 documents:
 
 ```bash
-cd /Users/brbrainerd/dev/vox/.worktrees/capability-profiles
+cd /workspace/dev/vox/.worktrees/capability-profiles
 cargo run -p vox-cli -- serve --profile mesh --bind 127.0.0.1:3921 --tls-cert ~/dev/_scratch/axis-remote/cert.pem --tls-key ~/dev/_scratch/axis-remote/key.pem
 ```
 

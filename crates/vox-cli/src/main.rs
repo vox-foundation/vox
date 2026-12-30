@@ -104,6 +104,7 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
+    vox_telemetry::config::activate_surface_telemetry("cli");
     let root = vox_cli::argv_normalize::parse_cli_with_tolerance();
     vox_cli::run_vox_cli_from_parsed(root).await
 }

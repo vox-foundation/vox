@@ -19,7 +19,7 @@ completed: 2026-10-15
 # Phase 33 Plan 01: OpenWiki Subsystem Hubs Summary
 
 ## Accomplishments
-- Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
+- Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
 - Implemented `extract_deep_crate_symbols` and `compute_reverse_dependents` with 1-based `#L<start>-L<end>` GitHub/local line-range anchors and signatures (`WIKI-02`).
 - Implemented `render_crate_dependency_mermaid` and `render_subsystem_layer_mermaid` validated through `validate_and_repair_mermaid` (`WIKI-03`).
 

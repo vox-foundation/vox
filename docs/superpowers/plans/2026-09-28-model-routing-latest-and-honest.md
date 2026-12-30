@@ -138,7 +138,7 @@ publishes no per-mode default model, so no default is copied from it.
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib catalog::tests > target/models-t1-red.txt 2>&1; tail -20 target/models-t1-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib catalog::tests > target/models-t1-red.txt 2>&1; tail -20 target/models-t1-red.txt`
 Expected: FAIL to compile — `cannot find function specs_from_openrouter_json_at` / `no field intelligence_index`.
 
 - [ ] **Step 3: Add the capability fields.** In `spec.rs`, inside `pub struct ModelCapabilities`, directly after `uptime_score`:
@@ -245,7 +245,7 @@ Inside the moved loop make exactly three edits: in the `ModelCapabilities { ... 
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib catalog 2>&1 | tail -20 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib catalog 2>&1 | tail -20 && timeout 1500s cargo check -p vox-research-shim 2>&1 | tail -3`
 Expected: all `catalog::tests` pass (including the pre-existing `infer_strengths_*`); `vox-research-shim` checks clean.
 
 - [ ] **Step 6: Commit (Claude Code)**
@@ -378,7 +378,7 @@ Add `pub mod family;` to `models/mod.rs`.
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family > target/models-t2-red.txt 2>&1; tail -15 target/models-t2-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family > target/models-t2-red.txt 2>&1; tail -15 target/models-t2-red.txt`
 Expected: FAIL to compile — `cannot find function family_key`.
 
 - [ ] **Step 3: Implement** — insert above `#[cfg(test)]` in `family.rs`:
@@ -478,7 +478,7 @@ pub fn is_superseded(m: &ModelSpec, newest: &HashMap<String, (u64, Vec<u32>)>) -
 
 - [ ] **Step 4: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family 2>&1 | tail -15`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family 2>&1 | tail -15`
 Expected: 7 passed. If a `family_key` assertion fails, fix the function, not the assertion; if an assertion looks wrong, STOP and say which.
 
 - [ ] **Step 5: Commit (Claude Code)**
@@ -566,7 +566,7 @@ mod superseded_selection_tests {
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::superseded_selection_tests > target/models-t3-red.txt 2>&1; tail -15 target/models-t3-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::tests::superseded_selection_tests > target/models-t3-red.txt 2>&1; tail -15 target/models-t3-red.txt`
 Expected: `older_member_of_a_family_is_never_selected` FAILS (the cheaper 4.8 wins); the other two pass.
 
 - [ ] **Step 3: Implement** — in `best_for_internal`, collect the filtered candidates, then drop superseded ones among them. Replace the opening
@@ -612,7 +612,7 @@ Leave the rest of the chain (the `max_by` body and whatever follows it) unchange
 
 - [ ] **Step 4: Run to verify pass, plus all model tests**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models:: 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models:: 2>&1 | tail -20`
 Expected: all pass.
 
 - [ ] **Step 5: Mutation proof** — replace `.filter(|m| !super::family::is_superseded(m, &newest))` with `.filter(|_| true)`, run the Step 2 command into `target/models-mutant-superseded.txt`, confirm `older_member_of_a_family_is_never_selected ... FAILED`, restore the line, confirm `git diff` shows only the Step 3 edits.
@@ -770,7 +770,7 @@ mod tier_stamp_tests {
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::tiering models::scoring models::tests::tier_stamp_tests > target/models-t4-red.txt 2>&1; tail -20 target/models-t4-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::tiering models::scoring models::tests::tier_stamp_tests > target/models-t4-red.txt 2>&1; tail -20 target/models-t4-red.txt`
 Expected: FAIL to compile (`derive_tier`, `QUALITY_INDEX_REFERENCE`, `UNBENCHMARKED_QUALITY_SCALE` not found). Save this output before implementing.
 
 - [ ] **Step 4: Implement `tiering.rs`** (above the tests):
@@ -844,7 +844,7 @@ pub(super) fn quality_score(m: &ModelSpec) -> f64 {
 
 - [ ] **Step 7: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models:: catalog 2>&1 | tail -25`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models:: catalog 2>&1 | tail -25`
 Expected: all pass. If a pre-existing `scoring` or `models::tests` test now fails (e.g. it asserted the old uncapped paid/free quality or a specific registered tier), STOP and name it with the failing assertion — do not edit it.
 
 - [ ] **Step 8: Commit (Claude Code)**
@@ -1014,7 +1014,7 @@ Add `pub mod mode_select;` to `models/mod.rs`. If `AgentTask::task_category` is 
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::key_guard > target/models-t5-red.txt 2>&1; tail -20 target/models-t5-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::key_guard > target/models-t5-red.txt 2>&1; tail -20 target/models-t5-red.txt`
 Expected: FAIL to compile — `no method named best_for_task_in_mode`, `cannot find function set_test_key_availability`.
 
 - [ ] **Step 4: Implement the key check** — append to `key_guard.rs` above `#[cfg(test)] mod avail_tests`:
@@ -1096,7 +1096,7 @@ impl ModelRegistry {
 
 - [ ] **Step 6: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::key_guard 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::mode_select models::key_guard 2>&1 | tail -20`
 Expected: all pass.
 
 - [ ] **Step 7: Wire dispatch.** In `runtime.rs`, `resolve_task_cost_policy` returns the clutch that `resolve_task_policy` produced (it already falls back to its own default when nothing is configured, so there is one source of truth):
@@ -1139,7 +1139,7 @@ Update the three existing `resolve_task_cost_policy` tests in `runtime.rs` (the 
 
 - [ ] **Step 8: Run the dispatch and model tests**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- runtime models:: 2>&1 | tail -20 && timeout 1500s cargo test -p vox-orchestrator --tests 2>&1 | grep -E "test result|FAILED" | tail -10`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- runtime models:: 2>&1 | tail -20 && timeout 1500s cargo test -p vox-orchestrator --tests 2>&1 | grep -E "test result|FAILED" | tail -10`
 Expected: all pass, including integration tests such as `tests/economy_test.rs`.
 
 - [ ] **Step 9: Mutation proofs** — (a) change `matches!(clutch, ClutchProfile::Efficiency | ClutchProfile::Balanced)` to `false`, run `timeout 1500s cargo test -p vox-orchestrator --lib models::mode_select > target/models-mutant-elite.txt 2>&1`, confirm `efficiency_on_a_hard_task_never_picks_elite ... FAILED`, restore; (b) change `selection_key_available(&m.provider_type) && pred(m)` to `pred(m)`, run the same command into `target/models-mutant-keygate.txt`, confirm `a_provider_without_a_key_is_never_picked ... FAILED`, restore; confirm `git diff` shows only the intended edits.
@@ -1214,7 +1214,7 @@ If `registry.get(..)` returns an owned spec rather than a reference, drop the `.
 
 - [ ] **Step 2: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family models::select::tests::select_skips_a_premium_alias_pin > target/models-t6-red.txt 2>&1; tail -20 target/models-t6-red.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family models::select::tests::select_skips_a_premium_alias_pin > target/models-t6-red.txt 2>&1; tail -20 target/models-t6-red.txt`
 Expected: FAIL — `no method named is_superseded_in_registry`; after adding only that method, the select test would still FAIL (the pin is honoured). Save the compile-failure output now.
 
 - [ ] **Step 3: Implement.** In `family.rs` (above `#[cfg(test)]`):
@@ -1240,7 +1240,7 @@ impl crate::models::ModelRegistry {
 
 - [ ] **Step 3: Run to verify pass, plus the select tests**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family models::select 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::family models::select 2>&1 | tail -20`
 Expected: all pass, including the existing `select_with_premium_alias_honors_alias_when_intelligence_high` (its bootstrap pin is undated, so never superseded).
 
 - [ ] **Step 4: Mutation proof** — delete the two inserted `select.rs` lines, run the Step 2 command into `target/models-mutant-pin.txt`, confirm `select_skips_a_premium_alias_pin_that_a_newer_family_member_supersedes ... FAILED`, restore, confirm `git diff`.

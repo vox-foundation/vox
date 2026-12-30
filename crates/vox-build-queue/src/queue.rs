@@ -310,6 +310,7 @@ mod tests {
             .expect("uncontended ticket");
 
         let dir_root = tmp.path().to_path_buf();
+        let (waiting, seen) = std::sync::mpsc::channel();
         let waiter = std::thread::spawn(move || {
             let q2 = FairQueue::new(&dir_root, "abc").unwrap();
             let second = q2.take_ticket("k").unwrap();
@@ -317,6 +318,7 @@ mod tests {
             let t = q2
                 .acquire_with_progress(second, std::time::Duration::from_millis(80), |pos, el| {
                     events.push((pos, el));
+                    let _ = waiting.send(());
                 })
                 .unwrap()
                 .expect("acquired after holder drops");
@@ -324,7 +326,10 @@ mod tests {
             events
         });
 
-        std::thread::sleep(std::time::Duration::from_millis(220));
+        // Release only after both callbacks: a fixed sleep lost the race on a loaded runner.
+        for _ in 0..2 {
+            let _ = seen.recv_timeout(std::time::Duration::from_secs(10));
+        }
         drop(holder);
         let events = waiter.join().unwrap();
         assert!(

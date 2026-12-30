@@ -225,8 +225,13 @@ impl<S: SessionSecretStore> AccountManager<S> {
         let now = now_rfc3339();
         index.accounts[pos].last_used_at = now;
         let updated = index.accounts[pos].clone();
+        let prev_active = index.active_account.clone();
         index.active_account = Some(updated.id.as_str().to_string());
         self.save_index_atomic_unlocked(&index)?;
+        drop(_guard);
+        if prev_active.as_deref() != Some(updated.id.as_str()) {
+            let _ = self.purge_account_telemetry_spool(updated.id.as_str(), None);
+        }
         Ok(updated)
     }
 
@@ -527,23 +532,24 @@ impl<S: SessionSecretStore> AccountManager<S> {
         Ok(dir.join("telemetry-spool"))
     }
 
-    /// Delete all pending `.json` files in `id`'s spool (and an optional extra spool root such as CLI/repo queue).
+    /// Delete all pending `.json`/`.tmp-*`, `quarantine/*.json`, and `.spool-state.json`
+    /// files in `id`'s spool (and an optional extra spool root such as CLI/repo queue).
     pub fn purge_account_telemetry_spool(
         &self,
         id: &str,
         extra_spool_root: Option<&Path>,
     ) -> Result<usize, AccountError> {
         let account_spool = self.account_telemetry_spool_dir(id)?;
-        let mut removed = purge_pending_dir(&account_spool.join("pending"))?;
+        let mut removed = purge_spool_tree(&account_spool)?;
         if let Some(extra) = extra_spool_root
             && extra != account_spool
         {
-            removed += purge_pending_dir(&extra.join("pending"))?;
+            removed += purge_spool_tree(extra)?;
         }
         Ok(removed)
     }
 
-    /// Delete all pending `.json` files across every registered account's telemetry spool
+    /// Delete all pending/quarantine/state files across every registered account's telemetry spool
     /// (plus an optional shared spool root such as CLI/repo queue).
     pub fn purge_all_accounts_telemetry_spools(
         &self,
@@ -555,7 +561,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
             removed += self.purge_account_telemetry_spool(acc.id.as_str(), None)?;
         }
         if let Some(shared) = shared_spool_root {
-            removed += purge_pending_dir(&shared.join("pending"))?;
+            removed += purge_spool_tree(shared)?;
         }
         Ok(removed)
     }
@@ -582,6 +588,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 .iter_mut()
                 .find(|a| a.id == parsed)
                 .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+            let was_enabled = rec.telemetry_attribution_enabled;
             rec.telemetry_attribution_enabled = enabled;
             if enabled {
                 if rec
@@ -596,9 +603,10 @@ impl<S: SessionSecretStore> AccountManager<S> {
             }
             let cloned = rec.clone();
             self.save_index_atomic_unlocked(&index)?;
-            cloned
+            (cloned, was_enabled)
         };
-        let purged = if !enabled {
+        let (updated, was_enabled) = updated;
+        let purged = if !enabled || !was_enabled {
             self.purge_account_telemetry_spool(parsed.as_str(), extra_spool_root)?
         } else {
             0
@@ -905,6 +913,18 @@ fn list_sync_files(dir: &Path) -> Result<Vec<PathBuf>, AccountError> {
     Ok(out)
 }
 
+fn purge_spool_tree(root: &Path) -> Result<usize, AccountError> {
+    let mut removed = 0usize;
+    for sub in ["pending", "quarantine"] {
+        removed += purge_pending_dir(&root.join(sub))?;
+    }
+    let state_path = root.join(".spool-state.json");
+    if state_path.is_file() && std::fs::remove_file(&state_path).is_ok() {
+        removed += 1;
+    }
+    Ok(removed)
+}
+
 fn purge_pending_dir(dir: &Path) -> Result<usize, AccountError> {
     if !dir.is_dir() {
         return Ok(0);
@@ -913,7 +933,15 @@ fn purge_pending_dir(dir: &Path) -> Result<usize, AccountError> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "json") && std::fs::remove_file(&path).is_ok()
+        if !path.is_file() {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if (name.ends_with(".json") || name.starts_with(".tmp-"))
+            && std::fs::remove_file(&path).is_ok()
         {
             removed += 1;
         }

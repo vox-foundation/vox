@@ -46,7 +46,7 @@ use [`ScalingPolicy::from_yaml_str`].
 |---|---|
 | `cost_defense` | — |
 | `donations_vox` | Parse, edit, and pretty-print mesh `donations.vox` policy files (formerly `vox-mesh-policy`). |
-| `mesh_policy` | Alias for [`donations_vox`] (former `vox-mesh-policy` crate surface). |
+| `mesh_policy` | Alias for [`donations_vox`] (formerly the `vox-mesh-policy` crate surface). |
 
 ### Structs
 

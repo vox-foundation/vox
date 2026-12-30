@@ -122,7 +122,7 @@
 2. Add `created: Option<u64>` and `canonical_slug: Option<String>` to `OpenRouterModelData` (serde default), `created_at: Option<u64>` to `ModelSpec` (default None everywhere else it is constructed — `rg -n "ModelSpec \{" crates/` and add `created_at: None` or `..Default::default()` at each site the compiler names). Extract the JSON → specs mapping into `pub(crate) fn parse_models_response` if it is inline in `refresh()`, without changing behaviour.
 3. GREEN; `rustfmt --edition 2024` each changed .rs file.
   </action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test openrouter_catalog_parse --lib catalog 2>&1 | tail -30</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test openrouter_catalog_parse --lib catalog 2>&1 | tail -30</automated></verify>
   <done>Specs carry the real `created` and `canonical_slug`; absence stays `None`.</done>
 </task>
 
@@ -141,7 +141,7 @@
   <action>
 Test-first in `family.rs` `#[cfg(test)] mod tests` with the cases above, RED, then implement. Pure functions, no I/O. Add `pub mod family;` to `models/mod.rs`. Doc comment on `family_key` states the rule: strip version tokens (digits, dots, dash-joined digit runs) and qualifier suffixes (`:free`, `-preview`, `-beta`, `-exp`), keep org and name words in order. `ponytail:` comment naming the ceiling (heuristic parse; if providers adopt a family field upstream, prefer it).
   </action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family 2>&1 | tail -25</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::family 2>&1 | tail -25</automated></verify>
   <done>Any family resolves to its newest dated member, with old and new naming shapes in one family.</done>
 </task>
 
@@ -168,7 +168,7 @@ Claude authors this from the model-ranking research (warp.dev published defaults
     - A test loads every family present in `model-catalog.bootstrap.v1.json` and asserts each has a contract row (null allowed) — the seam between the two contracts.
   </behavior>
   <action>Test-first, then implement. No change to `efficiency_score` or weights in this task.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::seed models::scoring 2>&1 | tail -30</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::seed models::scoring 2>&1 | tail -30</automated></verify>
   <done>Quality reflects the model, not "is it paid".</done>
 </task>
 
@@ -196,7 +196,7 @@ Claude authors this from the model-ranking research (warp.dev published defaults
 3. `effective_axes` is now called from the real path (delete it if the profile carries the same data; do not leave it test-only).
 4. GREEN. Mutation proof: delete the flagship exclusion, run the Efficient high-complexity test into `target/models-mutant-flagship.txt`, it must FAIL; restore; `git diff` shows only the intended change.
   </action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test mode_objectives 2>&1 | tail -30 && grep -q "FAILED" target/models-mutant-flagship.txt</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test mode_objectives 2>&1 | tail -30 && grep -q "FAILED" target/models-mutant-flagship.txt</automated></verify>
   <done>Each mode's promise holds on the path tasks actually take, and Efficient cannot silently pick a flagship.</done>
 </task>
 
@@ -214,7 +214,7 @@ Claude authors this from the model-ranking research (warp.dev published defaults
     - A key present for a provider whose models are all filtered out by the mode → falls to the next provider, never errors (adversarial).
   </behavior>
   <action>Test-first. Selection must never pick a candidate whose provider has no resolvable secret (Clavis, `vox_secrets::resolve_secret` — never read env directly). Today the key gate lives only in callers' `pred` closures (`select.rs` ~:126, :823, :854), so a direct `registry.best_for()` / `best_for_task()` call bypasses it: move the gate into `best_for_internal`'s own filter chain (registry.rs ~:882-940) and add a test that calls `best_for_task` with no predicate and still never returns a keyless provider (adversarial; mutation-prove by removing the gate). Return the reason alongside the choice (reuse the existing selection-reason type if one exists; `rg -n "reason" crates/vox-orchestrator/src/models/registry.rs`).</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test mode_objectives 2>&1 | tail -30</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --test mode_objectives 2>&1 | tail -30</automated></verify>
   <done>Routing branches on the keys that actually exist and says why.</done>
 </task>
 
@@ -233,7 +233,7 @@ Claude authors this from the model-ranking research (warp.dev published defaults
   <action>
 Edit each contract value in place (one targeted edit per key; `git diff --numstat -- contracts/` stays in tens of lines). Update the loader types and both callers. If `vox ci ssot-drift` or `model_routing_check` names a generated output, list it in the commit message; Claude runs the drift loop and Task 9 rewrites the check itself.
   </action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-config model_routing 2>&1 | tail -15 && timeout 1500s cargo test -p vox-orchestrator --lib models::select models::registry 2>&1 | tail -20</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-config model_routing 2>&1 | tail -15 && timeout 1500s cargo test -p vox-orchestrator --lib models::select models::registry 2>&1 | tail -20</automated></verify>
   <done>No contract routes to a version; every alias resolves to the newest member of its family.</done>
 </task>
 
@@ -248,7 +248,7 @@ Edit each contract value in place (one targeted edit per key; `git diff --numsta
     - Defaults become family selectors (or `None` = "let the router choose"); an explicit user/env override still wins (adversarial: env override set → exact value honoured).
   </behavior>
   <action>Test-first. Where a default must name something (e.g. an env var's fallback), use a family key and resolve it at the orchestrator. Do not touch local MENS revision pins.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-config 2>&1 | tail -20</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-config 2>&1 | tail -20</automated></verify>
   <done>Config carries no stale versions and cannot regain them silently.</done>
 </task>
 
@@ -263,7 +263,7 @@ Edit each contract value in place (one targeted edit per key; `git diff --numsta
     - Rewritten tests assert family / provider / recency-source, not exact version strings, and still fail when routing picks the wrong family (keep one negative case per test).
   </behavior>
   <action>Rewrite assertions, not behaviour. Local MENS / Ollama literal handling in chat.rs stays.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-cli-ci model_routing 2>&1 | tail -10 && timeout 1500s cargo test -p vox-audit panel 2>&1 | tail -10 && timeout 1500s cargo test -p vox-actor-runtime --lib llm::cascade 2>&1 | tail -10</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-cli-ci model_routing 2>&1 | tail -10 && timeout 1500s cargo test -p vox-audit panel 2>&1 | tail -10 && timeout 1500s cargo test -p vox-actor-runtime --lib llm::cascade 2>&1 | tail -10</automated></verify>
   <done>Tests protect routing semantics without freezing model versions.</done>
 </task>
 
@@ -275,7 +275,7 @@ Edit each contract value in place (one targeted edit per key; `git diff --numsta
     - `select_with_default_registry(&SelectionIntent::research())` over a fixture catalog returns the latest member of the chosen family and applies Task 5's objective for its mode (adversarial: a catalog containing both `gemini-2.0-flash` and a newer flash → the newer one).
   </behavior>
   <action>Test-first. Prefer delegating to the shared objective/resolver over duplicating it; if the two engines can be one, say so in the commit body and leave the merge to a follow-up.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::select 2>&1 | tail -20</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models::select 2>&1 | tail -20</automated></verify>
   <done>No selection path can return a stale family member.</done>
 </task>
 
@@ -291,7 +291,7 @@ Edit each contract value in place (one targeted edit per key; `git diff --numsta
     - The Thompson bandit (`routing/bandit.rs`, `routing/engine.rs::pick_with_auto_score_thompson`) that the GUI's "explore/exploit" label describes is not on the canonical path (`best_for_internal` does a plain `max_by`). Wire its draw into `best_for_internal` as a bounded exploration term (off for Free, small for Efficient) — or, if that needs a design call, STOP and say so; do not leave the GUI describing an engine that does not run.
   </behavior>
   <action>Test-first. Check the non-blank line count of registry.rs first; if the change would push it past the 500-line governance limit, put the new code in `scoreboard.rs`.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models:: 2>&1 | tail -25</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib models:: 2>&1 | tail -25</automated></verify>
   <done>Rankings move with evidence, keyed by family so upgrades keep their history.</done>
 </task>
 
@@ -314,7 +314,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Vitest: every non-planned contract kind has a render branch that returns non-null for its example and null when a required field is missing (adversarial).
   </behavior>
   <action>Test-first. Today `delegation_spawned` and `research_milestone` have no render branch, so the vitest side is RED by design; Task 17 turns it green. Mark those two `it.todo` only if the driver note says so; otherwise leave RED and STOP after writing the contract and the Rust side.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15</automated></verify>
   <done>Rust and the GUI agree on turn events through one file, checked from both sides.</done>
 </task>
 
@@ -328,7 +328,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Adversarial: `resolved_from: "bootstrap"` is emitted when the catalog is empty; the contract example for `routing_decision` loses `"status": "planned"`.
   </behavior>
   <action>Test-first; keep `turn_event_for_result`'s rule that nothing comes from model output.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15 && timeout 1500s cargo test -p vox-orchestrator-mcp --lib dashboard_api 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15 && timeout 1500s cargo test -p vox-orchestrator-mcp --lib dashboard_api 2>&1 | tail -10 && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>Every turn says which model answered, where that id came from, and why.</done>
 </task>
 
@@ -344,7 +344,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Adversarial: 100 timeouts → one step with count 100; a `tool_receipt` with `verified:false` becomes an interrupt only when a `receipt_claims` flagged it, otherwise a failed step.
   </behavior>
   <action>Pure TS, no React. Test-first.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/turnTrace.test.ts</automated></verify>
   <done>One tested function decides what a turn's trace says and when it opens.</done>
 </task>
 
@@ -357,7 +357,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Events for another session or no active turn are ignored (adversarial); hopper/mesh/workflow families are never attached.
   </behavior>
   <action>Test-first with one fixture per kind built from the Rust serde shape (read the enum's `#[serde]` attributes).</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/chatCorrelation.test.ts</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib/chatCorrelation.test.ts</automated></verify>
   <done>The engine's turn-relevant events reach the turn they belong to.</done>
 </task>
 
@@ -372,7 +372,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Playwright: one turn collapsed, same turn expanded, one with a fabricated-claims interrupt; screenshots `chat-trace-collapsed.png`, `chat-trace-expanded.png`, `chat-trace-interrupt.png`. Uses the contract examples as mock payloads (import the JSON), not hand-written events.
   </behavior>
   <action>Test-first (vitest), then Playwright. Foreground, `timeout 300s`; the dev server on :1420 is reused.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-turn-trace.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/chat-turn-trace.spec.ts e2e/chat-trust-chips.spec.ts --project=chromium --reporter=line</automated></verify>
   <done>Every turn has a quiet, expandable account of what happened.</done>
 </task>
 
@@ -381,7 +381,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/src/hooks/useChatVerbosity.ts, crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.tsx, crates/vox-gui/ui/src/components/surfaces/Chat/TurnTrace.tsx, crates/vox-gui/ui/src/lib/chatTranscriptTimeline.ts</files>
   <behavior>A Quiet / Normal / Verbose segmented control in the chat header sets the trace's default expansion (Task 15 rules); `verbose` is no longer identical to `normal` (adversarial: assert it differs); the choice persists in the existing localStorage key.</behavior>
   <action>Test-first.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks src/components/surfaces/Chat && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/hooks src/components/surfaces/Chat && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>The user chooses how much trace they see.</done>
 </task>
 
@@ -395,7 +395,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Configure menu labels equal the card names.
   </behavior>
   <action>Test-first; update the Playwright spec's expectations and capture `status-bar-cards.png`.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/layout && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/status-bar-surfaces.spec.ts --project=chromium --reporter=line</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/layout && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/status-bar-surfaces.spec.ts --project=chromium --reporter=line</automated></verify>
   <done>Global engine facts live in one place, compactly, with detail on demand.</done>
 </task>
 
@@ -409,7 +409,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Lock chips from Phase 5 still render (regression assertion).
   </behavior>
   <action>Test-first; update fixtures to contract-shaped routing data (no version literals).</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/hooks && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>The rail is about this session, and says why the model was chosen.</done>
 </task>
 
@@ -423,7 +423,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Run button aria text matches the visible shortcut hint; the unreachable `plan` send mode is either added to the menu or removed (pick removal unless a test references it).
   </behavior>
   <action>Test-first; update Loquela tests that assert the old labels.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Loquela src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>The composer says each thing once, in plain words.</done>
 </task>
 
@@ -432,7 +432,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/src/components/common/StatusBarCluster.tsx, crates/vox-gui/ui/src/components/common/StatusBarCluster.test.tsx</files>
   <behavior>Every health line comes from `getResearchEngineStatus`; hardcoded "Online", "✓ Wikipedia (Live)" and "0 Plaintext Keys" are removed; missing data renders "unknown" (adversarial: status fetch fails → no green checks).</behavior>
   <action>Test-first.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/layout && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/layout && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>The popover never claims health it did not measure.</done>
 </task>
 
@@ -444,7 +444,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Guard test: no file under `src/` or `e2e/` (excluding the guard itself) contains a versioned cloud model id (same regex family as Task 8); mutation-prove by adding `opus-4-8` to a fixture.
   </behavior>
   <action>Test-first; fix the other test files the guard names (`ChatModelPicker.test.tsx`, `Loquela.test.tsx`, `useChatExecutionData.test.ts`, `ChatExecutionRail.test.tsx`, `sessionChatStore.test.ts`, `chatCorrelation.test.ts`, `modelPicker.test.ts`, `axisDrive.test.ts`) by switching to family keys. If the guard names more than those files, STOP with the list.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>Screenshots can never again show a model version nobody resolved.</done>
 </task>
 
@@ -453,7 +453,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/src/lib/lexicon.ts, crates/vox-gui/ui/src/lib/navigation.ts, crates/vox-gui/ui/src/lib/lexicon.test.ts</files>
   <behavior>`NAV_LABELS` is derived from `LEXICON` (one source); English mode shows Market, Review, Search Index (one name each); a test asserts no English label equals its Latin one or contains a code name (Loquela, Oratio, Mercatus, Scientia, Axis Inspector, Secretary) (adversarial list).</behavior>
   <action>Test-first.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/lib && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>Each concept has one English name everywhere.</done>
 </task>
 
@@ -462,7 +462,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/src/components/surfaces/Chat/*.tsx, crates/vox-gui/ui/src/components/surfaces/Loquela/*.tsx, crates/vox-gui/ui/src/components/layout/BottomStatusBar.tsx, crates/vox-gui/ui/src/__tests__/statusColorTokens.test.ts (new)</files>
   <behavior>Status meaning (pass / fail / warn / info) uses `--color-status-*` tokens; the guard fails on `text-(amber|rose|emerald|cyan)-\d{3}` or raw `#0b0b0e` in those directories (adversarial: mutation-prove with one reintroduced class). Brass stays for brand accents, not warnings.</behavior>
   <action>Test-first. If the directory glob in `<files>` exceeds 12 files with changes, STOP and list them so Claude can split the task.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run && timeout 300s pnpm --dir crates/vox-gui/ui typecheck</automated></verify>
   <done>Amber means "look here" again.</done>
 </task>
 
@@ -471,7 +471,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/src/index.css, crates/vox-gui/ui/src/components/surfaces/Chat/*.tsx, crates/vox-gui/ui/src/components/surfaces/Loquela/*.tsx</files>
   <behavior>Data text ≥ 11 px; two tracked-caps styles (display 0.13em, micro 0.08em); Loquela and `index.css:125` glows removed (Limes conventions); chat empty/error heading order fixed. The review capture's axe results for `chat--*--wide` show zero `serious` or `critical` violations.</behavior>
   <action>Claude runs the capture (`VOX_REVIEW_CAPTURE=1 ... capture.spec.ts --grep " -- wide$"`) before and after and compares `entries-*.jsonl`.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/components/surfaces/Loquela</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat src/components/surfaces/Loquela</automated></verify>
   <done>The chat surface is readable and passes contrast.</done>
 </task>
 
@@ -480,7 +480,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
   <files>crates/vox-gui/ui/e2e/review/states.ts, crates/vox-gui/ui/src/components/surfaces/Chat/ChatModelPicker.tsx, crates/vox-gui/ui/src/components/surfaces/Chat/ChatModelPicker.test.tsx, crates/vox-gui/ui/src/components/chat/ChatMessage.tsx, crates/vox-gui/ui/src/components/chat/ResearchSummaryCard.tsx, crates/vox-gui/ui/src/components/layout/AttentionStrip.tsx, crates/vox-gui/ui/src/App.tsx</files>
   <behavior>The `model-picker-open`, `session-menu-open` and `rails-overlay-open` chat states target elements that exist (or are removed); orphans with no importers are deleted (`rg -n "<Name>" crates/vox-gui/ui/src` must show only the file itself before deleting — adversarial: STOP if any importer exists); the dead `chatDock` block in App.tsx is removed.</behavior>
   <action>Verify each orphan has zero importers before deleting.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 300s pnpm --dir crates/vox-gui/ui typecheck && timeout 600s pnpm --dir crates/vox-gui/ui exec vitest run</automated></verify>
   <done>The review bundle captures every chat state, and dead UI code is gone.</done>
 </task>
 
@@ -492,7 +492,7 @@ Claude writes a `.vox` script (AGENTS.md VoxLang-first) that fetches `/api/v1/mo
     - Vitest: `TurnTrace` renders the same `golden_turn` and shows the resolved model, tool count and verified receipt.
   </behavior>
   <action>Add `golden_turn` to the contract; both tests read it.</action>
-  <verify><automated>cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx</automated></verify>
+  <verify><automated>cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator-mcp --lib agent_loop 2>&1 | tail -15 && timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Chat/TurnTrace.test.tsx</automated></verify>
   <done>What the engine emits is exactly what the chat shows, proven by one shared example.</done>
 </task>
 

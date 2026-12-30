@@ -86,9 +86,10 @@ council_signoff:
   approved_at: 2026-05-15
 ```
 
-### 3.2 `contracts/orchestration/catalog-fallback.v1.json`
+### 3.2 Emergency-offline catalog
 
-What `model-catalog.bootstrap.v1.json` becomes after the rename: a minimal
+`contracts/orchestration/model-catalog.bootstrap.v1.json` keeps its name; the
+rename once proposed here did not happen. Its intended role is a minimal
 **emergency-offline** subset (~5–10 models) covering each tier, used only
 when L1 discovery has never succeeded. Not the SSOT.
 

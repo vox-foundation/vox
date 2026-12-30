@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/030-state-machine-ssot.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/030-state-machine-ssot.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

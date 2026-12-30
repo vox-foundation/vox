@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use clap::Subcommand;
 use vox_telemetry::config::{ConsentState, is_remote_allowed, remote_consent, set_remote_consent};
 
@@ -102,9 +102,12 @@ pub enum TelemetryCmd {
         /// Log actions only; no network or deletes.
         #[arg(long)]
         dry_run: bool,
-        /// Override ingest URL (else `VOX_TELEMETRY_UPLOAD_URL` via Clavis).
+        /// Override ingest URL (defaults to compiled-in public endpoints).
         #[arg(long)]
         url: Option<String>,
+        /// Quiet background drain mode (zero Clavis/Keychain prompts, exits 0 on transient errors).
+        #[arg(long)]
+        background_quiet: bool,
     },
     /// Inspect or verify the Ed25519-signed CommunityIntelligenceBundleV1 cache (`INTEL-03`).
     Intelligence {
@@ -181,15 +184,27 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             ConsentAction::Deny => {
                 set_remote_consent(ConsentState::Denied);
                 let shared = telemetry_spool::spool_root();
-                let purged =
-                    match vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default() {
-                        Ok(mgr) => mgr
-                            .purge_all_accounts_telemetry_spools(Some(&shared))
-                            .unwrap_or_else(|_| telemetry_spool::purge_pending(&shared).unwrap_or(0)),
-                        Err(_) => telemetry_spool::purge_pending(&shared).unwrap_or(0),
-                    };
+                let legacy = telemetry_spool::legacy_workspace_spool_root();
+                let mut purged = telemetry_spool::purge_all_user_and_workspace_spools(&[
+                    shared.clone(),
+                    legacy.clone(),
+                ]);
+                if let Ok(mgr) =
+                    vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default()
+                {
+                    purged += mgr
+                        .purge_all_accounts_telemetry_spools(Some(&shared))
+                        .unwrap_or(0);
+                    if legacy != shared {
+                        purged += mgr
+                            .purge_all_accounts_telemetry_spools(Some(&legacy))
+                            .unwrap_or(0);
+                    }
+                }
                 println!("Remote telemetry upload: DISABLED");
-                println!("Purged {purged} pending telemetry payload(s) from the local spool.");
+                println!(
+                    "Purged {purged} telemetry payload(s)/marker(s) across pending, quarantine, and legacy spools."
+                );
                 println!("To opt in at any time: vox telemetry consent grant");
             }
             ConsentAction::Status => {
@@ -301,56 +316,116 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             spool,
             dry_run,
             url,
+            background_quiet,
         } => {
+            if background_quiet && !vox_telemetry::config::is_remote_upload_active() {
+                return Ok(());
+            }
             let custom_spool = spool.is_some();
             let shared_root = resolve_spool(spool);
-            let url_str = if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
-                u
+            let endpoints: Vec<String> = if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
+                vec![u]
+            } else if background_quiet {
+                // Zero Clavis/Keychain prompts during opportunistic background CLI drains.
+                if let Ok(env_u) = std::env::var("VOX_TELEMETRY_UPLOAD_URL")
+                    && !env_u.trim().is_empty()
+                {
+                    vec![env_u.trim().to_string()]
+                } else {
+                    vec![
+                        "https://telemetry.voxlang.org/v1/logs".to_string(),
+                        "https://vox-telemetry.178-156-212-19.sslip.io/v1/logs".to_string(),
+                    ]
+                }
             } else {
                 let r = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadUrl);
-                r.expose()
-                    .map(str::to_owned)
-                    .ok_or_else(|| anyhow!("{}", r.remediation))?
+                if let Some(u) = r.expose().filter(|s| !s.trim().is_empty()) {
+                    vec![u.to_string()]
+                } else {
+                    vec![
+                        "https://telemetry.voxlang.org/v1/logs".to_string(),
+                        "https://vox-telemetry.178-156-212-19.sslip.io/v1/logs".to_string(),
+                    ]
+                }
             };
-            let bearer =
+            let bearer = if background_quiet {
+                std::env::var("VOX_OPS_INGEST_TOKEN")
+                    .or_else(|_| std::env::var("VOX_TELEMETRY_UPLOAD_TOKEN"))
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+            } else {
                 vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
                     .expose()
-                    .map(str::to_owned);
-            let mgr =
-                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default().ok();
+                    .map(str::to_owned)
+            };
+            let mgr = if background_quiet {
+                None
+            } else {
+                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default().ok()
+            };
             let account_subject_id = mgr
                 .as_ref()
                 .and_then(|m| m.active_telemetry_subject_id(None));
             let mut ok = 0usize;
             let mut fail = 0usize;
-            if !custom_spool
-                && let Some(ref m) = mgr
-                && let Ok(active) = m.active_account()
-                && let Ok(acc_spool) = m.account_telemetry_spool_dir(active.id.as_str())
-                && acc_spool != shared_root
-            {
-                let (a_ok, a_fail) = telemetry_spool::upload_pending_with_account(
-                    &acc_spool,
-                    url_str.trim(),
+            let mut any_endpoint_succeeded = false;
+            for ep in &endpoints {
+                let mut ep_ok = 0usize;
+                let mut ep_fail = 0usize;
+                if !custom_spool
+                    && let Some(ref m) = mgr
+                    && let Ok(active) = m.active_account()
+                    && let Ok(acc_spool) = m.account_telemetry_spool_dir(active.id.as_str())
+                    && acc_spool != shared_root
+                {
+                    match telemetry_spool::upload_pending_with_account(
+                        &acc_spool,
+                        ep.trim(),
+                        bearer.as_deref(),
+                        account_subject_id.as_deref(),
+                        dry_run,
+                    )
+                    .await
+                    {
+                        Ok((a_ok, a_fail)) => {
+                            ep_ok += a_ok;
+                            ep_fail += a_fail;
+                        }
+                        Err(_) => {
+                            ep_fail += 1;
+                        }
+                    }
+                }
+                match telemetry_spool::upload_pending_with_account(
+                    &shared_root,
+                    ep.trim(),
                     bearer.as_deref(),
                     account_subject_id.as_deref(),
                     dry_run,
                 )
-                .await?;
-                ok += a_ok;
-                fail += a_fail;
+                .await
+                {
+                    Ok((s_ok, s_fail)) => {
+                        ep_ok += s_ok;
+                        ep_fail += s_fail;
+                        ok += ep_ok;
+                        fail = ep_fail;
+                        any_endpoint_succeeded = true;
+                        break;
+                    }
+                    Err(e) => {
+                        if !background_quiet {
+                            tracing::debug!(endpoint = %ep, error = %e, "telemetry endpoint attempt failed");
+                        }
+                        ep_fail += 1;
+                        fail = ep_fail;
+                    }
+                }
             }
-            let (s_ok, s_fail) = telemetry_spool::upload_pending_with_account(
-                &shared_root,
-                url_str.trim(),
-                bearer.as_deref(),
-                account_subject_id.as_deref(),
-                dry_run,
-            )
-            .await?;
-            ok += s_ok;
-            fail += s_fail;
-            if fail > 0 {
+            if background_quiet {
+                return Ok(());
+            }
+            if !any_endpoint_succeeded || fail > 0 {
                 anyhow::bail!("upload: {ok} ok, {fail} failed (see logs)");
             }
             eprintln!("upload: {ok} file(s) processed successfully");

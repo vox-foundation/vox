@@ -48,7 +48,7 @@ a later-stage move**, justified only once you own ≥3–4 GPUs running >70% uti
 | **Local workstation** | i9-14900KS (8P+16E, 32 threads), RTX 4080 Super 16 GB, 64 GB DDR5 | Rust dev + fast incremental compile + local quantized LLM inference + LoRA/QLoRA fine-tunes ≤16 GB | **$0** (owned) |
 | **Hetzner VPS** | ~$28/mo (you stated) | Control plane / API gateway / WireGuard hub / TLS termination / website | $28/mo (already paid) |
 | **voxlang.org** | Domain + site | Public marketing/docs front door | ~$0 incremental |
-| **Fableforge (Horst)** | Existing capacity | Secondary control-plane / build helper / staging — confirm specs before loading it | unknown — **open question** |
+| **external-narrative-app (Horst)** | Existing capacity | Secondary control-plane / build helper / staging — confirm specs before loading it | unknown — **open question** |
 
 The workstation is the single most valuable asset in this whole analysis: a 32-thread
 i9-14900KS is already a top-tier **Rust compile box**, and the RTX 4080 Super already runs
@@ -253,7 +253,7 @@ there yet.
   proxy, TLS, API-key auth, rate limiting, WireGuard hub. It is the durable public face;
   GPU backends come and go behind it.
 - **voxlang.org:** static site / docs / marketing on the VPS (or a CDN). No GPU needed.
-- **Fableforge (Horst):** **open question — get its specs.** If it's a capable always-on
+- **external-narrative-app (Horst):** **open question — get its specs.** If it's a capable always-on
   box, it can be a *second* control-plane/CI/staging node or a WireGuard peer, deferring
   any new CPU rental. If it has a usable GPU, benchmark it for baseline serving before
   paying Hetzner. Don't assume; measure.
@@ -264,7 +264,7 @@ there yet.
 
 1. **Re-price at purchase time.** GPU street and cloud-hr prices move monthly; the colo
    and AZ-power numbers here are **single-source, not spot-checked**.
-2. **Fableforge specs + uptime** — the biggest unknown that could remove a line item.
+2. **external-narrative-app specs + uptime** — the biggest unknown that could remove a line item.
 3. **Actual public traffic shape** — without a demand curve, "spot vs flat-rate baseline"
    can't be tuned. Instrument the gateway first; size GPUs from real concurrency.
 4. **Region pairing** — confirm gateway and GPU node share a region to avoid the

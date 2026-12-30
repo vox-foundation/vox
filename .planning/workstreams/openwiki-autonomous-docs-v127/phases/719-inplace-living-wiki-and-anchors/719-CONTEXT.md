@@ -3,7 +3,7 @@
 **Gathered:** 2026-12-25
 **Status:** Ready for planning
 **Mode:** Autonomous (locked by Milestone v12.7 + Doubt Cycles 1 & 2)
-**Worktree:** `/Users/brbrainerd/dev/vox-wt-openwiki-v127` (`feat/openwiki-autonomous-docs-v127`)
+**Worktree:** `/workspace/dev/vox-wt-openwiki-v127` (`feat/openwiki-autonomous-docs-v127`)
 
 <domain>
 ## Phase Boundary

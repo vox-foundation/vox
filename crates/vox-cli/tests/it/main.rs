@@ -61,7 +61,6 @@ mod publication_route_golden;
 mod query_all_guard_integration;
 mod release_smoke;
 mod row_serde_lint_integration;
-mod run_benchmark;
 mod run_interp_limits;
 mod rust_import_pipeline_integration;
 mod scaffold_tanstack_start_layout;

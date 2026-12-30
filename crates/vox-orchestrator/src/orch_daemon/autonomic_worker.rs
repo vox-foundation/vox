@@ -10,7 +10,27 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// Injected surface-binary telemetry spool drainer (`SPOOL-03`, preserves `layers.toml`).
+#[async_trait::async_trait]
+pub trait SpoolDrainer: Send + Sync {
+    async fn drain_once(&self) -> anyhow::Result<usize>;
+}
+
+static GLOBAL_SPOOL_DRAINER: OnceLock<Arc<dyn SpoolDrainer>> = OnceLock::new();
+
+/// Register the surface binary's [`SpoolDrainer`] once at startup.
+pub fn register_global_spool_drainer(drainer: Arc<dyn SpoolDrainer>) {
+    let _ = GLOBAL_SPOOL_DRAINER.set(drainer);
+}
+
+/// Retrieve the registered [`SpoolDrainer`], if any.
+#[must_use]
+pub fn global_spool_drainer() -> Option<Arc<dyn SpoolDrainer>> {
+    GLOBAL_SPOOL_DRAINER.get().cloned()
+}
 
 use serde::{Deserialize, Serialize};
 use vox_orchestrator_types::clutch::ClutchProfile;
@@ -341,6 +361,34 @@ pub async fn run_autonomic_maintenance_tick(
     remote_consent_allowed: bool,
     canary_candidates: Option<CanaryTickInputs<'_>>,
 ) -> anyhow::Result<AutonomicTickOutcome> {
+    let drainer = global_spool_drainer();
+    run_autonomic_maintenance_tick_with_drainer(
+        schedule,
+        lock_path,
+        now_unix,
+        privacy_mode,
+        cached_expires_at_ms,
+        telemetry_cfg,
+        remote_consent_allowed,
+        canary_candidates,
+        drainer.as_deref(),
+    )
+    .await
+}
+
+/// Run an autonomic maintenance tick invoking an optional injected [`SpoolDrainer`] (`SPOOL-03`).
+#[allow(clippy::too_many_arguments)]
+pub async fn run_autonomic_maintenance_tick_with_drainer(
+    schedule: &mut AutonomicScheduleState,
+    lock_path: Option<PathBuf>,
+    now_unix: u64,
+    privacy_mode: crate::route_policy::InferencePrivacyMode,
+    cached_expires_at_ms: Option<i64>,
+    telemetry_cfg: &vox_telemetry::TelemetryConfig,
+    remote_consent_allowed: bool,
+    canary_candidates: Option<CanaryTickInputs<'_>>,
+    spool_drainer: Option<&dyn SpoolDrainer>,
+) -> anyhow::Result<AutonomicTickOutcome> {
     let Some(_lease) =
         AutonomicLeaseLock::try_acquire(lock_path, now_unix, DEFAULT_LEASE_TTL_SECS)?
     else {
@@ -360,6 +408,11 @@ pub async fn run_autonomic_maintenance_tick(
     ) {
         schedule.mark_spool_drained(now_unix);
         outcome.spool_drain_due = true;
+        if let Some(drainer) = spool_drainer
+            && let Err(e) = drainer.drain_once().await
+        {
+            tracing::debug!(error = %e, "injected SpoolDrainer non-fatal tick error");
+        }
     }
 
     if schedule.should_sync_intelligence_bundle(now_unix, privacy_mode, cached_expires_at_ms) {
@@ -806,5 +859,86 @@ mod tests {
         assert_eq!(outcome.canary_plan.len(), 1);
         assert_eq!(outcome.canary_plan[0].model_id, "gpt-4o-latest");
         assert!(schedule.canary_spent_today_usd > 0.0);
+    }
+
+    #[tokio::test]
+    async fn injected_spool_drainer_runs_only_when_due_leased_and_active() {
+        use std::sync::atomic::AtomicUsize;
+
+        struct CountingDrainer(Arc<AtomicUsize>);
+        #[async_trait::async_trait]
+        impl SpoolDrainer for CountingDrainer {
+            async fn drain_once(&self) -> anyhow::Result<usize> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Ok(1)
+            }
+        }
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let lock_path = temp.path().join("drainer.lock");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let drainer = CountingDrainer(calls.clone());
+
+        let mut schedule = AutonomicScheduleState::default();
+        let mut cfg = vox_telemetry::TelemetryConfig::default_on();
+        cfg.enabled = true;
+        cfg.remote_upload = true;
+
+        // 1. Consent inactive -> must NOT call drainer
+        let out_inactive = run_autonomic_maintenance_tick_with_drainer(
+            &mut schedule,
+            Some(lock_path.clone()),
+            10_000,
+            crate::route_policy::InferencePrivacyMode::Any,
+            None,
+            &cfg,
+            false,
+            None,
+            Some(&drainer),
+        )
+        .await
+        .expect("inactive tick");
+        assert!(out_inactive.lease_acquired);
+        assert!(!out_inactive.spool_drain_due);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // 2. Lease held -> must NOT call drainer
+        let _held = AutonomicLeaseLock::try_acquire(Some(lock_path.clone()), 10_001, 1800)
+            .expect("lock")
+            .expect("held");
+        let out_held = run_autonomic_maintenance_tick_with_drainer(
+            &mut schedule,
+            Some(lock_path.clone()),
+            10_002,
+            crate::route_policy::InferencePrivacyMode::Any,
+            None,
+            &cfg,
+            true,
+            None,
+            Some(&drainer),
+        )
+        .await
+        .expect("held tick");
+        assert!(!out_held.lease_acquired);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        drop(_held);
+
+        // 3. Lease acquired + due + active -> MUST invoke drainer exactly once
+        let out_due = run_autonomic_maintenance_tick_with_drainer(
+            &mut schedule,
+            Some(lock_path),
+            10_003,
+            crate::route_policy::InferencePrivacyMode::Any,
+            None,
+            &cfg,
+            true,
+            None,
+            Some(&drainer),
+        )
+        .await
+        .expect("due tick");
+        assert!(out_due.lease_acquired);
+        assert!(out_due.spool_drain_due);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 }

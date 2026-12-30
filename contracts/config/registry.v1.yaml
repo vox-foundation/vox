@@ -1366,3 +1366,16 @@ knobs:
     status: active
     default_value: "0.35.0"
     since: "2026-12-24"
+  - name: offline_mode
+    env_var: VOX_OFFLINE
+    description: "Hard-disable all remote telemetry upload and optional network egress for air-gapped sovereignty."
+    owner_crate: vox-telemetry
+    status: active
+    default_value: "0"
+    since: "2026-12-30"
+  - name: ops_ingest_token
+    env_var: VOX_OPS_INGEST_TOKEN
+    description: "Optional operator bearer token for vox-ops authenticated ingest and operator intelligence bundle sync."
+    owner_crate: vox-telemetry-otlp
+    status: active
+    since: "2026-12-30"

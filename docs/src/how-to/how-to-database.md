@@ -171,7 +171,7 @@ query total_task_count() to Result[int] {
 
 ## A Note on Codex 
 
-When running `vox-run`, the backing data source is the Local Codex Store (an embedded SQLite engine on disk). For enterprise orchestration and Populi GPU meshes, the database seamlessly promotes to Turso cloud sync clusters dynamically, without requiring any changes to your `.vox` schema definitions!
+When running `vox run`, the backing data source is the Local Codex Store (an embedded SQLite engine on disk). For enterprise orchestration and Populi GPU meshes, the database seamlessly promotes to Turso cloud sync clusters dynamically, without requiring any changes to your `.vox` schema definitions!
 
 ---
 

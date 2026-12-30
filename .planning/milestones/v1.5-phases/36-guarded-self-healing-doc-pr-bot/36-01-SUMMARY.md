@@ -20,7 +20,7 @@ completed: 2026-10-15
 # Phase 36 Plan 01: Guarded Self-Healing Doc Draft-PR Bot Summary
 
 ## Accomplishments
-- Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
+- Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
 - Implemented `BotMetricsLedger::plan_or_update_draft_pr` enforcing `MAX_CONCURRENT_BOT_DRAFT_PRS = 3`, in-place PR updates per subsystem, and precision auto-pause (`BOT-04`).
 
 ## Verification

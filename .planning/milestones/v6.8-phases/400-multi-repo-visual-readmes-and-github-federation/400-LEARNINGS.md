@@ -17,8 +17,8 @@ missing_artifacts:
 
 ## Decisions
 
-### Authored /Users/brbrainerd/dev/vox-axis/README.md (and synced /Users/brb...
-Authored `/Users/brbrainerd/dev/vox-axis/README.md` (and synced `/Users/brbrainerd/dev/vox/crates/vox-gui/README.md`) modeled on `/Users/brbrainerd/dev/vox/README.md` (honest 4-state `Status` tables, `Tradeoffs` table, append-only `Log`, and narrative walkthrough).
+### Authored /workspace/dev/vox-axis/README.md (and synced /Users/brb...
+Authored `/workspace/dev/vox-axis/README.md` (and synced `/workspace/dev/vox/crates/vox-gui/README.md`) modeled on `/workspace/dev/vox/README.md` (honest 4-state `Status` tables, `Tradeoffs` table, append-only `Log`, and narrative walkthrough).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 400-01-SUMMARY.md
@@ -49,8 +49,8 @@ Generated **6 high-resolution raster architecture graphics** via `image-generato
 
 ---
 
-### Authored /Users/brbrainerd/dev/voxlang.org/README.md (synced to /Users/b...
-Authored `/Users/brbrainerd/dev/voxlang.org/README.md` (synced to `/Users/brbrainerd/dev/vox/docs-astro/README.md`) and `/Users/brbrainerd/dev/vox-ops/README.md`.
+### Authored /workspace/dev/voxlang.org/README.md (synced to /Users/b...
+Authored `/workspace/dev/voxlang.org/README.md` (synced to `/workspace/dev/vox/docs-astro/README.md`) and `/workspace/dev/vox-ops/README.md`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 400-01-SUMMARY.md

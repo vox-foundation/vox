@@ -32,7 +32,7 @@ Cross-milestone learning extraction (`extract_and_write_all_learnings` in `crate
 
 - **Decisions:**
   - Single-stream wave sequencing (`v1.5` Wave 0 onward) and `VoxDb` schema baseline serialization eliminated cross-branch digest collisions and shared React shell conflicts.
-  - Physical 4-repo federation (`vox`, `vox-ops`, `vox-axis`, `voxlang.org`) + `vox_repository::core` leaf decoupling (`v6.7`–`v6.9`) cut incremental rebuild times by `28%–89%` (`0` dev-dependency cycles).
+  - Monorepo consolidation (`vox` + optional private `vox-ops`) and `vox_repository::core` leaf decoupling (`v6.7`–`v6.9`) cut incremental rebuild times by `28%–89%` (`0` dev-dependency cycles).
   - Model-agnostic `vox_actor_runtime::llm` routing, fail-closed release gates (`CardPushPlan::SkipUngated`), and `(repository_id, corpus_tier)` DB partitioning (`v7.7`, `v7.9`) ensure offline sovereignty and zero cross-repo leakage.
 - **Lessons Learned:**
   - `gsd-tools.cjs query estimate-calibrate` inspects only `.planning/phases/` and ignores archived `.planning/milestones/**` and `.planning/workstreams/**`; `extract_gsd.rs` pairs archived `PLAN.md` estimates with `SUMMARY.md` actuals directly so historical calibration samples are never lost.

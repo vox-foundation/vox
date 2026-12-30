@@ -156,7 +156,6 @@ vox-test-harness = { workspace = true }
 axum = { workspace = true, features = ["tokio", "http1", "json"] }
 tokio = { workspace = true, features = ["full", "test-util"] }
 jsonschema = { workspace = true, default-features = false }
-tower = { workspace = true, features = ["util"] }
 wiremock = { workspace = true }
 
 [[test]]
@@ -165,10 +164,6 @@ name = "skill_runtime_inproc"
 [[test]]
 name = "mesh_ai_fixture_relay"
 required-features = ["populi-transport"]
-
-[[test]]
-name = "api_v2_health_test"
-required-features = ["http-server"]
 
 [lints]
 workspace = true

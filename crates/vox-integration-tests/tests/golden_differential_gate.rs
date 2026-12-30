@@ -356,7 +356,7 @@ aegis = {{ path = "{aegis_patch_path}" }}
 }
 
 #[test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: one native crate for every EXPECT golden; nightly lane"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: one native crate for every EXPECT golden; runs in differential-gate-nightly.yml"]
 fn golden_expect_blocks_match_on_both_tiers() {
     let root = repo_root();
     let vox = vox_binary();

@@ -92,7 +92,7 @@ Baseline: `tightened: 33 -> 32 fences, 21 -> 20 files` (batch 1), `tightened: 32
 
 ## Contact-sheet review (every PNG read)
 
-PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/` (`b1/`, `b2/`, `b2-recheck/` after the fix; `<stem>.png` and `<stem>-column.png`).
+PNGs under `/workspace/dev/vox-voxdiagram/target/vd-migration/` (`b1/`, `b2/`, `b2-recheck/` after the fix; `<stem>.png` and `<stem>-column.png`).
 
 | stem | doc:line | Mermaid shows | VoxDiagram shows | defects | disposition |
 |---|---|---|---|---|---|

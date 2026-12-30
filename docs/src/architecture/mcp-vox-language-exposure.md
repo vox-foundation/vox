@@ -9,7 +9,7 @@ status: "current"
 
 Workspace MCP tools declared with `@tool` (formerly `@mcp.tool`) and resources declared with `@mcp.resource` in `.vox` source are **federated into `vox-orchestrator-mcp`** at bind time (Option A). The orchestrator exposes a single `tools/list` + `call_tool` + `resources/list` + `resources/read` plane that merges:
 
-1. **Static catalog tools** from `contracts/operations/catalog.v1.yaml` → `vox_mcp_registry::TOOL_REGISTRY`
+1. **Static catalog tools** from `contracts/operations/catalog.v1.yaml` → the `TOOL_REGISTRY` constant that `vox-mcp-registry` generates at build time
 2. **Federated workspace tools/resources** from `WorkspaceMcpLoader` scanning globs in `contracts/mcp/workspace-mcp-surface.v1.yaml`
 3. **Skill macro tools** from installed skills (`vox_skill_*` tier-2)
 4. **Skill SEP-2640 resources** (`skill://index.json`, `skill://{id}/SKILL.md`)

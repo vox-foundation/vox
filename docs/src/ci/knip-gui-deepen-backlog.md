@@ -29,4 +29,4 @@ not needed for the dual-pass setup to count as shipped.
 
 **Still optional backlog:**
 
-- Effect Schema unused-export preprocessor (t3code `scripts/knip-schemas.ts`) — no Vox Effect-TS analog required for dual-pass ship.
+- Effect Schema unused-export preprocessor (as the t3code project does) — no Vox Effect-TS analog required for dual-pass ship.

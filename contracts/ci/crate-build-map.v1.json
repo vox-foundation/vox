@@ -1005,16 +1005,16 @@
       "compile_s": 2.3,
       "dependents": 65,
       "blast_s": 602.0,
-      "fan_in": 17,
+      "fan_in": 18,
       "touches_90d": 15,
       "churn_compile_pain_score": 34.5
     },
     {
       "crate": "vox-telemetry-otlp",
       "compile_s": 0.6,
-      "dependents": 4,
+      "dependents": 5,
       "blast_s": 51.0,
-      "fan_in": 1,
+      "fan_in": 3,
       "touches_90d": 11,
       "churn_compile_pain_score": 6.6
     },

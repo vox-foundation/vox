@@ -83,6 +83,15 @@ pub(super) fn write_self_heal_patch_plan(
 
 /// Apply a 1-based inclusive `Tier2SectionEdit` onto `disk_md`, preserving the original
 /// LF/CRLF line-ending convention and rejecting out-of-range line spans or empty replacements.
+/// The replacement exactly as it is spliced in: LF line ends, no trailing newlines. Anything that
+/// counts its lines must count these.
+pub(super) fn spliced_prose(
+    edit: &vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit,
+) -> String {
+    let lf = edit.replacement_prose.replace("\r\n", "\n");
+    lf.trim_end_matches('\n').to_string()
+}
+
 pub(super) fn apply_section_edit_preserving_eol(
     doc_path: &str,
     disk_md: &str,
@@ -103,8 +112,7 @@ pub(super) fn apply_section_edit_preserving_eol(
         );
     }
 
-    let norm_repl = edit.replacement_prose.replace("\r\n", "\n");
-    let repl_trimmed = norm_repl.trim_end_matches('\n');
+    let repl_trimmed = spliced_prose(edit);
     if repl_trimmed.trim().is_empty() {
         bail!("section_edit replacement_prose for `{doc_path}` must not be empty");
     }

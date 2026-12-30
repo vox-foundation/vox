@@ -49,7 +49,7 @@
 
 ### C. Test Updates & Documentation
 - Updated `crates/vox-integration-tests/tests/skill_install_test.rs` and `skill_add_remove_test.rs` to handle floored tool calls by polling and resolving pending approvals.
-- Added "Safety floor" lookup row in [`docs/src/architecture/where-things-live.md`](file:///Users/brbrainerd/dev/vox/docs/src/architecture/where-things-live.md).
+- Added "Safety floor" lookup row in [`docs/src/architecture/where-things-live.md`](file:///workspace/dev/vox/docs/src/architecture/where-things-live.md).
 
 ---
 

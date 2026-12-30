@@ -1,7 +1,7 @@
 # Phase 711 Summary: End-to-End Verification, Code Review, Playwright E2E & Milestone Closure
 
 **Plan:** `711-01-PLAN.md`  
-**Review:** [711-REVIEW.md](file:///Users/brbrainerd/dev/vox/.planning/workstreams/cli-gui-parity-v125/phases/711-mutation-proofs-playwright-e2e-and-ssot-closure/711-REVIEW.md) (`WR-01`..`WR-04` and `IN-01` fixed; `IN-02` noted)  
+**Review:** [711-REVIEW.md](file:///workspace/dev/vox/.planning/workstreams/cli-gui-parity-v125/phases/711-mutation-proofs-playwright-e2e-and-ssot-closure/711-REVIEW.md) (`WR-01`..`WR-04` and `IN-01` fixed; `IN-02` noted)  
 **Status:** Complete — all deferred items resolved (2026-12-25)  
 **Requirements Verified:** `VER-01`, `VER-02`, `VER-03`
 

@@ -20,7 +20,7 @@ status: all_fixed
 - Fixed: 5
 - Skipped: 0
 
-**Verification location:** the existing isolated worktree `/Users/brbrainerd/dev/vox-voxdiagram` (branch `milestone/v1.7-voxdiagram`). No second worktree was created: the caller scoped work to this directory and a nested worktree would have been rooted in the main checkout. Commits are on the branch directly. Gates: `INSTA_UPDATE=no cargo nextest run -p vox-diagram` (464 passed, 2 skipped), `cargo clippy -p vox-diagram --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc -p vox-diagram --no-deps`, `cargo fmt -p vox-diagram`, and `cargo run -p vox-doc-pipeline -- --lint-only --paths architecture/voxdiagram-layout-go-no-go-2026.md` all clean.
+**Verification location:** the existing isolated worktree `/workspace/dev/vox-voxdiagram` (branch `milestone/v1.7-voxdiagram`). No second worktree was created: the caller scoped work to this directory and a nested worktree would have been rooted in the main checkout. Commits are on the branch directly. Gates: `INSTA_UPDATE=no cargo nextest run -p vox-diagram` (464 passed, 2 skipped), `cargo clippy -p vox-diagram --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc -p vox-diagram --no-deps`, `cargo fmt -p vox-diagram`, and `cargo run -p vox-doc-pipeline -- --lint-only --paths architecture/voxdiagram-layout-go-no-go-2026.md` all clean.
 
 ## Fixed Issues
 

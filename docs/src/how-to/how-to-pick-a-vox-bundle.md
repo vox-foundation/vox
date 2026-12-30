@@ -22,7 +22,8 @@ with `vox plugin install <id>`.
 | Local ML training (NVIDIA GPU) | `vox-ml` |
 | Headless backend / API server | `vox-server` |
 | Mesh node (inter-process / distributed) | `vox-mesh` |
-| Cloud-managed client (thin node) | `vox-cloud-only` |
+| Local ML training (Apple Silicon) | `vox-ml-metal` |
+| Thin client, no plugins | `vox-base` |
 | Edge / on-device inference | `vox-edge` |
 | Power user (every plugin, every skill) | `vox-dev` |
 | Build your own from scratch | `vox-base` + `vox plugin install ...` |
@@ -36,13 +37,14 @@ Each bundle extends one or more parent bundles through an `extends` chain:
 
 ```text
 vox-base                   (no plugins)
-  └── vox-server           (core skill plugins)
-        ├── vox-fullstack  (+ web / frontend skills)
-        ├── vox-mesh       (+ distributed-mesh skill)
-        └── vox-cloud-only (subset — no local-inference plugins)
-vox-ml                     (base + GPU/ML plugins; standalone)
-vox-edge                   (base + lightweight inference; standalone)
-vox-dev                    (extends vox-fullstack + vox-ml + vox-mesh + extras)
+  ├── vox-server           (+ orchestrator, memory, mesh, webhook, containers)
+  ├── vox-mesh             (+ orchestrator, mesh)
+  ├── vox-edge             (+ compiler and memory skills, WASM runtime)
+  └── vox-mobile           (alpha, no plugins yet)
+vox-fullstack              (all built-in skills + WASM runtime)
+  ├── vox-ml               (+ NVIDIA CUDA training)
+  ├── vox-ml-metal         (+ Apple Metal training)
+  └── vox-dev              (+ ML, mesh, audio and browser plugins)
 ```
 
 ## Installation

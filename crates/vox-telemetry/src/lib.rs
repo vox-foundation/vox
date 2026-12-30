@@ -53,12 +53,14 @@ pub use types::{
     AuditRouteRunStartedEvent,
     // vox audit run telemetry (A11)
     AuditRunEvent,
+    AxisUsageEvent,
     BuildSummaryEvent,
     // model-autonomic system (L0/L1/L2/L3) — 2026-05-15
     ClassificationEvent,
     // Track E: new product-category event structs
     CommandExitClass,
     CommandUsageEvent,
+    CompilerOutcomeEvent,
     ConfidencePromotionEvent,
     CountBucket,
     DefaultDecisionEvent,
@@ -97,6 +99,7 @@ pub use types::{
     METRIC_TYPE_AUDIT_ROUTE_RUN_FAILED,
     METRIC_TYPE_AUDIT_ROUTE_RUN_STARTED,
     METRIC_TYPE_AUDIT_RUN,
+    METRIC_TYPE_AXIS_USAGE,
     METRIC_TYPE_BANDIT_UPDATE,
     METRIC_TYPE_BENCHMARK_EVENT,
     METRIC_TYPE_BUDGET_DECISION,
@@ -107,6 +110,7 @@ pub use types::{
     METRIC_TYPE_CHAIN_DEPTH_ALERT,
     METRIC_TYPE_CIRCUIT_BREAKER_TRIP,
     METRIC_TYPE_COMMAND_USAGE,
+    METRIC_TYPE_COMPILER_OUTCOME,
     METRIC_TYPE_CONFIDENCE_PROMOTION,
     METRIC_TYPE_DEFAULT_DECISION,
     METRIC_TYPE_DOCTOR_PROJECT_CHECK,
@@ -125,6 +129,7 @@ pub use types::{
     METRIC_TYPE_LINT_AUTOFIX_REJECTED,
     METRIC_TYPE_LINT_FINDING,
     METRIC_TYPE_MEMORY_HYBRID_FUSION,
+    METRIC_TYPE_MODEL_ARENA_VOTE,
     METRIC_TYPE_MODEL_BENCH_CASE,
     METRIC_TYPE_MODEL_CALL_EVENT,
     METRIC_TYPE_MODEL_CLASSIFICATION,
@@ -152,6 +157,7 @@ pub use types::{
     METRIC_TYPE_TASK_ROOT_SUMMARY,
     METRIC_TYPE_TRAINING_THROUGHPUT,
     METRIC_TYPE_WORKFLOW_JOURNAL_ENTRY,
+    ModelArenaVoteEvent,
     ModelBenchCaseEvent,
     ModelCallEvent,
     // Track F: model-layer learned prompt profiles

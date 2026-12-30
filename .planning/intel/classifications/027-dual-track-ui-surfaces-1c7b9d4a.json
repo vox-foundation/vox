@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/027-dual-track-ui-surfaces.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/027-dual-track-ui-surfaces.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

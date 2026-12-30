@@ -52,7 +52,25 @@ pub(super) fn step_db(ctx: &mut DaemonBootCtx) -> StepFuture<'_> {
             return Err(format!("orchestrator init_db failed: {e}"));
         }
         tracing::info!("Codex attached and orchestrator schema synced");
-        vox_db::telemetry_sink::init_process_telemetry(Some((*db).clone()));
+        {
+            let cfg = vox_telemetry::TelemetryConfig::from_env();
+            if !cfg.enabled || vox_telemetry::org_policy_disabled() {
+                vox_telemetry::set_global_recorder(Arc::new(vox_telemetry::NoOpRecorder));
+            } else {
+                let mut sinks: Vec<Arc<dyn vox_telemetry::TelemetryRecorder>> = vec![Arc::new(
+                    vox_db::telemetry_sink::ResearchMetricsSink::new((*db).clone()),
+                )];
+                if let Some(spool_sink) = ctx.spool_sink.clone() {
+                    sinks.push(spool_sink);
+                }
+                if cfg.debug_to_stderr {
+                    sinks.push(Arc::new(vox_db::telemetry_sink::StderrDebugSink));
+                }
+                vox_telemetry::set_global_recorder(Arc::new(
+                    vox_telemetry::CompositeRecorder::new(sinks),
+                ));
+            }
+        }
         ctx.db = Some(db);
         Ok(())
     })

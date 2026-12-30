@@ -32,7 +32,7 @@
 - Scope every cargo call to one package: `cargo test -p <crate> ...`. Never `cargo build --workspace` or `cargo check --workspace` (Task 8 included). Never `cargo fmt --all`; use `cargo fmt -p <crate>`.
 - The machine may be shared. Bound long commands with `timeout 1800s`.
 - Commits: imperative subject under 72 characters, a body that explains why, ending with `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>`. One commit per task.
-- **Never push.** Work on branch `fix/mens-candle-backends` in `/Users/brbrainerd/dev/vox-mens-backends` (based on `origin/main` `7103fbdad`).
+- **Never push.** Work on branch `fix/mens-candle-backends` in `/workspace/dev/vox-mens-backends` (based on `origin/main` `7103fbdad`).
 - A CUDA runtime is not available on the development Mac. CUDA-feature code is only type-checked there (`cargo check -p vox-plugin-mens-candle-cuda`). Tests that need `--features cuda` run in CI or on an NVIDIA host. Say so in the task report rather than claiming they ran.
 
 ---
@@ -1239,15 +1239,15 @@ git commit -m "feat(mens): ship a CPU Candle plugin for hosts without a GPU" -m 
 
 **Interfaces:**
 - Consumes: Tasks 1–7 on `fix/mens-candle-backends`.
-- Produces: `integrate/suite-fixes-2026-09-22` (worktree `/Users/brbrainerd/dev/vox-integration`) containing this branch, with the two previously broken crates compiling.
+- Produces: `integrate/suite-fixes-2026-09-22` (worktree `/workspace/dev/vox-integration`) containing this branch, with the two previously broken crates compiling.
 
 - [ ] **Step 1: Confirm this branch is complete**
 
-Run in `/Users/brbrainerd/dev/vox-mens-backends`: `git status --short` (must be empty) and `git log --oneline origin/main..HEAD` (the plan commits — currently 3 — plus 7 task commits) <!-- AMENDED: R10 -->.
+Run in `/workspace/dev/vox-mens-backends`: `git status --short` (must be empty) and `git log --oneline origin/main..HEAD` (the plan commits — currently 3 — plus 7 task commits) <!-- AMENDED: R10 -->.
 
 - [ ] **Step 2: Merge**
 
-Run in `/Users/brbrainerd/dev/vox-integration`: `git merge --no-ff fix/mens-candle-backends -m "merge: fix/mens-candle-backends"`
+Run in `/workspace/dev/vox-integration`: `git merge --no-ff fix/mens-candle-backends -m "merge: fix/mens-candle-backends"`
 
 If `CHANGELOG.md` or `contracts/toestub/suppressions.v1.json` conflict, the integration branch and this branch both appended entries. Keep both sides' entries and drop only the conflict markers. For any other conflicting file, stop and report; do not guess.
 
@@ -1297,7 +1297,7 @@ Sequential constraints (shared-file collisions, CANNOT parallelize):
 - Machine constraint: the build broker is not installed, so run one cargo command at a time.
 
 Pre-flight checklist:
-- [ ] Worktree isolated: `/Users/brbrainerd/dev/vox-mens-backends`, branch `fix/mens-candle-backends`.
+- [ ] Worktree isolated: `/workspace/dev/vox-mens-backends`, branch `fix/mens-candle-backends`.
 - [ ] Target git history confirmed: `git merge-base HEAD origin/main` = `7103fbdad`.
 - [ ] Next migration sequence verified: N/A (no schema changes).
 - [ ] Local test database verified: N/A (no DB).

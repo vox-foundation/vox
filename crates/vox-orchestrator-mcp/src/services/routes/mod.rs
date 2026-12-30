@@ -41,3 +41,20 @@ where
 {
     Router::new().nest("/api/v2", Router::new().merge(health::router::<S>()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ok_page_envelope_includes_cursor() {
+        let body = ok_page(json!([{"id": "a"}, {"id": "b"}]), Some("cur-xyz")).0;
+        assert_eq!(body["v"], 1);
+        assert_eq!(body["data"][0]["id"], "a");
+        assert_eq!(body["cursor"], "cur-xyz");
+
+        // The key stays in the envelope on the last page, as a JSON null.
+        let last = ok_page(Vec::<Value>::new(), None).0;
+        assert_eq!(last.get("cursor"), Some(&Value::Null));
+    }
+}

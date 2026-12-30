@@ -430,16 +430,17 @@ pub fn find_symbol_span_in_file(
     if symbol.is_empty() {
         return None;
     }
-    let g = extract_ast_in_module(path, content, "");
     let parts: Vec<&str> = symbol
         .split("::")
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .collect();
     let clean_sym = parts.last().copied().unwrap_or(symbol);
-    if clean_sym.is_empty() {
+    // A file that never spells the name cannot define it; skip the costly parse.
+    if clean_sym.is_empty() || !content.contains(clean_sym) {
         return None;
     }
+    let g = extract_ast_in_module(path, content, "");
     let container = if parts.len() >= 2 {
         Some(parts[parts.len() - 2])
     } else {

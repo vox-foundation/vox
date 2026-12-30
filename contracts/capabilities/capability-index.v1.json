@@ -75353,7 +75353,7 @@
       "id": "crate.vox-foundation",
       "kind": "crate",
       "title": "vox-foundation",
-      "summary": "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init.",
+      "summary": "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Replaces the formerly separate vox-primitives, vox-protocol, and vox-tracing-init.",
       "op_id": null,
       "status": null,
       "domain": "platform",

@@ -2,7 +2,7 @@
 
 **Milestone:** `v12.8`
 **Workstream:** `openwiki-corpus-flywheel-v128`
-**Branch / Worktree:** `feat/openwiki-corpus-flywheel-v128` (`/Users/brbrainerd/dev/vox-wt-openwiki-v127`, off `origin/main` @ `a0f32ec8b`)
+**Branch / Worktree:** `feat/openwiki-corpus-flywheel-v128` (`/workspace/dev/vox-wt-openwiki-v127`, off `origin/main` @ `a0f32ec8b`)
 **Phase Numbering:** Continuing cleanly after `v12.7` (`Phases 717–722`) → **`Phases 723–728`**
 
 ## Overview

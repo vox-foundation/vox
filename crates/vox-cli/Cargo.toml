@@ -252,6 +252,7 @@ keyring = { workspace = true, optional = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 vox-telemetry      = { workspace = true }
 vox-telemetry-otlp = { workspace = true }
+async-trait = { workspace = true }
 vox-audit = { workspace = true }
 vox-identity.workspace = true
 vox-crypto.workspace = true

@@ -47,7 +47,7 @@ spellings as written, and it is up to later passes to bind them to definitions.
 [`crate::span`] is **byte offsets into the original UTF-8 source** (`start` inclusive, `end` exclusive).
 Diagnostics and LSP use these directly; they are not grapheme- or line-aware.
 
-See `docs/src/reference/lexicon.md` for naming aligned with the grammar.
+See `docs/src/architecture/canonical-runtime-names.md` for current names.
 
 
 ## Public API Surface

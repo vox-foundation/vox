@@ -84,7 +84,7 @@ After import, run `vox skill discover` or restart the orchestrator so the regist
 | `vox skill info <id>` | Manifest + body for one skill |
 | `vox codex import-skill-bundle --file <bundle.json>` | Install from `VoxSkillBundle` JSON |
 
-Registry bootstrap (`install_external_skills` in `crates/vox-cli/src/commands/extras/ars/registry.rs`) runs on daemon/MCP startup: plugin skills first, then external/bundled discovery (idempotent).
+Registry bootstrap (`install_external_skills` in `crates/vox-cli-research/src/extras/ars/registry.rs`) runs on daemon/MCP startup: plugin skills first, then external/bundled discovery (idempotent).
 
 ## MCP tools
 

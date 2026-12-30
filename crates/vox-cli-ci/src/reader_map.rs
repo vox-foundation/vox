@@ -34,6 +34,9 @@ pub type Row = (
 );
 
 /// A row covers its path and everything below it. The longest matching row wins.
+///
+/// The `scope` step of `ci.yml` reads these lines as text before `vox` exists: one row per line,
+/// written like the others. `ci_workflow_contract` compares its answer with [`row_for`].
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     (".actrc", &[], &[]),
@@ -57,7 +60,7 @@ pub const ROWS: &[Row] = &[
     (".markdownlint.jsonc", &[], &[]),
     (".planning", &[], &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-gui", "vox-orchestrator", "vox-orchestrator-mcp", "vox-populi"]), // temp folders and path prefixes; the real folder only with an opt-in variable (corpus), a live ignored test (populi) or a path from the caller (cli-research, orchestrator)
     (".superpowers", &[], &[]),
-    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &["vox-gui"]), // folders in the home folder or a temp folder
+    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &["vox-gui", "vox-telemetry-otlp"]), // folders in the home folder or a temp folder
     (".voxignore", &["vox-cli", "vox-cli-ci", "vox-doc-pipeline", "vox-project-scaffold", "vox-repository", "vox-vcs"], &[]),
     (".voxindexingignore", &[], &[]),
     (".vscode", &[], &[]),
@@ -81,7 +84,7 @@ pub const ROWS: &[Row] = &[
     ("apps", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-review", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-drift-check", "vox-graph-reader", "vox-gui", "vox-integration-tests", "vox-orchestrator"], &[]),
     ("assets", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-codegen", "vox-config", "vox-corpus", "vox-doc-pipeline", "vox-openclaw-runtime", "vox-plugin-catalog", "vox-plugin-host", "vox-populi", "vox-rn-codegen", "voxup"], &[]),
     ("biome.json", &[], &[]),
-    ("ci", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-config", "vox-corpus", "vox-db", "vox-db-types", "vox-doc-pipeline", "vox-effort-audit", "vox-graph-reader", "vox-orchestrator", "vox-plugin-host", "vox-scientia", "vox-secrets", "vox-terminal-core"], &["vox-gui"]), // a command name and rule ids
+    ("ci", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-config", "vox-corpus", "vox-db", "vox-db-types", "vox-doc-pipeline", "vox-effort-audit", "vox-graph-reader", "vox-orchestrator", "vox-plugin-host", "vox-scientia", "vox-secrets", "vox-terminal-core"], &["vox-gui", "vox-telemetry-otlp"]), // a command name, surface label, and rule ids
     ("clients", &["vox-cli", "vox-cli-ci", "vox-cli-tests", "vox-graph-reader"], &[]),
     ("cliff.toml", &[], &[]),
     ("contracts/README.md", &[], &[]),
@@ -118,7 +121,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/index.yaml", &["vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-jsonschema-util", "vox-orchestrator"], &[]),
     ("contracts/intelligence", &[], &[]),
     ("contracts/journeys", &[], &[]),
-    ("contracts/kb", &["vox-cli", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
+    ("contracts/kb", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
     ("contracts/l10n", &["vox-audit", "vox-cli", "vox-foundation"], &[]),
     ("contracts/ludus", &["vox-gamify"], &[]),
     ("contracts/manifest", &[], &[]),
@@ -194,7 +197,7 @@ pub const ROWS: &[Row] = &[
     ("crates/vox-plugin-skill-v0", &["vox-plugin-host"], &[]),
     ("crates/vox-scientia-jsonschema-codegen", &[], &[]),
     ("deny.toml", &[], &[]),
-    ("docker", &["vox-cli", "vox-cli-research", "vox-container", "vox-container-types", "vox-deploy-codegen", "vox-integration-tests", "vox-orchestrator-mcp", "vox-plugin-runtime-container", "vox-skill-runtime", "vox-terminal-core"], &[]),
+    ("docker", &["vox-cli", "vox-cli-research", "vox-container", "vox-container-types", "vox-deploy-codegen", "vox-doc-pipeline", "vox-integration-tests", "vox-orchestrator-mcp", "vox-plugin-runtime-container", "vox-skill-runtime", "vox-terminal-core"], &[]),
     ("docker-compose.yml", &["vox-cli"], &[]),
     ("docs-astro", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-repository", "vox-research-shim"], &[]),
     ("docs/agents", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-inventory"], &[]),

@@ -26,7 +26,7 @@ Containers **should not** assume direct microphone device access; bind-mount a w
 
 | Surface | Role | Notes |
 |--------|------|--------|
-| **`vox-speech`** binary | HTTP `/api/audio/status`, `/api/audio/transcribe`, `/api/audio/transcribe/upload` | Bind via `VOX_DASH_HOST` / `VOX_DASH_PORT`; workspace root from `VOX_ORATIO_WORKSPACE` or CWD. |
+| **`vox-speech`** binary | HTTP `/api/audio/status`, `/api/audio/transcribe`, `/api/audio/transcribe/upload` | Bind via `VOX_DASH_HOST` / `VOX_DASH_PORT`; workspace root is the CWD. |
 | **MCP** `vox_oratio_transcribe`, `vox_oratio_listen` | File-path STT inside MCP workspace | Compatibility path for agents; same Oratio pipeline as CLI. |
 | **MCP** `vox_speech_to_code` | **Orchestration:** path or text → `vox_generate_code` (+ optional `emit_trace_path` JSONL) | Shares `session_id` / repair KPI metadata with codegen. |
 | **CLI** `vox oratio transcribe` / `listen` | File + UX gates | Feature **`oratio`**. |
@@ -42,7 +42,7 @@ OpenAPI mirror (Codex HTTP catalog): `contracts/codex-api.openapi.yaml` under `/
 
 ## Trace and correlation
 
-- Generate correlation IDs with `vox_oratio::trace::new_correlation_id()` and pass **`session_id`** through MCP for chat/model affinity.
+- Generate correlation IDs with `vox_speech::trace::new_correlation_id()` and pass **`session_id`** through MCP for chat/model affinity.
 - Optional **`emit_trace_path`** on `vox_speech_to_code` appends one JSON object per call; fields align with `contracts/speech-to-code/speech_trace.schema.json` (plus `codegen_meta` for tooling).
 
 ## Related

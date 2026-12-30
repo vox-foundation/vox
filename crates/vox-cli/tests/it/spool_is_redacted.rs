@@ -3,16 +3,31 @@
 use vox_cli::telemetry_sink::SpoolSink;
 use vox_telemetry::{LintFindingEvent, ModelCallEvent, TelemetryEvent, TelemetryRecorder};
 
-fn make_spool() -> (tempfile::TempDir, SpoolSink) {
+struct ActiveGuard;
+
+impl ActiveGuard {
+    fn enable() -> Self {
+        vox_telemetry::config::set_surface_activated_for_test(true);
+        Self
+    }
+}
+
+impl Drop for ActiveGuard {
+    fn drop(&mut self) {
+        vox_telemetry::config::set_surface_activated_for_test(false);
+    }
+}
+
+fn make_spool() -> (tempfile::TempDir, SpoolSink, ActiveGuard) {
     let tmp = tempfile::tempdir().expect("tempdir");
     let sink = SpoolSink::new(tmp.path().to_path_buf());
-    (tmp, sink)
+    (tmp, sink, ActiveGuard::enable())
 }
 
 /// A LintFinding event has `relative_path` (free-form) — that must NOT appear in the spool.
 #[test]
 fn lint_finding_drops_relative_path() {
-    let (tmp, sink) = make_spool();
+    let (tmp, sink, _active) = make_spool();
     let event = TelemetryEvent::LintFinding(LintFindingEvent {
         rule_id: "rule/x".into(),
         diagnostic_id: None,
@@ -45,7 +60,7 @@ fn lint_finding_drops_relative_path() {
 /// A ModelCall event has `selection_rationale` (free-form) — must not appear.
 #[test]
 fn model_call_drops_selection_rationale() {
-    let (tmp, sink) = make_spool();
+    let (tmp, sink, _active) = make_spool();
     let event = TelemetryEvent::ModelCall(ModelCallEvent {
         model: "claude-3-opus".into(),
         provider: "anthropic".into(),
@@ -85,7 +100,7 @@ fn model_call_drops_selection_rationale() {
 #[test]
 fn lint_autofix_does_not_spool() {
     use vox_telemetry::LintAutofixEvent;
-    let (tmp, sink) = make_spool();
+    let (tmp, sink, _active) = make_spool();
     let event = TelemetryEvent::LintAutofix(LintAutofixEvent {
         rule_id: "rule/x".into(),
         diagnostic_id: None,
@@ -107,7 +122,7 @@ fn lint_autofix_does_not_spool() {
 /// Spooled files must be valid OTLP JSON (resourceLogs structure).
 #[test]
 fn spool_file_is_valid_otlp_json() {
-    let (tmp, sink) = make_spool();
+    let (tmp, sink, _active) = make_spool();
     let event = TelemetryEvent::LintFinding(LintFindingEvent {
         rule_id: "arch/forbidden".into(),
         diagnostic_id: None,

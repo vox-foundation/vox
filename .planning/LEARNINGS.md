@@ -3118,7 +3118,7 @@ Moved `load_baseline<T>` into `ratchet.rs` with custom `tighten_cmd` error messa
 ---
 
 ### [Phase 6.4] Implemented pure buildTree, applyFilters, statusCounts, domainCounts, fl...
-Implemented pure `buildTree`, `applyFilters`, `statusCounts`, `domainCounts`, `flatten`, `isOverdue`, and `localIsoDate` in [`crates/vox-gui/ui/src/components/surfaces/Explorer/explorerModel.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Explorer/explorerModel.ts).
+Implemented pure `buildTree`, `applyFilters`, `statusCounts`, `domainCounts`, `flatten`, `isOverdue`, and `localIsoDate` in [`crates/vox-gui/ui/src/components/surfaces/Explorer/explorerModel.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Explorer/explorerModel.ts).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-07-SUMMARY.md
@@ -3126,7 +3126,7 @@ Implemented pure `buildTree`, `applyFilters`, `statusCounts`, `domainCounts`, `f
 ---
 
 ### [Phase 6.4] Extended [crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts]...
-Extended [`crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts) with `group()`, `DOMAIN_FIXTURE`, and `GROUP_FIXTURE`.
+Extended [`crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts) with `group()`, `DOMAIN_FIXTURE`, and `GROUP_FIXTURE`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-07-SUMMARY.md
@@ -3134,7 +3134,7 @@ Extended [`crates/vox-gui/ui/src/test-fixtures/capabilityIndexFixture.ts`](file:
 ---
 
 ### [Phase 6.4] Added optional rangeExtractor pass-through in [crates/vox-gui/ui/src/hoo...
-Added optional `rangeExtractor` pass-through in [`crates/vox-gui/ui/src/hooks/useVirtualList.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/hooks/useVirtualList.ts) so `ExplorerTree` can keep the focused row mounted outside the virtual window.
+Added optional `rangeExtractor` pass-through in [`crates/vox-gui/ui/src/hooks/useVirtualList.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/hooks/useVirtualList.ts) so `ExplorerTree` can keep the focused row mounted outside the virtual window.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-07-SUMMARY.md
@@ -3142,7 +3142,7 @@ Added optional `rangeExtractor` pass-through in [`crates/vox-gui/ui/src/hooks/us
 ---
 
 ### [Phase 6.4] Added pub(crate) const EXCLUDED_KINDS
-Added `pub(crate) const EXCLUDED_KINDS: &[(&str, &str)] = &[("surface", "UI entry point has no callers by design")];` in [`crates/vox-cli/src/commands/ci/capability_index/coverage.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/ci/capability_index/coverage.rs).
+Added `pub(crate) const EXCLUDED_KINDS: &[(&str, &str)] = &[("surface", "UI entry point has no callers by design")];` in [`crates/vox-cli/src/commands/ci/capability_index/coverage.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/ci/capability_index/coverage.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-08-SUMMARY.md
@@ -3166,7 +3166,7 @@ Added unit test `surface_rows_get_null_kind_with_reason`.
 ---
 
 ### [Phase 6.4] Implemented pub(crate) fn orphan_ids(snapshot
-Implemented `pub(crate) fn orphan_ids(snapshot: &CoverageSnapshot) -> BTreeSet<String>` and `pub(crate) const ORPHAN: RatchetSpec` in [`crates/vox-cli/src/commands/ci/capability_index/ratchet.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/ci/capability_index/ratchet.rs).
+Implemented `pub(crate) fn orphan_ids(snapshot: &CoverageSnapshot) -> BTreeSet<String>` and `pub(crate) const ORPHAN: RatchetSpec` in [`crates/vox-cli/src/commands/ci/capability_index/ratchet.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/ci/capability_index/ratchet.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-08-SUMMARY.md
@@ -3222,7 +3222,7 @@ Implemented accessible treegrid container (`role="treegrid"` named 'Capabilities
 ---
 
 ### [Phase 6.4] Updated generate_ts and ts_row in [crates/vox-cli/src/commands/ci/capabi...
-Updated `generate_ts` and `ts_row` in [`crates/vox-cli/src/commands/ci/capability_index/emit.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/ci/capability_index/emit.rs).
+Updated `generate_ts` and `ts_row` in [`crates/vox-cli/src/commands/ci/capability_index/emit.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/ci/capability_index/emit.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-10-SUMMARY.md
@@ -3302,7 +3302,7 @@ Uncompiled verbs (`compiled_in: false`): "Open form" renders with `aria-disabled
 ---
 
 ### [Phase 6.4] Added onOpenExplorer?
-Added `onOpenExplorer?: (query: string) => void` prop to [`crates/vox-gui/ui/src/components/layout/Omnibar.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/layout/Omnibar.tsx).
+Added `onOpenExplorer?: (query: string) => void` prop to [`crates/vox-gui/ui/src/components/layout/Omnibar.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/layout/Omnibar.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-12-SUMMARY.md
@@ -3325,8 +3325,8 @@ On click, strips leading `>` / `#` and whitespace, closes palette, and calls `on
 
 ---
 
-### [Phase 6.4] App wired in [crates/vox-gui/ui/src/App.tsx](file:///Users/brbrainerd/de...
-App wired in [`crates/vox-gui/ui/src/App.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/App.tsx) with `explorerSeed` state (`{ query, nonce }`), passed down through `surfaceComponents.tsx` to `ExplorerView`.
+### [Phase 6.4] App wired in [crates/vox-gui/ui/src/App.tsx](file:///workspace/de...
+App wired in [`crates/vox-gui/ui/src/App.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/App.tsx) with `explorerSeed` state (`{ query, nonce }`), passed down through `surfaceComponents.tsx` to `ExplorerView`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 06.4-12-SUMMARY.md
@@ -3438,7 +3438,7 @@ Adds a `BaselineStampedWithoutTables` guard.
 ---
 
 ### [Phase 7] Added [crates/vox-db/src/schema/domains/trials.rs](file:///Users/brbrain...
-Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-db/src/schema/domains/trials.rs) (`SCHEMA_TRIALS`, `TRIAL_REQUIRED_TABLES`) and `llm_interactions.trial_run_label` (`idx_llm_interactions_trial`), bumped `BASELINE_VERSION` to `97`, updated [`contracts/db/baseline-version-policy.yaml`](file:///Users/brbrainerd/dev/vox/contracts/db/baseline-version-policy.yaml) (`0x538a3cfd1faf6bde088bc55401bbda62836a15eedc79417f60a88a3ebd2624fa`), and added the `StoreError::BaselineStampedWithoutTables` check in `store/open.rs`.
+Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///workspace/dev/vox/crates/vox-db/src/schema/domains/trials.rs) (`SCHEMA_TRIALS`, `TRIAL_REQUIRED_TABLES`) and `llm_interactions.trial_run_label` (`idx_llm_interactions_trial`), bumped `BASELINE_VERSION` to `97`, updated [`contracts/db/baseline-version-policy.yaml`](file:///workspace/dev/vox/contracts/db/baseline-version-policy.yaml) (`0x538a3cfd1faf6bde088bc55401bbda62836a15eedc79417f60a88a3ebd2624fa`), and added the `StoreError::BaselineStampedWithoutTables` check in `store/open.rs`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -3446,7 +3446,7 @@ Added [`crates/vox-db/src/schema/domains/trials.rs`](file:///Users/brbrainerd/de
 ---
 
 ### [Phase 7] Added GuardedConnection::transaction (BEGIN IMMEDIATE ..
-Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` under the connection mutex) and [`crates/vox-db/src/trials.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-db/src/trials.rs) (`register_campaign`, `seal_campaign`, `transition_campaign`, `record_trial_run_batch`, `partition_llm_spend`) with `PersistFailpoint` fault injection.
+Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` under the connection mutex) and [`crates/vox-db/src/trials.rs`](file:///workspace/dev/vox/crates/vox-db/src/trials.rs) (`register_campaign`, `seal_campaign`, `transition_campaign`, `record_trial_run_batch`, `partition_llm_spend`) with `PersistFailpoint` fault injection.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -3454,7 +3454,7 @@ Added `GuardedConnection::transaction` (`BEGIN IMMEDIATE ... COMMIT / ROLLBACK` 
 ---
 
 ### [Phase 7] Added generic canonical_json_bytes and compute_value_trusty_uri in [crat...
-Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/vox-orchestrator/src/preregistration/trusty_uri.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs) and `CampaignPreregV1`, `VerifiedCampaign`, `SignerAllowlist`, `SpendReservationLedger`, `GroupSequentialGate`, and `EnvironmentFingerprint` in [`crates/vox-orchestrator/src/preregistration/trial_core.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/trial_core.rs).
+Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/vox-orchestrator/src/preregistration/trusty_uri.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs) and `CampaignPreregV1`, `VerifiedCampaign`, `SignerAllowlist`, `SpendReservationLedger`, `GroupSequentialGate`, and `EnvironmentFingerprint` in [`crates/vox-orchestrator/src/preregistration/trial_core.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/preregistration/trial_core.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -3462,7 +3462,7 @@ Added generic `canonical_json_bytes` and `compute_value_trusty_uri` in [`crates/
 ---
 
 ### [Phase 7] Added [crates/vox-research-shim/src/research/trial_scoring.rs](file:///U...
-Added [`crates/vox-research-shim/src/research/trial_scoring.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-research-shim/src/research/trial_scoring.rs) (`TrialSampleEvaluation`, `score_research_result`).
+Added [`crates/vox-research-shim/src/research/trial_scoring.rs`](file:///workspace/dev/vox/crates/vox-research-shim/src/research/trial_scoring.rs) (`TrialSampleEvaluation`, `score_research_result`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07-SUMMARY.md
@@ -3478,7 +3478,7 @@ Verified in `vox-eval` (`stats.rs`, `compare.rs`, `report.rs`) and exposed via `
 ---
 
 ### [Phase 7.1] Added [crates/vox-cli/src/commands/model/eval_bundle.rs](file:///Users/b...
-Added [`crates/vox-cli/src/commands/model/eval_bundle.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/model/eval_bundle.rs) wrapping `EvalCorpusReport` arms and `ComparisonReport` into a canonical-JSON Trusty URI (`RA...`) + Ed25519 signed envelope verifiable offline.
+Added [`crates/vox-cli/src/commands/model/eval_bundle.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/model/eval_bundle.rs) wrapping `EvalCorpusReport` arms and `ComparisonReport` into a canonical-JSON Trusty URI (`RA...`) + Ed25519 signed envelope verifiable offline.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 07.1-SUMMARY.md
@@ -5174,7 +5174,7 @@ Added integration test suite `crates/vox-graph-reader/tests/atlas_floor_tests.rs
 ---
 
 ### [Phase 33] Implemented parse_layers_toml and SUBSYSTEM_LAYERS (L0–L5) in [crates/vo...
-Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
+Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 33-01-SUMMARY.md
@@ -5198,7 +5198,7 @@ Implemented `render_crate_dependency_mermaid` and `render_subsystem_layer_mermai
 ---
 
 ### [Phase 34] Implemented plan_duplicate_cluster_consolidation and render_redirects_bl...
-Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
+Implemented `plan_duplicate_cluster_consolidation` and `render_redirects_block` in [`crates/vox-doc-pipeline/src/claims/consolidation.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/consolidation.rs) to pick `.generated.md` or `*-ssot*.md` canonical pages and emit 301 redirects (`DEBT-01`, `DEBT-02`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 34-01-SUMMARY.md
@@ -5214,7 +5214,7 @@ Implemented `ratchet_kb_facet_backlog` to guarantee `contracts/documentation/kb-
 ---
 
 ### [Phase 35] Implemented extract_claim_candidates, is_valid_line_range_citation, and ...
-Implemented `extract_claim_candidates`, `is_valid_line_range_citation`, and `enforce_citation_requirement` in [`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/llm_verifier.rs) (`VERIFY-01`, `VERIFY-02`).
+Implemented `extract_claim_candidates`, `is_valid_line_range_citation`, and `enforce_citation_requirement` in [`crates/vox-doc-pipeline/src/claims/llm_verifier.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/llm_verifier.rs) (`VERIFY-01`, `VERIFY-02`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 35-01-SUMMARY.md
@@ -5238,7 +5238,7 @@ Implemented `evaluate_golden_drift_set` scoring `>= 50` pairs against `contracts
 ---
 
 ### [Phase 36] Implemented validate_bot_target_path and validate_bot_patch_scope_and_ga...
-Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
+Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 36-01-SUMMARY.md
@@ -5302,7 +5302,7 @@ Retirement of crates/vox-gui/src/commands/terminal_core.rs
 ---
 
 ### [Phase 49] Upgraded NU_OSC633 in [crates/vox-terminal-core/src/pty.rs](file:///User...
-Upgraded `NU_OSC633` in [`crates/vox-terminal-core/src/pty.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/pty.rs) to emit full `633;A`, `633;B`, `633;C`, `633;D;<exit>`, and `633;E;<cmd>` markers.
+Upgraded `NU_OSC633` in [`crates/vox-terminal-core/src/pty.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/pty.rs) to emit full `633;A`, `633;B`, `633;C`, `633;D;<exit>`, and `633;E;<cmd>` markers.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-01-SUMMARY.md
@@ -5318,7 +5318,7 @@ Added `diagnose_nu_posix_isms` and `run_nu_structured_capture` in `pty.rs` with 
 ---
 
 ### [Phase 49] Added shell: Option<String> to OpenSpec in [crates/vox-terminal-core/src...
-Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/host.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/host.rs) and `InputIntent::StructuredShell` routing in [`crates/vox-terminal-core/src/input.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/input.rs) and [`crates/vox-terminal-core/src/session.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/session.rs).
+Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/host.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/host.rs) and `InputIntent::StructuredShell` routing in [`crates/vox-terminal-core/src/input.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/input.rs) and [`crates/vox-terminal-core/src/session.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/session.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-01-SUMMARY.md
@@ -5326,7 +5326,7 @@ Added `shell: Option<String>` to `OpenSpec` in [`crates/vox-terminal-core/src/ho
 ---
 
 ### [Phase 49] Added run_nu_structured and diagnose_nu_posix_isms in [crates/vox-cli/sr...
-Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs) and wired `structured_data` + `syntax_hints` into [`crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs).
+Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/backends/nushell.rs) and wired `structured_data` + `syntax_hints` into [`crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/aci_adapter.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -5334,7 +5334,7 @@ Added `run_nu_structured` and `diagnose_nu_posix_isms` in [`crates/vox-cli/src/c
 ---
 
 ### [Phase 49] Extended [crates/vox-orchestrator-mcp/src/aci/envelope.rs](file:///Users...
-Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/src/aci/envelope.rs) to validate and preserve `structured_data` and `syntax_hints` inside `aci.execution_probe`.
+Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-mcp/src/aci/envelope.rs) to validate and preserve `structured_data` and `syntax_hints` inside `aci.execution_probe`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -5342,7 +5342,7 @@ Extended [`crates/vox-orchestrator-mcp/src/aci/envelope.rs`](file:///Users/brbra
 ---
 
 ### [Phase 49] Added run_check_with_backend in [crates/vox-cli/src/commands/runtime/she...
-Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/check_terminal.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/runtime/shell/check_terminal.rs) to route `nu`/`grammar` checks through `vox_container::exec_grammar`.
+Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/check_terminal.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/runtime/shell/check_terminal.rs) to route `nu`/`grammar` checks through `vox_container::exec_grammar`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-02-SUMMARY.md
@@ -5350,7 +5350,7 @@ Added `run_check_with_backend` in [`crates/vox-cli/src/commands/runtime/shell/ch
 ---
 
 ### [Phase 49] Authored spec-compliant [crates/vox-skills/skills/superpowers/nushell-st...
-Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///Users/brbrainerd/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
+Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///workspace/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-03-SUMMARY.md
@@ -5358,7 +5358,7 @@ Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structure
 ---
 
 ### [Phase 49] Registered /nu in [crates/vox-terminal-core/src/commands.rs](file:///Use...
-Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
+Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-03-SUMMARY.md
@@ -5366,7 +5366,7 @@ Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///Users/b
 ---
 
 ### [Phase 49] Added term-shell-mode-select (default | nu | vox) to [InputEditor.tsx](f...
-Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
+Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-04-SUMMARY.md
@@ -5374,7 +5374,7 @@ Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](fil
 ---
 
 ### [Phase 49] Added structured JSON detection and term-block-structured-badge (structu...
-Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
+Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 49-04-SUMMARY.md
@@ -5382,7 +5382,7 @@ Added structured JSON detection and `term-block-structured-badge` (`structured j
 ---
 
 ### [Phase 50] Added TermSecurityLevel (L1ReadOnly, L2SafeExec, L3WorkspaceWrite, L4Sys...
-Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/host.rs).
+Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/host.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-01-SUMMARY.md
@@ -5398,7 +5398,7 @@ Enforced `TermSecurityLevel::allows_agent_command` on `BlockOrigin::Agent` submi
 ---
 
 ### [Phase 50] Exposed term.security and term.control RPC handlers in [crates/vox-orche...
-Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
+Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-01-SUMMARY.md
@@ -5406,7 +5406,7 @@ Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestr
 ---
 
 ### [Phase 50] Created [crates/vox-gui/ui/src/lib/terminalBridge.ts](file:///Users/brbr...
-Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/lib/terminalBridge.ts) to synchronize active terminal session, blocks, pinned block IDs, `L1..L5` security level, and `Manual | Co-Pilot | Autopilot` control mode with `Loquela`.
+Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/lib/terminalBridge.ts) to synchronize active terminal session, blocks, pinned block IDs, `L1..L5` security level, and `Manual | Co-Pilot | Autopilot` control mode with `Loquela`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-02-SUMMARY.md
@@ -5414,7 +5414,7 @@ Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///Users/brbrainerd
 ---
 
 ### [Phase 50] Added term-security-level-select and term-control-mode-pill to [Console....
-Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx) with automatic `Autopilot -> Manual` drop on user submission.
+Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx) with automatic `Autopilot -> Manual` drop on user submission.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-02-SUMMARY.md
@@ -5422,7 +5422,7 @@ Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx
 ---
 
 ### [Phase 50] Extended Loquela @ autocomplete popover in [Loquela.tsx](file:///Users/b...
-Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
+Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-03-SUMMARY.md
@@ -5438,7 +5438,7 @@ Rendered `data-testid="loquela-ambient-term-pill"` in `Loquela` when failed or p
 ---
 
 ### [Phase 50] Wired Cmd/Ctrl+Shift+L (open Ask Agent composer) and Cmd/Ctrl+Shift+K (p...
-Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
+Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-04-SUMMARY.md
@@ -5462,7 +5462,7 @@ Upgraded `completions_for_document` to inspect trigger character (`@` -> decorat
 ---
 
 ### [Phase 51] Built resilient extract_symbols_from_source in [crates/vox-lsp/src/symbo...
-Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
+Built resilient `extract_symbols_from_source` in [`crates/vox-lsp/src/symbols.rs`](file:///workspace/dev/vox/crates/vox-lsp/src/symbols.rs) that handles incomplete buffer states via full parse, script parse, cursor-line blanking, and token fallback.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md
@@ -5478,7 +5478,7 @@ Wired `self.documents` in LSP completion handler so active document text is pass
 ---
 
 ### [Phase 51] Added render_nushell_completions in [crates/vox-cli/src/command_catalog....
-Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
+Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](file:///workspace/dev/vox/crates/vox-cli/src/command_catalog.rs) emitting valid `extern "vox"` and `extern "vox <cmd>"` definitions with `--help(-h)`, typed parameters, and descriptions.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md
@@ -5486,7 +5486,7 @@ Added `render_nushell_completions` in [`crates/vox-cli/src/command_catalog.rs`](
 ---
 
 ### [Phase 51] Extended CompletionShell with nushell / nu visible alias in [crates/vox-...
-Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
+Extended `CompletionShell` with `nushell` / `nu` visible alias in [`crates/vox-cli/src/lib.rs`](file:///workspace/dev/vox/crates/vox-cli/src/lib.rs) and wired dispatch.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 51-01-SUMMARY.md
@@ -5742,7 +5742,7 @@ Added `emit_tool_form` in `crates/vox-codegen-ts/src/form_emit.rs` generating `<
 ---
 
 ### [Phase 65] Extended [crates/vox-actor-runtime/src/subscription.rs](file:///Users/br...
-Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/subscription.rs) with `SequencedStreamEvent`, `publish_sequenced`, and `replay_since(channel, last_event_id)` backed by a bounded 256-event replay ring per stream channel.
+Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/subscription.rs) with `SequencedStreamEvent`, `publish_sequenced`, and `replay_since(channel, last_event_id)` backed by a bounded 256-event replay ring per stream channel.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -5750,7 +5750,7 @@ Extended [`crates/vox-actor-runtime/src/subscription.rs`](file:///Users/brbraine
 ---
 
 ### [Phase 65] Added emit_realtime_stream_and_channel_routes(module
-Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/vox-codegen/src/codegen_rust/emit/http.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-codegen/src/codegen_rust/emit/http.rs) emitting `/api/stream/<name>` (with `last-event-id` header replay), `/api/channel/<name>` (`WebSocketUpgrade`), and `/api/subscribe/<table>`.
+Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/vox-codegen/src/codegen_rust/emit/http.rs`](file:///workspace/dev/vox/crates/vox-codegen/src/codegen_rust/emit/http.rs) emitting `/api/stream/<name>` (with `last-event-id` header replay), `/api/channel/<name>` (`WebSocketUpgrade`), and `/api/subscribe/<table>`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -5758,7 +5758,7 @@ Added `emit_realtime_stream_and_channel_routes(module: &HirModule)` in [`crates/
 ---
 
 ### [Phase 65] Extended [crates/vox-codegen-ts/src/tanstack_query_emit.rs](file:///User...
-Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-codegen-ts/src/tanstack_query_emit.rs) with `useVoxReactiveTableQuery` (auto-invalidating `queryKey` on `/api/subscribe/${table}` SSE notifications) and `subscribeVoxEventStream`.
+Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///workspace/dev/vox/crates/vox-codegen-ts/src/tanstack_query_emit.rs) with `useVoxReactiveTableQuery` (auto-invalidating `queryKey` on `/api/subscribe/${table}` SSE notifications) and `subscribeVoxEventStream`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-01-SUMMARY.md
@@ -5766,7 +5766,7 @@ Extended [`crates/vox-codegen-ts/src/tanstack_query_emit.rs`](file:///Users/brbr
 ---
 
 ### [Phase 65] Added ProcessFrameKind (Line, CarriageReturnProgress), ProcessFrame, Pro...
-Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
+Added `ProcessFrameKind` (`Line`, `CarriageReturnProgress`), `ProcessFrame`, `ProcessRingBuffer` (`PROCESS_RUN_RING_CAPACITY = 5_000`), `ProcessRunOutcome`, and `vox_process_run_managed` in [`crates/vox-actor-runtime/src/builtins/mod.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/builtins/mod.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 65-02-SUMMARY.md
@@ -8221,8 +8221,8 @@ Merged pending spool files into standard OTLP/HTTP ExportLogsServiceRequest batc
 
 ---
 
-### [Phase 89] Staged server/telemetry/ into /Users/brbrainerd/dev/vox-ops/legacy-click...
-Staged server/telemetry/ into /Users/brbrainerd/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace.
+### [Phase 89] Staged server/telemetry/ into /workspace/dev/vox-ops/legacy-click...
+Staged server/telemetry/ into /workspace/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace.
 
 **Rationale:** Explicit decision recorded in summary frontmatter.
 **Source:** 89-02-SUMMARY.md
@@ -8254,7 +8254,7 @@ Unified `vox telemetry preview [--spool <PATH>] [--limit <N>] [--format json|tab
 ---
 
 ### [Phase 89] Staged server/telemetry/ and contracts/telemetry/collection-taxonomy.v1....
-Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/Users/brbrainerd/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
+Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/workspace/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 89-02-SUMMARY.md
@@ -8357,8 +8357,8 @@ All 8 analytical views in intelligence_public.* enforce WITH (security_barrier =
 
 ---
 
-### [Phase 90] Created /Users/brbrainerd/dev/vox-ops/Cargo.toml and crates/vox-ops-db w...
-Created `/Users/brbrainerd/dev/vox-ops/Cargo.toml` and `crates/vox-ops-db` with `#[serde(deny_unknown_fields)]` row structs (`TelemetryEventRow` and all 8 view row structs) and separated `IngestDbPool` / `OpsDbPool` handles.
+### [Phase 90] Created /workspace/dev/vox-ops/Cargo.toml and crates/vox-ops-db w...
+Created `/workspace/dev/vox-ops/Cargo.toml` and `crates/vox-ops-db` with `#[serde(deny_unknown_fields)]` row structs (`TelemetryEventRow` and all 8 view row structs) and separated `IngestDbPool` / `OpsDbPool` handles.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 90-01-SUMMARY.md
@@ -8749,8 +8749,8 @@ Built both voxlang.org (<vox-leaderboard-arena>) and vox-gui (LeaderboardArenaPa
 
 ---
 
-### [Phase 92] Authored /Users/brbrainerd/dev/vox-ops/Dockerfile (multi-stage rust:slim...
-Authored `/Users/brbrainerd/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/Users/brbrainerd/dev/vox-ops/deploy/helios-compose.yml`.
+### [Phase 92] Authored /workspace/dev/vox-ops/Dockerfile (multi-stage rust:slim...
+Authored `/workspace/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/workspace/dev/vox-ops/deploy/helios-compose.yml`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 92-03-SUMMARY.md
@@ -8926,7 +8926,7 @@ Run the Playwright CV Flywheel suite across all 4 before/after targets and all 3
 ---
 
 ### [Phase 118] DRIFT-ZERO-04 (vox-drift-check binary sync)
-**`DRIFT-ZERO-04` (`vox-drift-check` binary sync):** Rebuilt `vox-drift-check` (`cargo build -p vox-drift-check`) and installed to `/Users/brbrainerd/.cargo/bin/vox-drift-check`, reducing workspace warning findings from `23` to `0` (`✓ No drift findings at Warning level or above.`).
+**`DRIFT-ZERO-04` (`vox-drift-check` binary sync):** Rebuilt `vox-drift-check` (`cargo build -p vox-drift-check`) and installed to `/workspace/.cargo/bin/vox-drift-check`, reducing workspace warning findings from `23` to `0` (`✓ No drift findings at Warning level or above.`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 118-01-SUMMARY.md
@@ -12429,8 +12429,8 @@ extract_cued_answer scans cues right-to-left, rejects English prose stopwords, a
 
 ---
 
-### [Phase 368] Generated /Users/brbrainerd/.gemini/antigravity/brain/dd5364d3-6351-4d67...
-Generated `/Users/brbrainerd/.gemini/antigravity/brain/dd5364d3-6351-4d67-85be-8138e2691240/concept_mens_pipeline_studio_romanesque_1794153153510.jpg` establishing the three-arch *Cursus Honorum* layout (`I · Mix Sources & Auto-DAG`, `II · Live JSONL Record Inspector & AST Editor`, `III · Ladder Checkpoints & Gate`).
+### [Phase 368] Generated /workspace/.gemini/antigravity/brain/dd5364d3-6351-4d67...
+Generated `/workspace/.gemini/antigravity/brain/dd5364d3-6351-4d67-85be-8138e2691240/concept_mens_pipeline_studio_romanesque_1794153153510.jpg` establishing the three-arch *Cursus Honorum* layout (`I · Mix Sources & Auto-DAG`, `II · Live JSONL Record Inspector & AST Editor`, `III · Ladder Checkpoints & Gate`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 368-01-SUMMARY.md
@@ -12438,7 +12438,7 @@ Generated `/Users/brbrainerd/.gemini/antigravity/brain/dd5364d3-6351-4d67-85be-8
 ---
 
 ### [Phase 368] Upgraded [crates/vox-corpus/src/corpus/mix/mod.rs](file:///Users/brbrain...
-Upgraded [`crates/vox-corpus/src/corpus/mix/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-corpus/src/corpus/mix/mod.rs) to auto-synthesize missing `vox_reasoning_traces.jsonl` (`120` compiler-verified CoT traces) **before** incremental fingerprint comparison and re-exported `calculate_file_fingerprint` and `calculate_config_fingerprint`.
+Upgraded [`crates/vox-corpus/src/corpus/mix/mod.rs`](file:///workspace/dev/vox/crates/vox-corpus/src/corpus/mix/mod.rs) to auto-synthesize missing `vox_reasoning_traces.jsonl` (`120` compiler-verified CoT traces) **before** incremental fingerprint comparison and re-exported `calculate_file_fingerprint` and `calculate_config_fingerprint`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 368-01-SUMMARY.md
@@ -12446,31 +12446,31 @@ Upgraded [`crates/vox-corpus/src/corpus/mix/mod.rs`](file:///Users/brbrainerd/de
 ---
 
 ### [Phase 368] Implemented [crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs](fil...
-Implemented [`crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs) and exposed 4 Tauri commands in [`crates/vox-gui/src/commands/mens_run_reports.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/src/commands/mens_run_reports.rs) (`mens_corpus_studio_snapshot`, `mens_corpus_read_jsonl`, `mens_corpus_save_jsonl_row`, `mens_corpus_rebuild_mix`).
+Implemented [`crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs) and exposed 4 Tauri commands in [`crates/vox-gui/src/commands/mens_run_reports.rs`](file:///workspace/dev/vox/crates/vox-gui/src/commands/mens_run_reports.rs) (`mens_corpus_studio_snapshot`, `mens_corpus_read_jsonl`, `mens_corpus_save_jsonl_row`, `mens_corpus_rebuild_mix`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 368-01-SUMMARY.md
 
 ---
 
-### [Phase 368] Built [MensCorpusStudioPanel.tsx](file:///Users/brbrainerd/dev/vox/crate...
-Built [`MensCorpusStudioPanel.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/MensCorpusStudioPanel.tsx) and mounted it in [`MensTrainingView.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/MensTrainingView.tsx).
+### [Phase 368] Built [MensCorpusStudioPanel.tsx](file:///workspace/dev/vox/crate...
+Built [`MensCorpusStudioPanel.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/MensCorpusStudioPanel.tsx) and mounted it in [`MensTrainingView.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/MensTrainingView.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 368-01-SUMMARY.md
 
 ---
 
-### [Phase 368] Added [MensCorpusStudioPanel.test.tsx](file:///Users/brbrainerd/dev/vox/...
-Added [`MensCorpusStudioPanel.test.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/__tests__/MensCorpusStudioPanel.test.tsx) (`1 passed`).
+### [Phase 368] Added [MensCorpusStudioPanel.test.tsx](file:///workspace/dev/vox/...
+Added [`MensCorpusStudioPanel.test.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Models/__tests__/MensCorpusStudioPanel.test.tsx) (`1 passed`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 368-01-SUMMARY.md
 
 ---
 
-### [Phase 394] Initialized /Users/brbrainerd/dev/vox-ops (git init -b main) with a stan...
-Initialized `/Users/brbrainerd/dev/vox-ops` (`git init -b main`) with a standalone Cargo workspace (`Cargo.toml`, `edition = "2024"`, `version = "0.6.0"`, `license = "LicenseRef-VoxOps-Proprietary"`).
+### [Phase 394] Initialized /workspace/dev/vox-ops (git init -b main) with a stan...
+Initialized `/workspace/dev/vox-ops` (`git init -b main`) with a standalone Cargo workspace (`Cargo.toml`, `edition = "2024"`, `version = "0.6.0"`, `license = "LicenseRef-VoxOps-Proprietary"`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 394-01-SUMMARY.md
@@ -12493,8 +12493,8 @@ Ported `vox-plugin-cloud` (RunPod, Vast.ai, Together AI provisioning adapters) a
 
 ---
 
-### [Phase 394] Verified cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo....
-Verified `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml`: `7/7` tests passed.
+### [Phase 394] Verified cargo test --manifest-path /workspace/dev/vox-ops/Cargo....
+Verified `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml`: `7/7` tests passed.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 394-01-SUMMARY.md
@@ -12509,8 +12509,8 @@ Verified `vox ci standalone-sovereignty` (zero dependency or path references to 
 
 ---
 
-### [Phase 395] Initialized /Users/brbrainerd/dev/vox-axis (gui-surface, contracts/{gui,...
-Initialized `/Users/brbrainerd/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `/Users/brbrainerd/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
+### [Phase 395] Initialized /workspace/dev/vox-axis (gui-surface, contracts/{gui,...
+Initialized `/workspace/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `/workspace/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 395-01-SUMMARY.md
@@ -12717,8 +12717,8 @@ Completed `/gsd-code-review --fix` ([`399-REVIEW.md`](399-REVIEW.md)), resolving
 
 ---
 
-### [Phase 400] Authored /Users/brbrainerd/dev/vox-axis/README.md (and synced /Users/brb...
-Authored `/Users/brbrainerd/dev/vox-axis/README.md` (and synced `/Users/brbrainerd/dev/vox/crates/vox-gui/README.md`) modeled on `/Users/brbrainerd/dev/vox/README.md` (honest 4-state `Status` tables, `Tradeoffs` table, append-only `Log`, and narrative walkthrough).
+### [Phase 400] Authored /workspace/dev/vox-axis/README.md (and synced /Users/brb...
+Authored `/workspace/dev/vox-axis/README.md` (and synced `/workspace/dev/vox/crates/vox-gui/README.md`) modeled on `/workspace/dev/vox/README.md` (honest 4-state `Status` tables, `Tradeoffs` table, append-only `Log`, and narrative walkthrough).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 400-01-SUMMARY.md
@@ -12749,8 +12749,8 @@ Generated **6 high-resolution raster architecture graphics** via `image-generato
 
 ---
 
-### [Phase 400] Authored /Users/brbrainerd/dev/voxlang.org/README.md (synced to /Users/b...
-Authored `/Users/brbrainerd/dev/voxlang.org/README.md` (synced to `/Users/brbrainerd/dev/vox/docs-astro/README.md`) and `/Users/brbrainerd/dev/vox-ops/README.md`.
+### [Phase 400] Authored /workspace/dev/voxlang.org/README.md (synced to /Users/b...
+Authored `/workspace/dev/voxlang.org/README.md` (synced to `/workspace/dev/vox/docs-astro/README.md`) and `/workspace/dev/vox-ops/README.md`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 400-01-SUMMARY.md
@@ -12894,15 +12894,15 @@ Severed `vox-repository` completely from `vox-compiler`, `vox-db`, `vox-codegen`
 ---
 
 ### [Phase 405] Pruned unused [dependencies] and relocated test-only dependencies to [de...
-Pruned unused `[dependencies]` and relocated test-only dependencies to `[dev-dependencies]` across [crates/vox-cli/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-cli/Cargo.toml) (`max_workspace_deps` lowered `60 -> 50`), [crates/vox-compiler/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-compiler/Cargo.toml), [crates/vox-codegen/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-codegen/Cargo.toml) (retaining `vox-deploy-codegen` for `crates/vox-codegen-ts/src/emitter.rs`), [crates/vox-db/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-db/Cargo.toml), [crates/vox-orchestrator/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/Cargo.toml), [crates/vox-orchestrator-mcp/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/Cargo.toml), and [crates/vox-populi/Cargo.toml](file:///Users/brbrainerd/dev/vox/crates/vox-populi/Cargo.toml). Synced [docs/src/api/vox-cli.generated.md](file:///Users/brbrainerd/dev/vox/docs/src/api/vox-cli.generated.md).
+Pruned unused `[dependencies]` and relocated test-only dependencies to `[dev-dependencies]` across [crates/vox-cli/Cargo.toml](file:///workspace/dev/vox/crates/vox-cli/Cargo.toml) (`max_workspace_deps` lowered `60 -> 50`), [crates/vox-compiler/Cargo.toml](file:///workspace/dev/vox/crates/vox-compiler/Cargo.toml), [crates/vox-codegen/Cargo.toml](file:///workspace/dev/vox/crates/vox-codegen/Cargo.toml) (retaining `vox-deploy-codegen` for `crates/vox-codegen-ts/src/emitter.rs`), [crates/vox-db/Cargo.toml](file:///workspace/dev/vox/crates/vox-db/Cargo.toml), [crates/vox-orchestrator/Cargo.toml](file:///workspace/dev/vox/crates/vox-orchestrator/Cargo.toml), [crates/vox-orchestrator-mcp/Cargo.toml](file:///workspace/dev/vox/crates/vox-orchestrator-mcp/Cargo.toml), and [crates/vox-populi/Cargo.toml](file:///workspace/dev/vox/crates/vox-populi/Cargo.toml). Synced [docs/src/api/vox-cli.generated.md](file:///workspace/dev/vox/docs/src/api/vox-cli.generated.md).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 405-01-SUMMARY.md
 
 ---
 
-### [Phase 405] Added [cargo_dep_hygiene.rs](file:///Users/brbrainerd/dev/vox/crates/vox...
-Added [cargo_dep_hygiene.rs](file:///Users/brbrainerd/dev/vox/crates/vox-code-audit/src/detectors/cargo_dep_hygiene.rs) (`vox/cargo/dep-hygiene`, `Language::Unknown`), fixed [workspace_drift.rs](file:///Users/brbrainerd/dev/vox/crates/vox-code-audit/src/detectors/workspace_drift.rs) (`Language::Unknown`), wired manifest globs into [lefthook.yml](file:///Users/brbrainerd/dev/vox/lefthook.yml), added `[[forbidden_deps]]` + `max_workspace_deps = 50` in [layers.toml](file:///Users/brbrainerd/dev/vox/docs/src/architecture/layers.toml), tightened [fan-in-snapshot.v1.json](file:///Users/brbrainerd/dev/vox/contracts/ci/fan-in-snapshot.v1.json) (`vox-compiler: 20`, `vox-config: 40`, `vox-db: 27`, `vox-llm-egress: 4`, `vox-repository: 13`), and guarded `-Wl,-dead_strip` in [dev_loop_guard.rs](file:///Users/brbrainerd/dev/vox/crates/vox-cli-ci/src/dev_loop_guard.rs).
+### [Phase 405] Added [cargo_dep_hygiene.rs](file:///workspace/dev/vox/crates/vox...
+Added [cargo_dep_hygiene.rs](file:///workspace/dev/vox/crates/vox-code-audit/src/detectors/cargo_dep_hygiene.rs) (`vox/cargo/dep-hygiene`, `Language::Unknown`), fixed [workspace_drift.rs](file:///workspace/dev/vox/crates/vox-code-audit/src/detectors/workspace_drift.rs) (`Language::Unknown`), wired manifest globs into [lefthook.yml](file:///workspace/dev/vox/lefthook.yml), added `[[forbidden_deps]]` + `max_workspace_deps = 50` in [layers.toml](file:///workspace/dev/vox/docs/src/architecture/layers.toml), tightened [fan-in-snapshot.v1.json](file:///workspace/dev/vox/contracts/ci/fan-in-snapshot.v1.json) (`vox-compiler: 20`, `vox-config: 40`, `vox-db: 27`, `vox-llm-egress: 4`, `vox-repository: 13`), and guarded `-Wl,-dead_strip` in [dev_loop_guard.rs](file:///workspace/dev/vox/crates/vox-cli-ci/src/dev_loop_guard.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 405-01-SUMMARY.md
@@ -17518,7 +17518,7 @@ A pre-existing uncommitted change to `crates/vox-cli/src/commands/model/classify
 ---
 
 ### [Phase 13] Verified in [contracts/orchestration/oversight-levels.v1.yaml](file:///U...
-Verified in [`contracts/orchestration/oversight-levels.v1.yaml`](file:///Users/brbrainerd/dev/vox/contracts/orchestration/oversight-levels.v1.yaml) and [`crates/vox-orchestrator/src/oversight/resolver.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/oversight/resolver.rs) (`OversightLevel`, `resolve`, `resolve_effective_autonomy`, `effective_mode_axes`, `migrate_legacy_risk`).
+Verified in [`contracts/orchestration/oversight-levels.v1.yaml`](file:///workspace/dev/vox/contracts/orchestration/oversight-levels.v1.yaml) and [`crates/vox-orchestrator/src/oversight/resolver.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/oversight/resolver.rs) (`OversightLevel`, `resolve`, `resolve_effective_autonomy`, `effective_mode_axes`, `migrate_legacy_risk`).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 13-VERIFICATION.md
@@ -17526,7 +17526,7 @@ Verified in [`contracts/orchestration/oversight-levels.v1.yaml`](file:///Users/b
 ---
 
 ### [Phase 13] Verified in [crates/vox-orchestrator/src/oversight/resolver.rs](file:///...
-Verified in [`crates/vox-orchestrator/src/oversight/resolver.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/oversight/resolver.rs) via `OversightSessionRegistry` and `verify_floored_park_resolution`.
+Verified in [`crates/vox-orchestrator/src/oversight/resolver.rs`](file:///workspace/dev/vox/crates/vox-orchestrator/src/oversight/resolver.rs) via `OversightSessionRegistry` and `verify_floored_park_resolution`.
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 13-VERIFICATION.md
@@ -17590,7 +17590,7 @@ let mut claim_ids = vec![m.extracted.raw_text.clone(), claim_id]; if !m.extracte
 ---
 
 ### [Phase 37] Verified in [crates/vox-actor-runtime/src/llm/embed.rs](file:///Users/br...
-Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-actor-runtime/src/llm/embed.rs), [`crates/vox-search/src/embedding_env.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/embedding_env.rs), and [`crates/vox-search/src/embeddings.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/embeddings.rs).
+Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///workspace/dev/vox/crates/vox-actor-runtime/src/llm/embed.rs), [`crates/vox-search/src/embedding_env.rs`](file:///workspace/dev/vox/crates/vox-search/src/embedding_env.rs), and [`crates/vox-search/src/embeddings.rs`](file:///workspace/dev/vox/crates/vox-search/src/embeddings.rs).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 37-VERIFICATION.md
@@ -17598,7 +17598,7 @@ Verified in [`crates/vox-actor-runtime/src/llm/embed.rs`](file:///Users/brbraine
 ---
 
 ### [Phase 37] Verified in [crates/vox-search/src/library/chunk.rs](file:///Users/brbra...
-Verified in [`crates/vox-search/src/library/chunk.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/library/chunk.rs) (`contextual_prefix`, `format_chunk_for_embedding`) and [`crates/vox-search/src/library/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-search/src/library/mod.rs) (`search_hybrid_with_taxonomy`).
+Verified in [`crates/vox-search/src/library/chunk.rs`](file:///workspace/dev/vox/crates/vox-search/src/library/chunk.rs) (`contextual_prefix`, `format_chunk_for_embedding`) and [`crates/vox-search/src/library/mod.rs`](file:///workspace/dev/vox/crates/vox-search/src/library/mod.rs) (`search_hybrid_with_taxonomy`).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 37-VERIFICATION.md
@@ -17686,7 +17686,7 @@ Package metadata across all 7 standalone crates contains complete descriptions, 
 ---
 
 ### [Phase 69] Verified in [crates/vox-compiler/src/feature_matrix.rs](file:///Users/br...
-Verified in [`crates/vox-compiler/src/feature_matrix.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-compiler/src/feature_matrix.rs) via `DecoratorParitySummary`, `decorator_parity_summary()`, and `is_ladder_proven_decorator` (promoting `Form` and `RateLimit`).
+Verified in [`crates/vox-compiler/src/feature_matrix.rs`](file:///workspace/dev/vox/crates/vox-compiler/src/feature_matrix.rs) via `DecoratorParitySummary`, `decorator_parity_summary()`, and `is_ladder_proven_decorator` (promoting `Form` and `RateLimit`).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 69-VERIFICATION.md
@@ -18270,7 +18270,7 @@ None to the plan's logic. Additions: natural-size screenshots (`*-natural.png`) 
 ---
 
 ### [Phase 89] Location: [crates/vox-telemetry-otlp/src/upload.rs](file:///Users/brbrai...
-**Location:** [`crates/vox-telemetry-otlp/src/upload.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-telemetry-otlp/src/upload.rs)
+**Location:** [`crates/vox-telemetry-otlp/src/upload.rs`](file:///workspace/dev/vox/crates/vox-telemetry-otlp/src/upload.rs)
 
 **Context:** Surfaced in structured phase code review.
 **Source:** 89-REVIEW.md
@@ -19430,7 +19430,7 @@ No gaps. The committed code delivers every roadmap success criterion: Astro 7.4.
 ---
 
 ### [Phase 345] Implementation details and REGFIX-01..04 scope are documented in [345-01...
-Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](file:///Users/brbrainerd/dev/vox/.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).
+Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](file:///workspace/dev/vox/.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 345-VERIFICATION.md
@@ -20022,7 +20022,7 @@ Initial edits to `cvFlywheel.ts` (`458` non-blank LoC) and `vlmVisionFlywheel.ts
 ---
 
 ### [Phase 447] Running cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml from...
-Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `/Users/brbrainerd/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`/Users/brbrainerd/dev/vox/target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `/Users/brbrainerd/dev/vox/target` and the host `sccache` daemon (`2.03s`).
+Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `/workspace/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`/workspace/dev/vox/target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=/workspace/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `/workspace/dev/vox/target` and the host `sccache` daemon (`2.03s`).
 
 **Context:** Recorded during phase execution and deviation tracking.
 **Source:** 447-01-SUMMARY.md

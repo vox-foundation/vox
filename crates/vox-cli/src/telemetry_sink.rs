@@ -4,14 +4,13 @@
 //! by `vox telemetry upload` when the user has configured upload credentials
 //! (ADR 023).
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::Context;
 use uuid::Uuid;
 use vox_telemetry::{TelemetryEvent, TelemetryRecorder};
-use vox_telemetry_otlp::{otlp_json::to_otlp_log, project::project_event, redact::redact_event};
+use vox_telemetry_otlp::{project::project_event, redact::redact_event};
 
 const PRUNE_EVERY_N_ENQUEUES: u64 = 64;
 
@@ -35,11 +34,8 @@ impl SpoolSink {
     }
 
     fn enqueue_with_amortized_prune(&self, value: &serde_json::Value) -> anyhow::Result<PathBuf> {
-        let pending = crate::telemetry_spool::ensure_spool(&self.root)?;
-        let id = Uuid::new_v4();
-        let path = pending.join(format!("{id}.json"));
-        let body = serde_json::to_vec_pretty(value).context("serialize telemetry payload")?;
-        fs::write(&path, body).with_context(|| format!("write {}", path.display()))?;
+        let path = vox_telemetry_otlp::spool::enqueue_atomic(&self.root, value)
+            .context("atomic spool enqueue failed")?;
         if self
             .enqueue_count
             .fetch_add(1, Ordering::Relaxed)
@@ -62,6 +58,9 @@ impl TelemetryRecorder for SpoolSink {
         //   2. redact_event: taxonomy-allowlist guard, drops fields not in contract.
         // If either layer returns None, the event is silently dropped (not spooled).
         // The spool ONLY ever holds clean OTLP-shaped JSON — no raw events.
+        if !vox_telemetry::config::is_remote_upload_active() {
+            return;
+        }
         let Some((category, flat_map)) = project_event(event) else {
             return;
         };
@@ -69,7 +68,16 @@ impl TelemetryRecorder for SpoolSink {
             return;
         };
         let install_id = vox_telemetry::config::install_id();
-        let otlp_json = to_otlp_log(&record, &install_id);
+        let ctx = vox_telemetry_otlp::otlp_json::TelemetryResourceContext::detect(
+            &install_id,
+            vox_telemetry::config::active_surface_name(),
+            None,
+        );
+        let otlp_json = vox_telemetry_otlp::otlp_json::to_otlp_log_with_resource(
+            &record,
+            &ctx,
+            Some(Uuid::new_v4()),
+        );
 
         // Write synchronously (~40 µs local 1 KiB JSON write) so short-lived CLI subcommands
         // (`vox model discover`, `vox model bench`, `vox model explain`) never drop final
@@ -84,7 +92,7 @@ impl TelemetryRecorder for SpoolSink {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::FileTimes;
+    use std::fs::{self, FileTimes};
     use std::time::{Duration, SystemTime};
     use vox_telemetry::{LintFindingEvent, TelemetryEvent};
 
@@ -107,14 +115,14 @@ mod tests {
         })
     }
 
-    /// Regression: prior to the A5 guard, `SpoolSink::record` panicked when
-    /// invoked outside a Tokio runtime ("there is no reactor running").
-    /// Verify the synchronous non-dropping enqueue path works outside Tokio.
     #[test]
     fn record_does_not_panic_without_tokio_runtime() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let sink = SpoolSink::new(tmp.path().to_path_buf());
-        sink.record(&sample_event());
+        // Direct enqueue exercises the synchronous write path without mutating global consent state.
+        let _ = sink
+            .enqueue_with_amortized_prune(&serde_json::json!({"test": true}))
+            .expect("enqueue");
         let pending = tmp.path().join("pending");
         assert!(
             pending.exists(),
@@ -123,7 +131,15 @@ mod tests {
         );
     }
 
-    /// Verify `SpoolSink::record` performs a synchronous, non-dropping `enqueue`
+    #[test]
+    fn record_is_silent_in_hermetic_test_env() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let sink = SpoolSink::new(tmp.path().to_path_buf());
+        sink.record(&sample_event());
+        assert!(!tmp.path().join("pending").exists());
+    }
+
+    /// Verify `SpoolSink::enqueue_with_amortized_prune` performs a synchronous, non-dropping `enqueue`
     /// inside a Tokio runtime (immediately visible on disk without yielding) and
     /// amortizes full-directory `prune` scans to once every 64 enqueues.
     #[tokio::test(flavor = "current_thread")]
@@ -132,7 +148,9 @@ mod tests {
         let sink = SpoolSink::new(tmp.path().to_path_buf());
 
         // First enqueue (index 0: `0 % 64 == 0`) writes synchronously and runs initial prune.
-        sink.record(&sample_event());
+        let _ = sink
+            .enqueue_with_amortized_prune(&serde_json::json!({"n": 0}))
+            .expect("enqueue 0");
         let pending = tmp.path().join("pending");
         assert!(
             pending.exists(),
@@ -154,8 +172,10 @@ mod tests {
             .expect("set_times");
         drop(f);
 
-        for _ in 1..PRUNE_EVERY_N_ENQUEUES {
-            sink.record(&sample_event());
+        for i in 1..PRUNE_EVERY_N_ENQUEUES {
+            let _ = sink
+                .enqueue_with_amortized_prune(&serde_json::json!({"n": i}))
+                .expect("enqueue");
         }
         assert!(
             expired.exists(),
@@ -163,7 +183,9 @@ mod tests {
         );
 
         // Enqueue index 64 (`64 % 64 == 0`) triggers the amortized prune scan.
-        sink.record(&sample_event());
+        let _ = sink
+            .enqueue_with_amortized_prune(&serde_json::json!({"n": 64}))
+            .expect("enqueue 64");
         assert!(
             !expired.exists(),
             "65th enqueue (index 64) must run amortized prune and evict expired file"

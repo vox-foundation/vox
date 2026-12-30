@@ -164,8 +164,8 @@ SecretId::TavilyProject => SecretSpec {
 
 After adding the secret entries:
 1. Run `vox ci secret-env-guard`
-2. Run `vox ci clavis-parity`
-3. Update `vox secrets doctor` profile expectations
+2. Run `vox ci secrets-parity`
+3. Update `vox secrets status` profile expectations
 4. Update this doc at `docs/src/reference/secrets-ssot.md`
 
 ---
@@ -243,7 +243,7 @@ After adding the secret entries:
 ## Integration Test Checklist
 
 Before enabling Tavily in CI:
-- [ ] `vox secrets doctor` reports `TAVILY_API_KEY: resolved`
+- [ ] `vox secrets status` reports `TAVILY_API_KEY: resolved`
 - [ ] Tavily integration test (`cargo test -p vox-search --test tavily_dispatcher_test`) returns results from Tavily backend
 - [ ] `SearchExecution::tavily_lines` is non-empty in output
 - [ ] Credit counter increments per call

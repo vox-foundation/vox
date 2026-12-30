@@ -20,7 +20,7 @@ Vox Milestone v3.3 closes the loop between centralized telemetry intelligence, i
 ### 1.1 Remote Community Intelligence Sync (`intelligence_bundle.rs`)
 - **Endpoint & Secret Resolution**: `sync_community_intelligence_from_remote` in `crates/vox-orchestrator/src/models/intelligence_bundle.rs` resolves the upload endpoint via `vox_secrets::resolve_secret(SecretId::VoxTelemetryUploadUrl)` (with optional `SecretId::VoxTelemetryUploadToken` Bearer auth), derives `/v1/intelligence/bundle.json`, and fetches the signed bundle over `vox_http_client::client_builder()`.
 - **Cryptographic & Privacy Verification**: Before persisting to `~/.vox/cache/community-intelligence.v1.json`, `CommunityIntelligenceBundle::verify` enforces:
-  1. Valid `Ed25519` signature over the canonical signing payload via `vox_crypto::signing::PublicKey`.
+  1. Valid `Ed25519` signature over the canonical signing payload via `vox_crypto::facades::VerifyingKey`.
   2. Strict $k$-anonymity ($k \ge 20$ distinct installations) and minimum sample size ($n \ge 50$) on every `ModelTaskPrior` and `ModelBenchSpokePrior` cell.
 
 ### 1.2 Empirical Bayes Priors & Scoreboard Feedback (`scoring.rs` & `selection_queries.rs`)

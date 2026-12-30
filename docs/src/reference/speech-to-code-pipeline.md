@@ -42,7 +42,7 @@ MCP `validate_file` and `generate_vox_code` validation retries use **`validate_d
 
 ## Corpus mix
 
-- `record_format: speech_to_code` — see [`crates/vox-corpus/src/corpus/mix.rs`](../../../crates/vox-corpus/src/corpus/mix/mod.rs) and `mens/schemas/speech_to_code_trace.schema.json`.
+- `record_format: speech_to_code` — see [`crates/vox-corpus/src/corpus/mix/mod.rs`](../../../crates/vox-corpus/src/corpus/mix/mod.rs) and `mens/schemas/speech_to_code_trace.schema.json`.
 
 ## Deterministic speech helpers
 

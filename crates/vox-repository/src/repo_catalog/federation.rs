@@ -98,14 +98,7 @@ pub fn default_federation_catalog() -> RepoCatalog {
                 access_mode: RepoAccessMode::Local,
                 role: Some("core".to_string()),
                 optional: false,
-                shared_contracts: vec![
-                    "contracts/wire/".to_string(),
-                    "contracts/ipc/".to_string(),
-                    "contracts/telemetry/".to_string(),
-                    "contracts/gui/".to_string(),
-                    "contracts/documentation/".to_string(),
-                    "contracts/accounts/".to_string(),
-                ],
+                shared_contracts: vec!["contracts/telemetry/".to_string()],
                 cargo_patch_crates: Vec::new(),
                 ..Default::default()
             },
@@ -116,38 +109,8 @@ pub fn default_federation_catalog() -> RepoCatalog {
                 access_mode: RepoAccessMode::Local,
                 role: Some("private-ops".to_string()),
                 optional: true,
-                shared_contracts: vec![
-                    "contracts/wire/".to_string(),
-                    "contracts/ipc/".to_string(),
-                    "contracts/telemetry/".to_string(),
-                    "contracts/accounts/".to_string(),
-                ],
+                shared_contracts: vec!["contracts/telemetry/".to_string()],
                 cargo_patch_crates: vec!["vox-ops".to_string()],
-                ..Default::default()
-            },
-            RepositoryDescriptor {
-                repository_id: Some("vox-axis".to_string()),
-                display_name: "vox-axis".to_string(),
-                root_path: Some("crates/vox-gui".to_string()),
-                access_mode: RepoAccessMode::Local,
-                role: Some("gui-surface".to_string()),
-                optional: false,
-                shared_contracts: vec![
-                    "contracts/gui/".to_string(),
-                    "contracts/telemetry/".to_string(),
-                ],
-                cargo_patch_crates: Vec::new(),
-                ..Default::default()
-            },
-            RepositoryDescriptor {
-                repository_id: Some("voxlang.org".to_string()),
-                display_name: "voxlang.org".to_string(),
-                root_path: Some("docs-astro".to_string()),
-                access_mode: RepoAccessMode::Local,
-                role: Some("docs-site".to_string()),
-                optional: false,
-                shared_contracts: vec!["contracts/documentation/".to_string()],
-                cargo_patch_crates: Vec::new(),
                 ..Default::default()
             },
         ],
@@ -221,8 +184,9 @@ pub fn verify_cross_repo_contract_parity(
     let mut skipped_optional_repositories = Vec::new();
     let mut repo_statuses = Vec::new();
 
-    // Map: contract_relative_path -> Vec<(repo_id, digest)>
-    let mut contracts_by_path: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    // Track present repos' normalized contract prefixes and per-(repo, path) digests
+    let mut present_repo_prefixes: Vec<(String, Vec<String>)> = Vec::new();
+    let mut repo_file_digests: BTreeMap<(String, String), String> = BTreeMap::new();
     let mut all_contract_paths = BTreeSet::new();
 
     for r in &resolved.repositories {
@@ -288,15 +252,22 @@ pub fn verify_cross_repo_contract_parity(
         }
 
         present_repositories += 1;
+        let normalized_prefixes: Vec<String> = r
+            .shared_contracts
+            .iter()
+            .map(|p| p.trim_matches('/').to_string())
+            .collect();
+        present_repo_prefixes.push((repo_id.clone(), normalized_prefixes));
+
         let mut digests = Vec::new();
         for contract_prefix in &r.shared_contracts {
             let found = collect_contract_files(&root_path, contract_prefix);
             for (rel_path, digest) in found {
                 all_contract_paths.insert(rel_path.clone());
-                contracts_by_path
-                    .entry(rel_path)
-                    .or_default()
-                    .push((repo_id.clone(), digest.blake3_hex.clone()));
+                repo_file_digests.insert(
+                    (repo_id.clone(), rel_path.clone()),
+                    digest.blake3_hex.clone(),
+                );
                 digests.push(digest);
             }
         }
@@ -312,86 +283,32 @@ pub fn verify_cross_repo_contract_parity(
     }
 
     let mut drifts = Vec::new();
-    for (rel_path, appearances) in &contracts_by_path {
-        if appearances.len() > 1 {
-            let (first_repo, first_digest) = &appearances[0];
-            for (other_repo, other_digest) in &appearances[1..] {
+    for rel_path in &all_contract_paths {
+        let mut expected_repos: Vec<(&str, String)> = Vec::new();
+        for (repo_id, prefixes) in &present_repo_prefixes {
+            let matches_prefix = prefixes.iter().any(|clean| {
+                !clean.is_empty()
+                    && (rel_path == clean || rel_path.starts_with(&format!("{clean}/")))
+            });
+            if matches_prefix {
+                let digest = repo_file_digests
+                    .get(&(repo_id.clone(), rel_path.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| "MISSING".to_string());
+                expected_repos.push((repo_id.as_str(), digest));
+            }
+        }
+        if expected_repos.len() > 1 {
+            let (first_repo, first_digest) = &expected_repos[0];
+            for (other_repo, other_digest) in &expected_repos[1..] {
                 if first_digest != other_digest {
                     drifts.push(ContractDrift {
                         relative_contract_path: rel_path.clone(),
-                        repo_a: first_repo.clone(),
+                        repo_a: (*first_repo).to_string(),
                         repo_a_blake3: first_digest.clone(),
-                        repo_b: other_repo.clone(),
+                        repo_b: (*other_repo).to_string(),
                         repo_b_blake3: other_digest.clone(),
                     });
-                }
-            }
-        }
-    }
-
-    // Also verify federated mirror parity (`README.md`, `AGENTS.md`, and generated surface indexes)
-    // when external sibling checkouts (`../vox-axis`, `../voxlang.org`) are present on disk.
-    let mirror_pairs: &[(&str, &str, &str)] = &[
-        ("vox-axis", "crates/vox-gui/README.md", "README.md"),
-        (
-            "vox-axis",
-            "crates/vox-gui/README.md",
-            "crates/vox-gui/README.md",
-        ),
-        (
-            "vox-axis",
-            "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-            "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts",
-        ),
-        (
-            "vox-axis",
-            "crates/vox-gui/ui/src/generated/capabilityIndex.generated.ts",
-            "crates/vox-gui/ui/src/generated/capabilityIndex.generated.ts",
-        ),
-        ("voxlang.org", "docs-astro/README.md", "README.md"),
-        (
-            "voxlang.org",
-            "docs-astro/README.md",
-            "docs-astro/README.md",
-        ),
-        (
-            "voxlang.org",
-            "docs/src/.well-known/llms.txt",
-            "docs-astro/public/.well-known/llms.txt",
-        ),
-    ];
-    for r in &resolved.repositories {
-        let repo_id = r
-            .declared_repository_id
-            .as_ref()
-            .filter(|s| !s.is_empty())
-            .cloned()
-            .unwrap_or_else(|| r.display_name.clone());
-        let Some(target_root) = r.resolved_root.as_deref().and_then(|root_str| {
-            resolve_external_satellite_root(workspace_root, &repo_id, root_str)
-        }) else {
-            continue;
-        };
-        for (target_repo_id, src_rel, dst_rel) in mirror_pairs {
-            if repo_id == *target_repo_id {
-                let src_path = workspace_root.join(src_rel);
-                let dst_path = target_root.join(dst_rel);
-                if src_path.is_file()
-                    && let Ok(src_bytes) = std::fs::read(&src_path)
-                {
-                    let src_hash = blake3::hash(&src_bytes).to_hex().to_string();
-                    let dst_hash = std::fs::read(&dst_path)
-                        .map(|b| blake3::hash(&b).to_hex().to_string())
-                        .unwrap_or_else(|_| "MISSING".to_string());
-                    if src_hash != dst_hash {
-                        drifts.push(ContractDrift {
-                            relative_contract_path: format!("{src_rel} <-> {dst_rel}"),
-                            repo_a: "vox".to_string(),
-                            repo_a_blake3: src_hash,
-                            repo_b: repo_id.clone(),
-                            repo_b_blake3: dst_hash,
-                        });
-                    }
                 }
             }
         }
@@ -530,8 +447,8 @@ fn sync_dir_checked(
     })
 }
 
-/// Synchronize shared contracts and federated mirror trees from `vox` (`workspace_root`)
-/// into all present satellite repositories (`../vox-ops`, `../vox-axis`, `../voxlang.org`).
+/// Synchronize shared contracts from `vox` (`workspace_root`)
+/// into all present external satellite repositories (such as `../vox-ops`).
 #[inline(never)]
 pub fn sync_federated_satellites(
     workspace_root: &Path,
@@ -560,59 +477,12 @@ pub fn sync_federated_satellites(
         };
         present_repositories.push(repo_id.clone());
 
-        // 1. Sync declared shared_contracts
+        // Sync declared shared_contracts
         for contract_prefix in &r.shared_contracts {
             let clean = contract_prefix.trim_matches('/');
             let src = workspace_root.join(clean);
             let dst = target_root.join(clean);
             sync_dir_checked(&src, &dst, &mut files_copied, &mut files_checked)?;
-        }
-
-        // 2. Sync repository-specific federated mirrors
-        if repo_id == "vox-axis" {
-            sync_dir_checked(
-                &workspace_root.join("crates/vox-gui"),
-                &target_root.join("crates/vox-gui"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-            sync_dir_checked(
-                &workspace_root.join("crates/vox-gui/README.md"),
-                &target_root.join("README.md"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-        } else if repo_id == "voxlang.org" {
-            sync_dir_checked(
-                &workspace_root.join("docs-astro"),
-                &target_root.join("docs-astro"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-            sync_dir_checked(
-                &workspace_root.join("crates/vox-doc-pipeline"),
-                &target_root.join("crates/vox-doc-pipeline"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-            sync_dir_checked(
-                &workspace_root.join("docs-astro/README.md"),
-                &target_root.join("README.md"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-            sync_dir_checked(
-                &workspace_root.join("docs/src/.well-known"),
-                &target_root.join("docs-astro/public/.well-known"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
-            sync_dir_checked(
-                &workspace_root.join("docs/src/assets"),
-                &target_root.join("docs-astro/public/assets"),
-                &mut files_copied,
-                &mut files_checked,
-            )?;
         }
     }
 
@@ -780,19 +650,22 @@ pub fn refresh_federated_symbol_graph(
             });
         }
 
-        // Also check nested GUI UI package if present
-        let ui_pkg_json = root_path.join("ui").join("package.json");
-        if ui_pkg_json.exists()
-            && let Ok(content) = std::fs::read_to_string(&ui_pkg_json)
-            && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&content)
-            && let Some(name) = parsed.get("name").and_then(|n| n.as_str())
-        {
-            crate_nodes.push(FederatedCrateNode {
-                name: name.to_string(),
-                repository_id: repo_id.clone(),
-                path: root_path.join("ui").to_string_lossy().to_string(),
-                kind: "node-package".to_string(),
-            });
+        // Also check nested GUI UI package and monorepo frontend surfaces if present
+        for rel_pkg_dir in ["ui", "crates/vox-gui/ui", "docs-astro"] {
+            let nested_dir = root_path.join(rel_pkg_dir);
+            let nested_pkg_json = nested_dir.join("package.json");
+            if nested_pkg_json.exists()
+                && let Ok(content) = std::fs::read_to_string(&nested_pkg_json)
+                && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&content)
+                && let Some(name) = parsed.get("name").and_then(|n| n.as_str())
+            {
+                crate_nodes.push(FederatedCrateNode {
+                    name: name.to_string(),
+                    repository_id: repo_id.clone(),
+                    path: nested_dir.to_string_lossy().to_string(),
+                    kind: "node-package".to_string(),
+                });
+            }
         }
     }
 
@@ -951,7 +824,9 @@ pub fn verify_standalone_sovereignty(
     let telemetry_offline_safe = true;
 
     let machine_local_markers = [
-        concat!("/", "users/brbrainerd"),
+        concat!("/", "users/", "brbrainerd"),
+        concat!("\\", "users\\", "brbrainerd"),
+        concat!("/", "home/", "brbrainerd"),
         concat!(":\\", "users\\owner"),
         concat!(":/", "users/owner"),
     ];
@@ -1010,10 +885,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_federation_catalog_contains_four_repos() {
+    fn default_federation_catalog_contains_two_repos() {
         let cat = default_federation_catalog();
         assert_eq!(cat.schema_version, 1);
-        assert_eq!(cat.repositories.len(), 4);
+        assert_eq!(cat.repositories.len(), 2);
     }
 
     #[test]

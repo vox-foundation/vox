@@ -121,6 +121,9 @@ Producers should prefix `session_id` so rollups and dashboards can group without
 | `vox.model.bench_case` | producer-defined | Optional | Per-fixture model benchmark outcome (`TelemetryEvent::ModelBenchCase`, `METRIC_TYPE_MODEL_BENCH_CASE`). |
 | `vox.mens.training_throughput` | producer-defined | Optional | MENS training throughput observation (`TelemetryEvent::TrainingThroughput`, `METRIC_TYPE_TRAINING_THROUGHPUT`). |
 | `vox.research.domain_misguidance` | producer-defined | Optional | Research domain-misguidance observation (`TelemetryEvent::DomainMisguidance`, `METRIC_TYPE_DOMAIN_MISGUIDANCE`). |
+| `vox.model.arena_vote` | producer-defined | Optional | Pairwise model arena vote (`TelemetryEvent::ModelArenaVote`, `METRIC_TYPE_MODEL_ARENA_VOTE`). |
+| `vox.compiler.outcome` | producer-defined | Optional | Vox compiler invocation target and exit-class summary (`TelemetryEvent::CompilerOutcome`, `METRIC_TYPE_COMPILER_OUTCOME`). |
+| `vox.axis.usage` | producer-defined | Optional | Vox Axis desktop GUI view/action usage telemetry (`TelemetryEvent::AxisUsage`, `METRIC_TYPE_AXIS_USAGE`). |
 
 ### `socrates_surface` aggregate metadata (`record_socrates_eval_summary`)
 

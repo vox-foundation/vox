@@ -14,10 +14,11 @@ name: Docs Self-Heal
 #   and `llm-verify-cache.v1.json` (pushed directly to branch
 #   `bot/docs-self-heal-state` without opening a nightly Draft PR; Job 1 reads
 #   back via bounded `git show`) and runs `scripts/docs-fix-drafts.vox` (<= 3
-#   `bot/doc-self-heal-*` Draft PRs) strictly when Golden Drift Benchmark
+#   `bot/doc-self-heal-<docs area>` Draft PRs, many pages each) strictly when Golden Drift Benchmark
 #   `promotion_eligible == 'true'`.
-# - Draft PRs only; never auto-merged. Uses `github.token` so draft pushes
-#   never stampede `pull_request` CI.
+# - Draft PRs only; never auto-merged. Only the step that opens them uses
+#   `SSOT_AUTOREGEN_TOKEN` (this repo bars `github.token` from creating PRs), so
+#   each draft runs `pull_request` CI; the <= 3 PR cap bounds that cost.
 
 on:
   schedule:
@@ -347,14 +348,14 @@ jobs:
         env:
           PROMOTION_ELIGIBLE: ${{ needs.verify-claims-readonly.outputs.promotion_eligible }}
           DRY_RUN: ${{ inputs.dry_run == true }}
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$PROMOTION_ELIGIBLE" = "true" ]; then
             if [ ! -f /tmp/patch-plan-artifact/patch-plan.v1.json ]; then
-              echo "::notice::No pre-synthesized patch-plan.v1.json artifact from Job 1; skipping Tier-2 Draft-PR creation."
-              exit 0
+              echo "::error::Job 1 produced no patch-plan.v1.json, so no draft PR can be opened. See its 'Synthesize verified Tier-2 patch plan' step."
+              exit 1
             fi
             if [ "$DRY_RUN" = "true" ]; then
               PATH="$PWD/target/debug:$PATH" ./target/debug/vox run --interp scripts/docs-fix-drafts.vox -- --from-patch-plan /tmp/patch-plan-artifact/patch-plan.v1.json --dry-run
@@ -364,6 +365,11 @@ jobs:
             fi
           else
             echo "::notice::Golden Drift Benchmark promotion gate is locked (requires >= 50 human-attested cases); skipping Tier-2 prose Draft-PR creation while persisting refreshed verification cache and bot metrics."
+            open_findings="$(jq '.findings | length' contracts/reports/docs-freshness/findings.v1.json)"
+            if [ "$open_findings" -gt 0 ]; then
+              echo "::error::${open_findings} documentation findings are open and the locked gate means nothing is proposed."
+              exit 1
+            fi
           fi
 
       - name: Persist verification cache and bot metrics onto draft PR branch

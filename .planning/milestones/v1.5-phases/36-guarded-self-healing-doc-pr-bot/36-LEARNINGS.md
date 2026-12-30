@@ -18,7 +18,7 @@ missing_artifacts:
 ## Decisions
 
 ### Implemented validate_bot_target_path and validate_bot_patch_scope_and_ga...
-Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
+Implemented `validate_bot_target_path` and `validate_bot_patch_scope_and_gates` in [`crates/vox-doc-pipeline/src/claims/self_heal_bot.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/claims/self_heal_bot.rs) (`BOT-01..03`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 36-01-SUMMARY.md

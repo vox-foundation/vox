@@ -118,7 +118,7 @@ pub fn vox_hash_secure(input: &str) -> String {
 /// to guarantee uniqueness even within the same nanosecond (parallel workflow steps).
 ///
 /// Format: `vox-{nanos_hex}-{counter_hex}`
-/// Example: `vox-17a8c3f2d8b00000-0000000000000001`
+/// e.g. `vox-17a8c3f2d8b00000-0000000000000001`
 pub fn vox_uuid() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let nanos = SystemTime::now()
@@ -953,7 +953,7 @@ pub fn vox_process_run_ex(
     }
 }
 
-/// Bounded ring capacity for `std.process::ProcessRun` (`STREAM-03`, `brVideo` parity).
+/// Bounded ring capacity for `std.process::ProcessRun` (`STREAM-03` media pipeline parity).
 pub const PROCESS_RUN_RING_CAPACITY: usize = 5_000;
 
 /// Distinguishes normal newline-terminated log lines from carriage-return (`\r`)
@@ -2564,7 +2564,7 @@ impl CreditLedger {
     }
 }
 
-/// Deterministic offline tick catch-up (`SIM-02`, `fableforge` Melvor Engine parity).
+/// Deterministic offline tick catch-up (`SIM-02` deterministic idle-sim parity).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OfflineTickProgress {
     pub completed_ticks: u64,

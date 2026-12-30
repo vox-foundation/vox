@@ -10,7 +10,7 @@ threats_open: 0
 
 # Phase 728 Security Verification (`728-SECURITY.md`)
 
-All `11` threats identified in the Cycle 5 fresh-context STRIDE + OWASP ASVS L1 audit (`e7cd2f3a`) plus `4` baseline mitigations (`M-01..M-04`) are verified `mitigated` in `/Users/brbrainerd/dev/vox-wt-openwiki-v127`. **`threats_open: 0`**.
+All `11` threats identified in the Cycle 5 fresh-context STRIDE + OWASP ASVS L1 audit (`e7cd2f3a`) plus `4` baseline mitigations (`M-01..M-04`) are verified `mitigated` in `/workspace/dev/vox-wt-openwiki-v127`. **`threats_open: 0`**.
 
 | `threat_id` | Category | Surface | Mitigation Implemented & Verified | Status |
 |---|---|---|---|---|

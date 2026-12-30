@@ -8,20 +8,22 @@
 use std::sync::Arc;
 
 use vox_telemetry::{
-    AiFixtureEvent, AuditRunEvent, BuildSummaryEvent, ClassificationEvent, CommandUsageEvent,
-    ConfidencePromotionEvent, DefaultDecisionEvent, DiscoveryEvent, DoctorProjectCheckEvent,
-    DomainMisguidanceEvent, EditPatternEvent, ErrorEvent, ErrorSurfaceEvent, HarnessUsageEvent,
-    LintAutofixEvent, LintFindingEvent, METRIC_TYPE_AUDIT_RUN, METRIC_TYPE_BUILD_SUMMARY_EVENT,
-    METRIC_TYPE_COMMAND_USAGE, METRIC_TYPE_CONFIDENCE_PROMOTION, METRIC_TYPE_DEFAULT_DECISION,
-    METRIC_TYPE_DOCTOR_PROJECT_CHECK, METRIC_TYPE_DOMAIN_MISGUIDANCE, METRIC_TYPE_EDIT_PATTERN,
-    METRIC_TYPE_ERROR_EVENT, METRIC_TYPE_ERROR_SURFACE, METRIC_TYPE_FIXTURE_HOLE_OBSERVED,
-    METRIC_TYPE_FIXTURE_MODEL_INTENT, METRIC_TYPE_FIXTURE_PROMPT_DISPATCH,
-    METRIC_TYPE_FIXTURE_SEARCH_DISPATCH, METRIC_TYPE_HARNESS_USAGE,
-    METRIC_TYPE_LINT_AUTOFIX_APPLIED, METRIC_TYPE_LINT_AUTOFIX_REJECTED, METRIC_TYPE_LINT_FINDING,
-    METRIC_TYPE_MODEL_BENCH_CASE, METRIC_TYPE_MODEL_CALL_EVENT, METRIC_TYPE_MODEL_CLASSIFICATION,
-    METRIC_TYPE_MODEL_DISCOVERY, METRIC_TYPE_MODEL_PROMPT, METRIC_TYPE_REPAIR_ATTEMPT,
-    METRIC_TYPE_REPAIR_OUTCOME, METRIC_TYPE_SELECTION_DECISION, METRIC_TYPE_SKILL_ACTIVATION,
-    METRIC_TYPE_SUBAGENT_DISPATCH, METRIC_TYPE_TASK_ROOT_SUMMARY, METRIC_TYPE_TRAINING_THROUGHPUT,
+    AiFixtureEvent, AuditRunEvent, AxisUsageEvent, BuildSummaryEvent, ClassificationEvent,
+    CommandUsageEvent, CompilerOutcomeEvent, ConfidencePromotionEvent, DefaultDecisionEvent,
+    DiscoveryEvent, DoctorProjectCheckEvent, DomainMisguidanceEvent, EditPatternEvent, ErrorEvent,
+    ErrorSurfaceEvent, HarnessUsageEvent, LintAutofixEvent, LintFindingEvent,
+    METRIC_TYPE_AUDIT_RUN, METRIC_TYPE_AXIS_USAGE, METRIC_TYPE_BUILD_SUMMARY_EVENT,
+    METRIC_TYPE_COMMAND_USAGE, METRIC_TYPE_COMPILER_OUTCOME, METRIC_TYPE_CONFIDENCE_PROMOTION,
+    METRIC_TYPE_DEFAULT_DECISION, METRIC_TYPE_DOCTOR_PROJECT_CHECK, METRIC_TYPE_DOMAIN_MISGUIDANCE,
+    METRIC_TYPE_EDIT_PATTERN, METRIC_TYPE_ERROR_EVENT, METRIC_TYPE_ERROR_SURFACE,
+    METRIC_TYPE_FIXTURE_HOLE_OBSERVED, METRIC_TYPE_FIXTURE_MODEL_INTENT,
+    METRIC_TYPE_FIXTURE_PROMPT_DISPATCH, METRIC_TYPE_FIXTURE_SEARCH_DISPATCH,
+    METRIC_TYPE_HARNESS_USAGE, METRIC_TYPE_LINT_AUTOFIX_APPLIED, METRIC_TYPE_LINT_AUTOFIX_REJECTED,
+    METRIC_TYPE_LINT_FINDING, METRIC_TYPE_MODEL_ARENA_VOTE, METRIC_TYPE_MODEL_BENCH_CASE,
+    METRIC_TYPE_MODEL_CALL_EVENT, METRIC_TYPE_MODEL_CLASSIFICATION, METRIC_TYPE_MODEL_DISCOVERY,
+    METRIC_TYPE_MODEL_PROMPT, METRIC_TYPE_REPAIR_ATTEMPT, METRIC_TYPE_REPAIR_OUTCOME,
+    METRIC_TYPE_SELECTION_DECISION, METRIC_TYPE_SKILL_ACTIVATION, METRIC_TYPE_SUBAGENT_DISPATCH,
+    METRIC_TYPE_TASK_ROOT_SUMMARY, METRIC_TYPE_TRAINING_THROUGHPUT, ModelArenaVoteEvent,
     ModelBenchCaseEvent, ModelCallEvent, ModelPromptEvent, RepairAttemptEvent, RepairOutcomeEvent,
     SelectionDecisionEvent, SkillActivationEvent, TaskRootSummaryEvent, TelemetryEvent,
     TelemetryRecorder, TrainingThroughputEvent,
@@ -229,6 +231,24 @@ pub fn map_telemetry_event_to_row(
             Some(1.0),
             serde_json::to_string(e).ok(),
         )),
+        TelemetryEvent::AxisUsage(e) => Some((
+            "axis:usage".to_string(),
+            METRIC_TYPE_AXIS_USAGE.to_string(),
+            Some(1.0),
+            serde_json::to_string(e).ok(),
+        )),
+        TelemetryEvent::ModelArenaVote(e) => Some((
+            "axis:arena_vote".to_string(),
+            METRIC_TYPE_MODEL_ARENA_VOTE.to_string(),
+            Some(1.0),
+            serde_json::to_string(e).ok(),
+        )),
+        TelemetryEvent::CompilerOutcome(e) => Some((
+            "compiler:outcome".to_string(),
+            METRIC_TYPE_COMPILER_OUTCOME.to_string(),
+            Some(e.wall_time_ms as f64),
+            serde_json::to_string(e).ok(),
+        )),
         _ => None,
     }
 }
@@ -357,6 +377,9 @@ pub enum TypedResearchMetricPayload {
     ModelBenchCase(ModelBenchCaseEvent),
     TrainingThroughput(TrainingThroughputEvent),
     DomainMisguidance(DomainMisguidanceEvent),
+    AxisUsage(AxisUsageEvent),
+    ModelArenaVote(ModelArenaVoteEvent),
+    CompilerOutcome(CompilerOutcomeEvent),
 }
 
 impl TypedResearchMetricPayload {
@@ -452,6 +475,15 @@ impl TypedResearchMetricPayload {
             METRIC_TYPE_DOMAIN_MISGUIDANCE => serde_json::from_str::<DomainMisguidanceEvent>(raw)
                 .map(Self::DomainMisguidance)
                 .map_err(|e| e.to_string()),
+            METRIC_TYPE_AXIS_USAGE => serde_json::from_str::<AxisUsageEvent>(raw)
+                .map(Self::AxisUsage)
+                .map_err(|e| e.to_string()),
+            METRIC_TYPE_MODEL_ARENA_VOTE => serde_json::from_str::<ModelArenaVoteEvent>(raw)
+                .map(Self::ModelArenaVote)
+                .map_err(|e| e.to_string()),
+            METRIC_TYPE_COMPILER_OUTCOME => serde_json::from_str::<CompilerOutcomeEvent>(raw)
+                .map(Self::CompilerOutcome)
+                .map_err(|e| e.to_string()),
             vox_telemetry::METRIC_TYPE_BENCHMARK_EVENT
             | vox_telemetry::METRIC_TYPE_SYNTAX_K_EVENT
             | vox_telemetry::METRIC_TYPE_SOCRATES_SURFACE
@@ -533,6 +565,9 @@ impl crate::VoxDb {
                     | METRIC_TYPE_MODEL_BENCH_CASE
                     | METRIC_TYPE_TRAINING_THROUGHPUT
                     | METRIC_TYPE_DOMAIN_MISGUIDANCE
+                    | METRIC_TYPE_AXIS_USAGE
+                    | METRIC_TYPE_MODEL_ARENA_VOTE
+                    | METRIC_TYPE_COMPILER_OUTCOME
             );
             if requires_numeric && !metric_value.is_some_and(f64::is_finite) {
                 report
@@ -793,9 +828,29 @@ mod tests {
                 domain_category: "official_docs".into(),
                 defect_class: "hallucinated_api".into(),
             }),
+            TelemetryEvent::AxisUsage(AxisUsageEvent {
+                surface_view: "chat".into(),
+                action_kind: "command_dispatch".into(),
+                outcome: "success".into(),
+                duration_bucket: "lt1s".into(),
+            }),
+            TelemetryEvent::ModelArenaVote(ModelArenaVoteEvent {
+                model_a: "google/gemini-flash-latest".into(),
+                model_b: "anthropic/claude-sonnet-4".into(),
+                winner: "a".into(),
+                task_category: "codegen".into(),
+                clutch: "balanced".into(),
+            }),
+            TelemetryEvent::CompilerOutcome(CompilerOutcomeEvent {
+                target: "rust".into(),
+                exit_class: "success".into(),
+                diagnostics_count: 0,
+                vuv_findings_count: 1,
+                wall_time_ms: 450,
+            }),
         ];
 
-        assert_eq!(events.len(), 26);
+        assert_eq!(events.len(), 29);
         for ev in &events {
             sink.record_async(ev).await.expect("record_async");
         }
@@ -804,8 +859,8 @@ mod tests {
             .audit_research_metric_shapes("")
             .await
             .expect("audit_research_metric_shapes");
-        assert_eq!(report.total_rows_checked, 26);
-        assert_eq!(report.valid_typed_rows, 26);
+        assert_eq!(report.total_rows_checked, 29);
+        assert_eq!(report.valid_typed_rows, 29);
         assert!(report.is_clean(), "expected clean report, got {report:?}");
     }
 }

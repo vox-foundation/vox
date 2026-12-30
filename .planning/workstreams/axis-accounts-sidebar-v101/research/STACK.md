@@ -1,6 +1,6 @@
 # Stack Research
 
-**Domain:** Desktop (Tauri 2) + CLI user accounts (Google / GitHub / email magic link, optional Clerk), multi-account local data, Gigme-style resizable sidebar
+**Domain:** Desktop (Tauri 2) + CLI user accounts (Google / GitHub / email magic link, optional Clerk), multi-account local data, external-booking-app-style resizable sidebar
 **Milestone:** v10.1 — workstream `axis-accounts-sidebar-v101`
 **Researched:** 2026-12-06
 **Confidence:** MEDIUM-HIGH (repo facts HIGH — read from `Cargo.toml` / `Cargo.lock` / `package.json`; vendor API facts MEDIUM — web search, verify against vendor docs at plan time)
@@ -42,7 +42,7 @@ Everything else reuses existing crates: `vox-oauth-pkce` (loopback, PKCE, `open`
 | `url` 2 / `urlencoding` 2 (existing) | workspace | Build authorize URLs, parse callbacks | Already present. |
 | `react-resizable-panels` | ^4.22.1 (existing; `components/ui/Resizable.tsx`) | Optional: drag bar on the sidebar | v4 takes pixel sizes (numbers = px), `collapsible` + `collapsedSize={56}` + `minSize={220}` + `collapsedThreshold`. **But see the recommendation below:** a hand-rolled pointer handle is a better fit for a 2-state snap rail. |
 | `zustand` ^5 (existing) | 5.x | Account store (`activeAccountId`, `accounts[]`, `sidebarMode`) | Already the UI state lib. Persist only non-secret fields. |
-| `lucide-react` (existing) | 1.x | `ChevronLeft`, `LogIn`, `UserRound` icons to match Gigme `AppNav` | Already present. |
+| `lucide-react` (existing) | 1.x | `ChevronLeft`, `LogIn`, `UserRound` icons to match external-booking-app `AppNav` | Already present. |
 
 ### Development Tools
 
@@ -149,5 +149,5 @@ pnpm --dir crates/vox-gui/ui add @tauri-apps/plugin-deep-link   # only if the UI
 - https://github.com/bvaughn/react-resizable-panels v4 README (MEDIUM): numeric sizes = px, `collapsible`/`collapsedSize`/`collapsedThreshold`. The claimed `snapSizes` prop is **LOW** confidence; verify before relying on it.
 
 ---
-*Stack research for: Axis accounts + Gigme-style sidebar (v10.1)*
+*Stack research for: Axis accounts + external-booking-app-style sidebar (v10.1)*
 *Researched: 2026-12-06*

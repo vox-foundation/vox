@@ -18,10 +18,10 @@ This note is the **operator-facing mapping** for the packaging redesign (hybrid 
 
 | If you used… | Use instead… |
 |--------------|--------------|
-| **`vox install`** (package graph) | **`vox add`** / **`vox remove`** (manifest), **`vox lock`** (write/check lock), **`vox sync`** (materialize `.vox_modules/dl/`), **`vox update`** (refresh lock from local PM index), **`vox pm …`** (search, publish, vendor, verify, cache). |
+| **`vox install`** (removed; package graph) | **`vox add`** / **`vox remove`** (manifest), **`vox lock`** (write/check lock), **`vox sync`** (materialize `.vox_modules/dl/`), **`vox update`** (refresh lock from local PM index), **`vox pm …`** (search, publish, vendor, verify, cache). |
 | **`vox upgrade`** for dependencies | **`vox update`** and **`vox sync`**. **`vox upgrade`** is **toolchain-only**: default **check-only**; **`--apply --source release`** installs a release binary with **`checksums.txt`**; **`--apply --source repo`** updates a git checkout and runs **`cargo install --locked --path crates/vox-cli`** (see [`cli.md`](cli.md)). |
 | **`vox pm vendor`** at old top-level | Unchanged capability: **`vox pm vendor`** (tree under **`vox pm`**). |
-| **`vox mens train-uv`** | **`vox mens train --backend qlora`** ([`mens-training.md`](mens-training.md)). |
+| **`vox mens train-uv`** (retired) | **`vox mens train --backend qlora`** ([`mens-training.md`](mens-training.md)). |
 | **`vox container init`** / **`uv sync`** as the product PM lane | **`Vox.toml`** + **`vox lock`** + **`vox sync`**; container images follow the repo **`Dockerfile`** / **`infra/containers/Dockerfile.populi`** pattern (`cargo … --locked`). Python bridge docs are **historical** only ([`how-to-pytorch.md`](../how-to/how-to-pytorch.md), [`vox-py.md`](../reference/cli.md)). |
 
 ## Verification and release posture
@@ -36,6 +36,6 @@ This note is the **operator-facing mapping** for the packaging redesign (hybrid 
 
 ## See also
 
-- [`how-to-cli-ecosystem.md`](../how-to/how-to-cli-ecosystem.md) — ecosystem entry and **`vox install`** removal note.
+- [`how-to-cli-ecosystem.md`](../how-to/how-to-cli-ecosystem.md) — ecosystem entry, and why **`vox install`** was removed.
 - [`cli-command-surface.generated.md`](cli-command-surface.generated.md) — generated status table (`vox ci command-sync --write`).
 

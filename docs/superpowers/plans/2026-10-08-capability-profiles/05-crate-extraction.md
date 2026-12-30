@@ -49,8 +49,8 @@ would fail `vox ci crate-edges`.
 
 Plan-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never
-  edit `/Users/brbrainerd/dev/vox` (the main checkout).
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never
+  edit `/workspace/dev/vox` (the main checkout).
 - `contracts/ci/crate-edges.allow.v1.json` and `contracts/ci/fan-in-snapshot.v1.json` are **user-edited only**.
   Never regenerate either to admit an edge this plan introduces. `vox ci crate-edges --tighten` (removal-only) is allowed.
 - Moves use `git mv`. After every move, check that each moved item is defined exactly once (AGENTS.md §Perennial Bug
@@ -206,8 +206,8 @@ Test names lose their `models::` prefix (for example `models::select::tests::foo
 - [ ] **Step 1: WIP gate.** The other session's model-bench work must be committed and merged into this branch. Check:
 
 ```bash
-cd /Users/brbrainerd/dev/vox/.worktrees/capability-profiles
-git -C /Users/brbrainerd/dev/vox status --porcelain -- crates/vox-orchestrator/src/models crates/vox-cli/src/commands/model crates/vox-db/src/store/ops_model_bench.rs crates/vox-gui/src/commands
+cd /workspace/dev/vox/.worktrees/capability-profiles
+git -C /workspace/dev/vox status --porcelain -- crates/vox-orchestrator/src/models crates/vox-cli/src/commands/model crates/vox-db/src/store/ops_model_bench.rs crates/vox-gui/src/commands
 git log --all --oneline -- crates/vox-orchestrator/src/models/leaderboard.rs | head -3
 ```
 
