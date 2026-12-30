@@ -69,13 +69,10 @@ pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate> 
     let mut reader = std::io::BufReader::new(pem_bytes);
     let mut certificates = Vec::new();
     for item in rustls_pemfile::certs(&mut reader) {
-        match item {
-            Ok(der) => {
-                if let Ok(cert) = reqwest::Certificate::from_der(der.as_ref()) {
-                    certificates.push(cert);
-                }
-            }
-            Err(_) => {}
+        if let Ok(der) = item
+            && let Ok(cert) = reqwest::Certificate::from_der(der.as_ref())
+        {
+            certificates.push(cert);
         }
     }
     certificates
@@ -268,7 +265,7 @@ pub async fn upload_pending_otlp_with_auth(
             if batch_paths.len() == 1 {
                 let _ = quarantine_file(spool_dir, &batch_paths[0]);
             } else {
-                for (p, val) in batch_paths.into_iter().zip(batch_values.into_iter()) {
+                for (p, val) in batch_paths.into_iter().zip(batch_values) {
                     let single_merged = merge_otlp_log_batch(std::slice::from_ref(&val));
                     let Ok(single_body) = serde_json::to_string(&single_merged) else {
                         let _ = quarantine_file(spool_dir, &p);

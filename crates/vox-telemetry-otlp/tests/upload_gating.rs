@@ -113,6 +113,8 @@ fn merge_otlp_log_batch_combines_multiple_envelopes() {
 
 #[cfg(feature = "remote")]
 #[tokio::test]
+// `ENV_LOCK` is a process-wide `std::sync::Mutex` shared with sync `#[test]` fns to serialize `std::env::set_var`.
+#[allow(clippy::await_holding_lock)]
 async fn upload_pending_otlp_batches_and_acks_when_granted() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use vox_telemetry_otlp::otlp_json::to_otlp_log;
@@ -182,6 +184,8 @@ async fn upload_pending_otlp_batches_and_acks_when_granted() {
 
 #[cfg(feature = "remote")]
 #[tokio::test]
+// `ENV_LOCK` is a process-wide `std::sync::Mutex` shared with sync `#[test]` fns to serialize `std::env::set_var`.
+#[allow(clippy::await_holding_lock)]
 async fn batched_upload_merges_pending_files_and_deletes_on_200() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use vox_telemetry_otlp::otlp_json::to_otlp_log;
