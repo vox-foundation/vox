@@ -74,7 +74,7 @@ export const SURFACE_REGISTRY: SurfaceRegistryEntry[] = [
   { viewKey: null, cliGroup: 'login', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'logout', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: null, cliGroup: 'lsp', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
-  { viewKey: null, cliGroup: 'mcp', mcpNamespace: null, tier: 'none', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
+  { viewKey: null, cliGroup: 'mcp', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
   { viewKey: 'memory', cliGroup: 'memory', mcpNamespace: null, tier: 'live_backend', navLabel: 'Memory', navIcon: 'memory', navGroup: 'knowledge', parentSurface: 'knowledge' },
   { viewKey: 'mens', cliGroup: 'mens', mcpNamespace: null, tier: 'live_backend', navLabel: 'Training', navIcon: 'brain', navGroup: 'compute', parentSurface: 'compute' },
   { viewKey: null, cliGroup: 'mesh', mcpNamespace: null, tier: 'generic_form', navLabel: null, navIcon: null, navGroup: null, parentSurface: null },
