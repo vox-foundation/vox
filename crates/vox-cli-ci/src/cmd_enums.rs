@@ -1077,6 +1077,10 @@ pub enum CiCmd {
         /// Crates never placed in a shard (repeatable), e.g. `vox-gui`.
         #[arg(long)]
         exclude: Vec<String>,
+        /// The pull request rule: leave out crates that depend on a changed crate only
+        /// indirectly. Without it, the merge queue rule applies.
+        #[arg(long)]
+        narrow: bool,
         /// Record only: write the shadow plan (what ran, what the narrow rule would run) here.
         #[arg(long)]
         shadow_plan_out: Option<String>,

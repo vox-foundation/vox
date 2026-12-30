@@ -1,7 +1,7 @@
 //! `vox ci check-changed`: what one diff needs, on this machine and in CI.
 //!
-//! CI's crate list comes from [`compute_affected`], the function CI itself uses. This machine
-//! tests less: only the crates that have a changed file. The runner is in `vox-cli`, next to
+//! CI's crate list comes from [`compute_narrow`], the function that a PR run uses. The merge
+//! queue adds the indirect dependents. This machine tests less: only the crates that have a changed file. The runner is in `vox-cli`, next to
 //! the pre-push tier that it calls first.
 
 use std::collections::BTreeSet;
@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use vox_orchestrator_mcp::git_exec::{GitExec, GitExecError};
 
-use crate::affected::{Affected, compute_affected, file_to_crate};
+use crate::affected::{Affected, compute_narrow, file_to_crate};
 use crate::affected_cmd::CrateGraph;
 
 pub const CRATE_GRAPH: &str = crate::affected::CRATE_GRAPH_SENTINEL;
@@ -18,7 +18,7 @@ const UI_DIR: &str = "crates/vox-gui/ui/";
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct ChangePlan {
-    /// What CI selects for the same files.
+    /// What the PR run selects for the same files.
     pub ci: Affected,
     /// Workspace crates with a changed file, without `vox-gui` (its Rust build needs a built UI).
     pub local: BTreeSet<String>,
@@ -37,7 +37,7 @@ pub fn load_graph(path: &Path) -> Result<CrateGraph> {
 
 pub fn plan(files: &[String], graph: &CrateGraph) -> ChangePlan {
     let mut out = ChangePlan {
-        ci: compute_affected(files, &graph.crates),
+        ci: compute_narrow(files, &graph.crates),
         local: BTreeSet::new(),
         not_in_graph: BTreeSet::new(),
         gui_rust: false,
@@ -196,6 +196,7 @@ mod tests {
             repo_file(CRATE_GRAPH).to_str().unwrap(),
             "--github-output",
             out.to_str().unwrap(),
+            "--narrow", // ci.yml passes it for pull_request
         ]
         .map(String::from);
         assert_eq!(run_affected_cmd(&args), 0);
@@ -208,7 +209,7 @@ mod tests {
     }
 
     #[test]
-    fn selects_the_same_crates_as_ci() {
+    fn selects_the_same_crates_as_the_pr_run() {
         for files in [
             &["crates/vox-db/src/lib.rs"][..],
             &["crates/vox-db/src/lib.rs", "crates/vox-cli/src/lib.rs"],
