@@ -190,64 +190,11 @@ fn ml_workflow_grammar_drift_and_eval_stay_native() {
 }
 
 #[test]
-fn cross_platform_gate_is_required_three_os_matrix() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Runs on the weekly schedule, not pull_request/merge_group: the full
-    // Win/macOS/Ubuntu matrix (90m/60m) exceeds the fast-lane 30-min cap
-    // (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "cross-platform gate must trigger on schedule"
-    );
-    // All three target OSes must be present.
-    assert!(yml.contains("windows-latest"), "must cover Windows");
-    assert!(yml.contains("macos-latest"), "must cover macOS");
-    assert!(
-        yml.contains("ubuntu-latest"),
-        "must cover Ubuntu (gate name claims cross-platform)"
-    );
-    // Compilation must be proven on every OS (cheap `cargo check`).
-    assert!(
-        yml.contains("cargo check --workspace"),
-        "must `cargo check --workspace`"
-    );
-    assert!(
-        yml.contains("cargo clippy --workspace --exclude vox-gui --target ${{ matrix.target }} -- -D warnings"),
-        "must run workspace clippy -D warnings per target"
-    );
-    assert!(
-        yml.contains("cargo nextest run --workspace --exclude vox-gui"),
-        "must run workspace nextest"
-    );
-}
-
-#[test]
-fn cross_platform_gate_has_stable_required_job_name() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Branch protection pins the *job-level* `name:` field (under `jobs.<id>.name:`),
-    // not the workflow-level `name:` on line 1. The job-level name is indented with
-    // 4 spaces in standard GitHub Actions YAML. We assert the indented form so that
-    // renaming the workflow-level name does not produce a false-positive, and so that
-    // swapping the job name to match the workflow-level name is caught immediately.
-    assert!(
-        yml.contains("    name: Cross-Platform (Win/macOS/Ubuntu)"),
-        "cross-check job must carry the stable job-level name branch-protection requires \
-         (indented 4 spaces, under jobs.<id>:, not the top-level workflow name:)"
-    );
-}
-
-#[test]
 fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
     // Regression guard for the original Linux build break: `libc` must only
     // appear under `[target.'cfg(unix)'.dependencies]`, never as a bare
     // top-level `[dependencies]` entry. If someone reverts the target-gate or
-    // re-adds a bare `libc` dep, this test catches it before cross-platform CI.
+    // re-adds a bare `libc` dep, this test catches it on Linux.
     let cargo_toml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../crates/vox-ml-cli/Cargo.toml"
@@ -287,40 +234,6 @@ fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
         );
     }
 }
-
-#[test]
-fn gui_cross_build_covers_three_os_with_webkit() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
-    ));
-    assert!(
-        yml.contains("windows-latest")
-            && yml.contains("macos-latest")
-            && yml.contains("ubuntu-latest")
-    );
-    assert!(
-        yml.contains("./.github/actions/install-linux-system-deps"),
-        "Linux GUI build needs WebKitGTK (installed by the composite action)"
-    );
-    // `cargo gui-build` is the .cargo/config.toml alias for the same build with link.exe
-    // on Windows (lld-link cannot link vox-gui).
-    assert!(
-        yml.contains("cargo gui-build") || yml.contains("cargo build -p vox-gui"),
-        "must actually compile the GUI crate"
-    );
-    // Runs on schedule, not pull_request/merge_group: the full matrix build
-    // (90m) exceeds the fast-lane 30-min cap (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "gui-cross-build must run on schedule"
-    );
-}
-
-// cross_platform_pr_is_path_filtered removed: cross-platform-check.yml no
-// longer triggers on pull_request (moved to schedule, see
-// cross_platform_gate_is_required_three_os_matrix) — the PR path-filter it
-// asserted no longer exists.
 
 #[test]
 fn check_targets_declares_pr_scope() {
@@ -719,31 +632,19 @@ fn ssot_drift_includes_crate_graph_check() {
 fn vox_gui_is_tested_somewhere() {
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
+        "/../../.github/workflows/ci.yml"
     ));
-    // `cargo test -p vox-gui --test gui_tauri_prereqs` already exists; require the full suite.
-    // rfind (not find): the file has two "Stage Tauri external sidecar" steps
-    // (Windows, then Unix) before the full-suite step; `find` matches the
-    // Windows one, which happens to also precede `full` on this OS-ordered
-    // file but proves nothing about ordering relative to the step that
-    // actually runs on the same OS as `full`. rfind anchors on the step
-    // immediately preceding it.
-    // `cargo gui-test` is the .cargo/config.toml alias for the same suite with link.exe on Windows.
-    // Scope to the gui-cross-build job: the gui-windows-build-smoke job after it has its
-    // own sidecar staging step, which would otherwise win the rfind.
-    let yml = yml
-        .split_once("\n  gui-cross-build:")
-        .expect("gui-cross-build job")
+    let job = workflow_jobs(yml)
+        .into_iter()
+        .find(|(job, _)| *job == "gui-rust")
+        .expect("gui-rust job")
         .1;
-    let yml = yml
-        .split_once("\n  gui-windows-build-smoke:")
-        .map_or(yml, |(job, _)| job);
-    let full = yml
-        .find("cargo gui-test --locked")
-        .or_else(|| yml.find("cargo test -p vox-gui --locked"))
+    // The whole suite, not one `--test` target.
+    let full = job
+        .find("cargo test -p vox-gui --locked\n")
         .expect("full vox-gui test suite");
-    let sidecar = yml
-        .rfind("Stage Tauri external sidecar")
+    let sidecar = job
+        .find("uses: ./.github/actions/stage-tauri-sidecars")
         .expect("sidecar staging step");
     assert!(full > sidecar, "tests need the staged sidecar");
 }
@@ -913,8 +814,7 @@ fn every_vox_gui_compile_stages_sidecars_from_tauri_conf() {
     for known in [
         "release-gui.yml:build-tauri",
         "nightly-artifacts.yml:build-gui",
-        "gui-cross-build.yml:gui-cross-build",
-        "gui-cross-build.yml:gui-windows-build-smoke",
+        "ci.yml:gui-rust",
         "nightly.yml:gui-orchestrator-relaunch-smoke",
     ] {
         assert!(

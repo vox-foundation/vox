@@ -45,8 +45,7 @@ jobs:
     name: Cache warmup + path filter
     # GitHub-hosted (2026-09, hosted-primary CI migration): the self-hosted
     # fleet this job used to require is defunct — see AGENTS.md §Local CI Gate
-    # Tiers. x64 coverage is carried by cross-platform-check, which already
-    # builds x86_64 on GitHub-hosted runners.
+    # Tiers.
     runs-on: ubuntu-latest
     # Cold `cargo build -p vox-cli` on ephemeral runners (no actions/cache hit)
     # routinely exceeds 20m; fail-closed at 40m so downstream gates are not skipped.
@@ -1584,7 +1583,7 @@ jobs:
       # `crates/vox-gui/ui/dist` (frontendDist in tauri.conf.json). That
       # directory is gitignored, so a fresh checkout does not have it and
       # tauri_build::try_build fails on every leg (hosted runners are always
-      # cold). Same pnpm shape as gui-cross-build.yml.
+      # cold).
       - uses: pnpm/action-setup@v6
         with:
           version: 11
