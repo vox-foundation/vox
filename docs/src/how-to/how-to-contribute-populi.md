@@ -24,7 +24,7 @@ code_anchors:
 | Path | Role |
 |------|------|
 | `crates/vox-populi/src/transport/router.rs` | Axum router, auth, body limits |
-| `crates/vox-populi/src/transport/handlers.rs` | Join, heartbeat, A2A, bootstrap |
+| `crates/vox-populi/src/transport/handlers/` | Join, heartbeat, A2A, bootstrap |
 | `crates/vox-populi/tests/http_control_plane.rs` | Integration tests (`transport` feature) |
 
 ## Commands

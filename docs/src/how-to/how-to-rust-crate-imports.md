@@ -78,7 +78,7 @@ graph {
 3. **HIR** — Lowering fills `HirModule::rust_imports` (`HirRustImport`: crate name, alias, version/path/git/rev, span); symbol-style imports still populate `HirModule::imports`; see `crates/vox-compiler/src/hir/lower/mod.rs`.
 4. **Validation** — `crates/vox-compiler/src/hir/validate.rs` checks empty names, conflicting path+git, etc.
 5. **Type checking** — `register_hir_module` binds the alias to an internal `Ty::Named("RustCrate::<crate>")` and reports alias clashes with other top-level names; conflicting metadata for the same crate name emits `DiagnosticCategory::Lowering`; see `crates/vox-compiler/src/typeck/registration.rs`.
-6. **Code generation** — Script mode (`generate_script_with_target`) and full-server emit (`emit_cargo_toml`) append **extra `[dependencies]` lines** derived from `rust_imports`, with deduplication by crate name (first spec wins in the map). See `crates/vox-compiler/src/codegen_rust/pipeline.rs` and `crates/vox-compiler/src/codegen_rust/emit/mod.rs`.
+6. **Code generation** — Script mode (`generate_script_with_target`) and full-server emit (`emit_cargo_toml`) append **extra `[dependencies]` lines** derived from `rust_imports`, with deduplication by crate name (first spec wins in the map). See `crates/vox-codegen/src/codegen_rust/pipeline.rs` and `crates/vox-codegen/src/codegen_rust/emit/mod.rs`.
 
 ### CLI and diagnostics
 

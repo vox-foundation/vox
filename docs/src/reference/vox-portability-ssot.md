@@ -47,7 +47,7 @@ Vox portability does **not** guarantee:
 | Runtime-specific packaging and deployment | `vox-container` |
 | User-visible CLI contract | `contracts/cli/command-registry.yaml` |
 | Operator/runtime reference policy | `docs/src/reference/` |
-| Toolchain release portability for `vox` | `crates/vox-install-policy/src/lib.rs` |
+| Toolchain release portability for `vox` | `crates/vox-cli/src/utils/install_policy/mod.rs` |
 
 ## Required invariants
 

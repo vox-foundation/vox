@@ -194,7 +194,7 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_BROWSER_NO_SANDBOX"
-    owner_crate: "vox-browser"
+    owner_crate: "vox-plugin-browser"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -266,7 +266,7 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_CHROME_EXECUTABLE"
-    owner_crate: "vox-browser"
+    owner_crate: "vox-plugin-browser"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -470,7 +470,7 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_CLOUDFLARED_PATH"
-    owner_crate: "vox-share"
+    owner_crate: "vox-cli-share"
     kind: "string"
     required: false
     introduced_in: "0.5.0"
@@ -518,13 +518,13 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_DASH_HOST"
-    owner_crate: "vox-audio-ingress"
+    owner_crate: "vox-orchestrator-mcp"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_DASH_PORT"
-    owner_crate: "vox-audio-ingress"
+    owner_crate: "vox-orchestrator-mcp"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -1204,7 +1204,7 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_MINICHECK_ENDPOINT"
-    owner_crate: "vox-claim-extractor"
+    owner_crate: "vox-scientia"
     kind: "string"
     required: false
     introduced_in: "0.5.0"
@@ -1684,13 +1684,7 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_OPENCLAW_SIDECAR_DISABLE"
-    owner_crate: "vox-install-policy"
-    kind: "string"
-    required: false
-    introduced_in: "0.3.0"
-    description: "TODO"
-  - name: "VOX_OPENCLAW_SIDECAR_DISABLE_ENV"
-    owner_crate: "vox-install-policy"
+    owner_crate: "vox-cli"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -2235,12 +2229,6 @@ variables:
     required: false
     introduced_in: "0.3.0"
     description: "TODO"
-  - name: "VOX_ORATIO_STREAM_MAX_BUFFER_MS"
-    owner_crate: "vox-audio-ingress"
-    kind: "string"
-    required: false
-    introduced_in: "0.3.0"
-    description: "TODO"
   - name: "VOX_ORATIO_STREAM_MAX_WAIT_MS"
     owner_crate: "vox-secrets"
     kind: "string"
@@ -2303,12 +2291,6 @@ variables:
     description: "TODO"
   - name: "VOX_ORATIO_VERBOSE"
     owner_crate: "vox-secrets"
-    kind: "string"
-    required: false
-    introduced_in: "0.3.0"
-    description: "TODO"
-  - name: "VOX_ORATIO_WORKSPACE"
-    owner_crate: "vox-audio-ingress"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -2870,7 +2852,7 @@ variables:
     kind: "string"
     required: false
     introduced_in: "0.5.0"
-    description: "Integration-test diagnostics only (`crates/vox-orchestrator/tests/stress_test.rs`): when truthy, logs periodic drain-loop progress to stderr. Not read by `OrchestratorConfig::merge_env_overrides`."
+    description: "Integration-test diagnostics only (`crates/vox-orchestrator/tests/it/stress_test.rs`): when truthy, logs periodic drain-loop progress to stderr. Not read by `OrchestratorConfig::merge_env_overrides`."
   - name: "VOX_ORCHESTRATOR_SOCRATES_GATE_AUTO_MODE"
     owner_crate: "vox-secrets"
     kind: "string"
@@ -3122,7 +3104,7 @@ variables:
     kind: "string"
     required: false
     introduced_in: "0.5.0"
-    description: "Append JSON audit lines from successful `vox git pre-push-check` runs (non dry-run) to this file path."
+    description: "Append JSON audit lines from successful `vox ci pre-push` runs (non dry-run) to this file path."
   - name: "VOX_PREPUSH_BASE"
     owner_crate: "vox-cli"
     kind: "string"
@@ -3610,11 +3592,11 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_SHARE_STATE_PATH"
-    owner_crate: "vox-share"
+    owner_crate: "vox-cli-share"
     kind: "string"
     required: false
     introduced_in: "0.5.0"
-    description: "Override path for persistent vox-share coordinator state (tests point this at a temp dir)."
+    description: "Override path for persistent `vox share` coordinator state (tests point this at a temp dir)."
   - name: "VOX_SHELL_CHECK_PAYLOAD"
     owner_crate: "vox-cli"
     kind: "string"
@@ -3874,7 +3856,7 @@ variables:
     introduced_in: "0.6.0"
     description: "When truthy, enable Tavily /research deep-research tier in vox-search web_gather."
   - name: "VOX_TELEMETRY_SPOOL_DIR"
-    owner_crate: "vox-spool"
+    owner_crate: "vox-cli"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
@@ -3890,7 +3872,7 @@ variables:
       appends one line per emitted `vox.lint.*` / `vox.repair.*` event.
       Defaults to `<cwd>/contracts/reports/corpus-feedback-events/`. Set
       to the literal string `disabled` (case-insensitive) to suppress the
-      sink entirely. The `vox audit corpus-feedback` subcommand reads
+      sink entirely. The `vox-audit corpus-feedback` subcommand reads
       from this directory to aggregate the quarterly substantive report
       at `contracts/reports/corpus-feedback/<YYYY-QN>.json`. Per-day
       JSONL files are `.gitignore`d; the quarterly report IS committed.
@@ -3963,17 +3945,17 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "VOX_TURSO_TOKEN"
-    owner_crate: "vox-secrets"
+    owner_crate: "vox-db"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
-    description: "TODO"
+    description: "Deprecated alias, still read for old setups. Use `VOX_DB_TOKEN`."
   - name: "VOX_TURSO_URL"
-    owner_crate: "vox-secrets"
+    owner_crate: "vox-db"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
-    description: "TODO"
+    description: "Deprecated alias, still read for old setups. Use `VOX_DB_URL`."
   - name: "VOX_UNIFIED_ROUTING"
     owner_crate: "vox-config"
     kind: "string"
@@ -4095,7 +4077,7 @@ variables:
     introduced_in: "0.5.0"
     description: "Socket address for the webhook ingress server (`host:port`, default `0.0.0.0:9080`)."
   - name: "VOX_WEBHOOK_REPLAY_WINDOW_SECS"
-    owner_crate: "vox-webhook"
+    owner_crate: "vox-plugin-webhook"
     kind: "string"
     required: false
     introduced_in: "0.5.0"
@@ -4257,17 +4239,17 @@ variables:
     introduced_in: "0.3.0"
     description: "TODO"
   - name: "TURSO_URL"
-    owner_crate: "unknown"
+    owner_crate: "vox-db"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
-    description: "TODO"
+    description: "Deprecated alias, still read for old setups. Use `VOX_DB_URL`."
   - name: "TURSO_AUTH_TOKEN"
-    owner_crate: "unknown"
+    owner_crate: "vox-db"
     kind: "string"
     required: false
     introduced_in: "0.3.0"
-    description: "TODO"
+    description: "Deprecated alias, still read for old setups. Use `VOX_DB_TOKEN`."
   - name: "VOX_LOCAL_ENDPOINT"
     owner_crate: "vox-orchestrator"
     kind: "string"

@@ -23,7 +23,7 @@ Questioning strategy (when to ask, what question type to ask, and when to stop) 
 
 ## Protocol states
 
-1. **Retrieve** — Hybrid lexical + vector retrieval; every factual claim should bind to `EvidenceItem` records. Pure fusion helpers in `crates/vox-db/src/retrieval.rs` (`RetrievalResult`, `fuse_hybrid_results`) preserve **`evidence_source`**, timestamps, optional **`query_id`**, **`supporting_claim_ids`**, and **`contradiction_hints`** across modality merge. In-process memory search uses `HybridSearchHit` (`potential_contradiction`) in `vox-orchestrator`.
+1. **Retrieve** — Hybrid lexical + vector retrieval; every factual claim should bind to `EvidenceItem` records. Pure fusion helpers in `crates/vox-db-types/src/retrieval.rs` (`RetrievalResult`, `fuse_hybrid_results`) preserve **`evidence_source`**, timestamps, optional **`query_id`**, **`supporting_claim_ids`**, and **`contradiction_hints`** across modality merge. In-process memory search uses `HybridSearchHit` (`potential_contradiction`) in `vox-orchestrator`.
 2. **Verify** — Claims checked against evidence; contradictions increase `contradiction_ratio`.
 3. **Calibrate** — Produce `ConfidenceSignal` (score, coverage, contradiction ratio).
 4. **Gate** — `RiskDecision`: `Answer`, `Ask`, or `Abstain` via `ConfidencePolicy::evaluate_risk_decision` in crate `vox-eval`.
@@ -59,7 +59,7 @@ Questioning strategy (when to ask, what question type to ask, and when to stop) 
 }
 ```
 
-(`risk_decision` is serialized from `vox_socrates_policy::RiskDecision`.)
+(`risk_decision` is serialized from `vox_orchestrator_types::socrates_policy::RiskDecision`.)
 
 **Handoff extension** (`HandoffPayload`)
 

@@ -113,7 +113,7 @@ See `docs/src/architecture/rfc-json-as-2026-05-24.md` (planned) for the design r
 
 ### Raw strings `r"…"` and hash-padded `r#"…"#`
 
-**Status:** added in v0.6.0 (`docs/src/architecture/v0.6-core-ssot.md` raw-string subsection).
+**Status:** added in v0.6.0.
 
 Raw string literals do not process escape sequences. Hash-padded form `r#"…"#` lets the literal contain `"` characters.
 

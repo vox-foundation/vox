@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/config/env-vars.v1.yaml).
 
-**Total variables:** 877
+**Total variables:** 874
 
 | Variable | Owner Crate | Type | Required | Introduced | Description |
 |---|---|---|---|---|---|
@@ -53,11 +53,11 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `RUST_LOG` | `vox-cli` | string | No | 0.5.0 | Rust log level configuration. |
 | `SKIP_CUDA_FEATURE_CHECK` | `vox-cli` | string | No | 0.5.0 | Skips CUDA requirements validation during build. |
 | `SONATYPE_GUIDE_TOKEN` | `vox-secrets` | string | No | 0.6.0 | Sonatype Guide API bearer token for MCP dependency intelligence (guide.sonatype.com). |
-| `TURSO_AUTH_TOKEN` | `unknown` | string | No | 0.3.0 | TODO |
+| `TURSO_AUTH_TOKEN` | `vox-db` | string | No | 0.3.0 | Deprecated alias, still read for old setups. Use `VOX_DB_TOKEN`. |
 | `TURSO_BUILTIN_CRATES` | `vox-db` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `TURSO_ENV_WARN` | `unknown` | string | No | 0.3.0 | TODO |
 | `TURSO_TOKEN` | `unknown` | string | No | 0.3.0 | TODO |
-| `TURSO_URL` | `unknown` | string | No | 0.3.0 | TODO |
+| `TURSO_URL` | `vox-db` | string | No | 0.3.0 | Deprecated alias, still read for old setups. Use `VOX_DB_URL`. |
 | `USER` | `vox-cli` | string | No | 0.5.0 | Unix current user. |
 | `USERNAME` | `vox-cli` | string | No | 0.5.0 | Windows current user. |
 | `USERPROFILE` | `vox-cli` | string | No | 0.5.0 | Windows user profile path. |
@@ -107,7 +107,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_BROKER_RUN_TIMEOUT_SECS` | `vox-cargo-shim` | int | No | 0.7.0 | Post-queue active execution timeout in seconds for vox-cargo-shim (defaults: 900s fast lane, 1800s heavy lane; 0 disables). |
 | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | string | No | 0.6.0 | Optional comma-separated browser navigation host allowlist; entries may be exact hosts or wildcard subdomains such as *.example.com. |
 | `VOX_BROWSER_LLM_CONTEXT_CHARS` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_BROWSER_NO_SANDBOX` | `vox-browser` | string | No | 0.3.0 | TODO |
+| `VOX_BROWSER_NO_SANDBOX` | `vox-plugin-browser` | string | No | 0.3.0 | TODO |
 | `VOX_BROWSER_PROFILES_DIR` | `vox-config` | string | No | 0.6.0 | Override directory for named Chromium profiles and consents.json; default is <data_dir>/browser-profiles. |
 | `VOX_BUDGET_USD` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_BUILD_FEATURES` | `vox-build-meta` | string | No | 0.3.0 | TODO |
@@ -129,7 +129,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_CARGO_BIN` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CEREBRAS_API_KEY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CEREBRAS_CHAT_COMPLETIONS_URL` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_CHROME_EXECUTABLE` | `vox-browser` | string | No | 0.3.0 | TODO |
+| `VOX_CHROME_EXECUTABLE` | `vox-plugin-browser` | string | No | 0.3.0 | TODO |
 | `VOX_CI_RETIRED_SYMBOL_SCAN_CRATES` | `vox-cli` | bool | No | 0.5.0 | When set to 1/true/yes, `vox ci retired-symbol-check` also scans Rust sources under crates/**/*.rs (noisy; strict audits only). |
 | `VOX_CLAVIS_AUDIT_LOG` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_CLAVIS_BACKEND` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
@@ -151,7 +151,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_CLI_GLOBAL_JSON` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CLI_JSON` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CLI_QUIET` | `vox-cli` | string | No | 0.5.0 | Set to 1 by root `vox --quiet` / `-q`; subcommands may reduce human noise when present. |
-| `VOX_CLOUDFLARED_PATH` | `vox-share` | string | No | 0.5.0 | Absolute path to the `cloudflared` binary (tests and power users); default uses PATH lookup. |
+| `VOX_CLOUDFLARED_PATH` | `vox-cli-share` | string | No | 0.5.0 | Absolute path to the `cloudflared` binary (tests and power users); default uses PATH lookup. |
 | `VOX_CLOUD_IMAGE` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CLOUD_MAX_BUDGET` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CLOUD_MAX_RUNTIME` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -162,7 +162,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_COMPILER_LOG_FILE` | `vox-compiler` | string | No | 0.5.0 | Optional compiler log file destination. |
 | `VOX_COMPILER_RECONCILE_MAX_RETRY` | `vox-compiler` | int | No | 0.5.0 | Max reconciliation retries for incremental compile paths. |
 | `VOX_CONFIG_DIR` | `vox-cli` | string | No | 0.5.0 | Directory for dashboard persistent config (dashboard-settings.json). Defaults to the platform config dir. |
-| `VOX_CORPUS_FEEDBACK_EVENTS_DIR` | `vox-cli` | string | No | 0.5.0 | Override the directory where the CR-L8 corpus-feedback JSONL sink (`vox_cli::telemetry_corpus_feedback_sink::CorpusFeedbackJsonlSink`) appends one line per emitted `vox.lint.*` / `vox.repair.*` event. Defaults to `<cwd>/contracts/reports/corpus-feedback-events/`. Set to the literal string `disabled` (case-insensitive) to suppress the sink entirely. The `vox audit corpus-feedback` subcommand reads from this directory to aggregate the quarterly substantive report at `contracts/reports/corpus-feedback/<YYYY-QN>.json`. Per-day JSONL files are `.gitignore`d; the quarterly report IS committed. Council-ratified 2026-05-15 (P2.1c in docs/src/architecture/v1-llm-target-implementation-plan-2026.md). |
+| `VOX_CORPUS_FEEDBACK_EVENTS_DIR` | `vox-cli` | string | No | 0.5.0 | Override the directory where the CR-L8 corpus-feedback JSONL sink (`vox_cli::telemetry_corpus_feedback_sink::CorpusFeedbackJsonlSink`) appends one line per emitted `vox.lint.*` / `vox.repair.*` event. Defaults to `<cwd>/contracts/reports/corpus-feedback-events/`. Set to the literal string `disabled` (case-insensitive) to suppress the sink entirely. The `vox-audit corpus-feedback` subcommand reads from this directory to aggregate the quarterly substantive report at `contracts/reports/corpus-feedback/<YYYY-QN>.json`. Per-day JSONL files are `.gitignore`d; the quarterly report IS committed. Council-ratified 2026-05-15 (P2.1c in docs/src/architecture/v1-llm-target-implementation-plan-2026.md). |
 | `VOX_COST_PREFERENCE` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_CROSSREF_PASSWORD` | `vox-secrets` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_CROSSREF_PLUS_API_KEY` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -178,8 +178,8 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_DASHBOARD_ENABLED` | `vox-cli` | bool | No | 0.5.0 | Set to '1' by the dashboard CLI launcher to signal to child processes that the dashboard is running. |
 | `VOX_DASHBOARD_PORT` | `vox-cli` | int | No | 0.5.0 | TCP port for the dashboard HTTP server. Overrides the default port selected by the CLI. |
 | `VOX_DASHBOARD_READY` | `vox-cli` | string | No | 0.3.0 | TODO |
-| `VOX_DASH_HOST` | `vox-audio-ingress` | string | No | 0.3.0 | TODO |
-| `VOX_DASH_PORT` | `vox-audio-ingress` | string | No | 0.3.0 | TODO |
+| `VOX_DASH_HOST` | `vox-orchestrator-mcp` | string | No | 0.3.0 | TODO |
+| `VOX_DASH_PORT` | `vox-orchestrator-mcp` | string | No | 0.3.0 | TODO |
 | `VOX_DATACITE_PASSWORD` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_DATACITE_REPOSITORY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_DATA_DIR` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -394,7 +394,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_MESH_VISIBILITY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_MESH_WORKER_RESULT_VERIFY_KEY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_MESH_WORKER_TOKEN` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_MINICHECK_ENDPOINT` | `vox-claim-extractor` | string | No | 0.5.0 | Optional HTTP endpoint base URL for minicheck / claim-extractor probes (non-default integrations). |
+| `VOX_MINICHECK_ENDPOINT` | `vox-scientia` | string | No | 0.5.0 | Optional HTTP endpoint base URL for minicheck / claim-extractor probes (non-default integrations). |
 | `VOX_MISTRAL_API_KEY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_MISTRAL_CHAT_COMPLETIONS_URL` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_MODEL` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -420,8 +420,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_OPENALEX_EMAIL` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_OPENCLAW_CATALOG_LIST_URL` | `vox-skills` | string | No | 0.3.0 | TODO |
 | `VOX_OPENCLAW_CATALOG_SEARCH_URL` | `vox-skills` | string | No | 0.3.0 | TODO |
-| `VOX_OPENCLAW_SIDECAR_DISABLE` | `vox-install-policy` | string | No | 0.3.0 | TODO |
-| `VOX_OPENCLAW_SIDECAR_DISABLE_ENV` | `vox-install-policy` | string | No | 0.3.0 | TODO |
+| `VOX_OPENCLAW_SIDECAR_DISABLE` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_OPENCLAW_SIDECAR_EXPECT_VERSION` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_OPENCLAW_SIDECAR_START_BACKOFF_MS` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_OPENCLAW_SIDECAR_START_MAX_ATTEMPTS` | `vox-cli` | string | No | 0.3.0 | TODO |
@@ -497,7 +496,6 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_ORATIO_SHERPA_MODEL` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_SHERPA_MODEL_DIR` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_SPEECH_LEXICON_PATH` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_ORATIO_STREAM_MAX_BUFFER_MS` | `vox-audio-ingress` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_STREAM_MAX_WAIT_MS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_STREAM_PARTIAL_QUIET_MS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_STREAM_TOKENS` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -509,7 +507,6 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_ORATIO_VAD_ENERGY_THRESHOLD` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_VAD_MERGE_GAP_MS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORATIO_VERBOSE` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_ORATIO_WORKSPACE` | `vox-audio-ingress` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATE_VITE` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR_` | `vox-orchestrator` | string | No | 0.3.0 | TODO |
@@ -605,7 +602,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_ORCHESTRATOR_SOCRATES_GATE_THRESHOLD` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR_SOCRATES_REPUTATION_ROUTING` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR_SOCRATES_REPUTATION_WEIGHT` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_ORCHESTRATOR_STRESS_DEBUG` | `vox-secrets` | string | No | 0.5.0 | Integration-test diagnostics only (`crates/vox-orchestrator/tests/stress_test.rs`): when truthy, logs periodic drain-loop progress to stderr. Not read by `OrchestratorConfig::merge_env_overrides`. |
+| `VOX_ORCHESTRATOR_STRESS_DEBUG` | `vox-secrets` | string | No | 0.5.0 | Integration-test diagnostics only (`crates/vox-orchestrator/tests/it/stress_test.rs`): when truthy, logs periodic drain-loop progress to stderr. Not read by `OrchestratorConfig::merge_env_overrides`. |
 | `VOX_ORCHESTRATOR_TIER_GATE_ENTROPY_THRESHOLD` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR_TIER_GATE_MIN_OBSERVATIONS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ORCHESTRATOR_TLX_FRUSTRATION` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -650,7 +647,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_POPULI_TEMPERATURE` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_PORT` | `vox-integration-tests` | string | No | 0.3.0 | TODO |
 | `VOX_PRECOMPILED_KERNELS` | `vox-populi` | string | No | 0.3.0 | TODO |
-| `VOX_PREPUSH_AUDIT_LOG` | `vox-cli` | string | No | 0.5.0 | Append JSON audit lines from successful `vox git pre-push-check` runs (non dry-run) to this file path. |
+| `VOX_PREPUSH_AUDIT_LOG` | `vox-cli` | string | No | 0.5.0 | Append JSON audit lines from successful `vox ci pre-push` runs (non dry-run) to this file path. |
 | `VOX_PREPUSH_BASE` | `vox-cli` | string | No | 0.5.0 | Git ref for pre-push comparison base (default `origin/main` when unset). |
 | `VOX_PREVIEW_URL` | `vox-gui` | string | No | 0.6.0 | Base URL for the GUI browser preview surface (Playwright e2e and preview sidecar spawn). |
 | `VOX_PROFILE` | `vox-mcp-registry` | string | No | 0.6.0 | Comma-separated capability profile ids (contracts/profiles/<id>.v1.yaml) scoping the MCP/HTTP tool surface; unset or empty means dev (every tool). vox mcp / vox serve also read the VOX_PROFILE key in ~/.vox/config.toml; spawners (CLI, Axis) pass it to vox-orchestrator-d. |
@@ -778,7 +775,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_SERVE_PORT` | `vox-populi` | string | No | 0.3.0 | TODO |
 | `VOX_SHARE_CONNECT_TIMEOUT_SECS` | `vox-cli` | string | No | 0.5.0 | Timeout in seconds for connecting to the share mesh. |
 | `VOX_SHARE_NONINTERACTIVE` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
-| `VOX_SHARE_STATE_PATH` | `vox-share` | string | No | 0.5.0 | Override path for persistent vox-share coordinator state (tests point this at a temp dir). |
+| `VOX_SHARE_STATE_PATH` | `vox-cli-share` | string | No | 0.5.0 | Override path for persistent `vox share` coordinator state (tests point this at a temp dir). |
 | `VOX_SHELL_CHECK_PAYLOAD` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_SKIP_ME` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_SOCIAL_BLUESKY_HANDLE` | `vox-secrets` | string | No | 0.3.0 | TODO |
@@ -829,7 +826,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_TAVILY_PROJECT_ID` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_TAVILY_RESEARCH` | `vox-search` | bool | No | 0.6.0 | When truthy, enable Tavily /research deep-research tier in vox-search web_gather. |
 | `VOX_TELEMETRY` | `vox-telemetry` | string | No | 0.5.0 | Master telemetry switch (off/on/debug). See docs/src/reference/env-vars.md. |
-| `VOX_TELEMETRY_SPOOL_DIR` | `vox-spool` | string | No | 0.3.0 | TODO |
+| `VOX_TELEMETRY_SPOOL_DIR` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_TELEMETRY_UPLOAD_TOKEN` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_TELEMETRY_UPLOAD_URL` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_TEST_EXPECT_GPU` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
@@ -848,8 +845,8 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_TRAIN_SKIP_CORPUS_MIX` | `vox-corpus` | string | No | 0.3.0 | TODO |
 | `VOX_TS_STRICT_AI` | `vox-codegen` | string | No | 0.5.0 | When truthy, TypeScript codegen errors if AI fixtures are present but not lowered to TS. |
 | `VOX_TURSO_` | `vox-db` | string | No | 0.3.0 | TODO |
-| `VOX_TURSO_TOKEN` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_TURSO_URL` | `vox-secrets` | string | No | 0.3.0 | TODO |
+| `VOX_TURSO_TOKEN` | `vox-db` | string | No | 0.3.0 | Deprecated alias, still read for old setups. Use `VOX_DB_TOKEN`. |
+| `VOX_TURSO_URL` | `vox-db` | string | No | 0.3.0 | Deprecated alias, still read for old setups. Use `VOX_DB_URL`. |
 | `VOX_TWITTER_BILLING_VERIFIED` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_TYPES_DURABLE_PROMISE_ARITY` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_UNIFIED_ROUTING` | `vox-config` | string | No | 0.3.0 | TODO |
@@ -871,7 +868,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_VUV` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_WEBHOOK_ADDR` | `vox-plugin-webhook` | string | No | 0.5.0 | Socket address for the webhook ingress server (`host:port`, default `0.0.0.0:9080`). |
 | `VOX_WEBHOOK_INGRESS_TOKEN` | `vox-secrets` | string | No | 0.3.0 | TODO |
-| `VOX_WEBHOOK_REPLAY_WINDOW_SECS` | `vox-webhook` | string | No | 0.5.0 | Replay protection window for signed webhooks (seconds, parsed as u64; default in code if unset). |
+| `VOX_WEBHOOK_REPLAY_WINDOW_SECS` | `vox-plugin-webhook` | string | No | 0.5.0 | Replay protection window for signed webhooks (seconds, parsed as u64; default in code if unset). |
 | `VOX_WEBHOOK_SIGNING_SECRET` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_WEBIR_EMIT_REACTIVE_VIEWS` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_WEBIR_REACTIVE_TRACE` | `vox-compiler` | string | No | 0.3.0 | TODO |
