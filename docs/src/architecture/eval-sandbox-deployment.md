@@ -64,7 +64,7 @@ Verify **`COOLIFY_APP_UUID`** matches the eval compose application (**`vox ci co
 
 ### GitHub Actions
 
-Manual **[`.github/workflows/coolify-eval-sync.yml`](../../../.github/workflows/coolify-eval-sync.yml)** (`workflow_dispatch`) runs **`discover`** and optionally **`sync-compose`** using repository secrets. Exact Coolify **`PATCH`** shapes may differ by major version; treat failures as a signal to confirm API docs for your install.
+No workflow syncs the compose file. Run **`vox ci coolify-eval discover`** and **`vox ci coolify-eval sync-compose`** from a checkout, as shown below. Exact Coolify **`PATCH`** shapes may differ by major version; treat failures as a signal to confirm API docs for your install.
 
 **`deploy-hetzner.yml` Gate 3:** The public **`curl`** probe must still run when Gate 1 is skipped (**`workflow_dispatch`** + **`skip_tests: true`**). The health-check job should **`needs: [smoke-ci, deploy-coolify]`** with **`if: ${{ always() && needs.deploy-coolify.result == 'success' }}`** so GitHub Actions does not skip the HTTPS verifier just because smoke CI did not run.
 
@@ -91,8 +91,6 @@ vox ci coolify-eval sync-compose \
   --compose vox-eval.compose.yml \
   --domains https://eval.voxlang.org
 ```
-
-Or run **[`.github/workflows/coolify-eval-sync.yml`](../../../.github/workflows/coolify-eval-sync.yml)** with **`sync_compose: true`**.
 
 In Coolify, set **`VOX_MCP_HTTP_BEARER_TOKEN`**, **`VOX_MCP_HTTP_READ_BEARER_TOKEN`**, and any other env vars referenced by [`vox-eval.compose.yml`](../../../vox-eval.compose.yml). **`ghcr.io/brbrainerd/vox-eval`** must be public (see above) — Coolify has no registry credentials configured for it. Wait until the deployment finishes and the service is **running** and **healthy** (Compose healthcheck uses **`curl`** → **`http://localhost:3921/health`**).
 

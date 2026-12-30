@@ -45,7 +45,7 @@ Tauri was previously a **manifest-hint layer**, not a full build/runtime depende
 
 ### 2.5 CI behavior (compile and mobile)
 
-- Compile-matrix smoke builds `vox-cli`, runs `vox ci compile-matrix`, and Linux also smoke-tests compile-suite `native-binary`; no `cargo tauri build` step exists (`.github/workflows/compile-matrix.yml:33-37`, `45-55`).
+- Compile-matrix smoke builds `vox-cli`, runs `vox ci compile-matrix`, and Linux also smoke-tests compile-suite `native-binary`; no `cargo tauri build` step exists (`.github/workflows/compile-matrix.yml:33-37`, `45-55`; deleted 2026-12).
 - Android e2e path is Capacitor/Gradle (`pnpm build && npx cap sync android`, `gradlew assembleDebug`) (`.github/workflows/mobile-e2e-android.yml:31-43`).
 
 ## 3) Claimed-state audit (what docs currently claim)
@@ -77,7 +77,7 @@ This is the key gating item for full mobile unification in this codebase.
 
 ### Today
 - No Tauri Rust compile in generated backend path.
-- Compile matrix validates command wiring and one Linux native-binary workspace smoke only (`.github/workflows/compile-matrix.yml:33-37`).
+- Compile matrix validates command wiring and one Linux native-binary workspace smoke only (`.github/workflows/compile-matrix.yml:33-37`; deleted 2026-12).
 - Mobile CI cost currently sits in Node+Capacitor+Gradle (`.github/workflows/mobile-e2e-android.yml:31-43`).
 
 ### If real Tauri builder were adopted
@@ -133,7 +133,7 @@ The follow-up ADR should explicitly answer:
 - [Vox GUI-Native Language Roadmap (2026)](vox-gui-native-roadmap-2026.md)
 - [ADR 024 — Dashboard as local Axum-served SPA](../adr/024-dashboard-axum-spa.md)
 - [Dashboard Migration Research (2026)](dashboard-migration-research-2026.md)
-- [compile-matrix workflow](../../../.github/workflows/compile-matrix.yml)
+- `.github/workflows/compile-matrix.yml` (deleted 2026-12)
 - [mobile e2e workflow](../../../.github/workflows/mobile-e2e-android.yml)
 
 ### External context (for mobile maturity and plugin availability checks)

@@ -99,8 +99,8 @@ fn linux_ci_runs_workspace_tests_and_windows_stack_wrappers_stay_cfg_gated() {
 
 #[test]
 fn nightly_runs_compile_suite_workspace_smoke() {
-    // These smokes live in nightly.yml: three release builds do not fit
-    // compile-matrix.yml's 30-min PR lane.
+    // These smokes live in nightly.yml: three release builds do not fit the
+    // 30-min cap of PR jobs.
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../.github/workflows/nightly.yml"

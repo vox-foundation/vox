@@ -2252,9 +2252,9 @@ jobs:
 
   compile-suite-smokes:
     name: Compile-suite codegen smokes (native-binary + desktop Tauri)
-    # Moved from compile-matrix.yml's PR lane: two release builds for the native-binary
-    # workspace plus a cold `cargo tauri build` for the desktop app cannot fit that
-    # lane's 30-min cap (it timed out on nearly every PR).
+    # Nightly only: two release builds for the native-binary
+    # workspace plus a cold `cargo tauri build` for the desktop app cannot fit the
+    # 30-min cap of PR jobs.
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

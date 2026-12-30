@@ -104,7 +104,7 @@ scripts/fmt.vox`.
 | `ci.yml` : `ci-summary` = **"Check, Build, and Test (Rust)"** | self-hosted linux | PR / push / merge_group | aggregate of below | **REQUIRED** |
 | `ci.yml` : guards-fast / lints / compiler-gates / tests / audits | self-hosted linux | PR / push / mq | fmt, **clippy** (excl. `vox-gui`), nextest `--workspace`, `--all-features` check | feed required |
 | `cross-platform-check.yml` | **windows-latest + macos-latest** | **weekly cron Mon** + dispatch | `cargo check --workspace` (**excl. `vox-gui`**) + nextest of 3 crates | ❌ not required |
-| `compile-matrix.yml` (win/mac legs) | windows-latest, macos-latest | **PR, path-filtered (~8 globs)** | `cargo build -p vox-cli` + **`vox compile --help` only** | ❌ |
+| `compile-matrix.yml` (win/mac legs; deleted 2026-12) | windows-latest, macos-latest | **PR, path-filtered (~8 globs)** | `cargo build -p vox-cli` + **`vox compile --help` only** | ❌ |
 | `setup-e2e.yml` | ubuntu + windows + macos | push:main / nightly / dispatch (**not PR**) | clean-room `cargo run` + `cargo check --workspace` | ❌ |
 | `ci-fallback-hosted.yml` : `gui-windows-build-smoke` | windows-latest | **dispatch only** | full Tauri GUI build + headless smoke | ❌ |
 | `release-*` / `bundle-release` / `release-gui` | win/mac/linux | **tag / release only** | build + package + installer | tag only |
@@ -146,7 +146,7 @@ introduced. Both reuse existing machinery so they cover all surfaces dynamically
 | **A1** | Promote `cross-platform-check.yml` from weekly cron → `pull_request` + `merge_group` + `push:main`; upgrade depth from `cargo check` to **`clippy -D warnings` + `nextest run --workspace`** (mirror `ci-fallback-hosted.yml:73-92`); **add an `ubuntu-latest` row** (the workflow's name claims cross-platform but omits Linux). sccache-GHA + `CARGO_INCREMENTAL=0` already wired. | GitHub-hosted win (2×) + mac (10×) minutes |
 | **A2** | Make the new Win/mac/Ubuntu jobs **required**: either add them to `ci-summary.needs`, or register per-OS checks `Check, Build, and Test (Windows)/(macOS)` in branch protection. To bound cost, run cheap `check`+`clippy` on every PR but defer full `nextest --workspace` on Win/mac to `merge_group` only (run once per merge batch). | merge-queue already enabled |
 | **A3** | Close the `vox-gui` hole: promote `ci-fallback-hosted.yml`'s `gui-windows-build-smoke` (full pnpm→sidecar→`cargo build -p vox-gui`) to PR-triggered + required, and add Linux WebKitGTK + macOS WKWebView legs. Add an explicit sidecar `vox-<triple>[.exe]` build+rename step before `tauri-action` (fixes the `release-gui.yml` externalBin + `src-tauri` signing-path issues). | Linux needs `libwebkit2gtk-4.1-dev` |
-| **A4** | Replace `compile-matrix.yml`'s `vox compile --help` win/mac legs with `cargo check --workspace --exclude vox-gui`, or retire it (superseded by A1). Add a `linux/arm64` buildx leg + make Trivy gating for the Docker path. | — |
+| **A4** | Replace `compile-matrix.yml`'s (deleted 2026-12) `vox compile --help` win/mac legs with `cargo check --workspace --exclude vox-gui`, or retire it (superseded by A1). Add a `linux/arm64` buildx leg + make Trivy gating for the Docker path. | — |
 
 ### Prong B — Dynamic cross-platform detectors (cover surfaces as code changes)
 
