@@ -246,10 +246,7 @@ fn v0_skill_manifest() {
         bundle.manifest.category,
         SkillCategory::Custom("UI".to_string())
     );
-    assert_eq!(
-        bundle.manifest.tools,
-        vec!["vox_generate_code", "vox_write_file"]
-    );
+    assert_eq!(bundle.manifest.tools, vec!["vox_generate_code"]);
     assert_eq!(bundle.manifest.permissions, vec![SkillPermission::Network]);
 }
 

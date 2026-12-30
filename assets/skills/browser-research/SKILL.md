@@ -13,4 +13,4 @@ You already have `vox_browser_*` tools. Use them in this order unless the user a
 4. `vox_browser_extract` / `vox_browser_extract_json` for quotes you will cite.
 5. Summarize with citations to snapshot refs or quoted extract text.
 
-Do not call cookie export/import. Do not invent a `vox_browser_research` tool.
+Do not call cookie export/import. There is no single browser-research tool; use the steps above.

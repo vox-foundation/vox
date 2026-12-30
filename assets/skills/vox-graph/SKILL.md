@@ -1,6 +1,6 @@
 ---
 name: vox-graph
-description: "Vox Graph structural discovery: call vox_search / vox_discover BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'."
+description: "Vox Graph structural discovery: call vox_search_structural / vox_search_neighbors BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'."
 ---
 
 # Vox Graph — Graph-First Discovery
@@ -47,7 +47,3 @@ vox graph refresh --corpus <id>      # rebuild-or-ingest based on staleness
 ## Determinism firewall
 
 The structural graph is deterministic and read-only. Semantic overlays (embedding, LLM relation labels) are query-time and provenance-labeled — never written into the graph itself. You can trust graph results as ground truth for the codebase structure at the time of the last rebuild.
-
-## Naming note
-
-This skill's tool names (`vox_search_*`) and CLI form (`vox graph <verb>`) match what's actually registered in `crates/vox-orchestrator-mcp/src/dispatch.rs`/`input_schemas.rs` and `crates/vox-cli/src/lib.rs` today. A prior version of this skill (and of the plan task that produced this fix) incorrectly claimed a `vox_graphify_*`/`vox graphify` naming was current and that a `vox_search_*` rename was still pending — that rename landed via #406 over a month before this correction; this file was simply out of date.
