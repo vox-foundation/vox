@@ -96,10 +96,6 @@ pub fn run_at(root: &Path) -> Result<usize> {
     let mut checked = 0usize;
 
     let crates_root = &root.join("crates");
-    if !crates_root.is_dir() {
-        return Ok(0);
-    }
-
     for entry in walkdir::WalkDir::new(crates_root)
         .into_iter()
         .filter_map(|e| e.ok())
@@ -298,6 +294,12 @@ pub fn run_at(root: &Path) -> Result<usize> {
             "agentskills-compliance failed with {} error(s):\n✗ {}",
             errors.len(),
             errors.join("\n✗ ")
+        );
+    }
+    if checked == 0 {
+        anyhow::bail!(
+            "agentskills-compliance: no skill files below {}",
+            root.display()
         );
     }
     Ok(checked)
