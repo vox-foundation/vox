@@ -104,7 +104,10 @@ pub fn save_spool_state(root: &Path, state: &SpoolState) -> std::io::Result<()> 
         f.write_all(&bytes)?;
         let _ = f.sync_data();
     }
-    fs::rename(&tmp, &path)?;
+    if let Err(err) = fs::rename(&tmp, &path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
+    }
     Ok(())
 }
 
@@ -224,9 +227,19 @@ pub fn purge_spool_root(root: &Path) -> usize {
             }
         }
     }
-    let state_file = root.join(SPOOL_STATE_FILENAME);
-    if state_file.is_file() {
-        let _ = fs::remove_file(&state_file);
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name == SPOOL_STATE_FILENAME || name.starts_with(".spool-state.tmp-") {
+                let path = entry.path();
+                if entry
+                    .file_type()
+                    .is_ok_and(|ft| ft.is_file() || ft.is_symlink())
+                {
+                    let _ = fs::remove_file(&path);
+                }
+            }
+        }
     }
     removed
 }

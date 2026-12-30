@@ -88,6 +88,14 @@ pub async fn upload_pending_otlp_auto(spool_dir: &Path) -> std::io::Result<usize
     if !vox_telemetry::config::is_remote_upload_active() {
         return Ok(0);
     }
+    let state = load_spool_state(spool_dir);
+    if state.consecutive_failures > 0 {
+        let now = now_unix_secs();
+        let backoff = backoff_secs_for_failures(state.consecutive_failures);
+        if now.saturating_sub(state.last_drain_attempt_unix) < backoff {
+            return Ok(0);
+        }
+    }
     let endpoints = resolve_default_endpoints();
     let bearer = env_operator_bearer_token();
     let mut last_err = None;
@@ -204,6 +212,9 @@ pub async fn upload_pending_otlp_with_auth(
     let mut had_transport_error: Option<std::io::Error> = None;
     let mut idx = 0usize;
     while idx < paths.len() {
+        if !vox_telemetry::config::is_remote_upload_active() {
+            return Ok(uploaded);
+        }
         let mut batch_paths = Vec::new();
         let mut batch_values = Vec::new();
         let mut batch_bytes = 0usize;
@@ -281,9 +292,11 @@ pub async fn upload_pending_otlp_with_auth(
                                 "OTLP single-record retry rejected with HTTP {}",
                                 r.status()
                             )));
+                            break;
                         }
                         Err(e) => {
                             had_transport_error = Some(std::io::Error::other(e));
+                            break;
                         }
                     }
                 }
@@ -295,6 +308,10 @@ pub async fn upload_pending_otlp_with_auth(
             )));
             break;
         }
+    }
+
+    if !vox_telemetry::config::is_remote_upload_active() {
+        return Ok(uploaded);
     }
 
     let remaining = fs::read_dir(&pending_root)
