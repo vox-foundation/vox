@@ -3,6 +3,8 @@
 use anyhow::{Context, Result, anyhow, bail};
 use std::path::Path;
 
+use vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit;
+
 use super::docs_cli::DocsAuditArgs;
 use super::self_heal_patch_plan::apply_section_edit_preserving_eol;
 use super::self_heal_pr::{
@@ -191,7 +193,9 @@ const MAX_PAGES_PER_DRAFT_PR: usize = 25;
 
 /// Merge all passing candidates for one page into a single patched page. Every candidate was
 /// built from the same original, so non-overlapping edits are applied bottom-up, which keeps the
-/// line numbers of the edits above valid. Overlapping edits wait for the next run.
+/// line numbers of the edits above valid. Overlapping edits wait for the next run, as do edits
+/// that would together change more than half the page: each candidate passed the gates alone, so
+/// that limit has to be applied again to their sum.
 fn compose_page_patch(
     doc_path: &str,
     mut items: Vec<&SelfHealStagingCandidate>,
@@ -208,6 +212,11 @@ fn compose_page_patch(
     let mut citations = first.evidence_citations.clone();
     let mut summaries = vec![first.candidate.summary.as_str()];
     let mut top = start(first);
+    let edited = |e: &Tier2SectionEdit| e.line_end.saturating_sub(e.line_start) + 1;
+    let mut edited_lines = first.candidate.section_edit.as_ref().map_or(0, edited);
+    let page_lines = first.candidate.section_edit.as_ref().map_or(0, |e| {
+        (markdown.lines().count() + edited(e)).saturating_sub(e.replacement_prose.lines().count())
+    });
     for item in &items[1..] {
         let Some(edit) = item.candidate.section_edit.as_ref() else {
             continue;
@@ -219,6 +228,15 @@ fn compose_page_patch(
             );
             continue;
         }
+        // Same bound as the rewrite guard in `verify_tier2_candidate_four_gates`.
+        if page_lines >= 8 && (edited_lines + edited(edit)) * 2 > page_lines {
+            eprintln!(
+                "warning: {doc_path}:L{}: page already changes as much as one run may; left for the next run",
+                edit.line_start
+            );
+            continue;
+        }
+        edited_lines += edited(edit);
         markdown = apply_section_edit_preserving_eol(doc_path, &markdown, edit)?;
         top = edit.line_start;
         summaries.push(&item.candidate.summary);

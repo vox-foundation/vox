@@ -841,6 +841,23 @@ mod phase_717_heal_tests {
         assert_eq!(merged[0].0.modified_paths.len(), 1);
         assert_eq!(merged[0].1, ["---\ntitle: T\n---\n\n# T\n\nUno.\nDos.\n"]);
 
+        // 3c. Merged fixes together may not change more than half the page.
+        let lines: String = (4..=13).map(|n| format!("Line {n}.\n")).collect();
+        let body = format!("---\ntitle: T\n---\n{lines}");
+        let fixes: Vec<_> = (4..=13)
+            .map(|n| {
+                let mut c = line_fix(n, "", "");
+                let (old, new) = (format!("Line {n}.\n"), format!("Fixed {n}."));
+                c.candidate.patched_markdown = body.replace(&old, &format!("{new}\n"));
+                c.candidate.section_edit.as_mut().unwrap().replacement_prose = new;
+                c
+            })
+            .collect();
+        let capped = plan_deduplicated_draft_prs(&mut BotMetricsLedger::default(), &fixes)
+            .expect("plan capped page");
+        assert_eq!(capped[0].1[0].matches("Fixed").count(), 6);
+        assert_eq!(capped[0].1[0].lines().count(), 13);
+
         // 4. Corrupt llm-verify-cache.v1.json surfaces parse Err (missing returns Ok(None))
         let tmp = tempfile::tempdir().unwrap();
         let missing = tmp.path().join("missing.json");
