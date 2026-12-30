@@ -254,6 +254,65 @@ pub(super) async fn dispatch_tool_calls_batch(
     out
 }
 
+/// Emit live intra-turn tool-call start/completion events onto the orchestrator event bus (`OBS-01`)
+/// using existing Tier-B `AgentEventKind` variants so exhaustive matches stay untouched.
+fn emit_tool_call_lifecycle_event(
+    state: &ServerState,
+    phase: &str,
+    tool_name: &str,
+    session_id: Option<&str>,
+    eff_repo: &crate::effective_repo::EffectiveRepoContext,
+    ok: Option<bool>,
+) {
+    let status = ok
+        .map(|success| if success { "ok" } else { "error" })
+        .unwrap_or("started");
+    let summary = serde_json::json!({
+        "event": format!("tool_call_{phase}"),
+        "tool_name": tool_name,
+        "session_id": session_id,
+        "project_id": eff_repo.project_id,
+        "repository_id": eff_repo.repository_id,
+        "status": status,
+        "ok": ok,
+    })
+    .to_string();
+    state
+        .orchestrator
+        .event_bus()
+        .emit(vox_orchestrator::events::AgentEventKind::MessageSent {
+            from: vox_orchestrator::AgentId(0),
+            to: None,
+            summary,
+        });
+    if let Some(success) = ok {
+        state.orchestrator.event_bus().emit(
+            vox_orchestrator::events::AgentEventKind::ToolCallDispatched {
+                task_id: vox_orchestrator::TaskId(0),
+                agent_id: vox_orchestrator::AgentId(0),
+                tool_name: tool_name.to_string(),
+                ok: success,
+            },
+        );
+    }
+}
+
+/// Resolve the per-call [`crate::effective_repo::EffectiveRepoContext`] from selectors in
+/// `args`, falling back to `active_effective_repo(state)` when no selector is present (`F09`).
+pub(super) fn resolve_call_effective_repo(
+    state: &ServerState,
+    tool_name: &str,
+    args: &serde_json::Value,
+) -> Result<crate::effective_repo::EffectiveRepoContext, String> {
+    let (project_id, repository_id, repo_root) =
+        crate::effective_repo::extract_repo_selectors(tool_name, args);
+    if project_id.is_some() || repository_id.is_some() || repo_root.is_some() {
+        crate::effective_repo::resolve_effective_repo(state, project_id, repository_id, repo_root)
+    } else {
+        Ok(crate::effective_repo::active_effective_repo(state))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn dispatch_tool_calls_batch_inner(
     state: &ServerState,
@@ -269,6 +328,10 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
     Result<String, anyhow::Error>,
     Option<crate::dispatch::ToolReceiptOutcome>,
 )> {
+    let active_skill_id = crate::dispatch::CURRENT_ACTIVE_SKILL_ID
+        .try_with(Clone::clone)
+        .ok()
+        .flatten();
     let all_read_only_batch =
         calls.len() >= 2 && calls.iter().all(|c| is_read_only_memoizable(&c.name));
     if all_read_only_batch {
@@ -279,8 +342,6 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
         );
         let memo_snapshot = read_tool_memo.clone();
         let futs = calls.iter().map(|call| {
-            let key = (call.name.clone(), canonicalize_tool_args_json(&call.arguments));
-            let memo_hit = memo_snapshot.get(&key).cloned();
             let mut dispatch_args = call.arguments.clone();
             let trace_ctx = (
                 session_id.map(str::to_string),
@@ -290,6 +351,8 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             let hook_decision =
                 evaluate_pre_tool_use_hook_for_mode(&call.name, &dispatch_args, permission_mode);
             let attempt = schemashield_attempts.get(&call.name).copied().unwrap_or(0);
+            let active_skill_id = active_skill_id.clone();
+            let memo_snapshot = &memo_snapshot;
             async move {
                 let hook_note = match hook_decision {
                     HookDecision::Block { reason } => {
@@ -301,6 +364,19 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                         additional_context
                     }
                 };
+                let call_eff_repo = match resolve_call_effective_repo(state, &call.name, &dispatch_args) {
+                    Ok(repo) => repo,
+                    Err(err) => {
+                        let blocked = serde_json::json!({"success": false, "error": err}).to_string();
+                        return (Ok(blocked), None);
+                    }
+                };
+                let key = read_memo_key_for_repo(
+                    call_eff_repo.repository_id.as_str(),
+                    &call.name,
+                    canonicalize_tool_args_json(&call.arguments),
+                );
+                let memo_hit = memo_snapshot.get(&key).cloned();
                 if let Some((first_iter, short_hash, preview)) = memo_hit {
                     let dedup_json = serde_json::json!({
                         "success": true,
@@ -309,14 +385,37 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                     (Ok(dedup_json), None)
                 } else {
                     arm_schemashield(&mut dispatch_args, attempt);
+                    emit_tool_call_lifecycle_event(
+                        state,
+                        "started",
+                        &call.name,
+                        session_id,
+                        &call_eff_repo,
+                        None,
+                    );
                     let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
                         .scope(
                             trace_ctx,
-                            crate::floor_gate::with_agent_origin(
-                                crate::dispatch::handle_tool_call_with_receipt(state, &call.name, dispatch_args, permission_mode),
+                            crate::dispatch::CURRENT_ACTIVE_SKILL_ID.scope(
+                                active_skill_id,
+                                crate::floor_gate::with_agent_origin(
+                                    crate::dispatch::handle_tool_call_with_receipt(state, &call.name, dispatch_args, permission_mode),
+                                ),
                             ),
                         )
                         .await;
+                    let ok = match &res {
+                        Ok(body) => !crate::server_state::tool_json_envelope_is_error(body),
+                        Err(_) => false,
+                    };
+                    emit_tool_call_lifecycle_event(
+                        state,
+                        "completed",
+                        &call.name,
+                        session_id,
+                        &call_eff_repo,
+                        Some(ok),
+                    );
                     if let (Ok(body), Some(note)) = (&mut res, hook_note) {
                         body.push('\n');
                         body.push_str(&note);
@@ -331,10 +430,6 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
     let mut seq = Vec::with_capacity(calls.len());
     let mut hook_advisories: Vec<String> = Vec::new();
     for call in calls {
-        let memo_key = (
-            call.name.clone(),
-            canonicalize_tool_args_json(&call.arguments),
-        );
         let mut dispatch_args = call.arguments.clone();
         let mut hook_note: Option<String> = None;
         match evaluate_pre_tool_use_hook_for_mode(&call.name, &dispatch_args, permission_mode) {
@@ -356,6 +451,19 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 }
             }
         }
+        let call_eff_repo = match resolve_call_effective_repo(state, &call.name, &dispatch_args) {
+            Ok(repo) => repo,
+            Err(err) => {
+                let blocked = serde_json::json!({"success": false, "error": err}).to_string();
+                seq.push((Ok(blocked), None));
+                continue;
+            }
+        };
+        let memo_key = read_memo_key_for_repo(
+            call_eff_repo.repository_id.as_str(),
+            &call.name,
+            canonicalize_tool_args_json(&call.arguments),
+        );
         if is_read_only_memoizable(&call.name)
             && let Some((first_iter, short_hash, preview)) = read_tool_memo.get(&memo_key).cloned()
         {
@@ -384,7 +492,11 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 .or_else(|| dispatch_args.get("target_file"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            if let Some(matched_prefix) = state.is_path_quarantined(target_path) {
+            if let Some(matched_prefix) = state.is_path_quarantined_in_repo(
+                call_eff_repo.repo_root.as_path(),
+                call_eff_repo.repository_id.as_str(),
+                target_path,
+            ) {
                 let guardrail_err = format!(
                     "[QUARANTINE GUARDRAIL: Path '{target_path}' is locked read-only by developer Clausura Ferrea (prefix '{matched_prefix}')]"
                 );
@@ -413,10 +525,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 *entry += 1;
                 *entry
             };
-            let repo_root = state
-                .workspace_root
-                .as_deref()
-                .unwrap_or(&state.repository.root);
+            let repo_root = call_eff_repo.repo_root.as_path();
             if let Ok(rec) = vox_orchestrator::agentos::checkpoint_engine::GitPlumbingCheckpointStore::capture_checkpoint(
                 repo_root,
                 ckpt_thread,
@@ -468,19 +577,42 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             &mut dispatch_args,
             schemashield_attempts.get(&call.name).copied().unwrap_or(0),
         );
+        emit_tool_call_lifecycle_event(
+            state,
+            "started",
+            &call.name,
+            session_id,
+            &call_eff_repo,
+            None,
+        );
         let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
             .scope(
                 trace_ctx,
-                crate::floor_gate::with_agent_origin(
-                    crate::dispatch::handle_tool_call_with_receipt(
-                        state,
-                        &call.name,
-                        dispatch_args,
-                        permission_mode,
+                crate::dispatch::CURRENT_ACTIVE_SKILL_ID.scope(
+                    active_skill_id.clone(),
+                    crate::floor_gate::with_agent_origin(
+                        crate::dispatch::handle_tool_call_with_receipt(
+                            state,
+                            &call.name,
+                            dispatch_args,
+                            permission_mode,
+                        ),
                     ),
                 ),
             )
             .await;
+        let ok = match &res {
+            Ok(body) => !crate::server_state::tool_json_envelope_is_error(body),
+            Err(_) => false,
+        };
+        emit_tool_call_lifecycle_event(
+            state,
+            "completed",
+            &call.name,
+            session_id,
+            &call_eff_repo,
+            Some(ok),
+        );
         if let Some((ref bg_session, ref wid)) = bg_work_id {
             state
                 .thread_run_queue
@@ -488,11 +620,11 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 .complete_background_work(bg_session, wid);
         }
         if let (Ok(body), Some(command)) = (&mut res, cli_command) {
-            let repo_root = state
-                .workspace_root
-                .as_deref()
-                .unwrap_or(&state.repository.root);
-            *body = prune_cli_tool_result(&command, body, &repo_root.join(".vox/cache/tee"));
+            *body = prune_cli_tool_result(
+                &command,
+                body,
+                &call_eff_repo.repo_root.join(".vox/cache/tee"),
+            );
         }
         if let Ok(body) = &mut res
             && let Some(with_cards) = attach_compiler_repair_cards(body)
@@ -1102,5 +1234,83 @@ mod triage_wired_tests {
             "vox/types/type-mismatch"
         );
         assert!(attach_compiler_repair_cards(r#"{"data":{"x":1}}"#).is_none());
+    }
+
+    #[tokio::test]
+    async fn resolve_call_effective_repo_respects_selectors_and_rejects_invalid() {
+        let state = ServerState::new_test().await;
+        let fallback = resolve_call_effective_repo(&state, "vox_read_file", &json!({"path": "a"}))
+            .expect("fallback ok");
+        assert_eq!(fallback.repository_id, state.repository.repository_id);
+        let err = resolve_call_effective_repo(
+            &state,
+            "vox_read_file",
+            &json!({"repository_id": "nonexistent-repo-id-f09"}),
+        );
+        assert!(err.is_err(), "F09: unknown selector must fail closed");
+    }
+
+    #[tokio::test]
+    async fn tool_call_lifecycle_events_emit_start_and_completion_metadata() {
+        let state = ServerState::new_test().await;
+        let mut rx = state.orchestrator.event_bus().subscribe();
+        let eff_repo = crate::effective_repo::EffectiveRepoContext {
+            project_id: Some("proj-obs".to_string()),
+            repository_id: "repo-obs".to_string(),
+            repo_root: state.repository.root.clone(),
+            access_mode:
+                vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: Vec::new(),
+        };
+        emit_tool_call_lifecycle_event(
+            &state,
+            "started",
+            "vox_git_status",
+            Some("sess-obs"),
+            &eff_repo,
+            None,
+        );
+        emit_tool_call_lifecycle_event(
+            &state,
+            "completed",
+            "vox_git_status",
+            Some("sess-obs"),
+            &eff_repo,
+            Some(true),
+        );
+        let ev1 = rx.recv().await.expect("start event");
+        let ev2 = rx.recv().await.expect("completed summary event");
+        let ev3 = rx.recv().await.expect("tool_call_dispatched event");
+        match ev1.kind {
+            vox_orchestrator::events::AgentEventKind::MessageSent { summary, .. } => {
+                let v: serde_json::Value = serde_json::from_str(&summary).unwrap();
+                assert_eq!(v["event"], "tool_call_started");
+                assert_eq!(v["tool_name"], "vox_git_status");
+                assert_eq!(v["session_id"], "sess-obs");
+                assert_eq!(v["project_id"], "proj-obs");
+                assert_eq!(v["repository_id"], "repo-obs");
+                assert_eq!(v["status"], "started");
+            }
+            other => panic!("expected MessageSent start event, got {other:?}"),
+        }
+        match ev2.kind {
+            vox_orchestrator::events::AgentEventKind::MessageSent { summary, .. } => {
+                let v: serde_json::Value = serde_json::from_str(&summary).unwrap();
+                assert_eq!(v["event"], "tool_call_completed");
+                assert_eq!(v["status"], "ok");
+                assert_eq!(v["ok"], true);
+            }
+            other => panic!("expected MessageSent completion event, got {other:?}"),
+        }
+        match ev3.kind {
+            vox_orchestrator::events::AgentEventKind::ToolCallDispatched {
+                tool_name, ok, ..
+            } => {
+                assert_eq!(tool_name, "vox_git_status");
+                assert!(ok);
+            }
+            other => panic!("expected ToolCallDispatched event, got {other:?}"),
+        }
     }
 }

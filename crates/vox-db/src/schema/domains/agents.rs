@@ -509,6 +509,9 @@ CREATE TABLE IF NOT EXISTS hopper_inbox (
     source TEXT NOT NULL,
     session_id TEXT,
     resource_id TEXT,
+    project_id TEXT,
+    repository_id TEXT,
+    orch_task_id INTEGER,
     state TEXT NOT NULL,
     submitted_at INTEGER NOT NULL
 );

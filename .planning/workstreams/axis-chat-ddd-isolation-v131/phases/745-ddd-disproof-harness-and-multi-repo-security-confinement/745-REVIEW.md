@@ -1,0 +1,19 @@
+# Phase 745 — Fresh-Context Adversarial DDD Review (`745-REVIEW.md`)
+
+**Reviewer:** `Phase 745 Stage 3 Adversarial DDD Reviewer` (`30b776c3-059c-46a9-98ab-8793c5531c79`, read-only)  
+**Scope:** All 21 Phase 745 modified files (`SEC-DDD-01..05`).
+
+## Findings & Stage 4 Dispositions
+
+| # | Severity | Area | Finding | Disposition |
+|---|---|---|---|---|
+| 1 | High | `SEC-DDD-01` | `vox-orchestrator-d/src/bin/vox_orchestrator_d.rs:18-22` still wrote daemon token under `user_home_dir().join(".vox")` while `daemon.rs` switched to `dot_vox_user_dir()`. | **Fixed** — switched `vox_orchestrator_d.rs::token_file_path()` to `vox_config::paths::dot_vox_user_dir()`. |
+| 2 | High | `CDX-01` | `daemon_extra.rs:236-247` reads `agent_origin` from `req.params` on bearer-authenticated TCP `orch.tool_call`. `with_human_remote_operator` has no production caller until Phase 750 (`OBS-05`). | **Accepted interim trade-off (tracked to Phase 750)** — TCP `orch.tool_call` requires daemon bearer token; `http_gateway/rpc_tools.rs:162` wraps all external HTTP/WS calls in `with_untrusted_external_mcp` + `with_agent_origin`. Phase 750 wires `with_human_remote_operator` for authenticated Remote Axis operators. |
+| 3 | High | `CDX-03` | `workspace_path.rs` uses cross-platform canonicalize + atomic temp-rename without `O_NOFOLLOW`/`openat` dirfd, and stripped existing file permissions on overwrite. | **Partially fixed** — now preserves existing regular-file `Permissions` before atomic rename; true OS `dirfd`/`openat` requires `cap-std` or `libc` (deferred to preserve zero new crate edges). |
+| 4 | High | `SEC-DDD-02` | `lifecycle_hooks.rs` `is_plan_mode` did not canonicalize tool aliases and omitted `vox_plan`, `vox_run_tests`, `vox_plan_node_upsert`, `vox_plan_nodes_approve`, `POLICY_GRANT_TOOLS`, `HISTORY_REWRITE_TOOLS`, `EXTERNAL_EFFECT_TOOLS`. | **Fixed** — canonicalizes via `tool_aliases::canonical_tool_name` and blocks all 7 additional categories/tools in `plan` mode. |
+| 5 | High | Contract | `project_jj_scheduler_tools.rs` added `#![cfg_attr(test, allow(unsafe_code))]` + 2 test-only `unsafe` env blocks. | **Fixed** — removed `#![cfg_attr(test, allow(unsafe_code))]` and `EnvVarGuard`; refactored to pure `project_capsule_upsert_in_store` / `project_capsule_list_from_stores` helpers with zero `unsafe`. |
+| 6 | Medium | `SEC-DDD-01` | `project_capsule_upsert` discarded canonicalized `root_path`; `project_capsule_list` merged unvalidated legacy manifests and failed whole list on 1 bad legacy file; `repo_bindings.items` lacked `additionalProperties: false`. | **Fixed** — saves canonicalized `root_path`, validates legacy manifests (skipping invalid ones with `tracing::warn!`), and tightened `vcs_and_workspace.rs` JSON schema. |
+| 7 | Medium | `SEC-DDD-01` | `validate_capsule_repo_root` omitted `/root`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/dev`, `/proc`, `/sys`, `/Library`, `/Applications`, Windows `Program Files`/`ProgramData`, `.vox/{run,projects}`, and relative `VOX_HOME`. | **Fixed** — expanded denylist, blocked `.vox/{run,projects,secrets}` and `<VOX_HOME>/{run,projects,secrets}`, and ignored relative `VOX_HOME`. |
+| 8 | Medium | `SEC-DDD-02` | `git_tools.rs` discarded canonical path, allowed leading `:` git pathspec magic, and did not check `o.status.success()` in `git_diff`. | **Fixed** — rejects leading `:`, returns canonical-relative path, and checks `o.status.success()` in `git_diff`. |
+| 9 | Low | Hygiene | `compiler_tools.rs` silently ignored `.rs` shadow revert write error; `workspace_path.rs` had dead-code warning on `resolve_under_repository_root`. | **Fixed** — logs revert write errors via `tracing::warn!`; marked `resolve_under_repository_root` `#[cfg(test)]`. |
+| 10 | Low | `SEC-DDD-02` | `chat_tools/plan.rs` fell back to `Path::new(".")` and dropped confinement error silently. | **Fixed** — falls back to `&state.repository.root` and logs refusal via `tracing::warn!`. |

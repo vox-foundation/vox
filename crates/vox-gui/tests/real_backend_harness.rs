@@ -388,6 +388,10 @@ async fn real_backend_operational_surfaces_settings_models_approvals_policies_su
         vox_orchestrator_mcp::gui_ops::orchestrator::HopperSubmitParams {
             intent: "OPS-03 Hopper Lifecycle Verification".to_string(),
             affinity: vec!["rust".to_string()],
+            session_id: None,
+            priority: None,
+            project_id: None,
+            repository_id: None,
         },
     )
     .await;

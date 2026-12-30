@@ -123,9 +123,10 @@ jobs:
         id: aggregate
         continue-on-error: true
         run: |
+          rc=0
           cargo run --quiet -p vox-audit -- corpus-feedback --format json \
-            > corpus-feedback-result.json
-          echo "EXIT=$?" >> "$GITHUB_OUTPUT"
+            > corpus-feedback-result.json || rc=$?
+          echo "EXIT=$rc" >> "$GITHUB_OUTPUT"
 
       - name: Inventory substantive report
         run: |
@@ -170,13 +171,12 @@ jobs:
       - name: Gate on substantive failure modes
         run: |
           set -e
-          rc="${{ steps.aggregate.outcome }}"
           # The `continue-on-error: true` above prevents the workflow from
           # auto-failing on any non-zero exit. We inspect the cargo exit code
           # encoded in the GITHUB_OUTPUT EXIT variable to differentiate.
           exit_code="${{ steps.aggregate.outputs.EXIT }}"
           echo "vox-audit corpus-feedback returned exit ${exit_code:-unknown}"
-          case "${exit_code:-2}" in
+          case "${exit_code:-unknown}" in
             0) echo "✓ CR-L8 gate met (Ok)";;
             1) echo "✗ CR-L8 bar missed — see report"; exit 1;;
             2) echo "✓ CR-L8 infrastructure error (no events) — exit 2 does NOT block CI per D22";;
@@ -284,7 +284,7 @@ jobs:
           set -e
           exit_code="${{ steps.parity.outputs.EXIT }}"
           echo "vox-audit stdlib-coverage returned exit ${exit_code:-unknown}"
-          case "${exit_code:-2}" in
+          case "${exit_code:-unknown}" in
             0) echo "✓ stdlib-coverage clean (no drift)";;
             1) echo "✗ stdlib-coverage detected error-severity drift — see report"; exit 1;;
             2) echo "? stdlib-coverage infra error (binary source / docs / corpus missing) — DOES NOT block CI per D22"; exit 0;;

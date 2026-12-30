@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from '../../ui/Icons';
+import { VoxSelect } from '../../ui/Select';
 
 export type CapabilityPrecedence = 'gsd_primary' | 'brainstorm_upstream' | 'standard' | 'shadowed_by_gsd';
 export type CapabilityTriggerMode = 'auto_trigger' | 'pinned_on' | 'manual_slash_only' | 'disabled';
@@ -136,7 +137,7 @@ export function CapabilitiesPanel({
           {/* Skills list */}
           <div className="flex min-w-0 flex-col gap-1.5">
             <div
-              className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-text-muted"
+              className="flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-text-muted"
               title="What it is: Task guidance modules available to this chat. Why it exists: GSD leads execution while Brainstorm stays available before planning."
             >
               <span>Skills</span>
@@ -166,20 +167,20 @@ export function CapabilitiesPanel({
                       <div className="flex flex-wrap items-center gap-1">
                         <span
                           title="What it is: Priority rule when workflows overlap. Why it exists: Prevents competing instructions between GSD and older workflows."
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.5 text-[10px] text-text-secondary"
+                          className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.5 text-[11px] text-text-secondary"
                         >
                           {PRECEDENCE_LABEL[skill.precedence]}
                         </span>
                         <span
                           title="What it is: Sync state with your shared brPrompts library. Why it exists: Keeps portable prompts aligned without overwriting local rules."
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.5 text-[10px] text-text-muted"
+                          className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.5 text-[11px] text-text-muted"
                         >
                           {SYNC_LABEL[skill.syncState]}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-text-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-text-muted">
                       <span
                         title="What it is: Measured impact on first-try task success. Why it exists: Unproven skills show honestly until real outcomes are logged."
                         className="font-mono"
@@ -187,28 +188,24 @@ export function CapabilitiesPanel({
                         {usefulnessText} · {skill.estimatedTokens.toLocaleString()} tok
                       </span>
                       <div className="flex flex-wrap items-center gap-1">
-                        <select
+                        <VoxSelect
                           aria-label={`Trigger mode for ${skill.name}`}
                           data-testid={`capability-trigger-${skill.id}`}
+                          size="xs"
                           value={skill.triggerMode}
                           title="What it is: Controls when this skill loads. Why it exists: Prevents irrelevant skills from consuming context space."
-                          onChange={(e) =>
-                            onTriggerModeChange?.(skill.id, e.target.value as CapabilityTriggerMode)
+                          onValueChange={(next) =>
+                            onTriggerModeChange?.(skill.id, next as CapabilityTriggerMode)
                           }
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.5 text-[10px] text-text-primary"
-                        >
-                          {TRIGGER_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={TRIGGER_OPTIONS}
+                          className="h-6 w-auto min-w-[7rem] border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-primary"
+                        />
                         <button
                           type="button"
                           data-testid={`capability-edit-${skill.id}`}
                           title="What it is: Local overlay editor. Why it exists: Lets you tailor instructions for this repo without dirtying shared upstream prompts."
                           onClick={() => (isEditing ? setEditingId(null) : startEdit(skill))}
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-text-primary"
+                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
                         >
                           {isEditing ? 'Cancel' : 'Edit'}
                         </button>
@@ -218,7 +215,7 @@ export function CapabilitiesPanel({
                             data-testid={`capability-unload-skill-${skill.id}`}
                             title="What it is: Unloads this active skill lease. Why it exists: Immediately frees context tokens when a task phase finishes."
                             onClick={() => onUnloadSkill(skill.id)}
-                            className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-text-primary"
+                            className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
                           >
                             Unload
                           </button>
@@ -227,7 +224,7 @@ export function CapabilitiesPanel({
                     </div>
 
                     {skill.suggestedTweak && (
-                      <div className="rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 text-[10px] text-text-secondary">
+                      <div className="rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 text-[11px] text-text-secondary">
                         Suggested tweak: {skill.suggestedTweak}
                       </div>
                     )}
@@ -240,21 +237,21 @@ export function CapabilitiesPanel({
                           value={draftScope}
                           onChange={(e) => setDraftScope(e.target.value)}
                           placeholder="Repo or domain scope filter (optional)"
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-1 text-[10px] text-text-primary"
+                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-1 text-[11px] text-text-primary"
                         />
                         <textarea
                           aria-label={`Overlay instructions for ${skill.name}`}
                           value={draftInstructions}
                           onChange={(e) => setDraftInstructions(e.target.value)}
                           rows={3}
-                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-1 font-mono text-[10px] text-text-primary"
+                          className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-1 font-mono text-[11px] text-text-primary"
                         />
                         <div className="flex justify-end gap-1">
                           <button
                             type="button"
                             data-testid={`capability-save-${skill.id}`}
                             onClick={() => commitEdit(skill.id)}
-                            className="rounded border border-brass/50 bg-brass/15 px-2 py-0.5 text-[10px] font-semibold text-text-primary"
+                            className="rounded border border-brass/50 bg-brass/15 px-2 py-0.5 text-[11px] font-semibold text-text-primary"
                           >
                             Save Overlay
                           </button>
@@ -270,7 +267,7 @@ export function CapabilitiesPanel({
           {/* MCP servers */}
           <div className="flex min-w-0 flex-col gap-1 border-t border-border-subtle pt-1.5">
             <div
-              className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-text-muted"
+              className="flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-text-muted"
               title="What it is: Connected external tool servers. Why it exists: Tool schemas stay deferred until needed so they do not bloat the context window."
             >
               <span>Tool Servers</span>
@@ -287,7 +284,7 @@ export function CapabilitiesPanel({
                 >
                   <span className="truncate font-mono text-text-primary">{mcp.name}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-text-muted">
+                    <span className="font-mono text-[11px] text-text-muted">
                       {mcp.toolCount} tools · {mcp.estimatedTokens.toLocaleString()} tok
                     </span>
                     {mcp.active && onUnloadMcp && (
@@ -296,7 +293,7 @@ export function CapabilitiesPanel({
                         data-testid={`capability-unload-mcp-${mcp.id}`}
                         title="What it is: Unloads this server's tool schemas. Why it exists: Reclaims context space immediately."
                         onClick={() => onUnloadMcp(mcp.id)}
-                        className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-text-primary"
+                        className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
                       >
                         Unload
                       </button>
@@ -310,7 +307,7 @@ export function CapabilitiesPanel({
           {/* Local specialist adapters (VoxMens spokes) */}
           <div className="flex min-w-0 flex-col gap-1 border-t border-border-subtle pt-1.5">
             <div
-              className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-text-muted"
+              className="flex items-center justify-between text-[11px] uppercase tracking-[0.08em] text-text-muted"
               title="What it is: Local specialist adapters loaded on your GPU or unified memory. Why it exists: Evicting unused adapters frees memory and prevents swapping stalls."
             >
               <span>Local Adapters</span>
@@ -327,7 +324,7 @@ export function CapabilitiesPanel({
                 >
                   <span className="truncate font-mono text-text-primary">{sp.id}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-text-muted">
+                    <span className="font-mono text-[11px] text-text-muted">
                       {sp.vramMb.toLocaleString()} MB{sp.prewarmed ? ' · Ready' : ''}
                     </span>
                     {sp.active && onEvictSpoke && (
@@ -336,7 +333,7 @@ export function CapabilitiesPanel({
                         data-testid={`capability-evict-spoke-${sp.id}`}
                         title="What it is: Evicts this adapter from memory. Why it exists: Frees GPU/unified memory for other models."
                         onClick={() => onEvictSpoke(sp.id)}
-                        className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[10px] text-text-secondary hover:text-text-primary"
+                        className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
                       >
                         Evict
                       </button>

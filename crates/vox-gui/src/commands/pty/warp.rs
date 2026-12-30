@@ -439,6 +439,7 @@ mod tests {
                 cols: 80,
                 rows: 24,
                 shell: None,
+                ..Default::default()
             })
             .await
             .expect("open local pty");

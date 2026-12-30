@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const rawE2ePort = Number(process.env.VOX_E2E_PORT ?? '1420');
+const E2E_PORT =
+  Number.isInteger(rawE2ePort) && rawE2ePort > 0 && rawE2ePort <= 65535 ? rawE2ePort : 1420;
+const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
+
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/review/globalSetup.ts',
@@ -13,7 +18,7 @@ export default defineConfig({
   // `open: 'never'` keeps the HTML artifact without blocking headless/CI runs on a report server.
   reporter: [['html', { open: 'never' }], ['line']],
   use: {
-    baseURL: 'http://localhost:1420',
+    baseURL: E2E_BASE_URL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -35,8 +40,8 @@ export default defineConfig({
     // Playwright then waits on them forever (hung the CI ui leg at "Terminating the
     // WebServer"). Same command as the `dev` script (`vite`), minus the wrapper.
     command: 'node ./node_modules/vite/bin/vite.js',
-    url: 'http://localhost:1420',
-    reuseExistingServer: !process.env.CI,
+    url: E2E_BASE_URL,
+    reuseExistingServer: !process.env.CI && !process.env.VOX_E2E_PORT,
     timeout: 120_000,
   },
 });

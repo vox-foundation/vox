@@ -215,19 +215,32 @@ pub(super) async fn handle_ws(
                     _ => {}
                 }
             }
-            Ok(event) = rx.recv() => {
-                let out = WsMessageOut {
-                    id: None,
-                    msg_type: "agent_event".to_string(),
-                    success: true,
-                    is_error: false,
-                    data: serde_json::to_value(&event).unwrap_or(Value::Null),
-                    error: None,
-                };
-                if socket.send(Message::Text(
-                    serde_json::to_string(&out).unwrap_or_default().into()
-                )).await.is_err() {
-                    break;
+            recv_res = rx.recv() => {
+                match recv_res {
+                    Ok(event) => {
+                        let out = WsMessageOut {
+                            id: None,
+                            msg_type: "agent_event".to_string(),
+                            success: true,
+                            is_error: false,
+                            data: serde_json::to_value(&event).unwrap_or(Value::Null),
+                            error: None,
+                        };
+                        if socket.send(Message::Text(
+                            serde_json::to_string(&out).unwrap_or_default().into()
+                        )).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        let out = lagged_resync_frame(skipped);
+                        if socket.send(Message::Text(
+                            serde_json::to_string(&out).unwrap_or_default().into()
+                        )).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
             recv_res = topic_rx.recv() => {

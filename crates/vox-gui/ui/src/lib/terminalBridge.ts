@@ -46,23 +46,52 @@ export interface RunbookLaunchRequest {
   mode: 'insert' | 'run' | 'open_rail';
 }
 
-let currentState: TerminalBridgeState = { ...DEFAULT_STATE };
-let pendingConsoleFocus: ConsoleFocusTarget | null = null;
-let pendingOpenRunbook: RunbookLaunchRequest | null = null;
+function normalizeProjectKey(projectId?: string | null): string {
+  return projectId?.trim() || 'default';
+}
+
+function createDefaultState(): TerminalBridgeState {
+  return { ...DEFAULT_STATE, blocks: [], pinnedBlockIds: [] };
+}
+
+const stateByProject = new Map<string, TerminalBridgeState>();
+let activeProjectKey = 'default';
+const pendingConsoleFocusByProject = new Map<string, ConsoleFocusTarget>();
+const pendingOpenRunbookByProject = new Map<string, RunbookLaunchRequest>();
 const stateListeners = new Set<(state: TerminalBridgeState) => void>();
 const commandListeners = new Set<(cmd: string, origin?: string) => void>();
 const attentionListeners = new Set<(chipOrPrompt: string) => void>();
 const consoleFocusListeners = new Set<(target: ConsoleFocusTarget) => void>();
 const openRunbookListeners = new Set<(req: RunbookLaunchRequest) => void>();
 
+function getOrCreateState(key: string): TerminalBridgeState {
+  let state = stateByProject.get(key);
+  if (!state) {
+    state = createDefaultState();
+    stateByProject.set(key, state);
+  }
+  return state;
+}
+
+export function setActiveTerminalBridgeProject(projectId?: string | null): void {
+  const nextKey = normalizeProjectKey(projectId);
+  if (nextKey === activeProjectKey) return;
+  activeProjectKey = nextKey;
+  const nextState = getOrCreateState(activeProjectKey);
+  for (const listener of stateListeners) {
+    listener(nextState);
+  }
+}
+
 export function getTerminalBridgeState(): TerminalBridgeState {
-  return currentState;
+  return getOrCreateState(activeProjectKey);
 }
 
 export function publishTerminalSnapshot(patch: Partial<TerminalBridgeState>): void {
-  currentState = { ...currentState, ...patch };
+  const nextState = { ...getOrCreateState(activeProjectKey), ...patch };
+  stateByProject.set(activeProjectKey, nextState);
   for (const listener of stateListeners) {
-    listener(currentState);
+    listener(nextState);
   }
 }
 
@@ -108,15 +137,16 @@ export function onChatAttention(
 }
 
 export function requestConsoleBlockFocus(target: ConsoleFocusTarget): void {
-  pendingConsoleFocus = { ...target };
+  const copy = { ...target };
+  pendingConsoleFocusByProject.set(activeProjectKey, copy);
   for (const listener of consoleFocusListeners) {
-    listener(pendingConsoleFocus);
+    listener(copy);
   }
 }
 
 export function consumePendingConsoleBlockFocus(): ConsoleFocusTarget | null {
-  const next = pendingConsoleFocus;
-  pendingConsoleFocus = null;
+  const next = pendingConsoleFocusByProject.get(activeProjectKey) ?? null;
+  pendingConsoleFocusByProject.delete(activeProjectKey);
   return next;
 }
 
@@ -130,15 +160,16 @@ export function onConsoleBlockFocus(
 }
 
 export function requestOpenRunbook(req: RunbookLaunchRequest): void {
-  pendingOpenRunbook = { ...req };
+  const copy = { ...req };
+  pendingOpenRunbookByProject.set(activeProjectKey, copy);
   for (const listener of openRunbookListeners) {
-    listener(pendingOpenRunbook);
+    listener(copy);
   }
 }
 
 export function consumePendingOpenRunbook(): RunbookLaunchRequest | null {
-  const next = pendingOpenRunbook;
-  pendingOpenRunbook = null;
+  const next = pendingOpenRunbookByProject.get(activeProjectKey) ?? null;
+  pendingOpenRunbookByProject.delete(activeProjectKey);
   return next;
 }
 
@@ -152,7 +183,7 @@ export function onOpenRunbook(
 }
 
 export function triggerManualTakeover(sessionId?: string | null): void {
-  const sid = sessionId ?? currentState.activeSessionId;
+  const sid = sessionId ?? getOrCreateState(activeProjectKey).activeSessionId;
   publishTerminalSnapshot({ controlMode: 'manual' });
   if (sid && typeof termSessionSetControl === 'function') {
     void Promise.resolve(termSessionSetControl(sid, 'manual')).catch(() => {});
@@ -160,9 +191,10 @@ export function triggerManualTakeover(sessionId?: string | null): void {
 }
 
 export function resetTerminalBridgeForTests(): void {
-  currentState = { ...DEFAULT_STATE };
-  pendingConsoleFocus = null;
-  pendingOpenRunbook = null;
+  stateByProject.clear();
+  activeProjectKey = 'default';
+  pendingConsoleFocusByProject.clear();
+  pendingOpenRunbookByProject.clear();
   stateListeners.clear();
   commandListeners.clear();
   attentionListeners.clear();

@@ -467,16 +467,29 @@ async fn pump(
     .await;
 }
 
+fn open_params(spec: &OpenSpec) -> Value {
+    let mut params = json!({"cols": spec.cols, "rows": spec.rows, "shell": spec.shell});
+    if let Some(cwd) = spec.cwd.as_deref() {
+        let s = cwd.to_string_lossy();
+        if !s.trim().is_empty() {
+            params["cwd"] = json!(s);
+        }
+    }
+    if let Some(project_id) = spec
+        .project_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        params["project_id"] = json!(project_id);
+    }
+    params
+}
+
 #[async_trait]
 impl SessionHost for DaemonHost {
     async fn open(&self, spec: OpenSpec) -> Result<SessionId> {
-        let r = self
-            .client
-            .call(
-                OPEN,
-                json!({"cols": spec.cols, "rows": spec.rows, "shell": spec.shell}),
-            )
-            .await?;
+        let r = self.client.call(OPEN, open_params(&spec)).await?;
         Ok(str_field(&r, "session_id")?.to_string())
     }
 
@@ -503,6 +516,10 @@ impl SessionHost for DaemonHost {
                     .get("git_branch")
                     .and_then(Value::as_str)
                     .map(String::from);
+                let project_id = s
+                    .get("project_id")
+                    .and_then(Value::as_str)
+                    .map(String::from);
                 Ok(SessionInfo {
                     id: str_field(s, "session_id")?.to_string(),
                     blocks: s.get("blocks").and_then(Value::as_u64).unwrap_or(0) as usize,
@@ -511,6 +528,7 @@ impl SessionHost for DaemonHost {
                     alt_screen,
                     cwd,
                     git_branch,
+                    project_id,
                 })
             })
             .collect()
@@ -941,5 +959,30 @@ mod tests {
         }
         assert!(saw_resync, "expected SnapshotResync event on lag recovery");
         assert!(saw_alt_true, "expected AltScreenChanged(true)");
+    }
+
+    #[test]
+    fn open_params_includes_cwd_and_project_id_when_non_empty() {
+        let bare = open_params(&OpenSpec::default());
+        assert_eq!(bare["cols"], 120);
+        assert_eq!(bare["rows"], 32);
+        assert!(bare.get("cwd").is_none());
+        assert!(bare.get("project_id").is_none());
+
+        let blank = open_params(&OpenSpec {
+            cwd: Some(std::path::PathBuf::from("   ")),
+            project_id: Some("  ".into()),
+            ..Default::default()
+        });
+        assert!(blank.get("cwd").is_none());
+        assert!(blank.get("project_id").is_none());
+
+        let scoped = open_params(&OpenSpec {
+            cwd: Some(std::path::PathBuf::from("/tmp/vox-proj")),
+            project_id: Some("  proj-42  ".into()),
+            ..Default::default()
+        });
+        assert_eq!(scoped["cwd"], "/tmp/vox-proj");
+        assert_eq!(scoped["project_id"], "proj-42");
     }
 }

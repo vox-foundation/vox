@@ -13,6 +13,17 @@ use vox_telemetry::{EditPatternEvent, ErrorSurfaceEvent, HarnessUsageEvent, Tele
 tokio::task_local! {
     /// Task-local `(session_id, turn_id, tool_call_id)` propagated by `agent_loop` into `operation_capture` (`TRACE-02`).
     pub(crate) static CURRENT_TOOL_TRACE: (Option<String>, Option<String>, Option<String>);
+    /// Task-local per-request active skill id (`CDX-04`), keeping concurrent calls isolated from `ServerState::active_skill_id`.
+    pub(crate) static CURRENT_ACTIVE_SKILL_ID: Option<String>;
+}
+
+/// Return the task-local active skill id if set, falling back to `state.active_skill_id`.
+fn current_active_skill_id(state: &ServerState) -> Option<String> {
+    CURRENT_ACTIVE_SKILL_ID
+        .try_with(Clone::clone)
+        .ok()
+        .flatten()
+        .or_else(|| state.active_skill_id.read().clone())
 }
 
 /// Dispatch `name` to the matching submodule handler and record skill telemetry if DB is available.
@@ -216,6 +227,22 @@ async fn dispatch_tool_call(
     // Check if the agent ID or session ID is included in meta arguments
     let agent_id = args.get("agent_id").and_then(|v| v.as_str());
     let session_id = args.get("session_id").and_then(|v| v.as_str());
+    let (req_project_id, req_repository_id, req_repo_root) =
+        crate::effective_repo::extract_repo_selectors(name_canonical, &args);
+    let effective_repo = match crate::effective_repo::resolve_effective_repo(
+        state,
+        req_project_id,
+        req_repository_id,
+        req_repo_root,
+    ) {
+        Ok(ctx) => ctx,
+        Err(e) => return Ok(crate::params::ToolResult::<()>::err(e).to_json_compact()),
+    };
+    if let Some(denial) =
+        crate::effective_repo::check_readonly_denial(name_canonical, &args, &effective_repo)
+    {
+        return Ok(crate::params::ToolResult::<()>::err(denial).to_json_compact());
+    }
     let trace_for_telemetry = args
         .get("trace_id")
         .and_then(|v| v.as_str())
@@ -278,6 +305,16 @@ async fn dispatch_tool_call(
         }
     }
 
+    let scoped_skill_id = args
+        .get("active_skill_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+    let effective_repo_id = effective_repo.repository_id.clone();
+    let effective_repo_root = effective_repo.repo_root.clone();
+    let run_with_repo = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+        .scope(effective_repo, async {
     if let Some(rejection) = crate::scope_guard::check_scope(state, name_canonical, agent_id, &args)
     {
         return Ok(crate::params::ToolResult::<()>::err(rejection).to_json_compact());
@@ -287,9 +324,10 @@ async fn dispatch_tool_call(
         return Ok(crate::params::ToolResult::<()>::err(rejection).to_json_compact());
     }
 
+    let active_skill_id = current_active_skill_id(state);
     if let Some(rejection) = crate::skill_permissions::check_skill_tool_permission(
         &state.skill_registry,
-        state.active_skill_id.read().as_deref(),
+        active_skill_id.as_deref(),
         name_canonical,
     ) {
         return Ok(crate::params::ToolResult::<()>::err(rejection).to_json_compact());
@@ -304,7 +342,7 @@ async fn dispatch_tool_call(
         {
             crate::agentos_telemetry::record_guardrail_deny_best_effort(
                 state.db.as_ref(),
-                state.repository.repository_id.as_str(),
+                effective_repo_id.as_str(),
                 &detail,
             )
             .await;
@@ -318,11 +356,15 @@ async fn dispatch_tool_call(
     let gate = crate::floor_gate::plan_gate(
         name_canonical,
         &args,
-        &state.repository.root,
+        &effective_repo_root,
         crate::permission_modes::PermissionMode::from_wire(permission_mode),
     );
     let mut outer_hitl_approved = false;
-    if gate.gated {
+    let human_capsule_bypass = crate::floor_gate::human_gui_bypasses_capsule_park(
+        name_canonical,
+        crate::caller_role::CallerOrigin::resolve(crate::floor_gate::in_agent_origin()),
+    );
+    if gate.gated && !human_capsule_bypass {
         let mode_auto_approved = gate.mode_auto_approved;
         let allowlisted = if mode_auto_approved {
             false // short-circuit: no need to hit the DB if the mode already approved
@@ -332,7 +374,7 @@ async fn dispatch_tool_call(
             false
         } else {
             crate::approval_allowlist::is_allowlisted(
-                state.repository.repository_id.as_str(),
+                effective_repo_id.as_str(),
                 name_canonical,
             )
             .await
@@ -465,7 +507,7 @@ async fn dispatch_tool_call(
     let db_opt = state.db.as_ref().map(|db| (**db).clone());
     let te = vox_db::TimedExecution::new(
         format!("mcp:{}", name_canonical),
-        &state.repository.repository_id,
+        &effective_repo_id,
         None,
         db_opt,
     )
@@ -502,10 +544,10 @@ async fn dispatch_tool_call(
             async move {
                 match tokio::time::timeout(
                     call_timeout,
-                    vox_telemetry::TRACE_CTX.scope(trace_ctx, async move {
-                        handle_tool_call_inner(state, name_canonical, args, outer_hitl_approved)
-                            .await
-                    }),
+                    vox_telemetry::TRACE_CTX.scope(
+                        trace_ctx,
+                        handle_tool_call_inner(state, name_canonical, args, outer_hitl_approved),
+                    ),
                 )
                 .await
                 {
@@ -711,7 +753,7 @@ async fn dispatch_tool_call(
             "args": args_stored,
             "duration_ms": duration_ms,
             "success": call_succeeded,
-            "repository_id": state.repository.repository_id,
+            "repository_id": effective_repo_id,
             "mutation_kind": vox_orchestrator::agentos::mutation_classifier::mutation_kind_for_tool(name_canonical),
         });
         if let Some(sid) = session_id {
@@ -729,7 +771,7 @@ async fn dispatch_tool_call(
                 "args": args_stored,
                 "duration_ms": duration_ms,
                 "success": call_succeeded,
-                "repository_id": state.repository.repository_id,
+                "repository_id": effective_repo_id,
                 "mutation_kind": vox_orchestrator::agentos::mutation_classifier::mutation_kind_for_tool(name_canonical),
             });
             if let Some(sid) = session_id {
@@ -766,6 +808,14 @@ async fn dispatch_tool_call(
     );
 
     result
+        });
+    if let Some(skill_id) = scoped_skill_id {
+        CURRENT_ACTIVE_SKILL_ID
+            .scope(Some(skill_id), run_with_repo)
+            .await
+    } else {
+        run_with_repo.await
+    }
 }
 fn handle_tool_call_inner<'a>(
     state: &'a ServerState,
@@ -1625,5 +1675,89 @@ mod schema_shield_dispatch_tests {
         .await
         .unwrap();
         assert!(r3.contains("Meta Rule of Two violation"), "{r3}");
+    }
+
+    #[tokio::test]
+    async fn dispatch_active_skill_id_scopes_concurrent_calls_without_mutating_global_state() {
+        use vox_plugin_api::skill::LoadedSkill;
+        use vox_skills::SkillManifest;
+
+        let state = ServerState::new_test().await;
+        state.skill_registry.install(LoadedSkill {
+            plugin_id: "skill-alpha".to_string(),
+            format_version: 1,
+            manifest: SkillManifest {
+                id: "skill-alpha".to_string(),
+                name: "skill-alpha".to_string(),
+                version: "1.0.0".to_string(),
+                description: "allows echo".to_string(),
+                tools: vec!["vox_test_echo_args".to_string()],
+                ..Default::default()
+            },
+            body: String::new(),
+            exposed_tools: vec!["vox_test_echo_args".to_string()],
+        });
+        state.skill_registry.install(LoadedSkill {
+            plugin_id: "skill-beta".to_string(),
+            format_version: 1,
+            manifest: SkillManifest {
+                id: "skill-beta".to_string(),
+                name: "skill-beta".to_string(),
+                version: "1.0.0".to_string(),
+                description: "denies echo".to_string(),
+                tools: vec!["vox_git_status".to_string()],
+                ..Default::default()
+            },
+            body: String::new(),
+            exposed_tools: vec!["vox_git_status".to_string()],
+        });
+
+        assert!(state.active_skill_id.read().is_none());
+
+        let (res_alpha, res_beta, res_scoped_alpha, res_scoped_beta) = tokio::join!(
+            handle_tool_call(
+                &state,
+                "vox_test_echo_args",
+                json!({ "active_skill_id": "skill-alpha", "who": "alpha" }),
+            ),
+            handle_tool_call(
+                &state,
+                "vox_test_echo_args",
+                json!({ "active_skill_id": "skill-beta", "who": "beta" }),
+            ),
+            super::CURRENT_ACTIVE_SKILL_ID.scope(Some("skill-alpha".to_string()), async {
+                tokio::task::yield_now().await;
+                super::current_active_skill_id(&state)
+            }),
+            super::CURRENT_ACTIVE_SKILL_ID.scope(Some("skill-beta".to_string()), async {
+                tokio::task::yield_now().await;
+                super::current_active_skill_id(&state)
+            }),
+        );
+
+        let alpha_out = res_alpha.expect("alpha call");
+        assert!(!tool_json_envelope_is_error(&alpha_out), "{alpha_out}");
+        assert!(alpha_out.contains("\"who\":\"alpha\""), "{alpha_out}");
+
+        let beta_out = res_beta.expect("beta call");
+        assert!(tool_json_envelope_is_error(&beta_out), "{beta_out}");
+        assert!(beta_out.contains("skill-beta"), "{beta_out}");
+
+        assert_eq!(res_scoped_alpha.as_deref(), Some("skill-alpha"));
+        assert_eq!(res_scoped_beta.as_deref(), Some("skill-beta"));
+        assert!(state.active_skill_id.read().is_none());
+
+        *state.active_skill_id.write() = Some("skill-alpha".to_string());
+        assert_eq!(
+            super::current_active_skill_id(&state).as_deref(),
+            Some("skill-alpha")
+        );
+        let overridden = super::CURRENT_ACTIVE_SKILL_ID
+            .scope(Some("skill-beta".to_string()), async {
+                super::current_active_skill_id(&state)
+            })
+            .await;
+        assert_eq!(overridden.as_deref(), Some("skill-beta"));
+        assert_eq!(state.active_skill_id.read().as_deref(), Some("skill-alpha"));
     }
 }

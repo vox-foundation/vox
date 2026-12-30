@@ -687,11 +687,17 @@ Invalid prior output (may be truncated):
 
     // Optionally write PLAN.md (always full refined task list when paginating the tool payload).
     let written_to_disk = if params.write_to_disk {
-        let plan_path = state
-            .workspace_root
-            .as_deref()
-            .unwrap_or(std::path::Path::new("."))
-            .join("PLAN.md");
+        let effective = crate::effective_repo::active_effective_repo(state);
+        let workspace_root = if effective.project_id.is_some()
+            || effective.repository_id != state.repository.repository_id
+        {
+            effective.repo_root.as_path()
+        } else {
+            state
+                .workspace_root
+                .as_deref()
+                .unwrap_or(effective.repo_root.as_path())
+        };
         let header = format!(
             "# Vox Plan\n\n**Goal**: {}\n**Generated**: {}\n**Model**: {}\n\n",
             params.goal,
@@ -726,7 +732,17 @@ Invalid prior output (may be truncated):
             base_plan_md.clone()
         };
         let full = header + &body_md;
-        std::fs::write(&plan_path, &full).is_ok()
+        match crate::workspace_path::write_bytes_confined_in_root(
+            workspace_root,
+            "PLAN.md",
+            full.as_bytes(),
+        ) {
+            Ok(_) => true,
+            Err(e) => {
+                tracing::warn!(error = %e.message(), "vox_plan PLAN.md write refused");
+                false
+            }
+        }
     } else {
         false
     };

@@ -10,7 +10,7 @@ export interface ActiveRepoBadgeSummary {
   readOnly?: boolean;
 }
 
-interface CatalogItemDto {
+export interface CatalogItemDto {
   repository_id?: string | null;
   display_name: string;
   root_path?: string | null;
@@ -20,12 +20,14 @@ interface CatalogItemDto {
 
 export interface RepoSwitcherPillProps {
   activeRepoSummary?: ActiveRepoBadgeSummary | null;
+  capsuleRepos?: readonly CatalogItemDto[];
   onNavigate: (view: string) => void;
   onRepoSwitched?: (summary: ActiveRepoBadgeSummary) => void;
 }
 
 export function RepoSwitcherPill({
   activeRepoSummary = null,
+  capsuleRepos,
   onNavigate,
   onRepoSwitched,
 }: RepoSwitcherPillProps) {
@@ -90,7 +92,9 @@ export function RepoSwitcherPill({
 
   useEffect(() => {
     if (!open) return;
-    void loadRepoCatalog();
+    if (!capsuleRepos) {
+      void loadRepoCatalog();
+    }
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (panelRef.current?.contains(target)) return;
@@ -109,30 +113,25 @@ export function RepoSwitcherPill({
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open, loadRepoCatalog]);
+  }, [open, capsuleRepos, loadRepoCatalog]);
 
-  const handleSwitch = async (item: CatalogItemDto) => {
-    const target = item.repository_id ?? item.display_name;
-    setLoading(true);
+  const displayedRepos = capsuleRepos ?? repos;
+
+  const isItemReadOnly = (item: CatalogItemDto) =>
+    Boolean(item.read_only) ||
+    item.access_mode === 'read_only' ||
+    item.access_mode === 'read_only_local';
+
+  const handleSwitch = (item: CatalogItemDto) => {
     setErrorMsg(null);
-    try {
-      await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', {
-        action: 'switch',
-        target,
-      });
-      const next: ActiveRepoBadgeSummary = {
-        displayName: item.display_name,
-        repositoryId: item.repository_id ?? undefined,
-        readOnly: item.read_only ?? item.access_mode === 'read_only_local',
-      };
-      setSummary(next);
-      onRepoSwitched?.(next);
-      setOpen(false);
-    } catch (err) {
-      setErrorMsg(sanitizeErrorForToast(err));
-    } finally {
-      setLoading(false);
-    }
+    const next: ActiveRepoBadgeSummary = {
+      displayName: item.display_name,
+      repositoryId: item.repository_id ?? undefined,
+      readOnly: isItemReadOnly(item),
+    };
+    setSummary(next);
+    onRepoSwitched?.(next);
+    setOpen(false);
   };
 
   return (
@@ -181,25 +180,26 @@ export function RepoSwitcherPill({
           )}
 
           <div className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {loading && repos.length === 0 ? (
+            {loading && displayedRepos.length === 0 ? (
               <div className="py-2 text-center font-mono text-[10px] text-text-muted">
                 Loading repositories...
               </div>
-            ) : repos.length === 0 ? (
+            ) : displayedRepos.length === 0 ? (
               <div className="py-2 text-center font-mono text-[10px] text-text-muted">
                 {summary.displayName} (current workspace)
               </div>
             ) : (
-              repos.map((r, idx) => {
+              displayedRepos.map((r, idx) => {
                 const isCurrent =
-                  (r.repository_id != null && r.repository_id === summary.repositoryId) ||
-                  r.display_name === summary.displayName;
+                  r.repository_id && summary.repositoryId
+                    ? r.repository_id === summary.repositoryId
+                    : r.display_name === summary.displayName;
                 return (
                   <button
                     key={`${r.repository_id ?? r.display_name}-${idx}`}
                     type="button"
                     data-testid={`repo-switcher-item-${r.repository_id ?? r.display_name}`}
-                    onClick={() => void handleSwitch(r)}
+                    onClick={() => handleSwitch(r)}
                     className={`flex w-full items-center justify-between gap-2 rounded border px-2 py-1 text-left font-mono text-[10px] transition ${
                       isCurrent
                         ? 'border-brass/60 bg-brass/12 text-text-primary'
@@ -208,7 +208,7 @@ export function RepoSwitcherPill({
                   >
                     <span className="truncate">{r.display_name}</span>
                     <span className="shrink-0 text-[9px] uppercase text-text-muted">
-                      {r.read_only ? 'ro' : 'hybrid'}
+                      {isItemReadOnly(r) ? 'ro' : 'hybrid'}
                     </span>
                   </button>
                 );

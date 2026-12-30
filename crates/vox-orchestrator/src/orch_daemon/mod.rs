@@ -209,14 +209,147 @@ async fn write_frame<W: AsyncWriteExt + Unpin>(
 /// intentionally does not accept one; a reconnecting client just gets the
 /// current snapshot immediately (which is already always-fresh, unlike a
 /// discrete event log).
+/// Build the enriched daemon status JSON snapshot (`OBS-04`): serializes
+/// `orch.status()`, attaches optional `repository_id`, `session_id`, `task_id`,
+/// and `parent_agent_id` fields onto each agent entry when available, and adds
+/// top-level `file_locks` and `resource_locks` arrays.
+fn status_snapshot_json(orch: &Orchestrator, repository_id: Option<&str>) -> serde_json::Value {
+    let mut value = serde_json::to_value(orch.status()).unwrap_or(serde_json::Value::Null);
+    let Some(obj) = value.as_object_mut() else {
+        return value;
+    };
+    let repo_id = repository_id.map(str::trim).filter(|s| !s.is_empty());
+    let topology = orch.topology_snapshot();
+    let node_by_id: std::collections::HashMap<u64, &crate::topology::AgentTopologyNode> =
+        topology.nodes.iter().map(|n| (n.agent_id.0, n)).collect();
+    let edge_by_child: std::collections::HashMap<u64, &crate::topology::DelegationEdge> = topology
+        .delegation_edges
+        .iter()
+        .map(|e| (e.child_agent_id.0, e))
+        .collect();
+    if let Some(agents) = obj.get_mut("agents").and_then(|v| v.as_array_mut()) {
+        for agent in agents {
+            let Some(agent_obj) = agent.as_object_mut() else {
+                continue;
+            };
+            let Some(aid) = agent_obj.get("id").and_then(|v| v.as_u64()) else {
+                continue;
+            };
+            let queue_opt = orch.agent_queue(crate::AgentId(aid));
+            let (current_task_id, current_session_id) = queue_opt
+                .as_ref()
+                .map(|q_lock| {
+                    let q = crate::sync_lock::rw_read(q_lock);
+                    let task = q.current_task();
+                    let tid = task.map(|t| t.id.0);
+                    let sid = task
+                        .and_then(|t| t.chat_session_id.clone().or_else(|| t.session_id.clone()));
+                    (tid, sid)
+                })
+                .unwrap_or((None, None));
+            let topo_node = node_by_id.get(&aid).copied();
+            let edge = edge_by_child.get(&aid).copied();
+            let task_id =
+                current_task_id.or_else(|| topo_node.and_then(|n| n.source_task_id.map(|t| t.0)));
+            let session_id = agent_obj
+                .get("agent_session_id")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+                .or(current_session_id)
+                .or_else(|| edge.and_then(|e| e.chat_session_id.clone()));
+            let parent_agent_id = topo_node.and_then(|n| n.parent_agent_id.map(|p| p.0));
+            if let Some(rid) = repo_id {
+                agent_obj.insert(
+                    "repository_id".to_string(),
+                    serde_json::Value::String(rid.to_string()),
+                );
+            }
+            if let Some(sid) = session_id {
+                agent_obj.insert("session_id".to_string(), serde_json::Value::String(sid));
+            }
+            if let Some(tid) = task_id {
+                agent_obj.insert("task_id".to_string(), serde_json::json!(tid));
+            }
+            if let Some(pid) = parent_agent_id {
+                agent_obj.insert("parent_agent_id".to_string(), serde_json::json!(pid));
+            }
+        }
+    }
+    let file_locks: Vec<serde_json::Value> = orch
+        .lock_manager()
+        .list_locks()
+        .into_iter()
+        .map(|(path, holder, exclusive)| {
+            let raw = path.to_string_lossy();
+            let (lock_repo_id, rel_path) = match raw.split_once("::") {
+                Some((r, p)) if !r.is_empty() => (Some(r), p),
+                _ => (repo_id, raw.as_ref()),
+            };
+            let mut entry = serde_json::json!({
+                "path": rel_path,
+                "holder": holder.0,
+                "agent_id": holder.0,
+                "exclusive": exclusive,
+            });
+            if let (Some(rid), Some(entry_obj)) = (lock_repo_id, entry.as_object_mut()) {
+                entry_obj.insert(
+                    "repository_id".to_string(),
+                    serde_json::Value::String(rid.to_string()),
+                );
+            }
+            entry
+        })
+        .collect();
+    let resource_locks: Vec<serde_json::Value> = orch
+        .resource_locks()
+        .snapshot()
+        .into_iter()
+        .map(|lock| {
+            serde_json::json!({
+                "resource_id": lock.resource_id,
+                "kind": lock.kind,
+                "holder": lock.holder.0,
+                "agent_id": lock.holder.0,
+                "expires_ms": lock.expires_ms,
+            })
+        })
+        .collect();
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    let pity_snap = orch.pity_scheduler_snapshot(now_ms);
+    let pity_queue = serde_json::to_value(&pity_snap).unwrap_or(serde_json::Value::Null);
+    obj.insert(
+        "file_locks".to_string(),
+        serde_json::Value::Array(file_locks),
+    );
+    obj.insert(
+        "resource_locks".to_string(),
+        serde_json::Value::Array(resource_locks),
+    );
+    obj.insert("pity_queue".to_string(), pity_queue);
+    obj.insert(
+        "pity_metrics".to_string(),
+        serde_json::json!({
+            "pending_count": pity_snap.pending_count,
+            "foreground_share_pct": pity_snap.foreground_share_pct,
+            "active_local_model": pity_snap.active_local_model,
+            "starvation_ceiling_ms": pity_snap.policy.starvation_ceiling_ms,
+        }),
+    );
+    value
+}
+
 async fn stream_status_events<W: AsyncWriteExt + Unpin>(
     id: &str,
     orch: &Arc<Orchestrator>,
     out: &mut W,
 ) -> anyhow::Result<()> {
+    let repo_id = crate::lineage::repository_id();
     let mut last = String::new();
     loop {
-        let value = serde_json::to_value(orch.status()).unwrap_or(serde_json::Value::Null);
+        let value = status_snapshot_json(orch, Some(repo_id.as_str()));
         let serialized = value.to_string();
         if serialized != last {
             last = serialized;
@@ -286,30 +419,71 @@ fn replay_frame_value(entry: &vox_orchestrator_queue::oplog::OperationEntry) -> 
     })
 }
 
-/// [`stream_agent_events`], optionally preceded by a **replay phase** (T1.3)
-/// when `from_offset` is `Some`: every durable Tier-A op with `op_id >
-/// from_offset` for this daemon's repository is pushed (oldest-first, each as
-/// a [`replay_frame_value`] envelope) *before* the live-tail loop begins.
-/// `from_offset` absent reproduces today's behavior exactly (live-tail only,
-/// no replay, no back-compat break for existing callers).
-///
-/// Known limitation (documented per plan rather than built out): there is a
-/// narrow window between "replay query executed" and "live subscription
-/// established" in which a new Tier-A op could land and be missed by both —
-/// the replay already ran, and the live `rx.recv()` subscription is created
-/// strictly after it. Closing this gap fully would mean subscribing to the
-/// live bus (buffering) *before* running the replay query, then de-duplicating
-/// against whatever replay returns by `op_id`. That is a bigger redesign than
-/// this task's scope; the accepted fallback is a best-effort narrow gap. A
-/// client that needs gapless delivery can mitigate by reconnecting with
-/// `from_offset` set to the last op_id/event id it saw, same as the
-/// Lagged-reconnect story below.
+/// Return true only when a serialized live event frame carries an explicit
+/// durable `op_id` field that matches an entry already emitted during replay.
+/// Never compares live `EventId` (`id`) against durable `OperationId` (`op_id`).
+fn event_matches_seen_op_id(
+    value: &serde_json::Value,
+    seen_op_ids: &std::collections::HashSet<u64>,
+) -> bool {
+    value
+        .get("op_id")
+        .and_then(|x| x.as_u64())
+        .is_some_and(|op_id| seen_op_ids.contains(&op_id))
+}
+
+/// Result of draining buffered live broadcast events after the DB replay phase (`OBS-02`).
+enum ReplayDrainOutcome {
+    Ready(Vec<serde_json::Value>),
+    Lagged(u64),
+    Closed,
+}
+
+/// Drain already-buffered live events from `rx`, dropping only frames that carry
+/// an explicit durable `op_id` already emitted during the DB replay phase (`OBS-02`).
+fn drain_and_dedup_buffered_events(
+    rx: &mut tokio::sync::broadcast::Receiver<crate::events::AgentEvent>,
+    seen_op_ids: &std::collections::HashSet<u64>,
+) -> ReplayDrainOutcome {
+    let mut out = Vec::new();
+    loop {
+        match rx.try_recv() {
+            Ok(event) => {
+                let value = serde_json::to_value(&event).unwrap_or(serde_json::Value::Null);
+                if !event_matches_seen_op_id(&value, seen_op_ids) {
+                    out.push(value);
+                }
+            }
+            Err(tokio::sync::broadcast::error::TryRecvError::Empty) => {
+                return ReplayDrainOutcome::Ready(out);
+            }
+            Err(tokio::sync::broadcast::error::TryRecvError::Lagged(skipped)) => {
+                return ReplayDrainOutcome::Lagged(skipped);
+            }
+            Err(tokio::sync::broadcast::error::TryRecvError::Closed) => {
+                return ReplayDrainOutcome::Closed;
+            }
+        }
+    }
+}
+
+/// [`stream_agent_events`], optionally preceded by a **replay phase** (T1.3 / `OBS-02`)
+/// when `from_offset` is `Some`: subscribes to the live broadcast bus *before*
+/// executing the DB replay query, emits every durable Tier-A op with `op_id >
+/// from_offset` while recording seen `op_id`s, then drains and deduplicates any
+/// buffered live frames whose explicit durable `op_id` matches a seen `op_id`
+/// before entering the steady-state live-tail loop.
 async fn stream_agent_events_from<W: AsyncWriteExt + Unpin>(
     id: &str,
     orch: &Arc<Orchestrator>,
     out: &mut W,
     from_offset: Option<u64>,
 ) -> anyhow::Result<()> {
+    // Subscribe BEFORE running the DB replay query so no live event is dropped
+    // in the replay-to-live handoff window (OBS-02).
+    let mut rx = orch.event_bus().subscribe();
+    let mut seen_op_ids: std::collections::HashSet<u64> = std::collections::HashSet::new();
+
     if let Some(since) = from_offset {
         if let Some(db) = orch.db() {
             let repo = crate::lineage::repository_id();
@@ -317,6 +491,7 @@ async fn stream_agent_events_from<W: AsyncWriteExt + Unpin>(
             {
                 Ok(entries) => {
                     for entry in &entries {
+                        seen_op_ids.insert(entry.id.0);
                         let frame = DispatchResponse {
                             id: id.to_string(),
                             payload: DispatchPayload::Event {
@@ -342,13 +517,48 @@ async fn stream_agent_events_from<W: AsyncWriteExt + Unpin>(
                  no durable history to replay, proceeding straight to live-tail"
             );
         }
+
+        match drain_and_dedup_buffered_events(&mut rx, &seen_op_ids) {
+            ReplayDrainOutcome::Ready(values) => {
+                for value in values {
+                    let frame = DispatchResponse {
+                        id: id.to_string(),
+                        payload: DispatchPayload::Event { value },
+                    };
+                    write_frame(out, &frame).await?;
+                }
+            }
+            ReplayDrainOutcome::Lagged(skipped) => {
+                tracing::warn!(
+                    skipped,
+                    offset_aware = true,
+                    "orch.subscribe_events: broadcast receiver lagged during replay drain, skipped {skipped} events"
+                );
+                let frame = DispatchResponse {
+                    id: id.to_string(),
+                    payload: DispatchPayload::Error {
+                        message: format!(
+                            "lagged: skipped {skipped} live events; reconnect with a \
+                             from_offset at or after the last op_id/event id you \
+                             successfully received"
+                        ),
+                        code: 2,
+                    },
+                };
+                let _ = write_frame(out, &frame).await;
+                return Ok(());
+            }
+            ReplayDrainOutcome::Closed => return Ok(()),
+        }
     }
 
-    let mut rx = orch.event_bus().subscribe();
     loop {
         match rx.recv().await {
             Ok(event) => {
                 let value = serde_json::to_value(&event).unwrap_or(serde_json::Value::Null);
+                if from_offset.is_some() && event_matches_seen_op_id(&value, &seen_op_ids) {
+                    continue;
+                }
                 let frame = DispatchResponse {
                     id: id.to_string(),
                     payload: DispatchPayload::Event { value },
@@ -525,10 +735,9 @@ pub async fn dispatch_request(
                 Err(e) => response_err(&req.id, format!("{e}")),
             }
         }
-        orch_daemon_method::STATUS => match serde_json::to_value(orch.status()) {
-            Ok(v) => response_result(&req.id, v),
-            Err(e) => response_err(&req.id, e.to_string()),
-        },
+        orch_daemon_method::STATUS => {
+            response_result(&req.id, status_snapshot_json(&orch, Some(repository_id)))
+        }
         orch_daemon_method::TASK_STATUS => {
             let Some(task_id) = req.params.get("task_id").and_then(|x| x.as_u64()) else {
                 return response_err(&req.id, "params.task_id (u64) required");
@@ -2304,6 +2513,123 @@ mod stream_tests {
         assert!(
             !streamed.load(Ordering::SeqCst),
             "stream must not start unauthenticated"
+        );
+    }
+
+    #[test]
+    fn replay_before_live_dedups_only_explicit_op_id_not_event_id() {
+        let bus = crate::events::EventBus::new(16);
+        let mut rx = bus.subscribe();
+        // Emit 5 live events so the fifth carries EventId(5) with no durable op_id.
+        let mut emitted = Vec::new();
+        for n in 1..=5u64 {
+            emitted.push(bus.emit(crate::events::AgentEventKind::AgentIdle {
+                agent_id: crate::AgentId(n),
+            }));
+        }
+        assert_eq!(emitted[4].0, 5);
+
+        let mut seen = std::collections::HashSet::new();
+        seen.insert(5u64);
+
+        // Live EventId(5) without an explicit op_id MUST be preserved even when seen_op_ids has 5.
+        match drain_and_dedup_buffered_events(&mut rx, &seen) {
+            ReplayDrainOutcome::Ready(events) => {
+                assert_eq!(events.len(), 5);
+                assert!(
+                    events
+                        .iter()
+                        .any(|v| v.get("id").and_then(|x| x.as_u64()) == Some(5)),
+                    "live event with EventId(5) and no op_id must be preserved: {events:?}"
+                );
+            }
+            ReplayDrainOutcome::Lagged(n) => panic!("unexpected lag: {n}"),
+            ReplayDrainOutcome::Closed => panic!("unexpected close"),
+        }
+
+        // An explicit durable op_id matching seen_op_ids IS deduplicated; others are kept.
+        assert!(event_matches_seen_op_id(
+            &serde_json::json!({ "id": 5, "op_id": 5 }),
+            &seen
+        ));
+        assert!(!event_matches_seen_op_id(
+            &serde_json::json!({ "id": 5 }),
+            &seen
+        ));
+        assert!(!event_matches_seen_op_id(
+            &serde_json::json!({ "id": 5, "op_id": 99 }),
+            &seen
+        ));
+    }
+
+    #[tokio::test]
+    async fn status_snapshot_enriches_agents_and_includes_file_and_resource_locks() {
+        let orch = Arc::new(Orchestrator::new(OrchestratorConfig::for_testing()));
+        let parent = orch.spawn_agent("parent-obs").expect("spawn parent");
+        let child = orch
+            .spawn_dynamic_agent_with_parent(
+                "child-obs",
+                Some(parent),
+                Some("obs test"),
+                None,
+                None,
+                Some("sess-obs-4".to_string()),
+                Some("turn-obs-4".to_string()),
+            )
+            .expect("spawn child");
+        orch.lock_manager()
+            .try_acquire_in_repo(
+                "repo-obs-4",
+                Some(std::path::Path::new("/ws/repo-obs-4")),
+                std::path::Path::new("src/lib.rs"),
+                child,
+                crate::locks::LockKind::Exclusive,
+            )
+            .expect("file lock");
+        orch.resource_locks()
+            .try_acquire(
+                "db://obs/1",
+                child,
+                crate::locks::ResourceLockKind::Exclusive,
+                60_000,
+            )
+            .expect("resource lock");
+
+        let v = status_snapshot_json(&orch, Some("repo-obs-4"));
+        let agents = v["agents"].as_array().expect("agents array");
+        let child_entry = agents
+            .iter()
+            .find(|a| a["id"].as_u64() == Some(child.0))
+            .expect("child agent present");
+        assert_eq!(child_entry["repository_id"], "repo-obs-4");
+        assert_eq!(child_entry["parent_agent_id"], parent.0);
+        assert_eq!(child_entry["session_id"], "sess-obs-4");
+
+        let file_locks = v["file_locks"].as_array().expect("file_locks array");
+        assert_eq!(file_locks.len(), 1);
+        assert_eq!(file_locks[0]["repository_id"], "repo-obs-4");
+        assert_eq!(file_locks[0]["path"], "src/lib.rs");
+        assert_eq!(file_locks[0]["holder"], child.0);
+        assert_eq!(file_locks[0]["agent_id"], child.0);
+        assert_eq!(file_locks[0]["exclusive"], true);
+
+        let resource_locks = v["resource_locks"]
+            .as_array()
+            .expect("resource_locks array");
+        assert_eq!(resource_locks.len(), 1);
+        assert_eq!(resource_locks[0]["resource_id"], "db://obs/1");
+        assert_eq!(resource_locks[0]["holder"], child.0);
+        assert_eq!(resource_locks[0]["agent_id"], child.0);
+
+        assert!(v["pity_queue"].is_object(), "pity_queue snapshot present");
+        assert!(v["pity_queue"]["pending_count"].is_u64());
+        assert!(
+            v["pity_metrics"].is_object(),
+            "pity_metrics snapshot present"
+        );
+        assert_eq!(
+            v["pity_metrics"]["pending_count"],
+            v["pity_queue"]["pending_count"]
         );
     }
 }

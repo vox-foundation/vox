@@ -132,6 +132,35 @@ impl crate::VoxDb {
         // table already exists without `trial_run_label` so we add it first and then re-run
         // downstream tables.
         Self::ensure_latency_columns(conn).await?;
+        // 747 H3: ensure project_id, repository_id, and orch_task_id exist even on existing
+        // BASELINE_VERSION databases (where the `current_version < BASELINE_VERSION` block is skipped).
+        let mut hopper_cols_rows = conn.query("PRAGMA table_info(hopper_inbox)", ()).await?;
+        let mut hopper_exists = false;
+        let mut has_hopper_project_id = false;
+        let mut has_hopper_repository_id = false;
+        let mut has_hopper_orch_task_id = false;
+        while let Some(row) = hopper_cols_rows.next().await? {
+            hopper_exists = true;
+            let name: String = row.get(1)?;
+            has_hopper_project_id |= name == "project_id";
+            has_hopper_repository_id |= name == "repository_id";
+            has_hopper_orch_task_id |= name == "orch_task_id";
+        }
+        drop(hopper_cols_rows);
+        if hopper_exists {
+            if !has_hopper_project_id {
+                conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN project_id TEXT;")
+                    .await?;
+            }
+            if !has_hopper_repository_id {
+                conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN repository_id TEXT;")
+                    .await?;
+            }
+            if !has_hopper_orch_task_id {
+                conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN orch_task_id INTEGER;")
+                    .await?;
+            }
+        }
 
         if current_version < BASELINE_VERSION {
             let sql = baseline_sql().trim();
@@ -711,6 +740,104 @@ mod tests {
                 assert_eq!(missing_table, "trial_campaigns");
             }
             other => panic!("unexpected error: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn migrate_adds_hopper_scope_and_task_columns_idempotently() {
+        let db = Builder::new_local(":memory:").build().await.expect("mem");
+        let conn = db.connect().expect("conn");
+        VoxDb::apply_pragmas(&conn).await.expect("pragmas");
+        VoxDb::migrate(&conn).await.expect("initial migrate");
+
+        conn.execute_batch("DROP TABLE hopper_inbox;")
+            .await
+            .expect("drop hopper_inbox");
+        conn.execute_batch(
+            "CREATE TABLE hopper_inbox (
+                item_id TEXT PRIMARY KEY,
+                intent TEXT NOT NULL,
+                affinity_json TEXT NOT NULL,
+                priority INTEGER NOT NULL,
+                source TEXT NOT NULL,
+                session_id TEXT,
+                resource_id TEXT,
+                state TEXT NOT NULL,
+                submitted_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_hopper_inbox_state ON hopper_inbox(state);",
+        )
+        .await
+        .expect("recreate legacy hopper_inbox");
+        conn.execute_batch("DELETE FROM schema_version;")
+            .await
+            .expect("clear schema_version");
+
+        VoxDb::migrate(&conn).await.expect("first upgrade migrate");
+        VoxDb::migrate(&conn)
+            .await
+            .expect("second idempotent migrate");
+
+        let mut cols = conn
+            .query("PRAGMA table_info(hopper_inbox)", ())
+            .await
+            .expect("pragma table_info");
+        let mut names = Vec::new();
+        while let Some(row) = cols.next().await.expect("next") {
+            names.push(row.get::<String>(1).expect("col name"));
+        }
+        for col in ["project_id", "repository_id", "orch_task_id"] {
+            assert!(
+                names.iter().any(|n| n == col),
+                "missing migrated column {col} in {names:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn migrate_adds_hopper_inbox_scope_columns_when_schema_version_at_baseline() {
+        let db = VoxDb::connect(crate::DbConfig::Memory)
+            .await
+            .expect("memory db");
+        let conn = db.connection();
+        conn.execute_batch("DROP TABLE hopper_inbox;")
+            .await
+            .expect("drop hopper_inbox");
+        conn.execute_batch(
+            "CREATE TABLE hopper_inbox (
+                item_id TEXT PRIMARY KEY,
+                intent TEXT NOT NULL,
+                affinity_json TEXT NOT NULL,
+                priority INTEGER NOT NULL,
+                source TEXT NOT NULL,
+                session_id TEXT,
+                resource_id TEXT,
+                state TEXT NOT NULL,
+                submitted_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_hopper_inbox_state ON hopper_inbox(state);",
+        )
+        .await
+        .expect("recreate legacy hopper_inbox");
+
+        // Keep schema_version at BASELINE_VERSION so only the unconditional migration path fires.
+        VoxDb::migrate(&conn)
+            .await
+            .expect("migrate at baseline version");
+
+        let mut cols = conn
+            .query("PRAGMA table_info(hopper_inbox)", ())
+            .await
+            .expect("pragma table_info");
+        let mut names = Vec::new();
+        while let Some(row) = cols.next().await.expect("next") {
+            names.push(row.get::<String>(1).expect("col name"));
+        }
+        for col in ["project_id", "repository_id", "orch_task_id"] {
+            assert!(
+                names.iter().any(|n| n == col),
+                "expected baseline-path migrated column {col} in {names:?}"
+            );
         }
     }
 }

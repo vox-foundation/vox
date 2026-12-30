@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const TAURI_DEV_PORT = 1420; // required by Tauri devUrl; do not change
+const rawE2ePort = Number(process.env.VOX_E2E_PORT ?? '1420');
+const TAURI_DEV_PORT =
+  Number.isInteger(rawE2ePort) && rawE2ePort > 0 && rawE2ePort <= 65535 ? rawE2ePort : 1420; // defaults to Tauri devUrl 1420
 
 export default defineConfig(({ command }) => ({
   // Production bundle is loaded by the Tauri webview from frontendDist.

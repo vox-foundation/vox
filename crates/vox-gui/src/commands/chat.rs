@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde_json::json;
 use tauri::State;
-use vox_orchestrator_mcp::gui_ops::dto::chat::reply_metadata_json;
+use vox_orchestrator_mcp::gui_ops::dto::chat::reply_metadata_json_with_audits;
 pub use vox_orchestrator_mcp::gui_ops::dto::chat::{ChatMessageDto, ChatSessionDto};
 
 use crate::remote::backend::BackendState;
@@ -18,20 +18,51 @@ const RENAME_TOOL: &str = "vox_chat_session_rename";
 const ARCHIVE_TOOL: &str = "vox_chat_session_archive";
 pub(crate) const CHAT_TOOL: &str = "vox_chat_message";
 
+fn non_blank_owned(v: Option<String>) -> Option<String> {
+    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
 pub(crate) async fn create_session_impl<B: BackendCalls>(
     b: &B,
     title: Option<String>,
 ) -> Result<ChatSessionDto, String> {
-    tool_data(
-        CREATE_TOOL,
-        b.call_tool(CREATE_TOOL, json!({ "title": title })).await?,
-    )
+    create_session_scoped_impl(b, title, None, None, None).await
+}
+
+pub(crate) async fn create_session_scoped_impl<B: BackendCalls>(
+    b: &B,
+    title: Option<String>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    _repo_root: Option<String>,
+) -> Result<ChatSessionDto, String> {
+    let mut args = json!({ "title": title });
+    if let Some(obj) = args.as_object_mut() {
+        if let Some(pid) = non_blank_owned(project_id) {
+            obj.insert("project_id".into(), serde_json::Value::String(pid));
+        }
+        if let Some(rid) = non_blank_owned(repository_id) {
+            obj.insert("repository_id".into(), serde_json::Value::String(rid));
+        }
+    }
+    tool_data(CREATE_TOOL, b.call_tool(CREATE_TOOL, args).await?)
 }
 
 pub(crate) async fn list_sessions_impl<B: BackendCalls>(
     b: &B,
     limit: Option<usize>,
     include_archived: Option<bool>,
+) -> Result<Vec<ChatSessionDto>, String> {
+    list_sessions_scoped_impl(b, limit, include_archived, None, None, None).await
+}
+
+pub(crate) async fn list_sessions_scoped_impl<B: BackendCalls>(
+    b: &B,
+    limit: Option<usize>,
+    include_archived: Option<bool>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    _repo_root: Option<String>,
 ) -> Result<Vec<ChatSessionDto>, String> {
     let path = path_with_query(
         "/chat/sessions",
@@ -41,6 +72,8 @@ pub(crate) async fn list_sessions_impl<B: BackendCalls>(
                 "include_archived",
                 Some(include_archived.unwrap_or(false).to_string()),
             ),
+            ("project_id", non_blank_owned(project_id)),
+            ("repository_id", non_blank_owned(repository_id)),
         ],
     );
     api_data(b.api_v2_get(&path).await?)
@@ -78,8 +111,18 @@ async fn append_impl<B: BackendCalls>(
 pub async fn chat_create_session(
     backend: State<'_, Arc<BackendState>>,
     title: Option<String>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    repo_root: Option<String>,
 ) -> Result<ChatSessionDto, String> {
-    create_session_impl(&backend.current().await, title).await
+    create_session_scoped_impl(
+        &backend.current().await,
+        title,
+        project_id,
+        repository_id,
+        repo_root,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -87,8 +130,19 @@ pub async fn chat_list_sessions(
     backend: State<'_, Arc<BackendState>>,
     limit: Option<usize>,
     include_archived: Option<bool>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    repo_root: Option<String>,
 ) -> Result<Vec<ChatSessionDto>, String> {
-    list_sessions_impl(&backend.current().await, limit, include_archived).await
+    list_sessions_scoped_impl(
+        &backend.current().await,
+        limit,
+        include_archived,
+        project_id,
+        repository_id,
+        repo_root,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -429,13 +483,15 @@ pub(crate) async fn persist_assistant_reply<B: BackendCalls>(
     reply: &ParsedChatReply,
     grounding_flagged: Option<bool>,
 ) -> Result<ChatMessageDto, String> {
-    let metadata = reply_metadata_json(
+    let metadata = reply_metadata_json_with_audits(
         reply.model_id.as_deref(),
         reply.latency_ms,
         reply.selection_reason.as_deref(),
         grounding_flagged,
         reply.provenance.as_ref(),
         Some(&reply.events),
+        reply.compaction_audit.as_ref(),
+        reply.posture_audit.as_ref(),
     );
     append_impl(b, session_id, "assistant", &reply.content, metadata).await
 }
@@ -803,5 +859,125 @@ mod tests {
     fn secretary_confirm_task_params_active_skill_null_when_absent() {
         let params = build_submit_task_params("sess-1", "do the thing", None);
         assert_eq!(params["active_skill"], serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn scoped_session_helpers_forward_project_and_repository_ids() {
+        let b = FakeBackend::new()
+            .on_tool(CREATE_TOOL, ok_tool(session("s-scoped")))
+            .on_get(
+                "/chat/sessions?limit=10&include_archived=true&project_id=proj-1&repository_id=repo-2",
+                Ok(json!({ "v": 1, "data": [session("s-scoped")] })),
+            );
+
+        let created = create_session_scoped_impl(
+            &b,
+            Some("Capsule".into()),
+            Some("  proj-1  ".into()),
+            Some("  repo-2  ".into()),
+            Some("/tmp/repo-2".into()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(created.session_id, "s-scoped");
+
+        let listed = list_sessions_scoped_impl(
+            &b,
+            Some(10),
+            Some(true),
+            Some("proj-1".into()),
+            Some("repo-2".into()),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(listed.len(), 1);
+
+        let calls = b.calls();
+        assert_eq!(
+            calls[0].1,
+            json!({
+                "title": "Capsule",
+                "project_id": "proj-1",
+                "repository_id": "repo-2",
+            })
+        );
+        assert_eq!(
+            calls[1].0,
+            "get:/chat/sessions?limit=10&include_archived=true&project_id=proj-1&repository_id=repo-2"
+        );
+    }
+
+    #[tokio::test]
+    async fn persist_assistant_reply_preserves_compaction_and_posture_audits() {
+        let b = FakeBackend::new().on_tool(APPEND_TOOL, ok_tool(message(11, "assistant", "ok")));
+        let reply_with_base = ParsedChatReply {
+            content: "ok".into(),
+            model_id: Some("m/audit".into()),
+            latency_ms: Some(45),
+            selection_reason: Some("best".into()),
+            provenance: None,
+            events: vec![],
+            backend_message_id: Some("asst_1".into()),
+            compaction_audit: Some(json!({ "tokens_saved": 120 })),
+            posture_audit: Some(json!({ "mode": "safe" })),
+            next_queued_follow_up: None,
+        };
+        persist_assistant_reply(&b, "s1", &reply_with_base, Some(false))
+            .await
+            .unwrap();
+
+        let reply_audits_only = ParsedChatReply {
+            content: "only-audits".into(),
+            model_id: None,
+            latency_ms: None,
+            selection_reason: None,
+            provenance: None,
+            events: vec![],
+            backend_message_id: None,
+            compaction_audit: Some(json!({ "compacted": true })),
+            posture_audit: Some(json!({ "passed": true })),
+            next_queued_follow_up: None,
+        };
+        persist_assistant_reply(&b, "s2", &reply_audits_only, None)
+            .await
+            .unwrap();
+
+        let calls = b.calls();
+        let meta1: serde_json::Value =
+            serde_json::from_str(calls[0].1["metadata_json"].as_str().unwrap()).unwrap();
+        assert_eq!(meta1["model_id"], "m/audit");
+        assert_eq!(meta1["latency_ms"], 45);
+        assert_eq!(meta1["compaction_audit"], json!({ "tokens_saved": 120 }));
+        assert_eq!(meta1["posture_audit"], json!({ "mode": "safe" }));
+
+        let meta2: serde_json::Value =
+            serde_json::from_str(calls[1].1["metadata_json"].as_str().unwrap()).unwrap();
+        assert_eq!(meta2["compaction_audit"], json!({ "compacted": true }));
+        assert_eq!(meta2["posture_audit"], json!({ "passed": true }));
+    }
+
+    #[tokio::test]
+    async fn scoped_session_helpers_omit_blank_scope_fields() {
+        let b = FakeBackend::new()
+            .on_tool(CREATE_TOOL, ok_tool(session("s-blank")))
+            .on_get(
+                "/chat/sessions?limit=5&include_archived=false",
+                Ok(json!({ "v": 1, "data": [] })),
+            );
+
+        let _ = create_session_scoped_impl(&b, None, Some("   ".into()), Some("".into()), None)
+            .await
+            .unwrap();
+        let _ = list_sessions_scoped_impl(&b, Some(5), None, Some(" ".into()), None, None)
+            .await
+            .unwrap();
+
+        let calls = b.calls();
+        assert_eq!(calls[0].1, json!({ "title": null }));
+        assert_eq!(
+            calls[1].0,
+            "get:/chat/sessions?limit=5&include_archived=false"
+        );
     }
 }

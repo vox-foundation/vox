@@ -15,8 +15,13 @@ export const CHAT_TURN_KEYS = [
   'mode', 'oversight_level', 'kb_scope', 'chat_session_id', 'force_research',
   'research_mode', 'research_scope', 'domain_mode', 'site_scope', 'waves',
   'cv_mode', 'cv_max_passes', 'target_profile', 'spoke_policy',
-  'trace_id', 'turn_id',
+  'trace_id', 'turn_id', 'task_ledger_delta', 'project_id', 'repository_id',
 ] as const;
+
+export type ScopedChatTurnInput = ChatTurnInput & {
+  project_id: string | null;
+  repository_id: string | null;
+};
 
 export interface BuildChatTurnCtx {
   sessionId: string;
@@ -35,6 +40,12 @@ export interface BuildChatTurnCtx {
   /** Optional pre-minted correlation ids (App mints once per send). */
   traceId?: string | null;
   turnId?: string | null;
+  /** Optional serialized `<task_ledger_delta>` block for CAS sync. */
+  taskLedgerDelta?: string | null;
+  /** Optional Project Capsule scope identifier. */
+  projectId?: string | null;
+  /** Optional target repository identifier within a capsule or workspace. */
+  repositoryId?: string | null;
 }
 
 function mintId(): string {
@@ -77,9 +88,12 @@ export interface ChatTurnSource {
   /** Pre-minted correlation ids (Drive send); App must prefer these. */
   turn_id?: string | null;
   trace_id?: string | null;
+  task_ledger_delta?: string | null;
+  project_id?: string | null;
+  repository_id?: string | null;
 }
 
-export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): ChatTurnInput {
+export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): ScopedChatTurnInput {
   // D4: the daemon's research classifier owns routing now — slash commands stay
   // on the sync chat path with their raw text, so the turn carries its own
   // research_trace event (events[0]).
@@ -132,5 +146,8 @@ export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): C
     spoke_policy: payload.spoke_policy ?? null,
     trace_id: traceId,
     turn_id: turnId,
+    task_ledger_delta: payload.task_ledger_delta ?? ctx.taskLedgerDelta ?? null,
+    project_id: payload.project_id ?? ctx.projectId ?? null,
+    repository_id: payload.repository_id ?? ctx.repositoryId ?? null,
   };
 }

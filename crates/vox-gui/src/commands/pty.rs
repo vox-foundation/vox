@@ -121,6 +121,73 @@ pub fn pty_close(manager: State<'_, PtyManager>, tab_id: String) -> Result<(), S
     Ok(())
 }
 
+pub(super) fn validate_path_matches_capsule_in_store(
+    store: &vox_repository::ProjectCapsuleStore,
+    project_id: &str,
+    canon_path: &std::path::Path,
+) -> Result<(), String> {
+    let pid = project_id.trim();
+    if pid.is_empty() {
+        return Ok(());
+    }
+    let capsules = store.list()?;
+    let Some(cap) = capsules
+        .iter()
+        .find(|c| c.project_id == pid || c.slug == pid)
+    else {
+        return Ok(());
+    };
+    let matches = cap.repo_bindings.iter().any(|b| {
+        vox_repository::validate_capsule_repo_root(&b.root_path)
+            .is_ok_and(|bound_canon| canon_path == bound_canon)
+    });
+    if !matches {
+        return Err(format!(
+            "path '{}' does not match any repo binding in project capsule '{pid}'",
+            canon_path.display()
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_path_matches_capsule(
+    project_id: &str,
+    canon_path: &std::path::Path,
+) -> Result<(), String> {
+    let store = vox_repository::ProjectCapsuleStore::for_user_projects_dir(
+        vox_config::paths::dot_vox_user_dir().join("projects"),
+    );
+    validate_path_matches_capsule_in_store(&store, project_id, canon_path)
+}
+
+pub(super) fn build_open_spec(
+    cols: u16,
+    rows: u16,
+    shell: Option<String>,
+    cwd: Option<String>,
+    project_id: Option<String>,
+) -> Result<OpenSpec, String> {
+    let validated_cwd = match cwd.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => Some(vox_repository::validate_capsule_repo_root(
+            std::path::Path::new(raw),
+        )?),
+        None => None,
+    };
+    let clean_project_id = project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if let (Some(pid), Some(canon_cwd)) = (clean_project_id.as_deref(), validated_cwd.as_deref()) {
+        validate_path_matches_capsule(pid, canon_cwd)?;
+    }
+    Ok(OpenSpec {
+        cols,
+        rows,
+        shell,
+        cwd: validated_cwd,
+        project_id: clean_project_id,
+    })
+}
+
 #[tauri::command]
 pub async fn term_session_open(
     manager: State<'_, PtyManager>,
@@ -128,11 +195,12 @@ pub async fn term_session_open(
     cols: u16,
     rows: u16,
     shell: Option<String>,
+    cwd: Option<String>,
+    project_id: Option<String>,
 ) -> Result<String, String> {
+    let spec = build_open_spec(cols, rows, shell, cwd, project_id)?;
     let h = manager.host_for(daemon.inner()).await;
-    h.open(OpenSpec { cols, rows, shell })
-        .await
-        .map_err(|e| e.to_string())
+    h.open(spec).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

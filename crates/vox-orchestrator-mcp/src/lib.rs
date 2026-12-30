@@ -100,6 +100,8 @@ pub mod dispatch_domains;
 /// T4.3: per-tool-call execution timeout table (outer `tokio::time::timeout`
 /// wrapping actual tool dispatch — independent of the HITL approval-wait).
 pub mod dispatch_timeout;
+/// Per-call effective repository context for multi-repo Project Capsules (`CDX-02`).
+pub mod effective_repo;
 /// Execution time tracking tools.
 pub mod exec_time_tools;
 /// Central `git` executor with banned-command denylist and `vox.vcs.exec` telemetry.

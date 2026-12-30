@@ -31,6 +31,8 @@ pub struct OpenSpec {
     pub cols: u16,
     pub rows: u16,
     pub shell: Option<String>,
+    pub cwd: Option<std::path::PathBuf>,
+    pub project_id: Option<String>,
 }
 
 impl Default for OpenSpec {
@@ -39,6 +41,8 @@ impl Default for OpenSpec {
             cols: 120,
             rows: 32,
             shell: None,
+            cwd: None,
+            project_id: None,
         }
     }
 }
@@ -107,6 +111,8 @@ pub struct SessionInfo {
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git_branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
 }
 
 /// Redacted projection of a completed/open terminal [`Block`] safe for LLM chat context.
@@ -337,6 +343,7 @@ pub(crate) struct Entry {
     pub(crate) last_output_at: Mutex<Instant>,
     pub(crate) promoted_bg: AtomicBool,
     pub(crate) shell_name: String,
+    pub(crate) project_id: Option<String>,
     pub(crate) agent_exec_lock: tokio::sync::Mutex<()>,
 }
 
@@ -353,6 +360,18 @@ impl Entry {
         cols: u16,
         rows: u16,
         shell_name: String,
+    ) -> Arc<Self> {
+        Self::new_with_size_shell_and_project(id, pty, replay_cap, cols, rows, shell_name, None)
+    }
+
+    pub(crate) fn new_with_size_shell_and_project(
+        id: &str,
+        pty: Option<PtyHandle>,
+        replay_cap: usize,
+        cols: u16,
+        rows: u16,
+        shell_name: String,
+        project_id: Option<String>,
     ) -> Arc<Self> {
         Arc::new(Self {
             session: Mutex::new(Session::with_size(id, cols, rows)),
@@ -373,6 +392,7 @@ impl Entry {
             last_output_at: Mutex::new(Instant::now()),
             promoted_bg: AtomicBool::new(false),
             shell_name,
+            project_id,
             agent_exec_lock: tokio::sync::Mutex::new(()),
         })
     }
@@ -547,7 +567,8 @@ impl LocalHost {
     /// Spawn a PTY running the configured or default shell and start pumping its bytes into a
     /// new `Session` directly from the OS reader thread.
     pub async fn open(&self, spec: OpenSpec) -> Result<SessionId> {
-        self.open_with_cwd(spec, None).await
+        let cwd = spec.cwd.clone();
+        self.open_with_cwd(spec, cwd.as_deref()).await
     }
 
     /// Open a deterministic PTY-less synthetic session (used by unit/integration harnesses).
@@ -585,6 +606,7 @@ impl LocalHost {
                     alt_screen: s.is_alt_screen(),
                     cwd: s.cwd().map(str::to_owned),
                     git_branch: s.git_branch().map(str::to_owned),
+                    project_id: e.project_id.clone(),
                 }
             })
             .collect();
@@ -1540,6 +1562,7 @@ mod tests {
                 cols: 80,
                 rows: 24,
                 shell: Some("auto".to_string()),
+                ..Default::default()
             })
             .await
             .expect("open auto shell");
@@ -1584,5 +1607,81 @@ mod tests {
             pre_dispatch_wait_kind(&entry, true, "!echo hi", &BlockOrigin::User),
             PreDispatchWait::None
         ));
+    }
+
+    #[tokio::test]
+    async fn openspec_forwards_cwd_and_project_id_with_explicit_cwd_precedence() {
+        let default_spec = OpenSpec::default();
+        assert_eq!(default_spec.cwd, None);
+        assert_eq!(default_spec.project_id, None);
+
+        let info = SessionInfo {
+            id: "term-1".into(),
+            project_id: Some("proj-alpha".into()),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_value(&info).expect("serialize SessionInfo");
+        assert_eq!(encoded["project_id"], "proj-alpha");
+        let empty_json = serde_json::to_value(SessionInfo::default()).expect("serialize default");
+        assert!(empty_json.get("project_id").is_none());
+
+        let dir_a = tempfile::tempdir().expect("dir_a");
+        let dir_b = tempfile::tempdir().expect("dir_b");
+        let canon_a = std::fs::canonicalize(dir_a.path()).expect("canon_a");
+        let canon_b = std::fs::canonicalize(dir_b.path()).expect("canon_b");
+
+        let host = LocalHost::default();
+        let id1 = host
+            .open(OpenSpec {
+                cwd: Some(canon_a.clone()),
+                project_id: Some("  proj-1  ".into()),
+                ..Default::default()
+            })
+            .await
+            .expect("open with spec cwd and project_id");
+        let listed = host.list();
+        let s1 = listed.iter().find(|s| s.id == id1).expect("s1 listed");
+        assert_eq!(s1.project_id.as_deref(), Some("proj-1"));
+        #[cfg(unix)]
+        {
+            let bid1 = host.submit(&id1, "!pwd").expect("pwd 1");
+            assert!(
+                host.block(&id1, bid1)
+                    .unwrap()
+                    .plain_output()
+                    .contains(&canon_a.file_name().unwrap().to_string_lossy().to_string())
+            );
+        }
+
+        let id2 = host
+            .open_with_cwd(
+                OpenSpec {
+                    cwd: Some(canon_a.clone()),
+                    project_id: Some("proj-2".into()),
+                    ..Default::default()
+                },
+                Some(&canon_b),
+            )
+            .await
+            .expect("open_with_cwd override");
+        let s2 = host
+            .list()
+            .into_iter()
+            .find(|s| s.id == id2)
+            .expect("s2 listed");
+        assert_eq!(s2.project_id.as_deref(), Some("proj-2"));
+        #[cfg(unix)]
+        {
+            let bid2 = host.submit(&id2, "!pwd").expect("pwd 2");
+            assert!(
+                host.block(&id2, bid2)
+                    .unwrap()
+                    .plain_output()
+                    .contains(&canon_b.file_name().unwrap().to_string_lossy().to_string())
+            );
+        }
+
+        host.close(&id1).unwrap();
+        host.close(&id2).unwrap();
     }
 }

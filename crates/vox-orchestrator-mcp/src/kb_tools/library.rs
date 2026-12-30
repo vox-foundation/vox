@@ -198,10 +198,11 @@ pub async fn ensure_kb_indexed_for_repo(db: &VoxDb, repo_root: &Path) -> Result<
     }
 }
 
-/// Trigger incremental KB reindex for `state.repository.root` only when missing or stale.
+/// Trigger incremental KB reindex for the active effective repository root only when missing or stale.
 pub async fn ensure_kb_indexed_if_stale(state: &ServerState) -> Result<bool, String> {
     let db = require_db(state)?;
-    ensure_kb_indexed_for_repo(&db, &state.repository.root).await
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
+    ensure_kb_indexed_for_repo(&db, &root).await
 }
 
 /// Index `~/.vox/library` (or any explicit global library root) under `CorpusTier::GlobalLibrary`
@@ -262,14 +263,15 @@ pub async fn kb_search(state: &ServerState, params: KbSearchParams) -> String {
         Ok(db) => db,
         Err(e) => return err_json(e, REM_KB_DB),
     };
-    let _ = ensure_kb_indexed_for_repo(&db, &state.repository.root).await;
-    let scope = match resolve_library_scope(&db, &state.repository.root).await {
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
+    let _ = ensure_kb_indexed_for_repo(&db, &root).await;
+    let scope = match resolve_library_scope(&db, &root).await {
         Ok(s) => s,
         Err(e) => return err_json(e, REM_KB_REINDEX),
     };
     // Availability over synonyms: a missing or broken taxonomy degrades to a plain search, and
     // `search_in` reports it in `taxonomy_warning`.
-    let taxonomy = load_taxonomy(&state.repository.root);
+    let taxonomy = load_taxonomy(&root);
     search_in(
         &db,
         &scope.lexical_dir,
@@ -285,22 +287,38 @@ fn hasher(bytes: &[u8]) -> String {
     vox_crypto::hex_encode(&vox_crypto::secure_hash(bytes))
 }
 
-/// One reindex at a time per process (AP-20); Tantivy's own writer lockfile guards other
-/// processes. A contending caller is refused, never queued.
-static KB_REINDEX_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// One reindex at a time per canonical `repo_root` per process (AP-20); Tantivy's own writer
+/// lockfile guards other processes. A contending caller for the same repo is refused, never
+/// queued, while distinct repositories reindex concurrently.
+static KB_REINDEX_LOCKS: std::sync::LazyLock<
+    parking_lot::Mutex<std::collections::HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
+> = std::sync::LazyLock::new(|| parking_lot::Mutex::new(std::collections::HashMap::new()));
+
+/// Return the process-local reindex mutex keyed by canonical `repo_root`
+/// (resolving symlinks via `effective_repo::canon_or_self` when the path exists on disk).
+pub(crate) fn kb_reindex_lock_for(repo_root: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    let canonical = crate::effective_repo::canon_or_self(repo_root);
+    let key = vox_orchestrator::locks::canonical_repo_lock_key("", None, &canonical);
+    let mut map = KB_REINDEX_LOCKS.lock();
+    Arc::clone(
+        map.entry(key)
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))),
+    )
+}
 
 /// Index `<repo_root>/docs/src` into `db` and `lexical_dir` with the vox-crypto hasher. The
 /// corpus ceiling is `tier_for_curated(false)` = trusted, but a file gets it only when git tracks
 /// it at HEAD with no staged or working-tree modification (curated, merged to git; D-08); every
 /// other file is Untrusted. Refuses with `reindex already running` while another call holds
-/// [`KB_REINDEX_LOCK`].
+/// [`kb_reindex_lock_for`] for the same repository root.
 pub(crate) async fn reindex_at(
     db: &VoxDb,
     repo_root: &Path,
     lexical_dir: &Path,
     corpus_commit: Option<String>,
 ) -> Result<IndexReport, String> {
-    let Ok(_guard) = KB_REINDEX_LOCK.try_lock() else {
+    let lock = kb_reindex_lock_for(repo_root);
+    let Ok(_guard) = lock.try_lock() else {
         return Err("reindex already running".into());
     };
     let clean = committed_clean_docs(repo_root).await;
@@ -322,7 +340,8 @@ async fn reindex_scoped_at(
     manifest: &KbCorpusManifest,
     corpus_commit: Option<String>,
 ) -> Result<IndexReport, String> {
-    let Ok(_guard) = KB_REINDEX_LOCK.try_lock() else {
+    let lock = kb_reindex_lock_for(repo_root);
+    let Ok(_guard) = lock.try_lock() else {
         return Err("reindex already running".into());
     };
     let clean = committed_clean_docs_for_manifest(repo_root, manifest).await;
@@ -344,6 +363,8 @@ const META_KEYS: &[&str] = &[
     "trace_id",
     "correlation_id",
     "task_id",
+    "project_id",
+    "repository_id",
 ];
 
 /// `vox_kb_reindex` has no parameters: the corpus root is fixed, so any other key (a `root`,
@@ -477,9 +498,9 @@ pub async fn kb_reindex(state: &ServerState) -> String {
         Ok(db) => db,
         Err(e) => return err_json(e, REM_KB_DB),
     };
-    let root = &state.repository.root;
-    let commit = head_commit(root).await;
-    let manifest = KbCorpusManifest::discover_for_repo(root);
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
+    let commit = head_commit(&root).await;
+    let manifest = KbCorpusManifest::discover_for_repo(&root);
     let res = if manifest_has_sources(&manifest) {
         let Some(dir) =
             lexical::default_scoped_index_dir(&manifest.repository_id, manifest.tier.as_str())
@@ -489,7 +510,7 @@ pub async fn kb_reindex(state: &ServerState) -> String {
                 "Set VOX_SEARCH_TANTIVY_ROOT or ensure the Vox data directory is available.",
             );
         };
-        reindex_scoped_at(&db, root, &dir, &manifest, commit).await
+        reindex_scoped_at(&db, &root, &dir, &manifest, commit).await
     } else {
         let Some(dir) = lexical::default_index_dir() else {
             return err_json(
@@ -497,7 +518,7 @@ pub async fn kb_reindex(state: &ServerState) -> String {
                 "Set VOX_SEARCH_TANTIVY_ROOT or ensure the Vox data directory is available.",
             );
         };
-        reindex_at(&db, root, &dir, commit).await
+        reindex_at(&db, &root, &dir, commit).await
     };
     match res {
         Ok(r) => ok_clean(report_json(&r)).to_json(),
@@ -642,14 +663,15 @@ async fn get_by_hash(db: &VoxDb, corpus_key: &str, hash: &str) -> String {
 
 /// `vox_kb_get`: one indexed Library document or chunk, reconstructed from the index only.
 pub async fn kb_get(state: &ServerState, params: KbGetParams) -> String {
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
     match (params.path.as_deref(), params.chunk_hash.as_deref()) {
         (Some(p), None) => {
-            let manifest = KbCorpusManifest::discover_for_repo(&state.repository.root);
+            let manifest = KbCorpusManifest::discover_for_repo(&root);
             match validate_doc_path_for_manifest(p, &manifest) {
                 Err(e) => err_json(e, REM_PATH),
                 Ok(p) => match require_db(state) {
                     Err(e) => err_json(e, REM_KB_DB),
-                    Ok(db) => match resolve_library_scope(&db, &state.repository.root).await {
+                    Ok(db) => match resolve_library_scope(&db, &root).await {
                         Ok(scope) => get_by_path(&db, &scope.corpus_key, p).await,
                         Err(e) => err_json(e, REM_KB_REINDEX),
                     },
@@ -660,7 +682,7 @@ pub async fn kb_get(state: &ServerState, params: KbGetParams) -> String {
             Err(e) => err_json(e, REM_HASH),
             Ok(h) => match require_db(state) {
                 Err(e) => err_json(e, REM_KB_DB),
-                Ok(db) => match resolve_library_scope(&db, &state.repository.root).await {
+                Ok(db) => match resolve_library_scope(&db, &root).await {
                     Ok(scope) => get_by_hash(&db, &scope.corpus_key, h).await,
                     Err(e) => err_json(e, REM_KB_REINDEX),
                 },
@@ -683,7 +705,8 @@ pub async fn kb_cite(state: &ServerState, params: KbCiteParams) -> String {
         Ok(db) => db,
         Err(e) => return err_json(e, REM_KB_DB),
     };
-    let scope = match resolve_library_scope(&db, &state.repository.root).await {
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
+    let scope = match resolve_library_scope(&db, &root).await {
         Ok(s) => s,
         Err(e) => return err_json(e, REM_KB_REINDEX),
     };
@@ -754,7 +777,8 @@ pub async fn kb_status(state: &ServerState) -> String {
         Ok(c) => c,
         Err(e) => return err_json(e, REM_KB_REINDEX),
     };
-    let scope = match resolve_library_scope(&db, &state.repository.root).await {
+    let root = crate::effective_repo::active_effective_repo(state).repo_root;
+    let scope = match resolve_library_scope(&db, &root).await {
         Ok(s) => s,
         Err(e) => return err_json(e, REM_KB_REINDEX),
     };
@@ -1297,12 +1321,43 @@ mod tests {
         let (tmp, repo) = one_doc_repo("# A\n## S\nbody\n").await;
         let db = VoxDb::open_memory().await.unwrap();
         let lex = tmp.path().join("lex");
+        let lock = kb_reindex_lock_for(&repo);
         {
-            let _held = KB_REINDEX_LOCK.lock().await;
+            let _held = lock.lock().await;
             let e = reindex_at(&db, &repo, &lex, None).await.unwrap_err();
             assert!(e.contains("already running"), "{e}");
         }
         assert!(reindex_at(&db, &repo, &lex, None).await.is_ok());
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn kb_reindex_locks_are_isolated_per_repo_root() {
+        let (tmp_a, repo_a) = one_doc_repo("# A\n## S\nalpha\n").await;
+        let (tmp_b, repo_b) = one_doc_repo("# B\n## S\nbeta\n").await;
+        let db = VoxDb::open_memory().await.unwrap();
+        let lex_a = tmp_a.path().join("lex_a");
+        let lex_b = tmp_b.path().join("lex_b");
+        let lock_a = kb_reindex_lock_for(&repo_a);
+        let lock_a_norm = kb_reindex_lock_for(&repo_a.join("../repo"));
+        assert!(
+            Arc::ptr_eq(&lock_a, &lock_a_norm),
+            "lexically equivalent repo_root paths must share the same lock"
+        );
+        let lock_b = kb_reindex_lock_for(&repo_b);
+        assert!(
+            !Arc::ptr_eq(&lock_a, &lock_b),
+            "distinct repositories must receive distinct reindex locks"
+        );
+        {
+            let _held_a = lock_a.lock().await;
+            let err_a = reindex_at(&db, &repo_a, &lex_a, None).await.unwrap_err();
+            assert!(err_a.contains("already running"), "{err_a}");
+            assert!(
+                reindex_at(&db, &repo_b, &lex_b, None).await.is_ok(),
+                "holding repo A reindex lock must not block repo B reindex"
+            );
+        }
     }
 
     #[tokio::test]

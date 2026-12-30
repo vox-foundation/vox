@@ -9,6 +9,10 @@ import {
   chatReducer,
   initialChatState,
 } from './chatCorrelation';
+import {
+  type NormalizedAgentEventFrame,
+  normalizeAgentEventFrame,
+} from './mapAgentEvent';
 
 export interface SessionChatStore {
   sessions: Record<string, ChatState>;
@@ -18,13 +22,69 @@ export interface SessionChatStore {
    *  submit that owns them resolves; replayed in `submitResolved`. Fixes
    *  the token-loss race where task_started precedes submitResolved. */
   pending: AgentEventFrame[];
+  /** Seen replay op_ids namespaced as `${repoOrScope}::${op_id}` to guarantee idempotent replay frame handling. */
+  seenReplayOpIds?: Record<string, true>;
+  /** Insertion-ordered ring tracking seen replay keys so eviction is FIFO instead of Object.keys numeric sort. */
+  seenReplayOpIdOrder?: string[];
 }
 
 export const initialSessionChatStore: SessionChatStore = {
   sessions: {},
   taskToSession: {},
   pending: [],
+  seenReplayOpIds: {},
+  seenReplayOpIdOrder: [],
 };
+
+const MAX_SEEN_REPLAY_OP_IDS = 500;
+
+function extractReplayKey(frame: NormalizedAgentEventFrame): string | undefined {
+  let opId: string | undefined;
+  if (frame.replay) {
+    opId = typeof frame.op_id === 'string' && frame.op_id.trim() ? frame.op_id.trim() : undefined;
+  } else {
+    const idStr = String(frame.id);
+    if (idStr.startsWith('replay:') && idStr.length > 'replay:'.length) {
+      const suffix = idStr.slice('replay:'.length).trim();
+      if (suffix && suffix.toLowerCase() !== 'undefined' && suffix.toLowerCase() !== 'nan') {
+        opId = suffix;
+      }
+    }
+  }
+  if (!opId) return undefined;
+  const rawScope =
+    typeof frame.repository_id === 'string' && frame.repository_id.trim()
+      ? frame.repository_id.trim()
+      : typeof frame.kind?.repository_id === 'string' && frame.kind.repository_id.trim()
+        ? frame.kind.repository_id.trim()
+        : 'default';
+  return `${rawScope}::${opId}`;
+}
+
+function recordReplayOpId(
+  seen: Record<string, true> | undefined,
+  order: string[] | undefined,
+  key: string,
+): { seenReplayOpIds: Record<string, true>; seenReplayOpIdOrder: string[] } {
+  const prevSeen = seen ?? {};
+  const prevOrder = order ?? (Object.keys(prevSeen).length > 0 ? Object.keys(prevSeen) : []);
+  if (prevSeen[key]) {
+    return { seenReplayOpIds: prevSeen, seenReplayOpIdOrder: prevOrder };
+  }
+  const nextOrder = [...prevOrder, key];
+  if (nextOrder.length > MAX_SEEN_REPLAY_OP_IDS) {
+    const trimmedOrder = nextOrder.slice(nextOrder.length - MAX_SEEN_REPLAY_OP_IDS);
+    const trimmedSeen: Record<string, true> = {};
+    for (const k of trimmedOrder) {
+      trimmedSeen[k] = true;
+    }
+    return { seenReplayOpIds: trimmedSeen, seenReplayOpIdOrder: trimmedOrder };
+  }
+  return {
+    seenReplayOpIds: { ...prevSeen, [key]: true },
+    seenReplayOpIdOrder: nextOrder,
+  };
+}
 
 /** Replay window for unroutable frames: anything older than this (relative
  *  to the newest buffered frame) is a lost cause, not a race, and is evicted. */
@@ -34,9 +94,16 @@ const PENDING_MAX_FRAMES = 200;
 /** Frame types that participate in the submit race and are worth holding. */
 const BUFFERABLE_TYPES = new Set(['token_streamed', 'task_started']);
 
-function bufferPending(pending: AgentEventFrame[], event: AgentEventFrame): AgentEventFrame[] {
-  const cutoff = event.timestamp_ms - PENDING_REPLAY_WINDOW_MS;
-  return [...pending.filter((f) => f.timestamp_ms >= cutoff), event].slice(-PENDING_MAX_FRAMES);
+function bufferPending(
+  pending: AgentEventFrame[],
+  norm: NormalizedAgentEventFrame,
+): AgentEventFrame[] {
+  const replayKey = extractReplayKey(norm);
+  if (replayKey && pending.some((f) => extractReplayKey(f as NormalizedAgentEventFrame) === replayKey)) {
+    return pending;
+  }
+  const cutoff = norm.timestamp_ms - PENDING_REPLAY_WINDOW_MS;
+  return [...pending.filter((f) => f.timestamp_ms >= cutoff), norm].slice(-PENDING_MAX_FRAMES);
 }
 
 export type SessionChatAction =
@@ -70,6 +137,35 @@ function withSession(
   };
 }
 
+/** Remove every `agent_id -> task_id` entry referencing `taskId`. */
+export function clearAgentMappingsForTask(
+  state: ChatState,
+  taskId: string | undefined,
+): ChatState {
+  if (!taskId) return state;
+  let changed = false;
+  const agentToTask: Record<string, string> = {};
+  for (const [agentId, mappedTaskId] of Object.entries(state.agentToTask)) {
+    if (mappedTaskId === taskId) {
+      changed = true;
+    } else {
+      agentToTask[agentId] = mappedTaskId;
+    }
+  }
+  return changed ? { ...state, agentToTask } : state;
+}
+
+/** Remove the `agent_id -> task_id` entry for `agentId`, if present. */
+export function clearAgentMapping(state: ChatState, agentId: unknown): ChatState {
+  if (agentId == null) return state;
+  const key = String(agentId);
+  if (!key || !(key in state.agentToTask)) return state;
+  const agentToTask = { ...state.agentToTask };
+  // toestub-ignore(vox/ui/layout-and-perf-hazards) -- shallow-clone key removal (not V8 dictionary-mode hot path)
+  delete agentToTask[key];
+  return { ...state, agentToTask };
+}
+
 /** Resolve which session should receive a live agent event. */
 export function resolveSessionForEvent(store: SessionChatStore, event: AgentEventFrame): string | undefined {
   const kind = event.kind ?? { type: 'unknown' };
@@ -77,14 +173,24 @@ export function resolveSessionForEvent(store: SessionChatStore, event: AgentEven
 
   if (
     type === 'task_started' ||
+    type === 'task_submitted' ||
     type === 'task_completed' ||
     type === 'task_failed' ||
+    type === 'task_cancelled' ||
     type === 'task_phase_changed'
   ) {
     const taskId = kind.task_id != null ? String(kind.task_id) : '';
     if (taskId && store.taskToSession[taskId]) return store.taskToSession[taskId];
     if (kind.session_id != null && String(kind.session_id)) return String(kind.session_id);
     if (taskId) return store.taskToSession[taskId];
+  }
+
+  if (
+    (type === 'tool_call_started' || type === 'tool_call_completed') &&
+    kind.session_id != null &&
+    String(kind.session_id)
+  ) {
+    return String(kind.session_id);
   }
 
   if (type === 'snapshot_captured' && kind.session_id != null && String(kind.session_id)) {
@@ -167,16 +273,35 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
     case 'failRun': {
       const sid = action.sessionId;
       const prev = ensureSession(store, sid);
-      const next = chatReducer(prev, {
+      const failed = chatReducer(prev, {
         type: 'failRun',
         runId: action.runId,
         error: action.error,
       });
+      const failedTaskIds = new Set<string>();
+      for (const [tid, rid] of Object.entries(prev.taskToRun)) {
+        if (rid === action.runId) failedTaskIds.add(tid);
+      }
+      for (const msg of failed.messages) {
+        if (msg.role === 'assistant' && msg.runId === action.runId && msg.taskId) {
+          failedTaskIds.add(msg.taskId);
+        }
+      }
+      let next = failed;
+      for (const tid of failedTaskIds) {
+        next = clearAgentMappingsForTask(next, tid);
+      }
       return withSession(store, sid, next);
     }
 
     case 'agentEvent': {
-      const kind = action.event.kind ?? { type: 'unknown' };
+      const normalized = normalizeAgentEventFrame(action.event);
+      const replayKey = extractReplayKey(normalized);
+      if (replayKey && store.seenReplayOpIds?.[replayKey]) {
+        return store;
+      }
+
+      const kind = normalized.kind;
       let taskToSession = store.taskToSession;
       if (kind.type === 'task_started' && kind.task_id != null) {
         const taskId = String(kind.task_id);
@@ -190,20 +315,50 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
       }
 
       const base = { ...store, taskToSession };
-      const sessionId = resolveSessionForEvent(base, action.event);
+      const sessionId = resolveSessionForEvent(base, normalized);
       if (!sessionId) {
         // Race: token_streamed/task_started can precede submitResolved (no
         // task→session mapping yet, no session_id on the frame). Buffer
         // instead of dropping; `submitResolved` replays the queue.
         if (BUFFERABLE_TYPES.has(kind.type)) {
-          return { ...base, pending: bufferPending(base.pending, action.event) };
+          return { ...base, pending: bufferPending(base.pending, normalized) };
+        }
+        if (replayKey) {
+          const recorded = recordReplayOpId(base.seenReplayOpIds, base.seenReplayOpIdOrder, replayKey);
+          return { ...base, ...recorded };
         }
         return base;
       }
 
-      const prev = ensureSession(base, sessionId);
-      const next = chatReducer(prev, { type: 'agentEvent', event: action.event });
-      return withSession(base, sessionId, next);
+      const withSeen = replayKey
+        ? {
+            ...base,
+            ...recordReplayOpId(base.seenReplayOpIds, base.seenReplayOpIdOrder, replayKey),
+          }
+        : base;
+
+      const prev = ensureSession(withSeen, sessionId);
+      let next = chatReducer(prev, { type: 'agentEvent', event: normalized });
+      if (
+        kind.type === 'task_failed' ||
+        kind.type === 'task_cancelled' ||
+        kind.type === 'task_completed'
+      ) {
+        if (kind.task_id != null) {
+          next = clearAgentMappingsForTask(next, String(kind.task_id));
+        }
+        if (kind.agent_id != null) {
+          next = clearAgentMapping(next, kind.agent_id);
+        }
+      } else if (kind.type === 'tool_timed_out') {
+        if (kind.agent_id != null) {
+          next = clearAgentMapping(next, kind.agent_id);
+        }
+        if (kind.task_id != null) {
+          next = clearAgentMappingsForTask(next, String(kind.task_id));
+        }
+      }
+      return withSession(withSeen, sessionId, next);
     }
 
     case 'chatPending': {
@@ -233,10 +388,71 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
     case 'hydrate': {
       const sid = action.sessionId;
       const existing = store.sessions[sid];
-      if (existing && existing.messages.length > 0) return store;
+      if (!existing || existing.messages.length === 0) {
+        return withSession(store, sid, {
+          ...initialChatState,
+          messages: action.messages,
+        });
+      }
+      const seenDbIds = new Set<string>();
+      const dbRoleTaskIds = new Set<string>();
+      const dbRoleTextKeys = new Set<string>();
+      const dbMessages: ChatMessage[] = [];
+      const roleTaskKey = (role: string, taskId: string) => `${role}\u0000${taskId}`;
+      const roleTextKey = (role: string, text: string) => `${role}\u0000${text.trim()}`;
+
+      for (const msg of action.messages) {
+        if (seenDbIds.has(msg.id)) continue;
+        seenDbIds.add(msg.id);
+        dbMessages.push(msg);
+        if (msg.taskId) {
+          dbRoleTaskIds.add(roleTaskKey(msg.role, String(msg.taskId)));
+        }
+        const text = msg.text.trim();
+        if (text) {
+          dbRoleTextKeys.add(roleTextKey(msg.role, text));
+        }
+        const err = msg.error?.trim();
+        if (err) {
+          dbRoleTextKeys.add(roleTextKey(msg.role, err));
+        }
+      }
+
+      const matchesDb = (m: ChatMessage): boolean => {
+        if (seenDbIds.has(m.id)) return true;
+        if (m.taskId && dbRoleTaskIds.has(roleTaskKey(m.role, String(m.taskId)))) {
+          return true;
+        }
+        const text = m.text.trim();
+        if (text && dbRoleTextKeys.has(roleTextKey(m.role, text))) {
+          return true;
+        }
+        const err = m.error?.trim();
+        if (err && dbRoleTextKeys.has(roleTextKey(m.role, err))) {
+          return true;
+        }
+        return false;
+      };
+
+      const isRetainableLocal = (m: ChatMessage) =>
+        m.status === 'done' ||
+        m.status === 'pending' ||
+        m.status === 'streaming' ||
+        m.status === 'failed' ||
+        Boolean(m.error);
+
+      const localOnly: ChatMessage[] = [];
+      const seenLocalIds = new Set<string>();
+      for (const msg of existing.messages) {
+        if (seenLocalIds.has(msg.id) || matchesDb(msg)) continue;
+        if (isRetainableLocal(msg)) {
+          seenLocalIds.add(msg.id);
+          localOnly.push(msg);
+        }
+      }
       return withSession(store, sid, {
-        ...initialChatState,
-        messages: action.messages,
+        ...existing,
+        messages: [...dbMessages, ...localOnly],
       });
     }
 

@@ -281,6 +281,23 @@ pub(crate) fn extract_normalized_paths_from_args(args: &serde_json::Value) -> Ve
     out
 }
 
+/// Partition a `read_tool_memo` key by effective repository id so switching target repo
+/// never serves stale memoized reads from another repository.
+#[must_use]
+pub(crate) fn read_memo_key_for_repo(
+    effective_repo_id: &str,
+    tool_name: &str,
+    canonical_args_json: String,
+) -> (String, String) {
+    let repo = effective_repo_id.trim();
+    let scoped_tool = if repo.is_empty() {
+        tool_name.to_string()
+    } else {
+        format!("{repo}::{tool_name}")
+    };
+    (scoped_tool, canonical_args_json)
+}
+
 /// Phase 160 (`SOTA-PATH-MEMO-02..03`): Path-scoped invalidation of `read_tool_memo` when a write tool executes.
 /// Evicts only memo entries referencing the written path(s) (or non-path-scoped workspace tools like `vox_repo_status`),
 /// preserving memoized reads of unrelated files. Falls back to full clear when the write tool has no extractable path.
@@ -288,17 +305,42 @@ pub(crate) fn invalidate_read_memo_for_write(
     memo: &mut std::collections::HashMap<(String, String), (usize, String, String)>,
     write_args: &serde_json::Value,
 ) -> usize {
+    invalidate_read_memo_for_write_in_repo(memo, "", write_args)
+}
+
+/// Repo-partitioned variant of [`invalidate_read_memo_for_write`]: when `effective_repo_id`
+/// is non-empty, only entries scoped to `"{effective_repo_id}::"` are evicted.
+pub(crate) fn invalidate_read_memo_for_write_in_repo(
+    memo: &mut std::collections::HashMap<(String, String), (usize, String, String)>,
+    effective_repo_id: &str,
+    write_args: &serde_json::Value,
+) -> usize {
     if memo.is_empty() {
         return 0;
     }
+    let repo = effective_repo_id.trim();
+    let prefix = if repo.is_empty() {
+        None
+    } else {
+        Some(format!("{repo}::"))
+    };
     let write_paths = extract_normalized_paths_from_args(write_args);
     if write_paths.is_empty() {
-        let count = memo.len();
-        memo.clear();
-        return count;
+        let before = memo.len();
+        if let Some(ref p) = prefix {
+            memo.retain(|(tool_key, _), _| !tool_key.starts_with(p));
+        } else {
+            memo.clear();
+        }
+        return before.saturating_sub(memo.len());
     }
     let before = memo.len();
-    memo.retain(|(_tool_name, canon_args_str), _| {
+    memo.retain(|(tool_key, canon_args_str), _| {
+        if let Some(ref p) = prefix
+            && !tool_key.starts_with(p)
+        {
+            return true;
+        }
         let Ok(parsed_args) = serde_json::from_str::<serde_json::Value>(canon_args_str) else {
             return false;
         };
@@ -419,4 +461,30 @@ pub(crate) const fn should_deescalate_repair_cascade(
     iter_all_calls_clean: bool,
 ) -> bool {
     was_escalated_at_iter_start && iter_all_calls_clean
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_tool_memo_is_partitioned_by_effective_repo_id() {
+        let args = canonicalize_tool_args_json(&serde_json::json!({"path": "src/lib.rs"}));
+        let key_a = read_memo_key_for_repo("repo-a", "vox_read_file", args.clone());
+        let key_b = read_memo_key_for_repo("repo-b", "vox_read_file", args.clone());
+        assert_ne!(key_a, key_b);
+
+        let mut memo = std::collections::HashMap::new();
+        memo.insert(key_a.clone(), (0usize, "ha".to_string(), "a".to_string()));
+        memo.insert(key_b.clone(), (0usize, "hb".to_string(), "b".to_string()));
+
+        let evicted = invalidate_read_memo_for_write_in_repo(
+            &mut memo,
+            "repo-a",
+            &serde_json::json!({"path": "./src/lib.rs"}),
+        );
+        assert_eq!(evicted, 1);
+        assert!(!memo.contains_key(&key_a));
+        assert!(memo.contains_key(&key_b));
+    }
 }

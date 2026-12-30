@@ -65,7 +65,8 @@ impl FileLockManager {
                 LockKindRow::Exclusive => LockKind::Exclusive,
                 LockKindRow::SharedRead => LockKind::SharedRead,
             };
-            let path = std::path::PathBuf::from(&row.path);
+            let path =
+                super::canonical_repo_lock_key(&self.repository_id, None, Path::new(&row.path));
             let lock = FileLock {
                 path: path.clone(),
                 kind,
@@ -93,12 +94,13 @@ impl FileLockManager {
     ) -> Result<(), LockConflict> {
         // In-memory check first.
         self.try_acquire(path, agent, kind)?;
+        let key = super::canonical_repo_lock_key(&self.repository_id, None, path);
 
         // Write through to DB when configured.
         if let Some(db) = &self.db {
             let ts = now_ms();
             let row = VcsLockRow {
-                path: path.to_string_lossy().into_owned(),
+                path: key.to_string_lossy().into_owned(),
                 kind: match kind {
                     LockKind::Exclusive => LockKindRow::Exclusive,
                     LockKind::SharedRead => LockKindRow::SharedRead,
@@ -112,7 +114,7 @@ impl FileLockManager {
                 fence_token: 0,
             };
             if let Err(e) = db.mesh_locks_upsert(&row).await {
-                tracing::warn!(path = %path.display(), error = %e, "write-through DB upsert failed");
+                tracing::warn!(path = %key.display(), error = %e, "write-through DB upsert failed");
             }
         }
         Ok(())
@@ -121,13 +123,14 @@ impl FileLockManager {
     /// Release a lock and write the deletion through to the DB (if configured).
     pub async fn release_persisted(&self, path: &Path, agent: AgentId) {
         self.release(path, agent);
+        let key = super::canonical_repo_lock_key(&self.repository_id, None, path);
 
         if let Some(db) = &self.db
             && let Err(e) = db
-                .mesh_locks_release(&path.to_string_lossy(), &self.node_id)
+                .mesh_locks_release(&key.to_string_lossy(), &self.node_id)
                 .await
         {
-            tracing::warn!(path = %path.display(), error = %e, "write-through DB release failed");
+            tracing::warn!(path = %key.display(), error = %e, "write-through DB release failed");
         }
     }
 }

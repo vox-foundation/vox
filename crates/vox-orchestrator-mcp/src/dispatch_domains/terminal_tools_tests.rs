@@ -3,6 +3,7 @@ use crate::handle_tool_call_with_mode as call_mode;
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::{from_value as fv, json};
+use std::path::PathBuf;
 use std::sync::Arc;
 use vox_orchestrator::ApprovalOutcome;
 use vox_orchestrator::terminal_bridge::{

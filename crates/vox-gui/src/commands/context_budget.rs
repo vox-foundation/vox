@@ -33,11 +33,74 @@ pub struct SessionContextPinDto {
     pub label: String,
     #[serde(default)]
     pub scope: Option<String>,
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub value: Option<String>,
+}
+
+impl SessionContextPinDto {
+    /// Normalize `kind` and `value`, inferring from `label` prefixes (`@kb:`, `@rule:`, `@file:`)
+    /// or path-like labels when `value` is absent/blank, falling back to `self.id`.
+    pub fn normalized(mut self) -> Self {
+        let explicit_kind = self
+            .kind
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let explicit_value = self
+            .value
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let (kind, value) = if let Some(value) = explicit_value {
+            (explicit_kind.unwrap_or_else(|| "file".to_string()), value)
+        } else {
+            let lbl = self.label.trim();
+            let id_trimmed = self.id.trim();
+            if let Some(rest) = lbl
+                .strip_prefix("@kb:")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                ("kb".to_string(), rest.to_string())
+            } else if let Some(rest) = lbl
+                .strip_prefix("@rule:")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                ("rule".to_string(), rest.to_string())
+            } else if let Some(rest) = lbl
+                .strip_prefix("@file:")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                ("file".to_string(), rest.to_string())
+            } else if lbl.contains('/') || lbl.contains('.') {
+                let kind = explicit_kind.unwrap_or_else(|| "file".to_string());
+                if id_trimmed.contains('/') && !lbl.contains('/') {
+                    (kind, self.id.clone())
+                } else {
+                    (kind, lbl.to_string())
+                }
+            } else {
+                (
+                    explicit_kind.unwrap_or_else(|| "file".to_string()),
+                    self.id.clone(),
+                )
+            }
+        };
+        self.kind = Some(kind);
+        self.value = Some(value);
+        self
+    }
 }
 
 /// Real-time session chat posture persisted across turns so knob adjustments
 /// immediately govern all future chat interactions, plans, and background tasks.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionChatPostureDto {
     #[serde(default)]
     pub clutch: Option<String>,
@@ -65,6 +128,17 @@ pub struct SessionChatPostureDto {
     pub target_profile: Option<String>,
     #[serde(default)]
     pub spoke_policy: Option<String>,
+    #[serde(default)]
+    pub sampling_temp: Option<f64>,
+    #[serde(default)]
+    pub grounding_floor: Option<u8>,
+}
+
+pub(crate) fn strategy_pref_key(session_id: Option<&str>) -> String {
+    match session_id.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(sid) => format!("{STRATEGY_PREF_KEY}.{sid}"),
+        None => STRATEGY_PREF_KEY.to_string(),
+    }
 }
 pub(crate) fn pins_pref_key(session_id: Option<&str>) -> String {
     match session_id.map(str::trim).filter(|s| !s.is_empty()) {
@@ -103,11 +177,9 @@ pub(crate) async fn set_strategy_impl<B: BackendCalls>(
     ) {
         return Err(format!("invalid compaction strategy: {strategy}"));
     }
+    let key = strategy_pref_key(session_id.as_deref());
     let env = b
-        .call_tool(
-            PREF_SET_TOOL,
-            json!({ "key": STRATEGY_PREF_KEY, "value": normalized }),
-        )
+        .call_tool(PREF_SET_TOOL, json!({ "key": key, "value": normalized }))
         .await?;
     let _ = tool_data::<String>(PREF_SET_TOOL, env)?;
     let mut budget = context_budget_impl(b, session_id).await?;
@@ -123,9 +195,13 @@ pub(crate) async fn get_pins_impl<B: BackendCalls>(
     let env = b.call_tool(PREF_GET_TOOL, json!({ "key": key })).await?;
     let raw = tool_data::<Option<String>>(PREF_GET_TOOL, env)?;
     match raw {
-        Some(s) if !s.trim().is_empty() => {
-            serde_json::from_str(&s).map_err(|e| format!("get_session_context_pins: bad json: {e}"))
-        }
+        Some(s) if !s.trim().is_empty() => serde_json::from_str::<Vec<SessionContextPinDto>>(&s)
+            .map(|pins| {
+                pins.into_iter()
+                    .map(SessionContextPinDto::normalized)
+                    .collect()
+            })
+            .map_err(|e| format!("get_session_context_pins: bad json: {e}")),
         _ => Ok(Vec::new()),
     }
 }
@@ -135,6 +211,10 @@ pub(crate) async fn set_pins_impl<B: BackendCalls>(
     session_id: Option<String>,
     pins: Vec<SessionContextPinDto>,
 ) -> Result<Vec<SessionContextPinDto>, String> {
+    let pins: Vec<SessionContextPinDto> = pins
+        .into_iter()
+        .map(SessionContextPinDto::normalized)
+        .collect();
     let key = pins_pref_key(session_id.as_deref());
     let serialized =
         serde_json::to_string(&pins).map_err(|e| format!("set_session_context_pins: {e}"))?;
@@ -182,32 +262,18 @@ pub(crate) async fn set_posture_impl<B: BackendCalls>(
     let serialized =
         serde_json::to_string(&posture).map_err(|e| format!("set_session_chat_posture: {e}"))?;
     let env = b
-        .call_tool(
-            PREF_SET_TOOL,
-            json!({ "key": key.clone(), "value": serialized.clone() }),
-        )
+        .call_tool(PREF_SET_TOOL, json!({ "key": key, "value": serialized }))
         .await?;
     let _ = tool_data::<String>(PREF_SET_TOOL, env)?;
-    if key != "gui.chat_posture.default" {
-        let env_default = b
-            .call_tool(
-                PREF_SET_TOOL,
-                json!({ "key": "gui.chat_posture.default", "value": serialized }),
-            )
-            .await?;
-        let _ = tool_data::<String>(PREF_SET_TOOL, env_default)?;
-    }
     if let Some(strat) = posture
         .compaction_strategy
         .as_deref()
         .map(str::trim)
         .filter(|s| matches!(*s, "balanced" | "aggressive" | "conservative"))
     {
+        let strat_key = strategy_pref_key(session_id.as_deref());
         let _ = b
-            .call_tool(
-                PREF_SET_TOOL,
-                json!({ "key": STRATEGY_PREF_KEY, "value": strat }),
-            )
+            .call_tool(PREF_SET_TOOL, json!({ "key": strat_key, "value": strat }))
             .await;
     }
     Ok(posture)
@@ -402,11 +468,123 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(updated.strategy, "aggressive");
+        assert_eq!(
+            strategy_pref_key(Some("chat:1")),
+            "gui.context_budget.strategy.chat:1"
+        );
+        assert_eq!(strategy_pref_key(Some("   ")), STRATEGY_PREF_KEY);
+        assert_eq!(strategy_pref_key(None), STRATEGY_PREF_KEY);
+        let calls = b.calls();
+        assert_eq!(calls[0].0, format!("tool:{PREF_SET_TOOL}"));
+        assert_eq!(calls[0].1["key"], "gui.context_budget.strategy.chat:1");
         assert!(
             set_strategy_impl(&b, None, "invalid-strategy".into())
                 .await
                 .is_err()
         );
+    }
+
+    #[test]
+    fn session_context_pin_normalized_defaults_blank_or_missing_fields() {
+        let legacy: SessionContextPinDto =
+            serde_json::from_str(r#"{"id":"src/main.rs","label":"main.rs"}"#).unwrap();
+        let norm = legacy.normalized();
+        assert_eq!(norm.kind.as_deref(), Some("file"));
+        assert_eq!(norm.value.as_deref(), Some("src/main.rs"));
+
+        let blank = SessionContextPinDto {
+            id: "doc-7".into(),
+            label: "Doc 7".into(),
+            scope: None,
+            kind: Some("   ".into()),
+            value: Some("".into()),
+        }
+        .normalized();
+        assert_eq!(blank.kind.as_deref(), Some("file"));
+        assert_eq!(blank.value.as_deref(), Some("doc-7"));
+
+        let explicit = SessionContextPinDto {
+            id: "ctx-2".into(),
+            label: "rule".into(),
+            scope: None,
+            kind: Some(" rule ".into()),
+            value: Some(" always-verify ".into()),
+        }
+        .normalized();
+        assert_eq!(explicit.kind.as_deref(), Some("rule"));
+        assert_eq!(explicit.value.as_deref(), Some("always-verify"));
+    }
+
+    #[test]
+    fn session_context_pin_normalized_infers_from_label_prefixes_and_paths() {
+        let kb = SessionContextPinDto {
+            id: "ctx-1".into(),
+            label: "@kb:where-things-live.md".into(),
+            scope: None,
+            kind: None,
+            value: None,
+        }
+        .normalized();
+        assert_eq!(kb.kind.as_deref(), Some("kb"));
+        assert_eq!(kb.value.as_deref(), Some("where-things-live.md"));
+
+        let rule = SessionContextPinDto {
+            id: "ctx-2".into(),
+            label: " @rule:no-unwrap ".into(),
+            scope: None,
+            kind: Some("  ".into()),
+            value: Some("  ".into()),
+        }
+        .normalized();
+        assert_eq!(rule.kind.as_deref(), Some("rule"));
+        assert_eq!(rule.value.as_deref(), Some("no-unwrap"));
+
+        let file_prefix = SessionContextPinDto {
+            id: "ctx-3".into(),
+            label: "@file:crates/vox-gui/src/lib.rs".into(),
+            scope: None,
+            kind: None,
+            value: None,
+        }
+        .normalized();
+        assert_eq!(file_prefix.kind.as_deref(), Some("file"));
+        assert_eq!(
+            file_prefix.value.as_deref(),
+            Some("crates/vox-gui/src/lib.rs")
+        );
+
+        let path_label = SessionContextPinDto {
+            id: "ctx-4".into(),
+            label: "docs/arch.md".into(),
+            scope: None,
+            kind: None,
+            value: None,
+        }
+        .normalized();
+        assert_eq!(path_label.kind.as_deref(), Some("file"));
+        assert_eq!(path_label.value.as_deref(), Some("docs/arch.md"));
+
+        let healed = SessionContextPinDto {
+            id: "ctx-5".into(),
+            label: "@kb:repaired.md".into(),
+            scope: None,
+            kind: Some("file".into()),
+            value: None,
+        }
+        .normalized();
+        assert_eq!(healed.kind.as_deref(), Some("kb"));
+        assert_eq!(healed.value.as_deref(), Some("repaired.md"));
+
+        let empty_prefix = SessionContextPinDto {
+            id: "ctx-6".into(),
+            label: "@kb:   ".into(),
+            scope: None,
+            kind: None,
+            value: None,
+        }
+        .normalized();
+        assert_eq!(empty_prefix.kind.as_deref(), Some("file"));
+        assert_eq!(empty_prefix.value.as_deref(), Some("ctx-6"));
     }
 
     #[tokio::test]
@@ -415,7 +593,10 @@ mod tests {
             id: "ctx-1".into(),
             label: "@kb:where-things-live.md".into(),
             scope: Some("RRF 0.98".into()),
+            kind: None,
+            value: None,
         }];
+        let expected = vec![pins[0].clone().normalized()];
         let raw_json = serde_json::to_string(&pins).unwrap();
         let b = FakeBackend::new()
             .on_tool(
@@ -426,12 +607,14 @@ mod tests {
                 PREF_GET_TOOL,
                 Ok(json!({ "success": true, "data": raw_json })),
             );
-        let saved = set_pins_impl(&b, Some("chat:1".into()), pins.clone())
+        let saved = set_pins_impl(&b, Some("chat:1".into()), pins)
             .await
             .unwrap();
-        assert_eq!(saved, pins);
+        assert_eq!(saved, expected);
+        assert_eq!(saved[0].kind.as_deref(), Some("kb"));
+        assert_eq!(saved[0].value.as_deref(), Some("where-things-live.md"));
         let loaded = get_pins_impl(&b, Some("chat:1".into())).await.unwrap();
-        assert_eq!(loaded, pins);
+        assert_eq!(loaded, expected);
         assert_eq!(
             pins_pref_key(Some("chat:1")),
             "gui.session_context_pins.chat:1"
@@ -440,7 +623,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn session_chat_posture_round_trips_and_syncs_default_and_strategy() {
+    async fn session_chat_posture_round_trips_without_clobbering_default_or_global_strategy() {
         let posture = SessionChatPostureDto {
             clutch: Some("free".into()),
             risk: Some("low".into()),
@@ -455,16 +638,14 @@ mod tests {
             cv_max_passes: Some(2),
             target_profile: Some("python".into()),
             spoke_policy: Some("base_plus_harness".into()),
+            sampling_temp: Some(0.35),
+            grounding_floor: Some(75),
         };
         let raw_json = serde_json::to_string(&posture).unwrap();
         let b = FakeBackend::new()
             .on_tool(
                 PREF_SET_TOOL,
                 Ok(json!({ "success": true, "data": "saved" })),
-            )
-            .on_tool(
-                PREF_SET_TOOL,
-                Ok(json!({ "success": true, "data": "saved-default" })),
             )
             .on_tool(
                 PREF_SET_TOOL,
@@ -478,6 +659,19 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(saved, posture);
+        let written_keys: Vec<String> = b
+            .calls()
+            .into_iter()
+            .filter(|(tool, _)| tool == &format!("tool:{PREF_SET_TOOL}"))
+            .filter_map(|(_, args)| args.get("key").and_then(|v| v.as_str()).map(String::from))
+            .collect();
+        assert_eq!(
+            written_keys,
+            vec![
+                "gui.chat_posture.chat:42".to_string(),
+                "gui.context_budget.strategy.chat:42".to_string(),
+            ]
+        );
         let loaded = get_posture_impl(&b, Some("chat:42".into())).await.unwrap();
         assert_eq!(loaded, posture);
         assert_eq!(

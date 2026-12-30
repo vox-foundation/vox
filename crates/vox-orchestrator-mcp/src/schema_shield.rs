@@ -361,8 +361,8 @@ fn finalize_failure(
     }
 }
 
-/// Ambient keys that `dispatch` reads on every tool call (attribution / tracing); never schema drift.
-const DISPATCH_META_KEYS: [&str; 7] = [
+/// Ambient keys that `dispatch` reads on every tool call (attribution / tracing / repo routing); never schema drift.
+const DISPATCH_META_KEYS: [&str; 10] = [
     "agent_id",
     "session_id",
     "user_id",
@@ -370,6 +370,9 @@ const DISPATCH_META_KEYS: [&str; 7] = [
     "correlation_id",
     "task_id",
     "parent_task_id",
+    "project_id",
+    "repository_id",
+    "repo_root",
 ];
 
 /// Validate `args` for `tool_name` against the registry + [`crate::input_schemas::tool_input_schema`],
@@ -518,7 +521,6 @@ pub fn validate_or_build_one_shot_repair(
                 if key == "__schemashield_enforce"
                     || key == "__schemashield_attempt"
                     || key == "__rule_of_2_session"
-                    || DISPATCH_META_KEYS.contains(&key.as_str())
                 {
                     continue;
                 }
@@ -539,6 +541,22 @@ pub fn validate_or_build_one_shot_repair(
                             actual: Some(actual),
                             suggestion: None,
                             message: msg,
+                        });
+                    }
+                } else if DISPATCH_META_KEYS.contains(&key.as_str()) {
+                    if matches!(key.as_str(), "project_id" | "repository_id" | "repo_root")
+                        && !(val.is_string() || val.is_null())
+                    {
+                        let actual = json_type_name(val).to_string();
+                        errors.push(SchemaShieldFieldError {
+                            kind: "wrong_type".to_string(),
+                            field: key.clone(),
+                            expected: Some("string|null".to_string()),
+                            actual: Some(actual.clone()),
+                            suggestion: None,
+                            message: format!(
+                                "Field '{key}' has invalid value/type (expected string|null, got {actual})."
+                            ),
                         });
                     }
                 } else if !allow_additional {
@@ -804,5 +822,111 @@ mod tests {
             &json!(2),
             &json!({"allOf": [{"type": "integer", "minimum": 1}, {"maximum": 3}]})
         ));
+    }
+
+    #[test]
+    fn dispatch_repo_meta_keys_validate_without_overriding_declared_schema() {
+        // vox_plan does not declare project_id/repository_id/repo_root: strings and null pass.
+        assert_eq!(
+            validate_or_build_one_shot_repair(
+                "vox_plan",
+                &json!({
+                    "goal": "audit",
+                    "project_id": "alpha",
+                    "repository_id": "repo-a",
+                    "repo_root": null
+                }),
+                TOOL_REGISTRY,
+                0,
+            ),
+            SchemaShieldOutcome::Valid
+        );
+        // Non-string/non-null repo meta key fails with wrong_type.
+        match validate_or_build_one_shot_repair(
+            "vox_plan",
+            &json!({ "goal": "audit", "project_id": 42 }),
+            TOOL_REGISTRY,
+            0,
+        ) {
+            SchemaShieldOutcome::OneShotConstrainedRepair {
+                error_card_json, ..
+            } => {
+                let card: CanonicalToolCard =
+                    serde_json::from_value(error_card_json).expect("deserialize card");
+                assert!(card.errors.iter().any(|e| {
+                    e.kind == "wrong_type"
+                        && e.field == "project_id"
+                        && e.expected.as_deref() == Some("string|null")
+                }));
+            }
+            other => panic!("expected OneShotConstrainedRepair, got {other:?}"),
+        }
+
+        // vox_git_diff allows string/null repo selectors and rejects wrong types.
+        assert_eq!(
+            validate_or_build_one_shot_repair(
+                "vox_git_diff",
+                &json!({ "path": "src/lib.rs", "repository_id": "repo-a", "repo_root": "/tmp/a" }),
+                TOOL_REGISTRY,
+                0,
+            ),
+            SchemaShieldOutcome::Valid
+        );
+        match validate_or_build_one_shot_repair(
+            "vox_git_diff",
+            &json!({ "repo_root": true }),
+            TOOL_REGISTRY,
+            0,
+        ) {
+            SchemaShieldOutcome::OneShotConstrainedRepair {
+                error_card_json, ..
+            } => {
+                let card: CanonicalToolCard =
+                    serde_json::from_value(error_card_json).expect("deserialize card");
+                assert!(card.errors.iter().any(|e| {
+                    e.kind == "wrong_type"
+                        && e.field == "repo_root"
+                        && e.expected.as_deref() == Some("string|null")
+                }));
+            }
+            other => panic!("expected OneShotConstrainedRepair, got {other:?}"),
+        }
+
+        // vox_project_capsule_upsert declares project_id as non-null string: schema wins over meta rule.
+        match validate_or_build_one_shot_repair(
+            "vox_project_capsule_upsert",
+            &json!({
+                "project_id": null,
+                "slug": "alpha",
+                "display_name": "Alpha",
+                "priority_tier": "foreground_interactive",
+                "repo_bindings": [{
+                    "repository_id": "repo-a",
+                    "root_path": "/tmp/a",
+                    "access_mode": "read_only",
+                    "integration_bookmark": "main"
+                }],
+                "scoped_instructions": "",
+                "pinned_kb_shards": [],
+                "protected_bookmarks": [],
+                "created_at_ms": 1
+            }),
+            TOOL_REGISTRY,
+            0,
+        ) {
+            SchemaShieldOutcome::OneShotConstrainedRepair {
+                error_card_json, ..
+            } => {
+                let card: CanonicalToolCard =
+                    serde_json::from_value(error_card_json).expect("deserialize card");
+                assert!(card.errors.iter().any(|e| {
+                    e.kind == "wrong_type"
+                        && e.field == "project_id"
+                        && e.expected.as_deref() == Some("string")
+                        && e.actual.as_deref() == Some("null")
+                }));
+            }
+            other => panic!("expected OneShotConstrainedRepair, got {other:?}"),
+        }
     }
 }

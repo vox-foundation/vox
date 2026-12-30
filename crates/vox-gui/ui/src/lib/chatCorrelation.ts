@@ -38,7 +38,22 @@ export interface ChatMessage {
   events?: TurnEventDto[];
   /** Routing/cascade provenance for this assistant reply. */
   provenance?: ChatTurnProvenanceDto | null;
+  /** Compaction audit receipt when reported by the reply or hydrated metadata. */
+  compactionAudit?: TurnCompactionAudit | null;
+  /** Posture audit receipt when reported by the reply or hydrated metadata. */
+  postureAudit?: TurnPostureAudit | null;
 }
+
+/** Lightweight optional compaction audit receipt from a `chat_turn` reply. */
+export interface TurnCompactionAudit {
+  compacted?: boolean;
+  summarizer_model?: string | null;
+  summarizer_fallback?: boolean;
+  prefix_stable?: boolean;
+}
+
+/** Lightweight optional posture audit receipt from a `chat_turn` reply. */
+export type TurnPostureAudit = Record<string, unknown>;
 
 /** How long an assistant bubble may sit in `pending` before the client-side
  *  watchdog flips it to `failed`. Nothing server-side ever expires a pending
@@ -314,6 +329,39 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           const error = typeof kind.error === 'string' ? kind.error : undefined;
           const next = mapAssistant(state, runId, (m) => ({ ...m, status: 'failed', error }));
           return evictAgentToTask(next, kind.agent_id);
+        }
+        case 'task_cancelled': {
+          const taskId = kind.task_id != null ? String(kind.task_id) : '';
+          const runId = taskId ? state.taskToRun[taskId] : undefined;
+          const reason =
+            typeof kind.reason === 'string' && kind.reason.trim()
+              ? kind.reason.trim()
+              : typeof kind.error === 'string' && kind.error.trim()
+                ? kind.error.trim()
+                : 'Task cancelled';
+          let next = mapAssistant(state, runId, (m) =>
+            m.status === 'pending' || m.status === 'streaming'
+              ? { ...m, status: 'failed', error: reason }
+              : m,
+          );
+          if (kind.agent_id != null) {
+            next = evictAgentToTask(next, kind.agent_id);
+          }
+          if (taskId) {
+            let changed = false;
+            const agentToTask: Record<string, string> = {};
+            for (const [aid, tid] of Object.entries(next.agentToTask)) {
+              if (tid === taskId) {
+                changed = true;
+              } else {
+                agentToTask[aid] = tid;
+              }
+            }
+            if (changed) {
+              next = { ...next, agentToTask };
+            }
+          }
+          return next;
         }
         case 'grounding_check_completed': {
           const runId = state.taskToRun[String(kind.task_id)];

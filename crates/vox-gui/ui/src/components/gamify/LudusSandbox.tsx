@@ -2315,7 +2315,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                   onClick={() => {
                     setDevActionReceipt(`Running vox audit core (${crateName})`);
                     void voxTransport.executeCommand(['audit', 'core'], {}).catch((err) => {
-                      setDevActionReceipt(`Audit failed for ${crateName}: ${err instanceof Error ? err.message : String(err)}`);
+                      setDevActionReceipt(`Audit failed for ${crateName}: ${sanitizeErrorForToast(err)}`);
                     });
                   }}
                   className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
@@ -2328,7 +2328,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                   onClick={() => {
                     setDevActionReceipt(`Running vox audit code (${crateName})`);
                     void voxTransport.executeCommand(['audit', 'code'], {}).catch((err) => {
-                      setDevActionReceipt(`Audit failed for ${crateName}: ${err instanceof Error ? err.message : String(err)}`);
+                      setDevActionReceipt(`Audit failed for ${crateName}: ${sanitizeErrorForToast(err)}`);
                     });
                   }}
                   className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(() => Promise.resolve()) }));
 
 import { PlanPanel } from './PlanPanel';
+import { __resetTaskLedgerForTests, recordTaskLedgerOp } from '../../../lib/taskLedgerSync';
 import { invoke } from '@tauri-apps/api/core';
 
 const nodes = [
@@ -16,6 +17,7 @@ const nodes = [
 describe('PlanPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    __resetTaskLedgerForTests();
   });
 
   it('renders each node with a status-appropriate visual state', () => {
@@ -102,21 +104,42 @@ describe('PlanPanel', () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
-  it('allows adding a standalone to-do step even when planSessionId starts null and toggling/removing steps', () => {
+  it('allows adding a standalone to-do step even when planSessionId starts null and toggling/removing steps', async () => {
+    vi.mocked(invoke).mockImplementation((cmd: string) => {
+      if (cmd === 'hopper_submit') {
+        return Promise.resolve({
+          item_id: 'h-standalone-1',
+          intent: 'local standalone step',
+          priority: 2,
+          state: 'inbox',
+          task_id: 1,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
     render(<PlanPanel planSessionId={null} planVersion={null} nodes={[]} />);
     expect(screen.getByText(/no to-dos yet/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /\+ add step/i }));
     const input = screen.getByPlaceholderText(/new step/i);
     fireEvent.change(input, { target: { value: 'local standalone step' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByDisplayValue('local standalone step')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByDisplayValue('local standalone step')).toBeInTheDocument());
     expect(invoke).toHaveBeenCalledWith('hopper_submit', {
       intent: 'local standalone step',
       affinity: [],
     });
+
+    fireEvent.click(screen.getByTestId('plan-node-toggle-h-standalone-1'));
+    expect(invoke).toHaveBeenCalledWith('hopper_mark_done', { itemId: 'h-standalone-1' });
+
+    fireEvent.click(screen.getByTestId('plan-node-toggle-h-standalone-1'));
+    expect(invoke).toHaveBeenCalledWith('hopper_reopen', { itemId: 'h-standalone-1' });
+
+    fireEvent.click(screen.getByTestId('plan-node-remove-h-standalone-1'));
+    expect(invoke).toHaveBeenCalledWith('hopper_cancel', { itemId: 'h-standalone-1' });
   });
 
-  it('allows explicit inline editing of an in_progress step via its edit button and syncs status/remove to hopper IPC', () => {
+  it('allows explicit inline editing of an in_progress step via its edit button and routes status/remove to plan IPC', () => {
     render(<PlanPanel planSessionId="ps1" planVersion={3} nodes={nodes} />);
     expect(screen.getByTestId('plan-panel-cas-rev')).toHaveTextContent(/Synced · v\d+/);
     expect(screen.getByTestId('plan-panel-progress-svg')).toBeInTheDocument();
@@ -135,12 +158,70 @@ describe('PlanPanel', () => {
       },
     });
 
-    // Toggle n3 (pending) to completed -> calls hopper_mark_done with { itemId: 'n3' }
+    // Toggle n3 (pending) to completed -> calls set_plan_node_status
     fireEvent.click(screen.getByTestId('plan-node-toggle-n3'));
-    expect(invoke).toHaveBeenCalledWith('hopper_mark_done', { itemId: 'n3' });
+    expect(invoke).toHaveBeenCalledWith('set_plan_node_status', {
+      input: {
+        plan_session_id: 'ps1',
+        plan_version: 3,
+        node_id: 'n3',
+        status: 'completed',
+      },
+    });
 
-    // Remove n1 -> calls hopper_cancel with { itemId: 'n1' }
+    // Remove n1 -> calls delete_plan_node
     fireEvent.click(screen.getByTestId('plan-node-remove-n1'));
-    expect(invoke).toHaveBeenCalledWith('hopper_cancel', { itemId: 'n1' });
+    expect(invoke).toHaveBeenCalledWith('delete_plan_node', {
+      input: {
+        plan_session_id: 'ps1',
+        plan_version: 3,
+        node_id: 'n1',
+      },
+    });
+  });
+
+  it('surfaces a sanitized error banner and rolls back when plan status update fails', async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('plan write failed'));
+    render(<PlanPanel planSessionId="ps1" planVersion={3} nodes={nodes} />);
+    fireEvent.click(screen.getByTestId('plan-node-toggle-n3'));
+    await waitFor(() => {
+      expect(screen.getByTestId('plan-panel-error')).toHaveTextContent(/plan write failed/i);
+    });
+  });
+
+  it('persists standalone edits via hopper_rename and ignores non-matching ledger deltas', async () => {
+    render(
+      <PlanPanel
+        planSessionId={null}
+        planVersion={null}
+        nodes={[{ node_id: 'h-1', description: 'Standalone step', status: 'pending' }]}
+      />,
+    );
+    const input = screen.getByDisplayValue('Standalone step');
+    fireEvent.change(input, { target: { value: 'Standalone renamed' } });
+    fireEvent.blur(input);
+    expect(invoke).toHaveBeenCalledWith('hopper_rename', {
+      itemId: 'h-1',
+      intent: 'Standalone renamed',
+    });
+
+    recordTaskLedgerOp({
+      kind: 'add',
+      taskId: 'h-other',
+      title: 'Hopper leak',
+      origin: 'hopper',
+      sessionId: 'sess-1',
+      actor: 'human',
+    });
+    recordTaskLedgerOp({
+      kind: 'add',
+      taskId: 'n-other',
+      title: 'Other plan leak',
+      origin: 'plan',
+      planSessionId: 'ps-other',
+      actor: 'human',
+    });
+    expect(screen.queryByDisplayValue('Hopper leak')).toBeNull();
+    expect(screen.queryByDisplayValue('Other plan leak')).toBeNull();
   });
 });

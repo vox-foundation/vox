@@ -35,6 +35,15 @@ pub struct HopperTaskDto {
     pub agent_id: Option<String>,
     /// Origin daemon for mesh-replicated items (from source JSON).
     pub remote_node: Option<String>,
+    /// Optional project capsule ID associated with this hopper item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    /// Optional repository ID associated with this hopper item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_id: Option<String>,
+    /// Real orchestrator task id when linked (never populated from `stable_hash`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orch_task_id: Option<u64>,
 }
 
 /// The most recently updated `plan_sessions` row linked to a chat session.
@@ -87,6 +96,21 @@ pub struct InsertPlanNodeInput {
     pub node_id: String,
     pub description: String,
     pub depends_on: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SetPlanNodeStatusInput {
+    pub plan_session_id: String,
+    pub plan_version: i64,
+    pub node_id: String,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DeletePlanNodeInput {
+    pub plan_session_id: String,
+    pub plan_version: i64,
+    pub node_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

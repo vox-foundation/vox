@@ -6,10 +6,10 @@ import { normalizeSidebarMode } from '../../lib/sidebarMode';
 import { SurfaceScrollHost } from './SurfaceScrollHost';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { BottomStatusBar } from './BottomStatusBar';
-import { ProjectTabProvider } from '../project-tabs/ProjectTabContext';
+import { ProjectTabProvider, useHasProjectTabProvider } from '../project-tabs/ProjectTabContext';
 import { ProjectTabsBar } from '../project-tabs/ProjectTabsBar';
 import { surfaceDomainForView } from '../../lib/navigation';
-import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
+import type { ActiveRepoBadgeSummary, CatalogItemDto } from './RepoSwitcherPill';
 import { SurfaceErrorBoundary } from '../ui/ErrorBoundary';
 import type { DashboardData } from '../../types/dashboard';
 import type { PolicyBadge } from './Sidebar';
@@ -79,6 +79,9 @@ export interface AppShellProps {
   onToggleArchivedSessions?: () => void;
   onTaskBadgeClick?: (sessionId: string) => void;
   activeRepoSummary?: ActiveRepoBadgeSummary | null;
+  capsuleRepos?: readonly CatalogItemDto[];
+  onRepoSwitched?: (summary: ActiveRepoBadgeSummary) => void;
+  onNewProject?: () => void;
   projectTabsBar?: React.ReactNode;
 }
 
@@ -132,15 +135,17 @@ export function AppShell({
   onToggleArchivedSessions,
   onTaskBadgeClick,
   activeRepoSummary = null,
+  capsuleRepos,
+  onRepoSwitched,
+  onNewProject,
   projectTabsBar,
 }: AppShellProps) {
   // Below 960px (e.g. 900x600 compact desktop/split-screen) collapse to the 64px icon rail while keeping stored mode.
   const narrow = useNarrowViewport(960);
+  const hasProjectTabProvider = useHasProjectTabProvider();
   const mainPaddingBottom = chatDocked ? 'pb-[180px]' : 'pb-5';
 
-  return (
-    <TooltipProvider delayDuration={150}>
-      <ProjectTabProvider>
+  const shellContent = (
       <div className="flex flex-1 min-h-0 h-dvh w-full max-w-full flex-col bg-bg-base text-text-muted font-sans selection:bg-brass/30 selection:text-text-primary overflow-hidden">
         <Backdrop />
 
@@ -182,11 +187,13 @@ export function AppShell({
           {/* The page's one h1 (axe page-has-heading-one): surfaces carry section headings only, so a surface docked inside another cannot add a second. */}
           <h1 className="sr-only">{surfaceLabel}</h1>
           <div className="shrink-0">
-            {projectTabsBar ?? <ProjectTabsBar />}
+            {projectTabsBar ?? <ProjectTabsBar onNewProject={onNewProject} />}
           </div>
-          <div className="px-3 pt-1 pb-0 shrink-0">
-            <BreadcrumbBar viewKey={activeView} onNavigate={onNavigate} gamifyEnabled={gamifyEnabled} />
-          </div>
+          {activeView !== 'chat' ? (
+            <div className="px-3 pt-1 pb-0 shrink-0">
+              <BreadcrumbBar viewKey={activeView} onNavigate={onNavigate} gamifyEnabled={gamifyEnabled} />
+            </div>
+          ) : null}
 
           <div className={`flex-1 min-h-0 flex flex-row items-stretch overflow-hidden px-3 py-1.5 max-[639px]:px-1.5 gap-2 ${mainPaddingBottom}`}>
             <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
@@ -225,9 +232,15 @@ export function AppShell({
         notices={notices}
         onMarkAllNoticesRead={onMarkAllNoticesRead}
         activeRepoSummary={activeRepoSummary}
+        capsuleRepos={capsuleRepos}
+        onRepoSwitched={onRepoSwitched}
       />
       </div>
-      </ProjectTabProvider>
+  );
+
+  return (
+    <TooltipProvider delayDuration={150}>
+      {hasProjectTabProvider ? shellContent : <ProjectTabProvider>{shellContent}</ProjectTabProvider>}
     </TooltipProvider>
   );
 }

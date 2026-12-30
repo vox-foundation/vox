@@ -9,13 +9,16 @@ use std::sync::Arc;
 use serde_json::json;
 use tauri::State;
 pub use vox_orchestrator_mcp::gui_ops::dto::orchestrator::{
-    InsertPlanNodeInput, LatestPlanSessionForChat, PlanNodeDto, UpdatePlanNodeInput,
+    DeletePlanNodeInput, InsertPlanNodeInput, LatestPlanSessionForChat, PlanNodeDto,
+    SetPlanNodeStatusInput, UpdatePlanNodeInput,
 };
 
 use crate::remote::backend::BackendState;
 use crate::remote::calls::{BackendCalls, api_data, encode_component, path_with_query, tool_data};
 
 const UPSERT_TOOL: &str = "vox_plan_node_upsert";
+const STATUS_TOOL: &str = "vox_plan_node_status";
+const DELETE_TOOL: &str = "vox_plan_node_delete";
 const APPROVE_TOOL: &str = "vox_plan_nodes_approve";
 
 pub(crate) async fn update_impl<B: BackendCalls>(
@@ -32,6 +35,22 @@ pub(crate) async fn insert_impl<B: BackendCalls>(
 ) -> Result<(), String> {
     let args = json!({ "mode": "insert", "insert": input });
     tool_data(UPSERT_TOOL, b.call_tool(UPSERT_TOOL, args).await?)
+}
+
+pub(crate) async fn set_status_impl<B: BackendCalls>(
+    b: &B,
+    input: SetPlanNodeStatusInput,
+) -> Result<(), String> {
+    let args = serde_json::to_value(input).map_err(|e| e.to_string())?;
+    tool_data(STATUS_TOOL, b.call_tool(STATUS_TOOL, args).await?)
+}
+
+pub(crate) async fn delete_impl<B: BackendCalls>(
+    b: &B,
+    input: DeletePlanNodeInput,
+) -> Result<bool, String> {
+    let args = serde_json::to_value(input).map_err(|e| e.to_string())?;
+    tool_data(DELETE_TOOL, b.call_tool(DELETE_TOOL, args).await?)
 }
 
 pub(crate) async fn list_nodes_impl<B: BackendCalls>(
@@ -79,20 +98,50 @@ pub(crate) async fn latest_for_chat_impl<B: BackendCalls>(
 /// Edit a not-yet-dispatched plan node's description.
 #[tauri::command]
 pub async fn update_plan_node(
+    app_handle: tauri::AppHandle,
     backend: State<'_, Arc<BackendState>>,
     input: UpdatePlanNodeInput,
 ) -> Result<(), String> {
-    update_impl(&backend.current().await, input).await
+    update_impl(&backend.current().await, input).await?;
+    crate::commands::orchestrator::emit_tasks_changed(&app_handle);
+    Ok(())
 }
 
 /// Insert a new intermediate step into the live plan; inserted `blocked_on_approval` while the
 /// plan is still unapproved.
 #[tauri::command]
 pub async fn insert_plan_node(
+    app_handle: tauri::AppHandle,
     backend: State<'_, Arc<BackendState>>,
     input: InsertPlanNodeInput,
 ) -> Result<(), String> {
-    insert_impl(&backend.current().await, input).await
+    insert_impl(&backend.current().await, input).await?;
+    crate::commands::orchestrator::emit_tasks_changed(&app_handle);
+    Ok(())
+}
+
+/// Update a single plan node's lifecycle status.
+#[tauri::command]
+pub async fn set_plan_node_status(
+    app_handle: tauri::AppHandle,
+    backend: State<'_, Arc<BackendState>>,
+    input: SetPlanNodeStatusInput,
+) -> Result<(), String> {
+    set_status_impl(&backend.current().await, input).await?;
+    crate::commands::orchestrator::emit_tasks_changed(&app_handle);
+    Ok(())
+}
+
+/// Delete a single plan node row; returns `true` when a row was removed.
+#[tauri::command]
+pub async fn delete_plan_node(
+    app_handle: tauri::AppHandle,
+    backend: State<'_, Arc<BackendState>>,
+    input: DeletePlanNodeInput,
+) -> Result<bool, String> {
+    let deleted = delete_impl(&backend.current().await, input).await?;
+    crate::commands::orchestrator::emit_tasks_changed(&app_handle);
+    Ok(deleted)
 }
 
 /// The current plan-node rows for a session/version, for the plan panel's live DAG.
@@ -179,6 +228,8 @@ mod tests {
     async fn writes_go_to_the_upsert_and_approve_ops() {
         let b = FakeBackend::new()
             .on_tool(UPSERT_TOOL, Ok(json!({ "success": true, "data": null })))
+            .on_tool(STATUS_TOOL, Ok(json!({ "success": true, "data": null })))
+            .on_tool(DELETE_TOOL, Ok(json!({ "success": true, "data": true })))
             .on_tool(APPROVE_TOOL, Ok(json!({ "success": true, "data": 2 })));
         update_impl(
             &b,
@@ -203,13 +254,40 @@ mod tests {
         )
         .await
         .unwrap();
+        set_status_impl(
+            &b,
+            SetPlanNodeStatusInput {
+                plan_session_id: "ps1".into(),
+                plan_version: 1,
+                node_id: "n1".into(),
+                status: "completed".into(),
+            },
+        )
+        .await
+        .unwrap();
+        assert!(
+            delete_impl(
+                &b,
+                DeletePlanNodeInput {
+                    plan_session_id: "ps1".into(),
+                    plan_version: 1,
+                    node_id: "n2".into(),
+                },
+            )
+            .await
+            .unwrap()
+        );
         assert_eq!(approve_impl(&b, "ps1".into()).await.unwrap(), 2);
         let calls = b.calls();
         assert_eq!(calls[0].1["mode"], "update");
         assert_eq!(calls[0].1["update"]["description"], "edited");
         assert_eq!(calls[1].1["mode"], "insert");
         assert_eq!(calls[1].1["insert"]["depends_on"], json!(["n1"]));
-        assert_eq!(calls[2].1, json!({ "plan_session_id": "ps1" }));
+        assert_eq!(calls[2].0, format!("tool:{STATUS_TOOL}"));
+        assert_eq!(calls[2].1["status"], "completed");
+        assert_eq!(calls[3].0, format!("tool:{DELETE_TOOL}"));
+        assert_eq!(calls[3].1["node_id"], "n2");
+        assert_eq!(calls[4].1, json!({ "plan_session_id": "ps1" }));
     }
 
     #[test]

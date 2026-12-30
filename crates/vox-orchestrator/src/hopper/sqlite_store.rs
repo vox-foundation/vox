@@ -40,6 +40,78 @@ impl SqliteHopper {
             }
         }
     }
+
+    /// Most-recent `limit` `"done"` or `"cancelled"` items, newest first.
+    #[inline(never)]
+    pub async fn history_recent_terminal(&self, limit: u32) -> Vec<IntakeItem> {
+        match self.db.hopper_history_list_recent_terminal(limit).await {
+            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
+            Err(e) => {
+                tracing::error!(
+                    "Failed to list recent terminal history from sqlite hopper: {:?}",
+                    e
+                );
+                vec![]
+            }
+        }
+    }
+
+    async fn load_item(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        match self.db.hopper_get_by_id(&item_id.0).await {
+            Ok(Some(row)) => Ok(row_to_item(row)),
+            Ok(None) => Err(HopperError::NotFound(item_id.0.clone())),
+            Err(e) => {
+                tracing::error!("Failed to load hopper item {}: {:?}", item_id.0, e);
+                Err(HopperError::Storage(e.to_string()))
+            }
+        }
+    }
+
+    /// Rename a non-terminal hopper item's intent text.
+    pub async fn rename(
+        &self,
+        item_id: &HopperItemId,
+        new_intent: String,
+    ) -> Result<IntakeItem, HopperError> {
+        let trimmed = new_intent.trim().to_string();
+        if trimmed.is_empty() {
+            return Err(HopperError::NotFound(
+                "intent must not be empty".to_string(),
+            ));
+        }
+        let mut item = self.load_item(item_id).await?;
+        if matches!(
+            item.state,
+            ItemState::Done | ItemState::Overridden | ItemState::Cancelled
+        ) {
+            return Err(HopperError::Terminal);
+        }
+        if let Err(e) = self.db.hopper_update_intent(&item_id.0, &trimmed).await {
+            tracing::error!("Failed to update intent in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
+        }
+        item.intent = trimmed;
+        Ok(item)
+    }
+
+    /// Reopen a `Done` or `Cancelled` item back to `Inbox` in place.
+    /// Returns `Ok(item)` idempotently when already `Inbox` or `Assigned`;
+    /// refuses `Overridden` with [`HopperError::Terminal`].
+    pub async fn reopen(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        let mut item = self.load_item(item_id).await?;
+        match item.state {
+            ItemState::Inbox | ItemState::Assigned { .. } => Ok(item),
+            ItemState::Overridden => Err(HopperError::Terminal),
+            ItemState::Done | ItemState::Cancelled => {
+                if let Err(e) = self.db.hopper_update_state(&item_id.0, "\"inbox\"").await {
+                    tracing::error!("Failed to reopen item in sqlite hopper: {:?}", e);
+                    return Err(HopperError::Storage(e.to_string()));
+                }
+                item.state = ItemState::Inbox;
+                Ok(item)
+            }
+        }
+    }
 }
 
 #[inline(never)]
@@ -67,6 +139,9 @@ fn row_to_item(row: HopperInboxRow) -> IntakeItem {
         source,
         session_id,
         resource_id: row.resource_id,
+        project_id: row.project_id,
+        repository_id: row.repository_id,
+        orch_task_id: row.orch_task_id,
         classified_priority,
         priority_source,
         confidence: 0.85,
@@ -92,8 +167,34 @@ impl HopperIntake for SqliteHopper {
         session_id: Option<String>,
         resource_id: Option<String>,
     ) -> IntakeItem {
+        self.submit_with_scope(
+            intent,
+            affinity_hints,
+            priority_hint,
+            source,
+            session_id,
+            resource_id,
+            None,
+            None,
+        )
+        .await
+    }
+
+    async fn submit_with_scope(
+        &self,
+        intent: String,
+        affinity_hints: Vec<String>,
+        priority_hint: PriorityHint,
+        source: IntakeSource,
+        session_id: Option<String>,
+        resource_id: Option<String>,
+        project_id: Option<String>,
+        repository_id: Option<String>,
+    ) -> IntakeItem {
         let mut item = IntakeItem::new(intent, affinity_hints, priority_hint, source, session_id);
         item.resource_id = resource_id;
+        item.project_id = project_id;
+        item.repository_id = repository_id;
 
         let affinity_json = serde_json::to_string(&item.affinity_hints).unwrap();
         let source_json = serde_json::to_string(&item.source).unwrap();
@@ -101,9 +202,9 @@ impl HopperIntake for SqliteHopper {
         let priority_int = item.classified_priority as i64;
         let submitted_at_int = item.submitted_at as i64;
 
-        if let Err(e) = self
+        match self
             .db
-            .hopper_submit(
+            .hopper_submit_scoped(
                 &item.item_id.0,
                 &item.intent,
                 &affinity_json,
@@ -113,23 +214,33 @@ impl HopperIntake for SqliteHopper {
                 item.resource_id.as_deref(),
                 &state_json,
                 submitted_at_int,
+                item.project_id.as_deref(),
+                item.repository_id.as_deref(),
+                item.orch_task_id,
             )
             .await
         {
-            tracing::error!("Failed to submit item to sqlite hopper: {:?}", e);
+            Ok(()) => {
+                self.bus.emit(AgentEventKind::HopperItemAdmitted {
+                    item_id: item.item_id.clone(),
+                    classified_priority: item.classified_priority,
+                    classified_affinity: item
+                        .affinity_hints
+                        .iter()
+                        .map(std::path::PathBuf::from)
+                        .collect(),
+                    confidence: item.confidence,
+                    session_id: item.session_id.clone(),
+                });
+            }
+            Err(e) => {
+                tracing::error!(
+                    item_id = %item.item_id.0,
+                    "Failed to submit item to sqlite hopper; suppressing HopperItemAdmitted: {:?}",
+                    e
+                );
+            }
         }
-
-        self.bus.emit(AgentEventKind::HopperItemAdmitted {
-            item_id: item.item_id.clone(),
-            classified_priority: item.classified_priority,
-            classified_affinity: item
-                .affinity_hints
-                .iter()
-                .map(std::path::PathBuf::from)
-                .collect(),
-            confidence: item.confidence,
-            session_id: item.session_id.clone(),
-        });
 
         item
     }
@@ -170,18 +281,7 @@ impl HopperIntake for SqliteHopper {
         new_priority: TaskPriority,
         cap: crate::hopper::capability::DeveloperOverride,
     ) -> Result<IntakeItem, HopperError> {
-        // Find the item first
-        let item = self
-            .inbox()
-            .await
-            .into_iter()
-            .chain(self.assigned().await)
-            .find(|i| &i.item_id == item_id);
-
-        let mut item = match item {
-            Some(i) => i,
-            None => return Err(HopperError::NotFound(item_id.0.clone())),
-        };
+        let mut item = self.load_item(item_id).await?;
 
         if matches!(
             item.state,
@@ -202,13 +302,14 @@ impl HopperIntake for SqliteHopper {
             audit_id: cap.audit_id.clone(),
         });
 
-        // Save new priority
+        // Save new priority before broadcasting the override event.
         if let Err(e) = self
             .db
             .hopper_update_priority(&item_id.0, new_priority as i64)
             .await
         {
             tracing::error!("Failed to update priority in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
         }
 
         self.bus.emit(AgentEventKind::HopperItemOverridden {
@@ -226,16 +327,10 @@ impl HopperIntake for SqliteHopper {
         item_id: &HopperItemId,
         agent_id: String,
     ) -> Result<IntakeItem, HopperError> {
-        let item = self
-            .inbox()
-            .await
-            .into_iter()
-            .find(|i| &i.item_id == item_id);
-
-        let mut item = match item {
-            Some(i) => i,
-            None => return Err(HopperError::NotFound(item_id.0.clone())),
-        };
+        let mut item = self.load_item(item_id).await?;
+        if !matches!(item.state, ItemState::Inbox) {
+            return Err(HopperError::NotFound(item_id.0.clone()));
+        }
 
         item.state = ItemState::Assigned {
             agent_id: agent_id.clone(),
@@ -244,32 +339,15 @@ impl HopperIntake for SqliteHopper {
 
         if let Err(e) = self.db.hopper_update_state(&item_id.0, &state_json).await {
             tracing::error!("Failed to update state in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
         }
 
         Ok(item)
     }
 
     async fn complete(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
-        let item = self
-            .inbox()
-            .await
-            .into_iter()
-            .chain(self.assigned().await)
-            .find(|i| &i.item_id == item_id);
+        let mut item = self.load_item(item_id).await?;
 
-        let mut item = match item {
-            Some(i) => i,
-            None => return Err(HopperError::NotFound(item_id.0.clone())),
-        };
-
-        // NOTE: unreachable today. inbox()/assigned() SQL already excludes
-        // terminal states, so `item` here is never Done/Overridden/Cancelled
-        // — this is not a verified double-completion guard, just defensive
-        // parity with the same (equally unreachable) check in cancel(). A
-        // real guard would need item lookup widened to all states plus a
-        // compare-and-swap update (hopper_update_state is an unconditional
-        // UPDATE with no expected-state check), which is a bigger change
-        // than this fix's scope — tracked, not silently claimed as done.
         if matches!(
             item.state,
             ItemState::Done | ItemState::Overridden | ItemState::Cancelled
@@ -282,23 +360,14 @@ impl HopperIntake for SqliteHopper {
 
         if let Err(e) = self.db.hopper_update_state(&item_id.0, &state_json).await {
             tracing::error!("Failed to update state in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
         }
 
         Ok(item)
     }
 
     async fn cancel(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
-        let item = self
-            .inbox()
-            .await
-            .into_iter()
-            .chain(self.assigned().await)
-            .find(|i| &i.item_id == item_id);
-
-        let mut item = match item {
-            Some(i) => i,
-            None => return Err(HopperError::NotFound(item_id.0.clone())),
-        };
+        let mut item = self.load_item(item_id).await?;
 
         if matches!(
             item.state,
@@ -312,6 +381,7 @@ impl HopperIntake for SqliteHopper {
 
         if let Err(e) = self.db.hopper_update_state(&item_id.0, &state_json).await {
             tracing::error!("Failed to update state in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
         }
 
         self.bus.emit(AgentEventKind::HopperItemCancelled {
@@ -613,5 +683,366 @@ mod tests {
         let recent = hopper.history_recent(1).await;
         assert_eq!(recent.len(), 1);
         assert_eq!(recent[0].intent, "the one completed item");
+    }
+
+    #[tokio::test]
+    async fn history_recent_terminal_includes_done_and_cancelled_only() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db.clone());
+        let done_item = hopper
+            .submit(
+                "done item".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        hopper.complete(&done_item.item_id).await.expect("complete");
+        let cancelled_item = hopper
+            .submit(
+                "cancelled item".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        hopper
+            .cancel(&cancelled_item.item_id)
+            .await
+            .expect("cancel");
+        db.hopper_submit(
+            "ov-1",
+            "overridden",
+            "[]",
+            1,
+            "\"developer\"",
+            None,
+            None,
+            "\"overridden\"",
+            i64::MAX,
+        )
+        .await
+        .expect("submit overridden");
+
+        let recent = hopper.history_recent_terminal(10).await;
+        assert_eq!(recent.len(), 2);
+        assert_eq!(recent[0].intent, "cancelled item");
+        assert_eq!(recent[1].intent, "done item");
+    }
+
+    #[tokio::test]
+    async fn rename_validates_intent_and_refuses_terminal_items() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db);
+        let item = hopper
+            .submit(
+                "original".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        assert!(hopper.rename(&item.item_id, "   ".into()).await.is_err());
+        let renamed = hopper
+            .rename(&item.item_id, "  updated intent  ".into())
+            .await
+            .expect("rename");
+        assert_eq!(renamed.intent, "updated intent");
+        assert_eq!(hopper.inbox().await[0].intent, "updated intent");
+
+        hopper.complete(&item.item_id).await.expect("complete");
+        assert!(matches!(
+            hopper.rename(&item.item_id, "nope".into()).await,
+            Err(HopperError::Terminal)
+        ));
+    }
+
+    #[tokio::test]
+    async fn reopen_transitions_done_and_cancelled_and_refuses_overridden() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db.clone());
+        let done_item = hopper
+            .submit(
+                "was done".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        // Idempotent when already Inbox.
+        assert_eq!(
+            hopper.reopen(&done_item.item_id).await.unwrap().state,
+            ItemState::Inbox
+        );
+        hopper.complete(&done_item.item_id).await.unwrap();
+        assert_eq!(
+            hopper.reopen(&done_item.item_id).await.unwrap().state,
+            ItemState::Inbox
+        );
+        assert_eq!(hopper.inbox().await.len(), 1);
+
+        let cancelled_item = hopper
+            .submit(
+                "was cancelled".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        hopper.cancel(&cancelled_item.item_id).await.unwrap();
+        assert_eq!(
+            hopper.reopen(&cancelled_item.item_id).await.unwrap().state,
+            ItemState::Inbox
+        );
+
+        let assigned_item = hopper
+            .submit(
+                "was assigned".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        hopper
+            .assign(&assigned_item.item_id, "agent-1".into())
+            .await
+            .unwrap();
+        assert!(matches!(
+            hopper.reopen(&assigned_item.item_id).await.unwrap().state,
+            ItemState::Assigned { ref agent_id } if agent_id == "agent-1"
+        ));
+
+        db.hopper_submit(
+            "ov-2",
+            "overridden",
+            "[]",
+            1,
+            "\"developer\"",
+            None,
+            None,
+            "\"overridden\"",
+            100,
+        )
+        .await
+        .unwrap();
+        assert!(matches!(
+            hopper.reopen(&HopperItemId("ov-2".into())).await,
+            Err(HopperError::Terminal)
+        ));
+        assert!(matches!(
+            hopper.reopen(&HopperItemId("missing".into())).await,
+            Err(HopperError::NotFound(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn mutations_propagate_storage_errors_instead_of_not_found() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db.clone());
+        let id = HopperItemId("item-1".into());
+        db.connection()
+            .execute_batch("DROP TABLE hopper_inbox")
+            .await
+            .expect("drop hopper_inbox");
+
+        let cap = crate::hopper::capability::DeveloperOverrideMint::new().mint(
+            "tester",
+            "db failure check",
+            "audit-storage",
+        );
+        assert!(matches!(
+            hopper.reprioritize(&id, TaskPriority::Urgent, cap).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.assign(&id, "agent-1".into()).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.complete(&id).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.cancel(&id).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.rename(&id, "new intent".into()).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.reopen(&id).await,
+            Err(HopperError::Storage(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn terminal_items_return_terminal_error_on_reprioritize_complete_and_cancel() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db);
+        let item = hopper
+            .submit(
+                "done once".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                None,
+            )
+            .await;
+        hopper.complete(&item.item_id).await.unwrap();
+        let cap = crate::hopper::capability::DeveloperOverrideMint::new().mint(
+            "tester",
+            "retry",
+            "audit-terminal",
+        );
+        assert!(matches!(
+            hopper
+                .reprioritize(&item.item_id, TaskPriority::Urgent, cap)
+                .await,
+            Err(HopperError::Terminal)
+        ));
+        assert!(matches!(
+            hopper.complete(&item.item_id).await,
+            Err(HopperError::Terminal)
+        ));
+        assert!(matches!(
+            hopper.cancel(&item.item_id).await,
+            Err(HopperError::Terminal)
+        ));
+    }
+
+    #[tokio::test]
+    async fn migrate_adds_scope_columns_on_reopen_of_legacy_hopper_inbox() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db_path = dir.path().join("legacy.db").display().to_string();
+
+        // Create initial DB, then replace hopper_inbox with legacy shape lacking scope/task columns.
+        {
+            let db = vox_db::VoxDb::connect(vox_db::DbConfig::Local {
+                path: db_path.clone(),
+            })
+            .await
+            .expect("initial open");
+            let conn = db.connection();
+            conn.execute_batch("DROP TABLE hopper_inbox;")
+                .await
+                .expect("drop hopper_inbox");
+            conn.execute_batch(
+                "CREATE TABLE hopper_inbox (
+                    item_id TEXT PRIMARY KEY,
+                    intent TEXT NOT NULL,
+                    affinity_json TEXT NOT NULL,
+                    priority INTEGER NOT NULL,
+                    source TEXT NOT NULL,
+                    session_id TEXT,
+                    resource_id TEXT,
+                    state TEXT NOT NULL,
+                    submitted_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_hopper_inbox_state ON hopper_inbox(state);",
+            )
+            .await
+            .expect("recreate legacy hopper_inbox");
+            conn.execute_batch("DELETE FROM schema_version;")
+                .await
+                .expect("clear schema_version");
+        }
+
+        // Reopen twice to verify idempotent migration adds all 3 columns.
+        for _ in 0..2 {
+            let db = vox_db::VoxDb::connect(vox_db::DbConfig::Local {
+                path: db_path.clone(),
+            })
+            .await
+            .expect("reopen migrated db");
+            let conn = db.connection();
+            let mut cols = conn
+                .query("PRAGMA table_info(hopper_inbox)", ())
+                .await
+                .expect("pragma table_info");
+            let mut names = Vec::new();
+            while let Some(row) = cols.next().await.expect("next") {
+                names.push(row.get::<String>(1).expect("col name"));
+            }
+            for col in ["project_id", "repository_id", "orch_task_id"] {
+                assert!(
+                    names.iter().any(|n| n == col),
+                    "expected migrated column {col} in {names:?}"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn submit_with_scope_roundtrips_project_and_repo_on_reopen() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db_path = dir.path().join("scoped.db").display().to_string();
+        let item_id = {
+            let db = std::sync::Arc::new(
+                vox_db::VoxDb::connect(vox_db::DbConfig::Local {
+                    path: db_path.clone(),
+                })
+                .await
+                .expect("open db"),
+            );
+            let bus = std::sync::Arc::new(crate::events::EventBus::new(16));
+            let hopper = SqliteHopper::with_bus(db, bus);
+            let item = hopper
+                .submit_with_scope(
+                    "scoped task".into(),
+                    vec![],
+                    PriorityHint::Urgent,
+                    IntakeSource::Developer,
+                    Some("sess-scope".into()),
+                    None,
+                    Some("proj-1".into()),
+                    Some("repo-2".into()),
+                )
+                .await;
+            item.item_id
+        };
+
+        let db = std::sync::Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Local { path: db_path })
+                .await
+                .expect("reopen db"),
+        );
+        let bus = std::sync::Arc::new(crate::events::EventBus::new(16));
+        let hopper = SqliteHopper::with_bus(db, bus);
+        let loaded = hopper
+            .inbox()
+            .await
+            .into_iter()
+            .find(|i| i.item_id == item_id)
+            .expect("reloaded item");
+        assert_eq!(loaded.project_id.as_deref(), Some("proj-1"));
+        assert_eq!(loaded.repository_id.as_deref(), Some("repo-2"));
+        assert_eq!(loaded.session_id.as_deref(), Some("sess-scope"));
     }
 }

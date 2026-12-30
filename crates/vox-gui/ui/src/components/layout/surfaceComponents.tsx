@@ -27,12 +27,20 @@ import { ChatSurface } from '../surfaces/Chat/ChatSurface';
 import { EmbeddedSurfaceProvider } from '../dashboard/EmbeddedSurfaceContext';
 import type {
   ChatExecutionTask,
+  ChatFileLockRow,
+  ChatLiveAgentRow,
+  ChatResourceLockRow,
+  ChatTransportMode,
 } from '../surfaces/Chat/ChatExecutionRail';
 import type { RailRouting } from '../../lib/routingSummary';
 import { Console } from '../surfaces/Console/Console';
 import type { DashboardData, Agent, LudusAlert, StreamItem } from '../../types/dashboard';
 import type { CatalogEntry, Toast, AttentionBudgetSnapshot } from '../../types/tauri';
-import type { ChatMessage } from '../../lib/chatCorrelation';
+import type {
+  ChatMessage,
+  TurnCompactionAudit,
+  TurnPostureAudit,
+} from '../../lib/chatCorrelation';
 import type { HudTilesConfig } from '../../hooks/useHudTiles';
 import type { AttentionInbox } from '../../hooks/useAttentionInbox';
 
@@ -83,6 +91,19 @@ export interface SurfaceProps {
   onDiscardPlan?: () => void;
   chatActiveSkillId?: string | null;
   onExcludeSkill?: (skillId: string) => void;
+  compactionAudit?: TurnCompactionAudit | null;
+  postureAudit?: TurnPostureAudit | null;
+  activeRepoId?: string | null;
+  capsuleRepos?: readonly { repository_id: string; access_mode: string }[];
+  onSelectRepo?: (repositoryId: string) => void;
+  activeSessionTitle?: string | null;
+  onRenameSession?: (sessionId: string, title: string) => void | Promise<boolean>;
+  liveAgents?: readonly ChatLiveAgentRow[];
+  fileLocks?: readonly ChatFileLockRow[];
+  resourceLocks?: readonly ChatResourceLockRow[];
+  transportMode?: ChatTransportMode;
+  onPauseAgent?: (agentId: number) => void;
+  onResumeAgent?: (agentId: number) => void;
 }
 
 export function childRenderer(props: SurfaceProps, viewKey: string): React.ReactNode {
@@ -230,6 +251,19 @@ export function childRenderer(props: SurfaceProps, viewKey: string): React.React
           onDiscardPlan={props.onDiscardPlan}
           activeSkillId={props.chatActiveSkillId}
           onExcludeSkill={props.onExcludeSkill}
+          compactionAudit={props.compactionAudit}
+          postureAudit={props.postureAudit}
+          activeRepoId={props.activeRepoId}
+          capsuleRepos={props.capsuleRepos}
+          onSelectRepo={props.onSelectRepo}
+          activeSessionTitle={props.activeSessionTitle}
+          onRenameSession={props.onRenameSession}
+          liveAgents={props.liveAgents}
+          fileLocks={props.fileLocks}
+          resourceLocks={props.resourceLocks}
+          transportMode={props.transportMode}
+          onPauseAgent={props.onPauseAgent}
+          onResumeAgent={props.onResumeAgent}
           renderDockableSurface={(dockViewKey) => (
             <EmbeddedSurfaceProvider value={true}>
               {childRenderer(props, dockViewKey)}

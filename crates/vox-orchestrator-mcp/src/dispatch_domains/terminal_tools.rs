@@ -3,7 +3,6 @@
 //! lockstep (without double-parking under `Ask`), fail-closed credential prompts,
 //! and 3-stage output scrubbing.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -72,34 +71,31 @@ pub(crate) async fn dispatch(
                     v.rule, v.message
                 ));
             }
+            let eff = crate::effective_repo::active_effective_repo(state);
             let ex_sid = s_arg("session_id");
             let tid = s_arg("chat_thread_id").or(ex_sid.is_none().then_some("default"));
-            let resolved = if ex_sid.is_none()
-                && let Some(dir) = s_arg("cwd")
-            {
-                let b = state.resolve_terminal_bridge().await;
-                let live = match b.list_sessions().await {
-                    Ok(xs) => xs,
-                    Err(e) => return err_j(scrub_terminal_mcp_str(&e.to_string())),
-                };
-                let bound = tid
-                    .and_then(|t| state.chat_terminal_sessions.read().get(t).cloned())
-                    .filter(|sid| live.iter().any(|s| s.session_id == *sid));
-                match bound {
-                    Some(sid) => Ok((b, sid)),
-                    None => match b.open_session(Some(PathBuf::from(dir))).await {
-                        Ok(sid) => {
-                            state
-                                .bind_or_resolve_terminal_session(tid, Some(&sid))
-                                .await
-                        }
-                        Err(e) => Err(e),
-                    },
+            let target_root = if let Some(dir) = s_arg("cwd") {
+                match crate::effective_repo::resolve_effective_repo(
+                    state,
+                    eff.project_id.as_deref(),
+                    Some(&eff.repository_id),
+                    Some(dir),
+                ) {
+                    Ok(r) => r.repo_root,
+                    Err(e) => return err_j(scrub_terminal_mcp_str(&e)),
                 }
             } else {
-                state.bind_or_resolve_terminal_session(tid, ex_sid).await
+                eff.repo_root.clone()
             };
-            let (bridge, sid) = match resolved {
+            let (bridge, sid) = match state
+                .bind_or_resolve_terminal_session_scoped(
+                    eff.project_id.as_deref(),
+                    tid,
+                    ex_sid,
+                    Some(target_root),
+                )
+                .await
+            {
                 Ok(p) => p,
                 Err(e) => return err_j(scrub_terminal_mcp_str(&e.to_string())),
             };
@@ -143,9 +139,18 @@ pub(crate) async fn dispatch(
             }
         }
         "vox_terminal_read" => {
+            let eff = crate::effective_repo::active_effective_repo(state);
             let ex_sid = s_arg("session_id");
             let tid = s_arg("chat_thread_id").or(ex_sid.is_none().then_some("default"));
-            let (bridge, sid) = match state.bind_or_resolve_terminal_session(tid, ex_sid).await {
+            let (bridge, sid) = match state
+                .bind_or_resolve_terminal_session_scoped(
+                    eff.project_id.as_deref(),
+                    tid,
+                    ex_sid,
+                    Some(eff.repo_root.clone()),
+                )
+                .await
+            {
                 Ok(p) => p,
                 Err(e) => return err_j(scrub_terminal_mcp_str(&e.to_string())),
             };
@@ -201,8 +206,21 @@ pub(crate) async fn dispatch(
             else {
                 return err_j("Missing required 'data' argument".into());
             };
+            let eff = crate::effective_repo::active_effective_repo(state);
             let ex_bid = u_arg("block_id");
-            let bridge = state.resolve_terminal_bridge().await;
+            let (bridge, sid) = match state
+                .bind_or_resolve_terminal_session_scoped(
+                    eff.project_id.as_deref(),
+                    None,
+                    Some(sid),
+                    Some(eff.repo_root.clone()),
+                )
+                .await
+            {
+                Ok(p) => p,
+                Err(e) => return err_j(scrub_terminal_mcp_str(&e.to_string())),
+            };
+            let sid = sid.as_str();
             let snap_req = TermReadRequest {
                 session_id: sid.into(),
                 block_id: ex_bid,

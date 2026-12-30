@@ -65,6 +65,12 @@ pub struct ChatMessageDto {
     /// Challenger model ID when this turn was chosen via Side-by-Side Arena comparison (`ARENA-COMPARE-01`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arena_challenger_model: Option<String>,
+    /// Context compaction audit metadata recorded for this turn (`749 C1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compaction_audit: Option<serde_json::Value>,
+    /// Posture audit metadata recorded for this turn (`749 C1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posture_audit: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<ChatTurnProvenanceDto>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -145,6 +151,8 @@ impl ChatMessageDto {
             grounding_flagged: v.get("grounding_flagged").and_then(|g| g.as_bool()),
             vcs_checkpoint_op_id: text("vcs_checkpoint_op_id"),
             arena_challenger_model: text("arena_challenger_model"),
+            compaction_audit: v.get("compaction_audit").cloned(),
+            posture_audit: v.get("posture_audit").cloned(),
             provenance: v
                 .get("provenance")
                 .and_then(|p| serde_json::from_value(p.clone()).ok()),
@@ -162,6 +170,31 @@ pub fn reply_metadata_json(
     grounding_flagged: Option<bool>,
     provenance: Option<&ChatTurnProvenanceDto>,
     events: Option<&[serde_json::Value]>,
+) -> Option<String> {
+    reply_metadata_json_with_audits(
+        model_id,
+        latency_ms,
+        selection_reason,
+        grounding_flagged,
+        provenance,
+        events,
+        None,
+        None,
+    )
+}
+
+/// `payload_json` for an assistant reply including optional compaction and posture
+/// audit objects: only the fields that are present, or `None` when nothing was recorded.
+#[allow(clippy::too_many_arguments)]
+pub fn reply_metadata_json_with_audits(
+    model_id: Option<&str>,
+    latency_ms: Option<u64>,
+    selection_reason: Option<&str>,
+    grounding_flagged: Option<bool>,
+    provenance: Option<&ChatTurnProvenanceDto>,
+    events: Option<&[serde_json::Value]>,
+    compaction_audit: Option<&serde_json::Value>,
+    posture_audit: Option<&serde_json::Value>,
 ) -> Option<String> {
     let mut obj = serde_json::Map::new();
     if let Some(m) = model_id {
@@ -189,6 +222,12 @@ pub fn reply_metadata_json(
                 serde_json::to_value(e).unwrap_or(serde_json::Value::Null),
             );
         }
+    }
+    if let Some(audit) = compaction_audit {
+        obj.insert("compaction_audit".into(), audit.clone());
+    }
+    if let Some(audit) = posture_audit {
+        obj.insert("posture_audit".into(), audit.clone());
     }
     (!obj.is_empty()).then(|| serde_json::Value::Object(obj).to_string())
 }
@@ -302,5 +341,98 @@ mod tests {
         }
         let back: ChatMessageDto = serde_json::from_str(&j).unwrap();
         assert_eq!(back.content, "hello");
+    }
+
+    #[test]
+    fn compaction_and_posture_audits_round_trip_from_payload_json() {
+        let payload = serde_json::json!({
+            "compaction_audit": { "tokens_before": 12000, "tokens_after": 3200, "strategy": "summary" },
+            "posture_audit": { "posture": "guarded", "escalated": false }
+        })
+        .to_string();
+        let dto = ChatMessageDto::from_row(
+            12,
+            "assistant".into(),
+            "ok".into(),
+            "now".into(),
+            Some(&payload),
+        );
+        assert_eq!(
+            dto.compaction_audit,
+            Some(serde_json::json!({
+                "tokens_before": 12000,
+                "tokens_after": 3200,
+                "strategy": "summary"
+            }))
+        );
+        assert_eq!(
+            dto.posture_audit,
+            Some(serde_json::json!({
+                "posture": "guarded",
+                "escalated": false
+            }))
+        );
+        let wire = serde_json::to_string(&dto).unwrap();
+        let round_trip: ChatMessageDto = serde_json::from_str(&wire).unwrap();
+        assert_eq!(round_trip.compaction_audit, dto.compaction_audit);
+        assert_eq!(round_trip.posture_audit, dto.posture_audit);
+
+        let empty = ChatMessageDto::from_row(13, "user".into(), "hi".into(), "now".into(), None);
+        let empty_wire = serde_json::to_string(&empty).unwrap();
+        assert!(!empty_wire.contains("compaction_audit"));
+        assert!(!empty_wire.contains("posture_audit"));
+    }
+
+    #[test]
+    fn reply_metadata_json_with_audits_serializes_and_round_trips_audits() {
+        assert_eq!(
+            reply_metadata_json_with_audits(None, None, None, None, None, None, None, None),
+            None
+        );
+
+        let compaction = serde_json::json!({ "tokens_saved": 300 });
+        let posture = serde_json::json!({ "mode": "guarded" });
+        let audits_only = reply_metadata_json_with_audits(
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(&compaction),
+            Some(&posture),
+        );
+        let dto_only = ChatMessageDto::from_row(
+            14,
+            "assistant".into(),
+            "ok".into(),
+            "now".into(),
+            audits_only.as_deref(),
+        );
+        assert_eq!(dto_only.compaction_audit, Some(compaction.clone()));
+        assert_eq!(dto_only.posture_audit, Some(posture.clone()));
+        assert_eq!(dto_only.model_id, None);
+
+        let full = reply_metadata_json_with_audits(
+            Some("m/audit"),
+            Some(99),
+            Some("best"),
+            Some(false),
+            None,
+            None,
+            Some(&compaction),
+            Some(&posture),
+        );
+        let dto_full = ChatMessageDto::from_row(
+            15,
+            "assistant".into(),
+            "ok".into(),
+            "now".into(),
+            full.as_deref(),
+        );
+        assert_eq!(dto_full.model_id.as_deref(), Some("m/audit"));
+        assert_eq!(dto_full.latency_ms, Some(99));
+        assert_eq!(dto_full.compaction_audit, Some(compaction));
+        assert_eq!(dto_full.posture_audit, Some(posture));
     }
 }

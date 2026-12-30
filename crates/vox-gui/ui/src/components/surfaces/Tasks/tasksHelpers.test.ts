@@ -101,9 +101,9 @@ describe('mapHopperTasksToRows', () => {
     ]);
   });
 
-  it('marks a task blocked when its task_id is in the gated set, overriding its raw state', () => {
+  it('marks a task blocked when its orch_task_id is in the gated set, overriding its raw state', () => {
     const rows = mapHopperTasksToRows(
-      [{ item_id: 'a', intent: 'A', priority: 1, state: 'assigned', task_id: 7 }],
+      [{ item_id: 'a', intent: 'A', priority: 1, state: 'assigned', task_id: 7, orch_task_id: 7 }],
       new Set([7]),
     );
     expect(rows[0].lifecycle).toBe('blocked');
@@ -128,6 +128,23 @@ describe('mapHopperTasksToRows', () => {
     expect(rows[0].session_id).toBe('gui-9');
     expect(rows[0].agent_id).toBe('agent-42');
     expect(rows[0].remote_node).toBe('did:vox:peer-1');
+  });
+
+  it('propagates repository_id from hopper DTOs onto TaskRow (F7)', () => {
+    const rows = mapHopperTasksToRows(
+      [
+        {
+          item_id: 'h-r1', intent: 'Scoped', priority: 1, state: 'inbox', task_id: 1,
+          repository_id: 'repo-alpha',
+        },
+        {
+          item_id: 'h-r2', intent: 'Unscoped', priority: 1, state: 'inbox', task_id: 2,
+        },
+      ],
+      new Set(),
+    );
+    expect(rows[0].repository_id).toBe('repo-alpha');
+    expect(rows[1].repository_id).toBeNull();
   });
 });
 

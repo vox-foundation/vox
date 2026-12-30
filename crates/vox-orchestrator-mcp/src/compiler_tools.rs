@@ -97,8 +97,8 @@ async fn merge_meta_after_codegen_write(
     utf8: &str,
     vcs_agent_id: Option<u64>,
 ) -> Result<serde_json::Value, String> {
-    let (dest, rel, n) =
-        write_codegen_utf8_under_repo(&state.repository.root, output_rel, utf8).await?;
+    let repo_root = crate::effective_repo::active_effective_repo(state).repo_root;
+    let (dest, rel, n) = write_codegen_utf8_under_repo(&repo_root, output_rel, utf8).await?;
     let snap = if let Some(aid) = vcs_agent_id {
         Some(
             state
@@ -174,7 +174,7 @@ pub async fn run_tests(state: &ServerState, params: RunTestsParams) -> String {
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
     let mut cmd = tokio::process::Command::new("cargo");
-    cmd.current_dir(&state.repository.root);
+    cmd.current_dir(crate::effective_repo::active_effective_repo(state).repo_root);
     cmd.arg("test");
     if state.repository.capabilities.cargo_workspace {
         cmd.arg("-p").arg(&params.crate_name);
@@ -212,7 +212,7 @@ pub async fn check_workspace(state: &ServerState) -> String {
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
     let mut cmd = tokio::process::Command::new("cargo");
-    cmd.current_dir(&state.repository.root);
+    cmd.current_dir(crate::effective_repo::active_effective_repo(state).repo_root);
     cmd.arg("check").arg("--message-format=short");
     if state.repository.capabilities.cargo_workspace {
         cmd.arg("--workspace");
@@ -246,7 +246,7 @@ pub async fn test_all(state: &ServerState) -> String {
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
     let mut cmd = tokio::process::Command::new("cargo");
-    cmd.current_dir(&state.repository.root);
+    cmd.current_dir(crate::effective_repo::active_effective_repo(state).repo_root);
     cmd.arg("test");
     if state.repository.capabilities.cargo_workspace {
         cmd.arg("--workspace");
@@ -279,7 +279,7 @@ pub async fn build_crate(state: &ServerState, crate_name: Option<&str>) -> Strin
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
     let mut cmd = tokio::process::Command::new("cargo");
-    cmd.current_dir(&state.repository.root);
+    cmd.current_dir(crate::effective_repo::active_effective_repo(state).repo_root);
     cmd.arg("build");
     if let Some(c) = crate_name {
         cmd.args(["-p", c]);
@@ -316,7 +316,7 @@ pub async fn lint_crate(state: &ServerState, crate_name: Option<&str>) -> String
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
 
-    let repo_root = state.repository.root.clone();
+    let repo_root = crate::effective_repo::active_effective_repo(state).repo_root;
     let workspace = state.repository.capabilities.cargo_workspace;
     let crate_owned = crate_name.map(str::to_string);
 
@@ -387,7 +387,7 @@ pub async fn coverage_report(state: &ServerState, crate_name: Option<&str>) -> S
         return ToolResult::<String>::err_with_remediation(msg, REM_CARGO_DISABLED).to_json();
     }
     let mut cmd = tokio::process::Command::new("cargo");
-    cmd.current_dir(&state.repository.root);
+    cmd.current_dir(crate::effective_repo::active_effective_repo(state).repo_root);
     cmd.arg("llvm-cov");
     if let Some(c) = crate_name {
         cmd.args(["-p", c]);
@@ -472,7 +472,9 @@ pub async fn generate_vox_code(state: &ServerState, args: serde_json::Value) -> 
     let repair_stalled = false;
     let mut routing_recorded = false;
 
-    let grammar_addon = speech_constraints::grammar_artifact_prompt_addon(&state.repository.root);
+    let grammar_addon = speech_constraints::grammar_artifact_prompt_addon(
+        &crate::effective_repo::active_effective_repo(state).repo_root,
+    );
     let decode_policy = speech_constraints::ConstrainedDecodePolicy::from_env();
 
     loop {
@@ -917,14 +919,28 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
         None => return ToolResult::<String>::err("Missing replacement_code").to_json(),
     };
     let session_id = args.get("session_id").and_then(|v| v.as_str());
+    let repo_root = crate::effective_repo::active_effective_repo(state).repo_root;
 
-    let abs_path = state.repository.root.join(file_path);
-    let original_text = match tokio::fs::read_to_string(&abs_path).await {
-        Ok(t) => t,
-        Err(e) => {
-            return ToolResult::<String>::err(format!("Failed to read file: {}", e)).to_json();
-        }
-    };
+    let (_abs_path, original_text) =
+        match crate::workspace_path::read_to_string_confined_in_root(&repo_root, file_path) {
+            Ok(pair) => pair,
+            Err(e) => {
+                return ToolResult::<String>::err_with_remediation(
+                    format!("Failed to read file: {}", e.message()),
+                    e.remediation(),
+                )
+                .to_json();
+            }
+        };
+    if let Err(e) =
+        crate::workspace_path::resolve_confined_path_in_root(&repo_root, file_path, true, true)
+    {
+        return ToolResult::<String>::err_with_remediation(
+            format!("Refusing to modify target file: {}", e.message()),
+            e.remediation(),
+        )
+        .to_json();
+    }
 
     if !original_text.contains(target_content) {
         return ToolResult::<String>::err("target_content not found in file").to_json();
@@ -952,9 +968,19 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
             }
         } else if extension == "rs" {
             // Shadow Apply: write, cargo check, revert
-            let _ = tokio::fs::write(&abs_path, new_text.as_bytes()).await;
+            if let Err(e) = crate::workspace_path::write_bytes_confined_in_root(
+                &repo_root,
+                file_path,
+                new_text.as_bytes(),
+            ) {
+                return ToolResult::<String>::err_with_remediation(
+                    format!("Failed to write file: {}", e.message()),
+                    e.remediation(),
+                )
+                .to_json();
+            }
             let mut cmd = tokio::process::Command::new("cargo");
-            cmd.current_dir(&state.repository.root);
+            cmd.current_dir(&repo_root);
             cmd.arg("check").arg("--message-format=short");
             if state.repository.capabilities.cargo_workspace {
                 cmd.arg("--workspace");
@@ -969,14 +995,32 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
             }
             // Revert shadow apply if there was an error
             if !error_feedback.is_empty() {
-                let _ = tokio::fs::write(&abs_path, original_text.as_bytes()).await;
+                if let Err(revert_err) = crate::workspace_path::write_bytes_confined_in_root(
+                    &repo_root,
+                    file_path,
+                    original_text.as_bytes(),
+                ) {
+                    tracing::warn!(
+                        file = %file_path,
+                        error = %revert_err.message(),
+                        "failed to revert shadow edit after cargo check failure"
+                    );
+                }
             }
         }
 
         if error_feedback.is_empty() {
             // Write validated code (already written if `.rs` and passed, but we'll ensure it here)
-            if let Err(e) = tokio::fs::write(&abs_path, new_text.as_bytes()).await {
-                return ToolResult::<String>::err(format!("Failed to write file: {}", e)).to_json();
+            if let Err(e) = crate::workspace_path::write_bytes_confined_in_root(
+                &repo_root,
+                file_path,
+                new_text.as_bytes(),
+            ) {
+                return ToolResult::<String>::err_with_remediation(
+                    format!("Failed to write file: {}", e.message()),
+                    e.remediation(),
+                )
+                .to_json();
             }
             let first_valid_ms = started.elapsed().as_millis();
             let kpi = runtime_generation_kpi(
@@ -1096,4 +1140,146 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
     }
 
     ToolResult::<String>::err("Failed to repair edit automatically due to LLM error.").to_json()
+}
+
+#[cfg(test)]
+mod apply_structured_edit_confinement_tests {
+    use super::*;
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
+    use vox_orchestrator::{
+        AffinityGroupRegistry, Orchestrator, OrchestratorConfig, SessionConfig, SessionManager,
+    };
+    use vox_repository::{RepoCapabilities, RepositoryContext};
+    use vox_skills::new_registry_arc;
+
+    fn test_state_with_root(root: PathBuf) -> ServerState {
+        let cfg = OrchestratorConfig::for_testing();
+        let orch_cfg = cfg.clone();
+        let groups = AffinityGroupRegistry::new(vec![]);
+        let session_cfg = SessionConfig {
+            persist: false,
+            sessions_dir: std::env::temp_dir().join("vox-mcp-compiler-tools-confinement-tests"),
+            ..SessionConfig::default()
+        };
+        let session_manager = SessionManager::new(session_cfg).expect("session manager");
+        let repository = RepositoryContext {
+            root,
+            git_root: None,
+            repository_id: "compiler-tools-confinement-test".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: false,
+                node_workspace: false,
+                python_project: false,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        ServerState::hermetic_stub(
+            cfg,
+            repository,
+            Arc::new(Orchestrator::with_groups(orch_cfg, groups)),
+            Arc::new(Mutex::new(session_manager)),
+            new_registry_arc(),
+        )
+    }
+
+    #[tokio::test]
+    async fn apply_structured_edit_rejects_etc_hosts_and_parent_traversal() {
+        let parent = tempfile::tempdir().expect("parent");
+        let repo = parent.path().join("repo");
+        std::fs::create_dir_all(&repo).expect("repo");
+        let outside = parent.path().join("outside.vox");
+        std::fs::write(&outside, "fn main() {}\n").expect("write outside");
+        let state = test_state_with_root(repo);
+
+        let etc_out = apply_structured_edit(
+            &state,
+            serde_json::json!({
+                "file_path": "/etc/hosts",
+                "target_content": "localhost",
+                "replacement_code": "evil"
+            }),
+        )
+        .await;
+        let etc_json: serde_json::Value = serde_json::from_str(&etc_out).expect("json");
+        assert_eq!(etc_json["success"], false, "{etc_out}");
+
+        let rel_out = apply_structured_edit(
+            &state,
+            serde_json::json!({
+                "file_path": "../../outside.vox",
+                "target_content": "main",
+                "replacement_code": "evil"
+            }),
+        )
+        .await;
+        let rel_json: serde_json::Value = serde_json::from_str(&rel_out).expect("json");
+        assert_eq!(rel_json["success"], false, "{rel_out}");
+
+        let one_up = apply_structured_edit(
+            &state,
+            serde_json::json!({
+                "file_path": "../outside.vox",
+                "target_content": "main",
+                "replacement_code": "evil"
+            }),
+        )
+        .await;
+        let one_up_json: serde_json::Value = serde_json::from_str(&one_up).expect("json");
+        assert_eq!(one_up_json["success"], false, "{one_up}");
+        assert_eq!(
+            std::fs::read_to_string(&outside).expect("read outside"),
+            "fn main() {}\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn apply_structured_edit_rejects_symlink_targets() {
+        use std::os::unix::fs::symlink;
+
+        let parent = tempfile::tempdir().expect("parent");
+        let repo = parent.path().join("repo");
+        std::fs::create_dir_all(&repo).expect("repo");
+
+        let outside = parent.path().join("outside.vox");
+        std::fs::write(&outside, "fn main() {}\n").expect("write outside");
+        let ext_link = repo.join("ext_link.vox");
+        symlink(&outside, &ext_link).expect("symlink outside");
+
+        let inside = repo.join("real.vox");
+        std::fs::write(&inside, "fn main() {}\n").expect("write inside");
+        let int_link = repo.join("int_link.vox");
+        symlink(&inside, &int_link).expect("symlink inside");
+
+        let state = test_state_with_root(repo);
+
+        for name in ["ext_link.vox", "int_link.vox"] {
+            let out = apply_structured_edit(
+                &state,
+                serde_json::json!({
+                    "file_path": name,
+                    "target_content": "main",
+                    "replacement_code": "other"
+                }),
+            )
+            .await;
+            let v: serde_json::Value = serde_json::from_str(&out).expect("json");
+            assert_eq!(v["success"], false, "{name}: {out}");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&outside).expect("read outside"),
+            "fn main() {}\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&inside).expect("read inside"),
+            "fn main() {}\n"
+        );
+    }
 }

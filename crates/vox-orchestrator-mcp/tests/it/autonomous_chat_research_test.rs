@@ -47,6 +47,8 @@ async fn test_forced_autonomous_chat_research_triggers() {
         waves: None,
         target_profile: None,
         spoke_policy: None,
+        project_id: None,
+        repository_id: None,
     };
 
     // Since network backends and API keys might not be present in local test environments,

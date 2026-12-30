@@ -171,6 +171,15 @@ pub struct ChatMessageParams {
     /// Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
     #[serde(default)]
     pub spoke_policy: Option<String>,
+    /// Optional registered project capsule ID for multi-repo scoping.
+    #[serde(default)]
+    pub project_id: Option<String>,
+    /// Optional registered repository ID for multi-repo scoping.
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    /// Bounded `<task_ledger_delta>` snapshot appended to the turn preamble.
+    #[serde(default)]
+    pub task_ledger_delta: Option<String>,
 }
 fn default_chat_history_session_id() -> String {
     "default".to_string()
@@ -617,6 +626,23 @@ mod chat_params_tests {
         let cv_p: ChatMessageParams = serde_json::from_str(cv_json).unwrap();
         assert_eq!(cv_p.cv_mode.as_deref(), Some("vlm"));
         assert_eq!(cv_p.cv_max_passes, Some(3));
+
+        let repo_p: ChatMessageParams = serde_json::from_str(
+            r#"{"prompt": "hi", "project_id": "alpha", "repository_id": "repo-a"}"#,
+        )
+        .unwrap();
+        assert_eq!(repo_p.project_id.as_deref(), Some("alpha"));
+        assert_eq!(repo_p.repository_id.as_deref(), Some("repo-a"));
+        assert_eq!(repo_p.task_ledger_delta, None);
+
+        let delta_p: ChatMessageParams = serde_json::from_str(
+            r#"{"prompt": "hi", "task_ledger_delta": "<task_ledger_delta>updated</task_ledger_delta>"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            delta_p.task_ledger_delta.as_deref(),
+            Some("<task_ledger_delta>updated</task_ledger_delta>")
+        );
     }
 
     #[test]

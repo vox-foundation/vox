@@ -27,6 +27,7 @@ import type {
 import type { TaskRow } from './components/surfaces/Tasks/tasksHelpers';
 import type { TownScan } from './components/gamify/urbs/types';
 import type { TurnEventDto } from './types/dashboard';
+import type { TurnCompactionAudit, TurnPostureAudit } from './lib/chatCorrelation';
 
 // `OpenLocator` / `OpenOutcome` (the `open_locator` IPC DTOs) live in ./types/tauri
 // alongside the other Tauri command types; re-exported here for callers of the hub.
@@ -549,6 +550,25 @@ class VoxTransport {
 
   async listOrchestratorTasks(): Promise<TaskRow[]> {
     return safeInvoke<TaskRow[]>('list_orchestrator_tasks');
+  }
+
+  async chatListSessions(
+    limit = 200,
+    includeArchived = false,
+    projectId?: string | null,
+    repositoryId?: string | null,
+  ): Promise<Array<{ session_id: string; title: string }>> {
+    const args: Record<string, unknown> = {
+      limit,
+      includeArchived,
+    };
+    if (projectId !== undefined && projectId !== null && projectId.trim() !== '') {
+      args.projectId = projectId;
+    }
+    if (repositoryId !== undefined && repositoryId !== null && repositoryId.trim() !== '') {
+      args.repositoryId = repositoryId;
+    }
+    return safeInvoke<Array<{ session_id: string; title: string }>>('chat_list_sessions', args);
   }
 
   async setRoutingPriority(priority: {
@@ -1711,6 +1731,8 @@ export interface SessionContextPinDto {
   id: string;
   label: string;
   scope?: string;
+  kind?: string;
+  value?: string;
 }
 
 export function getSessionContextPins(
@@ -1870,6 +1892,36 @@ export function insertPlanNode(
   });
 }
 
+export function setPlanNodeStatus(
+  planSessionId: string,
+  planVersion: number,
+  nodeId: string,
+  status: PlanNodeStatus,
+): Promise<void> {
+  return safeInvoke<void>('set_plan_node_status', {
+    input: {
+      plan_session_id: planSessionId,
+      plan_version: planVersion,
+      node_id: nodeId,
+      status,
+    },
+  });
+}
+
+export function deletePlanNode(
+  planSessionId: string,
+  planVersion: number,
+  nodeId: string,
+): Promise<boolean> {
+  return safeInvoke<boolean>('delete_plan_node', {
+    input: {
+      plan_session_id: planSessionId,
+      plan_version: planVersion,
+      node_id: nodeId,
+    },
+  });
+}
+
 /** Flips every `blocked_on_approval` node in `planSessionId` back to
  *  `pending` — the `PlanPanel` footer's "Approve" button. Returns the
  *  number of nodes affected. */
@@ -2006,6 +2058,9 @@ export interface HopperTaskDto {
   session_id?: string | null;
   agent_id?: string | null;
   remote_node?: string | null;
+  project_id?: string | null;
+  repository_id?: string | null;
+  orch_task_id?: number | null;
 }
 
 /** List hopper task items (see `TasksView` / attention-inbox consumers). */
@@ -2018,9 +2073,34 @@ export function hopperMarkDone(itemId: string): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_mark_done', { itemId });
 }
 
-/** Submit a new hopper task with optional file/scope affinity. */
-export function hopperSubmit(intent: string, affinity: string[] = []): Promise<HopperTaskDto> {
-  return safeInvoke<HopperTaskDto>('hopper_submit', { intent, affinity });
+/** Reopen a completed or cancelled hopper task item. */
+export function hopperReopen(itemId: string): Promise<HopperTaskDto> {
+  return safeInvoke<HopperTaskDto>('hopper_reopen', { itemId });
+}
+
+/** Submit a new hopper task with optional file/scope affinity, session, priority, and project/repo scope. */
+export function hopperSubmit(
+  intent: string,
+  affinity: string[] = [],
+  sessionId?: string | null,
+  priority?: number | null,
+  projectId?: string | null,
+  repositoryId?: string | null,
+): Promise<HopperTaskDto> {
+  const payload: Record<string, unknown> = { intent, affinity };
+  if (sessionId !== undefined && sessionId !== null) {
+    payload.sessionId = sessionId;
+  }
+  if (priority !== undefined && priority !== null) {
+    payload.priority = priority;
+  }
+  if (projectId !== undefined && projectId !== null && projectId.trim()) {
+    payload.projectId = projectId.trim();
+  }
+  if (repositoryId !== undefined && repositoryId !== null && repositoryId.trim()) {
+    payload.repositoryId = repositoryId.trim();
+  }
+  return safeInvoke<HopperTaskDto>('hopper_submit', payload);
 }
 
 /** Rename an existing hopper task item. */
@@ -2033,7 +2113,7 @@ export function hopperCancel(itemId: string): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_cancel', { itemId });
 }
 
-/** Reprioritize a hopper task item (`1` = Urgent, `2` = Normal, `3` = Background). */
+/** Reprioritize a hopper task item (`0` = background, `1` = normal, `2` = urgent). */
 export function hopperReprioritize(itemId: string, priority: number): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_reprioritize', { itemId, priority });
 }
@@ -2194,6 +2274,8 @@ export interface ChatTurnInput {
   trace_id?: string | null;
   /** Per-submit turn id (UUID); pairs with Drive `last_turn_id`. */
   turn_id?: string | null;
+  /** Optional serialized `<task_ledger_delta>` block synced on dispatch. */
+  task_ledger_delta?: string | null;
 }
 
 /** Mirrors Rust `ChatTurnDto` returned by `chat_turn`. On the background branch
@@ -2219,6 +2301,10 @@ export interface ChatTurnDto {
    *  point at. */
   plan_session_id?: string | null;
   plan_version?: number | null;
+  /** Optional compaction audit receipt returned by `chat_turn`. */
+  compaction_audit?: TurnCompactionAudit | null;
+  /** Optional posture audit receipt returned by `chat_turn`. */
+  posture_audit?: TurnPostureAudit | null;
 }
 
 /**

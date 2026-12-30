@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CapabilitiesPanel } from './CapabilitiesPanel';
 
 describe('CapabilitiesPanel', () => {
-  it('renders collapsed summary and expands to show GSD precedence, sync badges, and controls', () => {
+  it('renders collapsed summary and expands to show GSD precedence, sync badges, and controls', async () => {
     const onUnloadSkill = vi.fn();
     const onTriggerModeChange = vi.fn();
     const onSaveOverlay = vi.fn();
@@ -66,9 +66,11 @@ describe('CapabilitiesPanel', () => {
     expect(screen.getByText('+12% pass lift · 320 tok')).toBeInTheDocument();
     expect(screen.getByText('Suggested tweak: Tighten anti-triggers')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByTestId('capability-trigger-gsd-plan-phase'), {
-      target: { value: 'pinned_on' },
+    fireEvent.keyDown(screen.getByTestId('capability-trigger-gsd-plan-phase'), {
+      key: 'ArrowDown',
     });
+    const pinnedOpt = await screen.findByRole('option', { name: /Pinned On/i });
+    fireEvent.click(pinnedOpt);
     expect(onTriggerModeChange).toHaveBeenCalledWith('gsd-plan-phase', 'pinned_on');
 
     fireEvent.click(screen.getByTestId('capability-edit-gsd-plan-phase'));

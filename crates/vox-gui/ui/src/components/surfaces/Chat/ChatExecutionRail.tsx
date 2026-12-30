@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Glass } from '../../ui/Glass';
 import { Icon, PlanStepGlyph } from '../../ui/Icons';
+import { VoxSelect, type VoxSelectOption } from '../../ui/Select';
 import { ContextWindowMeter } from './ContextWindowMeter';
 import {
   CapabilitiesPanel,
@@ -24,7 +25,11 @@ import {
   hopperRename,
   hopperCancel,
   hopperMarkDone,
+  hopperReopen,
   hopperReprioritize,
+  editOrchestratorTask,
+  reorderOrchestratorTask,
+  cancelOrchestratorTask,
   doubtOrchestratorTask,
   forceOrchestratorVerify,
   getActiveTransportRouteStatus,
@@ -34,11 +39,15 @@ import {
   type ContextBudgetPayload,
   type VcsCheckpointRecordDto,
 } from '../../../transport';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
+import { formatTaskHandle } from '../../../lib/taskHandle';
+import { priorityLabel, TASK_PRIORITY_WIRE } from '../../../lib/taskPriority';
 import { SessionInteropModal } from './SessionInteropModal';
 import type { ChatMessage } from '../../../lib/chatCorrelation';
 import { modelStateHint, type RailRouting } from '../../../lib/routingSummary';
 import {
   getTaskLedgerSnapshot,
+  makeTaskLedgerScopeKey,
   recordTaskLedgerOp,
   TASK_LEDGER_DELTA_EVENT,
   type TaskLedgerDeltaEventDetail,
@@ -55,7 +64,17 @@ import {
 export interface SessionContextPin {
   id: string;
   label: string;
+  kind?: string;
+  value?: string;
   scope?: string;
+}
+
+function inferContextPinMeta(label: string): { kind: 'kb' | 'rule' | 'file'; value: string } {
+  if (label.startsWith('@kb:')) return { kind: 'kb', value: label.slice(4) };
+  if (label.startsWith('@rule:')) return { kind: 'rule', value: label.slice(6) };
+  if (label.startsWith('@file:')) return { kind: 'file', value: label.slice(6) };
+  if (label.startsWith('@')) return { kind: 'rule', value: label.slice(1) };
+  return { kind: 'file', value: label };
 }
 
 export const DEFAULT_SESSION_CONTEXT_PINS: SessionContextPin[] = [
@@ -68,9 +87,105 @@ export interface ChatExecutionTask {
   title: string;
   status?: string;
   priority?: number;
+  origin?: 'hopper' | 'orchestrator';
+  handle?: string;
+  orchTaskId?: number | null;
+  /** Target repository id scoped to this task, when assigned. */
+  repositoryId?: string | null;
   /** Derived from orchestrator lock activity, Phase 5 D-13. */
   lock?: { resourceId: string; state: 'holding' | 'waiting' };
 }
+
+const isTaskTerminal = (task: ChatExecutionTask): boolean => {
+  const st = (task.status ?? '').toLowerCase();
+  return st === 'completed' || st === 'done' || st === 'cancelled' || st === 'failed';
+};
+
+const isTaskHiddenDone = (task: ChatExecutionTask): boolean => {
+  const st = (task.status ?? '').toLowerCase();
+  return st === 'completed' || st === 'done' || st === 'cancelled';
+};
+
+const taskKey = (task: Pick<ChatExecutionTask, 'id' | 'handle'>): string =>
+  task.handle ?? task.id;
+
+const resolveOrchTaskId = (task: ChatExecutionTask): number | null => {
+  if (task.orchTaskId != null && Number.isFinite(task.orchTaskId) && Number.isInteger(task.orchTaskId) && task.orchTaskId >= 0) {
+    return task.orchTaskId;
+  }
+  if (task.origin === 'orchestrator') {
+    const trimmed = task.id.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 0) {
+      return parsed;
+    }
+  }
+  return null;
+};
+
+const cyclePriorityWire = (current: number): number => {
+  if (current === TASK_PRIORITY_WIRE.background) return TASK_PRIORITY_WIRE.normal;
+  if (current === TASK_PRIORITY_WIRE.normal) return TASK_PRIORITY_WIRE.urgent;
+  return TASK_PRIORITY_WIRE.background;
+};
+
+export type ChatCompactionAudit = Partial<CompactionAuditDto> & {
+  compacted?: boolean;
+  summarizer_model?: string | null;
+  summarizer_fallback?: boolean;
+  prefix_stable?: boolean;
+};
+
+const COMPACTION_STRATEGY_OPTIONS: readonly VoxSelectOption[] = [
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'aggressive', label: 'Compact' },
+  { value: 'conservative', label: 'Keep more' },
+];
+
+const POSTURE_AUDIT_CHIP_KEYS: readonly (readonly [string, string])[] = [
+  ['tier', 'tier'],
+  ['mode', 'mode'],
+  ['strategy', 'strategy'],
+  ['oversight_level', 'oversight'],
+];
+
+function readStringField(obj: object | null | undefined, key: string): string | null {
+  if (!obj || typeof obj !== 'object') return null;
+  const val = (obj as Record<string, unknown>)[key];
+  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : null;
+}
+
+export interface ChatLiveAgentRow {
+  id: number;
+  codename: string;
+  paused?: boolean;
+  in_progress?: boolean;
+  current_phase?: string | null;
+  project_id?: string | null;
+  repository_id?: string | null;
+  session_id?: string | null;
+  task_id?: string | null;
+}
+
+export interface ChatFileLockRow {
+  repository_id?: string;
+  path: string;
+  agent_id?: string | number;
+}
+
+export interface ChatResourceLockRow {
+  resource_id: string;
+  holder?: string;
+}
+
+export type ChatTransportMode = 'local_daemon' | 'remote_gateway' | 'replaying';
+
+const TRANSPORT_MODE_LABELS: Record<ChatTransportMode, string> = {
+  local_daemon: 'Local Daemon',
+  remote_gateway: 'Remote Gateway',
+  replaying: 'Replaying...',
+};
 
 export interface ChatExecutionRailProps {
   tasks: ChatExecutionTask[];
@@ -78,20 +193,42 @@ export interface ChatExecutionRailProps {
   routing?: RailRouting | null;
   /** This session's spend — the one money figure the rail owns (global spend lives in the status bar). */
   sessionSpentUsd?: number | null;
+  /** Active project capsule id — partitions task ledger and event scopes. */
+  projectId?: string | null;
   /** Active chat session id — passed to get_context_budget so the meter shows real token usage. */
   sessionId?: string | null;
   /** Opens the inline Routing panel (folded Matrix surface — gui-ia-blueprint: matrix → chat rail). */
   onOpenRouting?: () => void;
-  /** Optional navigation handler for quick surface links in the session verification deck. */
+  /** Optional navigation handler for quick surface links in the session audit deck. */
   onNavigate?: (viewKey: string) => void;
   /** Completed assistant turns in this session (`countCompletedTurns`); each change re-reads the context budget. */
   turnsCompleted?: number;
   /** Optional turn-level BPE compaction audit receipt from `vox_chat_message`. */
-  compactionAudit?: CompactionAuditDto | null;
+  compactionAudit?: ChatCompactionAudit | null;
   /** Optional turn-level session posture audit receipt from `vox_chat_message`. */
-  postureAudit?: PostureAuditDto | null;
+  postureAudit?: PostureAuditDto | Record<string, unknown> | null;
   /** Optional latest CV Flywheel receipt for the active session. */
   cvFlywheelReceipt?: TurnEventDto | null;
+  /** Active target repository id within the current capsule. */
+  activeRepoId?: string | null;
+  /** Repositories attached to the active capsule for quick target-repo switching. */
+  capsuleRepos?: readonly { repository_id: string; access_mode: string }[];
+  /** Called when the user selects a target repository from the rail. */
+  onSelectRepo?: (repositoryId: string) => void;
+  /** Called when the user changes a task's target repository inline in the task list. */
+  onSetTaskRepo?: (task: ChatExecutionTask, repositoryId: string | null) => void | Promise<void>;
+  /** Active orchestrator agents surfaced in the collapsible Live Activity & Locks deck. */
+  liveAgents?: readonly ChatLiveAgentRow[];
+  /** Active file locks surfaced in the Live Activity & Locks deck. */
+  fileLocks?: readonly ChatFileLockRow[];
+  /** Active resource locks surfaced in the Live Activity & Locks deck. */
+  resourceLocks?: readonly ChatResourceLockRow[];
+  /** Current live transport mode surfaced in the Live Activity & Locks deck pill. */
+  transportMode?: ChatTransportMode;
+  /** Called when the user clicks Pause on an active agent row. */
+  onPauseAgent?: (agentId: number) => void;
+  /** Called when the user clicks Resume on a paused agent row. */
+  onResumeAgent?: (agentId: number) => void;
 }
 
 /** Finished assistant replies (done or failed): the rail re-reads the context budget when this grows. */
@@ -211,6 +348,7 @@ export function ChatExecutionRail({
   tasks,
   routing = null,
   sessionSpentUsd,
+  projectId = null,
   sessionId,
   onOpenRouting,
   onNavigate,
@@ -218,7 +356,21 @@ export function ChatExecutionRail({
   compactionAudit = null,
   postureAudit = null,
   cvFlywheelReceipt = null,
+  activeRepoId = null,
+  capsuleRepos,
+  onSelectRepo,
+  onSetTaskRepo,
+  liveAgents = [],
+  fileLocks = [],
+  resourceLocks = [],
+  transportMode = 'local_daemon',
+  onPauseAgent,
+  onResumeAgent,
 }: ChatExecutionRailProps) {
+  const [liveActivityOpen, setLiveActivityOpen] = useState(true);
+  const validSessionId = sessionId?.trim() || '';
+  const scopeKey = makeTaskLedgerScopeKey(projectId, validSessionId);
+  const scopeGenRef = useRef(0);
   const [liveCvReceipt, setLiveCvReceipt] = useState<TurnEventDto | null>(null);
   const [cvActionNotice, setCvActionNotice] = useState<string | null>(null);
   const [promotedCvSurfaces, setPromotedCvSurfaces] = useState<Record<string, boolean>>({});
@@ -283,12 +435,16 @@ export function ChatExecutionRail({
   }, [sessionId]);
   const effectiveCvReceipt = cvFlywheelReceipt ?? liveCvReceipt;
   const [budget, setBudget] = useState<ContextBudgetPayload | null>(null);
+  const [strategyNotice, setStrategyNotice] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);
+  const strategyReqSeqRef = useRef(0);
+  const pinReqSeqRef = useRef(0);
+  const repoReqSeqRef = useRef<Map<string, number>>(new Map());
   const [reclaimedToolTokens, setReclaimedToolTokens] = useState<number>(0);
   const budgetSessionRef = useRef(sessionId);
   const [sessionPosture, setSessionPosture] = useState<SessionChatPostureDto | null>(null);
-  const [ledgerRev, setLedgerRev] = useState<number>(() => getTaskLedgerSnapshot().rev);
+  const [ledgerRev, setLedgerRev] = useState<number>(() => getTaskLedgerSnapshot(scopeKey).rev);
   const [pendingDeltasCount, setPendingDeltasCount] = useState<number>(
-    () => getTaskLedgerSnapshot().pendingDeltas.length,
+    () => getTaskLedgerSnapshot(scopeKey).pendingDeltas.length,
   );
   const [gitCheckpoints, setGitCheckpoints] = useState<VcsCheckpointRecordDto[]>([]);
   const [restoredRefBanner, setRestoredRefBanner] = useState<string | null>(null);
@@ -400,26 +556,33 @@ export function ChatExecutionRail({
   }, [sessionId]);
 
   useEffect(() => {
-    const tid = sessionId ?? 'default-session';
+    if (!validSessionId) {
+      setGitCheckpoints([]);
+      return;
+    }
     let cancelled = false;
-    void vcsCheckpointList(tid)
+    const capturedGen = scopeGenRef.current;
+    void vcsCheckpointList(validSessionId)
       .then((rows) => {
-        if (!cancelled) setGitCheckpoints(rows);
+        if (!cancelled && scopeGenRef.current === capturedGen) setGitCheckpoints(rows);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [sessionId, turnsCompleted]);
+  }, [validSessionId, turnsCompleted]);
 
   const handleCaptureCheckpoint = () => {
-    const tid = sessionId ?? 'default-session';
-    void vcsCheckpointCapture(tid)
+    if (!validSessionId) return;
+    const capturedGen = scopeGenRef.current;
+    void vcsCheckpointCapture(validSessionId)
       .then((rec) => {
+        if (scopeGenRef.current !== capturedGen) return;
         setGitCheckpoints((prev) => [...prev, rec]);
         setRestoredRefBanner(`Captured ${rec.ref_name}`);
       })
       .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
         setRestoredRefBanner(
           `Checkpoint error: ${err instanceof Error ? err.message : 'failed'}`,
         );
@@ -427,13 +590,16 @@ export function ChatExecutionRail({
   };
 
   const handleRestoreCheckpoint = (targetTurn: number) => {
-    const tid = sessionId ?? 'default-session';
-    void vcsCheckpointRestore(tid, targetTurn)
+    if (!validSessionId) return;
+    const capturedGen = scopeGenRef.current;
+    void vcsCheckpointRestore(validSessionId, targetTurn)
       .then((res) => {
+        if (scopeGenRef.current !== capturedGen) return;
         setGitCheckpoints((prev) => prev.filter((c) => c.turn_count <= targetTurn));
         setRestoredRefBanner(`Restored ${res.ref_name}`);
       })
       .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
         setRestoredRefBanner(
           `Restore error: ${err instanceof Error ? err.message : 'failed'}`,
         );
@@ -441,10 +607,15 @@ export function ChatExecutionRail({
   };
 
   useEffect(() => {
+    if (!validSessionId) {
+      setSessionPosture(null);
+      return;
+    }
     let cancelled = false;
-    void getSessionChatPosture(sessionId ?? null)
+    const capturedGen = scopeGenRef.current;
+    void getSessionChatPosture(validSessionId)
       .then((dto) => {
-        if (!cancelled && dto && typeof dto === 'object') {
+        if (!cancelled && scopeGenRef.current === capturedGen && dto && typeof dto === 'object') {
           setSessionPosture(dto);
         }
       })
@@ -452,89 +623,188 @@ export function ChatExecutionRail({
     return () => {
       cancelled = true;
     };
-  }, [sessionId, turnsCompleted]);
+  }, [validSessionId, turnsCompleted]);
 
   useEffect(() => {
     const onPostureSync = (ev: Event) => {
-      const custom = ev as CustomEvent<{ posture?: SessionChatPostureDto }>;
+      const custom = ev as CustomEvent<{
+        posture?: SessionChatPostureDto;
+        sessionId?: string | null;
+        projectId?: string | null;
+      }>;
+      const evSid = typeof custom.detail?.sessionId === 'string' ? custom.detail.sessionId.trim() : '';
+      if (!validSessionId || !evSid || evSid !== validSessionId) {
+        return;
+      }
+      if (
+        custom.detail?.projectId !== undefined &&
+        (custom.detail.projectId ?? null) !== (projectId ?? null)
+      ) {
+        return;
+      }
       if (custom.detail?.posture) {
         setSessionPosture(custom.detail.posture);
       }
     };
     window.addEventListener('vox:session-posture-change', onPostureSync);
     return () => window.removeEventListener('vox:session-posture-change', onPostureSync);
-  }, []);
+  }, [validSessionId, projectId]);
 
   const [addedTasks, setAddedTasks] = useState<ChatExecutionTask[]>([]);
-  const [taskEdits, setTaskEdits] = useState<Record<string, { title?: string; status?: string; priority?: number }>>({});
+  const [taskEdits, setTaskEdits] = useState<
+    Record<string, { title?: string; status?: string; priority?: number; repositoryId?: string | null }>
+  >({});
   const [removedTaskIds, setRemovedTaskIds] = useState<Set<string>>(new Set());
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTaskDraft, setEditingTaskDraft] = useState<string>('');
   const [newTaskTitle, setNewTaskTitle] = useState<string>('');
+  const [taskError, setTaskError] = useState<string | null>(null);
+  const [showDoneTasks, setShowDoneTasks] = useState<boolean>(false);
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+
+  const [contextPins, setContextPins] = useState<SessionContextPin[]>([]);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [editingPinId, setEditingPinId] = useState<string | null>(null);
+  const [editingPinDraft, setEditingPinDraft] = useState<string>('');
+  const [newPinLabel, setNewPinLabel] = useState<string>('');
+
+  const prevScopeKeyRef = useRef<string>(scopeKey);
+  useEffect(() => {
+    if (prevScopeKeyRef.current === scopeKey) return;
+    prevScopeKeyRef.current = scopeKey;
+    scopeGenRef.current += 1;
+    strategyReqSeqRef.current += 1;
+    pinReqSeqRef.current += 1;
+    repoReqSeqRef.current.clear();
+    setAddedTasks([]);
+    setTaskEdits({});
+    setRemovedTaskIds(new Set());
+    setEditingTaskId(null);
+    setTaskError(null);
+    setContextPins([]);
+    setPinError(null);
+    setEditingPinId(null);
+    setSessionPosture(null);
+    setGitCheckpoints([]);
+    setRestoredRefBanner(null);
+    setReclaimedToolTokens(0);
+    setBudget(null);
+    setStrategyNotice(null);
+    const snap = getTaskLedgerSnapshot(scopeKey);
+    setLedgerRev(snap.rev);
+    setPendingDeltasCount(snap.pendingDeltas.length);
+  }, [scopeKey]);
+
+  const reportTaskError = (err: unknown) => {
+    setTaskError(sanitizeErrorForToast(err));
+  };
 
   useEffect(() => {
     const onLedgerDelta = (ev: Event) => {
       const custom = ev as CustomEvent<TaskLedgerDeltaEventDetail>;
       const detail = custom.detail;
-      if (!detail) return;
+      if (!detail || detail.scopeKey !== scopeKey) return;
       setLedgerRev(detail.snapshot.rev);
       setPendingDeltasCount(detail.snapshot.pendingDeltas.length);
       const { delta } = detail;
       if (!delta) return;
+      if (delta.origin === 'plan') return;
+      if (delta.sessionId !== undefined && (delta.sessionId ?? null) !== (sessionId ?? null)) {
+        return;
+      }
+      const deltaOrigin: 'hopper' | 'orchestrator' =
+        delta.origin === 'orchestrator' ? 'orchestrator' : 'hopper';
+      const numericId = Number(delta.taskId);
+      const hasNumericId = Number.isInteger(numericId) && numericId >= 0;
+      const deltaHandle =
+        deltaOrigin === 'orchestrator' && hasNumericId
+          ? formatTaskHandle({ origin: 'orchestrator', taskId: numericId })
+          : formatTaskHandle({ origin: 'hopper', itemId: delta.taskId });
+      const existing = tasksRef.current.find(
+        (t) => t.id === delta.taskId && (delta.origin == null || (t.origin ?? 'hopper') === deltaOrigin),
+      );
+      const key = existing ? taskKey(existing) : deltaHandle;
       if (delta.kind === 'add' && delta.title) {
         setAddedTasks((prev) =>
-          prev.some((t) => t.id === delta.taskId)
+          prev.some((t) => taskKey(t) === key || t.id === delta.taskId)
             ? prev
-            : [...prev, { id: delta.taskId, title: delta.title!, status: delta.status ?? 'pending', priority: delta.priority ?? 2 }],
+            : [
+                ...prev,
+                {
+                  id: delta.taskId,
+                  title: delta.title!,
+                  status: delta.status ?? 'pending',
+                  priority: delta.priority ?? TASK_PRIORITY_WIRE.normal,
+                  origin: deltaOrigin,
+                  handle: deltaHandle,
+                  orchTaskId: deltaOrigin === 'orchestrator' && hasNumericId ? numericId : null,
+                },
+              ],
         );
       } else if (delta.kind === 'edit' && delta.title) {
         setTaskEdits((prev) => ({
           ...prev,
-          [delta.taskId]: { ...prev[delta.taskId], title: delta.title },
+          [key]: { ...prev[key], title: delta.title },
         }));
       } else if (delta.kind === 'status' && delta.status) {
         setTaskEdits((prev) => ({
           ...prev,
-          [delta.taskId]: { ...prev[delta.taskId], status: delta.status },
+          [key]: { ...prev[key], status: delta.status },
         }));
       } else if (delta.kind === 'priority' && delta.priority != null) {
         setTaskEdits((prev) => ({
           ...prev,
-          [delta.taskId]: { ...prev[delta.taskId], priority: delta.priority },
+          [key]: { ...prev[key], priority: delta.priority },
         }));
       } else if (delta.kind === 'remove') {
         setRemovedTaskIds((prev) => {
           const next = new Set(prev);
-          next.add(delta.taskId);
+          next.add(key);
           return next;
         });
       }
     };
     window.addEventListener(TASK_LEDGER_DELTA_EVENT, onLedgerDelta);
     return () => window.removeEventListener(TASK_LEDGER_DELTA_EVENT, onLedgerDelta);
-  }, []);
-
-  const [contextPins, setContextPins] = useState<SessionContextPin[]>(DEFAULT_SESSION_CONTEXT_PINS);
-  const [editingPinId, setEditingPinId] = useState<string | null>(null);
-  const [editingPinDraft, setEditingPinDraft] = useState<string>('');
-  const [newPinLabel, setNewPinLabel] = useState<string>('');
+  }, [sessionId, scopeKey]);
 
   useEffect(() => {
     const onPinsSync = (ev: Event) => {
-      const custom = ev as CustomEvent<{ pins?: SessionContextPin[]; source?: string }>;
+      const custom = ev as CustomEvent<{
+        pins?: SessionContextPin[];
+        source?: string;
+        sessionId?: string | null;
+        projectId?: string | null;
+      }>;
+      const evSid = typeof custom.detail?.sessionId === 'string' ? custom.detail.sessionId.trim() : '';
+      if (!validSessionId || !evSid || evSid !== validSessionId) {
+        return;
+      }
+      if (
+        custom.detail?.projectId !== undefined &&
+        (custom.detail.projectId ?? null) !== (projectId ?? null)
+      ) {
+        return;
+      }
       if (custom.detail?.source !== 'rail' && Array.isArray(custom.detail?.pins)) {
         setContextPins(custom.detail.pins);
       }
     };
     window.addEventListener('vox:context-pins-change', onPinsSync);
     return () => window.removeEventListener('vox:context-pins-change', onPinsSync);
-  }, []);
+  }, [validSessionId, projectId]);
 
   useEffect(() => {
+    if (!validSessionId) {
+      setContextPins([]);
+      return;
+    }
     let cancelled = false;
-    void getSessionContextPins(sessionId ?? null)
+    const capturedGen = scopeGenRef.current;
+    void getSessionContextPins(validSessionId)
       .then((pins) => {
-        if (!cancelled && Array.isArray(pins) && pins.length > 0) {
+        if (!cancelled && scopeGenRef.current === capturedGen && Array.isArray(pins)) {
           setContextPins(pins);
         }
       })
@@ -542,112 +812,527 @@ export function ChatExecutionRail({
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [validSessionId]);
 
-  const broadcastPins = (next: SessionContextPin[]) => {
+  const broadcastPins = async (next: SessionContextPin[]) => {
+    const prevPins = contextPins;
+    setPinError(null);
     setContextPins(next);
-    void setSessionContextPins(sessionId ?? null, next).catch(() => {});
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('vox:context-pins-change', { detail: { pins: next, source: 'rail' } }),
-      );
+    if (!validSessionId) return;
+    const capturedGen = scopeGenRef.current;
+    const reqSeq = ++pinReqSeqRef.current;
+    try {
+      await setSessionContextPins(validSessionId, next);
+      if (scopeGenRef.current !== capturedGen || pinReqSeqRef.current !== reqSeq) return;
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('vox:context-pins-change', {
+            detail: {
+              pins: next,
+              source: 'rail',
+              sessionId: validSessionId,
+              projectId: projectId ?? null,
+            },
+          }),
+        );
+      }
+    } catch (err) {
+      if (scopeGenRef.current !== capturedGen || pinReqSeqRef.current !== reqSeq) return;
+      setContextPins(prevPins);
+      setPinError(sanitizeErrorForToast(err) || 'Failed to save context pins');
     }
   };
 
   const displayTasks = useMemo(() => {
-    const merged = [...tasks, ...addedTasks.filter((a) => !tasks.some((t) => t.id === a.id))];
+    const existingKeys = new Set(tasks.map(taskKey));
+    const merged = [...tasks, ...addedTasks.filter((a) => !existingKeys.has(taskKey(a)))];
     return merged
-      .filter((t) => !removedTaskIds.has(t.id))
+      .filter((t) => !removedTaskIds.has(taskKey(t)))
       .map((t) => {
-        const patch = taskEdits[t.id];
+        const patch = taskEdits[taskKey(t)];
         if (!patch) return t;
         return {
           ...t,
           title: patch.title ?? t.title,
           status: patch.status ?? t.status,
           priority: patch.priority ?? t.priority,
+          repositoryId: 'repositoryId' in patch ? patch.repositoryId : t.repositoryId,
         };
       });
   }, [tasks, addedTasks, taskEdits, removedTaskIds]);
 
-  const handleAddTask = () => {
+  const handleAddTask = async () => {
     const trimmed = newTaskTitle.trim();
     if (!trimmed) return;
-    const id = `task-${Date.now()}`;
-    setAddedTasks((prev) => [...prev, { id, title: trimmed, status: 'pending', priority: 2 }]);
-    setNewTaskTitle('');
-    recordTaskLedgerOp({ kind: 'add', taskId: id, title: trimmed, status: 'pending', priority: 2, actor: 'human' });
-    void hopperSubmit(trimmed, []).catch(() => {});
-  };
-
-  const handleToggleTaskStatus = (task: ChatExecutionTask) => {
-    const cur = (task.status ?? 'pending').toLowerCase();
-    const nextStatus = cur === 'completed' || cur === 'done' ? 'running' : 'completed';
-    setTaskEdits((prev) => ({
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const tempId = `pending-${crypto.randomUUID()}`;
+    const initialRepoId = activeRepoId?.trim() || null;
+    setTaskError(null);
+    setAddedTasks((prev) => [
       ...prev,
-      [task.id]: { ...prev[task.id], status: nextStatus },
-    }));
-    recordTaskLedgerOp({ kind: 'status', taskId: task.id, title: task.title, status: nextStatus, actor: 'human' });
-    if (nextStatus === 'completed') {
-      void hopperMarkDone(task.id).catch(() => {});
+      {
+        id: tempId,
+        title: trimmed,
+        status: 'pending',
+        priority: TASK_PRIORITY_WIRE.normal,
+        origin: 'hopper',
+        ...(initialRepoId ? { repositoryId: initialRepoId } : {}),
+      },
+    ]);
+    setNewTaskTitle('');
+    try {
+      const created = await hopperSubmit(
+        trimmed,
+        [],
+        validSessionId || undefined,
+        undefined,
+        projectId ?? null,
+        initialRepoId,
+      );
+      const realId = created?.item_id;
+      if (!realId) {
+        throw new Error('Task created without server item_id');
+      }
+      const finalTitle = created.intent ?? trimmed;
+      const finalPriority = created.priority ?? TASK_PRIORITY_WIRE.normal;
+      const createdRepoId = created.repository_id ?? initialRepoId;
+      if (scopeGenRef.current === capturedGen) {
+        setAddedTasks((prev) =>
+          prev.map((t) =>
+            t.id === tempId
+              ? {
+                  ...t,
+                  id: realId,
+                  title: finalTitle,
+                  priority: finalPriority,
+                  origin: 'hopper',
+                  handle: formatTaskHandle({ origin: 'hopper', itemId: realId }),
+                  orchTaskId: created.orch_task_id ?? null,
+                  ...(createdRepoId !== null ? { repositoryId: createdRepoId } : {}),
+                }
+              : t,
+          ),
+        );
+      }
+      recordTaskLedgerOp(
+        {
+          kind: 'add',
+          taskId: realId,
+          title: finalTitle,
+          status: 'pending',
+          priority: finalPriority,
+          origin: 'hopper',
+          sessionId: validSessionId || null,
+          actor: 'human',
+        },
+        capturedScopeKey,
+      );
+    } catch (err) {
+      if (scopeGenRef.current !== capturedGen) return;
+      setAddedTasks((prev) => prev.filter((t) => t.id !== tempId));
+      reportTaskError(err);
     }
   };
 
-  const handleCycleTaskPriority = (task: ChatExecutionTask) => {
-    const curPriority = task.priority ?? 2;
-    const nextPriority = curPriority >= 3 ? 1 : curPriority + 1;
+  const restoreTaskEdit = (
+    key: string,
+    prevPatch:
+      | { title?: string; status?: string; priority?: number; repositoryId?: string | null }
+      | undefined,
+  ) => {
+    setTaskEdits((prev) => {
+      if (prevPatch === undefined) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return { ...prev, [key]: prevPatch };
+    });
+  };
+
+  const handleSetTaskRepo = (task: ChatExecutionTask, nextValue: string) => {
+    setTaskError(null);
+    const repositoryId = nextValue.trim() ? nextValue : null;
+    const key = taskKey(task);
+    const capturedGen = scopeGenRef.current;
+    const reqSeq = (repoReqSeqRef.current.get(key) ?? 0) + 1;
+    repoReqSeqRef.current.set(key, reqSeq);
+    const prevPatch = taskEdits[key];
     setTaskEdits((prev) => ({
       ...prev,
-      [task.id]: { ...prev[task.id], priority: nextPriority },
+      [key]: { ...prev[key], repositoryId },
     }));
-    recordTaskLedgerOp({ kind: 'priority', taskId: task.id, title: task.title, priority: nextPriority, actor: 'human' });
-    void hopperReprioritize(task.id, nextPriority).catch(() => {});
+    const onFail = (err: unknown) => {
+      if (scopeGenRef.current !== capturedGen || repoReqSeqRef.current.get(key) !== reqSeq) {
+        return;
+      }
+      restoreTaskEdit(key, prevPatch);
+      reportTaskError(err);
+    };
+    try {
+      void Promise.resolve(onSetTaskRepo?.(task, repositoryId)).catch(onFail);
+    } catch (err) {
+      onFail(err);
+    }
+  };
+
+  const handleToggleTaskStatus = (task: ChatExecutionTask) => {
+    setTaskError(null);
+    if (task.origin === 'orchestrator') {
+      reportTaskError(new Error('Use Verify or Remove for orchestrator tasks'));
+      return;
+    }
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const key = taskKey(task);
+    const cur = (task.status ?? 'pending').toLowerCase();
+    const reopening = cur === 'completed' || cur === 'done' || cur === 'cancelled' || cur === 'failed';
+    const nextStatus = reopening ? 'pending' : 'completed';
+    const prevPatch = taskEdits[key];
+    setTaskEdits((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], status: nextStatus },
+    }));
+    const req = reopening ? hopperReopen(task.id) : hopperMarkDone(task.id);
+    void req
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'status',
+            taskId: task.id,
+            title: task.title,
+            status: nextStatus,
+            origin: task.origin ?? 'hopper',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        restoreTaskEdit(key, prevPatch);
+        reportTaskError(err);
+      });
+  };
+
+  const handleReopenTask = (task: ChatExecutionTask) => {
+    if (task.origin === 'orchestrator') return;
+    setTaskError(null);
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const key = taskKey(task);
+    const prevPatch = taskEdits[key];
+    setTaskEdits((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], status: 'pending' },
+    }));
+    void hopperReopen(task.id)
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'status',
+            taskId: task.id,
+            title: task.title,
+            status: 'pending',
+            origin: task.origin ?? 'hopper',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        restoreTaskEdit(key, prevPatch);
+        reportTaskError(err);
+      });
+  };
+
+  const handleCycleTaskPriority = (task: ChatExecutionTask) => {
+    setTaskError(null);
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const curPriority = task.priority ?? TASK_PRIORITY_WIRE.normal;
+    const nextPriority = cyclePriorityWire(curPriority);
+    const key = taskKey(task);
+    if (task.origin === 'orchestrator') {
+      const orchId = resolveOrchTaskId(task);
+      if (orchId == null) {
+        reportTaskError(new Error('Task is missing a numeric orchestrator id'));
+        return;
+      }
+      const prevPatch = taskEdits[key];
+      setTaskEdits((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], priority: nextPriority },
+      }));
+      void reorderOrchestratorTask(orchId, priorityLabel(nextPriority))
+        .then(() => {
+          recordTaskLedgerOp(
+            {
+              kind: 'priority',
+              taskId: task.id,
+              title: task.title,
+              priority: nextPriority,
+              origin: 'orchestrator',
+              sessionId: validSessionId || null,
+              actor: 'human',
+            },
+            capturedScopeKey,
+          );
+        })
+        .catch((err) => {
+          if (scopeGenRef.current !== capturedGen) return;
+          restoreTaskEdit(key, prevPatch);
+          reportTaskError(err);
+        });
+      return;
+    }
+    const prevPatch = taskEdits[key];
+    setTaskEdits((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], priority: nextPriority },
+    }));
+    void hopperReprioritize(task.id, nextPriority)
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'priority',
+            taskId: task.id,
+            title: task.title,
+            priority: nextPriority,
+            origin: 'hopper',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        restoreTaskEdit(key, prevPatch);
+        reportTaskError(err);
+      });
   };
 
   const handleDoubtTask = (task: ChatExecutionTask) => {
+    setTaskError(null);
+    const orchId = resolveOrchTaskId(task);
+    if (orchId == null) {
+      reportTaskError(new Error('Doubt review requires a linked orchestrator task'));
+      return;
+    }
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const key = taskKey(task);
+    const prevPatch = taskEdits[key];
     setTaskEdits((prev) => ({
       ...prev,
-      [task.id]: { ...prev[task.id], status: 'doubted' },
+      [key]: { ...prev[key], status: 'doubted' },
     }));
-    recordTaskLedgerOp({ kind: 'doubt', taskId: task.id, title: task.title, status: 'doubted', reason: 'Flagged from Execution Rail', actor: 'human' });
-    void doubtOrchestratorTask(task.id, 'Flagged from Execution Rail').catch(() => {});
+    void doubtOrchestratorTask(orchId, 'Flagged from Execution Rail')
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'doubt',
+            taskId: task.id,
+            title: task.title,
+            status: 'doubted',
+            reason: 'Flagged from Execution Rail',
+            origin: task.origin ?? 'orchestrator',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        restoreTaskEdit(key, prevPatch);
+        reportTaskError(err);
+      });
   };
 
   const handleVerifyTask = (task: ChatExecutionTask) => {
+    setTaskError(null);
+    const orchId = resolveOrchTaskId(task);
+    if (orchId == null) {
+      reportTaskError(new Error('Verification requires a linked orchestrator task'));
+      return;
+    }
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const key = taskKey(task);
+    const prevPatch = taskEdits[key];
     setTaskEdits((prev) => ({
       ...prev,
-      [task.id]: { ...prev[task.id], status: 'verifying' },
+      [key]: { ...prev[key], status: 'verifying' },
     }));
-    recordTaskLedgerOp({ kind: 'verify', taskId: task.id, title: task.title, status: 'verifying', actor: 'human' });
-    void forceOrchestratorVerify(task.id).catch(() => {});
+    void forceOrchestratorVerify(orchId)
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'verify',
+            taskId: task.id,
+            title: task.title,
+            status: 'verifying',
+            origin: task.origin ?? 'orchestrator',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        restoreTaskEdit(key, prevPatch);
+        reportTaskError(err);
+      });
   };
 
   const handleStartEditTask = (task: ChatExecutionTask) => {
-    setEditingTaskId(task.id);
+    setEditingTaskId(taskKey(task));
     setEditingTaskDraft(task.title);
   };
 
-  const handleCommitEditTask = (taskId: string) => {
+  const handleCommitEditTask = (target: ChatExecutionTask) => {
     const trimmed = editingTaskDraft.trim();
     if (trimmed) {
-      setTaskEdits((prev) => ({
-        ...prev,
-        [taskId]: { ...prev[taskId], title: trimmed },
-      }));
-      recordTaskLedgerOp({ kind: 'edit', taskId, title: trimmed, actor: 'human' });
-      void hopperRename(taskId, trimmed).catch(() => {});
+      setTaskError(null);
+      const capturedScopeKey = scopeKey;
+      const capturedGen = scopeGenRef.current;
+      const key = taskKey(target);
+      const prevPatch = taskEdits[key];
+      if (target.origin === 'orchestrator') {
+        const orchId = resolveOrchTaskId(target);
+        if (orchId == null) {
+          reportTaskError(new Error('Task is missing a numeric orchestrator id'));
+          setEditingTaskId(null);
+          return;
+        }
+        setTaskEdits((prev) => ({
+          ...prev,
+          [key]: { ...prev[key], title: trimmed },
+        }));
+        void editOrchestratorTask(orchId, trimmed)
+          .then(() => {
+            recordTaskLedgerOp(
+              {
+                kind: 'edit',
+                taskId: target.id,
+                title: trimmed,
+                origin: 'orchestrator',
+                sessionId: validSessionId || null,
+                actor: 'human',
+              },
+              capturedScopeKey,
+            );
+          })
+          .catch((err) => {
+            if (scopeGenRef.current !== capturedGen) return;
+            restoreTaskEdit(key, prevPatch);
+            reportTaskError(err);
+          });
+      } else {
+        setTaskEdits((prev) => ({
+          ...prev,
+          [key]: { ...prev[key], title: trimmed },
+        }));
+        void hopperRename(target.id, trimmed)
+          .then(() => {
+            recordTaskLedgerOp(
+              {
+                kind: 'edit',
+                taskId: target.id,
+                title: trimmed,
+                origin: 'hopper',
+                sessionId: validSessionId || null,
+                actor: 'human',
+              },
+              capturedScopeKey,
+            );
+          })
+          .catch((err) => {
+            if (scopeGenRef.current !== capturedGen) return;
+            restoreTaskEdit(key, prevPatch);
+            reportTaskError(err);
+          });
+      }
     }
     setEditingTaskId(null);
   };
 
   const handleRemoveTask = (task: ChatExecutionTask) => {
+    setTaskError(null);
+    const capturedScopeKey = scopeKey;
+    const capturedGen = scopeGenRef.current;
+    const key = taskKey(task);
+    if (task.origin === 'orchestrator') {
+      const orchId = resolveOrchTaskId(task);
+      if (orchId == null) {
+        reportTaskError(new Error('Task is missing a numeric orchestrator id'));
+        return;
+      }
+      setRemovedTaskIds((prev) => {
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+      void cancelOrchestratorTask(orchId)
+        .then(() => {
+          recordTaskLedgerOp(
+            {
+              kind: 'remove',
+              taskId: task.id,
+              title: task.title,
+              origin: 'orchestrator',
+              sessionId: validSessionId || null,
+              actor: 'human',
+            },
+            capturedScopeKey,
+          );
+        })
+        .catch((err) => {
+          if (scopeGenRef.current !== capturedGen) return;
+          setRemovedTaskIds((prev) => {
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+          reportTaskError(err);
+        });
+      return;
+    }
     setRemovedTaskIds((prev) => {
       const next = new Set(prev);
-      next.add(task.id);
+      next.add(key);
       return next;
     });
-    recordTaskLedgerOp({ kind: 'remove', taskId: task.id, title: task.title, actor: 'human' });
-    void hopperCancel(task.id).catch(() => {});
+    void hopperCancel(task.id)
+      .then(() => {
+        recordTaskLedgerOp(
+          {
+            kind: 'remove',
+            taskId: task.id,
+            title: task.title,
+            origin: 'hopper',
+            sessionId: validSessionId || null,
+            actor: 'human',
+          },
+          capturedScopeKey,
+        );
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen) return;
+        setRemovedTaskIds((prev) => {
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+        reportTaskError(err);
+      });
   };
 
   const handleAddContextPin = () => {
@@ -657,8 +1342,12 @@ export function ChatExecutionRail({
       trimmed.startsWith('@') || trimmed.includes('/') || trimmed.includes('.')
         ? trimmed
         : `@kb:${trimmed}`;
-    const next = [...contextPins, { id: `ctx-${Date.now()}`, label: formatted, scope: 'pinned' }];
-    broadcastPins(next);
+    const { kind, value } = inferContextPinMeta(formatted);
+    const next = [
+      ...contextPins,
+      { id: `ctx-${Date.now()}`, label: formatted, kind, value, scope: 'pinned' },
+    ];
+    void broadcastPins(next);
     setNewPinLabel('');
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('vox:atlas-mention', { detail: { token: formatted } }));
@@ -668,13 +1357,16 @@ export function ChatExecutionRail({
   const handleCommitPinEdit = (pinId: string) => {
     const trimmed = editingPinDraft.trim();
     if (trimmed) {
-      broadcastPins(contextPins.map((p) => (p.id === pinId ? { ...p, label: trimmed } : p)));
+      const { kind, value } = inferContextPinMeta(trimmed);
+      void broadcastPins(
+        contextPins.map((p) => (p.id === pinId ? { ...p, label: trimmed, kind, value } : p)),
+      );
     }
     setEditingPinId(null);
   };
 
   const handleRemovePin = (pinId: string) => {
-    broadcastPins(contextPins.filter((p) => p.id !== pinId));
+    void broadcastPins(contextPins.filter((p) => p.id !== pinId));
   };
 
   useEffect(() => {
@@ -704,6 +1396,53 @@ export function ChatExecutionRail({
       }).length,
     [displayTasks],
   );
+  const failedTaskCount = useMemo(
+    () => displayTasks.filter((t) => (t.status ?? '').toLowerCase() === 'failed').length,
+    [displayTasks],
+  );
+  const doneTaskCount = useMemo(
+    () => displayTasks.filter(isTaskHiddenDone).length,
+    [displayTasks],
+  );
+  const activeTaskCount = useMemo(
+    () => displayTasks.filter((t) => !isTaskTerminal(t)).length,
+    [displayTasks],
+  );
+  const handleCompactionStrategyChange = (nextStrategy: string) => {
+    const prevStrategy = budget?.strategy;
+    setBudget((prev) => (prev ? { ...prev, strategy: nextStrategy } : prev));
+    if (!validSessionId) {
+      setStrategyNotice(null);
+      return;
+    }
+    const capturedGen = scopeGenRef.current;
+    const reqSeq = ++strategyReqSeqRef.current;
+    setStrategyNotice({ kind: 'saving', text: 'Saving...' });
+    void setContextBudgetStrategy(validSessionId, nextStrategy)
+      .then((updated) => {
+        if (scopeGenRef.current !== capturedGen || strategyReqSeqRef.current !== reqSeq) return;
+        if (updated && typeof updated.strategy === 'string') {
+          setBudget(updated);
+        }
+        const label =
+          COMPACTION_STRATEGY_OPTIONS.find((o) => o.value === nextStrategy)?.label ?? nextStrategy;
+        setStrategyNotice({ kind: 'saved', text: `Saved: ${label}` });
+      })
+      .catch((err) => {
+        if (scopeGenRef.current !== capturedGen || strategyReqSeqRef.current !== reqSeq) return;
+        if (prevStrategy !== undefined) {
+          setBudget((prev) => (prev ? { ...prev, strategy: prevStrategy } : prev));
+        }
+        setStrategyNotice({
+          kind: 'error',
+          text: sanitizeErrorForToast(err) || 'Strategy save failed',
+        });
+      });
+  };
+  const visibleTasks = useMemo(
+    () => (showDoneTasks ? displayTasks : displayTasks.filter((t) => !isTaskHiddenDone(t))),
+    [displayTasks, showDoneTasks],
+  );
   const stateHint = modelStateHint(routing?.state);
   const routingLine = routing
     ? `Routes to ${routing.model}${routing.reason ? ` — ${routing.reason}` : ''}`
@@ -724,7 +1463,7 @@ export function ChatExecutionRail({
                 className="shrink-0"
                 aria-hidden="true"
               >
-                <circle cx="8" cy="8" r="6" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2" />
+                <circle cx="8" cy="8" r="6" fill="none" stroke="var(--color-border-subtle)" strokeWidth="2" />
                 <circle
                   cx="8"
                   cy="8"
@@ -747,7 +1486,7 @@ export function ChatExecutionRail({
               <span className="@max-[280px]:hidden">Synced · </span>v{ledgerRev}
             </span>
             <span className="whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
-              {displayTasks.length === 0 ? 'IDLE' : `${displayTasks.length} ACTIVE`}
+              {activeTaskCount === 0 ? 'IDLE' : `${activeTaskCount} ACTIVE`}
             </span>
           </div>
         </div>
@@ -788,6 +1527,150 @@ export function ChatExecutionRail({
 
         <section
           role="region"
+          aria-label="Live Activity & Locks"
+          data-testid="execution-rail-live-activity"
+          className={`flex shrink-0 flex-col gap-1.5 rounded-lg border border-border-subtle bg-overlay-subtle p-2 ${
+            activeInspectorTab !== 'all' && activeInspectorTab !== 'tasks' ? 'sr-only' : ''
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <button
+              type="button"
+              aria-expanded={liveActivityOpen}
+              data-testid="execution-rail-live-activity-toggle"
+              onClick={() => setLiveActivityOpen((v) => !v)}
+              className="flex min-w-0 items-center gap-1 text-left font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-secondary transition hover:text-text-primary"
+            >
+              {liveActivityOpen ? (
+                <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <Icon.chevronUp className="size-3 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">Live Activity &amp; Locks</span>
+            </button>
+            <span
+              data-testid="execution-rail-transport-pill"
+              data-transport-mode={transportMode}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-0.5 font-mono text-[11px] leading-tight ${
+                transportMode === 'replaying'
+                  ? 'border-(--color-status-warn)/40 bg-(--color-status-warn)/10 text-(--color-status-warn)'
+                  : transportMode === 'remote_gateway'
+                    ? 'border-brass/40 bg-brass/10 text-brass'
+                    : 'border-(--color-status-pass)/40 bg-(--color-status-pass)/10 text-text-primary'
+              }`}
+            >
+              {TRANSPORT_MODE_LABELS[transportMode]}
+            </span>
+          </div>
+
+          {liveActivityOpen && (
+            <div className="flex flex-col gap-1.5">
+              {liveAgents.length === 0 && fileLocks.length === 0 && resourceLocks.length === 0 ? (
+                <p className="text-[11px] text-text-muted">No active agents or locks.</p>
+              ) : null}
+
+              {liveAgents.length > 0 && (
+                <ul className="flex flex-col gap-1" aria-label="Live agent activity">
+                  {liveAgents.map((agent) => {
+                    const isPaused = Boolean(agent.paused);
+                    const phaseLabel = isPaused
+                      ? 'paused'
+                      : agent.current_phase?.trim()
+                        ? agent.current_phase.trim()
+                        : agent.in_progress
+                          ? 'running'
+                          : 'idle';
+                    return (
+                      <li
+                        key={agent.id}
+                        data-testid={`execution-rail-live-agent-${agent.id}`}
+                        className="flex items-center justify-between gap-1.5 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-medium text-text-primary">
+                              {agent.codename}
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-text-muted">
+                              #{agent.id}
+                            </span>
+                          </div>
+                          <div className="truncate font-mono text-[11px] text-text-secondary">
+                            {phaseLabel}
+                            {agent.repository_id ? ` · ${agent.repository_id}` : ''}
+                            {agent.task_id ? ` · task ${agent.task_id}` : ''}
+                          </div>
+                        </div>
+                        {isPaused ? (
+                          <button
+                            type="button"
+                            data-testid={`execution-rail-agent-resume-${agent.id}`}
+                            aria-label={`Resume agent ${agent.codename}`}
+                            disabled={!onResumeAgent}
+                            onClick={() => onResumeAgent?.(agent.id)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded border border-(--color-status-pass)/40 bg-(--color-status-pass)/10 px-1.5 py-0.5 font-mono text-[11px] text-text-primary transition hover:bg-(--color-status-pass)/20 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Icon.play className="size-3 shrink-0" aria-hidden="true" />
+                            <span>Resume</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid={`execution-rail-agent-pause-${agent.id}`}
+                            aria-label={`Pause agent ${agent.codename}`}
+                            disabled={!onPauseAgent}
+                            onClick={() => onPauseAgent?.(agent.id)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Icon.pause className="size-3 shrink-0" aria-hidden="true" />
+                            <span>Pause</span>
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {(fileLocks.length > 0 || resourceLocks.length > 0) && (
+                <ul className="flex flex-col gap-1" aria-label="Active locks">
+                  {fileLocks.map((lock, idx) => (
+                    <li
+                      key={`file:${lock.repository_id ?? ''}:${lock.path}:${idx}`}
+                      data-testid="execution-rail-file-lock-row"
+                      className="flex items-center justify-between gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary"
+                    >
+                      <span className="truncate" title={lock.path}>
+                        {lock.repository_id ? `${lock.repository_id}:` : ''}
+                        {lock.path}
+                      </span>
+                      {lock.agent_id != null && (
+                        <span className="shrink-0 text-text-muted">agent {lock.agent_id}</span>
+                      )}
+                    </li>
+                  ))}
+                  {resourceLocks.map((lock, idx) => (
+                    <li
+                      key={`res:${lock.resource_id}:${idx}`}
+                      data-testid="execution-rail-resource-lock-row"
+                      className="flex items-center justify-between gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary"
+                    >
+                      <span className="truncate" title={lock.resource_id}>
+                        {lock.resource_id}
+                      </span>
+                      {lock.holder && (
+                        <span className="shrink-0 text-text-muted">{lock.holder}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section
+          role="region"
           aria-label="Active tasks"
           className={`flex shrink-0 flex-col gap-1.5 ${
             activeInspectorTab !== 'all' && activeInspectorTab !== 'tasks' ? 'sr-only' : ''
@@ -823,10 +1706,12 @@ export function ChatExecutionRail({
                           ? 'rgb(var(--brass))'
                           : st === 'doubted'
                             ? 'var(--color-status-warn)'
-                            : 'rgba(255,255,255,0.14)';
+                            : st === 'failed'
+                              ? 'var(--color-status-fail)'
+                              : 'var(--color-border-subtle)';
                     return (
                       <rect
-                        key={t.id}
+                        key={taskKey(t)}
                         x={x}
                         y="1"
                         width={segW}
@@ -840,7 +1725,7 @@ export function ChatExecutionRail({
               </div>
               <div className="relative flex size-8 shrink-0 items-center justify-center">
                 <svg viewBox="0 0 32 32" className="size-8 -rotate-90" aria-hidden="true">
-                  <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
+                  <circle cx="16" cy="16" r="12" fill="none" stroke="var(--color-border-subtle)" strokeWidth="3" />
                   <circle
                     cx="16"
                     cy="16"
@@ -858,23 +1743,54 @@ export function ChatExecutionRail({
               </div>
             </div>
           )}
-          {displayTasks.length === 0 ? (
+          {taskError && (
+            <div
+              role="alert"
+              data-testid="execution-rail-task-error"
+              className="rounded-lg border border-(--color-status-fail)/40 bg-(--color-status-fail)/10 px-2 py-1 text-[11px] text-(--color-status-fail)"
+            >
+              {taskError}
+            </div>
+          )}
+          {(doneTaskCount > 0 || showDoneTasks) && (
+            <button
+              type="button"
+              data-testid="execution-rail-show-done-toggle"
+              aria-pressed={showDoneTasks}
+              onClick={() => setShowDoneTasks((v) => !v)}
+              className={`self-start rounded-full border px-2 py-0.5 font-mono text-[11px] transition ${
+                showDoneTasks
+                  ? 'border-brass/40 bg-brass/10 text-brass'
+                  : 'border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-secondary'
+              }`}
+            >
+              Done / Cancelled ({doneTaskCount})
+            </button>
+          )}
+          {visibleTasks.length === 0 ? (
             <p className="text-[11px] text-text-muted">No active tasks for this session.</p>
           ) : (
             <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto custom-scrollbar">
-              {displayTasks.map((task) => {
+              {visibleTasks.map((task) => {
                 const statusLower = task.status?.toLowerCase() ?? 'pending';
                 const isDone = statusLower === 'completed' || statusLower === 'done';
+                const isCancelled = statusLower === 'cancelled';
+                const isFailed = statusLower === 'failed';
                 const isRunning = statusLower === 'running' || statusLower === 'verifying';
-                const isEditing = editingTaskId === task.id;
-                const taskPriority = task.priority ?? 2;
+                const key = taskKey(task);
+                const isEditing = editingTaskId === key;
+                const taskPriority = task.priority ?? TASK_PRIORITY_WIRE.normal;
+                const orchTaskId = resolveOrchTaskId(task);
+                const canReopen = (isDone || isCancelled) && task.origin !== 'orchestrator';
                 return (
                   <li
-                    key={task.id}
+                    key={key}
                     className={`group rounded-lg border px-2 py-1.5 transition ${
-                      isRunning
-                        ? 'border-brass/45 bg-brass/8 shadow-xs'
-                        : 'border-border-subtle bg-overlay-subtle hover:border-brass/30'
+                      isFailed
+                        ? 'border-(--color-status-fail)/40 bg-(--color-status-fail)/8'
+                        : isRunning
+                          ? 'border-brass/45 bg-brass/8 shadow-xs'
+                          : 'border-border-subtle bg-overlay-subtle hover:border-brass/30'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-1.5">
@@ -886,13 +1802,15 @@ export function ChatExecutionRail({
                         className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition ${
                           isDone
                             ? 'border-(--color-status-pass)/60 bg-(--color-status-pass)/20 text-text-primary'
-                            : isRunning
-                              ? 'border-brass/60 bg-brass/15 text-text-primary'
-                              : 'border-border-subtle bg-overlay-subtle text-text-secondary hover:text-text-primary'
+                            : isFailed
+                              ? 'border-(--color-status-fail)/60 bg-(--color-status-fail)/20 text-(--color-status-fail)'
+                              : isRunning
+                                ? 'border-brass/60 bg-brass/15 text-text-primary'
+                                : 'border-border-subtle bg-overlay-subtle text-text-secondary hover:text-text-primary'
                         }`}
                       >
                         <PlanStepGlyph
-                          state={isDone ? 'completed' : isRunning ? 'running' : 'pending'}
+                          state={isDone ? 'completed' : isFailed ? 'failed' : isRunning ? 'running' : 'pending'}
                           className="size-3 shrink-0"
                         />
                       </button>
@@ -904,9 +1822,9 @@ export function ChatExecutionRail({
                             aria-label={`Edit task title ${task.title}`}
                             value={editingTaskDraft}
                             onChange={(e) => setEditingTaskDraft(e.target.value)}
-                            onBlur={() => handleCommitEditTask(task.id)}
+                            onBlur={() => handleCommitEditTask(task)}
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleCommitEditTask(task.id);
+                              if (e.key === 'Enter') handleCommitEditTask(task);
                               if (e.key === 'Escape') setEditingTaskId(null);
                             }}
                             className="w-full rounded-lg border border-brass/40 bg-surface-base/70 px-1.5 py-0.5 text-xs text-text-primary outline-hidden"
@@ -923,17 +1841,28 @@ export function ChatExecutionRail({
                           </p>
                         )}
                         {task.status && (
-                          <p className="mt-0.5 text-[11px] uppercase tracking-[0.08em] text-text-muted">
+                          <p className={`mt-0.5 text-[11px] uppercase tracking-[0.08em] ${isFailed ? 'text-(--color-status-fail)' : 'text-text-muted'}`}>
                             {task.status}
                           </p>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5 whitespace-nowrap opacity-0 transition group-hover:opacity-100 focus-within:opacity-100">
+                        {canReopen && (
+                          <button
+                            type="button"
+                            data-testid={`execution-rail-task-reopen-${task.id}`}
+                            aria-label={`Reopen task ${task.title}`}
+                            onClick={() => handleReopenTask(task)}
+                            className="whitespace-nowrap rounded-lg border border-border-subtle bg-surface-base/60 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
+                          >
+                            Reopen
+                          </button>
+                        )}
                         <button
                           type="button"
                           data-testid={`execution-rail-task-priority-${task.id}`}
-                          aria-label={`Cycle priority for ${task.title} (P${taskPriority})`}
-                          title={`Priority P${taskPriority} (click to cycle P1..P3)`}
+                          aria-label={`Cycle priority for ${task.title} (P${taskPriority} ${priorityLabel(taskPriority)})`}
+                          title={`Priority P${taskPriority} (${priorityLabel(taskPriority)}) — click to cycle`}
                           onClick={() => handleCycleTaskPriority(task)}
                           className="whitespace-nowrap rounded-lg border border-border-subtle bg-surface-base/60 px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
                         >
@@ -943,9 +1872,10 @@ export function ChatExecutionRail({
                           type="button"
                           data-testid={`execution-rail-task-doubt-${task.id}`}
                           aria-label={`Flag doubt on ${task.title}`}
-                          title="Flag for review"
+                          disabled={orchTaskId == null}
+                          title={orchTaskId == null ? 'Requires a linked orchestrator task' : 'Flag for review'}
                           onClick={() => handleDoubtTask(task)}
-                          className="whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-warn)"
+                          className="whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-warn) disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           ?
                         </button>
@@ -953,9 +1883,10 @@ export function ChatExecutionRail({
                           type="button"
                           data-testid={`execution-rail-task-verify-${task.id}`}
                           aria-label={`Force verify on ${task.title}`}
-                          title="Verify step"
+                          disabled={orchTaskId == null}
+                          title={orchTaskId == null ? 'Requires a linked orchestrator task' : 'Verify step'}
                           onClick={() => handleVerifyTask(task)}
-                          className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-pass)"
+                          className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-pass) disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <PlanStepGlyph state="completed" className="size-3 shrink-0" />
                         </button>
@@ -979,6 +1910,27 @@ export function ChatExecutionRail({
                         </button>
                       </div>
                     </div>
+                    {capsuleRepos && capsuleRepos.length > 0 && onSetTaskRepo && (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="shrink-0 font-mono text-[11px] text-text-muted">Repo</span>
+                        <VoxSelect
+                          aria-label={`Target repository for ${task.title}`}
+                          data-testid={`execution-rail-task-repo-${task.id}`}
+                          size="xs"
+                          placeholder="Any repo"
+                          className="h-6 min-w-0 flex-1 font-mono text-[11px]"
+                          value={task.repositoryId ?? ''}
+                          options={[
+                            { value: '', label: 'Any repo' },
+                            ...capsuleRepos.map((repo) => ({
+                              value: repo.repository_id,
+                              label: repo.repository_id,
+                            })),
+                          ]}
+                          onValueChange={(nextRepo) => handleSetTaskRepo(task, nextRepo)}
+                        />
+                      </div>
+                    )}
                     {task.lock && (
                       <span
                         data-testid="execution-rail-lock-chip"
@@ -1003,7 +1955,7 @@ export function ChatExecutionRail({
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAddTask();
+                if (e.key === 'Enter') void handleAddTask();
               }}
               className="w-0 min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
             />
@@ -1011,7 +1963,9 @@ export function ChatExecutionRail({
               type="button"
               data-testid="execution-rail-add-task-btn"
               aria-label="Submit new session task"
-              onClick={handleAddTask}
+              onClick={() => {
+                void handleAddTask();
+              }}
               className="shrink-0 rounded-lg border border-brass/30 bg-brass/10 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/20"
             >
               Add
@@ -1065,23 +2019,12 @@ export function ChatExecutionRail({
               <span className="truncate font-mono text-[11px] font-medium text-text-primary">
                 {(() => {
                   const activeModelLabel = routing?.model ?? 'Auto';
-                  const spoke = postureAudit?.classified_spoke?.trim();
+                  const spoke = readStringField(postureAudit, 'classified_spoke');
                   if (spoke) return `${spoke} · ${activeModelLabel}`;
-                  const wsTarget = postureAudit?.workspace_target?.trim();
+                  const wsTarget = readStringField(postureAudit, 'workspace_target');
                   if (wsTarget && wsTarget !== 'auto') {
                     return `${wsTarget} (base) · ${activeModelLabel}`;
                   }
-                  const runningTitle = (
-                    tasks.find((t) => t.status === 'running' || t.status === 'in_progress')?.title ??
-                    tasks[0]?.title ??
-                    ''
-                  ).toLowerCase();
-                  if (runningTitle.includes('rust') || runningTitle.includes('cargo')) return `rust_workspace · ${activeModelLabel}`;
-                  if (runningTitle.includes('shell') || runningTitle.includes('pwsh')) return `structured_shell · ${activeModelLabel}`;
-                  if (runningTitle.includes('mcp') || runningTitle.includes('tool')) return `mcp_tool_chain · ${activeModelLabel}`;
-                  if (runningTitle.includes('voice') || runningTitle.includes('speech')) return `speech_to_code · ${activeModelLabel}`;
-                  if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return `populi_mesh · ${activeModelLabel}`;
-                  if (runningTitle.includes('skill')) return `skill_creation · ${activeModelLabel}`;
                   return `auto · ${activeModelLabel}`;
                 })()}
               </span>
@@ -1109,6 +2052,40 @@ export function ChatExecutionRail({
           </section>
         )}
 
+        {capsuleRepos && capsuleRepos.length > 0 && (
+          <section
+            role="region"
+            aria-label="Target repository"
+            data-testid="execution-rail-repo-section"
+            className={`flex shrink-0 items-center justify-between gap-2 pt-1 ${
+              activeInspectorTab !== 'all' &&
+              activeInspectorTab !== 'routing' &&
+              activeInspectorTab !== 'context'
+                ? 'sr-only'
+                : ''
+            }`}
+          >
+            <span className="shrink-0 font-display text-[11px] uppercase tracking-[0.13em] text-text-muted">
+              Target Repo
+            </span>
+            <VoxSelect
+              aria-label="Target repository"
+              data-testid="execution-rail-repo-select"
+              size="xs"
+              placeholder="Select repository"
+              className="min-w-0 flex-1 font-mono text-[11px]"
+              value={activeRepoId ?? ''}
+              options={capsuleRepos.map((repo) => ({
+                value: repo.repository_id,
+                label: `${repo.repository_id} (${repo.access_mode})`,
+              }))}
+              onValueChange={(nextId) => {
+                if (nextId) onSelectRepo?.(nextId);
+              }}
+            />
+          </section>
+        )}
+
         {sessionSpentUsd != null && !Number.isNaN(sessionSpentUsd) && (
           <section aria-label="Session spend" className="flex shrink-0 flex-col gap-1 pt-1">
             <SessionSpendTrack
@@ -1120,43 +2097,72 @@ export function ChatExecutionRail({
         )}
 
         {budget && (
-          <ContextWindowMeter
-            usedTokens={budget.used_tokens}
-            maxTokens={budget.max_context_tokens}
-            thresholdTokens={budget.threshold_tokens}
-            strategy={budget.strategy}
-            activeSpoke={postureAudit?.spoke_policy ?? sessionPosture?.spoke_policy ?? null}
-            reclaimedToolTokens={reclaimedToolTokens || compactionAudit?.reclaimed_tool_tokens}
-            onClearToolOutputs={
-              sessionId
-                ? () => {
-                    void clearSessionToolResults(sessionId, 2)
-                      .then((outcome) => {
-                        setReclaimedToolTokens((prev) => prev + outcome.reclaimed_tool_tokens);
-                        setBudget((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                used_tokens: outcome.updated_used_tokens,
-                              }
-                            : prev,
-                        );
-                      })
-                      .catch(() => {});
-                  }
-                : undefined
-            }
-            onStrategyChange={(nextStrategy) => {
-              setBudget((prev) => (prev ? { ...prev, strategy: nextStrategy } : prev));
-              void setContextBudgetStrategy(sessionId ?? null, nextStrategy)
-                .then((updated) => {
-                  if (updated && typeof updated.strategy === 'string') {
-                    setBudget(updated);
-                  }
-                })
-                .catch(() => {});
-            }}
-          />
+          <div className="flex shrink-0 flex-col gap-1">
+            <ContextWindowMeter
+              usedTokens={budget.used_tokens}
+              maxTokens={budget.max_context_tokens}
+              thresholdTokens={budget.threshold_tokens}
+              strategy={budget.strategy}
+              activeSpoke={readStringField(postureAudit, 'spoke_policy') ?? sessionPosture?.spoke_policy ?? null}
+              reclaimedToolTokens={reclaimedToolTokens || compactionAudit?.reclaimed_tool_tokens}
+              onClearToolOutputs={
+                validSessionId
+                  ? () => {
+                      const capturedGen = scopeGenRef.current;
+                      setStrategyNotice({ kind: 'saving', text: 'Clearing...' });
+                      void clearSessionToolResults(validSessionId, 2)
+                        .then((outcome) => {
+                          if (scopeGenRef.current !== capturedGen) return;
+                          setReclaimedToolTokens((prev) => prev + outcome.reclaimed_tool_tokens);
+                          setBudget((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  used_tokens: outcome.updated_used_tokens,
+                                }
+                              : prev,
+                          );
+                          setStrategyNotice({ kind: 'saved', text: 'Cleared' });
+                        })
+                        .catch((err) => {
+                          if (scopeGenRef.current !== capturedGen) return;
+                          setStrategyNotice({ kind: 'error', text: sanitizeErrorForToast(err) });
+                        });
+                    }
+                  : undefined
+              }
+              onStrategyChange={undefined}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-1.5 px-2">
+              <span className="shrink-0 font-mono text-[11px] text-text-muted">
+                Compaction
+              </span>
+              <VoxSelect
+                aria-label="Compaction strategy"
+                data-testid="execution-rail-compaction-strategy"
+                size="xs"
+                className="min-w-0 max-w-[140px] font-mono text-[11px]"
+                value={budget.strategy}
+                options={COMPACTION_STRATEGY_OPTIONS}
+                onValueChange={handleCompactionStrategyChange}
+              />
+              {strategyNotice && (
+                <span
+                  role="status"
+                  data-testid="execution-rail-compaction-notice"
+                  className={`font-mono text-[11px] ${
+                    strategyNotice.kind === 'error'
+                      ? 'text-(--color-status-fail)'
+                      : strategyNotice.kind === 'saved'
+                        ? 'text-(--color-status-pass)'
+                        : 'text-text-muted'
+                  }`}
+                >
+                  {strategyNotice.text}
+                </span>
+              )}
+            </div>
+          </div>
         )}
 
         <CapabilitiesPanel
@@ -1167,15 +2173,23 @@ export function ChatExecutionRail({
             setCapSkills((prev) => prev.map((s) => (s.id === id ? { ...s, active: false } : s)));
           }}
           onTriggerModeChange={(id: string, mode: CapabilityTriggerMode) => {
+            const capturedGen = scopeGenRef.current;
+            const prevSkills = capSkills;
             setCapSkills((prev) => prev.map((s) => (s.id === id ? { ...s, triggerMode: mode } : s)));
             if (typeof invokeCmd === 'function') {
               void invokeCmd('invoke_mcp_tool', {
                 tool: 'vox_gui_preference_set',
                 args: { key: `gui.skill_trigger.${id}`, value: mode },
-              }).catch(() => {});
+              }).catch((err) => {
+                if (scopeGenRef.current !== capturedGen) return;
+                setCapSkills(prevSkills);
+                reportTaskError(err);
+              });
             }
           }}
           onSaveOverlay={(id, instructions, scopeFilter) => {
+            const capturedGen = scopeGenRef.current;
+            const prevSkills = capSkills;
             setCapSkills((prev) =>
               prev.map((s) => (s.id === id ? { ...s, instructions, scopeFilter } : s)),
             );
@@ -1186,50 +2200,100 @@ export function ChatExecutionRail({
                   key: `gui.skill_overlay.${id}`,
                   value: JSON.stringify({ instructions, scopeFilter }),
                 },
-              }).catch(() => {});
+              }).catch((err) => {
+                if (scopeGenRef.current !== capturedGen) return;
+                setCapSkills(prevSkills);
+                reportTaskError(err);
+              });
             }
           }}
           onUnloadMcp={(id) => {
             setCapMcpServers((prev) => prev.map((m) => (m.id === id ? { ...m, active: false } : m)));
           }}
           onEvictSpoke={(id) => {
+            const capturedGen = scopeGenRef.current;
+            const prevSpokes = capSpokes;
             setCapSpokes((prev) => prev.filter((sp) => sp.id !== id));
             if (typeof invokeCmd === 'function') {
               void invokeCmd('invoke_mcp_tool', {
                 tool: 'vox_local_model_down',
                 args: { model: id },
-              }).catch(() => {});
+              }).catch((err) => {
+                if (scopeGenRef.current !== capturedGen) return;
+                setCapSpokes(prevSpokes);
+                reportTaskError(err);
+              });
             }
           }}
         />
 
         {(budget || compactionAudit || postureAudit || sessionPosture) && (() => {
-          const effStrategy = compactionAudit?.strategy ?? budget?.strategy ?? sessionPosture?.compaction_strategy ?? 'balanced';
+          const effStrategy =
+            readStringField(compactionAudit, 'strategy') ??
+            budget?.strategy ??
+            sessionPosture?.compaction_strategy ??
+            null;
           const effBudgetTokens =
-            compactionAudit?.budget_tokens ??
-            (effStrategy === 'aggressive' ? 2400 : effStrategy === 'conservative' ? 8000 : 4000);
+            compactionAudit != null && typeof compactionAudit.budget_tokens === 'number'
+              ? compactionAudit.budget_tokens
+              : null;
           const anchorPreserved =
-            compactionAudit != null ? compactionAudit.head_anchor_preserved : effStrategy !== 'aggressive';
-          const effClutch = postureAudit?.clutch ?? sessionPosture?.clutch ?? 'efficiency';
-          const effRisk = postureAudit?.risk ?? sessionPosture?.risk ?? 'moderate';
-          const effKb = postureAudit?.kb_scope ?? sessionPosture?.kb_scope ?? 'auto';
-          const effTarget = postureAudit?.workspace_target ?? sessionPosture?.target_profile ?? null;
-          const effSpokePolicy = postureAudit?.spoke_policy ?? sessionPosture?.spoke_policy ?? null;
+            compactionAudit != null && typeof compactionAudit.head_anchor_preserved === 'boolean'
+              ? compactionAudit.head_anchor_preserved
+              : null;
+          const hasMsgCounts =
+            compactionAudit != null &&
+            typeof compactionAudit.kept_messages === 'number' &&
+            typeof compactionAudit.total_loaded === 'number';
+          const compactionParts: string[] = [];
+          if (anchorPreserved !== null) {
+            compactionParts.push(`Goal Anchor: ${anchorPreserved ? 'Kept' : 'Recency'}`);
+          }
+          if (effBudgetTokens !== null) {
+            compactionParts.push(`${effBudgetTokens.toLocaleString()} BPE`);
+          }
+          const compactionSummary =
+            compactionParts.length > 0
+              ? `${compactionParts.join(' · ')}${hasMsgCounts ? ` (${compactionAudit.kept_messages}/${compactionAudit.total_loaded} msgs)` : ''}`
+              : hasMsgCounts
+                ? `${compactionAudit.kept_messages}/${compactionAudit.total_loaded} msgs`
+                : effStrategy
+                  ? `Compaction: defaults (${effStrategy})`
+                  : 'Compaction: defaults';
+          const effClutch = readStringField(postureAudit, 'clutch') ?? sessionPosture?.clutch ?? null;
+          const effRisk = readStringField(postureAudit, 'risk') ?? sessionPosture?.risk ?? null;
+          const effKb = readStringField(postureAudit, 'kb_scope') ?? sessionPosture?.kb_scope ?? null;
+          const effTarget = readStringField(postureAudit, 'workspace_target') ?? sessionPosture?.target_profile ?? null;
+          const effSpokePolicy = readStringField(postureAudit, 'spoke_policy') ?? sessionPosture?.spoke_policy ?? null;
+          const postureParts: string[] = [];
+          if (effClutch && effRisk) {
+            postureParts.push(`${effClutch}/${effRisk}`);
+          } else if (effClutch) {
+            postureParts.push(effClutch);
+          } else if (effRisk) {
+            postureParts.push(effRisk);
+          }
+          if (effKb) postureParts.push(`@${effKb}`);
+          if (effTarget) postureParts.push(effTarget);
+          const postureSummary =
+            postureParts.length > 0
+              ? `${postureParts.join(' · ')}${effSpokePolicy && effSpokePolicy !== 'auto' ? ` (${effSpokePolicy})` : ''}`
+              : effSpokePolicy && effSpokePolicy !== 'auto'
+                ? effSpokePolicy
+                : 'Posture: defaults';
+          const detectionReason = readStringField(postureAudit, 'detection_reason') ?? undefined;
           return (
             <div
               data-testid="chat-turn-receipt-badge"
               aria-label="Turn compaction and posture receipt"
-              title={postureAudit?.detection_reason ?? undefined}
+              title={detectionReason}
               className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-border-subtle bg-overlay-subtle/80 px-2 py-1 font-mono text-[11px] text-text-muted"
             >
               <span className="truncate text-text-secondary">
-                Goal Anchor: {anchorPreserved ? 'Kept' : 'Recency'} · {effBudgetTokens.toLocaleString()} BPE
-                {compactionAudit != null ? ` (${compactionAudit.kept_messages}/${compactionAudit.total_loaded} msgs)` : ''}
+                {compactionSummary}
               </span>
               <span className="shrink-0 font-medium text-text-primary">
-                {effClutch}/{effRisk} · @{effKb}
-                {effTarget ? ` · ${effTarget}` : ''}
-                {effSpokePolicy && effSpokePolicy !== 'auto' ? ` (${effSpokePolicy})` : ''}
+                {postureSummary}
               </span>
             </div>
           );
@@ -1367,6 +2431,15 @@ export function ChatExecutionRail({
               Pin
             </button>
           </div>
+          {pinError && (
+            <div
+              role="alert"
+              data-testid="execution-rail-context-error"
+              className="rounded-lg border border-(--color-status-fail)/40 bg-(--color-status-fail)/10 px-2 py-1 text-[11px] text-(--color-status-fail)"
+            >
+              {pinError}
+            </div>
+          )}
         </section>
 
         <section
@@ -1429,22 +2502,22 @@ export function ChatExecutionRail({
               ))}
             </ul>
           )}
-          {sessionInteropOpen && (
+          {sessionInteropOpen && validSessionId && (
             <SessionInteropModal
-              sessionId={sessionId ?? 'default-session'}
+              sessionId={validSessionId}
               onClose={() => setSessionInteropOpen(false)}
             />
           )}
         </section>
 
         <section
-          data-testid="execution-rail-session-deck"
-          aria-label="Session verification deck"
+          data-testid="execution-rail-audit-deck"
+          aria-label="Turn Audit"
           className="mt-auto flex shrink-0 flex-col gap-1.5 border-t border-border-subtle pt-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="font-display text-[11px] uppercase tracking-[0.13em] text-text-muted">
-              System Checks
+              Turn Audit
             </span>
             <span
               data-testid="execution-rail-route-tier"
@@ -1452,52 +2525,134 @@ export function ChatExecutionRail({
             >
               Route: {activeRouteStatus.activeTier}
             </span>
-            <span className="rounded-lg border border-(--color-status-pass)/30 bg-(--color-status-pass)/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-primary">
-              All checks passing
-            </span>
           </div>
-          <div
-            data-testid="execution-rail-hooks-status"
-            className="flex items-center justify-between gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary"
-          >
-            <span title="Deterministic PreToolUse, PostToolBatch & Stop lifecycle hooks active (.env & SSOT guarded)">
-              .vox Hooks: 3 active
-            </span>
-            <span className="font-medium text-text-primary" title="Oracle tier architectural escalation ready">
-              Oracle: Ready
-            </span>
-          </div>
-          <div className="rounded-md border border-border-subtle bg-overlay-subtle/80 px-2.5 py-1.5">
-            <div className="mb-0.5 flex items-center justify-between font-mono text-[11px] text-text-secondary">
-              <span>Verification & Response Pace</span>
-              <span className="font-semibold text-text-primary">100% pass rate</span>
-            </div>
-            <svg
-              data-testid="execution-rail-health-svg"
-              viewBox="0 0 240 28"
-              className="h-6 w-full overflow-visible"
-              aria-label="Session verification and response pace chart"
+
+          <div className="flex flex-col gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1.5">
+            <div
+              data-testid="execution-rail-audit-tasks"
+              className="font-mono text-[11px] text-text-secondary"
             >
-              <defs>
-                <linearGradient id="railHealthGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" style={{ stopColor: 'var(--color-status-pass)' }} stopOpacity="0.28" />
-                  <stop offset="100%" style={{ stopColor: 'var(--color-status-pass)' }} stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-              <line x1="0" y1="24" x2="240" y2="24" stroke="rgba(255,255,255,0.08)" strokeDasharray="2 2" />
-              <path
-                d="M0,20 C36,18 68,11 104,12 C140,13 176,6 240,5 L240,26 L0,26 Z"
-                fill="url(#railHealthGrad)"
-              />
-              <path
-                d="M0,20 C36,18 68,11 104,12 C140,13 176,6 240,5"
-                fill="none"
-                style={{ stroke: 'var(--color-status-pass)' }}
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
+              {displayTasks.length === 0
+                ? 'No tasks yet'
+                : `${completedTaskCount} done · ${failedTaskCount} failed · ${activeTaskCount} active`}
+            </div>
+            {displayTasks.length > 0 && (() => {
+              const progressDenom = completedTaskCount + failedTaskCount + activeTaskCount;
+              const progressPct =
+                progressDenom > 0 ? Math.round((completedTaskCount / progressDenom) * 100) : 0;
+              return (
+                <div
+                  role="progressbar"
+                  aria-label="Task completion progress"
+                  aria-valuenow={progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  data-testid="execution-rail-audit-progress"
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-overlay-subtle"
+                >
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ${
+                      failedTaskCount > 0
+                        ? 'bg-(--color-status-warn)'
+                        : 'bg-(--color-status-pass)'
+                    }`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              );
+            })()}
           </div>
+
+          <div
+            data-testid="execution-rail-audit-compaction"
+            className="flex flex-wrap items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-[11px] text-text-secondary"
+          >
+            {compactionAudit ? (() => {
+              const isCompacted =
+                typeof compactionAudit.compacted === 'boolean'
+                  ? compactionAudit.compacted
+                  : typeof compactionAudit.dropped_messages === 'number'
+                    ? compactionAudit.dropped_messages > 0
+                    : false;
+              const summarizerModel =
+                typeof compactionAudit.summarizer_model === 'string' &&
+                compactionAudit.summarizer_model.trim().length > 0
+                  ? compactionAudit.summarizer_model.trim()
+                  : null;
+              const hasMsgCounts =
+                typeof compactionAudit.kept_messages === 'number' &&
+                typeof compactionAudit.total_loaded === 'number';
+              return (
+                <>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${
+                      isCompacted
+                        ? 'border-(--color-status-info)/40 bg-(--color-status-info)/10 text-text-primary'
+                        : 'border-border-subtle bg-overlay-subtle text-text-primary'
+                    }`}
+                  >
+                    {isCompacted ? 'Compacted' : 'Verbatim'}
+                  </span>
+                  {summarizerModel && (
+                    <span className="truncate text-text-primary" title={summarizerModel}>
+                      {summarizerModel}
+                    </span>
+                  )}
+                  {compactionAudit.summarizer_fallback === true && (
+                    <span
+                      data-testid="execution-rail-audit-fallback"
+                      className="rounded border border-(--color-status-warn)/40 bg-(--color-status-warn)/10 px-1.5 py-0.5 text-[11px] font-medium text-(--color-status-warn)"
+                    >
+                      Fallback
+                    </span>
+                  )}
+                  {typeof compactionAudit.prefix_stable === 'boolean' && (
+                    <span
+                      data-testid="execution-rail-audit-prefix"
+                      className={`rounded border px-1.5 py-0.5 text-[11px] ${
+                        compactionAudit.prefix_stable
+                          ? 'border-(--color-status-pass)/40 bg-(--color-status-pass)/10 text-(--color-status-pass)'
+                          : 'border-(--color-status-warn)/40 bg-(--color-status-warn)/10 text-(--color-status-warn)'
+                      }`}
+                    >
+                      {compactionAudit.prefix_stable ? 'Prefix stable' : 'Prefix shifted'}
+                    </span>
+                  )}
+                  {hasMsgCounts && (
+                    <span className="text-text-muted">
+                      {compactionAudit.kept_messages}/{compactionAudit.total_loaded} msgs
+                    </span>
+                  )}
+                </>
+              );
+            })() : (
+              <span className="text-text-muted">No turn audit yet</span>
+            )}
+          </div>
+
+          {postureAudit && (() => {
+            const chips = POSTURE_AUDIT_CHIP_KEYS.flatMap(([key, label]) => {
+              const value = readStringField(postureAudit, key);
+              return value ? [{ key, label, value }] : [];
+            });
+            if (chips.length === 0) return null;
+            return (
+              <div
+                data-testid="execution-rail-audit-posture"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {chips.map((chip) => (
+                  <span
+                    key={chip.key}
+                    className="rounded border border-border-subtle bg-bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-text-secondary"
+                  >
+                    {chip.label}: <span className="text-text-primary">{chip.value}</span>
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-3 gap-1 pt-0.5">
             <button
               type="button"

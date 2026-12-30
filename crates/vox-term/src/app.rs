@@ -126,6 +126,7 @@ pub async fn attach_or_open_session(
                     cols,
                     rows,
                     shell: None,
+                    ..Default::default()
                 })
                 .await?;
             let att = host.attach(&sid, None).await?;

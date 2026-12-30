@@ -134,6 +134,15 @@ pub struct IntakeItem {
     /// Caller-supplied string that becomes a lock-map key and a chat-visible label.
     #[serde(default)]
     pub resource_id: Option<String>,
+    /// Optional project capsule ID associated with this hopper item.
+    #[serde(default)]
+    pub project_id: Option<String>,
+    /// Optional repository ID associated with this hopper item.
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    /// Real orchestrator task id when linked (never populated from `stable_hash`).
+    #[serde(default)]
+    pub orch_task_id: Option<u64>,
     /// Classified priority assigned by the intake classifier.
     pub classified_priority: TaskPriority,
     /// Who last set `classified_priority` (Hp-T3 typed partial order).
@@ -209,6 +218,9 @@ impl IntakeItem {
             source,
             session_id,
             resource_id: None,
+            project_id: None,
+            repository_id: None,
+            orch_task_id: None,
             classified_priority: classified,
             priority_source: PrioritySource::Orchestrator,
             confidence: 0.85,
@@ -242,6 +254,9 @@ impl IntakeItem {
             },
             session_id: None,
             resource_id: None,
+            project_id: None,
+            repository_id: None,
+            orch_task_id: None,
             classified_priority,
             priority_source: PrioritySource::Orchestrator,
             confidence: 1.0,

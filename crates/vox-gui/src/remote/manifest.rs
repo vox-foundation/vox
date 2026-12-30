@@ -35,6 +35,7 @@ pub const REMOTE_ROUTED_DAEMON_MODULES: &[&str] = &[
     "model_active",
     "models",
     "plan_panel",
+    "predict",
     "research",
     "routing_explain",
     "runs",
@@ -49,6 +50,9 @@ pub const REMOTE_ROUTED_DAEMON_MODULES: &[&str] = &[
 pub const REMOTE_UNROUTED_DAEMON_MODULES: &[&str] = &[];
 /// Surfaces that configure this Axis install itself; available in both modes.
 pub const AXIS_LOCAL_SURFACES: &[&str] = &["settings", "coverage", "explorer"];
+/// Host-only peripheral modules attached to `chat` that gracefully degrade remotely without
+/// blocking the remote `chat` surface.
+pub const OPTIONAL_REMOTE_CHAT_HOST_MODULES: &[&str] = &["mic", "oratio", "models_host", "harness"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -175,7 +179,11 @@ fn remote_reason(
             .iter()
             .filter(|r| r.surfaces.iter().any(|s| s == surface))
     };
-    if rows().any(|r| r.class == ModuleClass::Host) {
+    if rows().any(|r| {
+        r.class == ModuleClass::Host
+            && !(surface == "chat"
+                && OPTIONAL_REMOTE_CHAT_HOST_MODULES.contains(&r.module.as_str()))
+    }) {
         return Some(UnavailableReason::NeedsLocalMachine);
     }
     let not_remote_capable = rows().any(|r| match r.class {
@@ -354,6 +362,32 @@ mod tests {
             Some(UnavailableReason::NeedsLocalMachine)
         );
         assert_eq!(reason_of(&out, "mesh"), None);
+    }
+
+    #[test]
+    fn remote_chat_is_available_when_in_profile_while_console_stays_needs_local_machine() {
+        let chat_mesh = strings(&["chat", "mesh"]);
+        let out = surface_availability(command_backends(), registry_surfaces(), Some(&chat_mesh));
+        let chat = out
+            .iter()
+            .find(|a| a.surface == "chat")
+            .expect("chat surface listed");
+        assert!(chat.available, "{chat:?}");
+        assert_eq!(chat.reason, None);
+        assert_eq!(reason_of(&out, "mesh"), None);
+
+        let mesh_console = strings(&["mesh", "console"]);
+        let out_mc =
+            surface_availability(command_backends(), registry_surfaces(), Some(&mesh_console));
+        assert_eq!(
+            reason_of(&out_mc, "console"),
+            Some(UnavailableReason::NeedsLocalMachine)
+        );
+        assert_eq!(
+            reason_of(&out_mc, "chat"),
+            Some(UnavailableReason::NotInProfile)
+        );
+        assert_eq!(reason_of(&out_mc, "mesh"), None);
     }
 
     /// The Playwright fixture is the real gate's output, byte-for-byte; regenerate by pasting the

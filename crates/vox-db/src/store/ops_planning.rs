@@ -346,6 +346,31 @@ impl crate::VoxDb {
             .await
     }
 
+    /// Delete a single plan node row; returns `true` when a row was removed.
+    pub async fn delete_plan_node(
+        &self,
+        plan_session_id: &str,
+        version: i64,
+        node_id: &str,
+    ) -> Result<bool, StoreError> {
+        let plan_session_id = plan_session_id.to_string();
+        let node_id = node_id.to_string();
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        breaker
+            .call(|| async move {
+                let affected = conn
+                    .execute(
+                        "DELETE FROM plan_nodes
+                 WHERE plan_session_id = ?1 AND version = ?2 AND node_id = ?3",
+                        params![plan_session_id.as_str(), version, node_id.as_str()],
+                    )
+                    .await?;
+                Ok::<bool, StoreError>(affected > 0)
+            })
+            .await
+    }
+
     pub async fn approve_all_blocked_plan_nodes(
         &self,
         plan_session_id: &str,
@@ -573,5 +598,45 @@ impl crate::VoxDb {
             });
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod planning_delete_tests {
+    use crate::{DbConfig, VoxDb};
+
+    #[tokio::test]
+    async fn delete_plan_node_reports_whether_a_row_was_removed() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("memory db");
+        db.create_plan_session("ps-del", None, "goal", "sequential")
+            .await
+            .expect("session");
+        db.append_plan_version("ps-del", 1, None, None, None)
+            .await
+            .expect("version");
+        db.upsert_plan_node("ps-del", 1, "n1", "step one", "[]", "{}", "pending", None)
+            .await
+            .expect("node");
+
+        assert!(
+            !db.delete_plan_node("ps-del", 1, "missing")
+                .await
+                .expect("delete missing")
+        );
+        assert!(
+            db.delete_plan_node("ps-del", 1, "n1")
+                .await
+                .expect("delete existing")
+        );
+        assert!(
+            !db.delete_plan_node("ps-del", 1, "n1")
+                .await
+                .expect("delete twice")
+        );
+        let remaining = db
+            .load_plan_nodes_with_status("ps-del", 1)
+            .await
+            .expect("load nodes");
+        assert!(remaining.is_empty());
     }
 }

@@ -201,4 +201,80 @@ mod tests {
         let shared: Vec<_> = list.iter().filter(|(_, _, ex)| !*ex).collect();
         assert_eq!(shared.len(), 2);
     }
+
+    #[test]
+    fn cross_repo_same_relative_path_does_not_collide() {
+        let mgr = FileLockManager::new();
+        let rel = Path::new("src/lib.rs");
+        let root_a = Path::new("/ws/repo-a");
+        let root_b = Path::new("/ws/repo-b");
+
+        mgr.try_acquire_in_repo("repo-a", Some(root_a), rel, AgentId(1), LockKind::Exclusive)
+            .expect("agent 1 locks repo-a src/lib.rs");
+        mgr.try_acquire_in_repo("repo-b", Some(root_b), rel, AgentId(2), LockKind::Exclusive)
+            .expect("agent 2 must lock repo-b src/lib.rs without colliding with repo-a");
+
+        assert_eq!(
+            mgr.holder_in_repo("repo-a", Some(root_a), rel),
+            Some((AgentId(1), LockKind::Exclusive))
+        );
+        assert_eq!(
+            mgr.holder_in_repo("repo-b", Some(root_b), rel),
+            Some((AgentId(2), LockKind::Exclusive))
+        );
+
+        mgr.release_in_repo("repo-a", Some(root_a), rel, AgentId(1));
+        assert!(!mgr.is_locked_in_repo("repo-a", Some(root_a), rel));
+        assert!(mgr.is_locked_in_repo("repo-b", Some(root_b), rel));
+    }
+
+    #[test]
+    fn same_repo_lexical_normalization_collides() {
+        let mgr = FileLockManager::new();
+        let root_a = Path::new("/ws/repo-a");
+
+        mgr.try_acquire_in_repo(
+            "repo-a",
+            Some(root_a),
+            Path::new("src/lib.rs"),
+            AgentId(1),
+            LockKind::Exclusive,
+        )
+        .expect("agent 1 acquires canonical path");
+
+        let err = mgr
+            .try_acquire_in_repo(
+                "repo-a",
+                Some(root_a),
+                Path::new("./src/../src/lib.rs"),
+                AgentId(2),
+                LockKind::Exclusive,
+            )
+            .unwrap_err();
+        assert!(matches!(err, LockConflict::ExclusivelyHeld { .. }));
+
+        let abs_err = mgr
+            .try_acquire_in_repo(
+                "repo-a",
+                Some(root_a),
+                Path::new("/ws/repo-a/./src/../src/lib.rs"),
+                AgentId(2),
+                LockKind::Exclusive,
+            )
+            .unwrap_err();
+        assert!(matches!(abs_err, LockConflict::ExclusivelyHeld { .. }));
+
+        assert_eq!(
+            canonical_repo_lock_key("repo-a", Some(root_a), Path::new("src\\lib.rs")),
+            canonical_repo_lock_key("repo-a", Some(root_a), Path::new("./src/../src/lib.rs"))
+        );
+        assert_eq!(
+            canonical_repo_lock_key("repo-a", Some(root_a), Path::new("src/lib.rs")),
+            PathBuf::from("repo-a::src/lib.rs")
+        );
+        assert_eq!(
+            canonical_repo_lock_key("", None, Path::new("./src/../src/lib.rs")),
+            PathBuf::from("src/lib.rs")
+        );
+    }
 }

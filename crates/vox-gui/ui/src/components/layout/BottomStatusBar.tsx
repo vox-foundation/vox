@@ -17,7 +17,7 @@ import type { RoutingHealth, RoutingSummary } from '../../types/tauri';
 import type { MeshNode } from '../surfaces/Mesh/MeshView';
 import { StatusBarCluster } from '../common/StatusBarCluster';
 import { NotificationCenter } from '../common/NotificationCenter';
-import { RepoSwitcherPill, type ActiveRepoBadgeSummary } from './RepoSwitcherPill';
+import { RepoSwitcherPill, type ActiveRepoBadgeSummary, type CatalogItemDto } from './RepoSwitcherPill';
 import { BottomStatusBarRoutingPopover } from './BottomStatusBarRoutingPopover';
 import type { Notice } from '../../lib/noticeStore';
 
@@ -50,6 +50,8 @@ export interface BottomStatusBarProps {
   notices?: Notice[];
   onMarkAllNoticesRead?: () => void;
   activeRepoSummary?: ActiveRepoBadgeSummary | null;
+  capsuleRepos?: readonly CatalogItemDto[];
+  onRepoSwitched?: (summary: ActiveRepoBadgeSummary) => void;
 }
 
 function freshnessClasses(tone: 'live' | 'poll' | 'stale') {
@@ -149,6 +151,8 @@ export function BottomStatusBar({
   notices,
   onMarkAllNoticesRead,
   activeRepoSummary = null,
+  capsuleRepos,
+  onRepoSwitched,
 }: BottomStatusBarProps) {
   const tone = useFreshness(lastOrchEventAt, {
     freshMs: liveFreshMs,
@@ -370,7 +374,12 @@ export function BottomStatusBar({
         </button>
       )}
       <StatusBarCluster onOpenDrawer={onOpenResearchDrawer} />
-      <RepoSwitcherPill activeRepoSummary={activeRepoSummary} onNavigate={onNavigate} />
+      <RepoSwitcherPill
+        activeRepoSummary={activeRepoSummary}
+        capsuleRepos={capsuleRepos}
+        onNavigate={onNavigate}
+        onRepoSwitched={onRepoSwitched}
+      />
       <div className="relative shrink-0">
         <button
           ref={triggerRef}

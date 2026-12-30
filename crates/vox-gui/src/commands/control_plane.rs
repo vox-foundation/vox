@@ -74,6 +74,15 @@ pub struct SubmitTaskInput {
     /// Explicit MENS spoke routing policy (`auto|base_plus_harness|pin:<spoke>`).
     #[serde(default)]
     pub spoke_policy: Option<String>,
+    /// Optional Project Capsule scope identifier.
+    #[serde(default)]
+    pub project_id: Option<String>,
+    /// Optional target repository identifier within a capsule or workspace.
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    /// Optional target repository root path on disk.
+    #[serde(default)]
+    pub repo_root: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -117,6 +126,24 @@ fn submit_task_params(input: SubmitTaskInput) -> serde_json::Value {
         "grounding_check_enabled": input.grounding_check_enabled,
         "chat_session_id": input.chat_session_id.filter(|s| !s.trim().is_empty()),
     });
+    if let Some(obj) = params.as_object_mut() {
+        if let Some(pid) = input
+            .project_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            obj.insert("project_id".into(), serde_json::json!(pid));
+        }
+        if let Some(rid) = input
+            .repository_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            obj.insert("repository_id".into(), serde_json::json!(rid));
+        }
+    }
     // Carry composer mode/tier/pick through as enqueue hints (tier →
     // model_preference; explicit pick → model_override). Only attach the key
     // when non-empty — the daemon rejects a null enqueue_hints.
@@ -611,6 +638,9 @@ mod submit_params_tests {
             cv_max_passes: None,
             target_profile: None,
             spoke_policy: None,
+            project_id: None,
+            repository_id: None,
+            repo_root: None,
         }
     }
     #[test]
@@ -690,5 +720,24 @@ mod submit_params_tests {
         );
         assert_eq!(params["enqueue_hints"]["cv_mode"], "deep_audit");
         assert_eq!(params["enqueue_hints"]["cv_max_passes"], 5);
+    }
+
+    #[test]
+    fn submit_params_forward_project_and_repository_ids_when_non_blank() {
+        let mut i = input(None);
+        i.project_id = Some("  proj-7  ".into());
+        i.repository_id = Some("  repo-9  ".into());
+        i.repo_root = Some("/tmp/repo-9".into());
+        let params = submit_task_params(i);
+        assert_eq!(params["project_id"], "proj-7");
+        assert_eq!(params["repository_id"], "repo-9");
+        assert!(params.get("enqueue_hints").is_none());
+
+        let mut blank = input(None);
+        blank.project_id = Some("   ".into());
+        blank.repository_id = Some("".into());
+        let blank_params = submit_task_params(blank);
+        assert!(blank_params.get("project_id").is_none());
+        assert!(blank_params.get("repository_id").is_none());
     }
 }

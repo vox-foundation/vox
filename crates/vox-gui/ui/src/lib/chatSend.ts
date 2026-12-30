@@ -1,5 +1,6 @@
 import { chatTurn as transportChatTurn } from '../transport';
 import type { ChatTurnInput, ChatTurnDto } from '../transport';
+import type { TurnCompactionAudit, TurnPostureAudit } from './chatCorrelation';
 import type { TurnEventDto } from '../types/dashboard';
 
 export type { ChatTurnInput, ChatTurnDto } from '../transport';
@@ -18,6 +19,10 @@ export interface ParsedChatReply {
   /** Turn events derived from tool results this turn (e.g. a skill-activation
    *  chip) — see Rust `turn_event_for_result`. */
   events?: TurnEventDto[];
+  /** Optional compaction audit receipt returned by `chat_turn`. */
+  compactionAudit?: TurnCompactionAudit | null;
+  /** Optional posture audit receipt returned by `chat_turn`. */
+  postureAudit?: TurnPostureAudit | null;
 }
 
 export function parseSendReply(dto: ChatTurnDto): ParsedChatReply {
@@ -31,6 +36,8 @@ export function parseSendReply(dto: ChatTurnDto): ParsedChatReply {
     createdAt: dto.created_at,
     groundingFlagged: dto.grounding_flagged,
     events: dto.events,
+    compactionAudit: dto.compaction_audit,
+    postureAudit: dto.posture_audit,
   };
 }
 

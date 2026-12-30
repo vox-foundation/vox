@@ -254,6 +254,36 @@ pub struct HopperInboxRow {
     pub resource_id: Option<String>,
     pub state: String,
     pub submitted_at: i64,
+    pub project_id: Option<String>,
+    pub repository_id: Option<String>,
+    pub orch_task_id: Option<u64>,
+}
+
+fn row_to_hopper_inbox_row(row: &turso::Row) -> Result<HopperInboxRow, StoreError> {
+    let orch_task_id_i64: Option<i64> = row.get(11)?;
+    Ok(HopperInboxRow {
+        item_id: row.get(0)?,
+        intent: row.get(1)?,
+        affinity_json: row.get(2)?,
+        priority: row.get(3)?,
+        source: row.get(4)?,
+        session_id: row.get(5)?,
+        resource_id: row.get(6)?,
+        state: row.get(7)?,
+        submitted_at: row.get(8)?,
+        project_id: row.get(9)?,
+        repository_id: row.get(10)?,
+        orch_task_id: orch_task_id_i64.and_then(|v| match u64::try_from(v) {
+            Ok(id) => Some(id),
+            Err(_) => {
+                tracing::warn!(
+                    value = v,
+                    "hopper_inbox.orch_task_id out of u64 range; coercing to None"
+                );
+                None
+            }
+        }),
+    })
 }
 
 impl crate::VoxDb {
@@ -270,6 +300,40 @@ impl crate::VoxDb {
         state: &str,
         submitted_at: i64,
     ) -> Result<(), StoreError> {
+        self.hopper_submit_scoped(
+            item_id,
+            intent,
+            affinity_json,
+            priority,
+            source,
+            session_id,
+            resource_id,
+            state,
+            submitted_at,
+            None,
+            None,
+            None,
+        )
+        .await
+    }
+
+    /// Submit a new hopper item carrying optional `project_id`, `repository_id`, and `orch_task_id`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn hopper_submit_scoped(
+        &self,
+        item_id: &str,
+        intent: &str,
+        affinity_json: &str,
+        priority: i64,
+        source: &str,
+        session_id: Option<&str>,
+        resource_id: Option<&str>,
+        state: &str,
+        submitted_at: i64,
+        project_id: Option<&str>,
+        repository_id: Option<&str>,
+        orch_task_id: Option<u64>,
+    ) -> Result<(), StoreError> {
         let breaker = self.breaker.clone();
         let conn = self.conn.clone();
         let item_id = item_id.to_string();
@@ -279,6 +343,16 @@ impl crate::VoxDb {
         let session_id = session_id.map(String::from);
         let resource_id = resource_id.map(String::from);
         let state = state.to_string();
+        let project_id = project_id.map(String::from);
+        let repository_id = repository_id.map(String::from);
+        let orch_task_id_i64 = match orch_task_id {
+            Some(v) => Some(i64::try_from(v).map_err(|_| {
+                StoreError::Serialization(format!(
+                    "hopper_inbox.orch_task_id {v} exceeds SQLite i64::MAX"
+                ))
+            })?),
+            None => None,
+        };
         breaker
             .call(move || {
                 let item_id = item_id.clone();
@@ -288,12 +362,14 @@ impl crate::VoxDb {
                 let session_id = session_id.clone();
                 let resource_id = resource_id.clone();
                 let state = state.clone();
+                let project_id = project_id.clone();
+                let repository_id = repository_id.clone();
                 async move {
                     conn.execute(
-                        "INSERT INTO hopper_inbox (item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                        "INSERT INTO hopper_inbox (item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
                          ON CONFLICT(item_id) DO NOTHING",
-                        params![item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at],
+                        params![item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id_i64],
                     )
                     .await?;
                     Ok(())
@@ -305,7 +381,7 @@ impl crate::VoxDb {
     /// Read all hopper items in Inbox state.
     pub async fn hopper_inbox_list(&self) -> Result<Vec<HopperInboxRow>, StoreError> {
         let mut rows = self.conn.query(
-            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at
+            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
              FROM hopper_inbox
              WHERE state = '\"inbox\"'
              ORDER BY submitted_at ASC",
@@ -313,17 +389,7 @@ impl crate::VoxDb {
         ).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
-            out.push(HopperInboxRow {
-                item_id: row.get(0)?,
-                intent: row.get(1)?,
-                affinity_json: row.get(2)?,
-                priority: row.get(3)?,
-                source: row.get(4)?,
-                session_id: row.get(5)?,
-                resource_id: row.get(6)?,
-                state: row.get(7)?,
-                submitted_at: row.get(8)?,
-            });
+            out.push(row_to_hopper_inbox_row(&row)?);
         }
         Ok(out)
     }
@@ -331,7 +397,7 @@ impl crate::VoxDb {
     /// Read all hopper items in Assigned state.
     pub async fn hopper_assigned_list(&self) -> Result<Vec<HopperInboxRow>, StoreError> {
         let mut rows = self.conn.query(
-            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at
+            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
              FROM hopper_inbox
              WHERE state LIKE '{\"assigned\":%'
              ORDER BY submitted_at ASC",
@@ -339,17 +405,7 @@ impl crate::VoxDb {
         ).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
-            out.push(HopperInboxRow {
-                item_id: row.get(0)?,
-                intent: row.get(1)?,
-                affinity_json: row.get(2)?,
-                priority: row.get(3)?,
-                source: row.get(4)?,
-                session_id: row.get(5)?,
-                resource_id: row.get(6)?,
-                state: row.get(7)?,
-                submitted_at: row.get(8)?,
-            });
+            out.push(row_to_hopper_inbox_row(&row)?);
         }
         Ok(out)
     }
@@ -357,7 +413,7 @@ impl crate::VoxDb {
     /// Read all hopper items in terminal states (Done | Overridden | Cancelled).
     pub async fn hopper_history_list(&self) -> Result<Vec<HopperInboxRow>, StoreError> {
         let mut rows = self.conn.query(
-            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at
+            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
              FROM hopper_inbox
              WHERE state IN ('\"done\"', '\"overridden\"', '\"cancelled\"')
              ORDER BY submitted_at ASC",
@@ -365,17 +421,7 @@ impl crate::VoxDb {
         ).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
-            out.push(HopperInboxRow {
-                item_id: row.get(0)?,
-                intent: row.get(1)?,
-                affinity_json: row.get(2)?,
-                priority: row.get(3)?,
-                source: row.get(4)?,
-                session_id: row.get(5)?,
-                resource_id: row.get(6)?,
-                state: row.get(7)?,
-                submitted_at: row.get(8)?,
-            });
+            out.push(row_to_hopper_inbox_row(&row)?);
         }
         Ok(out)
     }
@@ -392,7 +438,7 @@ impl crate::VoxDb {
         // genuinely completed items out of the window entirely if those
         // states churn faster than completions (see F7 follow-up).
         let mut rows = self.conn.query(
-            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at
+            "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
              FROM hopper_inbox
              WHERE state = '\"done\"'
              ORDER BY submitted_at DESC LIMIT ?1",
@@ -400,19 +446,77 @@ impl crate::VoxDb {
         ).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
-            out.push(HopperInboxRow {
-                item_id: row.get(0)?,
-                intent: row.get(1)?,
-                affinity_json: row.get(2)?,
-                priority: row.get(3)?,
-                source: row.get(4)?,
-                session_id: row.get(5)?,
-                resource_id: row.get(6)?,
-                state: row.get(7)?,
-                submitted_at: row.get(8)?,
-            });
+            out.push(row_to_hopper_inbox_row(&row)?);
         }
         Ok(out)
+    }
+
+    /// Read one hopper item by primary key, regardless of state.
+    pub async fn hopper_get_by_id(
+        &self,
+        item_id: &str,
+    ) -> Result<Option<HopperInboxRow>, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
+                 FROM hopper_inbox
+                 WHERE item_id = ?1",
+                params![item_id],
+            )
+            .await?;
+        let Some(row) = rows.next().await? else {
+            return Ok(None);
+        };
+        Ok(Some(row_to_hopper_inbox_row(&row)?))
+    }
+
+    /// Most-recent `limit` hopper items in `"done"` or `"cancelled"` states, newest first.
+    pub async fn hopper_history_list_recent_terminal(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<HopperInboxRow>, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT item_id, intent, affinity_json, priority, source, session_id, resource_id, state, submitted_at, project_id, repository_id, orch_task_id
+                 FROM hopper_inbox
+                 WHERE state IN ('\"done\"', '\"cancelled\"')
+                 ORDER BY submitted_at DESC LIMIT ?1",
+                turso::params![limit],
+            )
+            .await?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await? {
+            out.push(row_to_hopper_inbox_row(&row)?);
+        }
+        Ok(out)
+    }
+
+    /// Update the intent text of a hopper item.
+    pub async fn hopper_update_intent(
+        &self,
+        item_id: &str,
+        new_intent: &str,
+    ) -> Result<(), StoreError> {
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        let item_id = item_id.to_string();
+        let new_intent = new_intent.to_string();
+        breaker
+            .call(move || {
+                let item_id = item_id.clone();
+                let new_intent = new_intent.clone();
+                async move {
+                    conn.execute(
+                        "UPDATE hopper_inbox SET intent = ?2 WHERE item_id = ?1",
+                        params![item_id, new_intent],
+                    )
+                    .await?;
+                    Ok(())
+                }
+            })
+            .await
     }
 
     /// Update the state of a hopper item.
@@ -536,6 +640,81 @@ mod hopper_resource_tests {
             "an absent resource stays NULL, not an empty string"
         );
     }
+
+    #[tokio::test]
+    async fn hopper_get_update_intent_and_recent_terminal_round_trip() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("memory db");
+        assert!(
+            db.hopper_get_by_id("missing")
+                .await
+                .expect("get missing")
+                .is_none()
+        );
+        db.hopper_submit(
+            "t1",
+            "initial",
+            "[]",
+            1,
+            "\"developer\"",
+            None,
+            None,
+            "\"inbox\"",
+            10,
+        )
+        .await
+        .expect("submit t1");
+        db.hopper_submit(
+            "t2",
+            "cancelled item",
+            "[]",
+            1,
+            "\"developer\"",
+            None,
+            None,
+            "\"cancelled\"",
+            20,
+        )
+        .await
+        .expect("submit t2");
+        db.hopper_submit(
+            "t3",
+            "overridden item",
+            "[]",
+            1,
+            "\"developer\"",
+            None,
+            None,
+            "\"overridden\"",
+            30,
+        )
+        .await
+        .expect("submit t3");
+        db.hopper_update_intent("t1", "renamed")
+            .await
+            .expect("update intent");
+        let got = db
+            .hopper_get_by_id("t1")
+            .await
+            .expect("get t1")
+            .expect("t1 exists");
+        assert_eq!(got.intent, "renamed");
+
+        db.hopper_update_state("t1", "\"done\"")
+            .await
+            .expect("mark done");
+        let recent = db
+            .hopper_history_list_recent_terminal(10)
+            .await
+            .expect("recent terminal");
+        let ids: Vec<&str> = recent.iter().map(|r| r.item_id.as_str()).collect();
+        assert_eq!(ids, vec!["t2", "t1"]);
+        let bounded = db
+            .hopper_history_list_recent_terminal(1)
+            .await
+            .expect("bounded terminal");
+        assert_eq!(bounded.len(), 1);
+        assert_eq!(bounded[0].item_id, "t2");
+    }
 }
 
 impl crate::VoxDb {
@@ -648,5 +827,54 @@ mod canary_sweep_tests {
             .await
             .expect("sweep with non-utf8 blobs");
         assert_eq!(hits, vec!["table:blob_canary_test".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn hopper_submit_scoped_roundtrips_scope_and_rejects_overflow() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("memory db");
+        db.hopper_submit_scoped(
+            "h-scoped-1",
+            "scoped task",
+            "[]",
+            1,
+            "\"Developer\"",
+            Some("sess-1"),
+            None,
+            "\"inbox\"",
+            100,
+            Some("proj-a"),
+            Some("repo-b"),
+            Some(42),
+        )
+        .await
+        .expect("submit scoped");
+
+        let rows = db.hopper_inbox_list().await.expect("list inbox");
+        let row = rows
+            .into_iter()
+            .find(|r| r.item_id == "h-scoped-1")
+            .expect("inserted row");
+        assert_eq!(row.project_id.as_deref(), Some("proj-a"));
+        assert_eq!(row.repository_id.as_deref(), Some("repo-b"));
+        assert_eq!(row.orch_task_id, Some(42));
+
+        let err = db
+            .hopper_submit_scoped(
+                "h-overflow",
+                "overflow task",
+                "[]",
+                1,
+                "\"Developer\"",
+                None,
+                None,
+                "\"inbox\"",
+                100,
+                None,
+                None,
+                Some(u64::MAX),
+            )
+            .await
+            .expect_err("u64::MAX must fail closed");
+        assert!(err.to_string().contains("i64::MAX"), "got: {err}");
     }
 }

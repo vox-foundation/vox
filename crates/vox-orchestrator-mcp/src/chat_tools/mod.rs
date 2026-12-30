@@ -571,6 +571,9 @@ mod routing_tests {
             cv_max_passes: None,
             target_profile: None,
             spoke_policy: None,
+            project_id: None,
+            repository_id: None,
+            task_ledger_delta: None,
         };
         let rich = ChatMessageParams {
             prompt: "Hi".into(),
@@ -613,6 +616,9 @@ mod routing_tests {
             cv_max_passes: None,
             target_profile: None,
             spoke_policy: None,
+            project_id: None,
+            repository_id: None,
+            task_ledger_delta: None,
         };
         let a = chat_grounding_score(&empty, 0);
         let b = chat_grounding_score(&rich, 3);

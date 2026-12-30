@@ -229,20 +229,56 @@ impl ServerState {
 
     /// Check whether `raw_path` falls under any quarantined district prefix (`URBS-QUARANTINE-02`).
     pub fn is_path_quarantined(&self, raw_path: &str) -> Option<String> {
+        let root = self
+            .workspace_root
+            .as_deref()
+            .unwrap_or(&self.repository.root);
+        self.is_path_quarantined_in_repo(root, self.repository.repository_id.as_str(), raw_path)
+    }
+
+    /// Check whether `raw_path` falls under any quarantined district prefix for `(repo_root, repository_id)` (`URBS-QUARANTINE-02`).
+    ///
+    /// Supports both repo-scoped entries (`<repository_id>:<prefix>`) and legacy bare entries (`<prefix>`).
+    pub fn is_path_quarantined_in_repo(
+        &self,
+        repo_root: &std::path::Path,
+        repository_id: &str,
+        raw_path: &str,
+    ) -> Option<String> {
         let mut normalized = raw_path.trim().replace('\\', "/");
-        if let Some(root) = self.workspace_root.as_ref().or(Some(&self.repository.root)) {
-            let root_str = root.to_string_lossy().replace('\\', "/");
-            if let Some(stripped) = normalized.strip_prefix(&root_str) {
-                normalized = stripped.trim_start_matches('/').to_string();
-            }
+        let root_str = repo_root.to_string_lossy().replace('\\', "/");
+        let root_trimmed = root_str.trim_end_matches('/');
+        if !root_trimmed.is_empty()
+            && let Some(stripped) = normalized.strip_prefix(root_trimmed)
+        {
+            normalized = stripped.trim_start_matches('/').to_string();
         }
         let normalized = normalized.trim_start_matches("./").trim_start_matches('/');
         if normalized.is_empty() {
             return None;
         }
+        let scoped_repo = repository_id.trim();
         let guard = self.quarantined_paths.read();
-        for prefix in guard.iter() {
-            let clean_prefix = prefix
+        for entry in guard.iter() {
+            let trimmed_entry = entry.trim();
+            // Support `<repository_id>:<prefix>` without misparsing Windows drive letters (e.g. `C:/...`).
+            let raw_prefix = match trimmed_entry.split_once(':') {
+                Some((entry_repo, rest))
+                    if !entry_repo.is_empty()
+                        && !entry_repo.contains('/')
+                        && !entry_repo.contains('\\')
+                        && !(entry_repo.len() == 1
+                            && entry_repo.as_bytes()[0].is_ascii_alphabetic()
+                            && (rest.starts_with('/') || rest.starts_with('\\'))) =>
+                {
+                    if scoped_repo.is_empty() || entry_repo != scoped_repo {
+                        continue;
+                    }
+                    rest
+                }
+                _ => trimmed_entry,
+            };
+            let clean_prefix = raw_prefix
                 .trim()
                 .replace('\\', "/")
                 .trim_matches('/')
@@ -310,44 +346,66 @@ impl ServerState {
         Arc<dyn vox_orchestrator::terminal_bridge::TerminalBridge>,
         String,
     )> {
-        let bridge = self.resolve_terminal_bridge().await;
-        let thread_key = chat_thread_id.map(str::trim).filter(|t| !t.is_empty());
+        self.bind_or_resolve_terminal_session_scoped(
+            None,
+            chat_thread_id,
+            explicit_session_id,
+            None,
+        )
+        .await
+    }
 
+    /// Resolve or open a sticky terminal `session_id` scoped to `(project_id, chat_thread_id)`.
+    ///
+    /// Keys `chat_terminal_sessions` with collision-free length-prefixed keys
+    /// `p{pid.len()}:{pid}:{tid}` (or `g:{tid}` when `project_id` is absent), validates that
+    /// any explicit `session_id` is live (failing closed otherwise), and opens a fresh PTY
+    /// at `target_cwd` (falling back to `workspace_root` / `repository.root`).
+    pub async fn bind_or_resolve_terminal_session_scoped(
+        &self,
+        project_id: Option<&str>,
+        chat_thread_id: Option<&str>,
+        explicit_session_id: Option<&str>,
+        target_cwd: Option<std::path::PathBuf>,
+    ) -> anyhow::Result<(
+        Arc<dyn vox_orchestrator::terminal_bridge::TerminalBridge>,
+        String,
+    )> {
+        let bridge = self.resolve_terminal_bridge().await;
+        let project_key = project_id.map(str::trim).filter(|p| !p.is_empty());
+        let thread_key = chat_thread_id.map(str::trim).filter(|t| !t.is_empty());
+        let binding_key = match (project_key, thread_key) {
+            (Some(pid), Some(tid)) => Some(format!("p{}:{pid}:{tid}", pid.len())),
+            (None, Some(tid)) => Some(format!("g:{tid}")),
+            _ => None,
+        };
+
+        let live = bridge.list_sessions().await.unwrap_or_default();
         if let Some(explicit) = explicit_session_id.map(str::trim).filter(|s| !s.is_empty()) {
-            if let Some(tid) = thread_key {
+            if !live.iter().any(|s| s.session_id == explicit) {
+                anyhow::bail!("terminal session `{explicit}` is not live or unknown");
+            }
+            if let Some(ref key) = binding_key {
                 self.chat_terminal_sessions
                     .write()
-                    .insert(tid.to_string(), explicit.to_string());
+                    .insert(key.clone(), explicit.to_string());
             }
             return Ok((bridge, explicit.to_string()));
         }
 
-        let live = bridge.list_sessions().await.unwrap_or_default();
-        if let Some(tid) = thread_key
-            && let Some(bound) = self.chat_terminal_sessions.read().get(tid).cloned()
+        if let Some(ref key) = binding_key
+            && let Some(bound) = self.chat_terminal_sessions.read().get(key).cloned()
             && live.iter().any(|s| s.session_id == bound)
         {
             return Ok((bridge, bound));
         }
 
-        if let Some(first) = live.first() {
-            if let Some(tid) = thread_key {
-                self.chat_terminal_sessions
-                    .write()
-                    .insert(tid.to_string(), first.session_id.clone());
-            }
-            return Ok((bridge, first.session_id.clone()));
-        }
-
-        let init_cwd = self
-            .workspace_root
-            .clone()
+        let init_cwd = target_cwd
+            .or_else(|| self.workspace_root.clone())
             .or_else(|| Some(self.repository.root.clone()));
         let sid = bridge.open_session(init_cwd).await?;
-        if let Some(tid) = thread_key {
-            self.chat_terminal_sessions
-                .write()
-                .insert(tid.to_string(), sid.clone());
+        if let Some(key) = binding_key {
+            self.chat_terminal_sessions.write().insert(key, sid.clone());
         }
         Ok((bridge, sid))
     }
@@ -1234,18 +1292,140 @@ mod tests {
             .expect("re-resolve thread-alpha");
         assert_eq!(s1, s2, "sticky chat_thread_id must reuse same session_id");
 
-        let (_, explicit) = state
-            .bind_or_resolve_terminal_session(Some("thread-alpha"), Some("custom-session-9"))
+        assert!(
+            state
+                .bind_or_resolve_terminal_session(Some("thread-alpha"), Some("custom-session-9"))
+                .await
+                .is_err(),
+            "unknown explicit session_id must fail closed"
+        );
+
+        let live_sid = cloned
+            .resolve_terminal_bridge()
             .await
-            .expect("explicit override");
-        assert_eq!(explicit, "custom-session-9");
+            .open_session(None)
+            .await
+            .expect("open live session");
+        let (_, explicit) = state
+            .bind_or_resolve_terminal_session(Some("thread-alpha"), Some(&live_sid))
+            .await
+            .expect("explicit override for live session");
+        assert_eq!(explicit, live_sid);
         assert_eq!(
             cloned
                 .chat_terminal_sessions
                 .read()
-                .get("thread-alpha")
+                .get("g:thread-alpha")
                 .map(String::as_str),
-            Some("custom-session-9")
+            Some(live_sid.as_str())
+        );
+    }
+
+    #[tokio::test]
+    async fn bind_or_resolve_terminal_session_scoped_never_hijacks_other_tabs_pty() {
+        let state = ServerState::new_test().await;
+        let ephem = Arc::new(vox_orchestrator::terminal_bridge::EphemeralTerminalBridge::new(None));
+        state.set_terminal_bridge(ephem);
+
+        let (_, sid_a) = state
+            .bind_or_resolve_terminal_session_scoped(
+                Some("proj-a"),
+                Some("tab-1"),
+                None,
+                Some(std::path::PathBuf::from("/tmp/repo-a")),
+            )
+            .await
+            .expect("open tab A session");
+        let (_, sid_a_again) = state
+            .bind_or_resolve_terminal_session_scoped(Some("proj-a"), Some("tab-1"), None, None)
+            .await
+            .expect("reuse tab A session");
+        assert_eq!(sid_a, sid_a_again, "same project+thread must stay sticky");
+
+        let (_, sid_b_other_proj) = state
+            .bind_or_resolve_terminal_session_scoped(
+                Some("proj-b"),
+                Some("tab-1"),
+                None,
+                Some(std::path::PathBuf::from("/tmp/repo-b")),
+            )
+            .await
+            .expect("open tab B session in proj-b");
+        assert_ne!(
+            sid_a, sid_b_other_proj,
+            "Tab B in proj-b must never hijack Tab A's live PTY"
+        );
+
+        let (_, sid_c_other_thread) = state
+            .bind_or_resolve_terminal_session_scoped(
+                Some("proj-a"),
+                Some("tab-2"),
+                None,
+                Some(std::path::PathBuf::from("/tmp/repo-a")),
+            )
+            .await
+            .expect("open tab 2 session in proj-a");
+        assert_ne!(sid_a, sid_c_other_thread);
+        assert_ne!(sid_b_other_proj, sid_c_other_thread);
+
+        let (_, sid_unbound) = state
+            .bind_or_resolve_terminal_session_scoped(None, None, None, None)
+            .await
+            .expect("open unbound session");
+        assert_ne!(
+            sid_a, sid_unbound,
+            "unbound call must open a fresh PTY rather than hijacking live.first()"
+        );
+
+        let (_, sid_col_1) = state
+            .bind_or_resolve_terminal_session_scoped(Some("a:b"), Some("c"), None, None)
+            .await
+            .expect("bind a:b / c");
+        let (_, sid_col_2) = state
+            .bind_or_resolve_terminal_session_scoped(Some("a"), Some("b:c"), None, None)
+            .await
+            .expect("bind a / b:c");
+        assert_ne!(
+            sid_col_1, sid_col_2,
+            "length-prefixed keys must prevent colon-boundary collisions"
+        );
+        assert!(state.chat_terminal_sessions.read().contains_key("p3:a:b:c"));
+        assert!(state.chat_terminal_sessions.read().contains_key("p1:a:b:c"));
+    }
+
+    #[tokio::test]
+    async fn is_path_quarantined_in_repo_supports_scoped_and_legacy_entries() {
+        let state = ServerState::new_test().await;
+        {
+            let mut q = state.quarantined_paths.write();
+            q.insert("repo-a:crates/secret".to_string());
+            q.insert("legacy/locked".to_string());
+        }
+        assert_eq!(
+            state.is_path_quarantined_in_repo(
+                std::path::Path::new("/ws/repo-a"),
+                "repo-a",
+                "/ws/repo-a/crates/secret/key.rs"
+            ),
+            Some("crates/secret".to_string())
+        );
+        assert_eq!(
+            state.is_path_quarantined_in_repo(
+                std::path::Path::new("/ws/repo-b"),
+                "repo-b",
+                "/ws/repo-b/crates/secret/key.rs"
+            ),
+            None,
+            "repo-a scoped quarantine must not block repo-b"
+        );
+        assert_eq!(
+            state.is_path_quarantined_in_repo(
+                std::path::Path::new("/ws/repo-b"),
+                "repo-b",
+                "legacy/locked/mod.rs"
+            ),
+            Some("legacy/locked".to_string()),
+            "legacy bare prefix applies across repos"
         );
     }
 }

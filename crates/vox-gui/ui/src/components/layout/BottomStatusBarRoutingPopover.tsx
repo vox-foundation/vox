@@ -18,6 +18,8 @@ export interface BottomStatusBarRoutingPopoverProps {
   panelRef: React.RefObject<HTMLDivElement | null>;
   routingSummary: RoutingSummary | null;
   routingHealth: RoutingHealth | null;
+  sessionId?: string | null;
+  projectId?: string | null;
   onClose: () => void;
   onOpenModels: () => void;
 }
@@ -33,6 +35,8 @@ export function BottomStatusBarRoutingPopover({
   panelRef,
   routingSummary,
   routingHealth,
+  sessionId,
+  projectId,
   onClose,
   onOpenModels,
 }: BottomStatusBarRoutingPopoverProps) {
@@ -118,7 +122,15 @@ export function BottomStatusBarRoutingPopover({
     try {
       await voxTransport.setGuiPreference('routing.spoke_policy', value);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('vox:spoke-policy-change', { detail: { spokePolicy: value } }));
+        window.dispatchEvent(
+          new CustomEvent('vox:spoke-policy-change', {
+            detail: {
+              spokePolicy: value,
+              sessionId: sessionId?.trim() || null,
+              projectId: projectId ?? null,
+            },
+          }),
+        );
       }
     } catch (err) {
       if (!mountedRef.current) return;

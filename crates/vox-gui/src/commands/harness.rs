@@ -24,17 +24,61 @@ pub fn extract_mcp_tool_string(result: &Value) -> Result<String, String> {
     Err("MCP tool returned no text payload".to_string())
 }
 
+fn build_git_diff_args(
+    path: Option<String>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+) -> serde_json::Map<String, Value> {
+    let mut args = serde_json::Map::new();
+    if let Some(p) = path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        args.insert("path".to_string(), Value::String(p));
+    }
+    if let Some(pid) = project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        args.insert("project_id".to_string(), Value::String(pid));
+    }
+    if let Some(rid) = repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        args.insert("repository_id".to_string(), Value::String(rid));
+    }
+    args
+}
+
+fn resolve_repo_files_root(
+    repo_root: Option<&str>,
+    project_id: Option<&str>,
+) -> Result<std::path::PathBuf, String> {
+    let resolved = match repo_root.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => vox_repository::validate_capsule_repo_root(std::path::Path::new(raw))?,
+        None => {
+            let cwd = std::env::current_dir()
+                .map_err(|e| format!("cannot determine current directory: {e}"))?;
+            let root = discover_repository_or_fallback(&cwd).root;
+            std::fs::canonicalize(&root).unwrap_or(root)
+        }
+    };
+    if let Some(pid) = project_id.map(str::trim).filter(|s| !s.is_empty()) {
+        super::pty::validate_path_matches_capsule(pid, &resolved)?;
+    }
+    Ok(resolved)
+}
+
 /// Return staged/working-tree diff text via `vox_git_diff` (harness diff review).
 #[tauri::command]
 pub async fn get_task_diff(
     path: Option<String>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    repo_root: Option<String>,
     daemon: tauri::State<'_, Arc<crate::commands::daemon::PersistentDaemon>>,
 ) -> Result<String, String> {
+    let _ = repo_root;
     let addr = daemon.ensure().await?;
-    let mut args = serde_json::Map::new();
-    if let Some(p) = path.filter(|s| !s.trim().is_empty()) {
-        args.insert("path".to_string(), Value::String(p));
-    }
+    let args = build_git_diff_args(path, project_id, repository_id);
     let client = match daemon.token().await {
         Some(token) => OrchDaemonClient::with_token(addr, token),
         None => OrchDaemonClient::new(addr),
@@ -82,15 +126,19 @@ pub fn filter_repo_paths(paths: &[String], query: &str, limit: usize) -> Vec<Str
     matches
 }
 
-/// List tracked files under the discovered repo root (`git ls-files`), filtered by `query`.
+/// List tracked files under the discovered or capsule-validated repo root (`git ls-files`), filtered by `query`.
 #[tauri::command]
-pub fn list_repo_files(query: Option<String>, limit: Option<usize>) -> Result<Vec<String>, String> {
-    let cwd =
-        std::env::current_dir().map_err(|e| format!("cannot determine current directory: {e}"))?;
-    let repo_ctx = discover_repository_or_fallback(&cwd);
-    let repo_root = repo_ctx.root;
+pub fn list_repo_files(
+    query: Option<String>,
+    limit: Option<usize>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+    repo_root: Option<String>,
+) -> Result<Vec<String>, String> {
+    let _ = repository_id;
+    let resolved_root = resolve_repo_files_root(repo_root.as_deref(), project_id.as_deref())?;
 
-    let stdout = vox_git::read_only(&repo_root, &["ls-files"]).map_err(|e| e.to_string())?;
+    let stdout = vox_git::read_only(&resolved_root, &["ls-files"]).map_err(|e| e.to_string())?;
 
     let all: Vec<String> = stdout
         .lines()
@@ -144,5 +192,92 @@ mod tests {
     fn extract_mcp_tool_string_surfaces_errors() {
         let v = serde_json::json!({ "success": false, "error": "git missing" });
         assert_eq!(extract_mcp_tool_string(&v).unwrap_err(), "git missing");
+    }
+
+    #[test]
+    fn build_git_diff_args_forwards_non_blank_scope_fields() {
+        let args = build_git_diff_args(
+            Some("  src/lib.rs  ".into()),
+            Some("  proj-1  ".into()),
+            Some("  repo-2  ".into()),
+        );
+        assert_eq!(args["path"], "src/lib.rs");
+        assert_eq!(args["project_id"], "proj-1");
+        assert_eq!(args["repository_id"], "repo-2");
+
+        let empty = build_git_diff_args(Some(" ".into()), Some("".into()), None);
+        assert!(empty.is_empty());
+    }
+
+    #[test]
+    fn resolve_repo_files_root_validates_capsule_root() {
+        let missing = resolve_repo_files_root(Some("/definitely/does/not/exist/vox-repo"), None);
+        assert!(missing.is_err());
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        assert!(
+            resolve_repo_files_root(Some(&tmp.path().to_string_lossy()), None).is_err(),
+            "directory without .git/.jj must be rejected"
+        );
+
+        std::fs::create_dir_all(tmp.path().join(".git")).expect("create .git");
+        let resolved = resolve_repo_files_root(Some(&tmp.path().to_string_lossy()), None)
+            .expect("valid git repo root");
+        assert_eq!(
+            resolved,
+            std::fs::canonicalize(tmp.path()).expect("canonicalize")
+        );
+    }
+
+    #[test]
+    fn harness_capsule_binding_check_rejects_mismatched_repo_root() {
+        use vox_repository::{CapsuleManifestRecord, ProjectCapsuleStore, RepoBindingRecord};
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let bound = tmp.path().join("bound");
+        let foreign = tmp.path().join("foreign");
+        std::fs::create_dir_all(bound.join(".git")).expect("bound .git");
+        std::fs::create_dir_all(foreign.join(".git")).expect("foreign .git");
+        let bound_canon = std::fs::canonicalize(&bound).expect("canon bound");
+        let foreign_canon = std::fs::canonicalize(&foreign).expect("canon foreign");
+
+        let store = ProjectCapsuleStore::for_user_projects_dir(tmp.path().join("projects"));
+        store
+            .save(&CapsuleManifestRecord {
+                project_id: "proj-harness".into(),
+                slug: "proj-harness".into(),
+                display_name: "Harness".into(),
+                priority_tier: "foreground_interactive".into(),
+                repo_bindings: vec![RepoBindingRecord {
+                    repository_id: "repo-harness".into(),
+                    root_path: bound_canon.clone(),
+                    access_mode: "workspace_isolated".into(),
+                    integration_bookmark: "main".into(),
+                    verification_cmd: None,
+                }],
+                scoped_instructions: String::new(),
+                pinned_kb_shards: Vec::new(),
+                protected_bookmarks: vec!["main".into()],
+                created_at_ms: 1,
+                archived: false,
+            })
+            .expect("save capsule");
+
+        assert!(
+            super::super::pty::validate_path_matches_capsule_in_store(
+                &store,
+                "proj-harness",
+                &bound_canon
+            )
+            .is_ok()
+        );
+        assert!(
+            super::super::pty::validate_path_matches_capsule_in_store(
+                &store,
+                "proj-harness",
+                &foreign_canon
+            )
+            .is_err()
+        );
     }
 }

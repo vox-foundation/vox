@@ -30,6 +30,12 @@ pub struct ChatSessionCreateParams {
     /// Session title; defaults to "New chat".
     #[serde(default)]
     pub title: Option<String>,
+    /// Optional registered project capsule ID to bind this session to.
+    #[serde(default)]
+    pub project_id: Option<String>,
+    /// Optional registered repository ID to tag this session with.
+    #[serde(default)]
+    pub repository_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -71,8 +77,20 @@ pub async fn chat_session_create(state: &ServerState, p: ChatSessionCreateParams
         .title
         .filter(|t| !t.trim().is_empty())
         .unwrap_or_else(|| "New chat".to_string());
-    let cwd = std::env::current_dir().unwrap_or_default();
-    let repository_id = Some(vox_repository::discover_repository_or_fallback(&cwd).repository_id);
+    let effective = if p.project_id.is_some() || p.repository_id.is_some() {
+        match crate::effective_repo::resolve_effective_repo(
+            state,
+            p.project_id.as_deref(),
+            p.repository_id.as_deref(),
+            None,
+        ) {
+            Ok(ctx) => ctx,
+            Err(e) => return fail::<ChatSessionDto>(e, REM_CHAT_INPUT),
+        }
+    } else {
+        crate::effective_repo::active_effective_repo(state)
+    };
+    let repository_id = Some(effective.repository_id);
     match db
         .chat_ensure_gui_session_with_repo(&session_id, &title, repository_id.as_deref())
         .await
@@ -113,8 +131,15 @@ pub async fn chat_session_append(state: &ServerState, p: ChatSessionAppendParams
         Ok(db) => db,
         Err(e) => return fail::<ChatMessageDto>(e, REM_CHAT_DB),
     };
+    let effective_repo_id = crate::effective_repo::active_effective_repo(state).repository_id;
     let appended = async {
-        let conv_id = db.chat_ensure_gui_session(&p.session_id, "Chat").await?;
+        let conv_id = db
+            .chat_ensure_gui_session_with_repo(
+                &p.session_id,
+                "Chat",
+                Some(effective_repo_id.as_str()),
+            )
+            .await?;
         let id = db
             .chat_append_message(conv_id, &p.role, &p.content, p.metadata_json.as_deref())
             .await?;
@@ -188,6 +213,8 @@ pub async fn chat_session_archive(state: &ServerState, p: ChatSessionArchivePara
 pub struct SessionsQuery {
     pub limit: Option<usize>,
     pub include_archived: Option<bool>,
+    pub project_id: Option<String>,
+    pub repository_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -227,6 +254,38 @@ pub async fn get_chat_sessions(
         Ok(db) => db,
         Err(e) => return e,
     };
+    let repo_filter = q
+        .repository_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let project_filter = q
+        .project_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let allowed_repos: Option<std::collections::HashSet<String>> = if repo_filter.is_none()
+        && let Some(pid) = project_filter
+    {
+        let (user_store, legacy_store) =
+            crate::effective_repo::user_and_legacy_stores(gs.server_state());
+        let caps =
+            match crate::effective_repo::load_capsules_from_stores(&user_store, &legacy_store) {
+                Ok(c) => c,
+                Err(e) => return err("capsule_error", &e),
+            };
+        let Some(cap) = caps.iter().find(|c| c.project_id.0 == pid || c.slug == pid) else {
+            return err("not_found", &format!("unregistered project_id: '{pid}'"));
+        };
+        Some(
+            cap.repo_bindings
+                .iter()
+                .map(|b| b.repository_id.clone())
+                .collect(),
+        )
+    } else {
+        None
+    };
     match db
         .chat_list_gui_sessions(
             q.limit.unwrap_or(DEFAULT_SESSION_LIMIT),
@@ -236,6 +295,17 @@ pub async fn get_chat_sessions(
     {
         Ok(rows) => ok(rows
             .into_iter()
+            .filter(|(_, _, _, _, _, repository_id)| {
+                if let Some(want) = repo_filter {
+                    repository_id.as_deref() == Some(want)
+                } else if let Some(ref allowed) = allowed_repos {
+                    repository_id
+                        .as_deref()
+                        .is_some_and(|rid| allowed.contains(rid))
+                } else {
+                    true
+                }
+            })
             .map(
                 |(conversation_id, title, session_id, updated_at, message_count, repository_id)| {
                     ChatSessionDto {
@@ -298,9 +368,19 @@ mod tests {
     }
 
     async fn sessions(gs: &crate::http_gateway::GatewayState, include_archived: bool) -> Value {
+        sessions_for_repo(gs, include_archived, None).await
+    }
+
+    async fn sessions_for_repo(
+        gs: &crate::http_gateway::GatewayState,
+        include_archived: bool,
+        repository_id: Option<&str>,
+    ) -> Value {
         let q = Query(super::SessionsQuery {
             limit: Some(200),
             include_archived: Some(include_archived),
+            project_id: None,
+            repository_id: repository_id.map(str::to_owned),
         });
         body(super::get_chat_sessions(State(gs.clone()), peer(), HeaderMap::new(), q).await).await
     }
@@ -323,13 +403,26 @@ mod tests {
                 st,
                 super::ChatSessionCreateParams {
                     title: Some("Remote".into()),
+                    project_id: None,
+                    repository_id: None,
                 },
             )
             .await,
         );
         assert_eq!(created["success"], true, "{created}");
-        assert!(created["data"]["repository_id"].is_string());
+        assert_eq!(
+            created["data"]["repository_id"].as_str(),
+            Some(st.repository.repository_id.as_str())
+        );
         let sid = created["data"]["session_id"].as_str().unwrap().to_string();
+        assert!(listed(
+            &sessions_for_repo(&gs, false, Some(st.repository.repository_id.as_str())).await,
+            &sid
+        ));
+        assert!(!listed(
+            &sessions_for_repo(&gs, false, Some("other-repo")).await,
+            &sid
+        ));
 
         for (role, content, meta) in [
             ("user", "hello", None),

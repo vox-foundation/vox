@@ -5,6 +5,7 @@ import {
   advanceLifecycle,
   validateWorktreeIsolation,
 } from '../../../lib/parallelAgents';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { hopperSubmit } from '../../../transport';
 
 export interface ParallelBatchConfirmProps {
@@ -63,7 +64,7 @@ export function ParallelBatchConfirm({
                 : x,
             ),
           );
-          setError(err instanceof Error ? err.message : String(err));
+          setError(sanitizeErrorForToast(err));
         }
       }),
     );

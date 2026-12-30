@@ -2,8 +2,7 @@ use serde_json::Value;
 
 use super::super::params::{ChatMessageParams, ChatTranscriptEntry};
 use super::super::{build_system_prompt_with_skill, now_ts, ts_to_date_str};
-use super::conversation::load_conversation_with_model_audit;
-use super::hydrate::context_history_or_hydrate;
+use super::conversation::load_conversation_with_model_audit_scoped;
 use super::mentions::chat_grounding_score;
 use crate::chat_model_resolve::resolve_chat_llm_model;
 use crate::chat_socrates_meta::{
@@ -38,7 +37,7 @@ use preamble_and_retrieval::prepare_turn_context_and_retrieval;
     reason = "used conditionally by feature-gated chat paths and test builds"
 )]
 use try_agent_turn::try_run_agent_turn;
-use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_cv};
+use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_cv_and_mode};
 /// Handle a user chat message. Resolves @mentions, injects context from the editor,
 /// calls the best available LLM, persists to session history, and returns the updated history.
 ///
@@ -194,9 +193,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         }
         .as_deref(),
     );
-    let (prior_conversation, compaction_audit) =
-        load_conversation_with_model_audit(state, session_id.as_str(), sticky_model_key.as_deref())
-            .await;
+    let (prior_conversation, compaction_audit) = load_conversation_with_model_audit_scoped(
+        state,
+        session_id.as_str(),
+        sticky_model_key.as_deref(),
+        params.project_id.as_deref(),
+    )
+    .await;
 
     // 2a. Build context preamble from editor state.
     // Phase 143 (SOTA-PROMPT-01): Keep turn-local `context_parts` separate from
@@ -342,8 +345,9 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         )
     };
     let volatile_rider = {
+        let eff_repo = crate::effective_repo::active_effective_repo(state);
         let mut sys_vars = super::system_prompt_vars::build_live_runtime_vars(
-            &state.repository.root,
+            &eff_repo.repo_root,
             &ts_to_date_str(now_ts()),
             params.active_file.as_deref(),
         );
@@ -444,6 +448,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             vec![],
         )
     } else {
+        let turn_permission_mode = read_only_turn_permission_mode(&params);
         let is_local_tier = params
             .tier
             .as_deref()
@@ -480,7 +485,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     params.cv_max_passes,
                 );
                 let agent_loop_attempt = if !params.json_mode {
-                    try_run_agent_turn_with_cv(
+                    try_run_agent_turn_with_cv_and_mode(
                         state,
                         &system_prompt,
                         prior_conversation.clone(),
@@ -498,6 +503,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         web_evidence_or_local,
                         Some(cv_policy),
                         Some(resolved_workspace_ctx.clone()),
+                        turn_permission_mode,
                     )
                     .await
                 } else {
@@ -574,7 +580,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     params.cv_mode.as_deref(),
                     params.cv_max_passes,
                 );
-                match try_run_agent_turn_with_cv(
+                match try_run_agent_turn_with_cv_and_mode(
                     state,
                     &system_prompt,
                     prior_conversation.clone(),
@@ -601,6 +607,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     web_evidence_or_local,
                     Some(cv_policy),
                     Some(resolved_workspace_ctx.clone()),
+                    turn_permission_mode,
                 )
                 .await
                 {
@@ -836,6 +843,15 @@ fn merge_persisted_posture_into_params(
     merge_posture_opt!(target_profile);
     merge_posture_opt!(spoke_policy);
     posture_updated
+}
+
+fn read_only_turn_permission_mode(params: &ChatMessageParams) -> Option<&'static str> {
+    let read_only_turn = params.dry_run == Some(true)
+        || params
+            .mode
+            .as_deref()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"));
+    if read_only_turn { Some("plan") } else { None }
 }
 
 fn append_volatile_rider(base_prompt: String, volatile_rider: &str) -> String {
@@ -1180,5 +1196,66 @@ mod continuum_posture_tests {
             Some("deep_multi_wave"),
             "implicit quick zero-hit turn must not escalate to deep_multi_wave: {trace_ev}"
         );
+    }
+}
+
+#[cfg(test)]
+mod read_only_turn_tests {
+    use super::*;
+    use crate::chat_tools::chat::agent_loop::lifecycle_hooks::{
+        HookDecision, evaluate_pre_tool_use_hook_for_mode,
+    };
+
+    #[test]
+    fn dry_run_and_plan_mode_resolve_to_plan_and_block_mutating_and_shell_tools() {
+        let dry_run_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "inspect code",
+            "dry_run": true
+        }))
+        .expect("dry_run params");
+        let plan_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "plan refactor",
+            "mode": "plan"
+        }))
+        .expect("plan params");
+        let act_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "apply edit",
+            "mode": "act",
+            "dry_run": false
+        }))
+        .expect("act params");
+
+        assert_eq!(
+            read_only_turn_permission_mode(&dry_run_params),
+            Some("plan")
+        );
+        assert_eq!(read_only_turn_permission_mode(&plan_params), Some("plan"));
+        assert_eq!(read_only_turn_permission_mode(&act_params), None);
+
+        let args = serde_json::json!({"path": "src/lib.rs", "command": "echo hi"});
+        for params in [&dry_run_params, &plan_params] {
+            let mode = read_only_turn_permission_mode(params);
+            for tool in [
+                "vox_apply_structured_edit",
+                "vox_write_file",
+                "vox_run_shell",
+            ] {
+                assert!(
+                    matches!(
+                        evaluate_pre_tool_use_hook_for_mode(tool, &args, mode),
+                        HookDecision::Block { .. }
+                    ),
+                    "expected {tool} to be blocked under mode {mode:?}"
+                );
+            }
+            assert!(matches!(
+                evaluate_pre_tool_use_hook_for_mode(
+                    "vox_read_file",
+                    &serde_json::json!({"path": "Cargo.toml"}),
+                    mode
+                ),
+                HookDecision::Allow { .. }
+            ));
+        }
     }
 }

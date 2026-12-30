@@ -1,0 +1,22 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "workstream": "axis-chat-ddd-isolation-v131",
+  "milestone": "v13.1 — Vox Axis Chat DDD Hardening: Visible & Editable Controls, Unified Task Management, Multi-Repo Capsules, Strict Tab Isolation & Live Orchestrator Observability",
+  "status": "complete",
+  "created_at": "2026-12-29T22:10:00Z",
+  "updated_at": "2026-12-30T12:09:00Z",
+  "phases": [
+    { "number": 745, "name": "DDD Disproof Harness & Multi-Repo Security Confinement", "status": "complete" },
+    { "number": 746, "name": "Per-Turn Multi-Repo Execution, Scoped Locks/Caches & PTY Isolation", "status": "complete" },
+    { "number": 747, "name": "Unified Persistent Task Management", "status": "complete" },
+    { "number": 748, "name": "Strict Project-Tab State Isolation & Session Scoping", "status": "complete" },
+    { "number": 749, "name": "Everything Visible & Editable Chat/Tab UX & VUV Guard Compliance", "status": "complete" },
+    { "number": 750, "name": "Live Orchestrator Observability (Local + Remote Axis) & Chaos E2E Gate", "status": "complete" }
+  ],
+  "next": {
+    "command": "/gsd-complete-milestone v13.1 --ws axis-chat-ddd-isolation-v131",
+    "label": "Milestone v13.1 Complete (6/6, 30/30)",
+    "reason": "All 6 phases passed fresh-context DDD reviews, remediation, and verification; see v13.1-MILESTONE-AUDIT.md"
+  }
+}

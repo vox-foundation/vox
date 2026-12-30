@@ -18,9 +18,9 @@ use vox_orchestrator::hopper::{
 };
 
 use crate::gui_ops::dto::orchestrator::{
-    ActivityRowDto, ContextBudgetPayload, FinishGuiRunInput, GuiRunRecord, HopperTaskDto,
-    InsertPlanNodeInput, LatestPlanSessionForChat, PlanNodeDto, StartGuiRunInput,
-    UpdatePlanNodeInput,
+    ActivityRowDto, ContextBudgetPayload, DeletePlanNodeInput, FinishGuiRunInput, GuiRunRecord,
+    HopperTaskDto, InsertPlanNodeInput, LatestPlanSessionForChat, PlanNodeDto,
+    SetPlanNodeStatusInput, StartGuiRunInput, UpdatePlanNodeInput,
 };
 use crate::gui_ops::{api_db, enforce_route, enforce_write_route, require_db};
 use crate::http_gateway::GatewayState;
@@ -79,23 +79,26 @@ fn hopper_item_to_dto(item: &IntakeItem) -> HopperTaskDto {
         session_id: item.session_id.clone(),
         agent_id,
         remote_node,
+        project_id: item.project_id.clone(),
+        repository_id: item.repository_id.clone(),
+        orch_task_id: item.orch_task_id,
     }
 }
 
 async fn hopper_list_items(hopper: &SqliteHopper) -> Vec<HopperTaskDto> {
     let inbox = hopper.inbox().await;
     let assigned = hopper.assigned().await;
-    // Already scoped to `done` at the SQL layer; this filter is defense-in-depth.
-    let done: Vec<_> = hopper
-        .history_recent(DONE_HISTORY_LIMIT)
+    // Already scoped to `done`/`cancelled` at the SQL layer; this filter is defense-in-depth.
+    let terminal: Vec<_> = hopper
+        .history_recent_terminal(DONE_HISTORY_LIMIT)
         .await
         .into_iter()
-        .filter(|i| matches!(i.state, ItemState::Done))
+        .filter(|i| matches!(i.state, ItemState::Done | ItemState::Cancelled))
         .collect();
     inbox
         .iter()
         .chain(assigned.iter())
-        .chain(done.iter())
+        .chain(terminal.iter())
         .map(hopper_item_to_dto)
         .collect()
 }
@@ -105,6 +108,15 @@ pub struct HopperSubmitParams {
     pub intent: String,
     #[serde(default)]
     pub affinity: Vec<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    /// Optional `TaskPriority` wire value: 0 background, 1 normal, 2 urgent.
+    #[serde(default)]
+    pub priority: Option<u8>,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -112,6 +124,12 @@ pub struct HopperReprioritizeParams {
     pub item_id: String,
     /// `TaskPriority` wire value: 0 background, 1 normal, 2 urgent.
     pub priority: u8,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct HopperRenameParams {
+    pub item_id: String,
+    pub intent: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -124,16 +142,71 @@ pub async fn hopper_submit(state: &ServerState, p: HopperSubmitParams) -> String
         Ok(db) => db,
         Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
     };
+    let priority_hint = match p
+        .priority
+        .map(vox_orchestrator::types::TaskPriority::from_u8)
+    {
+        Some(vox_orchestrator::types::TaskPriority::Background) => PriorityHint::Background,
+        Some(vox_orchestrator::types::TaskPriority::Urgent) => PriorityHint::Urgent,
+        Some(vox_orchestrator::types::TaskPriority::Normal) | None => PriorityHint::Normal,
+    };
+    let session_id = p
+        .session_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let project_id = p
+        .project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let repository_id = p
+        .repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let item = sqlite_hopper(state, db)
-        .submit(
+        .submit_with_scope(
             p.intent,
             p.affinity,
-            PriorityHint::Normal,
+            priority_hint,
             IntakeSource::Developer,
+            session_id,
             None,
+            project_id,
+            repository_id,
         )
         .await;
     ToolResult::ok(hopper_item_to_dto(&item)).to_json()
+}
+
+pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
+    };
+    let trimmed = p.intent.trim().to_string();
+    if trimmed.is_empty() {
+        return ToolResult::<HopperTaskDto>::err("intent must not be empty").to_json();
+    }
+    match sqlite_hopper(state, db)
+        .rename(&HopperItemId(p.item_id), trimmed)
+        .await
+    {
+        Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
+        Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
+    }
+}
+
+pub async fn hopper_reopen(state: &ServerState, p: HopperItemParams) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
+    };
+    match sqlite_hopper(state, db)
+        .reopen(&HopperItemId(p.item_id))
+        .await
+    {
+        Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
+        Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
+    }
 }
 
 pub async fn hopper_reprioritize(state: &ServerState, p: HopperReprioritizeParams) -> String {
@@ -245,9 +318,12 @@ pub async fn get_context_budget(
 pub enum PlanNodeUpsertMode {
     Update,
     Insert,
+    Status,
+    Delete,
 }
 
-/// `update` edits a not-yet-dispatched node's description; `insert` adds a new step.
+/// `update` edits a not-yet-dispatched node's description; `insert` adds a new step;
+/// `status` updates a node's lifecycle status; `delete` removes a node row.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct PlanNodeUpsertParams {
     pub mode: PlanNodeUpsertMode,
@@ -255,6 +331,56 @@ pub struct PlanNodeUpsertParams {
     pub update: Option<UpdatePlanNodeInput>,
     #[serde(default)]
     pub insert: Option<InsertPlanNodeInput>,
+    #[serde(default)]
+    pub status: Option<SetPlanNodeStatusInput>,
+    #[serde(default)]
+    pub delete: Option<DeletePlanNodeInput>,
+}
+
+fn validate_plan_node_status(status: &str) -> Result<&str, String> {
+    let trimmed = status.trim();
+    match trimmed {
+        "pending"
+        | "queued"
+        | "in_progress"
+        | "completed"
+        | "failed"
+        | "cancelled"
+        | "superseded"
+        | "blocked_on_approval" => Ok(trimmed),
+        _ => Err(format!("invalid plan node status: {trimmed}")),
+    }
+}
+
+async fn set_plan_node_status_impl(
+    db: &vox_db::VoxDb,
+    input: SetPlanNodeStatusInput,
+) -> Result<(), String> {
+    let valid_status = validate_plan_node_status(&input.status)?;
+    let rows = db
+        .load_plan_nodes_with_status(&input.plan_session_id, input.plan_version)
+        .await
+        .map_err(|e| e.to_string())?;
+    if !rows.iter().any(|r| r.node_id == input.node_id) {
+        return Err(format!("plan node {} not found", input.node_id));
+    }
+    db.set_plan_node_status(
+        &input.plan_session_id,
+        input.plan_version,
+        &input.node_id,
+        valid_status,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+async fn delete_plan_node_impl(
+    db: &vox_db::VoxDb,
+    input: DeletePlanNodeInput,
+) -> Result<bool, String> {
+    db.delete_plan_node(&input.plan_session_id, input.plan_version, &input.node_id)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -321,14 +447,44 @@ pub async fn plan_node_upsert(state: &ServerState, p: PlanNodeUpsertParams) -> S
         Ok(db) => db,
         Err(e) => return ToolResult::<()>::err(e).to_json(),
     };
-    let result = match (p.mode, p.update, p.insert) {
-        (PlanNodeUpsertMode::Update, Some(input), _) => update_plan_node(db, input).await,
-        (PlanNodeUpsertMode::Insert, _, Some(input)) => insert_plan_node(db, input).await,
-        (mode, _, _) => Err(format!("mode {mode:?} requires its matching payload")),
+    let result = match (p.mode, p.update, p.insert, p.status, p.delete) {
+        (PlanNodeUpsertMode::Update, Some(input), _, _, _) => update_plan_node(db, input).await,
+        (PlanNodeUpsertMode::Insert, _, Some(input), _, _) => insert_plan_node(db, input).await,
+        (PlanNodeUpsertMode::Status, _, _, Some(input), _) => {
+            set_plan_node_status_impl(db, input).await
+        }
+        (PlanNodeUpsertMode::Delete, _, _, _, Some(input)) => {
+            delete_plan_node_impl(db, input).await.map(|_| ())
+        }
+        (mode, _, _, _, _) => Err(format!("mode {mode:?} requires its matching payload")),
     };
     match result {
         Ok(()) => ToolResult::ok(()).to_json(),
         Err(e) => ToolResult::<()>::err(e).to_json(),
+    }
+}
+
+/// Update a single plan node's status (validated against allowed lifecycle states).
+pub async fn plan_node_status(state: &ServerState, p: SetPlanNodeStatusInput) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return ToolResult::<()>::err(e).to_json(),
+    };
+    match set_plan_node_status_impl(db, p).await {
+        Ok(()) => ToolResult::ok(()).to_json(),
+        Err(e) => ToolResult::<()>::err(e).to_json(),
+    }
+}
+
+/// Delete a single plan node row; returns `true` when a row was removed.
+pub async fn plan_node_delete(state: &ServerState, p: DeletePlanNodeInput) -> String {
+    let db = match require_db(state) {
+        Ok(db) => db,
+        Err(e) => return ToolResult::<bool>::err(e).to_json(),
+    };
+    match delete_plan_node_impl(db, p).await {
+        Ok(deleted) => ToolResult::ok(deleted).to_json(),
+        Err(e) => ToolResult::<bool>::err(e).to_json(),
     }
 }
 
@@ -983,11 +1139,20 @@ mod tests {
                 HopperSubmitParams {
                     intent: "remote intent".into(),
                     affinity: vec![],
+                    session_id: Some("gui-s1".into()),
+                    priority: Some(2),
+                    project_id: Some("proj-a".into()),
+                    repository_id: Some("repo-b".into()),
                 },
             )
             .await,
         );
         assert_eq!(submitted["success"], true, "{submitted}");
+        assert_eq!(submitted["data"]["session_id"], "gui-s1", "{submitted}");
+        assert_eq!(submitted["data"]["priority"], 2, "{submitted}");
+        assert_eq!(submitted["data"]["project_id"], "proj-a", "{submitted}");
+        assert_eq!(submitted["data"]["repository_id"], "repo-b", "{submitted}");
+        assert!(submitted["data"].get("orch_task_id").is_none());
         let item_id = submitted["data"]["item_id"].as_str().unwrap().to_string();
 
         let rows = hopper_rows(&gs).await;
@@ -1038,7 +1203,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn hopper_cancel_removes_the_item_from_the_open_list() {
+    async fn hopper_cancel_rename_and_reopen_round_trip() {
         let (gs, _db) = gateway_with_memory_db().await;
         let submitted = tool_json(
             &hopper_submit(
@@ -1046,15 +1211,46 @@ mod tests {
                 HopperSubmitParams {
                     intent: "drop me".into(),
                     affinity: vec![],
+                    session_id: None,
+                    priority: None,
+                    project_id: None,
+                    repository_id: None,
                 },
             )
             .await,
         );
         let item_id = submitted["data"]["item_id"].as_str().unwrap().to_string();
-        let cancelled =
-            tool_json(&hopper_cancel(gs.server_state(), HopperItemParams { item_id }).await);
+        let renamed = tool_json(
+            &hopper_rename(
+                gs.server_state(),
+                HopperRenameParams {
+                    item_id: item_id.clone(),
+                    intent: "  renamed drop  ".into(),
+                },
+            )
+            .await,
+        );
+        assert_eq!(renamed["success"], true, "{renamed}");
+        assert_eq!(renamed["data"]["intent"], "renamed drop");
+
+        let cancelled = tool_json(
+            &hopper_cancel(
+                gs.server_state(),
+                HopperItemParams {
+                    item_id: item_id.clone(),
+                },
+            )
+            .await,
+        );
         assert_eq!(cancelled["success"], true, "{cancelled}");
-        assert!(hopper_rows(&gs).await.is_empty());
+        let rows = hopper_rows(&gs).await;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["state"], "cancelled");
+
+        let reopened =
+            tool_json(&hopper_reopen(gs.server_state(), HopperItemParams { item_id }).await);
+        assert_eq!(reopened["success"], true, "{reopened}");
+        assert_eq!(reopened["data"]["state"], "inbox");
     }
 
     #[tokio::test]
@@ -1066,11 +1262,43 @@ mod tests {
                 HopperSubmitParams {
                     intent: "x".into(),
                     affinity: vec![],
+                    session_id: None,
+                    priority: None,
+                    project_id: None,
+                    repository_id: None,
                 },
             )
             .await,
         );
         assert_eq!(out["success"], false, "{out}");
+    }
+
+    #[test]
+    fn hopper_item_to_dto_forwards_scope_and_real_orch_task_id() {
+        let mut item = IntakeItem::new(
+            "scoped task".into(),
+            vec![],
+            PriorityHint::Normal,
+            IntakeSource::Developer,
+            Some("sess-1".into()),
+        );
+        let unset_dto = hopper_item_to_dto(&item);
+        assert_eq!(unset_dto.project_id, None);
+        assert_eq!(unset_dto.repository_id, None);
+        assert_eq!(unset_dto.orch_task_id, None);
+        assert_eq!(
+            unset_dto.task_id,
+            vox_orchestrator::orchestrator::dispatch::stable_hash(&item.item_id.0)
+        );
+
+        item.project_id = Some("proj-1".into());
+        item.repository_id = Some("repo-2".into());
+        item.orch_task_id = Some(42);
+        let dto = hopper_item_to_dto(&item);
+        assert_eq!(dto.project_id.as_deref(), Some("proj-1"));
+        assert_eq!(dto.repository_id.as_deref(), Some("repo-2"));
+        assert_eq!(dto.orch_task_id, Some(42));
+        assert_ne!(dto.orch_task_id, Some(dto.task_id));
     }
 
     async fn seed_plan(db: &vox_db::VoxDb, id: &str, origin: Option<&str>, status: &str) {
@@ -1096,6 +1324,8 @@ mod tests {
                 description: "a step the user added".into(),
                 depends_on: vec![],
             }),
+            status: None,
+            delete: None,
         }
     }
 
@@ -1115,6 +1345,8 @@ mod tests {
                         description: "edited description".into(),
                     }),
                     insert: None,
+                    status: None,
+                    delete: None,
                 },
             )
             .await,
@@ -1140,6 +1372,64 @@ mod tests {
         let by_id = |id: &str| nodes.iter().find(|n| n["node_id"] == id).unwrap().clone();
         assert_eq!(by_id("n1")["description"], "edited description");
         assert_eq!(by_id("n2")["status"], "pending");
+
+        let bad_status = tool_json(
+            &plan_node_status(
+                gs.server_state(),
+                SetPlanNodeStatusInput {
+                    plan_session_id: "ps1".into(),
+                    plan_version: 1,
+                    node_id: "n1".into(),
+                    status: "bogus".into(),
+                },
+            )
+            .await,
+        );
+        assert_eq!(bad_status["success"], false, "{bad_status}");
+
+        let set_status = tool_json(
+            &plan_node_status(
+                gs.server_state(),
+                SetPlanNodeStatusInput {
+                    plan_session_id: "ps1".into(),
+                    plan_version: 1,
+                    node_id: "n1".into(),
+                    status: "completed".into(),
+                },
+            )
+            .await,
+        );
+        assert_eq!(set_status["success"], true, "{set_status}");
+        let rows = db.load_plan_nodes_with_status("ps1", 1).await.unwrap();
+        assert_eq!(
+            rows.iter().find(|r| r.node_id == "n1").unwrap().status,
+            "completed"
+        );
+
+        let deleted = tool_json(
+            &plan_node_delete(
+                gs.server_state(),
+                DeletePlanNodeInput {
+                    plan_session_id: "ps1".into(),
+                    plan_version: 1,
+                    node_id: "n2".into(),
+                },
+            )
+            .await,
+        );
+        assert_eq!(deleted["data"], true, "{deleted}");
+        let deleted_again = tool_json(
+            &plan_node_delete(
+                gs.server_state(),
+                DeletePlanNodeInput {
+                    plan_session_id: "ps1".into(),
+                    plan_version: 1,
+                    node_id: "n2".into(),
+                },
+            )
+            .await,
+        );
+        assert_eq!(deleted_again["data"], false, "{deleted_again}");
 
         seed_plan(&db, "ps-gate", None, "blocked_on_approval").await;
         tool_json(&plan_node_upsert(gs.server_state(), insert("ps-gate", "n-new")).await);
@@ -1171,6 +1461,8 @@ mod tests {
                     mode: PlanNodeUpsertMode::Update,
                     update: None,
                     insert: None,
+                    status: None,
+                    delete: None,
                 },
             )
             .await,

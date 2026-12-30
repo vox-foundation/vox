@@ -35,11 +35,12 @@ pub fn check_scope(
         return None;
     }
     let agent_name = agent_id?;
-    let scopes = vox_repository::load_agent_scopes(&state.repository.root, agent_name)?;
+    let eff = crate::effective_repo::active_effective_repo(state);
+    let scopes = vox_repository::load_agent_scopes(&eff.repo_root, agent_name)?;
     let path = PATH_ARG_KEYS
         .iter()
         .find_map(|key| args.get(*key).and_then(|v| v.as_str()))?;
-    let norm = vox_repository::normalize_task_path(&state.repository.root, path);
+    let norm = vox_repository::normalize_task_path(&eff.repo_root, path);
     let allowed = scopes.iter().any(|pat| {
         glob::Pattern::new(pat)
             .ok()

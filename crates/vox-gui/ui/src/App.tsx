@@ -7,6 +7,9 @@ import {
   stripRateLimitedPrefix,
 } from './lib/backendGuard';
 import { AppShell } from './components/layout/AppShell';
+import { ProjectTabProvider, useProjectTabs } from './components/project-tabs/ProjectTabContext';
+import type { ActiveRepoBadgeSummary, CatalogItemDto } from './components/layout/RepoSwitcherPill';
+import { setActiveTerminalBridgeProject } from './lib/terminalBridge';
 import { SidebarMode, normalizeSidebarMode } from './lib/sidebarMode';
 import { renderSurfaceContent } from './components/layout/surfaceComponents';
 import { resolveNavigation, parseViewFromLocation, syncViewToLocation, seedDiscoveryPresetForLegacyKey, labelForNavKey, DEFAULT_CHILD_BY_PARENT } from './lib/navigation';
@@ -42,8 +45,11 @@ import {
   assistantPersistContent,
   chatReducer,
   PENDING_TIMEOUT_MS,
+  type TurnCompactionAudit,
+  type TurnPostureAudit,
 } from './lib/chatCorrelation';
 import {
+  clearAgentMappingsForTask,
   getSessionMessages,
   initialSessionChatStore,
   resolveSessionForEvent,
@@ -51,10 +57,23 @@ import {
   type SessionChatAction,
   type SessionChatStore,
 } from './lib/sessionChatStore';
-import { mapAgentEvent } from './lib/mapAgentEvent';
-import { sendChatTurn } from './lib/chatSend';
+import { mapAgentEvent, normalizeAgentEventFrame } from './lib/mapAgentEvent';
+import type {
+  ChatFileLockRow,
+  ChatLiveAgentRow,
+  ChatResourceLockRow,
+  ChatTransportMode,
+} from './components/surfaces/Chat/ChatExecutionRail';
+import { parseSendReply } from './lib/chatSend';
 import type { ChatTurnDto } from './lib/chatSend';
 import { buildChatTurn } from './lib/buildChatTurn';
+import {
+  acknowledgeTaskLedgerDeltas,
+  formatTaskLedgerDeltaBlock,
+  getTaskLedgerSnapshot,
+  makeTaskLedgerScopeKey,
+  setActiveTaskLedgerScope,
+} from './lib/taskLedgerSync';
 import { contextRefsFromPayload } from './lib/loquelaContext';
 import { overallWorst, worstCount } from './components/surfaces/Policies/policyTree';
 import type { PolicyRow, PolicyStatus, BranchInfo, RunStatus } from './components/surfaces/Policies/types';
@@ -363,8 +382,17 @@ function appChatReducer(store: SessionChatStore, action: AppChatAction): Session
     let changed = false;
     const sessions: SessionChatStore['sessions'] = {};
     for (const [sid, state] of Object.entries(store.sessions)) {
-      const next = chatReducer(state, action);
-      if (next !== state) changed = true;
+      let next = chatReducer(state, action);
+      if (next !== state) {
+        changed = true;
+        for (let i = 0; i < state.messages.length; i += 1) {
+          const before = state.messages[i];
+          const after = next.messages[i];
+          if (before?.status === 'pending' && after?.status === 'failed' && after.taskId) {
+            next = clearAgentMappingsForTask(next, after.taskId);
+          }
+        }
+      }
       sessions[sid] = next;
     }
     return changed ? { ...store, sessions } : store;
@@ -373,6 +401,15 @@ function appChatReducer(store: SessionChatStore, action: AppChatAction): Session
 }
 
 export default function App() {
+  return (
+    <ProjectTabProvider>
+      <AppInner />
+    </ProjectTabProvider>
+  );
+}
+
+function AppInner() {
+  const { activeProjectId, activeProject, activeRepoBinding, setActiveRepoId } = useProjectTabs();
   const [data, setData] = useState<DashboardData>(INITIAL_DATA);
   const [kpis, setKpis] = useState(INITIAL_KPIS);
   const { activeView, navigateTo: openTab } = useActiveView();
@@ -403,19 +440,16 @@ export default function App() {
   const closeResearchDrawer = useCallback(() => setIsResearchDrawerOpen(false), []);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [filterKind, setFilterKind] = useState('all');
-  const [chips, setChips] = useState<ContextChip[]>([]);
-  const [activeSkill, setActiveSkill] = useState<ActiveSkill | null>(null);
-  // Skills the user rejected via "not this one" (ChatTurnEventRow). Session-scoped
-  // in the same (global-not-per-session) way `activeSkill` already is — see
-  // `excludeSkillAndRetry` below for the append-and-redispatch wiring.
-  const [skillExclusions, setSkillExclusions] = useState<string[]>([]);
-  const skillExclusionsRef = useRef<string[]>([]);
-  useEffect(() => {
-    skillExclusionsRef.current = skillExclusions;
-  }, [skillExclusions]);
+  const [chipsByScope, setChipsByScope] = useState<Record<string, ContextChip[]>>({});
+  const [draftsByScope, setDraftsByScope] = useState<Record<string, string>>({});
+  const [promptHistoryByScope, setPromptHistoryByScope] = useState<Record<string, string[]>>({});
+  const [activeSkillByScope, setActiveSkillByScope] = useState<Record<string, ActiveSkill | null>>({});
+  const [skillExclusionsByScope, setSkillExclusionsByScope] = useState<Record<string, string[]>>({});
   // Last submitted chat payload, so `excludeSkillAndRetry` can re-dispatch the
   // same turn immediately after excluding a skill.
-  const lastChatPayloadRef = useRef<ChatPayload | null>(null);
+  const lastChatPayloadRef = useRef<
+    (ChatPayload & { project_id?: string | null; repository_id?: string | null }) | null
+  >(null);
   const [deployedSet, setDeployedSet] = useState(new Set<string>());
   const [selectedAgentId, setSelectedAgentId] = useState('ROOT');
   const [appVersion, setAppVersion] = useState<string>('loading…');
@@ -462,19 +496,146 @@ export default function App() {
   const skipDrivePinRead =
     typeof window !== 'undefined' &&
     (window as Window & { __VOX_DRIVE_LIVE__?: boolean }).__VOX_DRIVE_LIVE__ === true;
-  const [chatModelOverride, setChatModelOverride] = useLocalStorage<string | null>(
-    SHELL_PREFERENCE_KEYS.chatModelOverride,
-    null,
+  const [chatModelOverrideByScope, setChatModelOverrideByScope] = useLocalStorage<
+    Record<string, string | null>
+  >(
+    `${SHELL_PREFERENCE_KEYS.chatModelOverride}.by_scope`,
+    {},
     { skipRead: skipDrivePinRead },
   );
   const [discardedPlansByChat, setDiscardedPlansByChat] = useLocalStorage<
     Record<string, string[]>
   >(SHELL_PREFERENCE_KEYS.chatDiscardedPlans, {});
   const activeSessionIdRef = useRef(activeSessionId);
+  const lastSessionByProjectRef = useRef<Record<string, string>>({});
+  const prevProjectIdRef = useRef<string | null>(activeProjectId);
+  const userClearedForProjectSwitchRef = useRef(false);
+  const hydrateGenBySessionRef = useRef<Map<string, number>>(new Map());
   const planBindGenRef = useRef(0);
   useEffect(() => {
     activeSessionIdRef.current = activeSessionId;
+    if (activeSessionId) {
+      userClearedForProjectSwitchRef.current = false;
+    }
   }, [activeSessionId]);
+  const skillScopeKey = `${activeProjectId ?? 'default'}::${activeSessionId || 'default'}`;
+  const chatModelOverride = chatModelOverrideByScope[skillScopeKey] ?? null;
+  const setChatModelOverride = useCallback(
+    (next: string | null | ((prev: string | null) => string | null)) => {
+      setChatModelOverrideByScope((prev) => {
+        const current = prev[skillScopeKey] ?? null;
+        const resolved = typeof next === 'function' ? next(current) : next;
+        return { ...prev, [skillScopeKey]: resolved };
+      });
+    },
+    [setChatModelOverrideByScope, skillScopeKey],
+  );
+  const chips = useMemo(
+    () => chipsByScope[skillScopeKey] ?? [],
+    [chipsByScope, skillScopeKey],
+  );
+  const setChips: React.Dispatch<React.SetStateAction<ContextChip[]>> = useCallback(
+    (updater) => {
+      setChipsByScope((prev) => {
+        const current = prev[skillScopeKey] ?? [];
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        return { ...prev, [skillScopeKey]: next };
+      });
+    },
+    [skillScopeKey],
+  );
+  const composerDraft = draftsByScope[skillScopeKey] ?? '';
+  const setComposerDraft: React.Dispatch<React.SetStateAction<string>> = useCallback(
+    (updater) => {
+      setDraftsByScope((prev) => {
+        const current = prev[skillScopeKey] ?? '';
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        return { ...prev, [skillScopeKey]: next };
+      });
+    },
+    [skillScopeKey],
+  );
+  const composerPromptHistory = useMemo(
+    () => promptHistoryByScope[skillScopeKey] ?? [],
+    [promptHistoryByScope, skillScopeKey],
+  );
+  const setComposerPromptHistory: React.Dispatch<React.SetStateAction<string[]>> = useCallback(
+    (updater) => {
+      setPromptHistoryByScope((prev) => {
+        const current = prev[skillScopeKey] ?? [];
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        return { ...prev, [skillScopeKey]: next };
+      });
+    },
+    [skillScopeKey],
+  );
+  const activeSkill = activeSkillByScope[skillScopeKey] ?? null;
+  const setActiveSkill = useCallback(
+    (next: ActiveSkill | null) => {
+      setActiveSkillByScope((prev) => ({ ...prev, [skillScopeKey]: next }));
+    },
+    [skillScopeKey],
+  );
+  const skillExclusions = useMemo(
+    () => skillExclusionsByScope[skillScopeKey] ?? [],
+    [skillExclusionsByScope, skillScopeKey],
+  );
+  const setSkillExclusions = useCallback(
+    (next: string[]) => {
+      setSkillExclusionsByScope((prev) => ({ ...prev, [skillScopeKey]: next }));
+    },
+    [skillScopeKey],
+  );
+  const skillExclusionsRef = useRef<string[]>(skillExclusions);
+  useEffect(() => {
+    skillExclusionsRef.current = skillExclusions;
+  }, [skillExclusions]);
+  useEffect(() => {
+    setActiveTerminalBridgeProject(activeProjectId);
+  }, [activeProjectId]);
+  useEffect(() => {
+    setActiveTaskLedgerScope(activeProjectId, activeSessionId);
+  }, [activeProjectId, activeSessionId]);
+  useEffect(() => {
+    if (activeProjectId != null && activeSessionId) {
+      lastSessionByProjectRef.current[activeProjectId] = activeSessionId;
+    }
+  }, [activeProjectId, activeSessionId]);
+  const capsuleRepos = useMemo<CatalogItemDto[] | undefined>(() => {
+    const bindings = activeProject?.repo_bindings;
+    if (!bindings || bindings.length === 0) return undefined;
+    return bindings.map((b) => ({
+      repository_id: b.repository_id,
+      display_name: b.repository_id,
+      root_path: b.root_path,
+      access_mode: b.access_mode,
+      read_only: b.access_mode === 'read_only',
+    }));
+  }, [activeProject]);
+  const activeRepoSummary = useMemo<ActiveRepoBadgeSummary | null>(() => {
+    if (!activeRepoBinding) return null;
+    return {
+      displayName: activeRepoBinding.repository_id,
+      repositoryId: activeRepoBinding.repository_id,
+      readOnly: activeRepoBinding.access_mode === 'read_only',
+    };
+  }, [activeRepoBinding]);
+  const handleRepoSwitched = useCallback(
+    (summary: ActiveRepoBadgeSummary) => {
+      if (activeProjectId && summary.repositoryId) {
+        setActiveRepoId(activeProjectId, summary.repositoryId);
+      }
+    },
+    [activeProjectId, setActiveRepoId],
+  );
+  const handleSelectRepo = useCallback(
+    (repositoryId: string) => {
+      if (activeProjectId && repositoryId) {
+        setActiveRepoId(activeProjectId, repositoryId);
+      }
+    },
+    [activeProjectId, setActiveRepoId],
+  );
   // Phase B / Task B2: a pin persisted from a previous session may name a model
   // that has since left the registry — validate once on mount and clear it
   // rather than letting `SelectionSource::classify` silently read `Fallback`
@@ -535,6 +696,12 @@ export default function App() {
   const chatStoreRef = useRef(chatStore);
   chatStoreRef.current = chatStore;
   const [sessionAgentStreams, setSessionAgentStreams] = useState<Record<string, StreamItem[]>>({});
+  const [turnAuditsBySession, setTurnAuditsBySession] = useState<
+    Record<
+      string,
+      { compactionAudit: TurnCompactionAudit | null; postureAudit: TurnPostureAudit | null }
+    >
+  >({});
   const persistedAssistantIdsRef = useRef<Map<string, Set<string>>>(new Map());
   // Fix Task 1 (gui-chat-harness-fixes): guards the synchronous chat_send_message
   // path against overlapping sends for the same session (e.g. a fast double-Enter
@@ -635,9 +802,33 @@ export default function App() {
   // that owns it, so it's the right place to close that gap with a toast,
   // matching the existing pushToast pattern used for every other session
   // action below.
-  const chatSessionsApi = useChatSessions((err) => {
-    pushToast({ tone: 'warn', title: 'Chat sessions', body: sanitizeErrorForToast(err), cause: 'backend-error' });
-  });
+  const chatSessionsApi = useChatSessions(
+    (err) => {
+      pushToast({ tone: 'warn', title: 'Chat sessions', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    },
+    { projectId: activeProjectId, repositoryId: activeRepoBinding?.repository_id ?? null },
+  );
+  useEffect(() => {
+    const prevProjectId = prevProjectIdRef.current;
+    if (prevProjectId === activeProjectId) return;
+    if (prevProjectId != null && activeSessionIdRef.current) {
+      lastSessionByProjectRef.current[prevProjectId] = activeSessionIdRef.current;
+    }
+    prevProjectIdRef.current = activeProjectId;
+    if (prevProjectId === null) return;
+    const saved =
+      activeProjectId != null ? lastSessionByProjectRef.current[activeProjectId] : undefined;
+    if (saved) {
+      userClearedForProjectSwitchRef.current = false;
+      setActiveSessionId(saved);
+      return;
+    }
+    const matching = chatSessionsApi.sessions.find((s) =>
+      activeProject?.repo_bindings?.some((b) => b.repository_id === s.repository_id),
+    );
+    userClearedForProjectSwitchRef.current = !matching?.session_id;
+    setActiveSessionId(matching?.session_id ?? '');
+  }, [activeProjectId, activeProject, chatSessionsApi.sessions]);
   const [showArchivedSessions, setShowArchivedSessions] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<ChatSession[]>([]);
   const [chatTaskCounts, setChatTaskCounts] = useState<Record<string, number>>({});
@@ -888,15 +1079,26 @@ export default function App() {
       }
     }).catch(() => {});
 
-    invokeCmd<Session[]>('chat_list_sessions', { limit: 1 })
+    const bootstrapSessionArgs: Record<string, unknown> = { limit: 1 };
+    const bootstrapProjectId = activeProjectId?.trim();
+    const bootstrapRepoId = activeRepoBinding?.repository_id?.trim();
+    if (bootstrapProjectId) bootstrapSessionArgs.projectId = bootstrapProjectId;
+    if (bootstrapRepoId) bootstrapSessionArgs.repositoryId = bootstrapRepoId;
+    invokeCmd<Session[]>('chat_list_sessions', bootstrapSessionArgs)
       .then((sessions) => {
+        if (userClearedForProjectSwitchRef.current || activeSessionIdRef.current) return;
         if (sessions?.[0]?.session_id) {
           setActiveSessionId(sessions[0].session_id);
         } else {
-          invokeCmd<Session>('chat_create_session', { title: 'Chat' })
+          const createArgs: Record<string, unknown> = { title: 'Chat' };
+          if (bootstrapProjectId) createArgs.projectId = bootstrapProjectId;
+          if (bootstrapRepoId) createArgs.repositoryId = bootstrapRepoId;
+          invokeCmd<Session>('chat_create_session', createArgs)
             .then((s) => {
               if (s?.session_id) {
-                setActiveSessionId(s.session_id);
+                if (!userClearedForProjectSwitchRef.current && !activeSessionIdRef.current) {
+                  setActiveSessionId(s.session_id);
+                }
                 chatSessionsApi.upsertSession({
                   session_id: s.session_id,
                   title: s.title || 'Chat',
@@ -918,10 +1120,19 @@ export default function App() {
   // session list finishes loading (or recovers after daemon startup) while no
   // session is active yet.
   useEffect(() => {
-    if (!activeSessionId && chatSessionsApi.sessions[0]?.session_id) {
-      setActiveSessionId(chatSessionsApi.sessions[0].session_id);
+    if (activeSessionId) return;
+    const repoBindings = activeProject?.repo_bindings;
+    const candidate =
+      repoBindings && repoBindings.length > 0
+        ? chatSessionsApi.sessions.find((s) =>
+            repoBindings.some((b) => b.repository_id === s.repository_id),
+          )
+        : chatSessionsApi.sessions[0];
+    if (candidate?.session_id && (!userClearedForProjectSwitchRef.current || (repoBindings && repoBindings.length > 0))) {
+      userClearedForProjectSwitchRef.current = false;
+      setActiveSessionId(candidate.session_id);
     }
-  }, [activeSessionId, chatSessionsApi.sessions]);
+  }, [activeSessionId, activeProject, chatSessionsApi.sessions]);
 
   // If the orchestrator daemon was still booting at initial mount (so the
   // mount-time `chat_list_sessions` failed and left `activeSessionId === ''`),
@@ -932,16 +1143,19 @@ export default function App() {
       orchRecoveredBootstrapRef.current = false;
       return;
     }
-    if (activeSessionId || orchRecoveredBootstrapRef.current) return;
+    if (activeSessionId || userClearedForProjectSwitchRef.current || orchRecoveredBootstrapRef.current) return;
     orchRecoveredBootstrapRef.current = true;
     chatSessionsApi
       .reload()
       .then((loaded) => {
+        if (userClearedForProjectSwitchRef.current || activeSessionIdRef.current) return;
         if (loaded?.[0]?.session_id) {
           setActiveSessionId(loaded[0].session_id);
         } else {
           return chatSessionsApi.createSession('Chat').then((s) => {
-            if (s?.session_id) setActiveSessionId(s.session_id);
+            if (s?.session_id && !userClearedForProjectSwitchRef.current && !activeSessionIdRef.current) {
+              setActiveSessionId(s.session_id);
+            }
           });
         }
       })
@@ -982,21 +1196,23 @@ export default function App() {
     let cancelled = false;
 
     listenAgentEvents((frame) => {
-      const engineNotice = noticeFromAgentEvent(frame as SeverityFrame);
+      const norm = normalizeAgentEventFrame(frame);
+      const engineNotice = noticeFromAgentEvent(norm as SeverityFrame);
       if (engineNotice) recordNotice(engineNotice);
-      const kindType = frame.kind?.type ?? '';
+      const kindType = norm.kind?.type ?? '';
+      let mappedItem: StreamItem | undefined;
       if (kindType !== 'token_streamed') {
-        const item = mapAgentEvent(frame);
+        mappedItem = mapAgentEvent(norm);
         setData(prev => ({
           ...prev,
-          stream: [item, ...prev.stream].slice(0, STREAM_CAP),
+          stream: [mappedItem!, ...prev.stream].slice(0, STREAM_CAP),
         }));
       }
-      dispatchSessionChat({ type: 'agentEvent', event: frame });
+      dispatchSessionChat({ type: 'agentEvent', event: norm });
 
-      const sessionId = resolveSessionForEvent(chatStoreRef.current, frame);
+      const sessionId = resolveSessionForEvent(chatStoreRef.current, norm);
       if (sessionId) {
-        const item = mapAgentEvent(frame);
+        const item = mappedItem ?? mapAgentEvent(norm);
         setSessionAgentStreams(prev => ({
           ...prev,
           [sessionId]: [...(prev[sessionId] ?? []), item].slice(-STREAM_CAP),
@@ -1242,6 +1458,8 @@ export default function App() {
 
   const hydrateChatSession = useCallback(async (sessionId: string) => {
     if (!sessionId) return;
+    const gen = (hydrateGenBySessionRef.current.get(sessionId) ?? 0) + 1;
+    hydrateGenBySessionRef.current.set(sessionId, gen);
     try {
       const rows = await invokeCmd<
         Array<{
@@ -1252,8 +1470,31 @@ export default function App() {
           model_id?: string;
           latency_ms?: number;
           selection_reason?: string;
+          events?: unknown;
+          metadata_json?: string | null;
+          metadata?: string | Record<string, unknown> | null;
+          compaction_audit?: TurnCompactionAudit | null;
+          posture_audit?: TurnPostureAudit | null;
         }>
       >('chat_get_messages', { sessionId, limit: 500 });
+      if (hydrateGenBySessionRef.current.get(sessionId) !== gen) return;
+      const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+        Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+      const parseMeta = (
+        raw: string | Record<string, unknown> | null | undefined,
+      ): Record<string, unknown> | null => {
+        if (!raw) return null;
+        if (isPlainObject(raw)) return raw;
+        if (typeof raw === 'string') {
+          try {
+            const parsed = JSON.parse(raw);
+            return isPlainObject(parsed) ? parsed : null;
+          } catch {
+            return null;
+          }
+        }
+        return null;
+      };
       // These rows came FROM the DB: mark them persisted so the "persist assistant
       // transcript rows" effect doesn't append them a second time.
       let persisted = persistedAssistantIdsRef.current.get(sessionId);
@@ -1261,11 +1502,32 @@ export default function App() {
         persisted = new Set<string>();
         persistedAssistantIdsRef.current.set(sessionId, persisted);
       }
-      for (const r of rows) persisted.add(String(r.id));
-      dispatchSessionChat({
-        type: 'hydrate',
-        sessionId,
-        messages: rows.map(r => ({
+      let latestAudit: {
+        compactionAudit: TurnCompactionAudit | null;
+        postureAudit: TurnPostureAudit | null;
+      } | null = null;
+      const messages = rows.map((r) => {
+        persisted!.add(String(r.id));
+        const meta = parseMeta(r.metadata_json) ?? parseMeta(r.metadata);
+        const compactionCandidate = isPlainObject(r.compaction_audit)
+          ? r.compaction_audit
+          : meta && isPlainObject(meta.compaction_audit)
+            ? meta.compaction_audit
+            : undefined;
+        const postureCandidate = isPlainObject(r.posture_audit)
+          ? r.posture_audit
+          : meta && isPlainObject(meta.posture_audit)
+            ? meta.posture_audit
+            : undefined;
+        const compactionAudit = compactionCandidate as TurnCompactionAudit | undefined;
+        const postureAudit = postureCandidate as TurnPostureAudit | undefined;
+        if (r.role === 'assistant' && (compactionAudit || postureAudit)) {
+          latestAudit = {
+            compactionAudit: compactionAudit ?? null,
+            postureAudit: postureAudit ?? null,
+          };
+        }
+        return {
           id: String(r.id),
           role: r.role as 'user' | 'assistant' | 'system',
           text: r.content,
@@ -1275,8 +1537,22 @@ export default function App() {
           modelId: r.model_id ?? undefined,
           latencyMs: r.latency_ms ?? undefined,
           selectionReason: r.selection_reason ?? undefined,
-          events: Array.isArray((r as any).events) ? (r as any).events : undefined,
-        })),
+          events: Array.isArray(r.events) ? r.events : undefined,
+          ...(compactionAudit ? { compactionAudit } : {}),
+          ...(postureAudit ? { postureAudit } : {}),
+        };
+      });
+      if (latestAudit) {
+        const seeded = latestAudit;
+        setTurnAuditsBySession((prev) => ({
+          ...prev,
+          [sessionId]: seeded,
+        }));
+      }
+      dispatchSessionChat({
+        type: 'hydrate',
+        sessionId,
+        messages,
       });
     } catch {
       // keep live state when DB read fails
@@ -1301,13 +1577,19 @@ export default function App() {
     }
   }, [pushToast]);
 
-  const handleLoquelaSubmit = useCallback(async (payload: ChatPayload, skillExclusionsOverride?: string[]): Promise<ChatSubmitResult> => {
-    let sessionId = payload.session_id ?? activeSessionId;
+  const handleLoquelaSubmit = useCallback(async (
+    payload: ChatPayload & { project_id?: string | null; repository_id?: string | null },
+    skillExclusionsOverride?: string[],
+  ): Promise<ChatSubmitResult> => {
+    const originChatSessionId = activeSessionId || '';
+    let resolvedOriginSessionId = originChatSessionId;
+    let sessionId = payload.session_id ?? originChatSessionId;
     if (!sessionId) {
       try {
         const created = await chatSessionsApi.createSession('Chat');
         if (created?.session_id) {
           sessionId = created.session_id;
+          resolvedOriginSessionId = created.session_id;
           setActiveSessionId(created.session_id);
         }
       } catch {
@@ -1318,7 +1600,14 @@ export default function App() {
       pushToast({ tone: 'warn', title: 'No chat session', body: 'Create or select a chat session first.', cause: 'validation' });
       return { ok: false, error: 'No chat session' };
     }
-    lastChatPayloadRef.current = payload;
+    const resolvedProjectId = payload.project_id ?? activeProjectId ?? null;
+    const resolvedRepoId = payload.repository_id ?? activeRepoBinding?.repository_id ?? null;
+    const scopeKey = makeTaskLedgerScopeKey(resolvedProjectId, resolvedOriginSessionId);
+    lastChatPayloadRef.current = {
+      ...payload,
+      ...(resolvedProjectId ? { project_id: resolvedProjectId } : {}),
+      ...(resolvedRepoId ? { repository_id: resolvedRepoId } : {}),
+    };
     // ONE payload, ONE command (`chat_turn`) — the dispatch fork now lives in
     // Rust. The frontend still branches below, but only on STORE LIFECYCLE:
     // `submitResolved` is the sole writer of `taskToSession`, the map that
@@ -1336,6 +1625,9 @@ export default function App() {
       || (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `turn-${Date.now()}`);
+    const ledgerSnapshot = getTaskLedgerSnapshot(scopeKey);
+    const sentRev = ledgerSnapshot.rev;
+    const hasPendingLedgerDeltas = ledgerSnapshot.pendingDeltas.length > 0;
     const turn = buildChatTurn(payload, {
       sessionId,
       modelOverride: chatModelOverride,
@@ -1351,10 +1643,27 @@ export default function App() {
       // on the background path, where it's a synthetic throwaway id (see
       // `newBackgroundSessionId` call sites). Carries delegation lineage to
       // the backend even when the dispatch session itself is disposable.
-      chatSessionId: activeSessionId,
+      chatSessionId: resolvedOriginSessionId,
       traceId,
       turnId,
+      taskLedgerDelta: null,
     });
+    const uiSessionId =
+      turn.execution === 'background'
+        ? (resolvedOriginSessionId || sessionId)
+        : sessionId;
+    if (turn.execution === 'sync') {
+      turn.task_ledger_delta = hasPendingLedgerDeltas
+        ? formatTaskLedgerDeltaBlock(ledgerSnapshot)
+        : null;
+    } else {
+      turn.task_ledger_delta = null;
+    }
+    const turnWithScope = {
+      ...turn,
+      ...(resolvedProjectId ? { project_id: resolvedProjectId } : {}),
+      ...(resolvedRepoId ? { repository_id: resolvedRepoId } : {}),
+    };
 
     // Checked BEFORE chat_append_message persists anything: a second send
     // while the first is still in flight must not write an orphaned user
@@ -1376,9 +1685,9 @@ export default function App() {
     }
 
     invokeCmd('chat_append_message', {
-      input: userAppendInput(sessionId, payload.description),
+      input: userAppendInput(uiSessionId, payload.description),
     }).catch((err) => pushToast({ tone: 'warn', title: 'Message not saved', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
-    recordGamifyGuiEvent('chat_message_sent', { session_id: sessionId }, { enabled: gamifySettings.enabled });
+    recordGamifyGuiEvent('chat_message_sent', { session_id: uiSessionId }, { enabled: gamifySettings.enabled });
 
     if (turn.execution === 'background') {
       // Long-lived correlated stream. `submitResolved` is the ONLY writer of
@@ -1393,7 +1702,7 @@ export default function App() {
         // key `runs.rs` uses for cost/token telemetry.
         executeIpcWithRun<ChatTurnDto>(
           'chat_turn',
-          { input: { ...turn, allow_duplicate: allowDuplicate } },
+          { input: { ...turnWithScope, allow_duplicate: allowDuplicate } },
           'gui.loquela.submit',
           // Mint the runId and create the bubbles BEFORE the invoke resolves
           // so streamed tokens correlate to a live transcript entry.
@@ -1401,7 +1710,7 @@ export default function App() {
             runId = id;
             dispatchSessionChat({
               type: 'submit',
-              sessionId,
+              sessionId: uiSessionId,
               runId: id,
               prompt: String(payload.description ?? ''),
             });
@@ -1415,7 +1724,7 @@ export default function App() {
           if (runId) {
             dispatchSessionChat({
               type: 'failRun',
-              sessionId,
+              sessionId: uiSessionId,
               runId,
               error: `Skipped — near-duplicate of task #${result.duplicate_of}`,
             });
@@ -1432,16 +1741,16 @@ export default function App() {
         if (runId && result?.task_id != null) {
           dispatchSessionChat({
             type: 'submitResolved',
-            sessionId,
+            sessionId: uiSessionId,
             runId,
             taskId: String(result.task_id),
           });
           recordGamifyGuiEvent(
             'task_submitted',
-            { session_id: sessionId, task_id: String(result.task_id) },
+            { session_id: uiSessionId, task_id: String(result.task_id) },
             { enabled: gamifySettings.enabled },
           );
-          checkBudgetWarn(sessionId);
+          checkBudgetWarn(uiSessionId);
         }
       } catch (err) {
         // Covers BOTH the first attempt and the post-confirm duplicate retry
@@ -1453,7 +1762,7 @@ export default function App() {
         if (runId) {
           dispatchSessionChat({
             type: 'failRun',
-            sessionId,
+            sessionId: uiSessionId,
             runId,
             error: chatTurnErrorMessage(err),
           });
@@ -1473,7 +1782,33 @@ export default function App() {
       userText: String(payload.description ?? ''),
     });
     try {
-      const reply = await sendChatTurn(turn);
+      const dto = await sendChatTurnRaw(turnWithScope);
+      const reply = parseSendReply(dto);
+      const hasCompaction = reply.compactionAudit !== undefined;
+      const hasPosture = reply.postureAudit !== undefined;
+      if (hasCompaction || hasPosture) {
+        setTurnAuditsBySession((prev) => {
+          const current = prev[sessionId] ?? { compactionAudit: null, postureAudit: null };
+          return {
+            ...prev,
+            [sessionId]: {
+              compactionAudit: hasCompaction
+                ? (reply.compactionAudit && typeof reply.compactionAudit === 'object'
+                    ? reply.compactionAudit
+                    : null)
+                : current.compactionAudit,
+              postureAudit: hasPosture
+                ? (reply.postureAudit && typeof reply.postureAudit === 'object'
+                    ? reply.postureAudit
+                    : null)
+                : current.postureAudit,
+            },
+          };
+        });
+      }
+      if (hasPendingLedgerDeltas && turn.execution === 'sync') {
+        acknowledgeTaskLedgerDeltas(sentRev, scopeKey);
+      }
       // `chat_turn` already persisted this exact reply server-side. Mark it as
       // already-persisted BEFORE dispatching, so the "persist assistant
       // transcript rows" effect below (which sweeps chatStore.sessions for
@@ -1503,6 +1838,10 @@ export default function App() {
             selectionReason: reply.selectionReason,
             groundingFlagged: reply.groundingFlagged,
             events: reply.events,
+            ...(reply.compactionAudit !== undefined
+              ? { compactionAudit: reply.compactionAudit }
+              : {}),
+            ...(reply.postureAudit !== undefined ? { postureAudit: reply.postureAudit } : {}),
           },
         },
       });
@@ -1521,7 +1860,7 @@ export default function App() {
     } finally {
       chatSendInFlightRef.current.delete(sessionId);
     }
-  }, [executeIpcWithRun, pushToast, activeSessionId, chatSessionsApi, activeSkill, gamifySettings.enabled, checkBudgetWarn, chatModelOverride, groundingCheckEnabled, skillExclusions]);
+  }, [executeIpcWithRun, pushToast, activeSessionId, activeProjectId, activeRepoBinding, chatSessionsApi, activeSkill, gamifySettings.enabled, checkBudgetWarn, chatModelOverride, groundingCheckEnabled, skillExclusions]);
 
   // "not this one" (ChatTurnEventRow, via ChatSurface -> ChatTranscript):
   // append the skill to session-scoped exclusions AND immediately re-dispatch
@@ -1542,7 +1881,7 @@ export default function App() {
       const { turn_id: _turn, trace_id: _trace, ...rest } = last;
       handleLoquelaSubmit(rest, next);
     }
-  }, [handleLoquelaSubmit]);
+  }, [handleLoquelaSubmit, setSkillExclusions]);
 
   const handleLoquelaSlash = useCallback(async (
     cmd: string,
@@ -1602,6 +1941,8 @@ export default function App() {
         // vox_chat_message does, so borrowing the chat session id here would
         // silently desync that store from the GUI transcript.
         session_id: newBackgroundSessionId(),
+        project_id: activeProjectId,
+        repository_id: activeRepoBinding?.repository_id ?? null,
       });
       return true;
     }
@@ -1651,7 +1992,11 @@ export default function App() {
         pushToast({ tone: 'warn', title: '/plan needs a goal', body: 'Try: /plan add a health endpoint', cause: 'validation' });
         return true;
       }
-      const sessionId = activeSessionId || newBackgroundSessionId();
+      const originSessionId = activeSessionId;
+      const isSyntheticBg = !originSessionId;
+      const sessionId = originSessionId || newBackgroundSessionId();
+      const planProjectId = activeProjectId ?? null;
+      const planRepoId = activeRepoBinding?.repository_id ?? null;
       const bindGen = ++planBindGenRef.current;
       ctx.setText('');
       void (async () => {
@@ -1677,14 +2022,23 @@ export default function App() {
             skill_exclusions: [],
             trace_id: traceId,
             turn_id: turnId,
-          });
+            ...(planProjectId ? { project_id: planProjectId } : {}),
+            ...(planRepoId ? { repository_id: planRepoId } : {}),
+          } as Parameters<typeof sendChatTurnRaw>[0]);
           if (bindGen !== planBindGenRef.current || !dto.plan_session_id) return;
           const current = activeSessionIdRef.current;
-          if (current && current !== sessionId) return;
-          setDiscardedPlansByChat((prev) => forgetDiscardedPlan(prev, sessionId, dto.plan_session_id));
+          if (isSyntheticBg) {
+            if (current) return;
+          } else if (current && current !== originSessionId) {
+            return;
+          }
+          if (!isSyntheticBg) {
+            setDiscardedPlansByChat((prev) =>
+              forgetDiscardedPlan(prev, originSessionId, dto.plan_session_id),
+            );
+          }
           setOpenPlanSessionId(dto.plan_session_id);
           setOpenPlanVersion(dto.plan_version ?? null);
-          if (!current) setActiveSessionId(sessionId);
         } catch (err) {
           pushToast({ tone: 'warn', title: '/plan failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
         }
@@ -1772,7 +2126,7 @@ export default function App() {
       return true;
     }
     return false;
-  }, [loadTaskDiff, navigateTo, handleLoquelaSubmit, pushToast, openDocTab]);
+  }, [loadTaskDiff, navigateTo, handleLoquelaSubmit, activeProjectId, activeRepoBinding, pushToast, openDocTab]);
 
   // Persist assistant transcript rows when a run completes (user rows persist on submit).
   useEffect(() => {
@@ -1819,11 +2173,11 @@ export default function App() {
     pushToast({
       tone: 'ok',
       title: items.length === 1 ? 'Pinned to context' : `${items.length} pinned to context`,
-      body: items.length === 1 ? items[0].label : `${items.length} citations → Loquela`,
+      body: items.length === 1 ? items[0].label : `${items.length} citations pinned to chat composer`,
       cmd: 'context.attach',
       cause: 'backend-ok',
     });
-  }, [pushToast]);
+  }, [pushToast, setChips]);
 
   const handlePause = useCallback(async (a: Agent) => {
     setData(prev => ({ ...prev, agents: prev.agents.map(x => x.id === a.id ? { ...x, phase: 'Paused' } : x) }));
@@ -1846,6 +2200,112 @@ export default function App() {
     await executeIpcWithRun('resume_orchestrator_agent', { agentId: id }, 'gui.agent.resume')
       .catch((err) => pushToast({ tone: 'warn', title: 'Resume failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
   }, [executeIpcWithRun, pushToast]);
+
+  const orchExt = orchQuery.data as (OrchestratorStatus & {
+    file_locks?: Array<Record<string, unknown>>;
+    resource_locks?: Array<Record<string, unknown>>;
+    transport_mode?: string;
+  }) | undefined;
+
+  const liveAgents = useMemo<ChatLiveAgentRow[]>(() => {
+    const raw = orchQuery.data?.agents ?? [];
+    return raw.flatMap((a): ChatLiveAgentRow[] => {
+      const rec = a as RawAgentSummary & {
+        project_id?: string | null;
+        repository_id?: string | null;
+        session_id?: string | null;
+        task_id?: string | null;
+      };
+      const numId = typeof rec.id === 'number' ? rec.id : Number(String(rec.id).replace(/^A-/, ''));
+      if (!Number.isFinite(numId)) return [];
+      return [{
+        id: numId,
+        codename: String(rec.codename ?? rec.name ?? `Agent ${numId}`),
+        paused: Boolean(rec.paused),
+        in_progress: Boolean(rec.in_progress),
+        current_phase: typeof rec.current_phase === 'string' ? rec.current_phase : null,
+        project_id: typeof rec.project_id === 'string' ? rec.project_id : null,
+        repository_id: typeof rec.repository_id === 'string' ? rec.repository_id : null,
+        session_id: typeof rec.session_id === 'string' ? rec.session_id : null,
+        task_id: rec.task_id != null ? String(rec.task_id) : null,
+      }];
+    });
+  }, [orchQuery.data?.agents]);
+
+  const fileLocks = useMemo<ChatFileLockRow[]>(() => {
+    const raw = orchExt?.file_locks ?? [];
+    return raw.flatMap((row) => {
+      if (!row || typeof row !== 'object') return [];
+      const path = typeof row.path === 'string' && row.path.trim() ? row.path.trim() : '';
+      if (!path) return [];
+      const rawAgent = row.agent_id ?? row.holder;
+      const agentId =
+        typeof rawAgent === 'number' && Number.isFinite(rawAgent)
+          ? rawAgent
+          : typeof rawAgent === 'string' && rawAgent.trim()
+            ? rawAgent.trim()
+            : undefined;
+      return [{
+        ...(typeof row.repository_id === 'string' && row.repository_id.trim()
+          ? { repository_id: row.repository_id.trim() }
+          : {}),
+        path,
+        ...(agentId !== undefined ? { agent_id: agentId } : {}),
+      }];
+    });
+  }, [orchExt?.file_locks]);
+
+  const resourceLocks = useMemo<ChatResourceLockRow[]>(() => {
+    const raw = orchExt?.resource_locks ?? [];
+    return raw.flatMap((row) => {
+      if (!row || typeof row !== 'object') return [];
+      const resId =
+        typeof row.resource_id === 'string' && row.resource_id.trim()
+          ? row.resource_id.trim()
+          : typeof row.resource === 'string' && row.resource.trim()
+            ? row.resource.trim()
+            : '';
+      if (!resId) return [];
+      const holder =
+        row.holder != null && String(row.holder).trim()
+          ? String(row.holder).trim()
+          : undefined;
+      return [{
+        resource_id: resId,
+        ...(holder ? { holder } : {}),
+      }];
+    });
+  }, [orchExt?.resource_locks]);
+
+  const transportMode = useMemo<ChatTransportMode>(() => {
+    const mode = orchExt?.transport_mode;
+    if (mode === 'local_daemon' || mode === 'remote_gateway' || mode === 'replaying') {
+      return mode;
+    }
+    return 'local_daemon';
+  }, [orchExt?.transport_mode]);
+
+  const handlePauseAgentById = useCallback(async (agentId: number) => {
+    const match = data.agents.find((a) => Number(a.id.replace('A-', '')) === agentId);
+    if (match) {
+      await handlePause(match);
+    } else {
+      await executeIpcWithRun('pause_orchestrator_agent', { agentId }, 'gui.agent.pause')
+        .catch((err) => pushToast({ tone: 'warn', title: 'Pause failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
+    }
+    void orchQuery.refetch();
+  }, [data.agents, handlePause, executeIpcWithRun, pushToast, orchQuery]);
+
+  const handleResumeAgentById = useCallback(async (agentId: number) => {
+    const match = data.agents.find((a) => Number(a.id.replace('A-', '')) === agentId);
+    if (match) {
+      await handleResume(match);
+    } else {
+      await executeIpcWithRun('resume_orchestrator_agent', { agentId }, 'gui.agent.resume')
+        .catch((err) => pushToast({ tone: 'warn', title: 'Resume failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
+    }
+    void orchQuery.refetch();
+  }, [data.agents, handleResume, executeIpcWithRun, pushToast, orchQuery]);
 
   const handleDoubt = useCallback((item: StreamItem) => {
     if (item.taskId == null) return;
@@ -1935,6 +2395,8 @@ export default function App() {
           active_skill: deployId,
           execution_mode: 'task',
           session_id: newBackgroundSessionId(),
+          project_id: activeProjectId,
+          repository_id: activeRepoBinding?.repository_id ?? null,
         });
       }
     } else if ('codename' in cmd) {
@@ -1945,7 +2407,7 @@ export default function App() {
     } else if ('label' in cmd || 'type' in cmd) {
       const action = cmd as { label?: string; type?: string };
     }
-  }, [data, installedSkillEntries, handlePause, handleResume, handleAckAlert, handleLoquelaSubmit, pushToast, navigateTo, focusComposer]);
+  }, [data, installedSkillEntries, handlePause, handleResume, handleAckAlert, handleLoquelaSubmit, activeProjectId, activeRepoBinding, pushToast, navigateTo, focusComposer]);
 
 
 
@@ -2009,12 +2471,14 @@ export default function App() {
   const submitFromComposer = useCallback((p: Parameters<typeof handleLoquelaSubmit>[0]) => handleLoquelaSubmit({
     ...p,
     session_id: p.execution_mode === 'task' ? newBackgroundSessionId() : activeSessionId,
+    project_id: p.project_id ?? activeProjectId,
+    repository_id: p.repository_id ?? activeRepoBinding?.repository_id ?? null,
     model_override: p.model_override ?? chatModelOverride,
     grounding_check_enabled: groundingCheckEnabled,
     force_research: p.force_research ?? (researchMode === 'off' ? false : researchMode === 'auto' ? null : true),
     research_mode: p.research_mode ?? researchMode,
     research_scope: p.research_scope ?? null,
-  }), [handleLoquelaSubmit, activeSessionId, chatModelOverride, groundingCheckEnabled, researchMode]);
+  }), [handleLoquelaSubmit, activeSessionId, activeProjectId, activeRepoBinding, chatModelOverride, groundingCheckEnabled, researchMode]);
 
   // Stable setters object so AxisDriveHost's drive://request effect does not
   // re-subscribe on every App render (double-listen → "reply still in progress").
@@ -2025,12 +2489,18 @@ export default function App() {
       setActiveSkill: (id: string | null) => setActiveSkill(id ? { id, name: id } : null),
       setSkillExclusions,
     }),
-    [setChatModelOverride, setGroundingCheckEnabled, setSkillExclusions],
+    [setChatModelOverride, setGroundingCheckEnabled, setActiveSkill, setSkillExclusions],
   );
 
   const loquelaComposer = (
     <Loquela
+      projectId={activeProjectId}
       sessionId={activeSessionId}
+      draft={composerDraft}
+      onDraftChange={setComposerDraft}
+      promptHistory={composerPromptHistory}
+      onPromptHistoryChange={setComposerPromptHistory}
+      chipsManagedByParent
       messages={activeChatMessages}
       chips={chips}
       setChips={setChips}
@@ -2072,6 +2542,25 @@ export default function App() {
   // Appendix D: composer only on Chat surface; no global Loquela dock.
   const chatDocked = false;
 
+  const handleRenameSession = useCallback(
+    async (sessionId: string, title: string): Promise<boolean> => {
+      try {
+        await chatSessionsApi.renameSession(sessionId, title);
+        return true;
+      } catch (err) {
+        pushToast({
+          tone: 'warn',
+          title: 'Rename failed',
+          body: sanitizeErrorForToast(err),
+          cause: 'backend-error',
+        });
+        return false;
+      }
+    },
+    [chatSessionsApi, pushToast],
+  );
+  const activeTurnAudits = turnAuditsBySession[activeSessionId];
+
   const surfaceProps = {
     pushToast,
     data,
@@ -2106,6 +2595,8 @@ export default function App() {
     },
     attention_budget: orchQuery.data?.attention_budget,
     activeSessionId,
+    activeSessionTitle:
+      chatSessionsApi.sessions.find((s) => s.session_id === activeSessionId)?.title ?? null,
     onSessionChange: setActiveSessionId,
     chatMessages: activeChatMessages,
     onFocusComposer: focusComposer,
@@ -2131,6 +2622,18 @@ export default function App() {
     chatSessionSpentUsd: sessionSpentUsd,
     chatAgentStreamItems: activeChatAgentItems,
     chatComposer: loquelaComposer,
+    compactionAudit: activeTurnAudits?.compactionAudit ?? null,
+    postureAudit: activeTurnAudits?.postureAudit ?? null,
+    activeRepoId: activeRepoBinding?.repository_id ?? null,
+    capsuleRepos: activeProject?.repo_bindings,
+    onSelectRepo: handleSelectRepo,
+    liveAgents,
+    fileLocks,
+    resourceLocks,
+    transportMode,
+    onPauseAgent: handlePauseAgentById,
+    onResumeAgent: handleResumeAgentById,
+    onRenameSession: handleRenameSession,
     gamifyEnabled: gamifySettings.enabled,
     hudTilesConfig,
     onHudTilesChange: setHudTilesConfig,
@@ -2185,6 +2688,9 @@ export default function App() {
         archivedChatSessions={archivedSessions}
         showArchivedChatSessions={showArchivedSessions}
         pendingHarnessIssueSessionIds={pendingHarnessIssueSessionIds}
+        activeRepoSummary={activeRepoSummary}
+        capsuleRepos={capsuleRepos}
+        onRepoSwitched={handleRepoSwitched}
         onSessionChange={setActiveSessionId}
         onCreateSession={() => {
           if (creatingSessionRef.current) return;
@@ -2194,10 +2700,7 @@ export default function App() {
             .catch(err => pushToast({ tone: 'warn', title: 'New session failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }))
             .finally(() => { creatingSessionRef.current = false; });
         }}
-        onRenameSession={(sessionId, title) => {
-          chatSessionsApi.renameSession(sessionId, title)
-            .catch(err => pushToast({ tone: 'warn', title: 'Rename failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
-        }}
+        onRenameSession={handleRenameSession}
         onArchiveSession={(sessionId) => {
           chatSessionsApi.archiveSession(sessionId, {
             wasActive: sessionId === activeSessionId,
@@ -2210,10 +2713,15 @@ export default function App() {
           // stale by the time this .then runs, which would leave the just-unarchived session
           // still shown as archived until an unrelated re-render caught it up.
           chatSessionsApi.unarchiveSession(sessionId)
-            .then(() => Promise.all([
-              invokeCmd<ChatSession[]>('chat_list_sessions', { limit: 200, includeArchived: false }),
-              invokeCmd<ChatSession[]>('chat_list_sessions', { limit: 200, includeArchived: true }),
-            ]))
+            .then(() => {
+              const scopeArgs: Record<string, unknown> = { limit: 200 };
+              if (activeProjectId?.trim()) scopeArgs.projectId = activeProjectId.trim();
+              if (activeRepoBinding?.repository_id?.trim()) scopeArgs.repositoryId = activeRepoBinding.repository_id.trim();
+              return Promise.all([
+                invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: false }),
+                invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: true }),
+              ]);
+            })
             .then(([active, all]) => setArchivedSessions(all.filter(s => !active.some(a => a.session_id === s.session_id))))
             .catch(err => pushToast({ tone: 'warn', title: 'Unarchive failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
         }}
@@ -2221,9 +2729,12 @@ export default function App() {
           const next = !showArchivedSessions;
           setShowArchivedSessions(next);
           if (next) {
+            const scopeArgs: Record<string, unknown> = { limit: 200 };
+            if (activeProjectId?.trim()) scopeArgs.projectId = activeProjectId.trim();
+            if (activeRepoBinding?.repository_id?.trim()) scopeArgs.repositoryId = activeRepoBinding.repository_id.trim();
             Promise.all([
-              invokeCmd<ChatSession[]>('chat_list_sessions', { limit: 200, includeArchived: false }),
-              invokeCmd<ChatSession[]>('chat_list_sessions', { limit: 200, includeArchived: true }),
+              invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: false }),
+              invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: true }),
             ])
               .then(([active, all]) => setArchivedSessions(all.filter(s => !active.some(a => a.session_id === s.session_id))))
               .catch(err => pushToast({ tone: 'warn', title: 'Load archived sessions failed', body: sanitizeErrorForToast(err), cause: 'backend-error' }));
@@ -2302,7 +2813,13 @@ export default function App() {
         }}
         onSendToChat={(query) => {
           navigateTo('chat');
-          handleLoquelaSubmit({ description: query, session_id: activeSessionId, execution_mode: 'chat' });
+          handleLoquelaSubmit({
+            description: query,
+            session_id: activeSessionId,
+            execution_mode: 'chat',
+            project_id: activeProjectId,
+            repository_id: activeRepoBinding?.repository_id ?? null,
+          });
         }}
         onOpenDoc={(path) => openDocTab(path)}
         onExplain={setExplainRowId}

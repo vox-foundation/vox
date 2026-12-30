@@ -5,7 +5,7 @@ import React from 'react';
 // resolve_default_task_policy defaults to the same values as the local
 // hardcoded defaultControl() fallback, so tests that don't care about this
 // fetch keep seeing the composer settle on efficiency/moderate as before.
-const { mockInvoke, defaultMockInvokeImpl, mockListModels, mockSetGuiPreference } = vi.hoisted(() => {
+const { mockInvoke, defaultMockInvokeImpl, mockListModels, mockSetGuiPreference, mockSteerChatQueue } = vi.hoisted(() => {
   const defaultMockInvokeImpl = (cmd: string) => {
     if (cmd === 'resolve_default_task_policy') {
       return Promise.resolve({ clutch: 'efficiency', risk: 'moderate' });
@@ -17,11 +17,16 @@ const { mockInvoke, defaultMockInvokeImpl, mockListModels, mockSetGuiPreference 
     defaultMockInvokeImpl,
     mockListModels: vi.fn(() => Promise.resolve([])),
     mockSetGuiPreference: vi.fn(() => Promise.resolve()),
+    mockSteerChatQueue: vi.fn(() => Promise.resolve({ session_id: 'sess-real', entry_id: 'q1', promoted_to_steer: true })),
   };
 });
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mockInvoke }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
+vi.mock('../../../transport/t3Wave3Rpc', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../transport/t3Wave3Rpc')>()),
+  steerChatQueue: (...a: unknown[]) => mockSteerChatQueue(...a),
+}));
 vi.mock('../../../transport', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../transport')>()),
   voxTransport: {
@@ -56,6 +61,7 @@ describe('Loquela', () => {
     mockInvoke.mockImplementation(defaultMockInvokeImpl);
     mockListModels.mockReset();
     mockListModels.mockImplementation(() => Promise.resolve([]));
+    mockSteerChatQueue.mockClear();
   });
 
   it('labels the composer textarea (no placeholder-as-label)', () => {
@@ -628,7 +634,7 @@ describe('Loquela', () => {
 
   it('cycles all chat modifying knobs via Alt keybindings and persists real-time posture via set_session_chat_posture (v2.4)', () => {
     const onSubmit = vi.fn();
-    renderLoquela({ onSubmit });
+    renderLoquela({ onSubmit, sessionId: 'sess-1' });
     const ta = screen.getByLabelText('Task composer') as HTMLTextAreaElement;
 
     // Alt+4 jumps to Genius clutch; Alt+1 jumps to Free; Alt+C cycles to Efficient
@@ -670,7 +676,7 @@ describe('Loquela', () => {
     expect(mockInvoke).toHaveBeenCalledWith(
       'set_session_chat_posture',
       expect.objectContaining({
-        sessionId: null,
+        sessionId: 'sess-1',
         posture: expect.objectContaining({
           clutch: 'efficiency',
           risk: 'low',
@@ -808,6 +814,112 @@ describe('Loquela', () => {
     expect(onSubmit.mock.calls[0][0].target_profile).toBe('vox_app');
     expect(onSubmit.mock.calls[0][0].spoke_policy).toBe('base_plus_harness');
     expect(mockSetGuiPreference).toHaveBeenCalledWith('routing.spoke_policy', 'base_plus_harness');
+  });
+
+  it('passes real sessionId to steerChatQueue for Alt+Enter, Steer button, and Queue button', () => {
+    renderLoquela({ sessionId: 'sess-real-42', taskInProgress: true, currentTaskId: 7 });
+    const ta = screen.getByLabelText('Task composer');
+
+    fireEvent.change(ta, { target: { value: 'steer via shortcut' } });
+    fireEvent.keyDown(ta, { key: 'Enter', altKey: true });
+    expect(mockSteerChatQueue).toHaveBeenLastCalledWith({
+      sessionId: 'sess-real-42',
+      prompt: 'steer via shortcut',
+      promoteToSteer: true,
+    });
+
+    fireEvent.change(ta, { target: { value: 'steer via button' } });
+    fireEvent.click(screen.getByTestId('loquela-steer-btn'));
+    expect(mockSteerChatQueue).toHaveBeenLastCalledWith({
+      sessionId: 'sess-real-42',
+      prompt: 'steer via button',
+      promoteToSteer: true,
+    });
+
+    fireEvent.change(ta, { target: { value: 'queue follow-up' } });
+    fireEvent.click(screen.getByTestId('loquela-queue-btn'));
+    expect(mockSteerChatQueue).toHaveBeenLastCalledWith({
+      sessionId: 'sess-real-42',
+      prompt: 'queue follow-up',
+      promoteToSteer: false,
+    });
+  });
+
+  it('skips set_session_chat_posture writes when sessionId is empty and resets posture state on session switch', async () => {
+    mockInvoke.mockImplementation((cmd: string, args?: { sessionId?: string | null }) => {
+      if (cmd === 'resolve_default_task_policy') {
+        return Promise.resolve({ clutch: 'efficiency', risk: 'moderate' });
+      }
+      if (cmd === 'get_session_chat_posture') {
+        if (args?.sessionId === 'sess-b') {
+          return Promise.resolve({ clutch: 'balanced', risk: 'low', kb_scope: 'docs' });
+        }
+        return Promise.resolve(null);
+      }
+      return Promise.resolve([]);
+    });
+
+    const { rerender } = render(
+      <Loquela
+        chips={[]}
+        setChips={() => {}}
+        onSubmit={() => {}}
+        activeSkill={null}
+        setActiveSkill={() => {}}
+        skills={[]}
+        sessionId=""
+      />,
+    );
+    const ta = screen.getByLabelText('Task composer');
+    fireEvent.keyDown(ta, { key: '4', altKey: true });
+    expect(screen.getByRole('radio', { name: 'Genius' })).toHaveAttribute('aria-checked', 'true');
+    expect(mockInvoke).not.toHaveBeenCalledWith('set_session_chat_posture', expect.anything());
+    expect(mockInvoke).not.toHaveBeenCalledWith('get_session_chat_posture', expect.anything());
+
+    // Switch to sess-a (no saved posture): resets userTouchedControlRef and posture defaults
+    rerender(
+      <Loquela
+        chips={[]}
+        setChips={() => {}}
+        onSubmit={() => {}}
+        activeSkill={null}
+        setActiveSkill={() => {}}
+        skills={[]}
+        sessionId="sess-a"
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Efficient' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // Touch sess-a to genius, then switch to sess-b which has saved balanced/low/docs
+    fireEvent.keyDown(ta, { key: '4', altKey: true });
+    expect(screen.getByRole('radio', { name: 'Genius' })).toHaveAttribute('aria-checked', 'true');
+
+    rerender(
+      <Loquela
+        chips={[]}
+        setChips={() => {}}
+        onSubmit={() => {}}
+        activeSkill={null}
+        setActiveSkill={() => {}}
+        skills={[]}
+        sessionId="sess-b"
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: 'Balanced' })).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('loquela-kb-scope-select')).toHaveTextContent('@kb:docs');
+    });
+
+    // Foreign / unscoped spoke-policy event is ignored
+    fireEvent(
+      window,
+      new CustomEvent('vox:spoke-policy-change', {
+        detail: { spokePolicy: 'base_plus_harness', sessionId: 'sess-other' },
+      }),
+    );
+    expect(screen.getByTestId('loquela-spoke-policy-select')).toHaveTextContent(/auto/i);
   });
 
 });

@@ -116,9 +116,13 @@ pub fn handles(name: &str) -> bool {
         "vox_scientia_discovery_ack" => true,
         "vox_hopper_submit" => true,
         "vox_hopper_reprioritize" => true,
+        "vox_hopper_rename" => true,
+        "vox_hopper_reopen" => true,
         "vox_hopper_cancel" => true,
         "vox_hopper_mark_done" => true,
         "vox_plan_node_upsert" => true,
+        "vox_plan_node_status" => true,
+        "vox_plan_node_delete" => true,
         "vox_plan_nodes_approve" => true,
         "vox_gui_run_start" => true,
         "vox_gui_run_finish" => true,
@@ -393,6 +397,16 @@ pub async fn dispatch(
             serde_json::from_value(args)?,
         )
         .await),
+        "vox_hopper_rename" => Ok(crate::gui_ops::orchestrator::hopper_rename(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_hopper_reopen" => Ok(crate::gui_ops::orchestrator::hopper_reopen(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
         "vox_hopper_cancel" => Ok(crate::gui_ops::orchestrator::hopper_cancel(
             state,
             serde_json::from_value(args)?,
@@ -404,6 +418,16 @@ pub async fn dispatch(
         )
         .await),
         "vox_plan_node_upsert" => Ok(crate::gui_ops::orchestrator::plan_node_upsert(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_plan_node_status" => Ok(crate::gui_ops::orchestrator::plan_node_status(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_plan_node_delete" => Ok(crate::gui_ops::orchestrator::plan_node_delete(
             state,
             serde_json::from_value(args)?,
         )

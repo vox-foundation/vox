@@ -12,6 +12,7 @@ import {
 } from './useChatExecutionData';
 
 const mockListOrchestratorTasks = vi.fn();
+const mockHopperList = vi.fn();
 const mockGetRoutingSummaryLive = vi.fn();
 const mockGetOrchestratorStatusBin = vi.fn();
 const mockActivityQuery = vi.fn();
@@ -26,6 +27,7 @@ vi.mock('../transport', () => ({
     getRoutingSummaryLive: () => mockGetRoutingSummaryLive(),
     getOrchestratorStatusBin: () => mockGetOrchestratorStatusBin(),
   },
+  hopperList: () => mockHopperList(),
   activityQuery: (filter: unknown) => mockActivityQuery(filter),
 }));
 
@@ -62,7 +64,7 @@ const routingSummary = (preview: RoutingSummary['decision_preview']): RoutingSum
 });
 
 describe('mapOrchestratorTasksForSession', () => {
-  it('filters list_orchestrator_tasks rows by session_id when provided', () => {
+  it('filters list_orchestrator_tasks rows by session_id and preserves completed rows', () => {
     const rows = [
       taskRow({ id: 1, session_id: 'sess-a', description: 'Task A' }),
       taskRow({ id: 2, session_id: 'sess-b', description: 'Task B' }),
@@ -70,7 +72,24 @@ describe('mapOrchestratorTasksForSession', () => {
     ];
 
     expect(mapOrchestratorTasksForSession(rows, 'sess-a')).toEqual([
-      { id: '1', title: 'Task A', status: 'in_progress' },
+      {
+        id: '1',
+        title: 'Task A',
+        status: 'in_progress',
+        priority: 1,
+        origin: 'orchestrator',
+        handle: 'orch:1',
+        orchTaskId: 1,
+      },
+      {
+        id: '3',
+        title: 'Task C',
+        status: 'completed',
+        priority: 1,
+        origin: 'orchestrator',
+        handle: 'orch:3',
+        orchTaskId: 3,
+      },
     ]);
   });
 
@@ -226,6 +245,7 @@ describe('useChatExecutionData', () => {
     vi.clearAllMocks();
     vi.useRealTimers();
     mockActivityQuery.mockResolvedValue([]);
+    mockHopperList.mockResolvedValue([]);
     mockListOrchestratorTasks.mockResolvedValue([
       taskRow({ id: 10, session_id: 'sess-a', description: 'Rail task' }),
     ]);
@@ -255,8 +275,13 @@ describe('useChatExecutionData', () => {
       id: '10',
       title: 'Rail task',
       status: 'in_progress',
+      priority: 1,
+      origin: 'orchestrator',
+      handle: 'orch:10',
+      orchTaskId: 10,
     });
-    expect(Object.keys(result.current)).toEqual(['tasks']);
+    expect(Object.keys(result.current)).toEqual(['tasks', 'error']);
+    expect(result.current.error).toBeNull();
     expect(mockListOrchestratorTasks).toHaveBeenCalled();
     expect(mockGetRoutingSummaryLive).not.toHaveBeenCalled();
     expect(mockGetOrchestratorStatusBin).not.toHaveBeenCalled();
@@ -282,6 +307,10 @@ describe('useChatExecutionData', () => {
       id: '7',
       title: 'Task 7',
       status: 'in_progress',
+      priority: 1,
+      origin: 'orchestrator',
+      handle: 'orch:7',
+      orchTaskId: 7,
       lock: { resourceId: 'db://b', state: 'holding' },
     });
     expect(mockActivityQuery).toHaveBeenCalledWith({
@@ -306,7 +335,75 @@ describe('useChatExecutionData', () => {
       id: '7',
       title: 'Task 7',
       status: 'in_progress',
+      priority: 1,
+      origin: 'orchestrator',
+      handle: 'orch:7',
+      orchTaskId: 7,
     });
+  });
+
+  it('merges hopper tasks filtered to sessionId, deduplicates linked orch_task_id, and degrades if hopperList rejects', async () => {
+    mockListOrchestratorTasks.mockResolvedValue([
+      taskRow({ id: 7, session_id: 'sess-a', description: 'Orch task 7', origin: 'orchestrator' }),
+    ]);
+    mockHopperList.mockResolvedValue([
+      {
+        item_id: 'h-linked',
+        intent: 'Linked mirror',
+        priority: 2,
+        state: 'assigned',
+        task_id: 7,
+        orch_task_id: 7,
+        session_id: 'sess-a',
+      },
+      {
+        item_id: 'h-done',
+        intent: 'Done hopper todo',
+        priority: 2,
+        state: 'done',
+        task_id: 8,
+        session_id: 'sess-a',
+      },
+      {
+        item_id: 'h-other',
+        intent: 'Other session todo',
+        priority: 2,
+        state: 'inbox',
+        task_id: 9,
+        session_id: 'sess-b',
+      },
+    ]);
+
+    const { result, unmount } = renderHook(() => useChatExecutionData('sess-a'));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(2));
+    expect(result.current.tasks).toEqual([
+      {
+        id: '7',
+        title: 'Orch task 7',
+        status: 'in_progress',
+        priority: 1,
+        origin: 'orchestrator',
+        handle: 'orch:7',
+        orchTaskId: 7,
+      },
+      {
+        id: 'h-done',
+        title: 'Done hopper todo',
+        status: 'completed',
+        priority: 2,
+        origin: 'hopper',
+        handle: 'hopper:h-done',
+        orchTaskId: null,
+        repositoryId: null,
+      },
+    ]);
+    unmount();
+
+    mockHopperList.mockRejectedValue(new Error('hopper down'));
+    const { result: degraded } = renderHook(() => useChatExecutionData('sess-a'));
+    await waitFor(() => expect(degraded.current.tasks).toHaveLength(1));
+    expect(degraded.current.tasks[0].id).toBe('7');
+    expect(degraded.current.error).toMatch(/hopper down/i);
   });
 
   it('does not poll when sessionId is empty', async () => {
@@ -356,11 +453,18 @@ describe('useChatExecutionData', () => {
       id: '7',
       title: 'Task 7',
       status: 'in_progress',
+      priority: 1,
+      origin: 'orchestrator',
+      handle: 'orch:7',
+      orchTaskId: 7,
     });
     expect(result.current.tasks[1]).toEqual({
       id: '88',
       title: 'Waiting for resource lock',
       status: 'waiting',
+      origin: 'orchestrator',
+      handle: 'orch:88',
+      orchTaskId: 88,
       lock: { resourceId: 'db://orders/42', state: 'waiting' },
     });
 
@@ -374,11 +478,23 @@ describe('useChatExecutionData', () => {
     const { result: resultWithRow } = renderHook(() => useChatExecutionData('sess-a'));
     await waitFor(() => expect(resultWithRow.current.tasks).toHaveLength(2));
     expect(resultWithRow.current.tasks).toEqual([
-      { id: '7', title: 'Task 7', status: 'in_progress' },
+      {
+        id: '7',
+        title: 'Task 7',
+        status: 'in_progress',
+        priority: 1,
+        origin: 'orchestrator',
+        handle: 'orch:7',
+        orchTaskId: 7,
+      },
       {
         id: '88',
         title: 'Task 88 real',
         status: 'in_progress',
+        priority: 1,
+        origin: 'orchestrator',
+        handle: 'orch:88',
+        orchTaskId: 88,
         lock: { resourceId: 'db://orders/42', state: 'waiting' },
       },
     ]);

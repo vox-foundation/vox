@@ -1,6 +1,9 @@
 use super::super::now_ts;
 use super::super::params::{ChatHistoryParams, ChatMessageParams, ChatTranscriptEntry};
-use super::hydrate::context_history_or_hydrate;
+use super::hydrate::{
+    context_history_or_hydrate_scoped, scoped_chat_history_key, scoped_chat_raw_history_key,
+    transcript_scope_id,
+};
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use crate::session_identity::normalize_chat_session_id;
@@ -54,9 +57,15 @@ pub async fn chat_history(state: &ServerState, params: ChatHistoryParams) -> Str
     if let Some(tid) = params.trace_id.as_deref().filter(|s| !s.trim().is_empty()) {
         tracing::debug!(target: "vox_mcp::chat_history", trace_id = %tid, session = %session_id, "chat_history request");
     }
-    let history_key = format!("chat_history:{session_id}");
-    let history: Vec<ChatTranscriptEntry> =
-        context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
+    let scope_id = transcript_scope_id(state, None);
+    let history_key = scoped_chat_history_key(&scope_id, &session_id);
+    let history: Vec<ChatTranscriptEntry> = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id.as_str(),
+        scope_id.as_str(),
+    )
+    .await;
     ToolResult::ok(history).to_json()
 }
 
@@ -67,9 +76,15 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
         .and_then(|v| v.as_str())
         .unwrap_or("default");
     let (session_id, _) = normalize_chat_session_id(Some(raw_session_id));
-    let history_key = format!("chat_history:{session_id}");
-    let history: Vec<ChatTranscriptEntry> =
-        context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
+    let scope_id = transcript_scope_id(state, args.get("project_id").and_then(|v| v.as_str()));
+    let history_key = scoped_chat_history_key(&scope_id, &session_id);
+    let history: Vec<ChatTranscriptEntry> = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id.as_str(),
+        scope_id.as_str(),
+    )
+    .await;
     if history.is_empty() {
         return ToolResult::ok(serde_json::json!({
             "session_id": session_id,
@@ -136,13 +151,22 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
             )
         });
 
-    let raw_history_key = format!("chat_raw_history:{session_id}");
+    let raw_history_key = scoped_chat_raw_history_key(&scope_id, &session_id);
+    let legacy_raw_history_key = format!("chat_raw_history:{session_id}");
+    let allow_legacy_raw = scope_id == state.repository.repository_id;
     {
         let ctx_handle = state.orchestrator.context_handle();
         let mut raw_history: Vec<ChatTranscriptEntry> =
             match crate::sync_poison::poison_rw_read(ctx_handle.read(), "orchestrator context") {
                 Ok(guard) => guard
                     .get(&raw_history_key)
+                    .or_else(|| {
+                        if allow_legacy_raw {
+                            guard.get(&legacy_raw_history_key)
+                        } else {
+                            None
+                        }
+                    })
                     .and_then(|s| serde_json::from_str(&s).ok())
                     .unwrap_or_default(),
                 Err(_) => Vec::new(),
@@ -300,9 +324,15 @@ pub async fn chat_edit_message_in_place(state: &ServerState, args: serde_json::V
         return ToolResult::<serde_json::Value>::err("Missing required 'new_content'").to_json();
     };
 
-    let history_key = format!("chat_history:{session_id}");
-    let mut history: Vec<ChatTranscriptEntry> =
-        context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
+    let scope_id = transcript_scope_id(state, args.get("project_id").and_then(|v| v.as_str()));
+    let history_key = scoped_chat_history_key(&scope_id, &session_id);
+    let mut history: Vec<ChatTranscriptEntry> = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id.as_str(),
+        scope_id.as_str(),
+    )
+    .await;
     let Some(target_idx) = find_transcript_message_index(&history, message_id) else {
         return ToolResult::<serde_json::Value>::err(format!(
             "message_id '{message_id}' not found in session '{session_id}'"
@@ -338,9 +368,16 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
         .and_then(|v| v.as_str())
         .unwrap_or("default");
     let (session_id, _) = normalize_chat_session_id(Some(raw_session_id));
-    let history_key = format!("chat_history:{session_id}");
-    let mut history: Vec<ChatTranscriptEntry> =
-        context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
+    let explicit_project_id = args.get("project_id").and_then(|v| v.as_str());
+    let scope_id = transcript_scope_id(state, explicit_project_id);
+    let history_key = scoped_chat_history_key(&scope_id, &session_id);
+    let mut history: Vec<ChatTranscriptEntry> = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id.as_str(),
+        scope_id.as_str(),
+    )
+    .await;
     if history.is_empty() {
         return ToolResult::<serde_json::Value>::err(format!(
             "Cannot regenerate empty session '{session_id}'"
@@ -477,6 +514,12 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
             cv_max_passes: None,
             target_profile: None,
             spoke_policy: None,
+            project_id: explicit_project_id.map(str::to_string),
+            repository_id: args
+                .get("repository_id")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
+            task_ledger_delta: None,
         };
         return super::message::chat_message(state, params).await;
     }
@@ -798,8 +841,9 @@ mod tests {
         state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
         state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
         let session_id = "hist-cas-session";
-        let history_key = format!("chat_history:{session_id}");
-        let raw_key = format!("chat_raw_history:{session_id}");
+        let scope_id = transcript_scope_id(&state, None);
+        let history_key = scoped_chat_history_key(&scope_id, session_id);
+        let raw_key = scoped_chat_raw_history_key(&scope_id, session_id);
         let initial = vec![
             ChatTranscriptEntry {
                 id: "turn-a".into(),

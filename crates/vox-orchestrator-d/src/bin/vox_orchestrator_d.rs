@@ -16,8 +16,7 @@ use vox_orchestrator_mcp::profiles::BootReport;
 /// back by [`vox_orchestrator::orch_daemon::OrchDaemonClient::new`] to
 /// auto-resolve a token for callers that don't already know one.
 fn token_file_path() -> PathBuf {
-    vox_config::paths::user_home_dir()
-        .join(".vox")
+    vox_config::paths::dot_vox_user_dir()
         .join("run")
         .join("orchestrator-daemon.token")
 }

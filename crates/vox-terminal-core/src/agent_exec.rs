@@ -208,20 +208,34 @@ impl LocalHost {
         let shell_name = normalize_shell_name(shell);
         let cols = if spec.cols == 0 { 120 } else { spec.cols };
         let rows = if spec.rows == 0 { 32 } else { spec.rows };
+        let effective_cwd = cwd.or(spec.cwd.as_deref());
+        let project_id = spec
+            .project_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
         let id = {
             let mut n = lock(&self.next);
             *n += 1;
             format!("term-{n}")
         };
-        let entry =
-            Entry::new_with_size_and_shell(&id, None, self.replay_cap, cols, rows, shell_name);
+        let entry = Entry::new_with_size_shell_and_project(
+            &id,
+            None,
+            self.replay_cap,
+            cols,
+            rows,
+            shell_name,
+            project_id,
+        );
         let pump_chunk = Arc::clone(&entry);
         let pump_eof = Arc::clone(&entry);
         let handle = spawn_pty_with_callback(
             shell,
             cols,
             rows,
-            cwd,
+            effective_cwd,
             move |bytes| pump_chunk.feed(bytes),
             move || {
                 let needs_exit = lock(&pump_eof.session).open_block_id().is_some();

@@ -740,18 +740,22 @@ pub(crate) async fn run_agent_turn_with_cv(
                 ..Default::default()
             });
 
-            let dispatched_outcomes = dispatch_tool_calls_batch(
-                state,
-                session_id,
-                Some(turn_id.as_str()),
-                permission_mode,
-                &calls,
-                &read_tool_memo,
-                &mut parallel_tool_batches_executed,
-                &mut telemetry,
-                &mut schemashield_attempts,
-            )
-            .await;
+            let dispatched_outcomes = crate::dispatch::CURRENT_ACTIVE_SKILL_ID
+                .scope(
+                    turn_ctx.active_skill_id.clone(),
+                    dispatch_tool_calls_batch(
+                        state,
+                        session_id,
+                        Some(turn_id.as_str()),
+                        permission_mode,
+                        &calls,
+                        &read_tool_memo,
+                        &mut parallel_tool_batches_executed,
+                        &mut telemetry,
+                        &mut schemashield_attempts,
+                    ),
+                )
+                .await;
 
             let was_repair_escalated_at_iter_start = repair_escalated;
             let mut iter_all_calls_clean = true;
@@ -780,26 +784,41 @@ pub(crate) async fn run_agent_turn_with_cv(
                     && !content.starts_with("Error:")
                     && !crate::server_state::tool_json_envelope_is_error(&content);
                 if crate::scope_guard::WRITE_TOOLS.contains(&call.name.as_str()) {
-                    let evicted =
-                        invalidate_read_memo_for_write(&mut read_tool_memo, &call.arguments);
-                    if evicted > 0 {
-                        intraturn_read_memo_invalidations += 1;
-                        telemetry.insert(
-                            "intraturn_read_memo_invalidations".to_string(),
-                            serde_json::json!(intraturn_read_memo_invalidations),
+                    if let Ok(call_eff_repo) = batch_and_eval_gate::resolve_call_effective_repo(
+                        state,
+                        &call.name,
+                        &call.arguments,
+                    ) {
+                        let evicted = invalidate_read_memo_for_write_in_repo(
+                            &mut read_tool_memo,
+                            &call_eff_repo.repository_id,
+                            &call.arguments,
                         );
+                        if evicted > 0 {
+                            intraturn_read_memo_invalidations += 1;
+                            telemetry.insert(
+                                "intraturn_read_memo_invalidations".to_string(),
+                                serde_json::json!(intraturn_read_memo_invalidations),
+                            );
+                        }
                     }
                 } else if call_succeeded
                     && !is_deduped_read_hit
                     && is_read_only_memoizable(&call.name)
+                    && let Ok(call_eff_repo) = batch_and_eval_gate::resolve_call_effective_repo(
+                        state,
+                        &call.name,
+                        &call.arguments,
+                    )
                 {
                     let digest =
                         vox_crypto::hex_encode(&vox_crypto::secure_hash(content.as_bytes()));
                     let short_hash = digest.chars().take(16).collect::<String>();
                     let preview = content.chars().take(160).collect::<String>();
                     read_tool_memo.insert(
-                        (
-                            call.name.clone(),
+                        read_memo_key_for_repo(
+                            &call_eff_repo.repository_id,
+                            &call.name,
                             canonicalize_tool_args_json(&call.arguments),
                         ),
                         (iteration, short_hash, preview),

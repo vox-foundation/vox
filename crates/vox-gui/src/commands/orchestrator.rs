@@ -17,6 +17,13 @@ pub const ORCH_STATUS_EVENT: &str = "vox://orch-status";
 /// long enough not to hammer a daemon that is still coming up after a spawn.
 const STREAM_RECONNECT_BACKOFF: std::time::Duration = D_2S;
 
+/// Ceiling for exponential backoff when polling a failing remote gateway.
+const REMOTE_STATUS_MAX_BACKOFF: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn next_remote_status_backoff(current: std::time::Duration) -> std::time::Duration {
+    current.saturating_mul(2).min(REMOTE_STATUS_MAX_BACKOFF)
+}
+
 /// Spawn a background task that subscribes to the orchestrator daemon's status
 /// stream and re-emits each snapshot as the [`ORCH_STATUS_EVENT`] Tauri event.
 ///
@@ -36,7 +43,38 @@ pub fn spawn_orchestrator_status_stream(
     backend: Arc<crate::remote::backend::BackendState>,
 ) {
     tokio::spawn(async move {
+        let mut remote_backoff = STREAM_RECONNECT_BACKOFF;
         loop {
+            if backend.is_remote() {
+                let active = backend.current().await;
+                let sleep_for = if let crate::remote::backend::Backend::Remote(_) = &active {
+                    match fetch_remote_orchestrator_status(&active).await {
+                        Ok(raw) => {
+                            remote_backoff = STREAM_RECONNECT_BACKOFF;
+                            let mut gui_status = to_gui_status(raw);
+                            gui_status.transport_mode = Some("remote_gateway".to_string());
+                            if let Ok(value) = serde_json::to_value(&gui_status) {
+                                let _ = app_handle.emit(ORCH_STATUS_EVENT, value);
+                            }
+                            STREAM_RECONNECT_BACKOFF
+                        }
+                        Err(e) => {
+                            let delay = remote_backoff;
+                            remote_backoff = next_remote_status_backoff(remote_backoff);
+                            tracing::debug!(
+                                "remote orchestrator status unavailable: {e}; retrying in {delay:?}"
+                            );
+                            delay
+                        }
+                    }
+                } else {
+                    remote_backoff = STREAM_RECONNECT_BACKOFF;
+                    STREAM_RECONNECT_BACKOFF
+                };
+                tokio::time::sleep(sleep_for).await;
+                continue;
+            }
+            remote_backoff = STREAM_RECONNECT_BACKOFF;
             let addr = match daemon.ensure_live().await {
                 Ok(a) => a,
                 Err(e) => {
@@ -59,14 +97,34 @@ pub fn spawn_orchestrator_status_stream(
                 client.subscribe(tx).await
             });
 
-            while let Some(raw) = rx.recv().await {
-                if backend.is_remote() {
-                    continue;
+            let mut switched_to_remote = false;
+            loop {
+                tokio::select! {
+                    maybe_raw = rx.recv() => {
+                        let Some(raw) = maybe_raw else { break; };
+                        if backend.is_remote() {
+                            switched_to_remote = true;
+                            break;
+                        }
+                        let mut gui_status = to_gui_status(raw);
+                        gui_status.transport_mode = Some("local_daemon".to_string());
+                        if let Ok(value) = serde_json::to_value(&gui_status) {
+                            let _ = app_handle.emit(ORCH_STATUS_EVENT, value);
+                        }
+                    }
+                    () = tokio::time::sleep(STREAM_RECONNECT_BACKOFF) => {
+                        if backend.is_remote() {
+                            switched_to_remote = true;
+                            break;
+                        }
+                    }
                 }
-                let gui_status = to_gui_status(raw);
-                if let Ok(value) = serde_json::to_value(&gui_status) {
-                    let _ = app_handle.emit(ORCH_STATUS_EVENT, value);
-                }
+            }
+
+            if switched_to_remote {
+                producer.abort();
+                let _ = producer.await;
+                continue;
             }
 
             // Stream ended (daemon stopped or errored). Invalidate the cached
@@ -85,18 +143,14 @@ pub fn spawn_orchestrator_status_stream(
 /// (`{ id, timestamp_ms, kind: { type, ..fields } }`).
 pub const AGENT_EVENTS_EVENT: &str = "vox://agent-events";
 
-/// Extract the durable-op offset (`op_id`) to resume from after a reconnect,
-/// from either a live `AgentEvent` frame's `id` field or a T1.3
-/// replay-envelope frame's `op_id` field (`{ replay: true, op_id, ... }`,
-/// see `orch_daemon::replay_frame_value`). Falls back to leaving the offset
-/// unchanged (`None`) if the frame has neither — a best-effort forward
-/// cursor, not a correctness-critical one (a missed bump just means the next
-/// reconnect replays slightly more than strictly necessary, never less).
+/// Extract the durable-op offset (`op_id`) to resume from after a reconnect.
+/// ONLY reads the durable `op_id` field (e.g. from a T1.3 replay-envelope frame
+/// `{ replay: true, op_id, ... }`, see `orch_daemon::replay_frame_value`).
+/// Never falls back to a live `AgentEvent`'s `id`, because high-frequency
+/// Tier-B `TokenStreamed` IDs jump far ahead of DB `OperationId` and would
+/// cause reconnect replay to permanently skip durable Tier-A ops.
 fn extract_offset(value: &serde_json::Value) -> Option<u64> {
-    value
-        .get("op_id")
-        .and_then(|v| v.as_u64())
-        .or_else(|| value.get("id").and_then(|v| v.as_u64()))
+    value.get("op_id").and_then(|v| v.as_u64())
 }
 
 /// Spawn a background task that subscribes to the orchestrator daemon's
@@ -121,6 +175,13 @@ pub fn spawn_agent_event_stream(
     tokio::spawn(async move {
         let mut last_offset: Option<u64> = None;
         loop {
+            if backend.is_remote() {
+                // Remote agent events are relayed over `/v1/ws` by `axis_remote::spawn_agent_event_relay`.
+                // Yield here without hammering the local daemon and resume from `last_offset`
+                // seamlessly when switching back to local mode.
+                tokio::time::sleep(STREAM_RECONNECT_BACKOFF).await;
+                continue;
+            }
             let addr = match daemon.ensure_live().await {
                 Ok(a) => a,
                 Err(e) => {
@@ -149,19 +210,38 @@ pub fn spawn_agent_event_stream(
                 }
             });
 
-            while let Some(value) = rx.recv().await {
-                if backend.is_remote() {
-                    continue;
+            let mut switched_to_remote = false;
+            loop {
+                tokio::select! {
+                    maybe_value = rx.recv() => {
+                        let Some(value) = maybe_value else { break; };
+                        if backend.is_remote() {
+                            switched_to_remote = true;
+                            break;
+                        }
+                        if let Some(offset) = extract_offset(&value) {
+                            last_offset = Some(offset);
+                        }
+                        let mut value = value;
+                        let loggable = super::event_annotate::annotate_agent_event(&mut value);
+                        let _ = app_handle.emit(AGENT_EVENTS_EVENT, value);
+                        if loggable {
+                            let _ = app_handle.emit(super::event_annotate::ACTIVITY_APPENDED_EVENT, ());
+                        }
+                    }
+                    () = tokio::time::sleep(STREAM_RECONNECT_BACKOFF) => {
+                        if backend.is_remote() {
+                            switched_to_remote = true;
+                            break;
+                        }
+                    }
                 }
-                if let Some(offset) = extract_offset(&value) {
-                    last_offset = Some(offset);
-                }
-                let mut value = value;
-                let loggable = super::event_annotate::annotate_agent_event(&mut value);
-                let _ = app_handle.emit(AGENT_EVENTS_EVENT, value);
-                if loggable {
-                    let _ = app_handle.emit(super::event_annotate::ACTIVITY_APPENDED_EVENT, ());
-                }
+            }
+
+            if switched_to_remote {
+                producer.abort();
+                let _ = producer.await;
+                continue;
             }
 
             // Stream ended (daemon stopped or errored). Invalidate the cached
@@ -238,6 +318,16 @@ pub struct GuiAgentSummary {
     pub weighted_load: f64,
     pub cost: Option<f64>,
     pub budget: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_agent_id: Option<u64>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -260,6 +350,12 @@ pub struct GuiOrchestratorStatus {
     /// Live attention-budget snapshot passed through verbatim from the daemon (Track D). May be null.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attention_budget: Option<serde_json::Value>,
+    #[serde(default)]
+    pub file_locks: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub resource_locks: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_mode: Option<String>,
 }
 
 fn get_u64(v: &serde_json::Value, key: &str) -> u64 {
@@ -274,6 +370,68 @@ fn get_f64(v: &serde_json::Value, key: &str) -> f64 {
 /// Never fabricates a value when the daemon did not report one.
 fn get_opt_f64(v: &serde_json::Value, key: &str) -> Option<f64> {
     v.get(key).and_then(|x| x.as_f64())
+}
+
+fn get_opt_str(v: &serde_json::Value, key: &str) -> Option<String> {
+    v.get(key).and_then(|x| x.as_str()).map(ToString::to_string)
+}
+
+fn get_opt_id_string(v: &serde_json::Value, key: &str) -> Option<String> {
+    v.get(key).and_then(|x| match x {
+        serde_json::Value::String(s) => Some(s.clone()),
+        serde_json::Value::Number(n) => n.as_u64().map(|u| u.to_string()),
+        _ => None,
+    })
+}
+
+fn get_opt_u64(v: &serde_json::Value, key: &str) -> Option<u64> {
+    v.get(key).and_then(|x| x.as_u64())
+}
+
+/// Unwrap a `vox_orchestrator_status` `ToolResult` envelope for remote status bridging.
+/// Prefers the embedded `daemon_orch_status` snapshot when present (exact `orch.status` shape);
+/// otherwise normalizes `StatusResponse`'s `in_progress`/`completed` counts into `total_*` keys.
+fn extract_remote_status_payload(envelope: serde_json::Value) -> Result<serde_json::Value, String> {
+    let mut data =
+        crate::remote::calls::tool_data::<serde_json::Value>("vox_orchestrator_status", envelope)?;
+    if let Some(daemon_status) = data
+        .get("daemon_orch_status")
+        .filter(|v| v.is_object())
+        .cloned()
+    {
+        return Ok(daemon_status);
+    }
+    if let Some(obj) = data.as_object_mut() {
+        if !obj.contains_key("total_in_progress")
+            && let Some(v) = obj.get("in_progress").cloned()
+        {
+            obj.insert("total_in_progress".to_string(), v);
+        }
+        if !obj.contains_key("total_completed")
+            && let Some(v) = obj.get("completed").cloned()
+        {
+            obj.insert("total_completed".to_string(), v);
+        }
+        if !obj.contains_key("total_queued")
+            && let Some(agents) = obj.get("agents").and_then(|v| v.as_array())
+        {
+            let queued_sum: u64 = agents
+                .iter()
+                .filter_map(|a| a.get("queued").and_then(|q| q.as_u64()))
+                .sum();
+            obj.insert("total_queued".to_string(), serde_json::json!(queued_sum));
+        }
+    }
+    Ok(data)
+}
+
+async fn fetch_remote_orchestrator_status<B: crate::remote::calls::BackendCalls>(
+    b: &B,
+) -> Result<serde_json::Value, String> {
+    let envelope = b
+        .call_tool("vox_orchestrator_status", serde_json::json!({}))
+        .await?;
+    extract_remote_status_payload(envelope)
 }
 
 async fn call_orchestrator_daemon(
@@ -291,6 +449,56 @@ async fn call_orchestrator_daemon(
 
 async fn daemon_status(daemon: &PersistentDaemon) -> Result<serde_json::Value, String> {
     call_orchestrator_daemon(daemon, orch_daemon_method::STATUS, serde_json::json!({})).await
+}
+
+fn sync_lock_owner_fields(obj: &mut serde_json::Map<String, serde_json::Value>) {
+    let agent_id = obj.get("agent_id").filter(|v| !v.is_null()).cloned();
+    let holder = obj.get("holder").filter(|v| !v.is_null()).cloned();
+    match (agent_id, holder) {
+        (None, Some(h)) => {
+            obj.insert("agent_id".to_string(), h);
+        }
+        (Some(a), None) => {
+            obj.insert("holder".to_string(), a);
+        }
+        _ => {}
+    }
+}
+
+fn normalize_file_lock(mut entry: serde_json::Value) -> serde_json::Value {
+    if let Some(obj) = entry.as_object_mut() {
+        sync_lock_owner_fields(obj);
+        let has_repo = obj
+            .get("repository_id")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty());
+        if !has_repo
+            && let Some(raw_path) = obj
+                .get("path")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string)
+            && let Some((repo, rel)) = raw_path.split_once("::")
+            && !repo.is_empty()
+            && !rel.is_empty()
+        {
+            obj.insert(
+                "repository_id".to_string(),
+                serde_json::Value::String(repo.to_string()),
+            );
+            obj.insert(
+                "path".to_string(),
+                serde_json::Value::String(rel.to_string()),
+            );
+        }
+    }
+    entry
+}
+
+fn normalize_resource_lock(mut entry: serde_json::Value) -> serde_json::Value {
+    if let Some(obj) = entry.as_object_mut() {
+        sync_lock_owner_fields(obj);
+    }
+    entry
 }
 
 fn to_gui_status(status: serde_json::Value) -> GuiOrchestratorStatus {
@@ -356,6 +564,12 @@ fn to_gui_status(status: serde_json::Value) -> GuiOrchestratorStatus {
                 // Per-agent financial cost from the daemon (USD). Absent → unknown.
                 cost: get_opt_f64(&agent, "cost_usd"),
                 budget: get_opt_f64(&agent, "budget_usd"),
+                project_id: get_opt_str(&agent, "project_id"),
+                repository_id: get_opt_str(&agent, "repository_id"),
+                session_id: get_opt_str(&agent, "session_id")
+                    .or_else(|| get_opt_str(&agent, "agent_session_id")),
+                task_id: get_opt_id_string(&agent, "task_id"),
+                parent_agent_id: get_opt_u64(&agent, "parent_agent_id"),
             })
             .collect(),
         recent_events: status
@@ -377,6 +591,23 @@ fn to_gui_status(status: serde_json::Value) -> GuiOrchestratorStatus {
             .get("attention_budget")
             .cloned()
             .filter(|v| !v.is_null()),
+        file_locks: status
+            .get("file_locks")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .map(normalize_file_lock)
+            .collect(),
+        resource_locks: status
+            .get("resource_locks")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .map(normalize_resource_lock)
+            .collect(),
+        transport_mode: get_opt_str(&status, "transport_mode"),
     }
 }
 
@@ -439,17 +670,37 @@ pub(crate) async fn gamify_alerts<B: crate::remote::calls::BackendCalls>(
         .collect()
 }
 
+async fn load_orchestrator_status(
+    daemon: &PersistentDaemon,
+    backend: &crate::remote::backend::BackendState,
+) -> Result<GuiOrchestratorStatus, String> {
+    let active = backend.current().await;
+    let mut gui = match &active {
+        crate::remote::backend::Backend::Remote(_) => {
+            let status = fetch_remote_orchestrator_status(&active).await?;
+            let mut gui = to_gui_status(status);
+            gui.transport_mode = Some("remote_gateway".to_string());
+            gui
+        }
+        crate::remote::backend::Backend::Local(_) => {
+            let status = daemon_status(daemon).await?;
+            let mut gui = to_gui_status(status);
+            if gui.peers.is_empty() {
+                enrich_mesh_from_tool(&mut gui, daemon).await;
+            }
+            gui
+        }
+    };
+    gui.alerts = gamify_alerts(&active).await;
+    Ok(gui)
+}
+
 #[tauri::command]
 pub async fn get_orchestrator_status(
     daemon: tauri::State<'_, Arc<PersistentDaemon>>,
     backend: tauri::State<'_, Arc<crate::remote::backend::BackendState>>,
 ) -> Result<serde_json::Value, String> {
-    let status = daemon_status(&daemon).await?;
-    let mut gui = to_gui_status(status);
-    if gui.peers.is_empty() {
-        enrich_mesh_from_tool(&mut gui, &daemon).await;
-    }
-    gui.alerts = gamify_alerts(&backend.current().await).await;
+    let gui = load_orchestrator_status(&daemon, &backend).await?;
     serde_json::to_value(gui).map_err(|e| e.to_string())
 }
 
@@ -458,12 +709,7 @@ pub async fn get_orchestrator_status_bin(
     daemon: tauri::State<'_, Arc<PersistentDaemon>>,
     backend: tauri::State<'_, Arc<crate::remote::backend::BackendState>>,
 ) -> Result<tauri::ipc::Response, String> {
-    let status = daemon_status(&daemon).await?;
-    let mut gui = to_gui_status(status);
-    if gui.peers.is_empty() {
-        enrich_mesh_from_tool(&mut gui, &daemon).await;
-    }
-    gui.alerts = gamify_alerts(&backend.current().await).await;
+    let gui = load_orchestrator_status(&daemon, &backend).await?;
     let bytes = rmp_serde::to_vec_named(&gui).map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(bytes))
 }
@@ -1104,5 +1350,190 @@ mod gui_status_tests {
         );
         assert!(gamify_alerts(&denied).await.is_empty());
         assert!(gamify_alerts(&FakeBackend::new()).await.is_empty());
+    }
+
+    #[test]
+    fn to_gui_status_maps_attribution_locks_and_transport_mode() {
+        let raw = serde_json::json!({
+            "agent_count": 2,
+            "total_queued": 3,
+            "total_in_progress": 1,
+            "total_completed": 5,
+            "total_doubted": 0,
+            "transport_mode": "local_daemon",
+            "file_locks": [
+                { "path": "repo-x::src/lib.rs", "holder": 1 },
+                { "path": "src/main.rs", "agent_id": 3 },
+                { "repository_id": "keep-me", "path": "a::b.rs", "holder": 4 }
+            ],
+            "resource_locks": [
+                { "resource": "cargo-build", "holder": 2 },
+                { "resource_id": "db://obs/1", "agent_id": 5 }
+            ],
+            "agents": [
+                {
+                    "id": 1,
+                    "name": "Alpha",
+                    "project_id": "proj-1",
+                    "repository_id": "repo-1",
+                    "session_id": "sess-1",
+                    "task_id": "task-42",
+                    "parent_agent_id": 9
+                },
+                {
+                    "id": 2,
+                    "name": "Beta",
+                    "agent_session_id": "sess-legacy",
+                    "task_id": 77
+                }
+            ]
+        });
+        let gui = to_gui_status(raw);
+        assert_eq!(gui.transport_mode.as_deref(), Some("local_daemon"));
+        assert_eq!(
+            gui.file_locks,
+            vec![
+                serde_json::json!({ "repository_id": "repo-x", "path": "src/lib.rs", "holder": 1, "agent_id": 1 }),
+                serde_json::json!({ "path": "src/main.rs", "agent_id": 3, "holder": 3 }),
+                serde_json::json!({ "repository_id": "keep-me", "path": "a::b.rs", "holder": 4, "agent_id": 4 })
+            ]
+        );
+        assert_eq!(
+            gui.resource_locks,
+            vec![
+                serde_json::json!({ "resource": "cargo-build", "holder": 2, "agent_id": 2 }),
+                serde_json::json!({ "resource_id": "db://obs/1", "agent_id": 5, "holder": 5 })
+            ]
+        );
+        assert_eq!(gui.agents.len(), 2);
+        let a1 = &gui.agents[0];
+        assert_eq!(a1.project_id.as_deref(), Some("proj-1"));
+        assert_eq!(a1.repository_id.as_deref(), Some("repo-1"));
+        assert_eq!(a1.session_id.as_deref(), Some("sess-1"));
+        assert_eq!(a1.task_id.as_deref(), Some("task-42"));
+        assert_eq!(a1.parent_agent_id, Some(9));
+        let a2 = &gui.agents[1];
+        assert_eq!(a2.project_id, None);
+        assert_eq!(a2.repository_id, None);
+        assert_eq!(a2.session_id.as_deref(), Some("sess-legacy"));
+        assert_eq!(a2.task_id.as_deref(), Some("77"));
+        assert_eq!(a2.parent_agent_id, None);
+
+        let a2_json = serde_json::to_value(a2).expect("serialize agent summary");
+        assert!(a2_json.get("project_id").is_none());
+        assert!(a2_json.get("repository_id").is_none());
+        assert!(a2_json.get("parent_agent_id").is_none());
+    }
+
+    #[test]
+    fn to_gui_status_defaults_missing_locks_and_omits_transport_mode() {
+        let raw = serde_json::json!({
+            "agent_count": 0,
+            "total_queued": 0,
+            "total_in_progress": 0,
+            "total_completed": 0,
+            "total_doubted": 0
+        });
+        let gui = to_gui_status(raw);
+        assert!(gui.file_locks.is_empty());
+        assert!(gui.resource_locks.is_empty());
+        assert_eq!(gui.transport_mode, None);
+        let val = serde_json::to_value(&gui).expect("serialize");
+        assert_eq!(val["file_locks"], serde_json::json!([]));
+        assert_eq!(val["resource_locks"], serde_json::json!([]));
+        assert!(val.get("transport_mode").is_none());
+    }
+
+    #[test]
+    fn extract_offset_reads_only_durable_op_id() {
+        let replay = serde_json::json!({
+            "replay": true,
+            "op_id": 42,
+            "id": 7,
+            "agent_id": 1
+        });
+        assert_eq!(extract_offset(&replay), Some(42));
+
+        let replay_only = serde_json::json!({ "replay": true, "op_id": 19 });
+        assert_eq!(extract_offset(&replay_only), Some(19));
+
+        let live = serde_json::json!({ "id": 12, "timestamp_ms": 0 });
+        assert_eq!(extract_offset(&live), None);
+
+        let none = serde_json::json!({ "replay": true, "kind": null });
+        assert_eq!(extract_offset(&none), None);
+    }
+
+    #[test]
+    fn next_remote_status_backoff_doubles_and_caps_at_30s() {
+        let d1 = STREAM_RECONNECT_BACKOFF;
+        let d2 = next_remote_status_backoff(d1);
+        let d3 = next_remote_status_backoff(d2);
+        let d4 = next_remote_status_backoff(d3);
+        let d5 = next_remote_status_backoff(d4);
+        let d6 = next_remote_status_backoff(d5);
+        assert_eq!(d1, std::time::Duration::from_secs(2));
+        assert_eq!(d2, std::time::Duration::from_secs(4));
+        assert_eq!(d3, std::time::Duration::from_secs(8));
+        assert_eq!(d4, std::time::Duration::from_secs(16));
+        assert_eq!(d5, std::time::Duration::from_secs(30));
+        assert_eq!(d6, std::time::Duration::from_secs(30));
+    }
+
+    #[tokio::test]
+    async fn fetch_remote_orchestrator_status_prefers_daemon_snapshot_or_normalizes_counts() {
+        use crate::remote::calls::fake::FakeBackend;
+        let with_daemon = FakeBackend::new().on_tool(
+            "vox_orchestrator_status",
+            Ok(serde_json::json!({
+                "success": true,
+                "data": {
+                    "agent_count": 1,
+                    "in_progress": 0,
+                    "completed": 0,
+                    "daemon_orch_status": {
+                        "agent_count": 2,
+                        "total_queued": 4,
+                        "total_in_progress": 1,
+                        "total_completed": 8,
+                        "total_doubted": 0,
+                        "agents": []
+                    }
+                }
+            })),
+        );
+        let mut gui = to_gui_status(
+            fetch_remote_orchestrator_status(&with_daemon)
+                .await
+                .expect("daemon payload"),
+        );
+        gui.transport_mode = Some("remote_gateway".to_string());
+        assert_eq!(gui.agent_count, 2);
+        assert_eq!(gui.total_queued, 4);
+        assert_eq!(gui.total_in_progress, 1);
+        assert_eq!(gui.total_completed, 8);
+        assert_eq!(gui.transport_mode.as_deref(), Some("remote_gateway"));
+
+        let fallback = FakeBackend::new().on_tool(
+            "vox_orchestrator_status",
+            Ok(serde_json::json!({
+                "success": true,
+                "data": {
+                    "agent_count": 1,
+                    "in_progress": 2,
+                    "completed": 9,
+                    "agents": [{ "id": 1, "name": "Worker", "queued": 3 }]
+                }
+            })),
+        );
+        let gui_fallback = to_gui_status(
+            fetch_remote_orchestrator_status(&fallback)
+                .await
+                .expect("fallback payload"),
+        );
+        assert_eq!(gui_fallback.agent_count, 1);
+        assert_eq!(gui_fallback.total_queued, 3);
+        assert_eq!(gui_fallback.total_in_progress, 2);
+        assert_eq!(gui_fallback.total_completed, 9);
     }
 }

@@ -94,13 +94,13 @@ export function RepositoryProbeGrid({
         {(probeFilter === 'all' || probeFilter === 'vcs') && (
           <button
             type="button"
-            aria-label="Inspect VCS Status (vox vcs status)"
+            aria-label="Inspect VCS Status (vox repo status)"
             className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
             disabled={busy}
-            onClick={() => void runAction('VCS status', ['vcs', 'status'])}
+            onClick={() => void runAction('VCS status', ['repo', 'status'])}
           >
             <span>Inspect VCS Status</span>
-            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox vcs status</span>
+            <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox repo status</span>
           </button>
         )}
         {(probeFilter === 'all' || probeFilter === 'ops') && (

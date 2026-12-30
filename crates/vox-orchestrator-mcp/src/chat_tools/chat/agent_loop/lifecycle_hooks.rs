@@ -124,9 +124,15 @@ pub fn evaluate_pre_tool_use_hook_for_mode(
     args: &serde_json::Value,
     permission_mode: Option<&str>,
 ) -> HookDecision {
+    let is_plan_mode = permission_mode.is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"));
+    let effective_mode = if is_plan_mode {
+        Some("plan")
+    } else {
+        permission_mode
+    };
     if let Some(mode) =
         vox_orchestrator::subagent_dispatch::ExecutionPrivilegeMode::for_permission_wire(
-            permission_mode,
+            effective_mode,
         )
         && mode.strips(tool_name)
     {
@@ -135,6 +141,34 @@ pub fn evaluate_pre_tool_use_hook_for_mode(
                 "PreToolUse hook blocked `{tool_name}`: the lead orchestrator has no Edit/Write; delegate the change to a leaf worker."
             ),
         };
+    }
+    if is_plan_mode {
+        let canonical = crate::tool_aliases::canonical_tool_name(tool_name);
+        let is_mutating_or_shell = crate::permission_modes::RISK_CLASSES
+            .iter()
+            .any(|rc| rc.tool == canonical)
+            || crate::scope_guard::WRITE_TOOLS.contains(&canonical)
+            || vox_orchestrator::oversight::floor::FILE_WRITE_TOOLS.contains(&canonical)
+            || vox_orchestrator::oversight::floor::SHELL_COMMAND_TOOLS.contains(&canonical)
+            || vox_orchestrator::oversight::floor::POLICY_GRANT_TOOLS.contains(&canonical)
+            || vox_orchestrator::oversight::floor::HISTORY_REWRITE_TOOLS.contains(&canonical)
+            || vox_orchestrator::oversight::floor::EXTERNAL_EFFECT_TOOLS.contains(&canonical)
+            || matches!(
+                canonical,
+                "vox_project_capsule_upsert"
+                    | "vox_jj_op_restore"
+                    | "vox_plan"
+                    | "vox_run_tests"
+                    | "vox_plan_node_upsert"
+                    | "vox_plan_nodes_approve"
+            );
+        if is_mutating_or_shell {
+            return HookDecision::Block {
+                reason: format!(
+                    "PreToolUse hook blocked `{canonical}`: read-only plan mode forbids mutating, shell, external-effect, and destructive tools."
+                ),
+            };
+        }
     }
     evaluate_pre_tool_use_hook(tool_name, args)
 }
@@ -1625,5 +1659,44 @@ mod tests {
             canonicalize_workspace_command("pnpm --dir crates/vox-gui/ui test -- --run App.test")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn plan_mode_blocks_risk_classes_write_tools_shell_tools_and_case_variants() {
+        let args = json!({"path": "src/lib.rs", "command": "echo hi"});
+        for mode in [Some("plan"), Some(" PLAN "), Some("Plan")] {
+            for rc in crate::permission_modes::RISK_CLASSES {
+                assert!(
+                    matches!(
+                        evaluate_pre_tool_use_hook_for_mode(rc.tool, &args, mode),
+                        HookDecision::Block { .. }
+                    ),
+                    "mode {mode:?} must block RISK_CLASSES tool {}",
+                    rc.tool
+                );
+            }
+            for tool in crate::scope_guard::WRITE_TOOLS
+                .iter()
+                .chain(vox_orchestrator::oversight::floor::FILE_WRITE_TOOLS.iter())
+                .chain(vox_orchestrator::oversight::floor::SHELL_COMMAND_TOOLS.iter())
+                .chain(["vox_project_capsule_upsert", "vox_jj_op_restore"].iter())
+            {
+                assert!(
+                    matches!(
+                        evaluate_pre_tool_use_hook_for_mode(tool, &args, mode),
+                        HookDecision::Block { .. }
+                    ),
+                    "mode {mode:?} must block {tool}"
+                );
+            }
+            assert!(matches!(
+                evaluate_pre_tool_use_hook_for_mode(
+                    "vox_read_file",
+                    &json!({"path": "Cargo.toml"}),
+                    mode
+                ),
+                HookDecision::Allow { .. }
+            ));
+        }
     }
 }

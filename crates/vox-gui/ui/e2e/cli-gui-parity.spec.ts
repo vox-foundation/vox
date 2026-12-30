@@ -47,10 +47,10 @@ test.describe('CLI ↔ GUI parity and surface honesty (v12.5)', () => {
     await expect(page.getByTestId('explorer-parity-strip')).toBeVisible({ timeout: 15_000 });
   });
 
-  test('harness-health renders GUI ↔ CLI Claims Audit card', async ({ page }) => {
+  test('harness-health renders GUI <-> CLI Claims Audit card', async ({ page }) => {
     await page.goto('/#view=harness-health');
     await page.waitForSelector('nav', { timeout: 20_000 });
     await page.getByRole('tab', { name: 'Code Audits & CI' }).click();
-    await expect(page.getByText('GUI ↔ CLI Claims Audit')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('GUI <-> CLI Claims Audit')).toBeVisible({ timeout: 15_000 });
   });
 });

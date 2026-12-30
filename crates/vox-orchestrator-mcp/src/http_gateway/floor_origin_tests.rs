@@ -187,3 +187,165 @@ fn gateway_cannot_approve_floored_park() {
         .join()
         .expect("join");
 }
+
+#[test]
+fn call_tool_json_with_role_grants_human_remote_operator_only_for_authed_write() {
+    use super::AccessRole;
+    use super::rpc_tools::call_tool_json_with_role;
+
+    std::thread::Builder::new()
+        .name("call_tool_json_with_role_operator_boundary".into())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(async {
+                    let state = ServerState::new_test().await;
+
+                    // 1. vox_resolve_approval: only authenticated AccessRole::Write resolves a floored park.
+                    let (approval_id, rx) = state.pending_approvals.register(
+                        "vox_mesh_dispatch".to_string(),
+                        "[floor:external_effect] vox_mesh_dispatch {}".to_string(),
+                        1_700_000_000_000,
+                    );
+                    let resolve_args = serde_json::json!({
+                        "approval_id": approval_id,
+                        "outcome": "approved",
+                    });
+                    for (role, authenticated, label) in [
+                        (AccessRole::Write, false, "unauthenticated write"),
+                        (AccessRole::Read, true, "authenticated read"),
+                        (AccessRole::Read, false, "unauthenticated read"),
+                    ] {
+                        let resp = call_tool_json_with_role(
+                            &state,
+                            "vox_resolve_approval",
+                            resolve_args.clone(),
+                            role,
+                            authenticated,
+                        )
+                        .await;
+                        assert!(
+                            resp.to_string().contains("FLOOR_SELF_APPROVAL_REFUSED"),
+                            "{label} caller must be refused for vox_resolve_approval, got: {resp}"
+                        );
+                    }
+                    let authed_resolve = call_tool_json_with_role(
+                        &state,
+                        "vox_resolve_approval",
+                        resolve_args,
+                        AccessRole::Write,
+                        true,
+                    )
+                    .await;
+                    assert!(
+                        !authed_resolve
+                            .to_string()
+                            .contains("FLOOR_SELF_APPROVAL_REFUSED"),
+                        "authenticated write caller must resolve floored approval, got: {authed_resolve}"
+                    );
+                    assert_eq!(
+                        rx.await.expect("approval channel resolved"),
+                        vox_orchestrator::ApprovalOutcome::Approved
+                    );
+
+                    // 2. vox_project_capsule_upsert: unauthenticated and Read callers park (no human bypass),
+                    // while authenticated Write bypasses the park and reaches binding validation without writing.
+                    let capsule_args = serde_json::json!({
+                        "project_id": "m2-test-proj",
+                        "slug": "m2-test-proj",
+                        "display_name": "M2 Test Project",
+                        "priority_tier": "foreground_interactive",
+                        "repo_bindings": [{
+                            "repository_id": "m2-repo",
+                            "root_path": "/nonexistent-m2-floor-origin-test-repo",
+                            "access_mode": "workspace_isolated",
+                            "integration_bookmark": "main"
+                        }],
+                        "scoped_instructions": "",
+                        "pinned_kb_shards": [],
+                        "protected_bookmarks": ["main"],
+                        "created_at_ms": 1_700_000_000_000u64,
+                    });
+                    for (role, authenticated, label) in [
+                        (AccessRole::Write, false, "unauthenticated write"),
+                        (AccessRole::Read, true, "authenticated read"),
+                        (AccessRole::Read, false, "unauthenticated read"),
+                    ] {
+                        let st = state.clone();
+                        let args = capsule_args.clone();
+                        let handle = tokio::spawn(async move {
+                            call_tool_json_with_role(
+                                &st,
+                                "vox_project_capsule_upsert",
+                                args,
+                                role,
+                                authenticated,
+                            )
+                            .await
+                        });
+                        let deadline = tokio::time::Instant::now() + vox_config::timeouts::D_15S;
+                        let parked_id = loop {
+                            if let Some(info) = state
+                                .pending_approvals
+                                .list()
+                                .into_iter()
+                                .find(|e| e.tool == "vox_project_capsule_upsert")
+                            {
+                                break info.approval_id;
+                            }
+                            assert!(
+                                tokio::time::Instant::now() < deadline,
+                                "{label} vox_project_capsule_upsert must park for approval"
+                            );
+                            tokio::time::sleep(vox_config::timeouts::D_20MS).await;
+                        };
+                        assert!(
+                            state.pending_approvals.resolve(
+                                &parked_id,
+                                vox_orchestrator::ApprovalOutcome::Rejected,
+                            ),
+                            "{label} parked capsule approval should resolve cleanly"
+                        );
+                        let resp = handle.await.expect("join parked capsule call");
+                        let resp_str = resp.as_str().unwrap_or_default();
+                        assert!(
+                            crate::server_state::tool_json_envelope_is_error(resp_str),
+                            "{label} rejected capsule call should fail, got: {resp}"
+                        );
+                    }
+
+                    let authed_capsule = tokio::time::timeout(
+                        vox_config::timeouts::D_15S,
+                        call_tool_json_with_role(
+                            &state,
+                            "vox_project_capsule_upsert",
+                            capsule_args,
+                            AccessRole::Write,
+                            true,
+                        ),
+                    )
+                    .await
+                    .expect("authenticated write capsule upsert must bypass approval park");
+                    assert!(
+                        !state
+                            .pending_approvals
+                            .list()
+                            .iter()
+                            .any(|e| e.tool == "vox_project_capsule_upsert"),
+                        "authenticated write capsule upsert must not park"
+                    );
+                    assert!(
+                        crate::server_state::tool_json_envelope_is_error(
+                            authed_capsule.as_str().unwrap_or_default()
+                        ),
+                        "nonexistent test repo binding should fail validation without writing: {authed_capsule}"
+                    );
+                })
+        })
+        .expect("spawn")
+        .join()
+        .expect("join");
+}

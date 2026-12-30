@@ -29,6 +29,9 @@ export interface TaskLedgerDeltaEntry {
   priority?: number;
   reason?: string;
   actor?: 'human' | 'llm';
+  origin?: 'hopper' | 'orchestrator' | 'plan';
+  planSessionId?: string | null;
+  sessionId?: string | null;
 }
 
 export interface TaskLedgerSnapshot {
@@ -38,6 +41,7 @@ export interface TaskLedgerSnapshot {
 }
 
 export interface TaskLedgerDeltaEventDetail {
+  scopeKey: string;
   delta: TaskLedgerDeltaEntry | null;
   entry: TaskLedgerDeltaEntry | null;
   snapshot: TaskLedgerSnapshot;
@@ -45,39 +49,75 @@ export interface TaskLedgerDeltaEventDetail {
 
 export const TASK_LEDGER_DELTA_EVENT = 'vox:task-ledger-delta';
 
-let currentRev = 1;
-let lastAckedRev = 1;
-let pendingDeltas: TaskLedgerDeltaEntry[] = [];
+interface LedgerScopeState {
+  currentRev: number;
+  lastAckedRev: number;
+  pendingDeltas: TaskLedgerDeltaEntry[];
+}
 
-export function getTaskLedgerSnapshot(): TaskLedgerSnapshot {
+export function makeTaskLedgerScopeKey(
+  projectId?: string | null,
+  sessionId?: string | null,
+): string {
+  return `${projectId?.trim() || 'default'}::${sessionId?.trim() || 'default'}`;
+}
+
+const scopeStates = new Map<string, LedgerScopeState>();
+let activeScopeKey = makeTaskLedgerScopeKey();
+
+function getOrCreateScopeState(scopeKey: string): LedgerScopeState {
+  let state = scopeStates.get(scopeKey);
+  if (!state) {
+    state = { currentRev: 1, lastAckedRev: 1, pendingDeltas: [] };
+    scopeStates.set(scopeKey, state);
+  }
+  return state;
+}
+
+export function setActiveTaskLedgerScope(
+  projectId?: string | null,
+  sessionId?: string | null,
+): string {
+  activeScopeKey = makeTaskLedgerScopeKey(projectId, sessionId);
+  getOrCreateScopeState(activeScopeKey);
+  return activeScopeKey;
+}
+
+export function getTaskLedgerSnapshot(
+  scopeKey: string = activeScopeKey,
+): TaskLedgerSnapshot {
+  const state = getOrCreateScopeState(scopeKey);
   return {
-    rev: currentRev,
-    lastAckedRev,
-    pendingDeltas: [...pendingDeltas],
+    rev: state.currentRev,
+    lastAckedRev: state.lastAckedRev,
+    pendingDeltas: [...state.pendingDeltas],
   };
 }
 
 export function recordTaskLedgerOp(
   op: Omit<TaskLedgerDeltaEntry, 'rev' | 'tsMs' | 'summary'> & { summary?: string },
+  scopeKey: string = activeScopeKey,
 ): TaskLedgerDeltaEntry {
-  currentRev += 1;
+  const state = getOrCreateScopeState(scopeKey);
+  state.currentRev += 1;
   const computedSummary =
     op.summary ??
     `${op.kind} ${op.taskId}${op.title ? ` "${op.title}"` : ''}${op.status ? ` -> ${op.status}` : ''}${op.priority != null ? ` (P${op.priority})` : ''}`;
   const entry: TaskLedgerDeltaEntry = {
     ...op,
     summary: computedSummary,
-    rev: currentRev,
+    rev: state.currentRev,
     tsMs: Date.now(),
   };
-  pendingDeltas = [...pendingDeltas.slice(-24), entry];
+  state.pendingDeltas = [...state.pendingDeltas.slice(-24), entry];
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent<TaskLedgerDeltaEventDetail>(TASK_LEDGER_DELTA_EVENT, {
         detail: {
+          scopeKey,
           delta: entry,
           entry,
-          snapshot: getTaskLedgerSnapshot(),
+          snapshot: getTaskLedgerSnapshot(scopeKey),
         },
       }),
     );
@@ -95,14 +135,24 @@ export function formatTaskLedgerDeltaBlock(snapshot = getTaskLedgerSnapshot()): 
   return `<task_ledger_delta base_rev="${snapshot.lastAckedRev}" head_rev="${snapshot.rev}">\n${lines.join('\n')}\n</task_ledger_delta>`;
 }
 
-export function acknowledgeTaskLedgerDeltas(): TaskLedgerSnapshot {
-  lastAckedRev = currentRev;
-  pendingDeltas = [];
-  const snap = getTaskLedgerSnapshot();
+export function acknowledgeTaskLedgerDeltas(
+  upToRev?: number,
+  scopeKey: string = activeScopeKey,
+): TaskLedgerSnapshot {
+  const state = getOrCreateScopeState(scopeKey);
+  if (upToRev != null) {
+    state.lastAckedRev = Math.max(state.lastAckedRev, upToRev);
+    state.pendingDeltas = state.pendingDeltas.filter((entry) => entry.rev > upToRev);
+  } else {
+    state.lastAckedRev = state.currentRev;
+    state.pendingDeltas = [];
+  }
+  const snap = getTaskLedgerSnapshot(scopeKey);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent<TaskLedgerDeltaEventDetail>(TASK_LEDGER_DELTA_EVENT, {
         detail: {
+          scopeKey,
           delta: null,
           entry: null,
           snapshot: snap,
@@ -114,7 +164,6 @@ export function acknowledgeTaskLedgerDeltas(): TaskLedgerSnapshot {
 }
 
 export function __resetTaskLedgerForTests(): void {
-  currentRev = 1;
-  lastAckedRev = 1;
-  pendingDeltas = [];
+  scopeStates.clear();
+  activeScopeKey = makeTaskLedgerScopeKey();
 }

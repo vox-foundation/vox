@@ -304,7 +304,7 @@ impl KbScopeMask {
 }
 
 /// Real-time persisted session chat posture (`gui.chat_posture.<session_id>` / `gui.chat_posture.default`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PersistedSessionChatPosture {
     #[serde(default)]
     pub clutch: Option<String>,
@@ -336,6 +336,10 @@ pub(crate) struct PersistedSessionChatPosture {
     pub target_profile: Option<String>,
     #[serde(default)]
     pub spoke_policy: Option<String>,
+    #[serde(default)]
+    pub sampling_temp: Option<f64>,
+    #[serde(default)]
+    pub grounding_floor: Option<u8>,
 }
 pub(crate) async fn load_persisted_session_chat_posture(
     state: &ServerState,
@@ -379,10 +383,11 @@ pub(crate) async fn persist_session_chat_posture(
         let _ = db
             .set_user_preference("local_user", &key, &serialized)
             .await;
+    } else {
+        let _ = db
+            .set_user_preference("local_user", "gui.chat_posture.default", &serialized)
+            .await;
     }
-    let _ = db
-        .set_user_preference("local_user", "gui.chat_posture.default", &serialized)
-        .await;
 }
 
 /// Formats a concise governance directive when composer `mode`, `oversight_level`, or `dry_run` is set.
@@ -615,5 +620,72 @@ mod tests {
         let parsed: PersistedSessionChatPosture = serde_json::from_str(&raw).expect("deserialize");
         assert_eq!(parsed.research_mode.as_deref(), Some("deep"));
         assert_eq!(parsed.domain_mode.as_deref(), Some("scholarly"));
+    }
+
+    #[test]
+    fn persisted_posture_roundtrips_sampling_temp_and_grounding_floor() {
+        let posture = PersistedSessionChatPosture {
+            sampling_temp: Some(0.35),
+            grounding_floor: Some(80),
+            ..Default::default()
+        };
+        let raw = serde_json::to_string(&posture).expect("serialize");
+        let parsed: PersistedSessionChatPosture = serde_json::from_str(&raw).expect("deserialize");
+        assert_eq!(parsed.sampling_temp, Some(0.35));
+        assert_eq!(parsed.grounding_floor, Some(80));
+
+        let legacy: PersistedSessionChatPosture =
+            serde_json::from_str(r#"{"clutch":"free"}"#).expect("deserialize legacy");
+        assert_eq!(legacy.sampling_temp, None);
+        assert_eq!(legacy.grounding_floor, None);
+    }
+
+    #[tokio::test]
+    async fn persist_session_chat_posture_does_not_clobber_default_for_named_session() {
+        let db = vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+            .await
+            .expect("open in-memory db");
+        let state = ServerState::new_test()
+            .await
+            .with_db_initialized(std::sync::Arc::new(db))
+            .await;
+        let default_posture = PersistedSessionChatPosture {
+            tier: Some("auto".to_string()),
+            sampling_temp: Some(0.7),
+            grounding_floor: Some(50),
+            ..Default::default()
+        };
+        persist_session_chat_posture(&state, None, &default_posture).await;
+
+        let session_posture = PersistedSessionChatPosture {
+            tier: Some("local".to_string()),
+            sampling_temp: Some(0.2),
+            grounding_floor: Some(90),
+            ..Default::default()
+        };
+        persist_session_chat_posture(&state, Some("sess-named"), &session_posture).await;
+
+        assert_eq!(
+            load_persisted_session_chat_posture(&state, Some("sess-named")).await,
+            session_posture
+        );
+        assert_eq!(
+            load_persisted_session_chat_posture(&state, None).await,
+            default_posture
+        );
+        assert_eq!(
+            load_persisted_session_chat_posture(&state, Some("sess-other")).await,
+            default_posture
+        );
+
+        let blank_override = PersistedSessionChatPosture {
+            tier: Some("cloud".to_string()),
+            ..Default::default()
+        };
+        persist_session_chat_posture(&state, Some("   "), &blank_override).await;
+        assert_eq!(
+            load_persisted_session_chat_posture(&state, None).await,
+            blank_override
+        );
     }
 }

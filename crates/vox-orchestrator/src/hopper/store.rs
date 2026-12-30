@@ -28,6 +28,8 @@ pub enum HopperError {
     NotFound(String),
     #[error("item is in terminal state and cannot be modified")]
     Terminal,
+    #[error("storage error: {0}")]
+    Storage(String),
 }
 
 // ── Mesh replication input ──────────────────────────────────────────────────────
@@ -68,6 +70,37 @@ pub trait HopperIntake: Send + Sync {
         session_id: Option<String>,
         resource_id: Option<String>,
     ) -> IntakeItem;
+
+    /// Submit a new intake item with optional resource and project/repository scope.
+    ///
+    /// Provided method forwarding to [`HopperIntake::submit_with_resource`] and
+    /// attaching `project_id` / `repository_id` when supported.
+    #[allow(clippy::too_many_arguments)]
+    async fn submit_with_scope(
+        &self,
+        intent: String,
+        affinity_hints: Vec<String>,
+        priority_hint: PriorityHint,
+        source: IntakeSource,
+        session_id: Option<String>,
+        resource_id: Option<String>,
+        project_id: Option<String>,
+        repository_id: Option<String>,
+    ) -> IntakeItem {
+        let mut item = self
+            .submit_with_resource(
+                intent,
+                affinity_hints,
+                priority_hint,
+                source,
+                session_id,
+                resource_id,
+            )
+            .await;
+        item.project_id = project_id;
+        item.repository_id = repository_id;
+        item
+    }
 
     /// Submit a new intake item without a resource requirement.
     ///
@@ -195,6 +228,35 @@ impl HopperIntake for SwappableHopper {
                 source,
                 session_id,
                 resource_id,
+            )
+            .await
+    }
+
+    async fn submit_with_scope(
+        &self,
+        intent: String,
+        affinity_hints: Vec<String>,
+        priority_hint: PriorityHint,
+        source: IntakeSource,
+        session_id: Option<String>,
+        resource_id: Option<String>,
+        project_id: Option<String>,
+        repository_id: Option<String>,
+    ) -> IntakeItem {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner
+            .submit_with_scope(
+                intent,
+                affinity_hints,
+                priority_hint,
+                source,
+                session_id,
+                resource_id,
+                project_id,
+                repository_id,
             )
             .await
     }
@@ -345,8 +407,34 @@ impl HopperIntake for InMemoryHopper {
         session_id: Option<String>,
         resource_id: Option<String>,
     ) -> IntakeItem {
+        self.submit_with_scope(
+            intent,
+            affinity_hints,
+            priority_hint,
+            source,
+            session_id,
+            resource_id,
+            None,
+            None,
+        )
+        .await
+    }
+
+    async fn submit_with_scope(
+        &self,
+        intent: String,
+        affinity_hints: Vec<String>,
+        priority_hint: PriorityHint,
+        source: IntakeSource,
+        session_id: Option<String>,
+        resource_id: Option<String>,
+        project_id: Option<String>,
+        repository_id: Option<String>,
+    ) -> IntakeItem {
         let mut item = IntakeItem::new(intent, affinity_hints, priority_hint, source, session_id);
         item.resource_id = resource_id;
+        item.project_id = project_id;
+        item.repository_id = repository_id;
 
         self.bus.emit(AgentEventKind::HopperItemAdmitted {
             item_id: item.item_id.clone(),
@@ -764,6 +852,49 @@ mod tests {
         let inner_inbox = inner.inbox().await;
         assert_eq!(inner_inbox.len(), 1);
         assert_eq!(inner_inbox[0].resource_id.as_deref(), Some("db://orders/1"));
+    }
+
+    #[tokio::test]
+    async fn submit_with_scope_persists_project_and_repository_in_memory_and_swappable() {
+        let inner = Arc::new(InMemoryHopper::headless());
+        let item = inner
+            .submit_with_scope(
+                "scoped".into(),
+                vec![],
+                PriorityHint::Normal,
+                IntakeSource::Developer,
+                Some("chat-s2".into()),
+                Some("res-1".into()),
+                Some("proj-alpha".into()),
+                Some("repo-beta".into()),
+            )
+            .await;
+        assert_eq!(item.project_id.as_deref(), Some("proj-alpha"));
+        assert_eq!(item.repository_id.as_deref(), Some("repo-beta"));
+        assert_eq!(item.orch_task_id, None);
+        let inbox = inner.inbox().await;
+        assert_eq!(inbox[0].project_id.as_deref(), Some("proj-alpha"));
+        assert_eq!(inbox[0].repository_id.as_deref(), Some("repo-beta"));
+
+        let swappable = SwappableHopper::new(inner.clone());
+        let item2 = swappable
+            .submit_with_scope(
+                "scoped-swappable".into(),
+                vec![],
+                PriorityHint::Urgent,
+                IntakeSource::Developer,
+                None,
+                None,
+                Some("proj-gamma".into()),
+                Some("repo-delta".into()),
+            )
+            .await;
+        assert_eq!(item2.project_id.as_deref(), Some("proj-gamma"));
+        assert_eq!(item2.repository_id.as_deref(), Some("repo-delta"));
+        let inner_inbox = inner.inbox().await;
+        assert_eq!(inner_inbox.len(), 2);
+        assert_eq!(inner_inbox[1].project_id.as_deref(), Some("proj-gamma"));
+        assert_eq!(inner_inbox[1].repository_id.as_deref(), Some("repo-delta"));
     }
 
     #[tokio::test]

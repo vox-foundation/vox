@@ -5,11 +5,15 @@ import { ChatTranscript, ChatExampleQuestionCards } from './ChatTranscript';
 import type { StreamItem } from '../../../types/dashboard';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icons';
+import { VoxSelect } from '../../ui/Select';
 import {
   ChatExecutionRail,
   countCompletedTurns,
-  DEFAULT_SESSION_CONTEXT_PINS,
   type ChatExecutionTask,
+  type ChatFileLockRow,
+  type ChatLiveAgentRow,
+  type ChatResourceLockRow,
+  type ChatTransportMode,
   type SessionContextPin,
 } from './ChatExecutionRail';
 import type { RailRouting } from '../../../lib/routingSummary';
@@ -19,10 +23,22 @@ import {
   mergeAgentPlanNodes,
   type StickyRegistry,
 } from '../../../lib/taskStickyMerge';
-import { invokeCmd, listPlanNodes, termSessionList, termSessionOpen } from '../../../transport';
+import {
+  getSessionContextPins,
+  invokeCmd,
+  listPlanNodes,
+  setSessionContextPins,
+  termSessionList,
+  termSessionOpen,
+} from '../../../transport';
+import { useProjectTabs } from '../../project-tabs/ProjectTabContext';
 import { labelForNavKey } from '../../../lib/navigation';
 import { WORKBENCH_TABBAR_TRAILING_SLOT_ID } from '../../../lib/domIds';
-import type { ChatMessage } from '../../../lib/chatCorrelation';
+import type {
+  ChatMessage,
+  TurnCompactionAudit,
+  TurnPostureAudit,
+} from '../../../lib/chatCorrelation';
 import type { AttentionBudgetSnapshot, Toast } from '../../../types/tauri';
 import { AttentionBudgetMeter } from '../AttentionBudgetMeter';
 import { SecretaryToast } from './SecretaryToast';
@@ -402,6 +418,7 @@ interface ChatSurfaceProps {
   pushToast: (t: Toast) => void;
   onNavigate?: (viewKey: string) => void;
   messages?: ChatMessage[];
+  projectId?: string | null;
   activeSessionId?: string;
   onSessionChange?: (sessionId: string) => void;
   tasks?: ChatExecutionTask[];
@@ -430,12 +447,41 @@ interface ChatSurfaceProps {
   onExcludeSkill?: (skillId: string) => void;
   /** Optional lazy factory rendering any registered surface inside a Chat dock pane. */
   renderDockableSurface?: (viewKey: string) => React.ReactNode;
+  /** Optional turn-level compaction audit receipt forwarded to Execution Rail. */
+  compactionAudit?: TurnCompactionAudit | null;
+  /** Optional turn-level posture audit receipt forwarded to Execution Rail. */
+  postureAudit?: TurnPostureAudit | null;
+  /** Active target repository id for this session's project capsule. */
+  activeRepoId?: string | null;
+  /** Available repositories attached to the active project capsule. */
+  capsuleRepos?: readonly { repository_id: string; access_mode: string }[];
+  /** Switches the active target repository inside the project capsule. */
+  onSelectRepo?: (repositoryId: string) => void;
+  /** Inline rename handler for the active chat session title. */
+  onRenameSession?: (sessionId: string, title: string) => void | Promise<boolean>;
+  /** Real title for the active chat session (from `chatSessionsApi.sessions`). */
+  activeSessionTitle?: string | null;
+  /** Optional initial visibility for the compact KB Context Inspector drawer. */
+  defaultKbInspectorOpen?: boolean;
+  /** Active orchestrator agents surfaced in Execution Rail Live Activity & Locks. */
+  liveAgents?: readonly ChatLiveAgentRow[];
+  /** Active file locks surfaced in Execution Rail Live Activity & Locks. */
+  fileLocks?: readonly ChatFileLockRow[];
+  /** Active resource locks surfaced in Execution Rail Live Activity & Locks. */
+  resourceLocks?: readonly ChatResourceLockRow[];
+  /** Live transport mode pill surfaced in Execution Rail Live Activity & Locks. */
+  transportMode?: ChatTransportMode;
+  /** Pause handler keyed by numeric agent id. */
+  onPauseAgent?: (agentId: number) => void;
+  /** Resume handler keyed by numeric agent id. */
+  onResumeAgent?: (agentId: number) => void;
 }
 
 export function ChatSurface({
   pushToast,
   onNavigate,
   messages = [],
+  projectId,
   activeSessionId,
   onSessionChange,
   tasks = [],
@@ -457,14 +503,134 @@ export function ChatSurface({
   activeSkillId,
   onExcludeSkill,
   renderDockableSurface,
+  compactionAudit,
+  postureAudit,
+  activeRepoId,
+  capsuleRepos,
+  onSelectRepo,
+  onRenameSession,
+  activeSessionTitle,
+  defaultKbInspectorOpen = false,
+  liveAgents,
+  fileLocks,
+  resourceLocks,
+  transportMode,
+  onPauseAgent,
+  onResumeAgent,
 }: ChatSurfaceProps) {
+  const { activeProjectId } = useProjectTabs();
+  const effectiveProjectId = projectId ?? activeProjectId ?? null;
   // Task 9: session switching lives in the global Sidebar
   // (SessionSidebarSection) now, backed by App.tsx's single owning call to
   // useChatSessions. ChatSurface no longer needs session CRUD locally.
   const [secretaryToast, setSecretaryToast] = useState<SecretaryProposedPayload | null>(null);
   const activeId = activeSessionId ?? '';
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
+  const [titleOverrideBySession, setTitleOverrideBySession] = useState<Record<string, string>>({});
+  const skipBlurCommitRef = useRef(false);
+  const displaySessionTitle =
+    (activeId && titleOverrideBySession[activeId]) ||
+    activeSessionTitle?.trim() ||
+    activeId ||
+    'Active Session';
+
+  useEffect(() => {
+    setEditingTitle(false);
+    setTitleDraft('');
+    skipBlurCommitRef.current = false;
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!activeId || !activeSessionTitle) return;
+    setTitleOverrideBySession((prev) => {
+      if (!(activeId in prev)) return prev;
+      const next = { ...prev };
+      // toestub-ignore(vox/ui/layout-and-perf-hazards) -- shallow-clone key removal (not V8 dictionary-mode hot path)
+      delete next[activeId];
+      return next;
+    });
+  }, [activeId, activeSessionTitle]);
+
+  const startTitleEdit = useCallback(() => {
+    if (!activeId || !onRenameSession) return;
+    skipBlurCommitRef.current = false;
+    setTitleDraft(displaySessionTitle);
+    setEditingTitle(true);
+  }, [activeId, displaySessionTitle, onRenameSession]);
+
+  const commitTitleEdit = useCallback(() => {
+    if (skipBlurCommitRef.current) {
+      skipBlurCommitRef.current = false;
+      return;
+    }
+    const trimmed = titleDraft.trim();
+    setEditingTitle(false);
+    if (!activeId || !onRenameSession || !trimmed || trimmed === displaySessionTitle) return;
+    const targetSessionId = activeId;
+    const hasPrevOverride = Object.prototype.hasOwnProperty.call(
+      titleOverrideBySession,
+      targetSessionId,
+    );
+    const prevOverride = titleOverrideBySession[targetSessionId];
+    setTitleOverrideBySession((prev) => ({ ...prev, [targetSessionId]: trimmed }));
+    const revertOverride = () => {
+      setTitleOverrideBySession((prev) => {
+        if (prev[targetSessionId] !== trimmed) return prev;
+        const next = { ...prev };
+        if (hasPrevOverride && prevOverride !== undefined) {
+          next[targetSessionId] = prevOverride;
+        } else {
+          // toestub-ignore(vox/ui/layout-and-perf-hazards) -- shallow-clone key removal (not V8 dictionary-mode hot path)
+          delete next[targetSessionId];
+        }
+        return next;
+      });
+    };
+    const result = onRenameSession(targetSessionId, trimmed);
+    if (result && typeof (result as Promise<boolean>).then === 'function') {
+      void (result as Promise<boolean>).then(
+        (ok) => {
+          if (ok === false) revertOverride();
+        },
+        () => revertOverride(),
+      );
+    }
+  }, [activeId, displaySessionTitle, onRenameSession, titleDraft, titleOverrideBySession]);
+
+  const cancelTitleEdit = useCallback(() => {
+    skipBlurCommitRef.current = true;
+    setEditingTitle(false);
+    setTitleDraft('');
+  }, []);
+
+  const repoSelectOptions = useMemo(
+    () =>
+      (capsuleRepos ?? []).map((repo) => ({
+        value: repo.repository_id,
+        label:
+          repo.access_mode === 'read_only'
+            ? `${repo.repository_id} (ro)`
+            : repo.repository_id,
+      })),
+    [capsuleRepos],
+  );
+  const resolvedRepoValue = activeRepoId ?? capsuleRepos?.[0]?.repository_id ?? '';
   const [planNodes, setPlanNodes] = useState<PlanNodeView[]>([]);
-  const [taskStickyRegistry, setTaskStickyRegistry] = useState<StickyRegistry>({});
+  const stickyScopeKey = `${effectiveProjectId ?? 'default'}::${activeId || 'default'}::${planSessionId ?? ''}`;
+  const [stickyRegistryByScope, setStickyRegistryByScope] = useState<Record<string, StickyRegistry>>({});
+  const taskStickyRegistry = useMemo(
+    () => stickyRegistryByScope[stickyScopeKey] ?? {},
+    [stickyRegistryByScope, stickyScopeKey],
+  );
+  const setTaskStickyRegistry = useCallback(
+    (next: StickyRegistry) => {
+      setStickyRegistryByScope((prev) => ({ ...prev, [stickyScopeKey]: next }));
+    },
+    [stickyScopeKey],
+  );
   // dockview's `addPanel` captures `params` at call time — it does not track
   // React re-renders. Keep a handle to the ready API so each panel's `node`
   // param can be refreshed whenever the underlying content changes (new
@@ -687,9 +853,16 @@ export function ChatSurface({
   }, [planSessionId, planVersion, taskStickyRegistry]);
 
   useEffect(() => {
+    setSecretaryToast((prev) =>
+      prev && (!activeId || prev.session_id !== activeId) ? null : prev,
+    );
+  }, [activeId]);
+
+  useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     listenSecretaryProposed((payload) => {
+      if (!activeIdRef.current || payload.session_id !== activeIdRef.current) return;
       setSecretaryToast(payload);
     })
       .then((fn) => {
@@ -765,10 +938,22 @@ export function ChatSurface({
       tasks={tasks}
       routing={routing}
       sessionSpentUsd={sessionSpentUsd}
+      projectId={effectiveProjectId}
       sessionId={activeSessionId}
       onOpenRouting={() => setRoutingOpen(true)}
       onNavigate={onNavigate}
       turnsCompleted={countCompletedTurns(messages)}
+      compactionAudit={compactionAudit}
+      postureAudit={postureAudit}
+      activeRepoId={activeRepoId}
+      capsuleRepos={capsuleRepos}
+      onSelectRepo={onSelectRepo}
+      liveAgents={liveAgents}
+      fileLocks={fileLocks}
+      resourceLocks={resourceLocks}
+      transportMode={transportMode}
+      onPauseAgent={onPauseAgent}
+      onResumeAgent={onResumeAgent}
     />
   ) : null;
 
@@ -776,6 +961,8 @@ export function ChatSurface({
     <TaskCockpit
       planSessionId={planSessionId}
       planVersion={planVersion}
+      projectId={effectiveProjectId}
+      sessionId={activeSessionId}
       nodes={planNodes}
       onDiscard={onDiscardPlan}
       alwaysOn
@@ -852,28 +1039,88 @@ export function ChatSurface({
   const [liveKbScope, setLiveKbScope] = useState<'auto' | 'verified' | 'off'>('auto');
   const [liveOversight, setLiveOversight] = useState<string>('balanced');
   const [kbBudgetCap, setKbBudgetCap] = useState<number>(1200);
-  const [kbPins, setKbPins] = useState<SessionContextPin[]>(DEFAULT_SESSION_CONTEXT_PINS);
+  const [kbPins, setKbPins] = useState<SessionContextPin[]>([]);
   const [editingKbPinId, setEditingKbPinId] = useState<string | null>(null);
   const [editingKbPinDraft, setEditingKbPinDraft] = useState<string>('');
   const [newKbPinInput, setNewKbPinInput] = useState<string>('');
 
   useEffect(() => {
+    const trimmedSid = activeId.trim();
+    if (!trimmedSid) {
+      setKbPins([]);
+      return;
+    }
+    let cancelled = false;
+    void getSessionContextPins(trimmedSid)
+      .then((pins) => {
+        if (!cancelled && Array.isArray(pins)) {
+          setKbPins(pins);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setKbPins([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, effectiveProjectId]);
+
+  useEffect(() => {
     const onPinsSync = (ev: Event) => {
-      const custom = ev as CustomEvent<{ pins?: SessionContextPin[]; source?: string }>;
+      const custom = ev as CustomEvent<{
+        pins?: SessionContextPin[];
+        source?: string;
+        sessionId?: string | null;
+        projectId?: string | null;
+      }>;
+      const activeTrimmed = activeId.trim();
+      const evSid = typeof custom.detail?.sessionId === 'string' ? custom.detail.sessionId.trim() : '';
+      if (!activeTrimmed || !evSid || evSid !== activeTrimmed) {
+        return;
+      }
+      if (
+        custom.detail?.projectId !== undefined &&
+        (custom.detail.projectId ?? null) !== (effectiveProjectId ?? null)
+      ) {
+        return;
+      }
       if (custom.detail?.source !== 'inspector' && Array.isArray(custom.detail?.pins)) {
         setKbPins(custom.detail.pins);
       }
     };
     window.addEventListener('vox:context-pins-change', onPinsSync);
     return () => window.removeEventListener('vox:context-pins-change', onPinsSync);
-  }, []);
+  }, [activeId, effectiveProjectId]);
 
-  const syncKbPins = (next: SessionContextPin[]) => {
+  const syncKbPins = async (next: SessionContextPin[]) => {
+    const prevPins = kbPins;
     setKbPins(next);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent('vox:context-pins-change', { detail: { pins: next, source: 'inspector' } }),
-      );
+    const trimmedSid = activeId.trim();
+    if (!trimmedSid) return;
+    try {
+      await setSessionContextPins(trimmedSid, next);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('vox:context-pins-change', {
+            detail: {
+              pins: next,
+              source: 'inspector',
+              sessionId: trimmedSid,
+              projectId: effectiveProjectId,
+            },
+          }),
+        );
+      }
+    } catch (err) {
+      if (activeIdRef.current.trim() === trimmedSid) {
+        setKbPins(prevPins);
+      }
+      pushToast({
+        tone: 'warn',
+        title: 'Pin save failed',
+        body: sanitizeErrorForToast(err),
+        cause: 'backend-error',
+      });
     }
   };
 
@@ -882,7 +1129,12 @@ export function ChatSurface({
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('vox:kb-scope-change', {
-          detail: { kbScope: scope, oversightLevel: liveOversight },
+          detail: {
+            kbScope: scope,
+            oversightLevel: liveOversight,
+            sessionId: activeId.trim() || null,
+            projectId: effectiveProjectId,
+          },
         }),
       );
     }
@@ -930,13 +1182,27 @@ export function ChatSurface({
 
   useEffect(() => {
     const onKbScopeChange = (ev: Event) => {
-      const custom = ev as CustomEvent<{ kbScope?: 'auto' | 'verified' | 'off'; oversightLevel?: string }>;
+      const custom = ev as CustomEvent<{
+        kbScope?: 'auto' | 'verified' | 'off';
+        oversightLevel?: string;
+        sessionId?: string | null;
+        projectId?: string | null;
+      }>;
+      const activeTrimmed = activeId.trim();
+      const evSid = typeof custom.detail?.sessionId === 'string' ? custom.detail.sessionId.trim() : '';
+      if (activeTrimmed && evSid && evSid !== activeTrimmed) return;
+      if (
+        custom.detail?.projectId !== undefined &&
+        (custom.detail.projectId ?? null) !== (effectiveProjectId ?? null)
+      ) {
+        return;
+      }
       if (custom.detail?.kbScope) setLiveKbScope(custom.detail.kbScope);
       if (custom.detail?.oversightLevel) setLiveOversight(custom.detail.oversightLevel);
     };
     window.addEventListener('vox:kb-scope-change', onKbScopeChange);
     return () => window.removeEventListener('vox:kb-scope-change', onKbScopeChange);
-  }, []);
+  }, [activeId, effectiveProjectId]);
 
   const urbsNode = useMemo(
     () => (
@@ -961,7 +1227,7 @@ export function ChatSurface({
   };
 
   const [wrapUpDismissed, setWrapUpDismissed] = useState(false);
-  const [kbInspectorOpen, setKbInspectorOpen] = useState(false);
+  const [kbInspectorOpen, setKbInspectorOpen] = useState(defaultKbInspectorOpen);
   const [digestOpen, setDigestOpen] = useState(false);
   const showHumaneWrapUp =
     !wrapUpDismissed &&
@@ -1047,19 +1313,17 @@ export function ChatSurface({
           {/* Compact KB Context Inspector & Attention Digest Strip (collapsed to sr-only by default since Pinned Context is unified in Execution Rail) */}
           <div className={`${kbInspectorOpen || digestOpen ? 'mt-2 flex items-center justify-between gap-1.5 px-0.5 text-[11px]' : 'sr-only'}`}>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button
-                type="button"
-                data-testid="kb-context-inspector-toggle"
-                onClick={() => setKbInspectorOpen((o) => !o)}
-                className={
-                  kbInspectorOpen
-                    ? 'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-2 font-mono text-[11px] tracking-tight text-text-secondary transition hover:border-white/20 hover:text-text-primary'
-                    : 'sr-only'
-                }
-              >
-                <span className="size-1.5 rounded-full bg-brass" aria-hidden="true" />
-                <span>Pinned Context ({kbInspectorOpen ? 'hide' : `${kbPins.length} files`})</span>
-              </button>
+              {kbInspectorOpen ? (
+                <button
+                  type="button"
+                  data-testid="kb-context-inspector-toggle"
+                  onClick={() => setKbInspectorOpen((o) => !o)}
+                  className="inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-2 font-mono text-[11px] tracking-tight text-text-secondary transition hover:border-white/20 hover:text-text-primary"
+                >
+                  <span className="size-1.5 rounded-full bg-brass" aria-hidden="true" />
+                  <span>Pinned Context (hide)</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 data-testid="inbox-digest-toggle"
@@ -1568,7 +1832,7 @@ export function ChatSurface({
       role="group"
       aria-label="Quick workspace layout presets"
       data-testid="chat-header-layout-presets"
-      className="inline-flex items-center gap-1 rounded-xl border border-brass/35 bg-overlay-solid/85 p-1 font-mono text-[11px] shadow-xs"
+      className="inline-flex items-center gap-0.5 rounded-lg border border-brass/35 bg-overlay-solid/85 p-0.5 font-mono text-[11px] shadow-xs"
     >
       <Tooltip content="Focus Sanctuary (collapse side docks)" side="bottom">
         <button
@@ -1577,7 +1841,7 @@ export function ChatSurface({
           data-cv-subsurface="preset-focus"
           aria-pressed={isFocusPreset}
           onClick={() => applyWorkspacePreset([])}
-          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+          className={`relative inline-flex size-5 items-center justify-center rounded border transition ${
             isFocusPreset
               ? 'border-brass/55 bg-brass/20 text-text-primary shadow-xs'
               : 'border-transparent text-text-secondary hover:border-brass/35 hover:bg-overlay-hover hover:text-text-primary'
@@ -1594,7 +1858,7 @@ export function ChatSurface({
           data-cv-subsurface="preset-split"
           aria-pressed={isSplitPreset}
           onClick={() => applyWorkspacePreset(['executionRail', 'terminal'])}
-          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+          className={`relative inline-flex size-5 items-center justify-center rounded border transition ${
             isSplitPreset
               ? 'border-brass/55 bg-brass/20 text-text-primary shadow-xs'
               : 'border-transparent text-text-secondary hover:border-brass/35 hover:bg-overlay-hover hover:text-text-primary'
@@ -1611,7 +1875,7 @@ export function ChatSurface({
           data-cv-subsurface="preset-multi"
           aria-pressed={isMultiPreset}
           onClick={() => applyWorkspacePreset(['urbs', 'executionRail', 'harness'])}
-          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+          className={`relative inline-flex size-5 items-center justify-center rounded border transition ${
             isMultiPreset
               ? 'border-brass/55 bg-brass/20 text-text-primary shadow-xs'
               : 'border-transparent text-text-secondary hover:border-brass/35 hover:bg-overlay-hover hover:text-text-primary'
@@ -1627,7 +1891,7 @@ export function ChatSurface({
           data-testid="urbs-tactical-map-toggle"
           aria-pressed={isTacticalMapOpen}
           onClick={toggleTacticalMapDock}
-          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+          className={`relative inline-flex size-5 items-center justify-center rounded border transition ${
             isTacticalMapOpen
               ? 'border-brass/60 bg-brass/20 text-text-primary shadow-xs'
               : 'border-transparent text-text-secondary hover:border-brass/35 hover:bg-overlay-hover hover:text-text-primary'
@@ -1643,7 +1907,7 @@ export function ChatSurface({
           data-testid="chat-toggle-right-dock"
           aria-pressed={hasAnyRightDockOpen}
           onClick={toggleRightDock}
-          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+          className={`relative inline-flex size-5 items-center justify-center rounded border transition ${
             hasAnyRightDockOpen
               ? 'border-brass/45 bg-brass/14 text-text-primary'
               : 'border-transparent text-text-secondary hover:border-brass/35 hover:bg-overlay-hover hover:text-text-primary'
@@ -1667,9 +1931,9 @@ export function ChatSurface({
           aria-label="Panels"
           aria-expanded={panelsMenuOpen}
           onClick={() => setPanelsMenuOpen(o => !o)}
-          className="rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 text-text-muted transition hover:border-brass/40 hover:text-brass"
+          className="inline-flex h-5 items-center rounded border border-border-subtle bg-overlay-subtle px-2 py-0 text-text-muted transition hover:border-brass/40 hover:text-brass"
         >
-          <span className="inline-flex items-center gap-1 font-mono text-xs">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px]">
             <span>Panels</span>
             <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
           </span>
@@ -1820,15 +2084,72 @@ export function ChatSurface({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           data-testid="chat-top-header-bar"
-          className="mb-1.5 flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface/90 px-2.5 shadow-2xs"
+          className="mb-1 flex h-6 min-h-6 shrink-0 items-center justify-between gap-2 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface/90 px-2.5 shadow-2xs"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-xs">
+          <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-[11px]">
             <Icon.message className="size-3.5 shrink-0 text-text-primary" aria-hidden="true" />
             <span className="shrink-0 font-display font-semibold uppercase tracking-[0.13em] text-text-primary">Chat</span>
             <span className="shrink-0 text-text-secondary">/</span>
-            <span className="min-w-0 max-w-[140px] truncate font-medium text-text-primary xl:max-w-[260px]">
-              {activeId || 'Active Session'}
-            </span>
+            {onRenameSession && activeId ? (
+              editingTitle ? (
+                <input
+                  type="text"
+                  autoFocus
+                  data-testid="chat-session-title-input"
+                  aria-label="Session title"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onBlur={(e) => {
+                    if (
+                      e.relatedTarget instanceof Element &&
+                      e.relatedTarget.closest('[data-session-id], [data-testid^="session-row-"]')
+                    ) {
+                      cancelTitleEdit();
+                      return;
+                    }
+                    commitTitleEdit();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitTitleEdit();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelTitleEdit();
+                    }
+                  }}
+                  className="h-5 min-w-0 max-w-[180px] rounded border border-brass/50 bg-bg-elevated px-1.5 font-mono text-[11px] text-text-primary outline-none xl:max-w-[260px]"
+                />
+              ) : (
+                <button
+                  type="button"
+                  data-testid="chat-session-title-trigger"
+                  aria-label="Rename session"
+                  title="Rename session"
+                  onClick={startTitleEdit}
+                  className="inline-flex h-5 min-w-0 max-w-[160px] items-center gap-1 rounded px-1 py-0 font-medium text-text-primary transition hover:bg-bg-elevated xl:max-w-[260px]"
+                >
+                  <span className="truncate">{displaySessionTitle}</span>
+                  <Icon.edit className="size-3 shrink-0 text-text-muted" aria-hidden="true" />
+                </button>
+              )
+            ) : (
+              <span className="min-w-0 max-w-[140px] truncate font-medium text-text-primary xl:max-w-[260px]">
+                {displaySessionTitle}
+              </span>
+            )}
+            {capsuleRepos && capsuleRepos.length > 0 ? (
+              <VoxSelect
+                size="xs"
+                data-testid="chat-active-repo-select"
+                aria-label="Target repository"
+                value={resolvedRepoValue}
+                onValueChange={(nextRepoId) => onSelectRepo?.(nextRepoId)}
+                options={repoSelectOptions}
+                disabled={!onSelectRepo}
+                className="h-5 w-auto max-w-[160px] shrink-0 rounded-full border-border-subtle bg-bg-elevated px-2 py-0 font-mono text-[11px] text-text-primary"
+              />
+            ) : null}
             <span className="max-lg:hidden inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-status-pass/45 bg-status-pass/12 px-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-text-primary">
               <span className="size-1.5 rounded-full bg-status-pass" aria-hidden="true" />
               <span>LIVE</span>
@@ -1989,7 +2310,9 @@ export function ChatSurface({
         </div>
       </div>
 
-      {secretaryToast && (
+      {secretaryToast &&
+        Boolean(activeId) &&
+        secretaryToast.session_id === activeId && (
         <div className="absolute bottom-4 left-1/2 z-60 w-[min(480px,90%)] -translate-x-1/2">
           <SecretaryToast
             intent={secretaryToast.intent}

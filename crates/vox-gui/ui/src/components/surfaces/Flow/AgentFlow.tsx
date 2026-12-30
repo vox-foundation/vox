@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Agent } from '../../../types/dashboard';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { voxTransport } from '../../../transport';
 import { ConciliumView } from '../Concilium/ConciliumView';
 
@@ -47,7 +48,7 @@ export function AgentFlow({ agents, onSelect, selectedId }: AgentFlowProps) {
       const text = [res?.stdout, res?.stderr].filter(Boolean).join('\n').trim();
       setOutput(text || `${label} exited with code ${res?.exit_code ?? 0}`);
     } catch (err) {
-      setOutput(`${label} failed: ${err instanceof Error ? err.message : String(err)}`);
+      setOutput(`${label} failed: ${sanitizeErrorForToast(err)}`);
     } finally {
       setBusy(false);
     }

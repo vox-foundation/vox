@@ -225,6 +225,15 @@ fn session_event_json(host: &LocalHost, session: &str, ev: SessionEvent) -> Valu
     }
 }
 
+fn validate_open_cwd(raw: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
+    let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let canonical = vox_repository::validate_capsule_repo_root(std::path::Path::new(trimmed))
+        .map_err(|e| anyhow::anyhow!("invalid terminal cwd `{trimmed}`: {e}"))?;
+    Ok(Some(canonical))
+}
+
 #[async_trait::async_trait]
 impl ExtraDispatch for TermDispatch {
     async fn try_handle(&self, req: &DispatchRequest) -> Option<DispatchResponse> {
@@ -235,17 +244,21 @@ impl ExtraDispatch for TermDispatch {
         let result: anyhow::Result<Value> = async {
             match req.method.as_str() {
                 term_method::OPEN => {
+                    let cwd = validate_open_cwd(p.get("cwd").and_then(Value::as_str))?;
+                    let project_id = p
+                        .get("project_id")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(String::from);
                     let spec = OpenSpec {
                         cols: dim(p, "cols", 120),
                         rows: dim(p, "rows", 32),
                         shell: p.get("shell").and_then(Value::as_str).map(String::from),
+                        cwd: cwd.clone(),
+                        project_id,
                     };
-                    let cwd = p
-                        .get("cwd")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                        .map(std::path::Path::new);
-                    Ok(json!({"session_id": self.host.open_with_cwd(spec, cwd).await?}))
+                    Ok(json!({"session_id": self.host.open_with_cwd(spec, cwd.as_deref()).await?}))
                 }
                 term_method::LIST => Ok(Value::Array(
                     self.host
@@ -260,6 +273,7 @@ impl ExtraDispatch for TermDispatch {
                                 "alt_screen": s.alt_screen,
                                 "cwd": s.cwd,
                                 "git_branch": s.git_branch,
+                                "project_id": s.project_id,
                             })
                         })
                         .collect(),
@@ -1079,6 +1093,7 @@ pub(crate) mod tests {
         let daemon_host = vox_terminal_core::DaemonHost::new(client);
 
         let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(tmp.path().join(".git")).expect("create .git");
         let sid = bridge
             .open_session(Some(tmp.path().to_path_buf()))
             .await
@@ -1165,6 +1180,81 @@ pub(crate) mod tests {
 
         let listed = bridge.list_sessions().await.expect("list_sessions");
         assert!(listed.iter().any(|s| s.session_id == sid));
+
+        host.close(&sid).unwrap();
+    }
+
+    #[tokio::test]
+    async fn open_validates_cwd_and_list_exposes_project_id() {
+        let (addr, host) = start(None).await;
+
+        let missing = call(
+            addr,
+            term_method::OPEN,
+            json!({"cwd": "/definitely/does/not/exist/vox-term-cwd"}),
+            None,
+        )
+        .await;
+        assert!(matches!(missing, DispatchPayload::Error { .. }));
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let file_path = tmp.path().join("not_a_dir.txt");
+        std::fs::write(&file_path, "x").expect("write file");
+        let not_dir = call(
+            addr,
+            term_method::OPEN,
+            json!({"cwd": file_path.to_string_lossy()}),
+            None,
+        )
+        .await;
+        assert!(matches!(not_dir, DispatchPayload::Error { .. }));
+
+        let non_repo = call(
+            addr,
+            term_method::OPEN,
+            json!({"cwd": tmp.path().to_string_lossy()}),
+            None,
+        )
+        .await;
+        assert!(
+            matches!(non_repo, DispatchPayload::Error { .. }),
+            "dir without .git/.jj must be rejected"
+        );
+
+        #[cfg(unix)]
+        {
+            let sys_dir = call(addr, term_method::OPEN, json!({"cwd": "/etc"}), None).await;
+            assert!(
+                matches!(sys_dir, DispatchPayload::Error { .. }),
+                "system directory /etc must be rejected"
+            );
+        }
+
+        std::fs::create_dir_all(tmp.path().join(".git")).expect("create .git");
+        let sid = result(
+            call(
+                addr,
+                term_method::OPEN,
+                json!({
+                    "cwd": tmp.path().to_string_lossy(),
+                    "project_id": "  proj-capsule-1  ",
+                }),
+                None,
+            )
+            .await,
+        )["session_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        let list = result(call(addr, term_method::LIST, json!({}), None).await);
+        let item = list
+            .as_array()
+            .expect("list array")
+            .iter()
+            .find(|entry| entry["session_id"] == sid.as_str())
+            .expect("session listed");
+        assert_eq!(item["project_id"], json!("proj-capsule-1"));
 
         host.close(&sid).unwrap();
     }

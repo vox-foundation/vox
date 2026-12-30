@@ -1,3 +1,4 @@
+use super::super::hydrate::context_history_or_hydrate_scoped;
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
@@ -34,10 +35,15 @@ pub(super) async fn persist_and_build_chat_envelope(
     workspace_ctx: &vox_orchestrator::mode::ResolvedWorkspaceContext,
 ) -> Value {
     //
-    // The history key is derived from `params.session_id` (defaulting to `"default"`).
-    // Each distinct value yields an independent key, preventing context bleeding
-    // across concurrent VS Code windows, agent threads, or other logical sessions.
-    let history_key = format!("chat_history:{session_id}");
+    // The history key is scoped by `transcript_scope_id` (`params.project_id`, falling back to
+    // `active_effective_repo(state).project_id`, then `.repository_id`) plus `session_id` so
+    // switching active target repo inside one Project Tab preserves a single unified transcript
+    // while isolating projects.
+    let eff_repo = crate::effective_repo::active_effective_repo(state);
+    let transcript_scope_id =
+        super::super::hydrate::transcript_scope_id(state, params.project_id.as_deref());
+    let history_key =
+        super::super::hydrate::scoped_chat_history_key(&transcript_scope_id, &session_id);
     let context_key = session_context_envelope_key(session_id.as_str());
 
     let turn_ts = now_ts();
@@ -92,12 +98,20 @@ pub(super) async fn persist_and_build_chat_envelope(
         );
     }
 
-    let mut history =
-        context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
+    let mut history = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id.as_str(),
+        transcript_scope_id.as_str(),
+    )
+    .await;
     history.push(user_msg.clone());
     history.push(persisted_asst_msg.clone());
 
-    let raw_key = format!("chat_raw_history:{session_id}");
+    let raw_key =
+        super::super::hydrate::scoped_chat_raw_history_key(&transcript_scope_id, &session_id);
+    let legacy_raw_key = format!("chat_raw_history:{session_id}");
+    let allow_legacy_raw_fallback = transcript_scope_id == state.repository.repository_id;
     match serde_json::to_string(&history) {
         Ok(history_json) => {
             let ctx_handle = state.orchestrator.context_handle();
@@ -106,6 +120,13 @@ pub(super) async fn persist_and_build_chat_envelope(
                     ctx.set(vox_orchestrator::AgentId(0), &history_key, &history_json, 0);
                     let mut raw_history: Vec<ChatTranscriptEntry> = ctx
                         .get(&raw_key)
+                        .or_else(|| {
+                            if allow_legacy_raw_fallback {
+                                ctx.get(&legacy_raw_key)
+                            } else {
+                                None
+                            }
+                        })
                         .and_then(|s| serde_json::from_str(&s).ok())
                         .unwrap_or_else(|| {
                             let prior_len = history.len().saturating_sub(2);
@@ -121,7 +142,7 @@ pub(super) async fn persist_and_build_chat_envelope(
                     }
                     if let Some(ev) = &retrieval_evidence {
                         let context_envelope = ev.to_context_envelope(
-                            state.repository.repository_id.as_str(),
+                            eff_repo.repository_id.as_str(),
                             Some(session_id.as_str()),
                         );
                         if let Ok(context_json) = serde_json::to_string(&context_envelope) {
@@ -168,7 +189,7 @@ pub(super) async fn persist_and_build_chat_envelope(
     if privacy_posture.should_persist_to_db()
         && let Some(db) = &state.db
     {
-        let repo_id = &state.repository.repository_id;
+        let repo_id = &eff_repo.repository_id;
         let q_session = session_id.clone();
         let q_repo = repo_id.to_string();
 
@@ -230,7 +251,7 @@ pub(super) async fn persist_and_build_chat_envelope(
         let journey_json = journey_payload.to_string();
         if let Ok(conv_id) = db
             .chat_ensure_workspace_conversation(
-                q_repo.as_str(),
+                transcript_scope_id.as_str(),
                 q_session.as_str(),
                 thread_id_for_envelope.as_deref(),
                 "mcp",
@@ -271,9 +292,7 @@ pub(super) async fn persist_and_build_chat_envelope(
             ctx_handle.read(),
             "orchestrator context",
         ) {
-            Ok(g) => g
-                .age_secs(&format!("chat_history:{session_id}"))
-                .unwrap_or(0),
+            Ok(g) => g.age_secs(&history_key).unwrap_or(0),
             Err(e) => {
                 tracing::warn!(error = %e, "chat_message: context poisoned for session_age_secs");
                 0
@@ -289,7 +308,7 @@ pub(super) async fn persist_and_build_chat_envelope(
             "model": model_used,
             "tokens": tokens,
             "session_id": q_session,
-            "repository_id": state.repository.repository_id,
+            "repository_id": eff_repo.repository_id,
             "temporal_context": {
                 "date": date_str,
                 "server_idle_secs": server_idle_secs,

@@ -223,7 +223,8 @@ pub struct SkillUseResponse {
     pub body: String,
 }
 
-/// Resolve a pinned skill by id or name and set [`ServerState::active_skill_id`].
+/// Resolve a pinned skill by id or name and set [`ServerState::active_skill_id`]
+/// when running outside a task-local `CURRENT_ACTIVE_SKILL_ID` scope.
 pub fn activate_skill_for_id_or_name(state: &ServerState, id_or_name: &str) -> bool {
     let manifest = state
         .skill_registry
@@ -232,8 +233,20 @@ pub fn activate_skill_for_id_or_name(state: &ServerState, id_or_name: &str) -> b
         .find(|m| m.id == id_or_name || m.name == id_or_name);
     match manifest {
         Some(m) => {
-            tracing::info!(skill = %m.id, source = "activate", "skill_activated");
-            *state.active_skill_id.write() = Some(m.id);
+            if crate::dispatch::CURRENT_ACTIVE_SKILL_ID
+                .try_with(|_| ())
+                .is_ok()
+            {
+                tracing::info!(
+                    skill = %m.id,
+                    source = "activate",
+                    scoped = true,
+                    "skill_activated_scoped"
+                );
+            } else {
+                tracing::info!(skill = %m.id, source = "activate", "skill_activated");
+                *state.active_skill_id.write() = Some(m.id);
+            }
             true
         }
         None => false,
@@ -477,5 +490,45 @@ mod provenance_tests {
         } else {
             assert!(!wrote, "expected false when state.db is None");
         }
+    }
+
+    #[tokio::test]
+    async fn activate_skill_skips_global_mutation_when_scoped() {
+        use vox_plugin_api::skill::LoadedSkill;
+        use vox_skills::SkillManifest;
+
+        let state = crate::server_state::ServerState::new_test().await;
+        state.skill_registry.install(LoadedSkill {
+            plugin_id: "scoped-skill".to_string(),
+            format_version: 1,
+            manifest: SkillManifest {
+                id: "scoped-skill".to_string(),
+                name: "scoped-skill".to_string(),
+                version: "1.0.0".to_string(),
+                description: "test skill".to_string(),
+                ..Default::default()
+            },
+            body: String::new(),
+            exposed_tools: vec![],
+        });
+
+        let activated_scoped = crate::dispatch::CURRENT_ACTIVE_SKILL_ID
+            .scope(Some("other-skill".to_string()), async {
+                super::activate_skill_for_id_or_name(&state, "scoped-skill")
+            })
+            .await;
+        assert!(activated_scoped);
+        assert!(
+            state.active_skill_id.read().is_none(),
+            "scoped activation must not mutate global state.active_skill_id"
+        );
+
+        let activated_legacy = super::activate_skill_for_id_or_name(&state, "scoped-skill");
+        assert!(activated_legacy);
+        assert_eq!(
+            state.active_skill_id.read().as_deref(),
+            Some("scoped-skill"),
+            "unscoped legacy direct caller keeps fallback global mutation"
+        );
     }
 }

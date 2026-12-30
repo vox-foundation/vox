@@ -58,7 +58,7 @@ describe('sessionChatStore', () => {
     expect(getSessionMessages(store, 'sess-b').length).toBe(0);
   });
 
-  it('hydrates DB rows without overwriting live messages', () => {
+  it('hydrates DB rows while preserving in-flight local messages', () => {
     let store = sessionChatReducer(initialSessionChatStore, {
       type: 'submit',
       sessionId: 'sess-a',
@@ -78,8 +78,258 @@ describe('sessionChatStore', () => {
         },
       ],
     });
-    expect(getSessionMessages(store, 'sess-a').some(m => m.text === 'live')).toBe(true);
-    expect(getSessionMessages(store, 'sess-a').some(m => m.text === 'old')).toBe(false);
+    const msgs = getSessionMessages(store, 'sess-a');
+    expect(msgs[0].id).toBe('db-1');
+    expect(msgs.some(m => m.text === 'live')).toBe(true);
+    expect(msgs.some(m => m.id === 'R1:asst' && m.status === 'pending')).toBe(true);
+  });
+
+  it('reconciles hydrate in DB order without duplicating IDs and keeps streaming/failed local rows', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-done',
+      prompt: 'already saved',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-a',
+      runId: 'R-done',
+      taskId: '1',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_completed', task_id: 1, agent_id: 10 }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-stream',
+      prompt: 'streaming now',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'token_streamed', agent_id: 0, text: 'par', session_id: 'sess-a' }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-fail',
+      prompt: 'failed local',
+    });
+    store = sessionChatReducer(store, {
+      type: 'failRun',
+      sessionId: 'sess-a',
+      runId: 'R-fail',
+      error: 'boom',
+    });
+
+    store = sessionChatReducer(store, {
+      type: 'hydrate',
+      sessionId: 'sess-a',
+      messages: [
+        { id: 'db-1', role: 'user', text: 'first', status: 'done', runId: 'db1' },
+        { id: 'db-2', role: 'assistant', text: 'second', status: 'done', runId: 'db1' },
+        { id: 'db-1', role: 'user', text: 'duplicate', status: 'done', runId: 'db1' },
+        { id: 'R-stream:user', role: 'user', text: 'streaming now', status: 'done', runId: 'R-stream' },
+      ],
+    });
+
+    const ids = getSessionMessages(store, 'sess-a').map((m) => m.id);
+    expect(ids).toEqual([
+      'db-1',
+      'db-2',
+      'R-stream:user',
+      'R-done:user',
+      'R-done:asst',
+      'R-stream:asst',
+      'R-fail:user',
+      'R-fail:asst',
+    ]);
+  });
+
+  it('deduplicates numeric DB user and failed rows while retaining unpersisted done messages', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-fail',
+      prompt: 'failed prompt',
+    });
+    store = sessionChatReducer(store, {
+      type: 'failRun',
+      sessionId: 'sess-a',
+      runId: 'R-fail',
+      error: 'boom',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-stream',
+      prompt: 'streaming prompt',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'token_streamed', agent_id: 0, text: 'partial', session_id: 'sess-a' }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-done',
+      prompt: 'unpersisted done prompt',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-a',
+      runId: 'R-done',
+      taskId: '99',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'token_streamed', agent_id: 0, text: 'local done answer', session_id: 'sess-a' }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_completed', task_id: 99, agent_id: 10 }),
+    });
+
+    store = sessionChatReducer(store, {
+      type: 'hydrate',
+      sessionId: 'sess-a',
+      messages: [
+        { id: '101', role: 'user', text: 'failed prompt', status: 'done', runId: 'persist-101' },
+        { id: '102', role: 'assistant', text: 'boom', status: 'done', runId: 'persist-102' },
+        { id: '103', role: 'user', text: 'streaming prompt', status: 'done', runId: 'persist-103' },
+      ],
+    });
+
+    const msgs = getSessionMessages(store, 'sess-a');
+    expect(msgs.map((m) => m.id)).toEqual([
+      '101',
+      '102',
+      '103',
+      'R-stream:asst',
+      'R-done:user',
+      'R-done:asst',
+    ]);
+  });
+
+  it('deduplicates failed local row when DB matches by taskId', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-fail-task',
+      prompt: 'task prompt',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-a',
+      runId: 'R-fail-task',
+      taskId: '77',
+    });
+    store = sessionChatReducer(store, {
+      type: 'failRun',
+      sessionId: 'sess-a',
+      runId: 'R-fail-task',
+      error: 'local error wording',
+    });
+
+    store = sessionChatReducer(store, {
+      type: 'hydrate',
+      sessionId: 'sess-a',
+      messages: [
+        { id: '101', role: 'user', text: 'task prompt', status: 'done', runId: '77', taskId: '77' },
+        { id: '102', role: 'assistant', text: 'persisted failure', status: 'done', runId: '77', taskId: '77' },
+      ],
+    });
+
+    expect(getSessionMessages(store, 'sess-a').map((m) => m.id)).toEqual(['101', '102']);
+  });
+
+  it('marks matching pending/streaming bubble failed with cancellation text on task_cancelled', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-a',
+      runId: 'R-cancel',
+      prompt: 'cancel me',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-a',
+      runId: 'R-cancel',
+      taskId: '55',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_started', task_id: 55, agent_id: 505, session_id: 'sess-a' }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'token_streamed', agent_id: 505, text: 'working...' }),
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_cancelled', task_id: 55, agent_id: 505, reason: 'Cancelled by user' }),
+    });
+
+    const assistant = getSessionMessages(store, 'sess-a').find((m) => m.role === 'assistant');
+    expect(assistant?.status).toBe('failed');
+    expect(assistant?.error).toBe('Cancelled by user');
+    expect(store.sessions['sess-a'].agentToTask).toEqual({});
+  });
+
+  it('cleans up agentToTask on failRun, task_failed, task_cancelled, task_completed, and tool_timed_out', () => {
+    const seed = (taskId: string, agentId: number) => {
+      let s = sessionChatReducer(initialSessionChatStore, {
+        type: 'submit',
+        sessionId: 'sess-a',
+        runId: 'R1',
+        prompt: 'work',
+      });
+      s = sessionChatReducer(s, {
+        type: 'submitResolved',
+        sessionId: 'sess-a',
+        runId: 'R1',
+        taskId,
+      });
+      s = sessionChatReducer(s, {
+        type: 'agentEvent',
+        event: evt({ type: 'task_started', task_id: Number(taskId), agent_id: agentId, session_id: 'sess-a' }),
+      });
+      return s;
+    };
+
+    let s = seed('10', 100);
+    expect(s.sessions['sess-a'].agentToTask['100']).toBe('10');
+    s = sessionChatReducer(s, { type: 'failRun', sessionId: 'sess-a', runId: 'R1', error: 'err' });
+    expect(s.sessions['sess-a'].agentToTask).toEqual({});
+
+    s = seed('11', 101);
+    s = sessionChatReducer(s, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_failed', task_id: 11, error: 'failed' }),
+    });
+    expect(s.sessions['sess-a'].agentToTask).toEqual({});
+
+    s = seed('12', 102);
+    s = sessionChatReducer(s, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_cancelled', task_id: 12 }),
+    });
+    expect(s.sessions['sess-a'].agentToTask).toEqual({});
+
+    s = seed('13', 103);
+    s = sessionChatReducer(s, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_completed', task_id: 13 }),
+    });
+    expect(s.sessions['sess-a'].agentToTask).toEqual({});
+
+    s = seed('14', 104);
+    s = sessionChatReducer(s, {
+      type: 'agentEvent',
+      event: evt({ type: 'tool_timed_out', agent_id: 104, tool_key: 'shell' }),
+    });
+    expect(s.sessions['sess-a'].agentToTask).toEqual({});
   });
 
   it('failRun marks the optimistic assistant bubble as failed (duplicate-skip retraction)', () => {
@@ -286,5 +536,181 @@ describe('sessionChatStore', () => {
     });
     const assistant = getSessionMessages(store, 'sess-a').find(m => m.role === 'assistant');
     expect(assistant?.modelId).toBe('anthropic/claude-opus');
+  });
+
+  it('normalizes and deduplicates replayed daemon frames by op_id without stalling bubbles', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-replay',
+      runId: 'R-rep',
+      prompt: 'replay task',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-replay',
+      runId: 'R-rep',
+      taskId: '88',
+    });
+    store = sessionChatReducer(store, {
+      type: 'agentEvent',
+      event: evt({ type: 'task_started', task_id: 88, agent_id: 5, session_id: 'sess-replay' }),
+    });
+
+    const replayComplete = {
+      replay: true,
+      op_id: 404,
+      agent_id: 5,
+      timestamp_ms: 1_700_000_005_000,
+      description: 'Task completed while disconnected',
+      kind: { TaskComplete: { task_id: 88 } },
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+
+    store = sessionChatReducer(store, { type: 'agentEvent', event: replayComplete });
+    // Duplicate replay frame with the same op_id must be a no-op
+    const afterFirst = store;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: replayComplete });
+    expect(store).toBe(afterFirst);
+
+    const msgs = getSessionMessages(store, 'sess-replay');
+    expect(msgs).toHaveLength(2);
+    const assistant = msgs.find((m) => m.role === 'assistant');
+    expect(assistant?.status).toBe('done');
+    expect(store.sessions['sess-replay'].agentToTask).toEqual({});
+  });
+
+  it('transitions stalled pending bubble to failed on replayed TaskFail and ignores duplicate op_id', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-replay-fail',
+      runId: 'R-fail-rep',
+      prompt: 'failing replay task',
+    });
+    store = sessionChatReducer(store, {
+      type: 'submitResolved',
+      sessionId: 'sess-replay-fail',
+      runId: 'R-fail-rep',
+      taskId: '91',
+    });
+    const replayFail = {
+      replay: true,
+      op_id: 505,
+      agent_id: 9,
+      timestamp_ms: 1_700_000_010_000,
+      description: 'Task failed',
+      kind: { TaskFail: { task_id: 91, reason: 'compile error' } },
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+
+    store = sessionChatReducer(store, { type: 'agentEvent', event: replayFail });
+    const afterFirst = store;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: replayFail });
+    expect(store).toBe(afterFirst);
+
+    const assistant = getSessionMessages(store, 'sess-replay-fail').find((m) => m.role === 'assistant');
+    expect(assistant?.status).toBe('failed');
+    expect(assistant?.error).toBe('compile error');
+  });
+
+  it('handles replay frame with null kind cleanly without stalling or duplicating messages', () => {
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-null',
+      runId: 'R-null',
+      prompt: 'hi',
+    });
+    const beforeCount = getSessionMessages(store, 'sess-null').length;
+    const replayNull = {
+      replay: true,
+      op_id: 606,
+      agent_id: 1,
+      timestamp_ms: 1_700_000_020_000,
+      description: 'opaque op',
+      kind: null,
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: replayNull });
+    expect(getSessionMessages(store, 'sess-null')).toHaveLength(beforeCount);
+    expect(store.seenReplayOpIds?.['default::606']).toBe(true);
+    expect(store.seenReplayOpIdOrder).toContain('default::606');
+  });
+
+  it('namespaces seenReplayOpIds by repository_id so distinct repos do not collide', () => {
+    let store = initialSessionChatStore;
+    const repoA = {
+      replay: true,
+      op_id: 7,
+      repository_id: 'repo-alpha',
+      timestamp_ms: 1000,
+      kind: null,
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+    const repoB = {
+      replay: true,
+      op_id: 7,
+      repository_id: 'repo-beta',
+      timestamp_ms: 1001,
+      kind: null,
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: repoA });
+    const afterA = store;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: repoB });
+    expect(store).not.toBe(afterA);
+    expect(store.seenReplayOpIds?.['repo-alpha::7']).toBe(true);
+    expect(store.seenReplayOpIds?.['repo-beta::7']).toBe(true);
+    // Replaying repoA op_id 7 again is deduped
+    expect(sessionChatReducer(store, { type: 'agentEvent', event: repoA })).toBe(store);
+  });
+
+  it('evicts seenReplayOpIds in FIFO insertion order when exceeding cap', () => {
+    let store = initialSessionChatStore;
+    // Emit op_id 1000 first, then 1..500 so numeric sorting would have evicted 1 instead of 1000.
+    const first = {
+      replay: true,
+      op_id: 1000,
+      timestamp_ms: 1,
+      kind: null,
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+    store = sessionChatReducer(store, { type: 'agentEvent', event: first });
+    for (let i = 1; i <= 500; i += 1) {
+      const f = {
+        replay: true,
+        op_id: i,
+        timestamp_ms: i + 1,
+        kind: null,
+      } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+      store = sessionChatReducer(store, { type: 'agentEvent', event: f });
+    }
+    expect(store.seenReplayOpIdOrder).toHaveLength(500);
+    expect(store.seenReplayOpIds?.['default::1000']).toBeUndefined();
+    expect(store.seenReplayOpIds?.['default::1']).toBe(true);
+    expect(store.seenReplayOpIds?.['default::500']).toBe(true);
+  });
+
+  it('skips replay dedup when op_id is missing on replay frame', () => {
+    const missing = {
+      replay: true,
+      timestamp_ms: 5000,
+      kind: null,
+    } as unknown as Parameters<typeof sessionChatReducer>[1] extends { event: infer E } ? E : never;
+    const store = sessionChatReducer(initialSessionChatStore, { type: 'agentEvent', event: missing });
+    expect(store.seenReplayOpIds).toEqual({});
+    expect(store.seenReplayOpIdOrder).toEqual([]);
+  });
+
+  it('routes task_submitted and OBS-01 tool_call lifecycle events via session_id or taskToSession', () => {
+    const store = {
+      sessions: {},
+      taskToSession: { '55': 'sess-task' },
+      pending: [],
+    };
+    expect(
+      resolveSessionForEvent(store, evt({ type: 'task_submitted', task_id: 55 })),
+    ).toBe('sess-task');
+    expect(
+      resolveSessionForEvent(store, evt({ type: 'task_submitted', task_id: 99, session_id: 'sess-new' })),
+    ).toBe('sess-new');
+    expect(
+      resolveSessionForEvent(store, evt({ type: 'tool_call_started', tool_name: 'vox_git_status', session_id: 'sess-obs' })),
+    ).toBe('sess-obs');
+    expect(
+      resolveSessionForEvent(store, evt({ type: 'tool_call_completed', tool_name: 'vox_git_status', session_id: 'sess-obs' })),
+    ).toBe('sess-obs');
   });
 });

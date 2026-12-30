@@ -888,13 +888,15 @@ async fn persisted_session_chat_posture_round_trips_and_falls_back_to_default() 
         cv_max_passes: None,
         target_profile: None,
         spoke_policy: None,
+        sampling_temp: None,
+        grounding_floor: None,
     };
     persist_session_chat_posture(&state, Some("sess-live"), &posture).await;
     let loaded = load_persisted_session_chat_posture(&state, Some("sess-live")).await;
     assert_eq!(loaded, posture);
-    // Any new session without an explicit session override inherits the global default posture.
-    let inherited = load_persisted_session_chat_posture(&state, Some("sess-future")).await;
-    assert_eq!(inherited, posture);
+    // Named session posture writes MUST NOT clobber the global default posture (C2 / TAB-04).
+    let isolated = load_persisted_session_chat_posture(&state, Some("sess-future")).await;
+    assert_eq!(isolated, PersistedSessionChatPosture::default());
 }
 
 #[test]

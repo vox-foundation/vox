@@ -8,8 +8,28 @@ use std::path::Path;
 use vox_orchestrator::locks::{FileLockManager, LockKind};
 use vox_orchestrator_types::AgentId;
 
+/// Pure read-only probe: is `path` exclusively locked by an agent OTHER than `agent_id`
+/// in `(repository_id, repo_root)`?
+/// `None` = allowed (unlocked, or held by this same agent); `Some(msg)` = rejected.
+pub(crate) fn evaluate_lock_in_repo(
+    lock_manager: &FileLockManager,
+    repository_id: &str,
+    repo_root: Option<&Path>,
+    agent_id: u64,
+    path: &str,
+) -> Option<String> {
+    match lock_manager.holder_in_repo(repository_id, repo_root, Path::new(path)) {
+        Some((holder, LockKind::Exclusive)) if holder != AgentId(agent_id) => Some(format!(
+            "LOCK_CONFLICT: '{path}' is exclusively locked by agent {holder}. \
+             Wait for release or route this write to a non-overlapping path."
+        )),
+        _ => None,
+    }
+}
+
 /// Pure read-only probe: is `path` exclusively locked by an agent OTHER than `agent_id`?
 /// `None` = allowed (unlocked, or held by this same agent); `Some(msg)` = rejected.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn evaluate_lock(
     lock_manager: &FileLockManager,
     agent_id: u64,
@@ -47,12 +67,34 @@ pub(crate) fn check_lock(
     let path = PATH_ARG_KEYS
         .iter()
         .find_map(|key| args.get(*key).and_then(|v| v.as_str()))?;
-    evaluate_lock(&state.orchestrator.lock_manager, agent_id, path)
+    let eff = crate::effective_repo::active_effective_repo(state);
+    evaluate_lock_in_repo(
+        &state.orchestrator.lock_manager,
+        eff.repository_id.as_str(),
+        Some(eff.repo_root.as_path()),
+        agent_id,
+        path,
+    )
+    .or_else(|| {
+        // Default `Orchestrator::new()` initializes `FileLockManager::new()` with empty
+        // `repository_id`. Only when targeting the server's primary repo, also honor
+        // unscoped (`""`) locks so conflicting writes fail closed without bleeding into
+        // secondary capsule repositories.
+        (eff.repository_id == state.repository.repository_id).then(|| {
+            evaluate_lock_in_repo(
+                &state.orchestrator.lock_manager,
+                "",
+                Some(eff.repo_root.as_path()),
+                agent_id,
+                path,
+            )
+        })?
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::evaluate_lock;
+    use super::{evaluate_lock, evaluate_lock_in_repo};
     use std::path::Path;
     use vox_orchestrator::locks::{FileLockManager, LockKind};
     use vox_orchestrator_types::AgentId;
@@ -73,6 +115,29 @@ mod tests {
         assert!(
             evaluate_lock(&mgr, 2, "src/a.rs").is_some(),
             "other agent rejected"
+        );
+    }
+
+    #[test]
+    fn evaluate_lock_in_repo_isolates_repos_and_normalizes_paths() {
+        let mgr = FileLockManager::new();
+        let root_a = Path::new("/ws/repo-a");
+        let root_b = Path::new("/ws/repo-b");
+        mgr.try_acquire_in_repo(
+            "repo-a",
+            Some(root_a),
+            Path::new("src/lib.rs"),
+            AgentId(1),
+            LockKind::Exclusive,
+        )
+        .unwrap();
+        assert!(
+            evaluate_lock_in_repo(&mgr, "repo-a", Some(root_a), 2, "./src/../src/lib.rs").is_some(),
+            "same repo normalized path must conflict"
+        );
+        assert!(
+            evaluate_lock_in_repo(&mgr, "repo-b", Some(root_b), 2, "src/lib.rs").is_none(),
+            "different repo must not conflict"
         );
     }
 }

@@ -105,6 +105,18 @@ pub struct ChatTurnInput {
     /// Per-submit turn id (UUID). Correlates Drive events with ChatHop JSONL.
     #[serde(default)]
     pub turn_id: Option<String>,
+    /// Optional Project Capsule scope identifier.
+    #[serde(default)]
+    pub project_id: Option<String>,
+    /// Optional target repository identifier within a capsule or workspace.
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    /// Optional target repository root path on disk.
+    #[serde(default)]
+    pub repo_root: Option<String>,
+    /// Optional bounded `<task_ledger_delta>` context appended to the sync turn preamble.
+    #[serde(default)]
+    pub task_ledger_delta: Option<String>,
 }
 #[derive(Debug, Serialize)]
 pub struct ChatTurnDto {
@@ -263,6 +275,9 @@ pub fn sync_tool_args(input: &ChatTurnInput) -> serde_json::Value {
         ("spoke_policy", non_blank(&input.spoke_policy)),
         ("trace_id", non_blank(&input.trace_id)),
         ("turn_id", non_blank(&input.turn_id)),
+        ("project_id", non_blank(&input.project_id)),
+        ("repository_id", non_blank(&input.repository_id)),
+        ("task_ledger_delta", non_blank(&input.task_ledger_delta)),
     ] {
         if let Some(v) = val {
             obj.insert(key.into(), serde_json::json!(v));
@@ -315,6 +330,9 @@ pub fn background_input(input: &ChatTurnInput) -> SubmitTaskInput {
         cv_max_passes: input.cv_max_passes.map(|v| v.min(5)),
         target_profile: input.target_profile.clone(),
         spoke_policy: input.spoke_policy.clone(),
+        project_id: input.project_id.clone(),
+        repository_id: input.repository_id.clone(),
+        repo_root: input.repo_root.clone(),
     }
 }
 /// The one place a raw backend error string becomes a typed [`ChatTurnError`]
@@ -553,6 +571,8 @@ pub fn plan_tool_args(input: &ChatTurnInput) -> serde_json::Value {
     for (key, val) in [
         ("trace_id", non_blank(&input.trace_id)),
         ("turn_id", non_blank(&input.turn_id)),
+        ("project_id", non_blank(&input.project_id)),
+        ("repository_id", non_blank(&input.repository_id)),
     ] {
         if let Some(v) = val {
             obj.insert(key.into(), serde_json::json!(v));
@@ -649,6 +669,9 @@ mod tests {
         "cv_max_passes",
         "target_profile",
         "spoke_policy",
+        "project_id",
+        "repository_id",
+        "repo_root",
     ];
     fn keys_of<T: serde::Serialize>(v: &T) -> BTreeSet<String> {
         serde_json::to_value(v)
@@ -1062,6 +1085,10 @@ mod tests {
                             cv_max_passes: Some(2),
                             target_profile: Some("python".into()),
                             spoke_policy: Some("base_plus_harness".into()),
+                            project_id: Some("proj-matrix".into()),
+                            repository_id: Some("repo-matrix".into()),
+                            repo_root: Some("/tmp/repo-matrix".into()),
+                            task_ledger_delta: Some("- task delta".into()),
                         };
 
                         let sync_args = sync_tool_args(&input);
@@ -1080,6 +1107,9 @@ mod tests {
                         assert_eq!(sync_args["cv_max_passes"], 2);
                         assert_eq!(sync_args["target_profile"], "python");
                         assert_eq!(sync_args["spoke_policy"], "base_plus_harness");
+                        assert_eq!(sync_args["project_id"], "proj-matrix");
+                        assert_eq!(sync_args["repository_id"], "repo-matrix");
+                        assert_eq!(sync_args["task_ledger_delta"], "- task delta");
 
                         let bg = background_input(&input);
                         assert_eq!(bg.tier.as_deref(), Some(tier));
@@ -1094,6 +1124,9 @@ mod tests {
                         assert_eq!(bg.skill_exclusions, vec!["legacy-skill".to_string()]);
                         assert_eq!(bg.cv_mode.as_deref(), Some("auto"));
                         assert_eq!(bg.cv_max_passes, Some(2));
+                        assert_eq!(bg.project_id.as_deref(), Some("proj-matrix"));
+                        assert_eq!(bg.repository_id.as_deref(), Some("repo-matrix"));
+                        assert_eq!(bg.repo_root.as_deref(), Some("/tmp/repo-matrix"));
 
                         let plan_args = plan_tool_args(&input);
                         assert_eq!(plan_args["goal"], format!("prompt-{tested}"));
@@ -1102,6 +1135,8 @@ mod tests {
                             plan_args["model_override"],
                             "openrouter/anthropic/claude-sonnet-4.6"
                         );
+                        assert_eq!(plan_args["project_id"], "proj-matrix");
+                        assert_eq!(plan_args["repository_id"], "repo-matrix");
                         tested += 1;
                     }
                 }
@@ -1165,5 +1200,58 @@ mod tests {
 
         // Closed port returns false promptly without panicking.
         assert!(!omlx_models_reachable("http://127.0.0.1:1/v1").await);
+    }
+
+    #[test]
+    fn scope_fields_forward_when_present_and_omit_when_blank() {
+        let scoped = ChatTurnInput {
+            session_id: "s-scope".into(),
+            content: "hello".into(),
+            project_id: Some("  proj-a  ".into()),
+            repository_id: Some("  repo-b  ".into()),
+            repo_root: Some("/tmp/repo-b".into()),
+            ..Default::default()
+        };
+        let sync = sync_tool_args(&scoped);
+        assert_eq!(sync["project_id"], "proj-a");
+        assert_eq!(sync["repository_id"], "repo-b");
+        let plan = plan_tool_args(&scoped);
+        assert_eq!(plan["project_id"], "proj-a");
+        assert_eq!(plan["repository_id"], "repo-b");
+        let bg = background_input(&scoped);
+        assert_eq!(bg.project_id.as_deref(), Some("  proj-a  "));
+        assert_eq!(bg.repository_id.as_deref(), Some("  repo-b  "));
+        assert_eq!(bg.repo_root.as_deref(), Some("/tmp/repo-b"));
+
+        let blank = ChatTurnInput {
+            session_id: "s-blank".into(),
+            content: "hello".into(),
+            project_id: Some("   ".into()),
+            repository_id: Some("".into()),
+            ..Default::default()
+        };
+        let sync_blank = sync_tool_args(&blank);
+        assert!(sync_blank.get("project_id").is_none());
+        assert!(sync_blank.get("repository_id").is_none());
+        let plan_blank = plan_tool_args(&blank);
+        assert!(plan_blank.get("project_id").is_none());
+        assert!(plan_blank.get("repository_id").is_none());
+    }
+
+    #[test]
+    fn task_ledger_delta_is_sent_on_sync_only_and_omitted_on_plan() {
+        let input = ChatTurnInput {
+            session_id: "s-delta".into(),
+            content: "update the plan".into(),
+            task_ledger_delta: Some("- [x] finished step 1".into()),
+            ..Default::default()
+        };
+        let sync = sync_tool_args(&input);
+        assert_eq!(sync["task_ledger_delta"], "- [x] finished step 1");
+        let plan = plan_tool_args(&input);
+        assert!(
+            plan.get("task_ledger_delta").is_none(),
+            "vox_plan has additionalProperties:false and does not declare task_ledger_delta"
+        );
     }
 }

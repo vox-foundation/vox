@@ -14,6 +14,7 @@ use crate::remote::calls::{BackendCalls, api_data, tool_data};
 const SUBMIT_TOOL: &str = "vox_hopper_submit";
 const REPRIORITIZE_TOOL: &str = "vox_hopper_reprioritize";
 const RENAME_TOOL: &str = "vox_hopper_rename";
+const REOPEN_TOOL: &str = "vox_hopper_reopen";
 const CANCEL_TOOL: &str = "vox_hopper_cancel";
 const MARK_DONE_TOOL: &str = "vox_hopper_mark_done";
 
@@ -26,7 +27,41 @@ pub(crate) async fn submit_impl<B: BackendCalls>(
     intent: String,
     affinity: Vec<String>,
 ) -> Result<HopperTaskDto, String> {
-    let args = json!({ "intent": intent, "affinity": affinity });
+    submit_with_options_impl(b, intent, affinity, None, None, None, None).await
+}
+
+pub(crate) async fn submit_with_options_impl<B: BackendCalls>(
+    b: &B,
+    intent: String,
+    affinity: Vec<String>,
+    session_id: Option<String>,
+    priority: Option<u8>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+) -> Result<HopperTaskDto, String> {
+    let mut args = json!({ "intent": intent, "affinity": affinity });
+    let obj = args.as_object_mut().expect("json! object");
+    if let Some(sid) = session_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        obj.insert("session_id".into(), json!(sid));
+    }
+    if let Some(prio) = priority {
+        obj.insert("priority".into(), json!(prio));
+    }
+    if let Some(pid) = project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        obj.insert("project_id".into(), json!(pid));
+    }
+    if let Some(rid) = repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        obj.insert("repository_id".into(), json!(rid));
+    }
     tool_data(SUBMIT_TOOL, b.call_tool(SUBMIT_TOOL, args).await?)
 }
 
@@ -80,8 +115,32 @@ pub async fn hopper_submit(
     backend: State<'_, Arc<BackendState>>,
     intent: String,
     affinity: Vec<String>,
+    session_id: Option<String>,
+    priority: Option<u8>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
 ) -> Result<HopperTaskDto, String> {
-    let item = submit_impl(&backend.current().await, intent, affinity).await?;
+    let item = submit_with_options_impl(
+        &backend.current().await,
+        intent,
+        affinity,
+        session_id,
+        priority,
+        project_id,
+        repository_id,
+    )
+    .await?;
+    emit_tasks_changed(&app_handle);
+    Ok(item)
+}
+
+#[tauri::command]
+pub async fn hopper_reopen(
+    app_handle: tauri::AppHandle,
+    backend: State<'_, Arc<BackendState>>,
+    item_id: String,
+) -> Result<HopperTaskDto, String> {
+    let item = item_op_impl(&backend.current().await, REOPEN_TOOL, item_id).await?;
     emit_tasks_changed(&app_handle);
     Ok(item)
 }
@@ -162,16 +221,29 @@ mod tests {
             .on_tool(SUBMIT_TOOL, ok("inbox"))
             .on_tool(REPRIORITIZE_TOOL, ok("inbox"))
             .on_tool(RENAME_TOOL, ok("inbox"))
+            .on_tool(REOPEN_TOOL, ok("inbox"))
             .on_tool(CANCEL_TOOL, ok("cancelled"))
             .on_tool(MARK_DONE_TOOL, ok("done"));
         submit_impl(&b, "remote intent".into(), vec!["rust".into()])
             .await
             .unwrap();
+        submit_with_options_impl(
+            &b,
+            "scoped intent".into(),
+            vec![],
+            Some("  chat-7  ".into()),
+            Some(2),
+            Some(" proj-1 ".into()),
+            Some(" repo-2 ".into()),
+        )
+        .await
+        .unwrap();
         reprioritize_impl(&b, "h1".into(), 2).await.unwrap();
         rename_impl(&b, "h1".into(), "  renamed intent  ".into())
             .await
             .unwrap();
         assert!(rename_impl(&b, "h1".into(), "   ".into()).await.is_err());
+        item_op_impl(&b, REOPEN_TOOL, "h1".into()).await.unwrap();
         item_op_impl(&b, CANCEL_TOOL, "h1".into()).await.unwrap();
         let done = item_op_impl(&b, MARK_DONE_TOOL, "h1".into()).await.unwrap();
         assert_eq!(done.state, "done");
@@ -183,16 +255,24 @@ mod tests {
                 json!({ "intent": "remote intent", "affinity": ["rust"] })
             )
         );
-        assert_eq!(calls[1].1, json!({ "item_id": "h1", "priority": 2 }));
         assert_eq!(
-            calls[2],
+            calls[1],
+            (
+                format!("tool:{SUBMIT_TOOL}"),
+                json!({ "intent": "scoped intent", "affinity": [], "session_id": "chat-7", "priority": 2, "project_id": "proj-1", "repository_id": "repo-2" })
+            )
+        );
+        assert_eq!(calls[2].1, json!({ "item_id": "h1", "priority": 2 }));
+        assert_eq!(
+            calls[3],
             (
                 format!("tool:{RENAME_TOOL}"),
                 json!({ "item_id": "h1", "intent": "renamed intent" })
             )
         );
-        assert_eq!(calls[3].0, format!("tool:{CANCEL_TOOL}"));
-        assert_eq!(calls[4].1, json!({ "item_id": "h1" }));
+        assert_eq!(calls[4].0, format!("tool:{REOPEN_TOOL}"));
+        assert_eq!(calls[5].0, format!("tool:{CANCEL_TOOL}"));
+        assert_eq!(calls[6].1, json!({ "item_id": "h1" }));
     }
 
     #[test]

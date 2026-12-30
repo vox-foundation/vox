@@ -1716,19 +1716,29 @@ describe('session hydration ownership (F18: redundant double hydrate per session
   });
 
   it('toggles KB Context Inspector drawer (Phase 44) and Batched Attention Inbox Digest panel (Phase 18)', async () => {
+    const prevImpl = invokeMock.getMockImplementation();
+    invokeMock.mockImplementation((cmd: string, args?: { sessionId?: string | null }) => {
+      if (cmd === 'get_session_context_pins' && args?.sessionId === 's1') {
+        return Promise.resolve([
+          { id: 'ctx-1', label: '@kb:where-things-live.md', scope: 'RRF 0.98' },
+        ]);
+      }
+      return prevImpl ? prevImpl(cmd, args) : Promise.resolve(null);
+    });
+    try {
     render(
       <LanguageProvider>
         <ChatSurface
           pushToast={noopToast}
           activeSessionId="s1"
           messages={[]}
+          defaultKbInspectorOpen
           composer={<div data-testid="dummy-composer">Composer</div>}
         />
       </LanguageProvider>,
     );
 
     const kbToggle = await screen.findByTestId('kb-context-inspector-toggle');
-    fireEvent.click(kbToggle);
     const drawer = await screen.findByTestId('kb-context-inspector-drawer');
     expect(drawer).toHaveTextContent(/Session-Pinned @kb Context Injection/i);
 
@@ -1736,7 +1746,21 @@ describe('session hydration ownership (F18: redundant double hydrate per session
     fireEvent.click(screen.getByTestId('kb-inspector-scope-verified'));
     expect(drawer).toHaveTextContent(/Scope: @kb:verified/i);
 
-    fireEvent.click(screen.getByTestId('kb-inspector-pin-edit-ctx-1'));
+    // Unscoped pin event (sessionId: undefined) must be rejected
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('vox:context-pins-change', {
+          detail: {
+            sessionId: undefined,
+            source: 'rail',
+            pins: [{ id: 'ctx-leak', label: '@kb:leaked.md', scope: 'pinned' }],
+          },
+        }),
+      );
+    });
+    expect(drawer).not.toHaveTextContent('@kb:leaked.md');
+
+    fireEvent.click(await screen.findByTestId('kb-inspector-pin-edit-ctx-1'));
     const pinEdit = screen.getByTestId('kb-inspector-pin-edit-input');
     fireEvent.change(pinEdit, { target: { value: '@kb:layers.toml' } });
     fireEvent.keyDown(pinEdit, { key: 'Enter' });
@@ -1752,6 +1776,246 @@ describe('session hydration ownership (F18: redundant double hydrate per session
     expect(await screen.findByTestId('inbox-digest-panel')).toHaveTextContent(
       /Batched Attention Inbox Digest/i,
     );
+
+    // Hiding KB inspector unmounts its toggle button instead of keeping it sr-only in tab order (M5)
+    fireEvent.click(kbToggle);
+    expect(screen.queryByTestId('kb-context-inspector-drawer')).toBeNull();
+    expect(screen.queryByTestId('kb-context-inspector-toggle')).toBeNull();
+    } finally {
+      if (prevImpl) invokeMock.mockImplementation(prevImpl);
+      else invokeMock.mockReset();
+    }
+  });
+
+  it('fails closed for SecretaryToast when activeSessionId is empty', async () => {
+    render(
+      <LanguageProvider>
+        <ChatSurface pushToast={noopToast} activeSessionId="" />
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(getSecretaryEventHandler()).not.toBeNull());
+
+    act(() => {
+      getSecretaryEventHandler()!({
+        payload: {
+          ...mockSecretaryPayload,
+          item_id: 'item-empty-sid',
+          intent: 'Should never show without active session',
+          session_id: '',
+        },
+      });
+    });
+    expect(screen.queryByTestId('secretary-toast-intent')).toBeNull();
+
+    act(() => {
+      getSecretaryEventHandler()!({
+        payload: {
+          ...mockSecretaryPayload,
+          item_id: 'item-s1-while-empty',
+          intent: 'Should never show when active session is empty',
+          session_id: 's1',
+        },
+      });
+    });
+    expect(screen.queryByTestId('secretary-toast-intent')).toBeNull();
+  });
+
+  it('hides SecretaryToast when payload session_id does not match activeSessionId and clears on session switch', async () => {
+    const { rerender } = render(
+      <LanguageProvider>
+        <ChatSurface pushToast={noopToast} activeSessionId="s1" />
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(getSecretaryEventHandler()).not.toBeNull());
+
+    // Event for another session must not render
+    act(() => {
+      getSecretaryEventHandler()!({
+        payload: {
+          ...mockSecretaryPayload,
+          item_id: 'item-other',
+          intent: 'Proposal for session two only',
+          session_id: 's2',
+        },
+      });
+    });
+    expect(screen.queryByTestId('secretary-toast-intent')).toBeNull();
+
+    // Event for active session renders, then clears on switch to s2
+    act(() => {
+      getSecretaryEventHandler()!({
+        payload: {
+          ...mockSecretaryPayload,
+          item_id: 'item-s1',
+          intent: 'Proposal for session one',
+          session_id: 's1',
+        },
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('secretary-toast-intent')).toHaveTextContent('Proposal for session one');
+    });
+
+    rerender(
+      <LanguageProvider>
+        <ChatSurface pushToast={noopToast} activeSessionId="s2" />
+      </LanguageProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId('secretary-toast-intent')).toBeNull();
+    });
+  });
+
+  it('supports inline session title rename via Enter and blur, and cancels on Escape', async () => {
+    const onRenameSession = vi.fn();
+    render(
+      <LanguageProvider>
+        <ChatSurface
+          pushToast={noopToast}
+          activeSessionId="s1"
+          onRenameSession={onRenameSession}
+        />
+      </LanguageProvider>,
+    );
+
+    const trigger = await screen.findByTestId('chat-session-title-trigger');
+    expect(trigger).toHaveTextContent('s1');
+
+    // Escape cancels without calling onRenameSession
+    fireEvent.click(trigger);
+    const escInput = screen.getByTestId('chat-session-title-input');
+    fireEvent.change(escInput, { target: { value: 'Should Cancel' } });
+    fireEvent.keyDown(escInput, { key: 'Escape' });
+    fireEvent.blur(escInput);
+    expect(onRenameSession).not.toHaveBeenCalled();
+
+    // Enter commits rename
+    fireEvent.click(screen.getByTestId('chat-session-title-trigger'));
+    const enterInput = screen.getByTestId('chat-session-title-input');
+    fireEvent.change(enterInput, { target: { value: 'Auth Refactor' } });
+    fireEvent.keyDown(enterInput, { key: 'Enter' });
+    expect(onRenameSession).toHaveBeenCalledWith('s1', 'Auth Refactor');
+    expect(screen.getByTestId('chat-session-title-trigger')).toHaveTextContent('Auth Refactor');
+
+    // Blur commits rename
+    fireEvent.click(screen.getByTestId('chat-session-title-trigger'));
+    const blurInput = screen.getByTestId('chat-session-title-input');
+    fireEvent.change(blurInput, { target: { value: 'Final Title' } });
+    fireEvent.blur(blurInput);
+    expect(onRenameSession).toHaveBeenCalledWith('s1', 'Final Title');
+    expect(screen.getByTestId('chat-session-title-trigger')).toHaveTextContent('Final Title');
+  });
+
+  it('displays activeSessionTitle, rolls back failed rename, and ignores blur onto session switch', async () => {
+    const onRenameSession = vi.fn().mockResolvedValue(false);
+    render(
+      <LanguageProvider>
+        <div>
+          <button type="button" data-session-id="s2">
+            Other Session
+          </button>
+          <ChatSurface
+            pushToast={noopToast}
+            activeSessionId="s1"
+            activeSessionTitle="Real Session Title"
+            onRenameSession={onRenameSession}
+          />
+        </div>
+      </LanguageProvider>,
+    );
+
+    const trigger = await screen.findByTestId('chat-session-title-trigger');
+    expect(trigger).toHaveTextContent('Real Session Title');
+
+    // Blurring onto a session-switch control cancels instead of committing a half-typed draft
+    fireEvent.click(trigger);
+    const halfTyped = screen.getByTestId('chat-session-title-input');
+    fireEvent.change(halfTyped, { target: { value: 'Half Typ' } });
+    fireEvent.blur(halfTyped, { relatedTarget: screen.getByRole('button', { name: 'Other Session' }) });
+    expect(onRenameSession).not.toHaveBeenCalled();
+    expect(screen.getByTestId('chat-session-title-trigger')).toHaveTextContent('Real Session Title');
+
+    // Failed async rename rolls back optimistic title override
+    fireEvent.click(screen.getByTestId('chat-session-title-trigger'));
+    const input = screen.getByTestId('chat-session-title-input');
+    fireEvent.change(input, { target: { value: 'Rejected Title' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onRenameSession).toHaveBeenCalledWith('s1', 'Rejected Title');
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-session-title-trigger')).toHaveTextContent('Real Session Title');
+    });
+  });
+
+  it('rolls back KB pins and shows a warning toast when setSessionContextPins fails', async () => {
+    const toastSpy = vi.fn();
+    const prevImpl = invokeMock.getMockImplementation();
+    invokeMock.mockImplementation((cmd: string, args?: { sessionId?: string | null }) => {
+      if (cmd === 'get_session_context_pins' && args?.sessionId === 's1') {
+        return Promise.resolve([
+          { id: 'ctx-1', label: '@kb:keep.md', scope: 'pinned' },
+        ]);
+      }
+      if (cmd === 'set_session_context_pins') {
+        return Promise.reject(new Error('disk full'));
+      }
+      return prevImpl ? prevImpl(cmd, args) : Promise.resolve(null);
+    });
+    try {
+      render(
+        <LanguageProvider>
+          <ChatSurface
+            pushToast={toastSpy}
+            activeSessionId="s1"
+            defaultKbInspectorOpen
+            composer={<div data-testid="dummy-composer">Composer</div>}
+          />
+        </LanguageProvider>,
+      );
+
+      const drawer = await screen.findByTestId('kb-context-inspector-drawer');
+      await waitFor(() => expect(drawer).toHaveTextContent('@kb:keep.md'));
+
+      const addPin = screen.getByTestId('kb-inspector-add-pin-input');
+      fireEvent.change(addPin, { target: { value: 'docs/fail.md' } });
+      fireEvent.click(screen.getByTestId('kb-inspector-add-pin-btn'));
+
+      await waitFor(() => {
+        expect(toastSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ tone: 'warn', title: 'Pin save failed' }),
+        );
+      });
+      expect(drawer).toHaveTextContent('@kb:keep.md');
+      expect(drawer).not.toHaveTextContent('docs/fail.md');
+    } finally {
+      if (prevImpl) invokeMock.mockImplementation(prevImpl);
+      else invokeMock.mockReset();
+    }
+  });
+
+  it('renders active target repo pill using VoxSelect and switches target repo', async () => {
+    const onSelectRepo = vi.fn();
+    render(
+      <LanguageProvider>
+        <ChatSurface
+          pushToast={noopToast}
+          activeSessionId="s1"
+          activeRepoId="repo-alpha"
+          capsuleRepos={[
+            { repository_id: 'repo-alpha', access_mode: 'read_write' },
+            { repository_id: 'repo-beta', access_mode: 'read_only' },
+          ]}
+          onSelectRepo={onSelectRepo}
+        />
+      </LanguageProvider>,
+    );
+
+    const repoSelect = await screen.findByTestId('chat-active-repo-select');
+    expect(repoSelect).toHaveAttribute('data-slot', 'select-trigger');
+    expect(repoSelect).toHaveTextContent('repo-alpha');
+
+    fireEvent.keyDown(repoSelect, { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: 'repo-beta (ro)' }));
+    expect(onSelectRepo).toHaveBeenCalledWith('repo-beta');
   });
 });
 

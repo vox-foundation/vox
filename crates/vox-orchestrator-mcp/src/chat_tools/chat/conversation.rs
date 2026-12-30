@@ -20,7 +20,7 @@ use vox_orchestrator::{
 };
 
 use super::super::params::ChatTranscriptEntry;
-use super::hydrate::context_history_or_hydrate;
+use super::hydrate::context_history_or_hydrate_scoped;
 use crate::server_state::ServerState;
 
 /// Approximate characters-per-token used to estimate prompt size without a real
@@ -91,27 +91,43 @@ pub(crate) struct ConversationCompactionAudit {
     pub hooks_fired: usize,
 }
 
+fn parse_compaction_strategy(raw: &str) -> Option<CompactionStrategy> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "aggressive" => Some(CompactionStrategy::Aggressive),
+        "conservative" => Some(CompactionStrategy::Conservative),
+        "balanced" => Some(CompactionStrategy::Balanced),
+        _ => None,
+    }
+}
+
 /// Resolve the active session's [`CompactionConfig`] and optional active `model_id` from
 /// `orchestrator_config.compaction`, user strategy preferences, `mcp_chat_model_override`,
 /// and the model registry's `max_tokens` window.
 pub(crate) async fn resolve_session_compaction_config(
     state: &ServerState,
-    _session_id: Option<&str>,
+    session_id: Option<&str>,
     model_hint: Option<&str>,
 ) -> (CompactionConfig, Option<String>) {
     let base_cfg = &state.orchestrator_config.compaction;
     let mut strategy = base_cfg.strategy;
-    if let Some(ref db) = state.db
-        && let Ok(Some(raw)) = db
-            .get_user_preference("local_user", "gui.context_budget.strategy")
-            .await
-    {
-        strategy = match raw.trim().to_ascii_lowercase().as_str() {
-            "aggressive" => CompactionStrategy::Aggressive,
-            "conservative" => CompactionStrategy::Conservative,
-            "balanced" => CompactionStrategy::Balanced,
-            _ => strategy,
-        };
+    if let Some(ref db) = state.db {
+        let mut resolved = None;
+        if let Some(sid) = session_id.map(str::trim).filter(|s| !s.is_empty()) {
+            let scoped_key = format!("gui.context_budget.strategy.{sid}");
+            if let Ok(Some(raw)) = db.get_user_preference("local_user", &scoped_key).await {
+                resolved = parse_compaction_strategy(&raw);
+            }
+        }
+        if resolved.is_none()
+            && let Ok(Some(raw)) = db
+                .get_user_preference("local_user", "gui.context_budget.strategy")
+                .await
+        {
+            resolved = parse_compaction_strategy(&raw);
+        }
+        if let Some(s) = resolved {
+            strategy = s;
+        }
     }
 
     let model_id = model_hint
@@ -606,17 +622,26 @@ fn inject_anchored_summary_into_messages(
     }
 }
 
-/// Load this session's persisted conversation, resolve its active model window
+/// Load this session's persisted conversation (scoped via `explicit_project_id` ->
+/// active effective repo `project_id` -> `repository_id`), resolve its active model window
 /// compaction configuration, bound via [`ContextCompactor`], archive any
 /// masked/dropped blobs losslessly to CAS, condense dropped spans incrementally,
 /// and fire `BeforeCompaction`/`AfterCompaction` hooks + memory flush + `compacted` event.
-pub(crate) async fn load_conversation_with_model_audit(
+pub(crate) async fn load_conversation_with_model_audit_scoped(
     state: &ServerState,
     session_id: &str,
     model_hint: Option<&str>,
+    explicit_project_id: Option<&str>,
 ) -> (Vec<LlmChatMessage>, ConversationCompactionAudit) {
-    let history_key = format!("chat_history:{session_id}");
-    let history = context_history_or_hydrate(state, history_key.as_str(), session_id).await;
+    let scope_id = super::hydrate::transcript_scope_id(state, explicit_project_id);
+    let history_key = super::hydrate::scoped_chat_history_key(&scope_id, session_id);
+    let history = context_history_or_hydrate_scoped(
+        state,
+        history_key.as_str(),
+        session_id,
+        scope_id.as_str(),
+    )
+    .await;
     let messages: Vec<LlmChatMessage> = history
         .iter()
         .map(transcript_entry_to_llm_message)
@@ -733,6 +758,14 @@ pub(crate) async fn load_conversation_with_model_audit(
 
     audit.budget_tokens = cfg.trigger_at();
     (bounded, audit)
+}
+
+pub(crate) async fn load_conversation_with_model_audit(
+    state: &ServerState,
+    session_id: &str,
+    model_hint: Option<&str>,
+) -> (Vec<LlmChatMessage>, ConversationCompactionAudit) {
+    load_conversation_with_model_audit_scoped(state, session_id, model_hint, None).await
 }
 
 #[allow(dead_code)]
@@ -1446,5 +1479,73 @@ mod tests {
             "user prompt special tokens must be escaped: {}",
             user_msg.content
         );
+    }
+
+    #[tokio::test]
+    async fn load_conversation_with_model_audit_scoped_isolates_projects() {
+        let state = ServerState::new_test().await;
+        let legacy_entry = vec![entry("user", "legacy server secret", 1)];
+        let proj_a_entry = vec![entry("user", "alpha turn", 2)];
+        {
+            let ctx_handle = state.orchestrator.context_handle();
+            let ctx = ctx_handle.write().expect("context write");
+            ctx.set(
+                vox_orchestrator::AgentId(0),
+                "chat_history:shared-sid",
+                &serde_json::to_string(&legacy_entry).unwrap(),
+                0,
+            );
+            let key_a = super::super::hydrate::scoped_chat_history_key("proj-a", "shared-sid");
+            ctx.set(
+                vox_orchestrator::AgentId(0),
+                &key_a,
+                &serde_json::to_string(&proj_a_entry).unwrap(),
+                0,
+            );
+        }
+        let (msgs_a, _) =
+            load_conversation_with_model_audit_scoped(&state, "shared-sid", None, Some("proj-a"))
+                .await;
+        assert_eq!(msgs_a.len(), 1);
+        assert!(msgs_a[0].content.contains("alpha turn"));
+
+        let (msgs_b, _) =
+            load_conversation_with_model_audit_scoped(&state, "shared-sid", None, Some("proj-b"))
+                .await;
+        assert!(
+            msgs_b.is_empty(),
+            "F06: proj-b must not read proj-a or legacy unscoped history, got: {msgs_b:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn resolve_session_compaction_config_prefers_session_strategy_over_global() {
+        let mut state = ServerState::new_test().await;
+        let db = std::sync::Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("in-memory db"),
+        );
+        db.set_user_preference("local_user", "gui.context_budget.strategy", "conservative")
+            .await
+            .expect("set global strategy");
+        db.set_user_preference(
+            "local_user",
+            "gui.context_budget.strategy.sess-agg",
+            "aggressive",
+        )
+        .await
+        .expect("set session strategy");
+        state.db = Some(db);
+
+        let (cfg_agg, _) = resolve_session_compaction_config(&state, Some("sess-agg"), None).await;
+        assert_eq!(cfg_agg.strategy, CompactionStrategy::Aggressive);
+
+        let (cfg_other, _) =
+            resolve_session_compaction_config(&state, Some("sess-other"), None).await;
+        assert_eq!(cfg_other.strategy, CompactionStrategy::Conservative);
+
+        let (cfg_none, _) = resolve_session_compaction_config(&state, None, None).await;
+        assert_eq!(cfg_none.strategy, CompactionStrategy::Conservative);
     }
 }

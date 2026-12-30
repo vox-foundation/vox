@@ -1,3 +1,4 @@
+import { formatTaskHandle } from '../../../lib/taskHandle';
 import { priorityLabel } from '../../../lib/taskPriority';
 
 export interface HopperTaskDto {
@@ -7,28 +8,39 @@ export interface HopperTaskDto {
   state: string;
   task_id: number;
   session_id?: string | null;
+  chat_session_id?: string | null;
   agent_id?: string | null;
   remote_node?: string | null;
+  project_id?: string | null;
+  repository_id?: string | null;
+  orch_task_id?: number | null;
 }
 
 export interface TaskRow {
   id: number | string;
   description: string;
   priority: string; // 'urgent' | 'normal' | 'background' (normalized by the Tauri DTO)
-  lifecycle: string; // 'queued' | 'in_progress' | 'blocked' | 'completed' | 'unknown'
+  lifecycle: string; // 'queued' | 'in_progress' | 'blocked' | 'completed' | 'cancelled' | 'failed' | 'unknown'
   agent_id: number | string | null;
   session_id: string | null;
+  chat_session_id?: string | null;
   estimated_complexity: number;
   depends_on: (number | string)[];
   write_files: string[];
   remote_node: string | null;
   origin: 'hopper' | 'orchestrator';
+  orch_task_id?: number | null;
+  repository_id?: string | null;
+  handle?: string;
 }
 
 export interface GroupedTasks {
   inProgress: TaskRow[];
   queued: TaskRow[];
   blocked: TaskRow[];
+  completed: TaskRow[];
+  cancelled: TaskRow[];
+  failed: TaskRow[];
 }
 
 const PRIORITY_ORDER: Record<string, number> = { urgent: 0, normal: 1, background: 2 };
@@ -36,14 +48,24 @@ const PRIORITY_ORDER: Record<string, number> = { urgent: 0, normal: 1, backgroun
 export function groupTasks(rows: TaskRow[]): GroupedTasks {
   const inProgress = rows.filter(t => t.lifecycle === 'in_progress');
   const blocked = rows.filter(t => t.lifecycle === 'blocked');
+  const completed = rows.filter(t => t.lifecycle === 'completed');
+  const cancelled = rows.filter(t => t.lifecycle === 'cancelled');
+  const failed = rows.filter(t => t.lifecycle === 'failed');
   const queued = rows
-    .filter(t => t.lifecycle !== 'in_progress' && t.lifecycle !== 'blocked')
+    .filter(
+      t =>
+        t.lifecycle !== 'in_progress' &&
+        t.lifecycle !== 'blocked' &&
+        t.lifecycle !== 'completed' &&
+        t.lifecycle !== 'cancelled' &&
+        t.lifecycle !== 'failed',
+    )
     .sort(
       (a, b) =>
         (PRIORITY_ORDER[a.priority] ?? 1) - (PRIORITY_ORDER[b.priority] ?? 1) ||
         String(a.id).localeCompare(String(b.id)),
     );
-  return { inProgress, queued, blocked };
+  return { inProgress, queued, blocked, completed, cancelled, failed };
 }
 
 /**
@@ -83,7 +105,7 @@ export function mapHopperTasksToRows(tasks: HopperTaskDto[], gatedTaskIds: Set<n
     id: dto.item_id,
     description: dto.intent,
     priority: priorityLabel(dto.priority),
-    lifecycle: gatedTaskIds.has(dto.task_id)
+    lifecycle: dto.orch_task_id != null && gatedTaskIds.has(dto.orch_task_id)
       ? 'blocked'
       : dto.state === 'assigned'
       ? 'in_progress'
@@ -91,9 +113,14 @@ export function mapHopperTasksToRows(tasks: HopperTaskDto[], gatedTaskIds: Set<n
       ? 'queued'
       : dto.state === 'done'
       ? 'completed'
+      : dto.state === 'cancelled'
+      ? 'cancelled'
+      : dto.state === 'failed'
+      ? 'failed'
       : 'unknown',
     agent_id: dto.agent_id ?? null,
     session_id: dto.session_id ?? null,
+    chat_session_id: dto.chat_session_id ?? null,
     // Not persisted by the hopper store (sqlite_store.rs) — real values for
     // these arrive on orchestrator-origin rows via the merge-view read.
     estimated_complexity: 1,
@@ -101,6 +128,9 @@ export function mapHopperTasksToRows(tasks: HopperTaskDto[], gatedTaskIds: Set<n
     write_files: [],
     remote_node: dto.remote_node ?? null,
     origin: 'hopper' as const,
+    orch_task_id: dto.orch_task_id ?? null,
+    repository_id: dto.repository_id ?? null,
+    handle: formatTaskHandle({ origin: 'hopper', itemId: dto.item_id }),
   }));
 }
 
@@ -111,6 +141,7 @@ export interface OrchestratorTaskDto {
   lifecycle: string;  // normalized snake_case by the Tauri command
   agent_id: number | null;
   session_id: string | null;
+  chat_session_id?: string | null;
   estimated_complexity: number;
   depends_on: number[];
   write_files: string[];
@@ -130,17 +161,39 @@ export function mapOrchestratorTasksToRows(
     lifecycle: gatedTaskIds.has(t.id) ? 'blocked' : t.lifecycle,
     agent_id: t.agent_id,
     session_id: t.session_id,
+    chat_session_id: t.chat_session_id ?? null,
     estimated_complexity: t.estimated_complexity,
     depends_on: t.depends_on,
     write_files: t.write_files,
     remote_node: t.remote_node,
     origin: 'orchestrator' as const,
+    handle: formatTaskHandle({ origin: 'orchestrator', taskId: t.id }),
   }));
+}
+
+/**
+ * Deduplicate hopper rows whose explicit `orch_task_id` link matches an
+ * orchestrator row present in the same merged list. Never dedupes on hash or text.
+ */
+export function dedupeLinkedTaskRows(rows: TaskRow[]): TaskRow[] {
+  const orchIds = new Set<number>();
+  for (const r of rows) {
+    if (r.origin === 'orchestrator') {
+      const numericId = typeof r.id === 'number' ? r.id : Number(r.id);
+      if (Number.isInteger(numericId) && numericId >= 0) {
+        orchIds.add(numericId);
+      }
+    }
+  }
+  if (orchIds.size === 0) return rows;
+  return rows.filter(
+    r => !(r.origin === 'hopper' && r.orch_task_id != null && orchIds.has(r.orch_task_id)),
+  );
 }
 
 export function filterBySession(rows: TaskRow[], sessionId: string | null): TaskRow[] {
   if (!sessionId) return rows;
-  return rows.filter(t => t.session_id === sessionId);
+  return rows.filter(t => t.session_id === sessionId || t.chat_session_id === sessionId);
 }
 
 export function cyclePriority(p: string): string {

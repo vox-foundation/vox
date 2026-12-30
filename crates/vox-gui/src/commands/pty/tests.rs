@@ -75,6 +75,7 @@ async fn local_fallback_session_host_lifecycle() {
             cols: 80,
             rows: 24,
             shell: None,
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -438,5 +439,92 @@ fn explain_fix_scrubs_caps_and_refuses_credential_blocks() {
     assert_eq!(
         extract_proposed_command("VOX_PROPOSED_COMMAND: $ vox doctor"),
         Some("vox doctor".to_string())
+    );
+}
+
+#[test]
+fn build_open_spec_validates_cwd_and_trims_project_id() {
+    let empty = build_open_spec(100, 30, None, Some("   ".into()), Some("  ".into()))
+        .expect("blank cwd and project_id ignored");
+    assert_eq!(empty.cols, 100);
+    assert_eq!(empty.rows, 30);
+    assert_eq!(empty.cwd, None);
+    assert_eq!(empty.project_id, None);
+
+    let missing = build_open_spec(
+        80,
+        24,
+        None,
+        Some("/definitely/does/not/exist/vox-capsule-repo".into()),
+        None,
+    );
+    assert!(missing.is_err());
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let non_repo = build_open_spec(
+        80,
+        24,
+        None,
+        Some(tmp.path().to_string_lossy().into()),
+        None,
+    );
+    assert!(non_repo.is_err(), "dir without .git/.jj must be rejected");
+
+    std::fs::create_dir_all(tmp.path().join(".git")).expect("create .git");
+    let valid = build_open_spec(
+        120,
+        40,
+        Some("zsh".into()),
+        Some(tmp.path().to_string_lossy().into()),
+        Some("  proj-xyz  ".into()),
+    )
+    .expect("valid git repo root");
+    assert_eq!(valid.shell.as_deref(), Some("zsh"));
+    assert_eq!(valid.project_id.as_deref(), Some("proj-xyz"));
+    assert!(valid.cwd.is_some());
+}
+
+#[test]
+fn validate_path_matches_capsule_in_store_fails_closed_on_mismatch() {
+    use vox_repository::{CapsuleManifestRecord, ProjectCapsuleStore, RepoBindingRecord};
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let bound = tmp.path().join("bound-repo");
+    let other = tmp.path().join("other-repo");
+    std::fs::create_dir_all(bound.join(".git")).expect("bound .git");
+    std::fs::create_dir_all(other.join(".git")).expect("other .git");
+    let bound_canon = std::fs::canonicalize(&bound).expect("canon bound");
+    let other_canon = std::fs::canonicalize(&other).expect("canon other");
+
+    let store = ProjectCapsuleStore::for_user_projects_dir(tmp.path().join("projects"));
+    store
+        .save(&CapsuleManifestRecord {
+            project_id: "proj-bound".into(),
+            slug: "proj-bound".into(),
+            display_name: "Bound".into(),
+            priority_tier: "foreground_interactive".into(),
+            repo_bindings: vec![RepoBindingRecord {
+                repository_id: "repo-bound".into(),
+                root_path: bound_canon.clone(),
+                access_mode: "workspace_isolated".into(),
+                integration_bookmark: "main".into(),
+                verification_cmd: None,
+            }],
+            scoped_instructions: String::new(),
+            pinned_kb_shards: Vec::new(),
+            protected_bookmarks: vec!["main".into()],
+            created_at_ms: 1,
+            archived: false,
+        })
+        .expect("save capsule");
+
+    assert!(validate_path_matches_capsule_in_store(&store, "proj-bound", &bound_canon).is_ok());
+    assert!(
+        validate_path_matches_capsule_in_store(&store, "proj-bound", &other_canon).is_err(),
+        "unbound repo root must fail closed"
+    );
+    assert!(
+        validate_path_matches_capsule_in_store(&store, "proj-unknown", &other_canon).is_ok(),
+        "missing capsule does not block"
     );
 }

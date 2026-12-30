@@ -8,26 +8,19 @@ import { DataTable } from '../../ui/DataTable';
 import { VoxSelect } from '../../ui/Select';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { TaskRow, filterBySession, findWriteOverlaps, mapHopperTasksToRows, mapOrchestratorTasksToRows, type HopperTaskDto, type OrchestratorTaskDto } from './tasksHelpers';
+import { TaskRow, dedupeLinkedTaskRows, filterBySession, findWriteOverlaps, mapHopperTasksToRows, mapOrchestratorTasksToRows, type HopperTaskDto, type OrchestratorTaskDto } from './tasksHelpers';
 import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { TaskComposer } from './TaskComposer';
-import { feedbackList, hopperList, hopperMarkDone, invokeCmd, listenEvent, listenFeedbackChanged, voxTransport, type FeedbackRow } from '../../../transport';
+import { feedbackList, hopperList, hopperMarkDone, hopperReopen, hopperSubmit, invokeCmd, listenEvent, listenFeedbackChanged, voxTransport, type FeedbackRow } from '../../../transport';
 import { priorityLabel, TASK_PRIORITY_WIRE } from '../../../lib/taskPriority';
 import type { AttentionInbox } from '../../../hooks/useAttentionInbox';
 import type { Toast } from '../../../types/tauri';
 
-interface StoredSession { id: string; title: string }
+const isTerminalLifecycle = (lifecycle: string): boolean =>
+  lifecycle === 'completed' || lifecycle === 'cancelled' || lifecycle === 'failed';
 
-function loadSessionTitles(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem('vox_chat_sessions');
-    if (!raw) return {};
-    const list = JSON.parse(raw) as StoredSession[];
-    return Object.fromEntries(list.map(s => [s.id, s.title]));
-  } catch {
-    return {};
-  }
-}
+const isHiddenTerminalLifecycle = (lifecycle: string): boolean =>
+  lifecycle === 'completed' || lifecycle === 'cancelled';
 
 export function TasksView({
   pushToast: _pushToast,
@@ -50,6 +43,8 @@ export function TasksView({
   const [sessionFilter, setSessionFilter] = useState<string | null>(null);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [showBlocked, setShowBlocked] = useState(true);
+  const [showTerminal, setShowTerminal] = useState(false);
+  const [sessionTitles, setSessionTitles] = useState<Record<string, string>>({});
   const [lifecycleFilter, setLifecycleFilter] = useState<'all' | 'in_progress' | 'queued'>('all');
   const mounted = useRef(true);
 
@@ -97,6 +92,17 @@ export function TasksView({
 
   useEffect(() => {
     mounted.current = true;
+    if (typeof voxTransport.chatListSessions === 'function') {
+      void voxTransport
+        .chatListSessions()
+        .then((list) => {
+          if (!mounted.current || !Array.isArray(list)) return;
+          setSessionTitles(Object.fromEntries(list.map((s) => [s.session_id, s.title])));
+        })
+        .catch(() => {
+          // Session titles are decorative; keep session ids if lookup fails.
+        });
+    }
     // Shared-inbox mode: App already owns polling via useAttentionInbox —
     // but the shared inbox supplies only hopper rows, so the orchestrator
     // read still runs here (mount + tasks-changed).
@@ -132,10 +138,10 @@ export function TasksView({
     const tasks = attention ? attention.hopperTasks : selfHopperTasks;
     const feedbackNeedsYou = attention ? attention.needsYou : selfNeedsYou;
     const gateSet = new Set<number>(feedbackNeedsYou.flatMap(f => f.gates ?? []));
-    return [
+    return dedupeLinkedTaskRows([
       ...mapOrchestratorTasksToRows(orchTasks, gateSet),
       ...mapHopperTasksToRows(tasks, gateSet),
-    ];
+    ]);
   }, [attention, selfHopperTasks, selfNeedsYou, orchTasks]);
 
   const act = useCallback(
@@ -155,7 +161,7 @@ export function TasksView({
 
   const addTask = (intent: string) => {
     act(async () => {
-      await invokeCmd('hopper_submit', { intent, affinity: [] });
+      await hopperSubmit(intent, [], sessionFilter);
       void recordGamifyGuiEvent('task_submitted', { description: intent }, { enabled: gamifyEnabled });
     });
   };
@@ -169,6 +175,8 @@ export function TasksView({
 
   const markDone = (r: TaskRow) => act(() => hopperMarkDone(String(r.id)));
 
+  const reopen = (r: TaskRow) => act(() => hopperReopen(String(r.id)));
+
   const reprioritize = (r: TaskRow, priority: number) =>
     act(() =>
       r.origin === 'orchestrator'
@@ -176,13 +184,14 @@ export function TasksView({
         : invokeCmd('hopper_reprioritize', { itemId: String(r.id), priority }),
     );
 
-  const sessionTitles = loadSessionTitles();
   const presentSessions = Array.from(
     new Set(rows.map(r => r.session_id).filter((s): s is string => !!s))
   );
   const overlaps = findWriteOverlaps(rows);
-  const filteredRows = filterBySession(rows, sessionFilter).filter(
-    r => showBlocked || r.lifecycle !== 'blocked'
+  const sessionFilteredRows = filterBySession(rows, sessionFilter);
+  const terminalCount = sessionFilteredRows.filter(r => isHiddenTerminalLifecycle(r.lifecycle)).length;
+  const filteredRows = sessionFilteredRows.filter(
+    r => (showBlocked || r.lifecycle !== 'blocked') && (showTerminal || !isHiddenTerminalLifecycle(r.lifecycle))
   );
 
   const columns = [
@@ -240,21 +249,21 @@ export function TasksView({
                 {r.description}
               </span>
               {isBlocked && (
-                <span className="text-[10px] text-(--color-status-warn) font-medium inline-flex items-center gap-1">
+                <span className="text-[11px] text-(--color-status-warn) font-medium inline-flex items-center gap-1">
                   <Icon.trendUp className="size-3 shrink-0" aria-hidden="true" />
                   <span>waiting on Needs You</span>
                 </span>
               )}
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[9px] uppercase tracking-widest text-text-muted">
+              <span className="font-mono text-[11px] uppercase tracking-widest text-text-muted">
                 {r.agent_id != null ? `agent ${r.agent_id} · ` : ''}
                 {r.lifecycle}
               </span>
               {r.depends_on.length > 0 && (
                 <span
                   title="Runs after the listed task(s) complete"
-                  className="max-w-full break-all rounded-sm border border-border-subtle bg-overlay-subtle px-1 font-mono text-[9px] text-text-muted"
+                  className="max-w-full break-all rounded-sm border border-border-subtle bg-overlay-subtle px-1 font-mono text-[11px] text-text-muted"
                 >
                   → after #{r.depends_on.join(', #')}
                 </span>
@@ -262,7 +271,7 @@ export function TasksView({
               {(overlaps.get(r.id)?.length ?? 0) > 0 && (
                 <span
                   title="These tasks write the same files — the orchestrator serializes them via file locks and may split VCS changes"
-                  className="inline-flex max-w-full break-all items-center gap-1 rounded-sm border border-amber-400/30 bg-amber-400/10 px-1 font-mono text-[9px] text-amber-300"
+                  className="inline-flex max-w-full break-all items-center gap-1 rounded-sm border border-(--color-status-warn)/30 bg-(--color-status-warn)/10 px-1 font-mono text-[11px] text-(--color-status-warn)"
                 >
                   <Icon.alert className="size-2.5 shrink-0" aria-hidden="true" />
                   <span>overlaps #{overlaps.get(r.id)!.join(', #')}</span>
@@ -271,12 +280,12 @@ export function TasksView({
               {r.remote_node && (
                 <span
                   title="Executing remotely on a mesh node via A2A lease"
-                  className="max-w-full break-all rounded-sm border border-cyan-400/30 bg-cyan-400/10 px-1 font-mono text-[9px] text-cyan-300"
+                  className="max-w-full break-all rounded-sm border border-(--color-status-info)/30 bg-(--color-status-info)/10 px-1 font-mono text-[11px] text-(--color-status-info)"
                 >
                   mesh: {r.remote_node}
                 </span>
               )}
-              <span className="rounded-sm border border-border-subtle px-1 font-mono text-[9px] text-text-muted">{r.origin}</span>
+              <span className="rounded-sm border border-border-subtle px-1 font-mono text-[11px] text-text-muted">{r.origin}</span>
             </div>
           </div>
         );
@@ -285,12 +294,26 @@ export function TasksView({
     {
       key: 'actions',
       header: 'Actions',
-      width: 84,
+      width: 120,
       render: (r: TaskRow) => (
         <div className="flex flex-wrap justify-end gap-0.5">
-          {r.origin === 'hopper' && r.lifecycle !== 'completed' && (
+          {r.origin === 'hopper' && !isTerminalLifecycle(r.lifecycle) && (
             <Button variant="ghost" size="xs" onClick={() => markDone(r)} disabled={busy} title="Mark done">
-              <Icon.check className="size-3.5 text-text-muted hover:text-emerald-400 transition-colors" />
+              <Icon.check className="size-3.5 text-text-muted hover:text-(--color-status-pass) transition-colors" />
+            </Button>
+          )}
+          {r.origin === 'hopper' && (r.lifecycle === 'completed' || r.lifecycle === 'cancelled') && (
+            <Button
+              variant="ghost"
+              size="xs"
+              data-testid={`tasks-reopen-${r.id}`}
+              onClick={() => reopen(r)}
+              disabled={busy}
+              title="Reopen task"
+              aria-label={`Reopen task ${r.description}`}
+              className="font-mono text-[11px] text-text-muted hover:text-brass"
+            >
+              Reopen
             </Button>
           )}
           <Button
@@ -300,7 +323,7 @@ export function TasksView({
             disabled={busy}
             title="Cancel task"
           >
-            <Icon.x className="size-3.5 text-text-muted hover:text-red-400 transition-colors" />
+            <Icon.x className="size-3.5 text-text-muted hover:text-(--color-status-fail) transition-colors" />
           </Button>
         </div>
       ),
@@ -308,13 +331,17 @@ export function TasksView({
   ];
 
   const activeCount = filteredRows.filter((r) => r.lifecycle === 'in_progress').length;
-  const queuedCount = filteredRows.filter((r) => r.lifecycle !== 'in_progress' && r.lifecycle !== 'completed').length;
+  const queuedCount = filteredRows.filter(
+    (r) => r.lifecycle !== 'in_progress' && !isTerminalLifecycle(r.lifecycle),
+  ).length;
   const visibleRows = useMemo(() => {
     if (lifecycleFilter === 'in_progress') {
       return filteredRows.filter((r) => r.lifecycle === 'in_progress');
     }
     if (lifecycleFilter === 'queued') {
-      return filteredRows.filter((r) => r.lifecycle !== 'in_progress' && r.lifecycle !== 'completed');
+      return filteredRows.filter(
+        (r) => r.lifecycle !== 'in_progress' && !isTerminalLifecycle(r.lifecycle),
+      );
     }
     return filteredRows;
   }, [filteredRows, lifecycleFilter]);
@@ -367,7 +394,7 @@ export function TasksView({
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-400/5 px-3 py-2 text-[11px] text-red-300"
+          className="flex items-center gap-1.5 rounded-lg border border-(--color-status-fail)/20 bg-(--color-status-fail)/5 px-3 py-2 text-[11px] text-(--color-status-fail)"
         >
           <span className="font-bold">Error:</span>
           <span>{error}</span>
@@ -392,7 +419,7 @@ export function TasksView({
                       type="button"
                       onClick={() => setSessionFilter(sid)}
                       aria-pressed={active}
-                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-brass/40 ${
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-widest transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-brass/40 ${
                         active
                           ? 'border-brass/40 bg-brass/10 text-brass'
                           : 'border-border-subtle bg-overlay-subtle text-text-muted hover:border-border-subtle hover:text-text-secondary'
@@ -406,22 +433,37 @@ export function TasksView({
                   <button
                     type="button"
                     onClick={() => setShowAllSessions((v) => !v)}
-                    className="rounded-full border border-brass/30 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] text-brass hover:bg-brass/20"
+                    className="rounded-full border border-brass/30 bg-brass/10 px-2.5 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/20"
                   >
                     {showAllSessions ? 'Show fewer' : `+${presentSessions.length - 4} sessions`}
                   </button>
                 )}
               </div>
             ) : <div />}
-            <label className="flex items-center gap-2 text-[11px] text-text-muted cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showBlocked}
-                onChange={(e) => setShowBlocked(e.target.checked)}
-                className="rounded-sm border-border-subtle bg-bg-base text-brass focus:ring-brass/40 focus:ring-offset-bg-base size-3.5"
-              />
-              Show blocked tasks
-            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                data-testid="tasks-show-terminal-toggle"
+                aria-pressed={showTerminal}
+                onClick={() => setShowTerminal((v) => !v)}
+                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors focus:outline-hidden focus-visible:ring-1 focus-visible:ring-brass/40 ${
+                  showTerminal
+                    ? 'border-brass/40 bg-brass/10 text-brass'
+                    : 'border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                Done / Cancelled ({terminalCount})
+              </button>
+              <label className="flex items-center gap-2 text-[11px] text-text-muted cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showBlocked}
+                  onChange={(e) => setShowBlocked(e.target.checked)}
+                  className="rounded-sm border-border-subtle bg-bg-base text-brass focus:ring-brass/40 focus:ring-offset-bg-base size-3.5"
+                />
+                Show blocked tasks
+              </label>
+            </div>
           </div>
         </BentoCard>
 
@@ -430,14 +472,26 @@ export function TasksView({
             <div className="font-display text-[11px] tracking-[0.2em] uppercase text-text-secondary">
               Task Queue Matrix
             </div>
-            <span className="font-mono text-[10px] text-text-muted">{visibleRows.length} visible</span>
+            <span className="font-mono text-[11px] text-text-muted">{visibleRows.length} visible</span>
           </div>
           <BentoScrollRegion ariaLabel="Task queue matrix" className="max-h-[38rem]">
             <DataTable
               rows={visibleRows}
               columns={columns}
-              getRowId={r => String(r.id)}
-              groupBy={r => (r.lifecycle === 'in_progress' ? 'In progress' : r.lifecycle === 'blocked' ? 'Blocked' : r.lifecycle === 'completed' ? 'Completed' : 'Queued')}
+              getRowId={r => r.handle ?? String(r.id)}
+              groupBy={r =>
+                r.lifecycle === 'in_progress'
+                  ? 'In progress'
+                  : r.lifecycle === 'blocked'
+                    ? 'Blocked'
+                    : r.lifecycle === 'completed'
+                      ? 'Completed'
+                      : r.lifecycle === 'failed'
+                        ? 'Failed'
+                        : r.lifecycle === 'cancelled'
+                          ? 'Cancelled'
+                          : 'Queued'
+              }
               loading={loading}
               tableLayout="fixed"
               emptyState={

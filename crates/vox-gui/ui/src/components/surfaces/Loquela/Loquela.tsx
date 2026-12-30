@@ -167,8 +167,18 @@ interface LoquelaProps {
   selectedModelId?: string | null;
   /** Optional active session token count to trigger the >24k Compact Context chip (HUMANE-03). */
   contextTokens?: number;
+  /** Active project capsule id used to partition composer drafts, history, and chips. */
+  projectId?: string | null;
   /** Active chat session id used for composer prediction requests. */
   sessionId?: string;
+  /** Optional controlled composer draft (preserves text across unmounts). */
+  draft?: string;
+  onDraftChange?: React.Dispatch<React.SetStateAction<string>>;
+  /** Optional controlled prompt history (preserves history across unmounts). */
+  promptHistory?: string[];
+  onPromptHistoryChange?: React.Dispatch<React.SetStateAction<string[]>>;
+  /** When true, parent owns scope partitioning of `chips`/`setChips`. */
+  chipsManagedByParent?: boolean;
   /** Conversation messages used to derive deterministic rule chips and turn-end prediction context. */
   messages?: ReadonlyArray<RuleChipMessage>;
 }
@@ -241,11 +251,22 @@ export function Loquela({
   onModelPick,
   selectedModelId = null,
   contextTokens = 0,
+  projectId = null,
   sessionId,
+  draft,
+  onDraftChange,
+  promptHistory,
+  onPromptHistoryChange,
+  chipsManagedByParent = false,
   messages = [],
 }: LoquelaProps) {
+  const draftScopeKey = `${projectId ?? 'default'}::${sessionId || 'default'}`;
+  const validSessionId = sessionId?.trim() || '';
   const embedded = useIsEmbeddedSurface();
-  const [text, setText] = useState("");
+  const [localText, setLocalText] = useState("");
+  const isDraftControlled = draft !== undefined && onDraftChange !== undefined;
+  const text = isDraftControlled ? draft : localText;
+  const setText = isDraftControlled ? onDraftChange : setLocalText;
   const [caretAtEnd, setCaretAtEnd] = useState(true);
   const [mode, setMode] = useState<ComposerInteractionMode>("act");
   const [tier, setTier] = useState("auto");
@@ -264,11 +285,16 @@ export function Loquela({
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('vox:kb-scope-change', {
-          detail: { kbScope, oversightLevel },
+          detail: {
+            kbScope,
+            oversightLevel,
+            projectId: projectId ?? null,
+            sessionId: validSessionId || null,
+          },
         }),
       );
     }
-  }, [kbScope, oversightLevel]);
+  }, [kbScope, oversightLevel, projectId, validSessionId]);
   const dispatchBlockedRef = useRef(false);
   dispatchBlockedRef.current = Boolean(taskInProgress || agentPaused);
   useEffect(() => {
@@ -332,21 +358,30 @@ export function Loquela({
   // guards the mount-time fetch below from clobbering that choice if it
   // resolves after the user has already interacted with the control.
   const userTouchedControlRef = useRef(false);
+  const postureHydratedFromSessionRef = useRef(false);
+  const prevPostureScopeRef = useRef(draftScopeKey);
 
   // The hardcoded defaultControl() above is only a cold-start fallback — the
   // real default is whatever the backend policy resolver would pick for an
   // interactive chat task, so fetch that on mount and adopt it if it differs
   // (unless the user has already made their own choice in the meantime).
   useEffect(() => {
+    let cancelled = false;
     invokeCmd<{ clutch: ClutchId; risk: RiskId }>('resolve_default_task_policy', {
       category: 'Chat',
       source: 'interactive',
     })
       .then((resolved) => {
+        if (cancelled) return;
         // Guard against a malformed/empty IPC response (e.g. an unmocked
         // `invoke` in a test harness resolving to `null`) — only adopt a
         // well-formed result, otherwise keep the hardcoded fallback.
-        if (!userTouchedControlRef.current && resolved?.clutch && resolved?.risk) {
+        if (
+          !userTouchedControlRef.current &&
+          !postureHydratedFromSessionRef.current &&
+          resolved?.clutch &&
+          resolved?.risk
+        ) {
           setControl(resolved);
         }
       })
@@ -354,6 +389,9 @@ export function Loquela({
         // Backend unavailable (e.g. cold start) — keep the local hardcoded
         // default rather than blocking the composer on this fetch.
       });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const [skillOpen, setSkillOpen] = useState(false);
@@ -377,6 +415,8 @@ export function Loquela({
     cv_max_passes: number | null;
     target_profile: TargetProfileId;
     spoke_policy: SpokePolicyId;
+    sampling_temp: number;
+    grounding_floor: number;
   }>) => {
     const nextPosture = {
       clutch: overrides.clutch ?? control.clutch,
@@ -390,18 +430,33 @@ export function Loquela({
       cv_max_passes: overrides.cv_max_passes !== undefined ? overrides.cv_max_passes : cvMaxPasses,
       target_profile: overrides.target_profile ?? targetProfile,
       spoke_policy: overrides.spoke_policy ?? spokePolicy,
+      sampling_temp: overrides.sampling_temp ?? samplingTemp,
+      grounding_floor: overrides.grounding_floor ?? groundingFloor,
     };
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('vox:chat-posture-change', { detail: nextPosture }),
+        new CustomEvent('vox:chat-posture-change', {
+          detail: {
+            ...nextPosture,
+            projectId: projectId ?? null,
+            sessionId: validSessionId || null,
+          },
+        }),
       );
       window.dispatchEvent(
-        new CustomEvent('vox:session-posture-change', { detail: { posture: nextPosture } }),
+        new CustomEvent('vox:session-posture-change', {
+          detail: {
+            posture: nextPosture,
+            projectId: projectId ?? null,
+            sessionId: validSessionId || null,
+          },
+        }),
       );
     }
+    if (!validSessionId) return;
     void Promise.resolve(
       invokeCmd('set_session_chat_posture', {
-        sessionId: null,
+        sessionId: validSessionId,
         posture: nextPosture,
       }),
     ).catch(() => {
@@ -411,16 +466,50 @@ export function Loquela({
 
   useEffect(() => {
     const onSpokePolicyChange = (ev: Event) => {
-      const next = (ev as CustomEvent<{ spokePolicy?: string }>).detail?.spokePolicy;
-      if (next && SPOKE_POLICIES.includes(next as SpokePolicyId)) {
-        setSpokePolicy(next as SpokePolicyId);
+      const detail = (
+        ev as CustomEvent<{
+          spokePolicy?: string;
+          projectId?: string | null;
+          sessionId?: string | null;
+        }>
+      ).detail;
+      if (!detail) return;
+      const evSid = typeof detail.sessionId === 'string' ? detail.sessionId.trim() : '';
+      if (evSid !== validSessionId) return;
+      if (
+        detail.projectId !== undefined &&
+        (detail.projectId ?? null) !== (projectId ?? null)
+      ) {
+        return;
+      }
+      if (detail.spokePolicy && SPOKE_POLICIES.includes(detail.spokePolicy as SpokePolicyId)) {
+        setSpokePolicy(detail.spokePolicy as SpokePolicyId);
       }
     };
     window.addEventListener('vox:spoke-policy-change', onSpokePolicyChange);
     return () => window.removeEventListener('vox:spoke-policy-change', onSpokePolicyChange);
-  }, []);
+  }, [validSessionId, projectId]);
 
   useEffect(() => {
+    if (prevPostureScopeRef.current !== draftScopeKey) {
+      prevPostureScopeRef.current = draftScopeKey;
+      userTouchedControlRef.current = false;
+      postureHydratedFromSessionRef.current = false;
+      setControl(defaultControl());
+      setTier('auto');
+      setMode('act');
+      setExecutionMode('chat');
+      setOversightLevel('balanced');
+      setKbScope('auto');
+      setCvMode('auto');
+      setCvMaxPasses(null);
+      setTargetProfile('auto');
+      setSpokePolicy('auto');
+      setSamplingTemp(0.7);
+      setGroundingFloor(70);
+    }
+    if (!validSessionId) return;
+    let cancelled = false;
     void Promise.resolve(
       invokeCmd<{
         clutch?: ClutchId | null;
@@ -434,11 +523,14 @@ export function Loquela({
         cv_max_passes?: number | null;
         target_profile?: TargetProfileId | null;
         spoke_policy?: SpokePolicyId | null;
-      }>('get_session_chat_posture', { sessionId: null }),
+        sampling_temp?: number | null;
+        grounding_floor?: number | null;
+      }>('get_session_chat_posture', { sessionId: validSessionId }),
     )
       .then((saved) => {
-        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
+        if (cancelled || !saved || typeof saved !== 'object' || Array.isArray(saved)) return;
         if (!userTouchedControlRef.current && (saved.clutch || saved.risk)) {
+          postureHydratedFromSessionRef.current = true;
           setControl((c) => ({
             ...c,
             ...(saved.clutch ? { clutch: saved.clutch } : {}),
@@ -474,9 +566,18 @@ export function Loquela({
         if (saved.spoke_policy && SPOKE_POLICIES.includes(saved.spoke_policy)) {
           setSpokePolicy(saved.spoke_policy);
         }
+        if (typeof saved.sampling_temp === 'number' && Number.isFinite(saved.sampling_temp)) {
+          setSamplingTemp(saved.sampling_temp);
+        }
+        if (typeof saved.grounding_floor === 'number' && Number.isFinite(saved.grounding_floor)) {
+          setGroundingFloor(saved.grounding_floor);
+        }
       })
       .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [draftScopeKey, validSessionId]);
   useEffect(() => {
     registerLoquelaDriveApi({
       setChatModelOverride: (id) => onModelPick?.(id),
@@ -522,9 +623,63 @@ export function Loquela({
   const filePickerDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slashIdx,  setSlashIdx]  = useState(0);
   const [focused,   setFocused]   = useState(false);
-  const [history,   setHistory]   = useState<string[]>([]);
+  const [localHistory, setLocalHistory] = useState<string[]>([]);
+  const isHistoryControlled = promptHistory !== undefined && onPromptHistoryChange !== undefined;
+  const history = isHistoryControlled ? promptHistory : localHistory;
+  const setHistory = isHistoryControlled ? onPromptHistoryChange : setLocalHistory;
   const [histIdx,   setHistIdx]   = useState(-1);
   const promptHistoryRef = useRef<PromptHistoryController>(new PromptHistoryController());
+  const draftsByScopeRef = useRef<Record<string, string>>({});
+  const historyByScopeRef = useRef<Record<string, string[]>>({});
+  const histIdxByScopeRef = useRef<Record<string, number>>({});
+  const chipsByScopeRef = useRef<Record<string, ChipData[]>>({});
+  const historyControllersByScopeRef = useRef<Record<string, PromptHistoryController>>({});
+  const prevScopeKeyRef = useRef<string>(draftScopeKey);
+  const activeTextRef = useRef<string>(text);
+  activeTextRef.current = text;
+  const activeHistoryRef = useRef<string[]>(history);
+  activeHistoryRef.current = history;
+  const activeHistIdxRef = useRef<number>(histIdx);
+  activeHistIdxRef.current = histIdx;
+  const activeChipsRef = useRef<ChipData[]>(chips);
+  activeChipsRef.current = chips;
+
+  useEffect(() => {
+    const prevKey = prevScopeKeyRef.current;
+    if (prevKey === draftScopeKey) {
+      if (!historyControllersByScopeRef.current[draftScopeKey]) {
+        historyControllersByScopeRef.current[draftScopeKey] = promptHistoryRef.current;
+      }
+      return;
+    }
+    if (!isDraftControlled) {
+      draftsByScopeRef.current[prevKey] = activeTextRef.current;
+    }
+    if (!isHistoryControlled) {
+      historyByScopeRef.current[prevKey] = activeHistoryRef.current;
+    }
+    histIdxByScopeRef.current[prevKey] = activeHistIdxRef.current;
+    if (!chipsManagedByParent) {
+      chipsByScopeRef.current[prevKey] = activeChipsRef.current;
+    }
+    historyControllersByScopeRef.current[prevKey] = promptHistoryRef.current;
+
+    prevScopeKeyRef.current = draftScopeKey;
+    const nextController =
+      historyControllersByScopeRef.current[draftScopeKey] ?? new PromptHistoryController();
+    historyControllersByScopeRef.current[draftScopeKey] = nextController;
+    promptHistoryRef.current = nextController;
+    if (!isDraftControlled) {
+      setText(draftsByScopeRef.current[draftScopeKey] ?? '');
+    }
+    if (!isHistoryControlled) {
+      setHistory(historyByScopeRef.current[draftScopeKey] ?? []);
+    }
+    setHistIdx(histIdxByScopeRef.current[draftScopeKey] ?? -1);
+    if (!chipsManagedByParent) {
+      setChips(chipsByScopeRef.current[draftScopeKey] ?? []);
+    }
+  }, [draftScopeKey, isDraftControlled, isHistoryControlled, chipsManagedByParent, setText, setHistory, setChips]);
   const [expanded,  setExpanded]  = useState(false);
   const [runtimeTiers, setRuntimeTiers] = useState(LQ_TIERS);
   const [modelLoadStatus, setModelLoadStatus] = useState<'idle' | 'loading' | 'ok' | 'empty' | 'error'>('idle');
@@ -1155,7 +1310,7 @@ export function Loquela({
         const curTier = isRoutingTierId(tier) ? (tier as (typeof TIER_CYCLE)[number]) : 'auto';
         const nextTier = TIER_CYCLE[(TIER_CYCLE.indexOf(curTier) + 1) % TIER_CYCLE.length];
         setTier(nextTier);
-        onModelPick?.(null);
+        if (selectedModelId) onModelPick?.(null);
         syncSessionPosture({ tier: nextTier });
         return;
       }
@@ -1313,7 +1468,7 @@ export function Loquela({
     if (e.key === "Enter" && e.altKey && taskInProgress && text.trim().length > 0) {
       e.preventDefault();
       void steerChatQueue({
-        sessionId: 'default',
+        sessionId: sessionId || 'default',
         prompt: text.trim(),
         promoteToSteer: true,
       });
@@ -1327,7 +1482,11 @@ export function Loquela({
     }
     if (e.key === "Enter" && !e.shiftKey && !slashOpen && !atOpen) {
       e.preventDefault();
-      if (taskInProgress) { onInterrupt?.(currentTaskId); } else { void send(); }
+      if (taskInProgress && !(executionMode === 'task' && canSend)) {
+        onInterrupt?.(currentTaskId);
+      } else {
+        void send();
+      }
     }
   };
 
@@ -1502,7 +1661,7 @@ export function Loquela({
                       const promptText = text.trim();
                       if (!promptText) return;
                       void steerChatQueue({
-                        sessionId: 'default',
+                        sessionId: sessionId || 'default',
                         prompt: promptText,
                         promoteToSteer: true,
                       });
@@ -1521,7 +1680,7 @@ export function Loquela({
                       const promptText = text.trim();
                       if (!promptText) return;
                       void steerChatQueue({
-                        sessionId: 'default',
+                        sessionId: sessionId || 'default',
                         prompt: promptText,
                         promoteToSteer: false,
                       });
@@ -1704,8 +1863,10 @@ export function Loquela({
                       setTier(t.id);
                       setTierOpen(false);
                       setTierQuery('');
-                      onModelPick?.(isRoutingTierId(t.id) ? null : t.id);
-                      if (isRoutingTierId(t.id)) {
+                      if (!isRoutingTierId(t.id)) {
+                        onModelPick?.(t.id);
+                      } else {
+                        if (selectedModelId) onModelPick?.(null);
                         syncSessionPosture({ tier: t.id });
                       }
                     }} className={`flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-overlay-subtle ${effectiveTierId === t.id ? "bg-overlay-subtle" : ""}`}>
@@ -1851,7 +2012,7 @@ export function Loquela({
                   const curTier = isRoutingTierId(tier) ? (tier as (typeof TIER_CYCLE)[number]) : 'auto';
                   const nextTier = TIER_CYCLE[(TIER_CYCLE.indexOf(curTier) + 1) % TIER_CYCLE.length];
                   setTier(nextTier);
-                  onModelPick?.(null);
+                  if (selectedModelId) onModelPick?.(null);
                   syncSessionPosture({ tier: nextTier });
                 }}
                 onCycleTrack={() => {
@@ -1997,7 +2158,10 @@ export function Loquela({
                   step={0.05}
                   value={[samplingTemp]}
                   onValueChange={([v]) => {
-                    if (v !== undefined) setSamplingTemp(v);
+                    if (v !== undefined) {
+                      setSamplingTemp(v);
+                      syncSessionPosture({ sampling_temp: v });
+                    }
                   }}
                 />
                 <span className="font-mono text-[11px] text-text-primary tabular-nums shrink-0">{samplingTemp.toFixed(2)}</span>
@@ -2010,7 +2174,11 @@ export function Loquela({
                   max={100}
                   step={5}
                   value={[groundingFloor]}
-                  onValueChange={(vals) => setGroundingFloor(vals[0] ?? 70)}
+                  onValueChange={(vals) => {
+                    const nextFloor = vals[0] ?? 70;
+                    setGroundingFloor(nextFloor);
+                    syncSessionPosture({ grounding_floor: nextFloor });
+                  }}
                   className="w-24 flex-1"
                 />
                 <span className="font-mono text-[11px] tabular-nums text-text-secondary">
@@ -2105,6 +2273,17 @@ export function Loquela({
                   const next = v as SpokePolicyId;
                   setSpokePolicy(next);
                   syncSessionPosture({ spoke_policy: next });
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(
+                      new CustomEvent('vox:spoke-policy-change', {
+                        detail: {
+                          spokePolicy: next,
+                          projectId: projectId ?? null,
+                          sessionId: validSessionId || null,
+                        },
+                      }),
+                    );
+                  }
                   void Promise.resolve(
                     voxTransport.setGuiPreference?.('routing.spoke_policy', next),
                   ).catch(() => {});

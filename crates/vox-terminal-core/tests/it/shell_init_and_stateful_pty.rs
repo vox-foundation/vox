@@ -108,6 +108,7 @@ async fn startup_zero_echo_spam_empty_initial_blocks_and_initial_cwd() {
                 cols: 120,
                 rows: 32,
                 shell: Some(shell.clone()),
+                ..Default::default()
             })
             .await
             .unwrap_or_else(|e| panic!("open {shell} failed: {e}"));
@@ -156,6 +157,7 @@ async fn nonzero_exit_codes_false_and_top_level_exit_7() {
                 cols: 120,
                 rows: 32,
                 shell: Some(shell.to_string()),
+                ..Default::default()
             })
             .await
             .expect("open");
@@ -181,6 +183,7 @@ async fn nonzero_exit_codes_false_and_top_level_exit_7() {
                 cols: 120,
                 rows: 32,
                 shell: Some(shell.to_string()),
+                ..Default::default()
             })
             .await
             .expect("open 2");
@@ -225,6 +228,7 @@ async fn stateful_cd_and_export_persist_across_submissions_and_update_cwd() {
                 cols: 120,
                 rows: 32,
                 shell: Some(shell.to_string()),
+                ..Default::default()
             })
             .await
             .expect("open");
@@ -282,6 +286,7 @@ async fn interactive_stdin_forwards_into_active_running_block() {
             cols: 120,
             rows: 32,
             shell: Some(shell.to_string()),
+            ..Default::default()
         })
         .await
         .expect("open");
@@ -344,6 +349,7 @@ async fn live_kernel_resize_updates_stty_size_and_sigint_interrupts_foreground_j
             cols: 120,
             rows: 32,
             shell: Some(shell.to_string()),
+            ..Default::default()
         })
         .await
         .expect("open");

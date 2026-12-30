@@ -150,36 +150,37 @@ fn authorize_wave3_call(tool_name: &str, args: &Value) -> Result<(), String> {
 }
 
 fn resolve_repo_root(state: &ServerState, args: &Value) -> Result<PathBuf, String> {
-    let server_root = state
-        .repository
-        .git_root
-        .clone()
-        .unwrap_or_else(|| state.repository.root.clone());
-    let canon_server_root = server_root
-        .canonicalize()
-        .unwrap_or_else(|_| server_root.clone());
-    if let Some(raw) = args
+    let raw = args
         .get("repo_root")
         .and_then(Value::as_str)
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let req_path = std::path::Path::new(raw);
-        if req_path
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-        {
-            return Err("invalid `repo_root`: parent directory traversal is forbidden".to_string());
-        }
-        let canon_req = req_path
-            .canonicalize()
-            .map_err(|e| format!("invalid `repo_root`: {e}"))?;
-        if canon_req != canon_server_root && !canon_req.starts_with(&canon_server_root) {
-            return Err("`repo_root` escapes server repository root".to_string());
-        }
-        return Ok(canon_req);
+        .filter(|s| !s.is_empty());
+    let project_id = args
+        .get("project_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let repository_id = args
+        .get("repository_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if raw.is_some() || project_id.is_some() || repository_id.is_some() {
+        return crate::effective_repo::resolve_effective_repo(
+            state,
+            project_id,
+            repository_id,
+            raw,
+        )
+        .map(|ctx| ctx.repo_root);
     }
-    Ok(canon_server_root)
+    let effective = crate::effective_repo::active_effective_repo(state);
+    if effective.project_id.is_none() && effective.repository_id == state.repository.repository_id {
+        if let Some(git_root) = state.repository.git_root.clone() {
+            return Ok(git_root.canonicalize().unwrap_or(git_root));
+        }
+    }
+    Ok(effective.repo_root)
 }
 
 fn validate_slug(raw: &str, field_name: &str) -> Result<(), String> {
@@ -635,13 +636,19 @@ pub async fn handle_context_handoff(state: &ServerState, args: Value) -> String 
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
 
-    // Hydrate from `chat_history:{source_thread_id}` when caller omits explicit `turns` (`T3-STATEFUL-TOOLS-02`).
+    let scope_id = crate::chat_tools::chat::hydrate::transcript_scope_id(
+        state,
+        args.get("project_id").and_then(Value::as_str),
+    );
+    // Hydrate from scoped chat history when caller omits explicit `turns` (`T3-STATEFUL-TOOLS-02`).
     if turns.is_empty() {
-        let source_key = format!("chat_history:{source_thread_id}");
-        let hydrated = crate::chat_tools::chat::hydrate::context_history_or_hydrate(
+        let source_key =
+            crate::chat_tools::chat::hydrate::scoped_chat_history_key(&scope_id, source_thread_id);
+        let hydrated = crate::chat_tools::chat::hydrate::context_history_or_hydrate_scoped(
             state,
             source_key.as_str(),
             source_thread_id,
+            scope_id.as_str(),
         )
         .await;
         turns = hydrated
@@ -667,15 +674,18 @@ pub async fn handle_context_handoff(state: &ServerState, args: Value) -> String 
         &turns,
     );
 
-    // If `target_thread_id` is specified, persist the synthesized handoff brief into `chat_history:{target_thread_id}`.
+    // If `target_thread_id` is specified, persist the synthesized handoff brief into scoped chat history.
     if let Some(target_id) = target_thread_id.filter(|s| !s.trim().is_empty()) {
-        let target_key = format!("chat_history:{target_id}");
-        let mut target_history = crate::chat_tools::chat::hydrate::context_history_or_hydrate(
-            state,
-            target_key.as_str(),
-            target_id,
-        )
-        .await;
+        let target_key =
+            crate::chat_tools::chat::hydrate::scoped_chat_history_key(&scope_id, target_id);
+        let mut target_history =
+            crate::chat_tools::chat::hydrate::context_history_or_hydrate_scoped(
+                state,
+                target_key.as_str(),
+                target_id,
+                scope_id.as_str(),
+            )
+            .await;
         let now = crate::chat_tools::now_ts();
         let handoff_msg_id = {
             use vox_orchestrator::id_allocator::VoxIdAllocatorV2;
@@ -1183,13 +1193,22 @@ pub async fn handle_guest_share_moderate(state: &ServerState, args: Value) -> St
         Ok(msg) => {
             if action != "dismiss" {
                 let target_thread = msg.thread_id.as_str();
-                let history_key = format!("chat_history:{target_thread}");
-                let mut history = crate::chat_tools::chat::hydrate::context_history_or_hydrate(
+                let scope_id = crate::chat_tools::chat::hydrate::transcript_scope_id(
                     state,
-                    history_key.as_str(),
+                    args.get("project_id").and_then(Value::as_str),
+                );
+                let history_key = crate::chat_tools::chat::hydrate::scoped_chat_history_key(
+                    &scope_id,
                     target_thread,
-                )
-                .await;
+                );
+                let mut history =
+                    crate::chat_tools::chat::hydrate::context_history_or_hydrate_scoped(
+                        state,
+                        history_key.as_str(),
+                        target_thread,
+                        scope_id.as_str(),
+                    )
+                    .await;
                 let now = crate::chat_tools::now_ts();
                 history.push(crate::chat_tools::params::ChatTranscriptEntry {
                     id: msg.message_id.clone(),
@@ -1252,7 +1271,13 @@ pub async fn handle_session_import_external(state: &ServerState, args: Value) ->
                         .and_then(Value::as_str)
                         .unwrap_or("Imported Cursor Session")
                         .to_string();
-                    persist_imported_messages(state, target_session_id, &messages).await;
+                    persist_imported_messages(
+                        state,
+                        args.get("project_id").and_then(Value::as_str),
+                        target_session_id,
+                        &messages,
+                    )
+                    .await;
                     return ToolResult::ok(json!({
                         "source_harness": "cursor",
                         "external_session_id": external_session_id,
@@ -1341,7 +1366,13 @@ pub async fn handle_session_import_external(state: &ServerState, args: Value) ->
     };
     let session =
         parse_jsonl_external_session(source_harness, external_session_id, &resolved_jsonl);
-    persist_imported_messages(state, target_session_id, &session.messages).await;
+    persist_imported_messages(
+        state,
+        args.get("project_id").and_then(Value::as_str),
+        target_session_id,
+        &session.messages,
+    )
+    .await;
     ToolResult::ok(session).to_json()
 }
 
@@ -1441,17 +1472,22 @@ fn discover_latest_external_jsonl(source_harness: &str) -> Option<String> {
 
 async fn persist_imported_messages(
     state: &ServerState,
+    explicit_project_id: Option<&str>,
     session_id: &str,
     messages: &[ImportedSessionMessage],
 ) {
     if messages.is_empty() {
         return;
     }
-    let history_key = format!("chat_history:{session_id}");
-    let mut history = crate::chat_tools::chat::hydrate::context_history_or_hydrate(
+    let scope_id =
+        crate::chat_tools::chat::hydrate::transcript_scope_id(state, explicit_project_id);
+    let history_key =
+        crate::chat_tools::chat::hydrate::scoped_chat_history_key(&scope_id, session_id);
+    let mut history = crate::chat_tools::chat::hydrate::context_history_or_hydrate_scoped(
         state,
         history_key.as_str(),
         session_id,
+        scope_id.as_str(),
     )
     .await;
     let base_ts = crate::chat_tools::now_ts();
@@ -1496,11 +1532,17 @@ pub async fn handle_session_export_bundle(state: &ServerState, args: Value) -> S
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
     if messages.is_empty() {
-        let history_key = format!("chat_history:{session_id}");
-        let hydrated = crate::chat_tools::chat::hydrate::context_history_or_hydrate(
+        let scope_id = crate::chat_tools::chat::hydrate::transcript_scope_id(
+            state,
+            args.get("project_id").and_then(Value::as_str),
+        );
+        let history_key =
+            crate::chat_tools::chat::hydrate::scoped_chat_history_key(&scope_id, session_id);
+        let hydrated = crate::chat_tools::chat::hydrate::context_history_or_hydrate_scoped(
             state,
             history_key.as_str(),
             session_id,
+            scope_id.as_str(),
         )
         .await;
         messages = hydrated
@@ -1520,6 +1562,10 @@ pub async fn handle_session_import_bundle(state: &ServerState, args: Value) -> S
     if let Err(reason) = authorize_wave3_call("vox_session_import_bundle", &args) {
         return ToolResult::<Value>::err(reason).to_json();
     }
+    let explicit_project_id = args
+        .get("project_id")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let parsed_bundle = if let Some(raw_json_str) = args
         .get("bundle_json")
         .and_then(Value::as_str)
@@ -1539,7 +1585,13 @@ pub async fn handle_session_import_bundle(state: &ServerState, args: Value) -> S
                 ))
                 .to_json();
             }
-            persist_imported_messages(state, &bundle.session_id, &bundle.messages).await;
+            persist_imported_messages(
+                state,
+                explicit_project_id.as_deref(),
+                &bundle.session_id,
+                &bundle.messages,
+            )
+            .await;
             ToolResult::ok(bundle).to_json()
         }
         Err(err) => ToolResult::<Value>::err(format!("invalid session bundle: {err}")).to_json(),

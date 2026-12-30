@@ -360,6 +360,10 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_mesh_nodes" => {}
         "vox_mesh_queue_stats" => {}
         "vox_mesh_dispatch" => {}
+        "vox_mesh_mint_token" => {}
+        "vox_mesh_revoke_token" => {}
+        "vox_mesh_discover_peers" => {}
+        "vox_mesh_node_lifecycle" => {}
         "vox_plugin_list" => {}
         "vox_plugin_catalog" => {}
         "vox_plugin_info" => {}
@@ -387,9 +391,13 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_scientia_discovery_ack" => {}
         "vox_hopper_submit" => {}
         "vox_hopper_reprioritize" => {}
+        "vox_hopper_rename" => {}
+        "vox_hopper_reopen" => {}
         "vox_hopper_cancel" => {}
         "vox_hopper_mark_done" => {}
         "vox_plan_node_upsert" => {}
+        "vox_plan_node_status" => {}
+        "vox_plan_node_delete" => {}
         "vox_plan_nodes_approve" => {}
         "vox_gui_run_start" => {}
         "vox_gui_run_finish" => {}
