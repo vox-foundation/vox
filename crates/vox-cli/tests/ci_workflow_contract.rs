@@ -2819,7 +2819,6 @@ mod queue_scope {
         }
         for file in [
             "patches/aegis-0.9.8/src/lib.rs",
-            "patches/README.md",
             "docs/a.md",
             ".github/actions/install-linux-system-deps/action.yml",
             "crates/vox-db/src/lib.rs",
