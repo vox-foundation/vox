@@ -29,14 +29,15 @@ Workstream: `skills-mcp-reality-v132`
 
 Phase: 751 (Proof harness, shipping and skill audit) — READY TO EXECUTE
 Plan: 0 of 8 done
-Status: Phase 751 planned and checked, ready to execute. Open for the user: D-03 (daemon in releases), D-09 (skill keep, fix or drop)
+Status: Phase 751 planned and checked, ready to execute. Open for the user: D-09 (skill keep, fix or drop)
 Last activity: 2026-12-30. Phase 751 planned (8 plans).
 
 ## Decisions
 
 - 2026-12-30, user: milestone approved, including the change that a Rule-of-Two conflict on an external MCP call asks the user instead of refusing (MCP-03).
 - 2026-12-30, user: v12.6 code is not ported unless a requirement here needs it.
-- 2026-12-30, user: no cross-model second opinion on the plan.
+- 2026-12-30, user: no cross-model second opinion on the milestone. Replaced the same day for Phase 751: Codex reviews the plans, and doubt-driven review continues through execution.
+- 2026-12-30, user: releases include `vox-orchestrator-d` (D-03; plans 751-05 and 751-07).
 
 ## Blockers and Concerns
 

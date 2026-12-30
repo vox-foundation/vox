@@ -39,14 +39,14 @@
 **Plans:** 8 plans
 
 Plans:
-- [ ] 751-01-PLAN.md — `vox skill` and `vox mcp` in every build, with one smoke for PR tests and release builds (wave 1)
+- [ ] 751-01-PLAN.md — `vox skill` and `vox mcp` in every build, with one smoke for PR tests and the finished release archive (wave 1)
 - [ ] 751-02-PLAN.md — fixture MCP servers over stdio and HTTP, driven by a real chat turn (wave 1)
-- [ ] 751-03-PLAN.md — CI check on bundled skills, five fixes, one copy of each GSD skill (wave 2)
-- [ ] 751-04-PLAN.md — skills and MCP documentation commands checked by the real parser (wave 2)
-- [ ] 751-05-PLAN.md — `vox-orchestrator-d` in the command-line archives and installers, so tool calls work (wave 3, waits for the user's decision D-03, removable with 751-07)
-- [ ] 751-06-PLAN.md — v12.6 grades and the keep, fix or drop table; removals after the user's decision D-09 (wave 3, nothing waits for it)
-- [ ] 751-07-PLAN.md — `vox-orchestrator-d` in the desktop app, then one release rehearsal with the user's permission and the tool call on nightly builds (wave 4, same D-03 answer as 751-05)
-- [ ] 751-08-PLAN.md — smoke result of every released target, read from the nightly jobs (wave 3, needs only 751-01 and 751-04)
+- [ ] 751-03-PLAN.md — CI check on bundled skills, five fixes, one copy of each skill (wave 2)
+- [ ] 751-04-PLAN.md — every documented skill, MCP and serve command checked by the real parser, on all maintained pages (wave 2)
+- [ ] 751-05-PLAN.md — `vox-orchestrator-d` in the command-line archives and installers, so tool calls work (wave 3, D-03 decided by the user)
+- [ ] 751-06-PLAN.md — v12.6 grades and the keep, fix or drop table; removals after the user's decision D-09 (wave 4, nothing waits for it)
+- [ ] 751-07-PLAN.md — `vox-orchestrator-d` in the desktop app, with a linked hosted build per system (wave 4, nothing waits for it)
+- [ ] 751-08-PLAN.md — the one proof on release builds: command smoke and tool call for every target, from a tag or rehearsal run (wave 4, needs 751-01, 751-04 and 751-05)
 
 ### Phase 752: Skills reach the model
 **Goal:** A skill the user has is offered to the model, arrives whole when used, and affects only the session that used it.

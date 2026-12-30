@@ -9,7 +9,7 @@ session. Each decision says whether the user made it or Claude chose it as a def
 
 - **D-01:** Every plan branches from current `origin/main`; nothing is built on the branch holding these planning files. *(User, with the milestone)*
 - **D-02:** `vox skill` and `vox mcp` compile unconditionally. The `ars` feature keeps gating only the hidden `vox openclaw`, so releases gain no extra command. The `mcp-server` feature remains only as the optional mesh add-on. No new crates enter the default build. *(Claude default)*
-- **D-03:** Releases include `vox-orchestrator-d` next to `vox`, in the command-line archives and the desktop installer. The release smoke runs a real read-only `tools/call`, not only a handshake. These are two separate plans, 751-05 and 751-07, that can be removed together without changing the others. *(PENDING USER: widens PROOF-02)*
+- **D-03:** Releases include `vox-orchestrator-d` next to `vox`, in the command-line archives and the desktop installer. The release smoke runs a real read-only `tools/call`, not only a handshake. Plans 751-05 (archives and installers) and 751-07 (desktop app) do this; the release proof in 751-08 requires the tool call. *(User, 2026-12-30: ship it, plans 751-05 and 751-07)*
 - **D-04:** One Rust smoke function is used by `vox ci release-build` on the binaries it archives and by a PR test on debug binaries. *(Claude default)*
 - **D-05:** The HTTP fixture is written with `wiremock`, the stdio fixture as a small test-only binary in `vox-orchestrator-mcp`. No new dependency or crate edge. *(Claude default)*
 - **D-06:** The documentation check extends the existing `docs_cli_claims` stage and parses with the real command parser. *(Claude default)*
