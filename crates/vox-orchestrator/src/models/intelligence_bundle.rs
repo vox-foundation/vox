@@ -553,26 +553,53 @@ pub async fn sync_community_intelligence_from_remote(
         .build()
         .unwrap_or_else(|_| vox_http_client::client());
 
+    let env_token = std::env::var("VOX_OPS_INGEST_TOKEN")
+        .or_else(|_| std::env::var("VOX_TELEMETRY_UPLOAD_TOKEN"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let build_req = |target_url: &str| {
         let mut req = client.get(target_url);
-        if let Some(tok) =
-            vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
-                .expose()
-                .filter(|s| !s.trim().is_empty())
-        {
-            req = req.header(
-                reqwest::header::AUTHORIZATION,
-                format!("Bearer {}", tok.trim()),
-            );
+        if let Some(ref tok) = env_token {
+            req = req.header(reqwest::header::AUTHORIZATION, format!("Bearer {tok}"));
         }
         req
     };
 
-    let mut resp = build_req(&url).send().await?;
-    if resp.status() == reqwest::StatusCode::NOT_FOUND
-        && url.contains("/v1/intelligence/bundle.v1.json")
+    let mut candidate_urls = vec![url.clone()];
+    if endpoint_override.is_none()
+        && std::env::var("VOX_TELEMETRY_UPLOAD_URL")
+            .ok()
+            .is_none_or(|s| s.trim().is_empty())
     {
-        let legacy_url = url.replace(
+        for base in DEFAULT_INTELLIGENCE_BASE_URLS.iter().skip(1) {
+            if let Some(fallback_url) = resolve_intelligence_bundle_url_for_scope(base, false) {
+                candidate_urls.push(fallback_url);
+            }
+        }
+    }
+
+    let mut resp_opt = None;
+    let mut last_err = None;
+    for candidate in &candidate_urls {
+        match build_req(candidate).send().await {
+            Ok(r) => {
+                resp_opt = Some((candidate.clone(), r));
+                break;
+            }
+            Err(e) => {
+                last_err = Some(e);
+            }
+        }
+    }
+    let (active_url, mut resp) = match resp_opt {
+        Some(pair) => pair,
+        None => return Err(last_err.unwrap().into()),
+    };
+    if resp.status() == reqwest::StatusCode::NOT_FOUND
+        && active_url.contains("/v1/intelligence/bundle.v1.json")
+    {
+        let legacy_url = active_url.replace(
             "/v1/intelligence/bundle.v1.json",
             "/v1/intelligence/bundle.json",
         );
