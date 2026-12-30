@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 180
+**Total knobs:** 182
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
@@ -81,7 +81,9 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `mesh_mailbox_test_child_index` | `MAILBOX_TEST_CHILD_INDEX` | `vox-mesh-transport` | declared | — | Test-only. Index of a mailbox capacity test child process. |
 | `mesh_mailbox_test_dir` | `MAILBOX_TEST_DIR` | `vox-mesh-transport` | declared | — | Test-only. Shared mailbox directory handed to mailbox capacity test child processes. |
 | `model_force` | `VOX_MODEL_FORCE` | `vox-config` | active | — | Global strict model pin (env first, then ~/.vox/config.toml); a pinned model that is missing or gated errors. |
+| `offline_mode` | `VOX_OFFLINE` | `vox-telemetry` | active | `0` | Hard-disable all remote telemetry upload and optional network egress for air-gapped sovereignty. |
 | `openrouter_base_url` | `OPENROUTER_BASE_URL` | `vox-gamify` | active | — | Override the OpenRouter API base URL (test/mock server injection point in vox-gamify and vox-orchestrator's OpenRouter clients). Follows OpenRouter's own env-var naming, not the VOX_ prefix convention. |
+| `ops_ingest_token` | `VOX_OPS_INGEST_TOKEN` | `vox-telemetry-otlp` | active | — | Optional operator bearer token for vox-ops authenticated ingest and operator intelligence bundle sync. |
 | `oratio_domain_mode` | `VOX_ORATIO_DOMAIN_MODE` | `vox-speech` | active | — | Speech-to-text domain post-processing mode (vocabulary correction profile) for Oratio transcription. |
 | `oratio_sherpa_kind` | `VOX_ORATIO_SHERPA_KIND` | `vox-speech` | active | — | Shape of the sherpa-onnx model at VOX_ORATIO_SHERPA_MODEL_DIR ("whisper" selects the Whisper loader). |
 | `orchestrator_agentos_aci_envelope_enabled` | `VOX_ORCHESTRATOR_AGENTOS_ACI_ENVELOPE_ENABLED` | `vox-orchestrator` | active | `true` | Wrap agent completions in the ACI (Agent Completion Interface) envelope format. |

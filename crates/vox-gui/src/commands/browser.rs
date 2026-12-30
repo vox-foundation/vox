@@ -536,6 +536,14 @@ Use a `vox build` web app output, or start the dev server yourself and pass its 
             source: preview.source.clone(),
         },
     );
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::AxisUsage(
+        vox_telemetry::AxisUsageEvent {
+            surface_view: "browser".to_string(),
+            action_kind: "browser_preview".to_string(),
+            outcome: "success".to_string(),
+            duration_bucket: "lt1s".to_string(),
+        }
+    ));
 
     Ok(PreviewStatus {
         active: true,

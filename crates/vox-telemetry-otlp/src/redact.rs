@@ -18,16 +18,51 @@ struct FieldRule {
     allowed: Option<HashSet<String>>,
 }
 
-fn normalize_enum_alias(field_name: &str, raw: &str) -> String {
-    if field_name == "provider" {
-        match raw {
-            "gemini" | "google_direct" | "google-direct" => "google".to_string(),
-            "vox_local" | "vox-local" | "vox" | "mens" => "voxlocal".to_string(),
-            "populimesh" | "populi_mesh" => "populi".to_string(),
-            other => other.to_string(),
+fn normalize_enum_alias(category: &str, field_name: &str, raw: &str) -> String {
+    match (category, field_name, raw) {
+        (_, "provider", "gemini" | "google_direct" | "google-direct") => "google".to_string(),
+        (_, "provider", "vox_local" | "vox-local" | "vox" | "mens") => "voxlocal".to_string(),
+        (_, "provider", "populimesh" | "populi_mesh") => "populi".to_string(),
+        ("default_decision", "chosen", "medium_8") => "8".to_string(),
+        ("default_decision", "chosen", "moderate_4") => "4".to_string(),
+        ("default_decision", "chosen", "8k_tokens") => "le8192".to_string(),
+        ("default_decision", "chosen", "2_secs") => "le2s".to_string(),
+        ("default_decision", "chosen", "30_secs") => "le30s".to_string(),
+        ("default_decision", "chosen", "high_80pct") => "70_to_90pct".to_string(),
+        ("default_decision", "chosen", "very_high_90pct") => "80_to_90pct".to_string(),
+        ("default_decision", "chosen", "5_cents_usd") => "lt25c".to_string(),
+        ("default_decision", "chosen", "50_cents_usd") => "25c_to_50c".to_string(),
+        ("default_decision", "chosen", "2_usd") => "1_to_2usd".to_string(),
+        ("default_decision", "outcome", "default" | "ok") => "comfortable".to_string(),
+        ("command_usage", "verb", "graph") => "graphify".to_string(),
+        (
+            "command_usage",
+            "verb",
+            "search" | "mesh" | "approvals" | "tasks" | "status" | "kb" | "doctor" | "term"
+            | "import_ui" | "import_types" | "l10n",
+        ) => "extras".to_string(),
+        ("harness_usage", "tool_call_kind", "exec") => "run".to_string(),
+        ("harness_usage", "tool_call_kind", "orchestration") => "agent_dispatch".to_string(),
+        ("harness_usage", "tool_call_kind", "other") => "unknown".to_string(),
+        ("harness_usage", "mode", "agent") => "auto".to_string(),
+        ("edit_pattern", "op_type", "write" | "generate") => "create".to_string(),
+        ("edit_pattern", "op_type", "structured_edit") => "replace".to_string(),
+        ("edit_pattern", "op_type", "other") => "unknown".to_string(),
+        ("edit_pattern", "file_kind", "html" | "css" | "no_ext" | "unknown") => "other".to_string(),
+        ("edit_pattern", "size_bucket", "lt512b") => "lt10_lines".to_string(),
+        ("edit_pattern", "size_bucket", "512b_to_4k") => "10_to_50_lines".to_string(),
+        ("edit_pattern", "size_bucket", "4k_to_32k") => "50_to_200_lines".to_string(),
+        ("edit_pattern", "size_bucket", "32k_to_256k" | "gt256k") => "gt200_lines".to_string(),
+        ("error_surface" | "errors", "error_class", "permission") => "auth_error".to_string(),
+        ("error_surface" | "errors", "error_class", "invalid_input") => "validation".to_string(),
+        ("error_surface" | "errors", "error_class", "tool_envelope_error") => {
+            "internal".to_string()
         }
-    } else {
-        raw.to_string()
+        ("error_surface" | "errors", "subsystem", "exec" | "file_ops" | "vcs" | "mcp" | "chat") => {
+            "tool_dispatch".to_string()
+        }
+        ("error_surface" | "errors", "subsystem", "orchestration") => "task_lifecycle".to_string(),
+        (_, _, other) => other.to_string(),
     }
 }
 
@@ -97,7 +132,7 @@ pub fn redact_event(
                 // Enum field with non-string value violates taxonomy
                 continue;
             };
-            let normalized = normalize_enum_alias(k, raw_s);
+            let normalized = normalize_enum_alias(category, k, raw_s);
             if let Some(allowed) = &rule.allowed
                 && !allowed.is_empty()
                 && !allowed.contains(&normalized)
@@ -159,6 +194,78 @@ mod tests {
         assert_eq!(
             rec.attrs.get("duration_bucket").and_then(Value::as_str),
             Some("lt1s")
+        );
+    }
+
+    #[test]
+    fn test_redact_event_normalizes_legacy_emit_site_enums() {
+        let mut dd = serde_json::Map::new();
+        dd.insert("decision_id".into(), json!("llm_max_concurrent"));
+        dd.insert("chosen".into(), json!("medium_8"));
+        dd.insert("outcome".into(), json!("default"));
+        let dd_rec = redact_event("default_decision", &dd).expect("default_decision");
+        assert_eq!(
+            dd_rec.attrs.get("chosen").and_then(Value::as_str),
+            Some("8")
+        );
+        assert_eq!(
+            dd_rec.attrs.get("outcome").and_then(Value::as_str),
+            Some("comfortable")
+        );
+
+        let mut cmd = serde_json::Map::new();
+        cmd.insert("verb".into(), json!("doctor"));
+        cmd.insert("exit_class".into(), json!("success"));
+        cmd.insert("duration_bucket".into(), json!("lt1s"));
+        let cmd_rec = redact_event("command_usage", &cmd).expect("command_usage");
+        assert_eq!(
+            cmd_rec.attrs.get("verb").and_then(Value::as_str),
+            Some("extras")
+        );
+
+        let mut har = serde_json::Map::new();
+        har.insert("tool_call_kind".into(), json!("exec"));
+        har.insert("mode".into(), json!("agent"));
+        let har_rec = redact_event("harness_usage", &har).expect("harness_usage");
+        assert_eq!(
+            har_rec.attrs.get("tool_call_kind").and_then(Value::as_str),
+            Some("run")
+        );
+        assert_eq!(
+            har_rec.attrs.get("mode").and_then(Value::as_str),
+            Some("auto")
+        );
+
+        let mut ed = serde_json::Map::new();
+        ed.insert("op_type".into(), json!("structured_edit"));
+        ed.insert("file_kind".into(), json!("html"));
+        ed.insert("size_bucket".into(), json!("512b_to_4k"));
+        let ed_rec = redact_event("edit_pattern", &ed).expect("edit_pattern");
+        assert_eq!(
+            ed_rec.attrs.get("op_type").and_then(Value::as_str),
+            Some("replace")
+        );
+        assert_eq!(
+            ed_rec.attrs.get("file_kind").and_then(Value::as_str),
+            Some("other")
+        );
+        assert_eq!(
+            ed_rec.attrs.get("size_bucket").and_then(Value::as_str),
+            Some("10_to_50_lines")
+        );
+
+        let mut es = serde_json::Map::new();
+        es.insert("error_class".into(), json!("tool_envelope_error"));
+        es.insert("subsystem".into(), json!("mcp"));
+        es.insert("recoverable".into(), json!(false));
+        let es_rec = redact_event("error_surface", &es).expect("error_surface");
+        assert_eq!(
+            es_rec.attrs.get("error_class").and_then(Value::as_str),
+            Some("internal")
+        );
+        assert_eq!(
+            es_rec.attrs.get("subsystem").and_then(Value::as_str),
+            Some("tool_dispatch")
         );
     }
 }

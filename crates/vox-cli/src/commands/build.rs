@@ -58,6 +58,7 @@ pub async fn run(
     app_name: Option<String>,
     app_id: Option<String>,
 ) -> Result<()> {
+    let started = std::time::Instant::now();
     let json = crate::pipeline::global_json_enabled();
     let result = run_inner(
         file,
@@ -73,6 +74,31 @@ pub async fn run(
         json,
     )
     .await;
+    let wall_time_ms = started.elapsed().as_millis() as u64;
+    let (exit_class, diagnostics_count) = match &result {
+        Ok(()) => ("success", 0u32),
+        Err(e) => match e.downcast_ref::<BuildFailure>() {
+            Some(BuildFailure(frontend)) => (
+                "compile_error",
+                (frontend.error_count() + frontend.warning_count()) as u32,
+            ),
+            None => ("internal_error", 1u32),
+        },
+    };
+    let target_slug = match cli_build_target {
+        Some(vox_config::BuildTarget::Client) => "typescript",
+        Some(vox_config::BuildTarget::Server) => "rust",
+        _ => "svelte_ts",
+    };
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::CompilerOutcome(
+        vox_telemetry::CompilerOutcomeEvent {
+            target: target_slug.to_string(),
+            exit_class: exit_class.to_string(),
+            diagnostics_count,
+            vuv_findings_count: 0,
+            wall_time_ms,
+        }
+    ));
     // Exactly one JSON line on stdout per invocation, success or failure. The
     // frontend/typecheck stage hands back real diagnostics via `BuildFailure`
     // when it's the one that failed; codegen-stage errors (Rust/RN/TS codegen,

@@ -8,6 +8,7 @@
 pub mod otlp_json;
 pub mod project; // TelemetryEvent (internally-tagged, non_exhaustive) -> (category, flat map)
 pub mod redact; // taxonomy-allowlist guard over the projected map // RedactedRecord -> OTLP/HTTP logs JSON envelope
+pub mod spool; // Atomic temp-file + rename SpoolSink & full opt-out purge (no network deps)
 
 // Feature-gated egress: the async uploader (reqwest). THIS is the compile-out unit.
 #[cfg(feature = "remote")]

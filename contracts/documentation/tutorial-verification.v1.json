@@ -16,7 +16,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-first-app.md",
-      "blob_sha": "ebe57db7103a6c95559241ec2a7fe24fa89c66f3",
+      "blob_sha": "e7398ff734d160a2b9eb8f2cb41a8d4565f94172",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",

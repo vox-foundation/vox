@@ -11,7 +11,6 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
-use uuid::Uuid;
 
 const MAX_BATCH_BYTES: usize = 262_144;
 const SAFE_BATCH_PAYLOAD_BUDGET: usize = MAX_BATCH_BYTES - 4096;
@@ -25,20 +24,12 @@ pub const DEFAULT_MAX_SPOOL_BYTES: u64 = 10 * 1024 * 1024; // 10 MiB
 pub const DEFAULT_MAX_SPOOL_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60); // 7 days
 
 fn default_spool_root() -> PathBuf {
-    if let Ok(p) = std::env::var("VOX_TELEMETRY_SPOOL_DIR") {
-        let t = p.trim();
-        if !t.is_empty() {
-            return PathBuf::from(t);
-        }
-    }
-    // Anchored to the REPOSITORY ROOT, never to the current directory.
-    //
-    // This used to be `current_dir().join(".vox")`. Telemetry initializes before
-    // command dispatch (see lib.rs), so every `vox` invocation from a
-    // subdirectory created a fresh `.vox/telemetry-upload-queue/` right there.
-    // Two strays were found in a single afternoon, in different directories, and
-    // a stray `.vox` under `crates/` has broken cargo before now because the root
-    // manifest globs `crates/*`.
+    vox_telemetry_otlp::spool::canonical_spool_root()
+}
+
+/// Legacy workspace-local spool directory purged on opt-out (`CONSENT-03`).
+#[must_use]
+pub fn legacy_workspace_spool_root() -> PathBuf {
     vox_config::paths::repo_dot_vox_dir().join("telemetry-upload-queue")
 }
 
@@ -68,15 +59,12 @@ pub fn ensure_spool(root: &Path) -> Result<PathBuf> {
     Ok(p)
 }
 
-/// Append one JSON value as a new pending file, then enforce the spool's
-/// size/age caps so the queue can't grow without bound when nothing is
-/// draining it via `vox telemetry upload` (see `prune`).
+/// Append one JSON value atomically via sibling `.tmp` + `sync_data` + `fs::rename`,
+/// then enforce the spool's size/age caps.
 pub fn enqueue(root: &Path, value: &impl Serialize) -> Result<PathBuf> {
-    let pending = ensure_spool(root)?;
-    let id = Uuid::new_v4();
-    let path = pending.join(format!("{id}.json"));
-    let body = serde_json::to_vec_pretty(value).context("serialize telemetry payload")?;
-    fs::write(&path, body).with_context(|| format!("write {}", path.display()))?;
+    let val = serde_json::to_value(value).context("serialize telemetry payload")?;
+    let path = vox_telemetry_otlp::spool::enqueue_atomic(root, &val)
+        .with_context(|| format!("atomic enqueue under {}", root.display()))?;
     let _ = prune(root, DEFAULT_MAX_SPOOL_BYTES, DEFAULT_MAX_SPOOL_AGE);
     Ok(path)
 }
@@ -186,12 +174,27 @@ fn build_otlp_batch(
 ) -> serde_json::Value {
     let mut merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(envelopes);
     if let Some(sub) = account_subject_id.map(str::trim).filter(|s| !s.is_empty())
-        && let Some(obj) = merged.as_object_mut()
+        && let Some(rls) = merged
+            .get_mut("resourceLogs")
+            .and_then(serde_json::Value::as_array_mut)
     {
-        obj.insert(
-            "account_subject_id".to_string(),
-            serde_json::Value::String(sub.to_string()),
-        );
+        for rl in rls {
+            if let Some(attrs) = rl
+                .pointer_mut("/resource/attributes")
+                .and_then(serde_json::Value::as_array_mut)
+            {
+                let already_set = attrs.iter().any(|a| {
+                    a.get("key").and_then(serde_json::Value::as_str)
+                        == Some("vox.account_subject_id")
+                });
+                if !already_set {
+                    attrs.push(serde_json::json!({
+                        "key": "vox.account_subject_id",
+                        "value": { "stringValue": sub }
+                    }));
+                }
+            }
+        }
     }
     merged
 }
@@ -212,19 +215,18 @@ pub fn preview_pending_json(
     Ok((count, merged))
 }
 
-/// Delete every queued `.json` payload under `root/pending` (`TELEM-03`).
+/// Delete all pending `.json`/`.tmp-*`, `quarantine/*.json`, and `.spool-state.json`
+/// files under `root` (`CONSENT-03`).
 pub fn purge_pending(root: &Path) -> Result<usize> {
-    let pending = pending_dir(root);
-    if !pending.is_dir() {
-        return Ok(0);
-    }
-    let mut removed = 0usize;
-    for p in list_pending(root)? {
-        if fs::remove_file(&p).is_ok() {
-            removed += 1;
-        }
-    }
-    Ok(removed)
+    Ok(vox_telemetry_otlp::spool::purge_spool_root(root))
+}
+
+/// Purge canonical `~/.vox/telemetry-upload-queue`, legacy workspace `.vox/telemetry-upload-queue`,
+/// and any extra roots (`CONSENT-03`).
+pub fn purge_all_user_and_workspace_spools(extra: &[PathBuf]) -> usize {
+    let mut roots = vec![legacy_workspace_spool_root()];
+    roots.extend_from_slice(extra);
+    vox_telemetry_otlp::spool::purge_all_spools(&roots)
 }
 
 /// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON preview to `w`
@@ -271,6 +273,16 @@ pub async fn upload_pending_with_account(
             "remote telemetry upload is disabled (consent not granted or VOX_TELEMETRY=off; run `vox telemetry consent grant`)"
         ));
     }
+    upload_pending_with_account_inner(root, url, bearer, account_subject_id, dry_run).await
+}
+
+async fn upload_pending_with_account_inner(
+    root: &Path,
+    url: &str,
+    bearer: Option<&str>,
+    account_subject_id: Option<&str>,
+    dry_run: bool,
+) -> Result<(usize, usize)> {
     if url.trim().is_empty() {
         return Err(anyhow!("telemetry upload URL is empty"));
     }
@@ -289,6 +301,7 @@ pub async fn upload_pending_with_account(
     let paths = list_pending(root)?;
     let mut ok = 0usize;
     let mut fail = 0usize;
+    let mut transport_err: Option<anyhow::Error> = None;
 
     let send_payload = |body_str: String| {
         let mut req = client.post(url).body(body_str).header(
@@ -364,11 +377,17 @@ pub async fn upload_pending_with_account(
         let status = if raw.len() > MAX_BATCH_BYTES && batch_paths.len() > 1 {
             reqwest::StatusCode::PAYLOAD_TOO_LARGE
         } else {
-            send_payload(raw)
-                .send()
-                .await
-                .with_context(|| format!("POST batch of {} files", batch_paths.len()))?
-                .status()
+            match send_payload(raw).send().await {
+                Ok(r) => r.status(),
+                Err(e) => {
+                    transport_err = Some(
+                        anyhow::Error::new(e)
+                            .context(format!("POST batch of {} files", batch_paths.len())),
+                    );
+                    fail += batch_paths.len();
+                    break;
+                }
+            }
         };
 
         if status.is_success() {
@@ -423,6 +442,26 @@ pub async fn upload_pending_with_account(
             tracing::warn!(status = %status, "batch upload rejected");
             fail += batch_paths.len();
         }
+    }
+    if !dry_run {
+        let mut state = vox_telemetry_otlp::spool::load_spool_state(root);
+        state.pending_count_est = pending_count(root);
+        state.last_drain_attempt_unix = SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if state.pending_count_est == 0 {
+            state.oldest_enqueue_unix = 0;
+        }
+        state.consecutive_failures = if fail > 0 && ok == 0 {
+            state.consecutive_failures.saturating_add(1)
+        } else {
+            0
+        };
+        let _ = vox_telemetry_otlp::spool::save_spool_state(root, &state);
+    }
+    if let Some(err) = transport_err {
+        return Err(err);
     }
     Ok((ok, fail))
 }
@@ -589,15 +628,31 @@ mod prune_tests {
         )
         .unwrap();
 
+        let find_res_attr = |v: &serde_json::Value, key: &str| -> Option<String> {
+            v.pointer("/resourceLogs/0/resource/attributes")
+                .and_then(|a| a.as_array())
+                .and_then(|arr| {
+                    arr.iter().find_map(|item| {
+                        (item.get("key").and_then(|k| k.as_str()) == Some(key))
+                            .then(|| {
+                                item.pointer("/value/stringValue")
+                                    .and_then(|s| s.as_str())
+                                    .map(ToString::to_string)
+                            })
+                            .flatten()
+                    })
+                })
+        };
+
         let (c_none, v_none) = preview_pending_json(root, 10, None).unwrap();
         assert_eq!(c_none, 1);
-        assert!(v_none.get("account_subject_id").is_none());
+        assert!(find_res_attr(&v_none, "vox.account_subject_id").is_none());
 
         let (c_sub, v_sub) =
             preview_pending_json(root, 10, Some("tsub_0123456789abcdef0123456789abcdef")).unwrap();
         assert_eq!(c_sub, 1);
         assert_eq!(
-            v_sub.get("account_subject_id").and_then(|v| v.as_str()),
+            find_res_attr(&v_sub, "vox.account_subject_id").as_deref(),
             Some("tsub_0123456789abcdef0123456789abcdef")
         );
 
@@ -645,14 +700,6 @@ mod prune_tests {
 
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let cfg_dir = tempfile::tempdir().unwrap();
-        #[cfg(not(windows))]
-        #[allow(unsafe_code)]
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", cfg_dir.path());
-            std::env::remove_var("VOX_TELEMETRY");
-        }
-        vox_telemetry::config::set_remote_consent(vox_telemetry::config::ConsentState::Granted);
 
         let pending = ensure_spool(root).unwrap();
         let make_env = |name: &str| {
@@ -728,7 +775,7 @@ mod prune_tests {
         let endpoint = format!("http://{addr}/v1/logs");
         let (ok, fail) = tokio::time::timeout(
             vox_config::timeouts::D_15S,
-            upload_pending_with_account(root, &endpoint, Some("tok"), None, false),
+            upload_pending_with_account_inner(root, &endpoint, Some("tok"), None, false),
         )
         .await
         .expect("upload_pending_with_account timed out")

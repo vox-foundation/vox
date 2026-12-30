@@ -60,7 +60,7 @@ pub const ROWS: &[Row] = &[
     (".markdownlint.jsonc", &[], &[]),
     (".planning", &[], &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-gui", "vox-orchestrator", "vox-orchestrator-mcp", "vox-populi"]), // temp folders and path prefixes; the real folder only with an opt-in variable (corpus), a live ignored test (populi) or a path from the caller (cli-research, orchestrator)
     (".superpowers", &[], &[]),
-    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &["vox-gui"]), // folders in the home folder or a temp folder
+    (".vox", &["vox-audit", "vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-cli-review", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-db", "vox-doc-pipeline", "vox-drift-check", "vox-identity", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-d", "vox-orchestrator-mcp", "vox-orchestrator-types", "vox-plugin-host", "vox-populi", "vox-project-scaffold", "vox-publisher", "vox-repository", "vox-runtime", "vox-scientia", "vox-search", "vox-secrets", "vox-speech", "vox-terminal-core", "vox-workflow-runtime", "voxup"], &["vox-gui", "vox-telemetry-otlp"]), // folders in the home folder or a temp folder
     (".voxignore", &["vox-cli", "vox-cli-ci", "vox-doc-pipeline", "vox-project-scaffold", "vox-repository", "vox-vcs"], &[]),
     (".voxindexingignore", &[], &[]),
     (".vscode", &[], &[]),
@@ -84,7 +84,7 @@ pub const ROWS: &[Row] = &[
     ("apps", &["vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-review", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-drift-check", "vox-graph-reader", "vox-gui", "vox-integration-tests", "vox-orchestrator"], &[]),
     ("assets", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-codegen", "vox-config", "vox-corpus", "vox-doc-pipeline", "vox-openclaw-runtime", "vox-plugin-catalog", "vox-plugin-host", "vox-populi", "vox-rn-codegen", "voxup"], &[]),
     ("biome.json", &[], &[]),
-    ("ci", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-config", "vox-corpus", "vox-db", "vox-db-types", "vox-doc-pipeline", "vox-effort-audit", "vox-graph-reader", "vox-orchestrator", "vox-plugin-host", "vox-scientia", "vox-secrets", "vox-terminal-core"], &["vox-gui"]), // a command name and rule ids
+    ("ci", &["vox-build-queue", "vox-cli", "vox-cli-ci", "vox-cli-core", "vox-cli-research", "vox-config", "vox-corpus", "vox-db", "vox-db-types", "vox-doc-pipeline", "vox-effort-audit", "vox-graph-reader", "vox-orchestrator", "vox-plugin-host", "vox-scientia", "vox-secrets", "vox-terminal-core"], &["vox-gui", "vox-telemetry-otlp"]), // a command name, surface label, and rule ids
     ("clients", &["vox-cli", "vox-cli-ci", "vox-cli-tests", "vox-graph-reader"], &[]),
     ("cliff.toml", &[], &[]),
     ("contracts/README.md", &[], &[]),

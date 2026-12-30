@@ -26,12 +26,10 @@ pub struct TelemetryPreviewDto {
 }
 
 fn shared_spool_root() -> PathBuf {
-    if let Ok(p) = std::env::var("VOX_TELEMETRY_SPOOL_DIR") {
-        let t = p.trim();
-        if !t.is_empty() {
-            return PathBuf::from(t);
-        }
-    }
+    vox_telemetry_otlp::spool::canonical_spool_root()
+}
+
+fn legacy_workspace_spool_root() -> PathBuf {
     vox_config::paths::repo_dot_vox_dir().join("telemetry-upload-queue")
 }
 
@@ -59,15 +57,13 @@ fn consent_label(state: ConsentState) -> &'static str {
 
 pub(crate) fn purge_all_pending_spools_best_effort() {
     let shared = shared_spool_root();
-    if let Ok(mgr) = AccountManager::<ClavisSessionStore>::open_default()
-        && mgr
-            .purge_all_accounts_telemetry_spools(Some(&shared))
-            .is_ok()
-    {
-        return;
-    }
-    for path in pending_json_paths(&shared) {
-        let _ = std::fs::remove_file(path);
+    let legacy = legacy_workspace_spool_root();
+    let _ = vox_telemetry_otlp::spool::purge_all_spools(&[shared.clone(), legacy.clone()]);
+    if let Ok(mgr) = AccountManager::<ClavisSessionStore>::open_default() {
+        let _ = mgr.purge_all_accounts_telemetry_spools(Some(&shared));
+        if legacy != shared {
+            let _ = mgr.purge_all_accounts_telemetry_spools(Some(&legacy));
+        }
     }
 }
 
@@ -182,7 +178,12 @@ pub async fn set_telemetry_consent_mode(
         let mgr = shared_mgr.get()?;
         let shared = shared_spool_root();
         if consent == ConsentState::Denied {
+            let legacy = legacy_workspace_spool_root();
+            let _ = vox_telemetry_otlp::spool::purge_all_spools(&[shared.clone(), legacy.clone()]);
             let _ = mgr.purge_all_accounts_telemetry_spools(Some(&shared));
+            if legacy != shared {
+                let _ = mgr.purge_all_accounts_telemetry_spools(Some(&legacy));
+            }
         }
         get_account_telemetry_state_with(&mgr, &shared)
     })
@@ -229,6 +230,64 @@ pub async fn preview_telemetry_spool(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Emit a privacy-safe `axis_usage` telemetry event from Vox Axis UI actions (`SIGNAL-01`).
+#[tauri::command]
+pub async fn telemetry_record_axis_usage(
+    surface_view: String,
+    action_kind: String,
+    outcome: Option<String>,
+    duration_ms: Option<u64>,
+) -> Result<(), String> {
+    let view = match surface_view.as_str() {
+        "dashboard" | "chat" | "arena" | "terminal" | "plan" | "mission_control" | "models"
+        | "routing" | "mens_studio" | "populi" | "mesh" | "scientia" | "knowledge" | "memory"
+        | "policies" | "approvals" | "gsd_studio" | "oratio" | "browser" | "gamify"
+        | "settings" | "accounts" | "secrets" | "command_palette" => surface_view,
+        _ => "other".to_string(),
+    };
+    let action = match action_kind.as_str() {
+        "view_open"
+        | "command_dispatch"
+        | "workflow_run"
+        | "terminal_ai_block"
+        | "terminal_block_feedback"
+        | "browser_preview"
+        | "oratio_transcribe"
+        | "approval_decision"
+        | "gsd_action"
+        | "search_query" => action_kind,
+        _ => "other".to_string(),
+    };
+    let outcome_slug = match outcome.as_deref() {
+        Some("error") => "error",
+        Some("cancelled") => "cancelled",
+        Some("accepted") => "accepted",
+        Some("rejected") => "rejected",
+        _ => "success",
+    };
+    let ms = duration_ms.unwrap_or(0);
+    let duration_bucket = if ms < 1_000 {
+        "lt1s"
+    } else if ms < 5_000 {
+        "1_to_5s"
+    } else if ms < 30_000 {
+        "5_to_30s"
+    } else if ms < 300_000 {
+        "30s_to_5m"
+    } else {
+        "gt5m"
+    };
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::AxisUsage(
+        vox_telemetry::AxisUsageEvent {
+            surface_view: view,
+            action_kind: action,
+            outcome: outcome_slug.to_string(),
+            duration_bucket: duration_bucket.to_string(),
+        }
+    ));
+    Ok(())
 }
 
 #[cfg(test)]

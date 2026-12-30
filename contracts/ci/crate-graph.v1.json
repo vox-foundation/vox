@@ -390,6 +390,7 @@
       "vox-secrets",
       "vox-speech",
       "vox-telemetry",
+      "vox-telemetry-otlp",
       "vox-terminal-core",
       "workspace-hack"
     ],
@@ -533,6 +534,8 @@
       "vox-repository",
       "vox-secrets",
       "vox-skills",
+      "vox-telemetry",
+      "vox-telemetry-otlp",
       "vox-terminal-core",
       "workspace-hack"
     ],

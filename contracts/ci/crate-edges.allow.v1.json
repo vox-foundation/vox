@@ -971,6 +971,10 @@
     ],
     [
       "vox-gui",
+      "vox-telemetry-otlp"
+    ],
+    [
+      "vox-gui",
       "vox-terminal-core"
     ],
     [
@@ -1272,6 +1276,14 @@
     [
       "vox-orchestrator-d",
       "vox-skills"
+    ],
+    [
+      "vox-orchestrator-d",
+      "vox-telemetry"
+    ],
+    [
+      "vox-orchestrator-d",
+      "vox-telemetry-otlp"
     ],
     [
       "vox-orchestrator-mcp",

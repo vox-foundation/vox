@@ -17940,6 +17940,7 @@ name = "vox-cli"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "cargo_metadata 0.23.1",
@@ -18846,6 +18847,8 @@ dependencies = [
 name = "vox-gui"
 version = "0.7.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
  "base64 0.22.1",
  "chrono",
  "cpal",
@@ -18902,6 +18905,7 @@ dependencies = [
  "vox-secrets",
  "vox-speech",
  "vox-telemetry",
+ "vox-telemetry-otlp",
  "vox-terminal-core",
  "wiremock",
  "workspace-hack",
@@ -19360,6 +19364,8 @@ dependencies = [
  "vox-repository",
  "vox-secrets",
  "vox-skills",
+ "vox-telemetry",
+ "vox-telemetry-otlp",
  "vox-terminal-core",
  "workspace-hack",
 ]
@@ -20438,6 +20444,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "uuid",
  "vox-crypto",
  "vox-telemetry",
  "workspace-hack",
