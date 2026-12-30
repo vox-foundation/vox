@@ -1,5 +1,5 @@
 //! Bundled skills are instructions a model follows, so each one must be true: it names only
-//! tools that Vox registers.
+//! tools that Vox registers, its manifest is valid, and the files it points at exist.
 //!
 //! There is no allowlist. If a correct sentence trips a check, reword the sentence.
 
@@ -146,5 +146,150 @@ fn bundled_skills_check_reports_an_unknown_tool() {
         "vox_orchestrator::planning",
     ] {
         assert!(unknown(text).is_empty(), "{text} is known");
+    }
+}
+
+#[test]
+fn bundled_skills_have_valid_manifests() {
+    let root = repo_root();
+    let checked = vox_cli_ci::agentskills_compliance::run_at(&root).expect("valid manifests");
+    assert!(checked > 40, "checked only {checked} skill files");
+
+    let findings: Vec<String> = bundled_skills(&root)
+        .iter()
+        .filter_map(|file| {
+            let err = vox_plugin_host::skill_parser::parse_skill_md(&read(file)).err()?;
+            Some(finding(&root, file, &err.to_string()))
+        })
+        .collect();
+    assert!(findings.is_empty(), "{}", findings.join("\n"));
+}
+
+/// The relative paths in a skill that do not exist below `skill_dir`, outside fenced code.
+///
+/// Checked: markdown link targets, and backtick paths that start with a usual skill folder or a
+/// folder of this skill. A `*` in the file name must match at least one file.
+///
+/// Not checked: a bare file name in backticks. When this was written, 60 of them had no file
+/// beside the skill, and every one was an output or an outside file (`ROADMAP.md`,
+/// `package.json`). So a misspelt bare name of a skill's own file is not caught.
+fn missing_files(skill_dir: &Path, text: &str) -> Vec<String> {
+    let mut folders: Vec<String> = [
+        "./",
+        "skills/",
+        "scripts/",
+        "references/",
+        "reference/",
+        "assets/",
+        "templates/",
+    ]
+    .map(str::to_string)
+    .to_vec();
+    folders.extend(
+        entries(skill_dir)
+            .iter()
+            .filter(|path| path.is_dir())
+            .map(|path| format!("{}/", name_of(path))),
+    );
+    let exists = |path: &str| {
+        let path = skill_dir.join(path);
+        match (name_of(&path).split_once('*'), path.parent()) {
+            (Some((start, end)), Some(dir)) => {
+                dir.is_dir()
+                    && entries(dir).iter().any(|file| {
+                        name_of(file)
+                            .strip_prefix(start)
+                            .is_some_and(|rest| rest.ends_with(end))
+                    })
+            }
+            _ => path.exists(),
+        }
+    };
+
+    let code = Regex::new(r"`([^`]+)`").expect("valid regex");
+    let link = Regex::new(r"\]\(([^)\s]+)").expect("valid regex");
+    let mut missing = Vec::new();
+    let mut fence: Option<(char, usize)> = None;
+    for line in text.lines().map(str::trim_start) {
+        let mark = line.chars().next().filter(|c| "`~".contains(*c));
+        if let Some(mark) = mark {
+            let rest = line.trim_start_matches(mark);
+            let len = line.len() - rest.len();
+            match fence {
+                None if len >= 3 && !rest.contains('`') => {
+                    fence = Some((mark, len));
+                    continue;
+                }
+                Some((open, min)) if mark == open && len >= min && rest.trim().is_empty() => {
+                    fence = None;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        if fence.is_some() {
+            continue;
+        }
+        let paths = code
+            .captures_iter(line)
+            // `scripts/x.py --help` names the file `scripts/x.py`.
+            .filter_map(|c| c.get(1)?.as_str().split_whitespace().next())
+            .filter(|path| folders.iter().any(|folder| path.starts_with(folder)));
+        let without_code = code.replace_all(line, "");
+        let links = link
+            .captures_iter(&without_code)
+            .filter_map(|c| c.get(1)?.as_str().split('#').next())
+            .filter(|target| {
+                !target.is_empty() && !target.contains("://") && !target.starts_with("mailto:")
+            });
+        missing.extend(
+            paths
+                .chain(links)
+                .filter(|path| !exists(path))
+                .map(str::to_string),
+        );
+    }
+    missing
+}
+
+#[test]
+fn bundled_skills_point_at_existing_files() {
+    let root = repo_root();
+    let findings: Vec<String> = bundled_skills(&root)
+        .iter()
+        .flat_map(|file| {
+            let dir = file.parent().expect("a skill is in a directory");
+            missing_files(dir, &read(file))
+                .into_iter()
+                .map(|path| finding(&root, file, &path))
+        })
+        .collect();
+    assert!(
+        findings.is_empty(),
+        "skills point at files that do not exist:\n{}",
+        findings.join("\n")
+    );
+}
+
+#[test]
+fn bundled_skills_check_reports_a_missing_file() {
+    let skill = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(skill.path().join("themes")).expect("mkdir");
+    std::fs::write(skill.path().join("themes/dark-1.md"), "").expect("write");
+    let missing = |text: &str| missing_files(skill.path(), text);
+
+    assert_eq!(missing("See [guide](guide.md#top)."), ["guide.md"]);
+    assert_eq!(missing("Run `scripts/x.py --help`."), ["scripts/x.py"]);
+    assert_eq!(missing("Use `themes/light.md`."), ["themes/light.md"]);
+    assert_eq!(missing("Read `themes/light-*.md`."), ["themes/light-*.md"]);
+    assert_eq!(missing("```sh\nls\n```\n[a](b.md)"), ["b.md"]);
+
+    for text in [
+        "[dark](themes/dark-1.md) and `themes/dark-*.md`",
+        "```md\n[a](b.md) `scripts/x.py`\n```",
+        "[web](https://example.com/a.md) [mail](mailto:a@example.com) [top](#top)",
+        "Write `STATE.md`.",
+    ] {
+        assert!(missing(text).is_empty(), "{text}: {:?}", missing(text));
     }
 }
