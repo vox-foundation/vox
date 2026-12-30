@@ -65,7 +65,7 @@ pub const fn evaluate_lifecycle_health(meta: LifecycleMeta, age_days: u32) -> Ro
     }
 }
 
-/// Read-only HTTP validation probe descriptor for `vox secrets verify` (`CLAVIS-06`).
+/// Read-only HTTP validation probe descriptor for a stored secret (`CLAVIS-06`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidationProbeSpec {
     pub provider_id: &'static str,

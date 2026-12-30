@@ -95,7 +95,7 @@ pub fn generate_findings(resolved: &[ResolvedMention]) -> Vec<RealityAuditFindin
     let mut id_counter = 1;
 
     for m in resolved {
-        if !m.is_actionable_deficit() {
+        if !m.is_open_finding() {
             continue;
         }
 
@@ -228,5 +228,39 @@ pub fn compute_metrics(
         resolved_mentions_count: Some(resolved_count),
         dead_mentions_count: Some(findings.len()),
         health_status: Some(health_status),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::claims::{ExtractedMention, MentionKind, MentionRole, ResolutionStatus};
+
+    #[test]
+    fn only_changelog_and_history_pages_are_exempt_from_findings() {
+        for (page, open) in [
+            ("docs/src/reference/changelog.md", 0),
+            ("docs/src/adr/037-x.md", 1),
+            ("docs/src/architecture/2026-05-08-x.md", 1),
+            ("docs/src/history/x.md", 0),
+            ("docs/src/architecture/model-catalog-ssot-2026.md", 1),
+        ] {
+            let mention = ResolvedMention {
+                extracted: ExtractedMention {
+                    raw_text: "vox ci old-gate".to_string(),
+                    kind: MentionKind::CliCommand,
+                    role: MentionRole::Prescribes,
+                    source_file: page.to_string(),
+                    line_number: 1,
+                    normalized_target: "ci old-gate".to_string(),
+                    byte_offset: 0,
+                    fence_info: None,
+                },
+                status: ResolutionStatus::Missing,
+                replacement: None,
+                rationale: None,
+            };
+            assert_eq!(generate_findings(&[mention]).len(), open, "{page}");
+        }
     }
 }

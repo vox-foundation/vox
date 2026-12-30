@@ -314,7 +314,7 @@ pub fn generate_freshness_ledger(
             let resolution = registry.resolve_mention(&mention);
             match resolution.status {
                 ResolutionStatus::Missing | ResolutionStatus::Retired => {
-                    if resolution.is_actionable_deficit() && is_active_current_page {
+                    if resolution.is_open_finding() && is_active_current_page {
                         broken_mentions.push(mention.raw_text.clone());
                     }
                 }

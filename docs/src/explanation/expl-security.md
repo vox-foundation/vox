@@ -22,7 +22,7 @@ Instead, all secrets must be declared and managed through **vox-secrets**, Vox's
 
 To verify a project's secret posture, you run:
 ```bash
-vox secrets doctor
+vox secrets status
 ```
 This utility checks the system environment against the `SecretSpec` definition to ensure every required API key, database token, and provider credential is comprehensively mapped and secure, guaranteeing no missing configurations at deploy time.
 

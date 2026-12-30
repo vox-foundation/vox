@@ -11,7 +11,7 @@ pub use vox_cli_core::cli_args::{BuildMode, BundleMode, CompileKind, UpgradeLane
 /// `fullstack` is the default build mode. Use `--target=server` for Rust-only (no `dist/` TS),
 /// or `--target=client` for Library-shaped TS (`vox-client.ts`, `openapi.json`, …; no `target/generated/`),
 /// or `--target=mobile` for React Native + Expo TS that runs through `@vox/runtime-rn`,
-/// or `--target=svelte-ts` for Svelte 5 + TypeScript (`vox-codegen-svelte`).
+/// or `--target=svelte-ts` for Svelte 5 + TypeScript (`crates/vox-codegen-svelte/src/mod.rs`).
 #[derive(Clone, Copy, Debug, ValueEnum, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BuildTargetArg {
@@ -336,7 +336,7 @@ pub struct FmtArgs {
     pub check: bool,
 }
 
-/// `vox play` / `vox fabrica play`
+/// `vox play`
 #[derive(Args, Clone, Debug)]
 pub struct PlayArgs {
     /// Optional file to execute or project name to scaffold.
@@ -348,7 +348,7 @@ pub struct PlayArgs {
 
 pub use vox_cli_research::repair::RepairArgs;
 
-/// `vox doctor` / `vox mens doctor`
+/// `vox doctor`
 #[derive(Args, Clone, Debug)]
 pub struct DoctorArgs {
     /// Preflight checks for `vox compile` / cross-target toolchains (rustup target, ANDROID_HOME, Xcode).
@@ -387,7 +387,7 @@ pub struct DoctorArgs {
     pub diag: Option<String>,
 }
 
-/// `vox stub-check` / `vox mens stub-check`
+/// `vox stub-check`
 #[cfg(feature = "stub-check")]
 #[derive(Args, Clone, Debug)]
 pub struct StubCheckArgs {

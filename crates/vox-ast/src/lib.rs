@@ -19,7 +19,7 @@
 //! [`crate::span`] is **byte offsets into the original UTF-8 source** (`start` inclusive, `end` exclusive).
 //! Diagnostics and LSP use these directly; they are not grapheme- or line-aware.
 //!
-//! See `docs/src/reference/lexicon.md` for naming aligned with the grammar.
+//! See `docs/src/architecture/canonical-runtime-names.md` for current names.
 
 /// Top-level declarations: functions, components, data models, routes, and UI.
 pub mod decl;

@@ -1,6 +1,6 @@
 ---
 title: "vox-foundation API Reference (generated)"
-description: "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init."
+description: "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Replaces the formerly separate vox-primitives, vox-protocol, and vox-tracing-init."
 category: "API Reference — Crates"
 status: current
 ---
@@ -22,7 +22,7 @@ status: current
 
 **Crate:** `vox-foundation` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
-Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init.
+Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Replaces the formerly separate vox-primitives, vox-protocol, and vox-tracing-init.
 
 ## Crate Overview
 
@@ -32,21 +32,21 @@ across the Vox workspace.
 ## Modules
 
 - [`primitives`] — cheap trace ids, exponential backoff, AgentOS mutation kinds
-(was `vox-primitives`)
+(formerly `vox-primitives`)
 - [`protocol`] — orchestrator daemon wire-protocol pure-data types
-(was `vox-protocol`)
+(formerly `vox-protocol`)
 - [`tracing`] — `tracing_subscriber` bootstrap presets for CLIs and daemons
-(was `vox-tracing-init`)
+(formerly `vox-tracing-init`)
 
 ## Migration
 
 Old crates are removed from the workspace; replace dependency entries:
 
-| Old dep              | New dep in Cargo.toml |
-|----------------------|-----------------------|
-| `vox-primitives`     | `vox-foundation`      |
-| `vox-protocol`       | `vox-foundation`      |
-| `vox-tracing-init`   | `vox-foundation`      |
+| Old dep                      | New dep in Cargo.toml |
+|------------------------------|-----------------------|
+| `vox-primitives` (removed)   | `vox-foundation`      |
+| `vox-protocol` (removed)     | `vox-foundation`      |
+| `vox-tracing-init` (removed) | `vox-foundation`      |
 
 Use paths are unchanged — e.g. `vox_foundation::primitives::backoff::expo_backoff`.
 

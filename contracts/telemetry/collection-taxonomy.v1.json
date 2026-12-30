@@ -2,6 +2,54 @@
   "version": 1,
   "k_anonymity": 20,
   "note": "All field types must be enum|int|bool|hash. No string/free types allowed (privacy invariant §3.2). This file is the single source of truth for both the client redaction allowlist and the server schema codegen.",
+  "resource_attributes": [
+    {
+      "name": "service.name",
+      "type": "enum",
+      "allowed": ["vox"],
+      "description": "Fixed OTLP service identifier"
+    },
+    {
+      "name": "vox.install_id",
+      "type": "hash",
+      "description": "64-hex normalized installation identifier (legacy UUID accepted and normalized on ingest)"
+    },
+    {
+      "name": "vox.surface",
+      "type": "enum",
+      "allowed": ["cli","axis_gui","daemon","mcp","ci","unknown"],
+      "description": "Vox execution surface that emitted the event"
+    },
+    {
+      "name": "vox.os",
+      "type": "enum",
+      "allowed": ["macos","linux","windows","other"],
+      "description": "Normalized operating system class"
+    },
+    {
+      "name": "vox.arch",
+      "type": "enum",
+      "allowed": ["aarch64","x86_64","other"],
+      "description": "Normalized CPU architecture"
+    },
+    {
+      "name": "vox.version",
+      "type": "semver",
+      "max_len": 32,
+      "description": "Validated semantic version of the Vox client"
+    },
+    {
+      "name": "vox.version_channel",
+      "type": "enum",
+      "allowed": ["release","dev","ci"],
+      "description": "Build channel class"
+    },
+    {
+      "name": "vox.account_subject_id",
+      "type": "subject_id",
+      "description": "Optional opt-in pseudonymous account subject ID matching ^tsub_[0-9a-f]{32}$"
+    }
+  ],
   "categories": [
     {
       "name": "command_usage",
@@ -26,7 +74,7 @@
         {
           "name": "duration_bucket",
           "type": "enum",
-          "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_2m","gt2m"],
+          "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_2m","gt2m","30s_to_5m","gt5m"],
           "description": "Wall-time bucket"
         }
       ]
@@ -194,7 +242,7 @@
       "emit_site": "vox-telemetry:record_event!(ResearchMetric)",
       "fields": [
         { "name": "session_prefix", "type": "enum", "allowed": ["bench","syntaxk","mcp","workflow","mens","route","lint","repair","audit","model_autonomic","unknown"], "description": "Prefix of the session id (colon-delimited; the suffix is hashed). Sourced from crates/vox-telemetry/src/types.rs SESSION_PREFIX_* constants (without the trailing colon); 'unknown' is the project_event() fallback for a session id with no colon." },
-        { "name": "metric_type", "type": "enum", "allowed": ["benchmark_event","syntax_k_event","socrates_surface","memory_hybrid_fusion","workflow_journal_entry","populi_control_event","questioning_event","agent_exec_time","model_route_event","orch.circuit_breaker.trip","orch.socrates.fusion","orch.routing.tier","orch.plan.mode_decision","orch.hitl.interrupt","orch.risk.score","orch.privacy.route_decision","orch.cache.hit_prediction","orch.budget.decision","orch.calibration.run","orch.calibration.drift_alert","orch.calibration.bandit_update","orch.subagent.dispatch","orch.subagent.chain_depth_alert","orch.agentos.guardrail_deny","model_call_event","task.root_summary","build.summary","telemetry.error","plugin.load_failure","sandbox.timeout_kill","orch.cache.miss","orch.task.cancelled","fixture.model.intent_resolved","fixture.prompt.dispatch","fixture.search.dispatch","fixture.hole.observed","vox.lint.finding","vox.lint.autofix_applied","vox.lint.autofix_rejected","vox.repair.attempt","vox.repair.outcome","vox.audit.run","vox.model.selection_decision","vox.model.discovery","vox.model.classification","vox.model.confidence_promotion","vox.doctor.project_check","audit.effort.run.started","audit.effort.commit.judged","audit.effort.run.completed","audit.effort.run.failed","audit.route.run.started","audit.route.cluster.decided","audit.route.run.completed","audit.route.run.failed","vox.command.usage","vox.skill.activation","vox.edit.pattern","vox.harness.usage","vox.error.surface","vox.default.decision","vox.model.prompt","vox.model.bench_case","vox.mens.training_throughput","vox.research.domain_misguidance"], "description": "Type of metric. Verbatim list of every METRIC_TYPE_* constant defined in crates/vox-telemetry/src/types.rs. Note: several of these (model_call_event, task.root_summary, build.summary, telemetry.error, vox.lint.*, vox.repair.*, vox.audit.run, vox.model.*, vox.doctor.project_check) are emitted today via their own dedicated TelemetryEvent variants routed to other taxonomy categories (model_calls/build/errors/agent_orchestration) in crates/vox-telemetry-otlp/src/project.rs, not via the generic ResearchMetric path this category's emit_site names — included here for completeness of the allowlist, not as a claim that every value is exclusively research_metrics-routed." },
+        { "name": "metric_type", "type": "enum", "allowed": ["benchmark_event","syntax_k_event","socrates_surface","memory_hybrid_fusion","workflow_journal_entry","populi_control_event","questioning_event","agent_exec_time","model_route_event","orch.circuit_breaker.trip","orch.socrates.fusion","orch.routing.tier","orch.plan.mode_decision","orch.hitl.interrupt","orch.risk.score","orch.privacy.route_decision","orch.cache.hit_prediction","orch.budget.decision","orch.calibration.run","orch.calibration.drift_alert","orch.calibration.bandit_update","orch.subagent.dispatch","orch.subagent.chain_depth_alert","orch.agentos.guardrail_deny","model_call_event","task.root_summary","build.summary","telemetry.error","plugin.load_failure","sandbox.timeout_kill","orch.cache.miss","orch.task.cancelled","fixture.model.intent_resolved","fixture.prompt.dispatch","fixture.search.dispatch","fixture.hole.observed","vox.lint.finding","vox.lint.autofix_applied","vox.lint.autofix_rejected","vox.repair.attempt","vox.repair.outcome","vox.audit.run","vox.model.selection_decision","vox.model.discovery","vox.model.classification","vox.model.confidence_promotion","vox.doctor.project_check","audit.effort.run.started","audit.effort.commit.judged","audit.effort.run.completed","audit.effort.run.failed","audit.route.run.started","audit.route.cluster.decided","audit.route.run.completed","audit.route.run.failed","vox.command.usage","vox.skill.activation","vox.edit.pattern","vox.harness.usage","vox.error.surface","vox.default.decision","vox.model.prompt","vox.model.bench_case","vox.mens.training_throughput","vox.research.domain_misguidance","vox.axis.usage","vox.model.arena_vote","vox.compiler.outcome"], "description": "Type of metric. Verbatim list of every METRIC_TYPE_* constant defined in crates/vox-telemetry/src/types.rs. Note: several of these (model_call_event, task.root_summary, build.summary, telemetry.error, vox.lint.*, vox.repair.*, vox.audit.run, vox.model.*, vox.doctor.project_check) are emitted today via their own dedicated TelemetryEvent variants routed to other taxonomy categories (model_calls/build/errors/agent_orchestration) in crates/vox-telemetry-otlp/src/project.rs, not via the generic ResearchMetric path this category's emit_site names — included here for completeness of the allowlist, not as a claim that every value is exclusively research_metrics-routed." },
         { "name": "metric_value_bucket", "type": "int", "description": "Rounded/bucketed metric value" }
       ]
     },
@@ -209,9 +257,13 @@
         { "name": "model_id_hash", "type": "hash", "description": "Salted hash of the raw model identifier (open/growing set — new models are auto-discovered by the model-autonomic system, see docs/src/architecture/model-autonomic-system-2026.md — so this cannot be a bounded enum). Computed in crates/vox-telemetry-otlp/src/project.rs via salted_hash() (install_salt + SHA-256), the same pattern as skill_id_hash." },
         { "name": "provider", "type": "enum", "allowed": ["openrouter","openai","anthropic","google","groq","cerebras","mistral","deepseek","sambanova","hf_router","huggingface","hf_endpoint","ollama","voxlocal","omlx","populi"], "description": "Provider name. Sourced from the match arms in crates/vox-config/src/resolve_egress.rs." },
         { "name": "duration_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Latency bucket" },
-        { "name": "ttft_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-to-first-token bucket" },
-        { "name": "tpot_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-per-output-token bucket" },
+        { "name": "ttft_bucket", "type": "enum", "allowed": ["lt100ms","100_to_300ms","300ms_to_1s","1s_to_3s","gt3s","lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-to-first-token bucket" },
+        { "name": "tpot_bucket", "type": "enum", "allowed": ["gt100tps","50_to_100tps","20_to_50tps","10_to_20tps","lt10tps","lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-per-output-token bucket" },
         { "name": "clutch", "type": "enum", "allowed": ["free","efficiency","balanced","genius"], "description": "Clutch tier" },
+        { "name": "task_category", "type": "enum", "allowed": ["codegen","testing","debugging","logic","research","parsing","review","planning","inter_agent","visus","coding","writing","refactoring","syntax_k","humaneval","unknown"], "description": "Canonical task category for model call routing priors" },
+        { "name": "cache_hit", "type": "bool", "description": "Whether the LLM call served tokens from provider prompt cache" },
+        { "name": "cost_bucket", "type": "enum", "allowed": ["free","lt0_1c","0_1c_to_1c","1c_to_10c","gt10c"], "description": "Coarse USD cost bucket per call" },
+        { "name": "is_failover", "type": "bool", "description": "Whether this call succeeded or ran via a failover hop" },
         { "name": "prompt_tokens_bucket", "type": "enum", "allowed": ["lt512","512_to_2k","2k_to_8k","8k_to_32k","gt32k"], "description": "Prompt token count bucket" },
         { "name": "completion_tokens_bucket", "type": "enum", "allowed": ["lt512","512_to_2k","2k_to_8k","8k_to_32k","gt32k"], "description": "Completion token count bucket" },
         { "name": "error_class", "type": "enum", "allowed": ["rate_limited","server_error","client_error","transport_error","decode_error","timeout","auth_error","not_found","validation","internal","unknown"], "description": "Error class if the call failed, absent otherwise. Reuses the same bounded set as the errors/error_surface categories (crates/vox-telemetry/src/types.rs ErrorSurfaceEvent doc comment)." },
@@ -408,6 +460,118 @@
           "type": "enum",
           "allowed": ["hallucinated_api","deprecated_syntax","contradictory_claim","broken_example","stale_version","other"],
           "description": "Class of defect induced by the documentation source"
+        }
+      ]
+    },
+    {
+      "name": "axis_usage",
+      "privacy_tier": "low",
+      "upload_default": true,
+      "otlp_event_name": "vox.axis_usage",
+      "description": "Privacy-safe Vox Axis view, workflow, terminal AI block, browser preview, and Oratio STT usage events.",
+      "emit_site": "vox-gui:src/commands/",
+      "fields": [
+        {
+          "name": "surface_view",
+          "type": "enum",
+          "allowed": ["dashboard","chat","arena","terminal","plan","mission_control","models","routing","mens_studio","populi","mesh","scientia","knowledge","memory","policies","approvals","gsd_studio","oratio","browser","gamify","settings","accounts","secrets","command_palette","other"],
+          "description": "Normalized Axis surface view"
+        },
+        {
+          "name": "action_kind",
+          "type": "enum",
+          "allowed": ["view_open","command_dispatch","workflow_run","terminal_ai_block","terminal_block_feedback","browser_preview","oratio_transcribe","approval_decision","gsd_action","search_query","other"],
+          "description": "Normalized Axis action class"
+        },
+        {
+          "name": "outcome",
+          "type": "enum",
+          "allowed": ["success","error","cancelled","accepted","rejected"],
+          "description": "Outcome class"
+        },
+        {
+          "name": "duration_bucket",
+          "type": "enum",
+          "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"],
+          "description": "Action duration bucket"
+        }
+      ]
+    },
+    {
+      "name": "model_arena_vote",
+      "privacy_tier": "low",
+      "upload_default": true,
+      "otlp_event_name": "vox.model_arena_vote",
+      "description": "Pairwise A/B model arena comparison preference vote from Vox Axis Chat Arena.",
+      "emit_site": "vox-gui:src/commands/chat_arena_branch.rs",
+      "fields": [
+        {
+          "name": "model_a_hash",
+          "type": "hash",
+          "description": "Canonical BLAKE3 hash of model A identifier"
+        },
+        {
+          "name": "model_b_hash",
+          "type": "hash",
+          "description": "Canonical BLAKE3 hash of model B identifier"
+        },
+        {
+          "name": "winner",
+          "type": "enum",
+          "allowed": ["a","b","tie","both_bad"],
+          "description": "Pairwise comparison outcome"
+        },
+        {
+          "name": "task_category",
+          "type": "enum",
+          "allowed": ["codegen","testing","debugging","logic","research","parsing","review","planning","inter_agent","visus","coding","writing","refactoring","syntax_k","humaneval","unknown"],
+          "description": "Task category"
+        },
+        {
+          "name": "clutch",
+          "type": "enum",
+          "allowed": ["free","efficiency","balanced","genius"],
+          "description": "Active clutch profile"
+        }
+      ]
+    },
+    {
+      "name": "compiler_outcome",
+      "privacy_tier": "low",
+      "upload_default": true,
+      "otlp_event_name": "vox.compiler_outcome",
+      "description": "Compiler target outcome, diagnostics volume, and VUV pass finding counts.",
+      "emit_site": "vox-cli:src/commands/",
+      "fields": [
+        {
+          "name": "target",
+          "type": "enum",
+          "allowed": ["rust","svelte_ts","typescript","wasm","tauri","check_only","other"],
+          "description": "Compilation target"
+        },
+        {
+          "name": "exit_class",
+          "type": "enum",
+          "allowed": ["success","compile_error","lint_error","internal_error","cancelled"],
+          "description": "Compile outcome class"
+        },
+        {
+          "name": "diagnostics_bucket",
+          "type": "enum",
+          "allowed": ["0","1_to_3","4_to_9","10_to_24","gte25"],
+          "description": "Compiler diagnostic count bucket"
+        },
+        {
+          "name": "vuv_findings_bucket",
+          "type": "enum",
+          "allowed": ["0","1_to_3","4_to_9","10_to_24","gte25"],
+          "description": "VUV static analysis finding count bucket"
+        },
+        {
+          "name": "duration_bucket",
+          "type": "enum",
+          "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"],
+          "description": "Compile wall-time bucket"
         }
       ]
     }

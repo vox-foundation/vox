@@ -321,3 +321,151 @@ fn domain_misguidance_no_canary_leak() {
         defect_class: "hallucinated_api".to_string(),
     }));
 }
+
+#[test]
+fn axis_usage_arena_vote_and_compiler_outcome_project_cleanly() {
+    assert_no_canary_leak!(TelemetryEvent::AxisUsage(AxisUsageEvent {
+        surface_view: "arena".to_string(),
+        action_kind: "command_dispatch".to_string(),
+        outcome: "success".to_string(),
+        duration_bucket: "lt1s".to_string(),
+    }));
+    assert_no_canary_leak!(TelemetryEvent::ModelArenaVote(ModelArenaVoteEvent {
+        model_a: CANARY.to_string(),
+        model_b: CANARY.to_string(),
+        winner: "a".to_string(),
+        task_category: "codegen".to_string(),
+        clutch: "balanced".to_string(),
+    }));
+    assert_no_canary_leak!(TelemetryEvent::CompilerOutcome(CompilerOutcomeEvent {
+        target: "rust".to_string(),
+        exit_class: "success".to_string(),
+        diagnostics_count: 0,
+        vuv_findings_count: 2,
+        wall_time_ms: 850,
+    }));
+}
+
+#[test]
+fn harness_usage_error_surface_and_selection_decision_preserve_taxonomy_fields() {
+    let (cat, map) = project_event(&TelemetryEvent::HarnessUsage(HarnessUsageEvent {
+        tool_call_kind: "edit".to_string(),
+        mode: "auto".to_string(),
+    }))
+    .unwrap();
+    assert_eq!(cat, "harness_usage");
+    let red = redact_event(&cat, &map).expect("harness_usage redacts cleanly");
+    assert_eq!(red.event_name, "vox.harness");
+    assert_eq!(
+        red.attrs.get("tool_call_kind").and_then(Value::as_str),
+        Some("edit")
+    );
+    assert_eq!(red.attrs.get("mode").and_then(Value::as_str), Some("auto"));
+
+    let (cat, map) = project_event(&TelemetryEvent::ErrorSurface(ErrorSurfaceEvent {
+        error_class: "timeout".to_string(),
+        subsystem: "llm_http".to_string(),
+        recoverable: true,
+    }))
+    .unwrap();
+    assert_eq!(cat, "error_surface");
+    let red = redact_event(&cat, &map).expect("error_surface redacts cleanly");
+    assert_eq!(red.event_name, "vox.error");
+
+    let (cat, map) = project_event(&TelemetryEvent::SelectionDecision(SelectionDecisionEvent {
+        intent_caller: None,
+        task: "codegen".to_string(),
+        axes: (33, 33, 34),
+        chosen_model: "google/gemini-flash-latest".to_string(),
+        reason: "scored".to_string(),
+        premium_alias_key: None,
+        repository_id: None,
+    }))
+    .unwrap();
+    assert_eq!(cat, "model_calls");
+    let red = redact_event(&cat, &map).expect("selection_decision redacts cleanly");
+    assert_eq!(
+        red.attrs.get("task_category").and_then(Value::as_str),
+        Some("codegen")
+    );
+}
+
+#[test]
+fn enriched_model_call_and_training_throughput_redact_cleanly() {
+    for provider in ["voxlocal", "omlx"] {
+        let ev = TelemetryEvent::ModelCall(ModelCallEvent {
+            model: "qwen3.5-27b".to_string(),
+            provider: provider.to_string(),
+            route_profile: Some("balanced".to_string()),
+            selection_rationale: None,
+            prompt_tokens: 1200,
+            completion_tokens: 400,
+            cache_read_input_tokens: Some(300),
+            cache_creation_input_tokens: None,
+            latency_ms: 2_000,
+            cost_usd: 0.0,
+            cost_source: "local".to_string(),
+            error_class: None,
+            retry_attempt: 1,
+            task_id: Some(7),
+            parent_task_id: None,
+            trace_id: None,
+            caller_agent_id: None,
+        });
+        let (cat, map) = project_event(&ev).expect("model_call projects");
+        assert_eq!(cat, "model_calls");
+        let red = redact_event(&cat, &map).expect("model_call redacts");
+        assert_eq!(
+            red.attrs.get("provider").and_then(Value::as_str),
+            Some(provider)
+        );
+        assert_eq!(
+            red.attrs.get("cache_hit").and_then(Value::as_bool),
+            Some(true)
+        );
+        assert_eq!(
+            red.attrs.get("cost_bucket").and_then(Value::as_str),
+            Some("free")
+        );
+        assert_eq!(
+            red.attrs.get("is_failover").and_then(Value::as_bool),
+            Some(true)
+        );
+        assert_eq!(
+            red.attrs.get("clutch").and_then(Value::as_str),
+            Some("balanced")
+        );
+        assert!(red.attrs.get("tpot_bucket").is_some());
+    }
+
+    let tp = TelemetryEvent::TrainingThroughput(vox_telemetry::TrainingThroughputEvent {
+        gpu_vendor: "apple_metal".to_string(),
+        vram_bucket: "24_to_48gb".to_string(),
+        seq_len_bucket: "512_to_2k".to_string(),
+        tok_per_sec_bucket: "50_to_200".to_string(),
+        success: true,
+    });
+    let (cat, map) = project_event(&tp).expect("training_throughput projects");
+    assert_eq!(cat, "training_throughput");
+    let red = redact_event(&cat, &map).expect("training_throughput redacts");
+    assert_eq!(
+        red.attrs.get("gpu_vendor").and_then(Value::as_str),
+        Some("apple_metal")
+    );
+    assert_eq!(
+        red.attrs.get("vram_bucket").and_then(Value::as_str),
+        Some("24_to_48gb")
+    );
+    assert_eq!(
+        red.attrs.get("seq_len_bucket").and_then(Value::as_str),
+        Some("512_to_2k")
+    );
+    assert_eq!(
+        red.attrs.get("tok_per_sec_bucket").and_then(Value::as_str),
+        Some("50_to_200")
+    );
+    assert_eq!(
+        red.attrs.get("success").and_then(Value::as_bool),
+        Some(true)
+    );
+}

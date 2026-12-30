@@ -122,6 +122,16 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
     spec: &vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
     patched_markdown: &str,
 ) -> Result<()> {
+    materialize_draft_pr_files_in_temp_worktree(repo_root, spec, &[patched_markdown.to_string()])
+}
+
+/// Same as [`materialize_draft_pr_branch_in_temp_worktree`] for many pages in one commit:
+/// `patched[i]` is the new content of `spec.modified_paths[i]`.
+pub(super) fn materialize_draft_pr_files_in_temp_worktree(
+    repo_root: &Path,
+    spec: &vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
+    patched: &[String],
+) -> Result<()> {
     if !spec.is_draft || spec.auto_merge {
         bail!(
             "refusing non-draft or auto-merge spec for `{}` (is_draft={}, auto_merge={})",
@@ -136,15 +146,17 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
             spec.branch_name
         );
     }
-    if spec.modified_paths.len() != 1 {
+    if spec.modified_paths.is_empty() || spec.modified_paths.len() != patched.len() {
         bail!(
-            "expected exactly 1 target doc path in BotDraftPrSpec, got {}",
+            "expected one patched page per target doc path in BotDraftPrSpec, got {} for {}",
+            patched.len(),
             spec.modified_paths.len()
         );
     }
-    let target_rel = &spec.modified_paths[0];
-    vox_doc_pipeline::claims::self_heal_bot::validate_bot_target_path(target_rel)
-        .map_err(|rej| anyhow!("invalid bot target path `{target_rel}`: {rej:?}"))?;
+    for target_rel in &spec.modified_paths {
+        vox_doc_pipeline::claims::self_heal_bot::validate_bot_target_path(target_rel)
+            .map_err(|rej| anyhow!("invalid bot target path `{target_rel}`: {rej:?}"))?;
+    }
 
     if spec.target_base.trim().is_empty() || spec.target_base.trim().starts_with('-') {
         bail!("invalid target_base ref `{}`", spec.target_base);
@@ -200,7 +212,103 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
         active: true,
     };
 
-    let mut cur = wt_dir.clone();
+    for (target_rel, content) in spec.modified_paths.iter().zip(patched) {
+        write_and_stage_page(&wt_dir, target_rel, content)?;
+    }
+
+    let diff_out = git_cmd_isolated(&wt_dir)
+        .args(["diff", "--cached", "--name-only", "-z"])
+        .output()
+        .context("spawn git diff --cached --name-only -z")?;
+    if !diff_out.status.success() {
+        bail!(
+            "git diff --cached --name-only -z failed: {}",
+            String::from_utf8_lossy(&diff_out.stderr).trim()
+        );
+    }
+    let staged: Vec<String> = diff_out
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
+        .filter(|l| !l.is_empty())
+        .collect();
+    let as_set = |v: &[String]| v.iter().cloned().collect::<std::collections::BTreeSet<_>>();
+    if as_set(&staged) != as_set(&spec.modified_paths) {
+        bail!(
+            "refusing commit: staged paths {:?} did not match strictly {:?}",
+            staged,
+            spec.modified_paths
+        );
+    }
+
+    let commit_out = git_cmd_isolated(&wt_dir)
+        .args([
+            "-c",
+            "user.name=vox-doc-bot",
+            "-c",
+            "user.email=vox-doc-bot@users.noreply.github.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "-m",
+            &spec.title,
+        ])
+        .output()
+        .context("spawn git commit in temp worktree")?;
+    if !commit_out.status.success() {
+        bail!(
+            "git commit failed in temp worktree: {}",
+            String::from_utf8_lossy(&commit_out.stderr).trim()
+        );
+    }
+
+    let sha_out = git_cmd_isolated(&wt_dir)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .context("resolve commit sha in temp worktree")?;
+    if !sha_out.status.success() {
+        bail!(
+            "git rev-parse HEAD failed in temp worktree: {}",
+            String::from_utf8_lossy(&sha_out.stderr).trim()
+        );
+    }
+    let commit_sha = String::from_utf8_lossy(&sha_out.stdout).trim().to_string();
+
+    let branch_out = git_cmd_isolated(repo_root)
+        .args(["branch", "-f", &spec.branch_name, &commit_sha])
+        .output()
+        .context("update local draft PR branch")?;
+    if !branch_out.status.success() {
+        bail!(
+            "git branch -f {} {} failed: {}",
+            spec.branch_name,
+            commit_sha,
+            String::from_utf8_lossy(&branch_out.stderr).trim()
+        );
+    }
+
+    let rm_out = git_cmd_isolated(repo_root)
+        .args(["worktree", "remove", "--force"])
+        .arg(&wt_dir)
+        .output()
+        .context("remove ephemeral temp worktree")?;
+    guard.active = false;
+    if !rm_out.status.success() {
+        bail!(
+            "git worktree remove failed: {}",
+            String::from_utf8_lossy(&rm_out.stderr).trim()
+        );
+    }
+    Ok(())
+}
+
+/// Write one page inside the temp worktree and stage it, refusing symlinks and any path that
+/// would leave the worktree.
+fn write_and_stage_page(wt_dir: &Path, target_rel: &str, content: &str) -> Result<()> {
+    let mut cur = wt_dir.to_path_buf();
     for comp in Path::new(target_rel).components() {
         match comp {
             std::path::Component::Normal(seg) => {
@@ -267,10 +375,10 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
             });
         }
     }
-    std::fs::write(&target_full, patched_markdown)
+    std::fs::write(&target_full, content)
         .with_context(|| format!("write patched doc {}", target_full.display()))?;
 
-    let stage_out = git_cmd_isolated(&wt_dir)
+    let stage_out = git_cmd_isolated(wt_dir)
         .args(["add", "--", target_rel])
         .output()
         .context("spawn git add in temp worktree")?;
@@ -278,92 +386,6 @@ pub fn materialize_draft_pr_branch_in_temp_worktree(
         bail!(
             "git add failed in temp worktree: {}",
             String::from_utf8_lossy(&stage_out.stderr).trim()
-        );
-    }
-
-    let diff_out = git_cmd_isolated(&wt_dir)
-        .args(["diff", "--cached", "--name-only", "-z"])
-        .output()
-        .context("spawn git diff --cached --name-only -z")?;
-    if !diff_out.status.success() {
-        bail!(
-            "git diff --cached --name-only -z failed: {}",
-            String::from_utf8_lossy(&diff_out.stderr).trim()
-        );
-    }
-    let staged: Vec<String> = diff_out
-        .stdout
-        .split(|&b| b == 0)
-        .filter(|s| !s.is_empty())
-        .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
-        .filter(|l| !l.is_empty())
-        .collect();
-    if staged != vec![target_rel.clone()] {
-        bail!(
-            "refusing commit: staged paths {:?} did not match strictly [{}]",
-            staged,
-            target_rel
-        );
-    }
-
-    let commit_out = git_cmd_isolated(&wt_dir)
-        .args([
-            "-c",
-            "user.name=vox-doc-bot",
-            "-c",
-            "user.email=vox-doc-bot@users.noreply.github.com",
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "core.hooksPath=/dev/null",
-            "commit",
-            "-m",
-            &spec.title,
-        ])
-        .output()
-        .context("spawn git commit in temp worktree")?;
-    if !commit_out.status.success() {
-        bail!(
-            "git commit failed in temp worktree: {}",
-            String::from_utf8_lossy(&commit_out.stderr).trim()
-        );
-    }
-
-    let sha_out = git_cmd_isolated(&wt_dir)
-        .args(["rev-parse", "HEAD"])
-        .output()
-        .context("resolve commit sha in temp worktree")?;
-    if !sha_out.status.success() {
-        bail!(
-            "git rev-parse HEAD failed in temp worktree: {}",
-            String::from_utf8_lossy(&sha_out.stderr).trim()
-        );
-    }
-    let commit_sha = String::from_utf8_lossy(&sha_out.stdout).trim().to_string();
-
-    let branch_out = git_cmd_isolated(repo_root)
-        .args(["branch", "-f", &spec.branch_name, &commit_sha])
-        .output()
-        .context("update local draft PR branch")?;
-    if !branch_out.status.success() {
-        bail!(
-            "git branch -f {} {} failed: {}",
-            spec.branch_name,
-            commit_sha,
-            String::from_utf8_lossy(&branch_out.stderr).trim()
-        );
-    }
-
-    let rm_out = git_cmd_isolated(repo_root)
-        .args(["worktree", "remove", "--force"])
-        .arg(&wt_dir)
-        .output()
-        .context("remove ephemeral temp worktree")?;
-    guard.active = false;
-    if !rm_out.status.success() {
-        bail!(
-            "git worktree remove failed: {}",
-            String::from_utf8_lossy(&rm_out.stderr).trim()
         );
     }
     Ok(())
@@ -634,6 +656,18 @@ mod phase_717_heal_tests {
         assert_eq!(changed, "docs/src/guide.md");
         let branch_content = run_git(&["show", "bot/doc-self-heal-guide:docs/src/guide.md"]);
         assert_eq!(branch_content, patched_md.trim_end_matches('\n'));
+
+        // Many pages land in one commit; a page count mismatch is refused.
+        let mut many = spec.clone();
+        many.branch_name = "bot/doc-self-heal-general".to_string();
+        many.modified_paths = vec!["docs/src/guide.md".into(), "docs/src/other.md".into()];
+        let pages = [patched_md.to_string(), patched_md.to_string()];
+        materialize_draft_pr_files_in_temp_worktree(root, &many, &pages).expect("two pages");
+        assert_eq!(
+            run_git(&["diff", "--name-only", "main..bot/doc-self-heal-general"]),
+            "docs/src/guide.md\ndocs/src/other.md"
+        );
+        assert!(materialize_draft_pr_files_in_temp_worktree(root, &many, &pages[..1]).is_err());
     }
 
     #[test]
@@ -773,11 +807,58 @@ mod phase_717_heal_tests {
             ],
         )
         .expect("plan dedup");
-        assert_eq!(planned.len(), 1, "colliding branch_name must be skipped");
+        assert_eq!(planned.len(), 1, "one draft PR per docs area");
         assert_eq!(
             planned[0].0.modified_paths,
-            vec!["docs/src/reference/foo.md"]
+            vec!["docs/src/reference/foo.md", "docs/src/reference/foo.mdx"]
         );
+        assert_eq!(planned[0].0.branch_name, "bot/doc-self-heal-reference");
+        assert_eq!(planned[0].1.len(), 2);
+
+        // 3b. Several fixes on one page are merged; an overlapping one waits.
+        let original = "---\ntitle: T\n---\n\n# T\n\nOne.\nTwo.\n";
+        let line_fix = |line: usize, old: &str, new: &str| {
+            let mut c = make_cand("docs/src/reference/foo.md");
+            c.candidate.patched_markdown = original.replace(old, new);
+            c.candidate.section_edit = Some(
+                vox_doc_pipeline::pipeline::openwiki_heal::Tier2SectionEdit {
+                    line_start: line,
+                    line_end: line,
+                    replacement_prose: new.to_string(),
+                },
+            );
+            c
+        };
+        let merged = plan_deduplicated_draft_prs(
+            &mut BotMetricsLedger::default(),
+            &[
+                line_fix(7, "One.", "Uno."),
+                line_fix(8, "Two.", "Dos."),
+                line_fix(8, "Two.", "Deux."),
+            ],
+        )
+        .expect("plan merged page");
+        assert_eq!(merged[0].0.modified_paths.len(), 1);
+        assert_eq!(merged[0].1, ["---\ntitle: T\n---\n\n# T\n\nUno.\nDos.\n"]);
+
+        // 3c. Merged fixes together may not change more than half the page, and trailing
+        // newlines, which are never spliced in, do not make the page look shorter.
+        let lines: String = (4..=13).map(|n| format!("Line {n}.\n")).collect();
+        let body = format!("---\ntitle: T\n---\n{lines}");
+        let fixes: Vec<_> = (4..=13)
+            .map(|n| {
+                let mut c = line_fix(n, "", "");
+                let (old, new) = (format!("Line {n}.\n"), format!("Fixed {n}."));
+                c.candidate.patched_markdown = body.replace(&old, &format!("{new}\n"));
+                c.candidate.section_edit.as_mut().unwrap().replacement_prose =
+                    format!("{new}{}", "\n".repeat(20));
+                c
+            })
+            .collect();
+        let capped = plan_deduplicated_draft_prs(&mut BotMetricsLedger::default(), &fixes)
+            .expect("plan capped page");
+        assert_eq!(capped[0].1[0].matches("Fixed").count(), 6);
+        assert_eq!(capped[0].1[0].lines().count(), 13);
 
         // 4. Corrupt llm-verify-cache.v1.json surfaces parse Err (missing returns Ok(None))
         let tmp = tempfile::tempdir().unwrap();

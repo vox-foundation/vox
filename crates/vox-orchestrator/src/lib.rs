@@ -27,7 +27,7 @@
 //! Module-level behavior is documented in each submodule; the crate root is a large re-export surface
 //! for the orchestrator binary and integration tests.
 //!
-//! **Embedding:** the usual MCP host is the `vox-mcp` crate (stdio server), which
+//! **Embedding:** the usual MCP host is the `vox-orchestrator-mcp` crate (stdio server), which
 //! holds `Orchestrator` plus optional Turso `VoxDb` for Codex/Arca. Training and model SSOT for
 //! Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/mens-training-ssot.md)
 //! (three levels up from `src/` to repo root).

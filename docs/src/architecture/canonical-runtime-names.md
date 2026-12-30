@@ -43,7 +43,7 @@ See AGENTS.md retired surfaces table and `vox-db` `DbConfig` resolution.
 
 | Retired | Canonical |
 |---------|-----------|
-| `vox-ars` crate | `vox-openclaw-runtime` |
+| `vox-ars` crate (retired) | `vox-openclaw-runtime` |
 
 ## GUI product surface
 

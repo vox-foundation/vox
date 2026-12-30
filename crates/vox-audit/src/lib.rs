@@ -234,9 +234,9 @@ pub struct RunOutcome {
     pub exit_code: report::ExitCode,
 }
 
-/// Trait every `vox audit <thing>` subcommand implements.
+/// Trait every `vox-audit <thing>` subcommand implements.
 ///
-/// The umbrella runner (`vox audit all`) iterates over registered subcommands
+/// The umbrella runner (`vox-audit all`) iterates over registered subcommands
 /// in `CrlGate::all()` order and aggregates their outcomes into a combined
 /// report at `contracts/reports/audit-all/<date>.json`.
 pub trait Subcommand: Send + Sync {

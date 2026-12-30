@@ -112,7 +112,7 @@ and `load_hir_module_from_embedded`'s return type is
 not only ones with `workflow`/`activity`/`actor`/`@scheduled` declarations.
 This is deliberate, locked-in behavior, not an oversight:
 `crates/vox-codegen/tests/emit_main_includes_durable_boot.rs::emit_main_includes_durable_boot_even_without_scheduled`
-and `crates/vox-codegen/tests/main_boot_hir_roundtrip.rs` both assert HIR
+and `crates/vox-codegen/tests/it/main_boot_hir_roundtrip.rs` both assert HIR
 registration happens for modules with no scheduled/workflow functions at
 all ("HIR registration is still useful for workflows (and harmless
 otherwise)" — see that test's own comment), and ADR-041 §6(b) is the

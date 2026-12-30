@@ -11,7 +11,7 @@ schema_type: "TechArticle"
 
 This document is the **authoritative contract** for **release binaries** (names, archives, **`checksums.txt`**) between:
 
-- **`crates/vox-install-policy`** (Rust SSOT for supported triples, default GitHub org/repo, and `cargo install --locked --path …` argv shared by the installer / `vox upgrade` / compliance guards),
+- **`crates/vox-cli/src/utils/install_policy/mod.rs`** (Rust SSOT for supported triples, default GitHub org/repo, and `cargo install --locked --path …` argv shared by the installer / `vox upgrade` / compliance guards),
 - [`vox ci release-build`](../reference/cli.md) (packaging in CI / locally),
 - [`.github/workflows/release-binaries.yml`](../../../.github/workflows/release-binaries.yml) (tag-triggered publish),
 - **`voxup`** (`scripts/install.sh` / `scripts/install.ps1`, binary-first install),

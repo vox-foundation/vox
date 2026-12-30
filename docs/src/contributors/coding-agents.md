@@ -68,7 +68,7 @@ cargo test -p <your-crate>
 # Or: cargo nextest run -p <your-crate> --profile ci
 
 # Tier 6 — .vox parse rate (if .vox files changed)
-cargo run -p vox-cli -- corpus eval --mode ast examples/golden/
+cargo run -p vox-cli -- ci vox-parse-check 'examples/golden/**/*.vox'
 
 # Tier 7 — CI guards
 cargo run -p vox-cli -- ci ssot-drift

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::Path;
 
@@ -103,6 +103,101 @@ pub fn is_autofix_eligible_path(doc_rel_path: &str) -> bool {
     })
 }
 
+/// Pages the healer may touch at all: not a point-in-time record, and not generated (those are
+/// fixed at their source). The PR planner separately restricts itself to `docs/src`.
+fn is_bot_editable_page(doc_rel_path: &str) -> bool {
+    is_autofix_eligible_path(doc_rel_path) && !doc_rel_path.ends_with(".generated.md")
+}
+
+/// Repo files by file name, honouring `.gitignore` and skipping archives and hidden folders.
+#[must_use]
+pub fn index_repo_files(repo_root: &Path) -> HashMap<String, Vec<String>> {
+    let mut index: HashMap<String, Vec<String>> = HashMap::new();
+    for entry in ignore::WalkBuilder::new(repo_root)
+        .require_git(false)
+        .build()
+        .flatten()
+    {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(repo_root) else {
+            continue;
+        };
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        if rel.split('/').any(|seg| seg == "archive") {
+            continue;
+        }
+        let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+        index.entry(name).or_default().push(rel);
+    }
+    index
+}
+
+/// Where a missing file most likely moved to, or `None` when that is a guess. The new file must
+/// keep the file name and either its parent folder name or its crate, and be the only such file.
+fn moved_file_target<'a>(old: &str, index: &'a HashMap<String, Vec<String>>) -> Option<&'a str> {
+    let segs: Vec<&str> = old.split('/').collect();
+    let (name, parents) = segs.split_last()?;
+    let parent = parents.last()?;
+    let same_name = index.get(*name)?;
+    let only = |keep: &dyn Fn(&str) -> bool| {
+        let mut hits = same_name.iter().filter(|p| keep(p));
+        hits.next().filter(|_| hits.next().is_none())
+    };
+    let crate_dir =
+        (parents[0] == "crates" && parents.len() >= 2).then(|| format!("crates/{}/", parents[1]));
+    let generic = matches!(
+        *name,
+        "mod.rs" | "lib.rs" | "main.rs" | "README.md" | "Cargo.toml"
+    );
+    crate_dir
+        .filter(|_| !generic)
+        .and_then(|dir| only(&|p| p.starts_with(&dir)))
+        .or_else(|| {
+            let tail = format!("/{parent}/{name}");
+            // `src/lib.rs` and friends match everywhere; a shared tail there proves nothing.
+            (!generic && *parent != "src").then(|| only(&|p| p.ends_with(&tail)))?
+        })
+        .map(String::as_str)
+}
+
+/// Plan one surgical fix per prescriptive reference to a file that no longer exists but has
+/// exactly one convincing new home (see [`moved_file_target`]). Nothing is written.
+pub fn plan_moved_file_fixes(
+    repo_root: &Path,
+    mentions: &[crate::claims::ResolvedMention],
+    index: &HashMap<String, Vec<String>>,
+) -> Vec<Tier2ProseHealCandidate> {
+    use crate::claims::{MentionKind, ResolutionStatus};
+    let mut seen = BTreeSet::new();
+    mentions
+        .iter()
+        .filter(|m| {
+            m.is_open_finding()
+                && m.status == ResolutionStatus::Missing
+                && m.extracted.kind == MentionKind::FilePath
+                && is_bot_editable_page(&m.extracted.source_file)
+        })
+        .filter_map(|m| {
+            let e = &m.extracted;
+            let new = moved_file_target(&e.raw_text, index)?;
+            if !seen.insert((&e.source_file, e.line_number, &e.raw_text)) {
+                return None;
+            }
+            synthesize_line_scoped_fix(
+                repo_root,
+                &e.source_file,
+                e.line_number,
+                &e.raw_text,
+                new,
+                &format!("[{new}:L1-L1]"),
+            )
+            .ok()
+        })
+        .collect()
+}
+
 fn retired_symbol_entry_citation(
     repo_root: &Path,
     rel: &str,
@@ -165,7 +260,7 @@ pub fn plan_retired_symbol_fixes(
     doc_rel_path: &str,
 ) -> Result<Vec<Tier2ProseHealCandidate>, String> {
     use crate::claims::{MentionRole, ResolutionStatus, extract_mentions};
-    if !is_autofix_eligible_path(doc_rel_path) {
+    if !is_bot_editable_page(doc_rel_path) {
         return Ok(Vec::new());
     }
     let full = repo_root.join(doc_rel_path);
@@ -260,4 +355,68 @@ pub fn apply_retired_symbol_fixes(
         applied.push(next.summary);
     }
     Ok(applied)
+}
+
+#[cfg(test)]
+mod moved_file_tests {
+    use super::*;
+    use crate::claims::scan_corpus;
+
+    #[test]
+    fn index_repo_files_and_plan_moved_file_fixes_only_follow_one_convincing_move() {
+        let root = std::env::temp_dir().join(format!("vox-moved-files-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let write = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        };
+        write("crates/vox-a/src/deep/lease.rs", "pub fn lease() {}\n");
+        write("crates/vox-b/src/other.rs", "pub fn other() {}\n");
+        write("archive/vox-c/src/gone.rs", "pub fn gone() {}\n");
+        let page = |body: &str| format!("---\ntitle: \"T\"\n---\n\n# T\n\n{body}\n");
+        write(
+            "docs/src/reference/a.md",
+            &page("Leases live in `crates/vox-a/src/lease.rs` today."),
+        );
+        // Same file name in an unrelated crate, or only in the archive: a guess, so no fix.
+        write(
+            "docs/src/reference/b.md",
+            &page("See `crates/vox-z/src/other.rs` and `crates/vox-c/src/gone.rs`."),
+        );
+        write(
+            "docs/src/reference/c.generated.md",
+            &page("Leases live in `crates/vox-a/src/lease.rs` today."),
+        );
+
+        let index = index_repo_files(&root);
+        assert!(!index.contains_key("gone.rs"));
+        let mentions = scan_corpus(&root, None).unwrap();
+        let fixes = plan_moved_file_fixes(&root, &mentions, &index);
+        assert_eq!(fixes.len(), 1, "{fixes:#?}");
+        let fix = &fixes[0];
+        assert_eq!(fix.doc_path, "docs/src/reference/a.md");
+        assert!(
+            fix.patched_markdown
+                .contains("`crates/vox-a/src/deep/lease.rs`")
+        );
+        assert!(
+            fix.gate_report.rewrite_guard_passed,
+            "{:?}",
+            fix.gate_report.diagnostics
+        );
+
+        // The new path is only grounded by its own citation, not by any other file.
+        let wrong = synthesize_line_scoped_fix(
+            &root,
+            "docs/src/reference/a.md",
+            7,
+            "crates/vox-a/src/lease.rs",
+            "crates/vox-a/src/deep/lease.rs",
+            "[crates/vox-b/src/other.rs:L1-L1]",
+        )
+        .unwrap();
+        assert!(!wrong.gate_report.rewrite_guard_passed);
+        let _ = fs::remove_dir_all(&root);
+    }
 }

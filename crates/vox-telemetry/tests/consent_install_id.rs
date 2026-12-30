@@ -126,7 +126,10 @@ fn is_remote_allowed_true_when_granted_and_master_on() {
         std::env::remove_var("VOX_TELEMETRY");
     }
     set_remote_consent(ConsentState::Granted);
-    assert!(is_remote_allowed());
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(true);
+    let allowed = is_remote_allowed();
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(false);
+    assert!(allowed);
 }
 
 #[test]

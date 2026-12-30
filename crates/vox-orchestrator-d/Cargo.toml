@@ -18,6 +18,8 @@ vox-orchestrator-mcp = { workspace = true, features = ["news-publish", "gui-visu
 vox-skills.workspace = true
 vox-terminal-core = { workspace = true, features = ["vox-lang"] }
 vox-db.workspace = true
+vox-telemetry.workspace = true
+vox-telemetry-otlp = { workspace = true, features = ["remote"] }
 vox-secrets.workspace = true
 vox-config.workspace = true
 vox-repository.workspace = true

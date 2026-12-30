@@ -6,7 +6,7 @@
 use anyhow::Context;
 use vox_db::VoxDb;
 
-/// Open the authoritative VoxDb for workspace-scoped CLI commands (`vox agent`, `vox snippet`, …).
+/// Open the authoritative VoxDb for workspace-scoped CLI commands (`vox snippet`, …).
 pub async fn connect_cli_workspace_voxdb() -> anyhow::Result<VoxDb> {
     connect_cli_workspace_voxdb_with_overrides(false).await
 }

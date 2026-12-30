@@ -1,4 +1,4 @@
-//! Ephemeral task execution used by `vox skill eval`.
+//! Ephemeral task execution used to evaluate skills.
 
 use serde_json::Value;
 

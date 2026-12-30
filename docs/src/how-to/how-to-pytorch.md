@@ -13,8 +13,8 @@ code_anchors:
 
 > **`@py.import` is retired and removed from the compiler as of 2026-05-08.**
 > Sources that reference `@py.import` will fail to parse. The deprecation path
-> previously documented in this how-to (uv-backed Python setup, `vox container init`)
-> has also been removed.
+> previously documented in this how-to is gone too: the uv-backed Python setup
+> and `vox container init` were both removed.
 
 ## Why it's gone
 
@@ -22,7 +22,7 @@ Per [`AGENTS.md` §VoxLang-First Glue Code](../../../AGENTS.md):
 
 > Vox is the glue language. Python and shell are retired glue surfaces in this repository.
 
-`@py.import`, `vox container init`, and the `vox-deploy-codegen` Python lane
+`@py.import`, the deleted `vox container init`, and the `vox-deploy-codegen` Python lane
 (`pyproject.rs`, `python_dockerfile.rs`, `setup.rs`, `env.rs`) were the last
 toeholds of the Python-glue model. They have all been deleted.
 
@@ -31,7 +31,7 @@ toeholds of the Python-glue model. They have all been deleted.
 | Old surface | Canonical replacement |
 |---|---|
 | `@py.import torch as torch` | Train and ship native models via `vox mens` / Candle (`crates/vox-populi/src/mens/`). |
-| `vox container init` (Python pyproject + Dockerfile) | `vox container build` + a hand-authored `Dockerfile`, or `vox deploy` against an `environment` declaration. |
+| `vox container init` (removed; Python pyproject + Dockerfile) | `vox container build` + a hand-authored `Dockerfile`, or `vox deploy` against an `environment` declaration. |
 | Python glue scripts (`*.py`) | `.vox` automation scripts under `scripts/`, executed via `vox run scripts/foo.vox`. See AGENTS.md §VoxLang-First Glue Code. |
 | Foreign-library FFI in general | TS-source FFI extern fn (`extern fn name(...) to T = "./module"`) for TS interop; Rust crate imports (`import rust:serde_json`) for Rust. |
 

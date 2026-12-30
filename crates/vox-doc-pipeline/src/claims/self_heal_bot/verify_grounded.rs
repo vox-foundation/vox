@@ -5,7 +5,8 @@ use std::path::Path;
 
 use super::evidence_spans::{
     cli_command_contract_span, contract_line_citation, extract_frontmatter_code_anchors, file_head,
-    inherit_relevant_doc_anchors, inline_code_tokens, resolve_rust_symbol_span, symbol_ast_span,
+    inherit_relevant_doc_anchors, inline_code_tokens, relevant_windows, resolve_rust_symbol_span,
+    symbol_ast_span,
 };
 use crate::claims::extractor::extract_mentions;
 use crate::claims::hasher;
@@ -144,13 +145,26 @@ pub fn extract_doc_claims_at_head(
 ) -> Vec<DocClaimCandidate> {
     let (symbol_hashes, doc_anchors) =
         build_doc_symbol_span_hashes(repo_root, registry, content, memo);
-    extract_claim_candidates_with_doc_anchors(
+    let mut claims = extract_claim_candidates_with_doc_anchors(
         doc_rel,
         content,
         &symbol_hashes,
         &doc_anchors,
         inherit_relevant_doc_anchors,
-    )
+    );
+    // The judge also reads these windows, so a change in them must retire its cached verdict.
+    for claim in &mut claims {
+        let windows = relevant_windows(registry, &claim.symbol_anchors, &claim.claim_text);
+        if !windows.is_empty() {
+            let mut buf = claim.symbol_span_hash.clone();
+            for w in &windows {
+                buf.push_str(&format!("\n{}\n{}", w.citation, w.text));
+            }
+            claim.symbol_span_hash =
+                vox_crypto::hex_encode(&vox_crypto::interop_sha256(buf.as_bytes()));
+        }
+    }
+    claims
 }
 
 /// Deterministic, offline claim verification grounded in repository ground truth
@@ -363,6 +377,10 @@ pub fn verify_claim_grounded_detailed(
             };
             push_allowed_spans(&claim.doc_path, anc_spans, &mut evidence, &mut spans);
         }
+    }
+    if unresolved.is_empty() {
+        let found = relevant_windows(registry, &claim.symbol_anchors, &claim.claim_text);
+        push_allowed_spans(&claim.doc_path, found, &mut evidence, &mut spans);
     }
     evidence.sort();
     evidence.dedup();

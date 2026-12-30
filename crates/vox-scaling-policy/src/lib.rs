@@ -15,7 +15,7 @@ pub use policy_types::{PathLiterals, PerCrateOverride, Thresholds};
 
 /// Parse, edit, and pretty-print mesh `donations.vox` policy files (formerly `vox-mesh-policy`).
 pub mod donations_vox;
-/// Alias for [`donations_vox`] (former `vox-mesh-policy` crate surface).
+/// Alias for [`donations_vox`] (formerly the `vox-mesh-policy` crate surface).
 pub mod mesh_policy {
     pub use super::donations_vox::*;
 }

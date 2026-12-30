@@ -40,6 +40,7 @@ pub struct DaemonBootCtx {
     pub kb_refresh_cancel: vox_orchestrator_mcp::kb_tools::auto_refresh::KbRefreshCancelToken,
     pub kb_refresh_handle:
         Option<vox_orchestrator_mcp::kb_tools::auto_refresh::KbAutoRefreshHandle>,
+    pub spool_sink: Option<Arc<dyn vox_telemetry::TelemetryRecorder>>,
 }
 
 impl DaemonBootCtx {
@@ -71,6 +72,7 @@ impl DaemonBootCtx {
             kb_refresh_cancel:
                 vox_orchestrator_mcp::kb_tools::auto_refresh::KbRefreshCancelToken::new(),
             kb_refresh_handle: None,
+            spool_sink: None,
         }
     }
 }

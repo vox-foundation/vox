@@ -226,8 +226,8 @@ pub fn resolve_blast_radius_with_snapshot(
             }
         }
         for (sym, id) in &symbol_ids {
-            // An empty symbol name is contained in every page (matches the old `contains`).
-            if id.is_none() || has(*id) {
+            // The substring scan is only a cheap filter: `id` is also in "valid".
+            if has(*id) && page_names_symbol(&md, sym) {
                 reasons.insert(format!("cites_symbol:{sym}"));
                 cited_symbols.insert((*sym).clone());
             }
@@ -258,6 +258,24 @@ pub fn resolve_blast_radius_with_snapshot(
         changed_inputs,
         impacted_docs: impacted,
         warnings: Vec::new(),
+    })
+}
+
+/// True when `md` names the code symbol `sym`, not just text that happens to contain it. Names
+/// that are also everyday words (`run`, `all`, `Tier`) count only where they are written as code.
+fn page_names_symbol(md: &str, sym: &str) -> bool {
+    let bytes = sym.as_bytes();
+    let unmistakable = sym.contains('_')
+        || bytes
+            .windows(2)
+            .any(|w| w[0].is_ascii_lowercase() && w[1].is_ascii_uppercase());
+    if unmistakable {
+        return crate::claims::llm_verifier::contains_whole_identifier_token(md, sym);
+    }
+    ["`", "::", "."].iter().any(|before| {
+        ["`", "(", "::"]
+            .iter()
+            .any(|after| md.contains(&format!("{before}{sym}{after}")))
     })
 }
 
@@ -357,5 +375,26 @@ fn classify_source_to_wiki_layer(rel_path: &str) -> &'static str {
         "workflows-and-runbooks.md"
     } else {
         "interfaces-and-apis.md"
+    }
+}
+
+#[cfg(test)]
+mod symbol_match_tests {
+    use super::page_names_symbol;
+
+    #[test]
+    fn everyday_words_count_only_when_written_as_code() {
+        let prose = "Run all valid steps to provide a_thing_else at the top Tier.";
+        for sym in ["id", "all", "Tier", "a_thing", "top"] {
+            assert!(!page_names_symbol(prose, sym), "{sym}");
+        }
+        for (md, sym) in [
+            ("Call `run` first.", "run"),
+            ("See `Registry::load()`.", "load"),
+            ("the infer_with_retry helper", "infer_with_retry"),
+            ("a BlastRadiusReport value", "BlastRadiusReport"),
+        ] {
+            assert!(page_names_symbol(md, sym), "{sym}");
+        }
     }
 }

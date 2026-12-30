@@ -102,7 +102,7 @@ It intentionally excludes runtime-only telemetry counters and post-hoc eval outc
 | **`vox-populi`** `TrainingBackend` | Trait in `tensor/backend.rs`; Candle implementation in `tensor/backend_candle_qlora.rs` + `tensor/candle_qlora_train` modules. |
 | **`vox-populi`** `run_mens_training` | Dispatch in `tensor/lora_train.rs` with contract/planner/preflight gates. |
 | **`vox-populi`** `LoraTrainingConfig` | `tensor/training_config.rs` (`MensTokenizerMode`, provenance/trajectory knobs). |
-| **`vox train`** | Rewritten to **`vox mens train`** (`crates/vox-cli/src/argv_normalize.rs`). |
+| **`vox train`** (legacy alias) | Rewritten to **`vox mens train`** (`crates/vox-cli/src/argv_normalize.rs`). |
 | **`vox mens train-uv`** | **Retired** — bails; use **`vox mens train --backend qlora`**. |
 
 ## Training data mode (`--data-mode`)

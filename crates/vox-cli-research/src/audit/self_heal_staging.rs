@@ -7,10 +7,14 @@ use vox_doc_pipeline::claims::llm_verifier::{
     ClaimVerdictKind, DocClaimCandidate, DocClaimVerdict, EvidenceSpan, LlmVerifyCache,
     load_evidence_spans_jailed, validate_jailed_doc_path,
 };
-use vox_doc_pipeline::claims::{GroundTruthRegistry, self_heal_bot};
+use vox_doc_pipeline::claims::{GroundTruthRegistry, MentionKind, ResolutionStatus, self_heal_bot};
 use vox_doc_pipeline::pipeline::openwiki_heal::{
-    Tier2SectionEdit, plan_retired_symbol_fixes, synthesize_section_scoped_prose_heal,
+    Tier2ProseHealCandidate, Tier2SectionEdit, index_repo_files, is_autofix_eligible_path,
+    plan_moved_file_fixes, plan_retired_symbol_fixes, synthesize_section_scoped_prose_heal,
 };
+
+/// Most renamed-symbol findings sent to the paid section rewriter in one run.
+const MAX_LLM_FINDING_REWRITES: usize = 10;
 
 use super::docs_cli::DocsAuditArgs;
 
@@ -72,6 +76,7 @@ fn is_eligible_self_heal_doc_rel(rel: &str) -> bool {
         && !rel.split('/').any(|seg| seg == "..")
         && !rel.contains("/archive/")
         && !rel.contains("/.well-known/")
+        && is_autofix_eligible_path(rel)
         && !rel.ends_with(".generated.md")
         && !rel.ends_with(".generated.mdx")
         && (rel.ends_with(".md") || rel.ends_with(".mdx"))
@@ -327,10 +332,22 @@ pub async fn stage_candidates_into_voxdb(
     outcome
 }
 
+/// Fails a run that would otherwise look healthy: broken references are open, yet there is
+/// nothing to propose for any of them.
+pub(super) fn ensure_not_silent(open_findings: usize, proposed: usize) -> Result<()> {
+    if open_findings > 0 && proposed == 0 {
+        bail!(
+            "{open_findings} open documentation finding(s) but nothing to propose; they need a person (listed above)"
+        );
+    }
+    Ok(())
+}
+
+/// Collects every heal candidate plus the number of broken-reference findings still open.
 pub(super) fn collect_self_heal_candidates(
     root: &Path,
     args: &DocsAuditArgs,
-) -> Result<Vec<SelfHealStagingCandidate>> {
+) -> Result<(Vec<SelfHealStagingCandidate>, usize)> {
     let mut candidates_to_stage = Vec::new();
     let registry = GroundTruthRegistry::load(root)?;
     let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
@@ -373,44 +390,94 @@ pub(super) fn collect_self_heal_candidates(
         }
     }
 
-    if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
-        let mut checked_docs = BTreeSet::new();
-        for m in pages {
-            if checked_docs.insert(m.extracted.source_file.clone()) {
-                if let Err(e) = validate_jailed_doc_path(root, &m.extracted.source_file) {
-                    eprintln!(
-                        "warning: {}: doc path rejected: {e}",
-                        m.extracted.source_file
-                    );
-                    continue;
-                }
-                match plan_retired_symbol_fixes(root, &registry, &m.extracted.source_file) {
-                    Ok(fixes) => {
-                        for fix in fixes {
-                            let citations = fix.evidence_citations.clone();
-                            match load_evidence_spans_jailed(root, &fix.doc_path, &citations) {
-                                Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
-                                    candidate: fix,
-                                    evidence_citations: citations,
-                                    evidence_spans: spans,
-                                }),
-                                Err(e) => eprintln!(
-                                    "warning: {}: retired-symbol evidence load failed: {e}",
-                                    fix.doc_path
-                                ),
-                            }
-                        }
-                    }
-                    Err(e) => eprintln!(
-                        "warning: {}: plan_retired_symbol_fixes failed: {e}",
-                        m.extracted.source_file
-                    ),
-                }
-            }
+    // The same broken references `vox audit docs` reports as findings.
+    let mentions = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref())?;
+    let mut fixes: Vec<Tier2ProseHealCandidate> = Vec::new();
+    let mut checked_docs = BTreeSet::new();
+    for m in &mentions {
+        let doc = &m.extracted.source_file;
+        if !checked_docs.insert(doc) {
+            continue;
+        }
+        if let Err(e) = validate_jailed_doc_path(root, doc) {
+            eprintln!("warning: {doc}: doc path rejected: {e}");
+            continue;
+        }
+        match plan_retired_symbol_fixes(root, &registry, doc) {
+            Ok(found) => fixes.extend(found),
+            Err(e) => eprintln!("warning: {doc}: plan_retired_symbol_fixes failed: {e}"),
+        }
+    }
+    fixes.extend(plan_moved_file_fixes(
+        root,
+        &mentions,
+        &index_repo_files(root),
+    ));
+    for fix in fixes {
+        let citations = fix.evidence_citations.clone();
+        match load_evidence_spans_jailed(root, &fix.doc_path, &citations) {
+            Ok(spans) => candidates_to_stage.push(SelfHealStagingCandidate {
+                candidate: fix,
+                evidence_citations: citations,
+                evidence_spans: spans,
+            }),
+            Err(e) => eprintln!("warning: {}: evidence load failed: {e}", fix.doc_path),
         }
     }
 
-    Ok(candidates_to_stage)
+    // A missing `crate::path::Name` whose `Name` still exists elsewhere has real evidence for the
+    // section rewriter. Everything else is listed for a person.
+    let mut rewrites_left = MAX_LLM_FINDING_REWRITES;
+    let mut open_findings = 0usize;
+    for m in mentions.iter().filter(|m| m.is_open_finding()) {
+        open_findings += 1;
+        let e = &m.extracted;
+        let at = format!("{}:L{}", e.source_file, e.line_number);
+        if candidates_to_stage.iter().any(|c| {
+            c.candidate.doc_path == e.source_file
+                && c.candidate
+                    .section_edit
+                    .as_ref()
+                    .is_some_and(|s| (s.line_start..=s.line_end).contains(&e.line_number))
+        }) {
+            continue;
+        }
+        let spans = if e.kind == MentionKind::RustSymbol
+            && m.status == ResolutionStatus::Missing
+            && rewrites_left > 0
+            && is_autofix_eligible_path(&e.source_file)
+            && self_heal_bot::validate_bot_target_path(&e.source_file).is_ok()
+        {
+            let name = e.normalized_target.rsplit("::").next().unwrap_or("");
+            registry.resolve_symbol_evidence_spans(name)
+        } else {
+            Vec::new()
+        };
+        if spans.is_empty() {
+            eprintln!("needs a person: {at}: `{}`", e.raw_text);
+            continue;
+        }
+        rewrites_left -= 1;
+        let citations: Vec<String> = spans.iter().map(|s| s.citation.clone()).collect();
+        match synthesize_section_scoped_prose_heal(
+            root,
+            &e.source_file,
+            e.line_number,
+            &citations,
+            &spans,
+            &rewriter,
+            Some(&judge),
+        ) {
+            Ok(candidate) => candidates_to_stage.push(SelfHealStagingCandidate {
+                candidate,
+                evidence_citations: citations,
+                evidence_spans: spans,
+            }),
+            Err(err) => eprintln!("needs a person: {at}: `{}` ({err})", e.raw_text),
+        }
+    }
+
+    Ok((candidates_to_stage, open_findings))
 }
 
 #[cfg(test)]
@@ -449,6 +516,13 @@ mod tests {
             })?;
         corroborate_drifted_verdict_citations(root, registry, live_claim, verdict)?;
         Ok(live_claim.clone())
+    }
+
+    #[test]
+    fn ensure_not_silent_fails_only_when_findings_are_open_and_nothing_is_proposed() {
+        assert!(ensure_not_silent(3, 0).is_err());
+        assert!(ensure_not_silent(3, 1).is_ok());
+        assert!(ensure_not_silent(0, 0).is_ok());
     }
 
     #[tokio::test]

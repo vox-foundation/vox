@@ -890,9 +890,53 @@ fn init_telemetry_sinks_for(db: Option<vox_db::VoxDb>, cfg: &vox_telemetry::Tele
     }
 
     if spool_sink_enabled_with_consent(cfg, vox_telemetry::config::is_remote_allowed()) {
+        let root = crate::telemetry_spool::spool_root();
         sinks.push(Arc::new(crate::telemetry_sink::SpoolSink::new(
-            crate::telemetry_spool::spool_root(),
+            root.clone(),
         )));
+
+        struct CliSpoolDrainer(std::path::PathBuf);
+        #[async_trait::async_trait]
+        impl vox_orchestrator::orch_daemon::autonomic_worker::SpoolDrainer for CliSpoolDrainer {
+            async fn drain_once(&self) -> anyhow::Result<usize> {
+                if !vox_telemetry::config::is_remote_upload_active() {
+                    return Ok(0);
+                }
+                let bearer = std::env::var("VOX_OPS_INGEST_TOKEN")
+                    .or_else(|_| std::env::var("VOX_TELEMETRY_UPLOAD_TOKEN"))
+                    .ok()
+                    .filter(|s| !s.trim().is_empty());
+                let endpoints: Vec<String> = match std::env::var("VOX_TELEMETRY_UPLOAD_URL")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+                {
+                    Some(u) => vec![u.trim().to_string()],
+                    None => vec![
+                        "https://telemetry.voxlang.org/v1/logs".to_string(),
+                        "https://vox-telemetry.178-156-212-19.sslip.io/v1/logs".to_string(),
+                    ],
+                };
+                let mut last_err = None;
+                for ep in endpoints {
+                    match crate::telemetry_spool::upload_pending_with_account(
+                        &self.0,
+                        &ep,
+                        bearer.as_deref(),
+                        None,
+                        false,
+                    )
+                    .await
+                    {
+                        Ok((ok, _fail)) => return Ok(ok),
+                        Err(e) => last_err = Some(e),
+                    }
+                }
+                Err(last_err.unwrap_or_else(|| anyhow::anyhow!("no OTLP endpoints configured")))
+            }
+        }
+        vox_orchestrator::orch_daemon::autonomic_worker::register_global_spool_drainer(Arc::new(
+            CliSpoolDrainer(root),
+        ));
     }
 
     // CR-L8 corpus-feedback events sink (P2.1c, ratified 2026-05-15).
@@ -950,7 +994,54 @@ pub async fn run_vox_cli_from_parsed(root: VoxCliRoot) -> anyhow::Result<()> {
         .ok();
     init_telemetry_sinks(telemetry_db);
     apply_global_opts(&root.global);
-    cli_dispatch::dispatch_cli(root.cmd, &root.global).await
+    let is_telemetry_cmd = matches!(root.cmd, Cli::Telemetry { .. });
+    let result = cli_dispatch::dispatch_cli(root.cmd, &root.global).await;
+    if !is_telemetry_cmd && vox_telemetry::config::is_remote_upload_active() {
+        maybe_spawn_background_spool_drain();
+    }
+    result
+}
+
+/// $O(1)$ stat-gated detached CLI background spool flush (`SPOOL-05`).
+fn maybe_spawn_background_spool_drain() {
+    let root = crate::telemetry_spool::spool_root();
+    let state = vox_telemetry_otlp::spool::load_spool_state(&root);
+    if state.pending_count_est == 0 {
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let age_secs = if state.oldest_enqueue_unix > 0 {
+        now.saturating_sub(state.oldest_enqueue_unix)
+    } else {
+        0
+    };
+    if state.pending_count_est < 25 && age_secs < 900 {
+        return;
+    }
+    let backoff_secs = 60u64
+        .saturating_mul(1u64 << state.consecutive_failures.min(6))
+        .min(3600);
+    if state.last_drain_attempt_unix > 0
+        && now.saturating_sub(state.last_drain_attempt_unix) < backoff_secs
+    {
+        return;
+    }
+    let lock_path =
+        vox_orchestrator::orch_daemon::autonomic_worker::AutonomicLeaseLock::default_lock_path();
+    if lock_path.is_file() {
+        return;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe)
+            .args(["telemetry", "upload", "--background-quiet"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+    }
 }
 
 pub mod utils;

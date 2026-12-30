@@ -264,6 +264,13 @@ pub fn run_advisory_claim_verification_with_options(
         let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full_path) else {
             continue;
         };
+        // A plan, study or dated record is not wrong for differing from today's code.
+        if is_full_scan
+            && !(heal::is_autofix_eligible_path(&rel)
+                && crate::claims::lifecycle::describes_the_present(&content))
+        {
+            continue;
+        }
         let claims = extract_doc_claims_at_head(repo_root, &registry, &rel, &content, &mut memo);
         let mut doc_finished_in_budget = !budget_exhausted;
         let mut outage_failures_in_doc = 0u64;
@@ -311,10 +318,13 @@ pub fn run_advisory_claim_verification_with_options(
                     continue;
                 }
             }
-            evaluated += 1;
-            evaluated_in_doc += 1;
             let (verdict, failure_kind) =
                 verify_claim_grounded_detailed(repo_root, &registry, &claim, judge);
+            evaluated_in_doc += 1;
+            // Claims settled without a model call are free, so they do not use up the limit.
+            if judge.is_none() || verdict.estimated_tokens > 0 || failure_kind.is_some() {
+                evaluated += 1;
+            }
             let mut is_outage_failure = false;
             if let Some(kind) = failure_kind {
                 diagnostics.record(kind);

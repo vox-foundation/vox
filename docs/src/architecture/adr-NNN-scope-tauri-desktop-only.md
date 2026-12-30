@@ -83,7 +83,7 @@ Both bugs reveal a structural gap: **there is no end-to-end CLI integration test
 
 - ~5-10K LoC of new emitter, runtime, and JS adapter code over the migration period (specified in [mobile-rn-expo-architecture-and-migration-2026.md](mobile-rn-expo-architecture-and-migration-2026.md)).
 - Ongoing maintenance of two GUI lowerings (web React + RN). Mitigation: VUV-style IR + `@vox/runtime` JS interface contract contain the "twice" surface to a per-primitive mapping table + a generic walker.
-- Expo SDK and React Native release-cadence churn (Expo: ~3 majors/year; RN: ~6 minors/year). Mitigation: `expo install` keeps SDK alignment automatic; pin emitted versions in `vox-emit` per release.
+- Expo SDK and React Native release-cadence churn (Expo: ~3 majors/year; RN: ~6 minors/year). Mitigation: `expo install` keeps SDK alignment automatic; pin emitted versions in `vox-rn-codegen` per release.
 - EAS Build is paid SaaS beyond the free tier. Mitigation: free tier supports solo dev; self-hosted GH Actions macOS runner is an escape hatch.
 
 **Neutral but worth naming:**
@@ -100,7 +100,7 @@ Revisit this decision if any of the following land:
 - A published LLM-eval benchmark shows Tauri-mobile generation success within 20% of RN+Expo on representative mobile tasks.
 - React Native or Expo announces deprecation, sale, or strategic pivot that materially changes the "Expo is the recommended way to use RN" baseline.
 
-A quarterly tracking note should be maintained at `docs/src/architecture/rn-tauri-mobile-maturity-tracker.md` (not part of this ADR; created in Phase 0 of the migration).
+A quarterly tracking note is planned (`docs/src/architecture/rn-tauri-mobile-maturity-tracker.md`; not part of this ADR and not yet written).
 
 ## Compliance with existing code
 

@@ -285,7 +285,7 @@ cp .env.example .env  # fill in GEMINI_API_KEY
 docker compose up
 ```
 
-An example multi-service mens compose file lives at `examples/mens-compose.yml`.
+An example multi-service mesh compose file lives at `examples/mesh-compose.yml`.
 
 ## Platform notes
 
@@ -322,6 +322,6 @@ An example multi-service mens compose file lives at `examples/mens-compose.yml`.
 | `struct` | `VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L128-L135`](../../../crates/vox-cli/src/lib.rs#L128-L135) |
 | `enum` | `Cli` | [`crates/vox-cli/src/lib.rs#L140`](../../../crates/vox-cli/src/lib.rs#L140) |
 | `fn` | `init_telemetry_sinks` | [`crates/vox-cli/src/lib.rs#L833-L836`](../../../crates/vox-cli/src/lib.rs#L833-L836) |
-| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L923-L926`](../../../crates/vox-cli/src/lib.rs#L923-L926) |
-| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L930-L954`](../../../crates/vox-cli/src/lib.rs#L930-L954) |
+| `fn` | `run_vox_cli` | [`crates/vox-cli/src/lib.rs#L967-L970`](../../../crates/vox-cli/src/lib.rs#L967-L970) |
+| `fn` | `run_vox_cli_from_parsed` | [`crates/vox-cli/src/lib.rs#L974-L1003`](../../../crates/vox-cli/src/lib.rs#L974-L1003) |
 <!-- openwiki:auto:end -->

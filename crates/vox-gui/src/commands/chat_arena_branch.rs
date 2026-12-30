@@ -271,6 +271,16 @@ pub(crate) async fn arena_vote_impl<B: BackendCalls>(
             .await;
     }
 
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelArenaVote(
+        vox_telemetry::ModelArenaVoteEvent {
+            model_a: input.model_a.clone(),
+            model_b: input.model_b.clone(),
+            winner: outcome.clone(),
+            task_category: "unknown".to_string(),
+            clutch: "balanced".to_string(),
+        }
+    ));
+
     Ok(ArenaVoteOutcomeDto {
         comparison_id: input
             .comparison_id

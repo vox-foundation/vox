@@ -340,6 +340,12 @@ pub enum TelemetryEvent {
     TrainingThroughput(TrainingThroughputEvent),
     /// Domain misguidance / hallucination root-cause observation (Phase 89 community flywheel).
     DomainMisguidance(DomainMisguidanceEvent),
+    /// Vox Axis view/workflow/terminal-AI/Oratio usage observation.
+    AxisUsage(AxisUsageEvent),
+    /// Pairwise A/B model arena vote observation from Vox Axis Chat Arena.
+    ModelArenaVote(ModelArenaVoteEvent),
+    /// Compiler target outcome, diagnostics volume, and VUV findings observation.
+    CompilerOutcome(CompilerOutcomeEvent),
 }
 
 /// Payload aligned with `contracts/telemetry/fixture-model-intent-resolved.v1.schema.json`.
@@ -1200,6 +1206,12 @@ pub const METRIC_TYPE_MODEL_BENCH_CASE: &str = "vox.model.bench_case";
 pub const METRIC_TYPE_TRAINING_THROUGHPUT: &str = "vox.mens.training_throughput";
 /// S1 — Domain misguidance observation (`TelemetryEvent::DomainMisguidance`).
 pub const METRIC_TYPE_DOMAIN_MISGUIDANCE: &str = "vox.research.domain_misguidance";
+/// S1 — Vox Axis usage observation (`TelemetryEvent::AxisUsage`).
+pub const METRIC_TYPE_AXIS_USAGE: &str = "vox.axis.usage";
+/// S1 — Pairwise A/B model arena vote (`TelemetryEvent::ModelArenaVote`).
+pub const METRIC_TYPE_MODEL_ARENA_VOTE: &str = "vox.model.arena_vote";
+/// S1 — Compiler target outcome observation (`TelemetryEvent::CompilerOutcome`).
+pub const METRIC_TYPE_COMPILER_OUTCOME: &str = "vox.compiler.outcome";
 
 /// Per-fixture model benchmark outcome (Phase 89, category=`model_bench_case`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
@@ -1240,6 +1252,49 @@ pub struct DomainMisguidanceEvent {
     pub domain_category: String,
     /// Defect class (`hallucinated_api`, `deprecated_syntax`, `contradictory_claim`, `broken_example`, `stale_version`, `other`).
     pub defect_class: String,
+}
+
+/// Privacy-safe Vox Axis view/action observation (category=`axis_usage`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct AxisUsageEvent {
+    /// Normalized Axis view slug.
+    pub surface_view: String,
+    /// Normalized Axis action class slug.
+    pub action_kind: String,
+    /// Outcome class (`success`, `error`, `cancelled`, `accepted`, `rejected`).
+    pub outcome: String,
+    /// Wall-time duration bucket (`lt1s`, `1_to_5s`, `5_to_30s`, `30s_to_5m`, `gt5m`).
+    pub duration_bucket: String,
+}
+
+/// Pairwise A/B model comparison vote from Vox Axis Chat Arena (category=`model_arena_vote`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct ModelArenaVoteEvent {
+    /// Raw model A identifier (hashed canonically before OTLP projection).
+    pub model_a: String,
+    /// Raw model B identifier (hashed canonically before OTLP projection).
+    pub model_b: String,
+    /// Pairwise winner (`a`, `b`, `tie`, `both_bad`).
+    pub winner: String,
+    /// Task category slug.
+    pub task_category: String,
+    /// Active clutch profile (`free`, `efficiency`, `balanced`, `genius`).
+    pub clutch: String,
+}
+
+/// Compiler target outcome, diagnostics volume, and VUV finding count (category=`compiler_outcome`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct CompilerOutcomeEvent {
+    /// Compilation target (`rust`, `svelte_ts`, `typescript`, `wasm`, `tauri`, `check_only`, `other`).
+    pub target: String,
+    /// Outcome class (`success`, `compile_error`, `lint_error`, `internal_error`, `cancelled`).
+    pub exit_class: String,
+    /// Total compiler diagnostic count (bucketed on OTLP projection).
+    pub diagnostics_count: u32,
+    /// Total VUV static finding count (bucketed on OTLP projection).
+    pub vuv_findings_count: u32,
+    /// Compile wall-time in milliseconds (bucketed on OTLP projection).
+    pub wall_time_ms: u64,
 }
 
 // ── Strongly-typed telemetry taxonomy enums & SaltedHashHex (`TYPING-01`) ──

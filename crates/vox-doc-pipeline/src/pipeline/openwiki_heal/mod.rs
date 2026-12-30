@@ -29,8 +29,8 @@ pub use prose_slice::{
     synthesize_section_scoped_prose_heal, synthesize_section_scoped_prose_heal_from_markdown,
 };
 pub use retired_fixes::{
-    apply_retired_symbol_fixes, is_autofix_eligible_path, plan_retired_symbol_fixes,
-    synthesize_line_scoped_fix,
+    apply_retired_symbol_fixes, index_repo_files, is_autofix_eligible_path, plan_moved_file_fixes,
+    plan_retired_symbol_fixes, synthesize_line_scoped_fix,
 };
 pub use tier1_heal::{
     Tier1HealReport, heal_tier1_deterministic, heal_tier1_deterministic_with_range,
@@ -41,7 +41,7 @@ pub use tier2_gates::{
 };
 pub use tier2_patch::{
     apply_heal_patch_to_file, demote_doc_to_legacy, demote_doc_to_legacy_with_target,
-    derive_doc_subsystem, synthesize_grounded_prose_patch,
+    derive_doc_area, derive_doc_subsystem, synthesize_grounded_prose_patch,
 };
 
 #[cfg(test)]

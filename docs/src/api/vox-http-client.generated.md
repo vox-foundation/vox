@@ -28,7 +28,7 @@ Shared reqwest ClientBuilder presets and JSON error envelopes.
 
 Shared [`reqwest::Client`] / [`reqwest::ClientBuilder`] presets for Vox outbound HTTP.
 
-**Policy:** see `docs/src/architecture/outbound-http-policy.md` in the repo for when to use this crate, migration order, and exceptions.
+**Policy:** build every outbound client from [`client_builder`] or [`client`] so timeouts, user agent and CA roots stay consistent.
 
 
 ## Features

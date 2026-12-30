@@ -678,6 +678,11 @@ pub const THIRD_PARTY_ALLOWLIST: &[&str] = &[
     // OpenSSL / curl CA bundle conventions.
     "SSL_CERT_FILE",
     "CURL_CA_BUNDLE",
+    // Standard telemetry opt-out & Rust/Nextest test-runner environment signals.
+    "DO_NOT_TRACK",
+    "NEXTEST_RUN_ID",
+    "RUST_TEST_THREADS",
+    "CARGO_TARGET_TMPDIR",
 ];
 
 /// Check D: scan source for env reads (any ALL_CAPS name) that are NOT in the

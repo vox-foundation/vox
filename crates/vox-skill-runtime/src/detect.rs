@@ -162,7 +162,7 @@ pub fn detect_runtime(_preference: RuntimePreference) -> Option<Box<dyn SkillRun
 /// - `Tier::BareMetal` → `RuntimeChoice::Wasm` (WASM is the least available tier in the selector)
 /// - `Tier::Wasm` → `RuntimeChoice::Wasm`
 /// - `Tier::Container` → Docker or Podman if available, else error
-/// - `Tier::MicroVm` → always `Err` in Phase 6 (no real micro-VM backend)
+/// - `Tier::MicroVm` → always `Err` (the micro-VM backend was removed, ADR-048)
 pub fn plan_for_min_tier(min_tier: Tier) -> anyhow::Result<RuntimeChoice> {
     match min_tier {
         Tier::BareMetal | Tier::Wasm => Ok(RuntimeChoice::Wasm),

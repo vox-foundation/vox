@@ -118,7 +118,7 @@ pub fn vox_hash_secure(input: &str) -> String {
 /// to guarantee uniqueness even within the same nanosecond (parallel workflow steps).
 ///
 /// Format: `vox-{nanos_hex}-{counter_hex}`
-/// Example: `vox-17a8c3f2d8b00000-0000000000000001`
+/// e.g. `vox-17a8c3f2d8b00000-0000000000000001`
 pub fn vox_uuid() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let nanos = SystemTime::now()

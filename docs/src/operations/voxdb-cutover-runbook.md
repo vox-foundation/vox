@@ -62,7 +62,7 @@ When the monolithic Arca baseline advances (new `SCHEMA_FRAGMENTS` slice, new se
 
 ## Stage 4 — Publication / news
 
-- `published_news.content_sha3_256` gates syndication per content revision; see `docs/architecture/news_syndication_security.md`.
+- `published_news.content_sha3_256` gates syndication per content revision; see the archived [news syndication security note](../archive/research-2026-q1/news_syndication_security.md).
 - **`publication_attempts`** is canonical for attempt history; `news_publish_attempts` is legacy.
 
 ## Rollback
