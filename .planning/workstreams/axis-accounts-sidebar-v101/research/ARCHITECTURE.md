@@ -1,4 +1,4 @@
-# Architecture Research — v10.1 Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+# Architecture Research — v10.1 Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry
 
 **Domain:** Multi-account identity + per-account local data in a sovereign Rust/Tauri desktop app and CLI
 **Researched:** 2026-12-06

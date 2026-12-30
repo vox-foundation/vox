@@ -19,7 +19,7 @@ progress:
 
 See: `.planning/PROJECT.md` (shared; untouched by workstream initialization per GSD #2308)
 Workstream: `vox-mesh-gui-live-cv-v129`
-Concept Art: `/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg`
+Concept Art: `/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg`
 Master Execution Plan: [`docs/superpowers/plans/2026-12-27-v129-vox-mesh-gui-antigravity-plan.md`](../../../docs/superpowers/plans/2026-12-27-v129-vox-mesh-gui-antigravity-plan.md)
 DDD + Codex Audit: [`DOUBT-AUDIT.md`](DOUBT-AUDIT.md)
 CV Delta Report: [`CV-DELTA-REPORT.md`](CV-DELTA-REPORT.md)

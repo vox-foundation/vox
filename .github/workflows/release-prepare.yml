@@ -19,7 +19,7 @@
 # ----------------------------------------------
 # GitHub does not trigger workflows for events raised by the default
 # GITHUB_TOKEN, so the release PR arrives unverified: no ci.yml, no
-# cross-platform-check, no version-tag-guard preview. Review it accordingly, or
+# version-tag-guard preview. Review it accordingly, or
 # pass a PAT / GitHub App token as `token:` to create-pull-request to get real
 # checks. Separately, "Allow GitHub Actions to create and approve pull requests"
 # (Settings -> Actions -> General, inheritable from the org) must be ON or the

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { installTauriMock } from './lib/tauriMock';
 import { addMockInitScript } from './lib/tauriMockShared';
 
-test.describe('Gigme-style Sidebar (Phase 598)', () => {
+test.describe('Rail-toggle Sidebar (Phase 598)', () => {
   test('drag-resizes and snaps between 56px rail and 220px full width', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -43,7 +43,7 @@ test.describe('Gigme-style Sidebar (Phase 598)', () => {
     await ctx.close();
   });
 
-  test('double-click separator and single Gigme header toggle collapse/expand; never hides', async ({ browser }) => {
+  test('double-click separator and single brand header toggle collapse/expand; never hides', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await addMockInitScript(page, installTauriMock, 'dashboard');

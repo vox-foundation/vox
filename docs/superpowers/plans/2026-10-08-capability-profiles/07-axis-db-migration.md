@@ -35,7 +35,7 @@ Copied verbatim from `00-contracts.md` §Global constraints:
 
 Plan-07-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
 - Data storage policy (`docs/src/architecture/data-storage-ssot-2026.md`): no `turso::Connection` and no raw SQL outside `vox-db`. The three GUI commands that run raw SQL today (`activity_query`, `get_memory_status`, `get_context_budget`) get a named `vox-db` store fn as part of their migration. Wire structs live in a `dto/` module, never on `row/` types.
 - Removing an edge (`vox-gui → vox-db`) is allowed and is done with `vox ci crate-edges --tighten`.
 - GUI changes pass `pnpm --dir crates/vox-gui/ui typecheck`, `pnpm --dir crates/vox-gui/ui test`, `pnpm --dir crates/vox-gui/ui test:e2e` and write screenshots to `crates/vox-gui/ui/review-bundle/latest/`.

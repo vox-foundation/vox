@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/006-mens-full-graph-qlora-qlora-rs.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/006-mens-full-graph-qlora-qlora-rs.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

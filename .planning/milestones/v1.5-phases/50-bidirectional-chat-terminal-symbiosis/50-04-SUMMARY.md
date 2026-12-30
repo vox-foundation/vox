@@ -17,7 +17,7 @@ completed: 2026-10-15
 # Phase 50 Plan 04: Bidirectional Chat ↔ Terminal Hotkeys & Symbiosis Verification Summary
 
 ## Accomplishments
-- Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
+- Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
 - Verified end-to-end bidirectional symbiosis across `Console.test.tsx`, `BlockStreamView.test.tsx`, `InputEditor.test.tsx`, and `Loquela.test.tsx`.
 
 ## Verification

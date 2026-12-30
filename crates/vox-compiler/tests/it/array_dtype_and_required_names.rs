@@ -299,3 +299,141 @@ fn casts(a: Array[i64], b: Array[f64]) {
     assert_eq!(type_at(casts, &cast_hir, "a.astype(i32)"), &array_of("i32"));
     assert_eq!(type_at(casts, &cast_hir, "b.astype(f32)"), &array_of("f32"));
 }
+
+#[test]
+fn from_list_and_astype_reject_a_named_argument() {
+    let (errors, _) = check("import std.array\nfn f() {\n    let _ = array.from_list(xs=[1])\n}\n");
+    assert!(
+        errors
+            .iter()
+            .any(|m| m.contains("from_list takes one positional list")),
+        "{errors:?}"
+    );
+    let (errors, _) = check("fn f(a: Array[i64]) {\n    let _ = a.astype(dtype=f64)\n}\n");
+    assert!(
+        errors
+            .iter()
+            .any(|m| m.contains("astype takes one dtype identifier")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn to_list_of_a_bool_array_is_a_bool_list() {
+    let src = "import std.array\nfn f(a: Array[bool]) uses python {\n    let _ = a.to_list()\n}\n";
+    let (errors, hir) = check(src);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(type_at(src, &hir, "a.to_list()"), &result_of_list("bool"));
+}
+
+#[test]
+fn tuple_pattern_size_must_match() {
+    let (errors, _) = check("fn f() {\n    let (a, b) = (1, 2)\n}\n");
+    assert!(errors.is_empty(), "{errors:?}");
+    let (errors, _) = check("fn f() {\n    let (a, b, c) = (1, 2)\n}\n");
+    assert!(!errors.is_empty(), "three names for a pair must not check");
+}
+
+/// Type the checker gave `x` in the arm `pattern => x`, and every error.
+fn bound_in_arm(ty: &str, pattern: &str) -> (Option<HirType>, Vec<String>) {
+    let src = format!(
+        "fn f(v: {ty}) {{\n    match v {{\n        {pattern} => x\n        _ => 0\n    }}\n}}\n"
+    );
+    let (errors, hir) = check(&src);
+    let x = hir
+        .inferred_types
+        .iter()
+        .find_map(|(span, ty)| (src.get(span.start..span.end)?.trim() == "x").then(|| ty.clone()));
+    (x, errors)
+}
+
+#[test]
+fn option_and_result_patterns_bind_their_payload() {
+    let int = Some(HirType::Named("int".into()));
+    for (ty, pattern) in [
+        ("Option[int]", "Some(x)"),
+        ("Result[int, str]", "Ok(x)"),
+        ("Result[str, int]", "Error(x)"),
+    ] {
+        let (x, errors) = bound_in_arm(ty, pattern);
+        assert_eq!(x, int, "{ty} {pattern}: {errors:?}");
+    }
+}
+
+#[test]
+fn constructor_patterns_of_the_wrong_type_do_not_take_the_payload_type() {
+    let int = Some(HirType::Named("int".into()));
+    for (ty, pattern) in [("Option[int]", "Ok(x)"), ("Result[str, int]", "Some(x)")] {
+        let (x, errors) = bound_in_arm(ty, pattern);
+        assert_ne!(x, int, "{ty} {pattern} bound the payload: {errors:?}");
+    }
+    let (_, errors) = bound_in_arm("Option[int]", "Nope");
+    assert!(errors.iter().any(|m| m.contains("Nope")), "{errors:?}");
+}
+
+#[test]
+fn constructor_pattern_binds_from_the_subject_adt_when_variant_names_collide() {
+    let decls = "type A =\n    | Item(x: int)\ntype B =\n    | Item(x: str)\n";
+    // Without the subject type the variant lookup follows HashMap order, so repeat.
+    for (adt, want) in [("A", "int"), ("B", "str")].repeat(16) {
+        let src =
+            format!("{decls}fn f(v: {adt}) {{\n    match v {{\n        Item(x) => x\n    }}\n}}\n");
+        let (errors, hir) = check(&src);
+        let x = type_at(&src, &hir, "x");
+        assert_eq!(x, &HirType::Named(want.into()), "{adt}: {errors:?}");
+    }
+}
+
+#[test]
+fn alias_around_a_list_does_not_hide_an_unaliased_aggregation_inside_it() {
+    let (errors, _) = check(
+        "import std.frame\n@uses(python, fs)\nfn f() {\n    let _ = frame.scan_csv(\"a.csv\").group_by([\"m\"]).agg([[frame.col(\"v\").sum()].alias(\"n\")])\n}\n",
+    );
+    assert!(
+        errors.iter().any(|m| m.contains("requires .alias(name)")),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn host_numeric_operators_need_matching_or_int_float_operands() {
+    let type_of = |left: &str, right: &str| {
+        let src = format!("fn f(a: {left}, b: {right}) {{\n    let r = a - b\n}}\n");
+        let (_, hir) = check(&src);
+        format!("{:?}", type_at(&src, &hir, "a - b"))
+    };
+    let int = type_of("int", "int");
+    let float = type_of("float", "float");
+    let decimal = type_of("dec", "dec");
+    assert!(
+        int != float && float != decimal && int != decimal,
+        "{int} {float} {decimal}"
+    );
+    assert_eq!(type_of("float", "int"), float);
+    assert_eq!(type_of("int", "float"), float);
+    let invalid = type_of("str", "str");
+    assert_ne!(decimal, invalid);
+    for (left, right) in [("int", "dec"), ("str", "float"), ("float", "str")] {
+        assert_eq!(type_of(left, right), invalid, "{left} - {right}");
+    }
+}
+
+#[test]
+fn a_bool_match_is_checked_for_exhaustiveness() {
+    let missing = "Non-exhaustive match on bool";
+    let (errors, _) = check("fn f(v: bool) {\n    match v {\n        Some(x) => 1\n    }\n}\n");
+    assert!(errors.iter().any(|m| m.contains(missing)), "{errors:?}");
+    let (errors, _) = check("fn f(v: bool) {\n    match v {\n        _ => 1\n    }\n}\n");
+    assert!(!errors.iter().any(|m| m.contains(missing)), "{errors:?}");
+}
+
+#[test]
+fn a_bare_binding_name_covers_the_remaining_variants() {
+    let (errors, _) = check(
+        "type C =\n    | Red\n    | Blue\nfn f(v: C) {\n    match v {\n        Red => 1\n        other => 2\n    }\n}\n",
+    );
+    assert!(
+        !errors.iter().any(|m| m.contains("Non-exhaustive")),
+        "{errors:?}"
+    );
+}

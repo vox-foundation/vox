@@ -141,7 +141,7 @@ No line names vox-speech or vox-ml-cli, and there is no UPWARD line. Nothing was
    - Clippy of the four vox-speech feature sets before commit A.
    - `cargo clippy -p vox-gui` without `-D`.
    - A grep for external users of the removed re-exports (`ENV_*`, `LanguageEnvOverride`, `transcribe_audio_file*`, `backends::candle*|logit*|multilingual|audio_io`) outside vox-speech. It found none.
-5. `VOX_SKIP_FRESHNESS_CHECK` was not needed. `LEAN_CTX_EXTRA_ROOTS=/Users/brbrainerd/dev/vox` was set after lean-ctx refused `target/` reads, because another session had switched its active root.
+5. `VOX_SKIP_FRESHNESS_CHECK` was not needed. `LEAN_CTX_EXTRA_ROOTS=/workspace/dev/vox` was set after lean-ctx refused `target/` reads, because another session had switched its active root.
 
 ## Behaviour notes
 

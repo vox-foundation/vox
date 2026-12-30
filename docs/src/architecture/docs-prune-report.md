@@ -291,7 +291,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/archive/research-2026-q1/ludus-non-goals.md` | Architecture SSOTs | current | **Archive** | 2 | 0 | 142 | Already located under docs/src/archive/ |
 | `docs/src/archive/research-2026-q1/research-agent-handoff-empirical-compaction-2026.md` | Architecture SSOTs | research | **Archive** | 0 | 1 | 142 | Already located under docs/src/archive/ |
 | `docs/src/archive/research-2026-q1/mens-lane-segmentation-research.md` | Architecture SSOTs | current | **Archive** | 2 | 1 | 142 | Already located under docs/src/archive/ |
-| `docs/src/archive/research-2026-q1/fableforge-to-vox-conversion-research-2026.md` | Architecture SSOTs | research | **Archive** | 3 | 1 | 142 | Already located under docs/src/archive/ |
 | `docs/src/archive/research-2026-q1/capability-registry-ssot.md` | Architecture SSOTs | current | **Archive** | 14 | 5 | 142 | Already located under docs/src/archive/ |
 | `docs/src/archive/research-2026-q1/orchestrator-multi-agent-groundwork-2026.md` | Architecture SSOTs | current | **Archive** | 0 | 2 | 142 | Already located under docs/src/archive/ |
 | `docs/src/archive/research-2026-q1/telemetry-remote-sink-spec.md` | Architecture SSOTs | current | **Archive** | 1 | 4 | 142 | Already located under docs/src/archive/ |
@@ -616,7 +615,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/architecture/canonical-runtime-names.md` | Architecture SSOTs | current | **Keep** | 1 | 0 | 102 | Active public reader documentation with valid references |
 | `docs/src/architecture/mesh-and-language-distribution-ssot-2026.md` | Architecture SSOTs | current | **Keep** | 20 | 10 | 129 | Active public reader documentation with valid references |
 | `docs/src/architecture/autonomous-orchestration-policy-research-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 6 | 1 | 16 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
-| `docs/src/architecture/ffscript-panel-schema-spec-2026.md` | Architecture SSOTs | current | **Keep** | 0 | 1 | 81 | Active public reader documentation with valid references |
 | `docs/src/architecture/plugin-system-redesign-sp1-plan-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 31 | 4 | 36 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/deep-research-local-depth-and-power-research-2026.md` | Architecture SSOTs | current | **Archive** | 5 | 0 | 28 | Orphaned page (0 inbound links) with 5 dead mentions, age 28 days |
 | `docs/src/architecture/git-concurrency-policy.md` | Architecture SSOTs | current | **Keep** | 5 | 3 | 142 | Active public reader documentation with valid references |
@@ -659,7 +657,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/architecture/toolchain-reality-and-omnibus-installer-findings-2026.md` | Architecture SSOTs | current | **Keep** | 2 | 0 | 142 | Active public reader documentation with valid references |
 | `docs/src/architecture/scientia-mesh-integration-research-2026.md` | Architecture SSOTs | current | **Keep** | 18 | 4 | 142 | Active public reader documentation with valid references |
 | `docs/src/architecture/multi-agent-vcs-replication-research-2026.md` | Architecture SSOTs | current | **Keep** | 0 | 5 | 128 | Active public reader documentation with valid references |
-| `docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md` | Architecture SSOTs | current | **Keep** | 1 | 1 | 81 | Active public reader documentation with valid references |
 | `docs/src/architecture/adr-NNN-scope-tauri-desktop-only.md` | Architecture SSOTs | current | **Keep** | 4 | 1 | 51 | Active public reader documentation with valid references |
 | `docs/src/architecture/2026-05-08-crate-org-followup-plan.md` | Architecture SSOTs | current | **Archive** | 89 | 0 | 142 | Orphaned page (0 inbound links) with 89 dead mentions, age 142 days |
 | `docs/src/architecture/vox-speech-audit-findings-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 6 | 0 | 81 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
@@ -781,7 +778,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/architecture/language-diagnostic-drift-findings-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 0 | 2 | 81 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/plugin-system-redesign-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 86 | 8 | 36 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/deep-research-model-agnostic-multi-provider-and-skills-publication-2026-08-01.md` | Architecture SSOTs | current | **Keep** | 2 | 2 | 72 | Active public reader documentation with valid references |
-| `docs/src/architecture/fableforge-impl/HANDOFF.md` | Architecture SSOTs | current | **Archive** | 6 | 0 | 142 | Orphaned page (0 inbound links) with 6 dead mentions, age 142 days |
 | `docs/src/architecture/prompts/visus-audit-grounding.v1.md` | Architecture SSOTs | current | **Keep** | 1 | 0 | 142 | Active public reader documentation with valid references |
 | `docs/src/architecture/wire-format-v1-ssot.md` | Architecture SSOTs | current | **Keep** | 0 | 8 | 50 | Active public reader documentation with valid references |
 | `docs/src/architecture/voxmens-finetuning-boundaries-research-2026-06-21.md` | Architecture SSOTs | current | **Keep** | 1 | 0 | 113 | Active public reader documentation with valid references |
@@ -802,7 +798,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/architecture/crate-build-dependency-model-2026-06-19.md` | Architecture SSOTs | research | **MoveToInternals** | 6 | 0 | 114 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/free-tier-model-selection-and-onboarding-research-2026-08-01.md` | Architecture SSOTs | current | **Keep** | 4 | 1 | 36 | Active public reader documentation with valid references |
 | `docs/src/architecture/auto-debugging-zero-annotation-research-2026-06-18.md` | Architecture SSOTs | current | **Keep** | 0 | 4 | 116 | Active public reader documentation with valid references |
-| `docs/src/architecture/ffscript-linter-design-2026.md` | Architecture SSOTs | current | **Keep** | 1 | 1 | 81 | Active public reader documentation with valid references |
 | `docs/src/architecture/mobile-phase2-completion-scoping-2026-06-12.md` | Architecture SSOTs | experimental | **Archive** | 20 | 0 | 81 | Orphaned page (0 inbound links) with 20 dead mentions, age 81 days |
 | `docs/src/architecture/cross-project-environment-variable-handoff-findings-2026-09-01.md` | Architecture SSOTs | research | **MoveToInternals** | 13 | 0 | 39 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/mesh-phase5-public-internet-plan-2026.md` | Architecture SSOTs | current | **Keep** | 32 | 2 | 72 | Active public reader documentation with valid references |
@@ -831,7 +826,6 @@ Audits the complete Vox documentation corpus across 971 pages, classifying each 
 | `docs/src/architecture/graphify-capabilities-audit-and-vertical-integration-2026-06-18.md` | Architecture SSOTs | current | **Archive** | 25 | 0 | 106 | Orphaned page (0 inbound links) with 25 dead mentions, age 106 days |
 | `docs/src/architecture/combat-knowledge-graph-research-2026.md` | Architecture SSOTs | current | **Archive** | 4 | 0 | 114 | Orphaned page (0 inbound links) with 4 dead mentions, age 114 days |
 | `docs/src/architecture/coding-agent-local-model-ux-comparison-2026-07-30.md` | Architecture SSOTs | current | **Keep** | 4 | 4 | 72 | Active public reader documentation with valid references |
-| `docs/src/architecture/ffscript-mutation-api-spec-2026.md` | Architecture SSOTs | current | **Keep** | 8 | 1 | 81 | Active public reader documentation with valid references |
 | `docs/src/architecture/llm-target-reliability-audit-2026-08-31.md` | Architecture SSOTs | current | **Archive** | 8 | 0 | 42 | Orphaned page (0 inbound links) with 8 dead mentions, age 42 days |
 | `docs/src/architecture/native-code-emission-research-2026.md` | Architecture SSOTs | research | **MoveToInternals** | 0 | 0 | 142 | Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06 |
 | `docs/src/architecture/chat-surface-design-critique-2026-09-28.md` | Architecture SSOTs | roadmap | **MoveToInternals** | 0 | 1 | 14 | Frontmatter status is 'roadmap', grouped into Internals sidebar per MEASURE-06 |

@@ -348,18 +348,18 @@ Parallelism: after phase 3, 4a/4b/4c are independent and can be separate worktre
 
 All HIGH confidence unless noted; every path was read in this session.
 
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/layers.toml` (layer definitions, guards, `[crates]`, orphan/WTL rules)
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/where-things-live.md` (L2 table, "Add an MCP tool" row)
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/diagramming-and-mermaid-evaluation-advisory-2026.md`
-- `/Users/brbrainerd/dev/vox/crates/vox-cli-ci/src/crate_edges.rs`, `/Users/brbrainerd/dev/vox/contracts/ci/crate-edges.allow.v1.json` (rules; `vox-kb-facets` exception precedent)
-- `/Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/{Cargo.toml,src/main.rs,src/pipeline/{mod,lint,mermaid,doctest,facet_backlog,openwiki}.rs,src/claims/self_heal_bot.rs}`
-- `/Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/src/{dispatch,input_schemas,gui_registry_tools}.rs`, `chat_tools/chat/mermaid_repair.rs`, `tests/fixtures/dev-advertised-tools.default-features.txt`
-- `/Users/brbrainerd/dev/vox/contracts/{operations/catalog.v1.yaml,mcp/tool-registry.canonical.yaml,mcp/http-read-role-governance.yaml,capability/capability-registry.yaml,profiles/lang.v1.yaml,gui/surface-registry.v1.yaml,gui/coverage-exemptions.v1.yaml,gui/coverage-exemption-ratchet.v1.json}`
-- `/Users/brbrainerd/dev/vox/crates/vox-cli/src/{lib.rs,cli_dispatch/mod.rs,commands/grammar.rs,commands/command_registry_handler_needles.rs,commands/ci/gui_coverage_gate.rs}`, `crates/vox-cli-ci/src/cmd_enums.rs`
-- `/Users/brbrainerd/dev/vox/docs-astro/{package.json,astro.config.mjs,scripts/setup-content.mjs,src/plugins/*.mjs,tests/}`
-- `/Users/brbrainerd/dev/vox/.github/workflows/{docs-deploy.yml,docs-quality.yml}`
-- `/Users/brbrainerd/dev/vox/docs/superpowers/plans/2026-08-22-mermaid-rendering-and-parse-gate.md` (superseded client-side plan; documents the `llms-full.txt` and no-Chromium constraints)
-- `/Users/brbrainerd/dev/vox/docs/src/index.mdx` line 87 (home page mermaid fence); fence census run over `docs/src` excluding `archive/`
+- `/workspace/dev/vox/docs/src/architecture/layers.toml` (layer definitions, guards, `[crates]`, orphan/WTL rules)
+- `/workspace/dev/vox/docs/src/architecture/where-things-live.md` (L2 table, "Add an MCP tool" row)
+- `/workspace/dev/vox/docs/src/architecture/diagramming-and-mermaid-evaluation-advisory-2026.md`
+- `/workspace/dev/vox/crates/vox-cli-ci/src/crate_edges.rs`, `/workspace/dev/vox/contracts/ci/crate-edges.allow.v1.json` (rules; `vox-kb-facets` exception precedent)
+- `/workspace/dev/vox/crates/vox-doc-pipeline/{Cargo.toml,src/main.rs,src/pipeline/{mod,lint,mermaid,doctest,facet_backlog,openwiki}.rs,src/claims/self_heal_bot.rs}`
+- `/workspace/dev/vox/crates/vox-orchestrator-mcp/src/{dispatch,input_schemas,gui_registry_tools}.rs`, `chat_tools/chat/mermaid_repair.rs`, `tests/fixtures/dev-advertised-tools.default-features.txt`
+- `/workspace/dev/vox/contracts/{operations/catalog.v1.yaml,mcp/tool-registry.canonical.yaml,mcp/http-read-role-governance.yaml,capability/capability-registry.yaml,profiles/lang.v1.yaml,gui/surface-registry.v1.yaml,gui/coverage-exemptions.v1.yaml,gui/coverage-exemption-ratchet.v1.json}`
+- `/workspace/dev/vox/crates/vox-cli/src/{lib.rs,cli_dispatch/mod.rs,commands/grammar.rs,commands/command_registry_handler_needles.rs,commands/ci/gui_coverage_gate.rs}`, `crates/vox-cli-ci/src/cmd_enums.rs`
+- `/workspace/dev/vox/docs-astro/{package.json,astro.config.mjs,scripts/setup-content.mjs,src/plugins/*.mjs,tests/}`
+- `/workspace/dev/vox/.github/workflows/{docs-deploy.yml,docs-quality.yml}`
+- `/workspace/dev/vox/docs/superpowers/plans/2026-08-22-mermaid-rendering-and-parse-gate.md` (superseded client-side plan; documents the `llms-full.txt` and no-Chromium constraints)
+- `/workspace/dev/vox/docs/src/index.mdx` line 87 (home page mermaid fence); fence census run over `docs/src` excluding `archive/`
 - MEDIUM/unverified: Astro 6 / MDX handling of `data.hChildren`, `starlight-llms-txt` raw-body behaviour, Expressive Code vs user rehype ordering (flagged as phase 6 spikes)
 
 ---

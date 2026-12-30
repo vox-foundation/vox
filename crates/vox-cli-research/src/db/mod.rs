@@ -70,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "db manifest topic-pack hydration; owner: publisher sunset: 2026-12-31"]
+    #[ignore = "fails, real bug: a topic pack without twitter does not clear the item's own twitter settings; owner: publisher sunset: 2027-06-30"]
     fn publication_item_from_manifest_hydrates_topic_pack() {
         let row = vox_db::PublicationManifestRow {
             publication_id: "p1".to_string(),

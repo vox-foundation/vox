@@ -1,6 +1,6 @@
 # Pitfalls Research
 
-**Domain:** Desktop (Tauri 2) + CLI multi-account auth (Clerk-optional, Google/GitHub/email magic link), per-account local data, account-linked opt-in telemetry, Gigme-style drag-resizable sidebar — in the existing Vox Rust workspace.
+**Domain:** Desktop (Tauri 2) + CLI multi-account auth (Clerk-optional, Google/GitHub/email magic link), per-account local data, account-linked opt-in telemetry, external-booking-app-style drag-resizable sidebar — in the existing Vox Rust workspace.
 **Researched:** 2026-12-06
 **Confidence:** HIGH for OAuth/RFC 8252, a11y splitter, magic-link scanner issues and repo-policy traps (verified in-repo); MEDIUM for Clerk-specific native/desktop behavior (Clerk is web-first; desktop docs thin — verify against live Clerk docs in the auth phase).
 
@@ -205,5 +205,5 @@
 - In-repo (verified 2026-12-06): `crates/vox-oauth-pkce/src/openrouter.rs:146` (127.0.0.1:0 bind), `crates/vox-oauth-pkce/src/pkce.rs:6` (direct `sha2`), `crates/vox-crypto/src/facades.rs:98` (`interop_sha256`), `crates/vox-secrets` (`keyring = 3`, `backend/vox_vault.rs`), `docs/src/architecture/layers.toml` (vox-identity/vox-telemetry L1, vox-oauth-pkce L3, vox-gui L5), `contracts/crypto/transport-providers.v1.json`, `crates/vox-cli/src/commands/ci/run_body.rs:1207` (standalone-sovereignty), `docs/src/architecture/telemetry-trust-ssot.md` (Unset default, allowlisted scalar fields)
 
 ---
-*Pitfalls research for: Vox v10.1 Axis accounts, Gigme-style sidebar, account-linked telemetry*
+*Pitfalls research for: Vox v10.1 Axis accounts, external-booking-app-style sidebar, account-linked telemetry*
 *Researched: 2026-12-06*

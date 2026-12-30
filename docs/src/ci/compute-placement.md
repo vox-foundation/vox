@@ -28,7 +28,7 @@ cheapest, subject to the free-tier economics below.
   so deploys never wait on the workstation. Since minutes are free and the fleet is
   retired (see below), run everything else hosted too — the only thing a local host
   would buy back is GPU, which no hosted runner has.
-- **FableForge = PRIVATE** → 2,000 free min/mo. Keep only the light merge gate +
+- **Private sibling repos = PRIVATE** → 2,000 free min/mo. Keep only the light merge gate +
   the deploy trigger on hosted; push all heavy jobs to the local fleet to conserve
   minutes.
 
@@ -45,16 +45,15 @@ cheapest, subject to the free-tier economics below.
 
 | Tier | Jobs |
 |---|---|
-| GitHub-hosted | **Every gate, nightly, and release lane**: the `ci.yml` PR gate (`linux` + `ui` under `gate`, plus the advisory merge-queue `windows` leg), `nightly.yml`'s slow lanes, `mutation-nightly`, `compile-matrix`, `bench-nightly`, `docker-eval` image builds, `release-*` cross-OS, mobile EAS, `codeql`/`scorecard`/`gitleaks` |
+| GitHub-hosted | **Every gate, nightly, and release lane**: the `ci.yml` PR gate (`linux` + `ui` under `gate`, plus the advisory merge-queue `windows` leg), `nightly.yml`'s slow lanes, `mutation-nightly`, `bench-nightly`, `docker-eval` image builds, `release-*` cross-OS, mobile EAS, `codeql`/`scorecard`/`gitleaks` |
 | Hetzner VPS | deploy triggers + Gate-3 probes (`deploy-hetzner`), nightly ClickHouse maintenance (TTL/OPTIMIZE, backup → object storage), live-endpoint uptime, link/dep bots |
 | GPU (no host) | `ml_data_extraction.yml`'s `extract`/`train` and the `mens-candle-cuda` plugin row still name `self-hosted` GPU labels. **No runners are registered**, so they starve; both lanes are nightly/dispatch-only and the plugin row is `if:`-skipped, so nothing on the PR path waits on them. Run CUDA work locally. |
 | Local fleet | **None.** Retired; see the note above. `bench-nightly` timings are now hosted-runner timings, so they are comparable only in aggregate. |
 
-> The telemetry workflows (`docker-telemetry.yml`, `deploy-telemetry.yml`) are
-> parked to `workflow_dispatch` only (Task 9) pending a telemetry-deploy revival;
-> both still use `runs-on: ubuntu-latest`.
+> The telemetry workflows (`docker-telemetry.yml`, `deploy-telemetry.yml`) moved
+> to the private `vox-ops` repository. No workflow in `vox` builds or deploys telemetry.
 
-## FableForge placement
+## Private repo placement
 
 | Tier | Jobs |
 |---|---|

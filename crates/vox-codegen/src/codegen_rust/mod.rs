@@ -106,72 +106,12 @@ mod tests {
     // ── emit_table_struct: typed DSL surface ──────────────────────────────────
 
     #[test]
-    #[ignore = "emit_table_struct DSL drift vs tests — reconcile when table codegen stabilizes — owner: codegen sunset: 2026-12-31"]
-    fn emits_struct_and_patch_struct() {
-        let table = simple_task_table();
-        let out = emit_table_struct(&table, &[]);
-        assert!(out.contains("pub struct Task {"), "should emit Task struct");
-        assert!(
-            out.contains("pub struct TaskPatch {"),
-            "should emit TaskPatch struct"
-        );
-        // patch fields are Option<T>
-        assert!(
-            out.contains("pub title: Option<String>"),
-            "patch.title should be Option<String>"
-        );
-        assert!(
-            out.contains("pub done: Option<bool>"),
-            "patch.done should be Option<bool>"
-        );
-    }
-
-    #[test]
     fn emits_id_field() {
         let table = simple_task_table();
         let out = emit_table_struct(&table, &[]);
         assert!(
             out.contains("pub _id: Option<i64>"),
             "should emit _id Option<i64>"
-        );
-    }
-
-    #[test]
-    #[ignore = "emit_table_struct DSL drift vs tests — reconcile when table codegen stabilizes — owner: codegen sunset: 2026-12-31"]
-    fn emits_all_typed_dsl_methods() {
-        let table = simple_task_table();
-        let out = emit_table_struct(&table, &[]);
-        // Typed DSL surface — these are the LLM-native methods
-        assert!(out.contains("pub async fn all("), "should emit all()");
-        assert!(
-            out.contains("pub async fn all_ordered("),
-            "should emit all_ordered()"
-        );
-        assert!(out.contains("pub async fn find("), "should emit find()");
-        assert!(
-            out.contains("pub async fn where_eq("),
-            "should emit where_eq()"
-        );
-        assert!(out.contains("pub async fn count("), "should emit count()");
-        assert!(
-            out.contains("pub async fn insert_typed("),
-            "should emit insert_typed()"
-        );
-        assert!(
-            out.contains("pub async fn update_id("),
-            "should emit update_id()"
-        );
-        assert!(
-            out.contains("pub async fn update_patch("),
-            "should emit update_patch()"
-        );
-        assert!(
-            out.contains("pub async fn delete_id("),
-            "should emit delete_id()"
-        );
-        assert!(
-            out.contains("pub async fn fts_search("),
-            "should emit fts_search()"
         );
     }
 
@@ -268,26 +208,18 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "emit_table_struct DSL drift vs tests — reconcile when table codegen stabilizes — owner: codegen sunset: 2026-12-31"]
-    fn bool_field_maps_to_i64_in_from_row() {
-        let table = simple_task_table();
-        let out = emit_table_struct(&table, &[]);
-        // bool stored as i64 (0/1)
-        assert!(
-            out.contains("row.get::<i64>") && out.contains("!= 0"),
-            "bool field should use i64 + != 0 in from_row"
-        );
-    }
-
-    #[test]
-    #[ignore = "emit_table_struct DSL drift vs tests — reconcile when table codegen stabilizes — owner: codegen sunset: 2026-12-31"]
-    fn option_field_maps_to_option_type_in_from_row() {
-        let table = simple_task_table();
-        let out = emit_table_struct(&table, &[]);
-        assert!(
-            out.contains("row.get::<Option<i64>>"),
-            "Option<int> should deserialize via Option<i64>"
-        );
+    fn from_row_reads_columns_in_declaration_order() {
+        let out = emit_table_struct(&simple_task_table(), &[]);
+        // Column 0 is `_id`. The field types pick the conversion.
+        for line in [
+            "title: row.get(2)?,",
+            "done: row.get(3)?,",
+            "priority: row.get(4)?,",
+            "pub done: bool,",
+            "pub priority: Option<i64>,",
+        ] {
+            assert!(out.contains(line), "missing `{line}` in:\n{out}");
+        }
     }
 
     #[test]

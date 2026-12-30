@@ -2,7 +2,7 @@
 
 **Defined:** 2026-12-27 (Reconciled after Cycle 1 4-lane fresh-context 5-axis adversarial DDD audit)
 **Workstream:** `openwiki-corpus-flywheel-v128`
-**Branch / Worktree:** `feat/openwiki-corpus-flywheel-v128` (`/Users/brbrainerd/dev/vox-wt-openwiki-v127`, off `origin/main` @ `a0f32ec8b`)
+**Branch / Worktree:** `feat/openwiki-corpus-flywheel-v128` (`/workspace/dev/vox-wt-openwiki-v127`, off `origin/main` @ `a0f32ec8b`)
 
 ## v12.8 Requirements (`24` total)
 

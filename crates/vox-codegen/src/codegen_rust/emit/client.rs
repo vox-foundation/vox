@@ -681,7 +681,7 @@ form CompressVideo {
         let tokens = lex(src);
         let module = parse(tokens).expect("parse tool + form with parameter facets");
         let hir = lower_module(&module);
-        let bundle = emit_tool_polyglot_artifacts(&hir, "brvideo");
+        let bundle = emit_tool_polyglot_artifacts(&hir, "mediatool");
 
         assert!(
             bundle
@@ -705,7 +705,7 @@ form CompressVideo {
         assert!(
             bundle
                 .nushell_completions
-                .contains("export extern \"brvideo compress-video\"")
+                .contains("export extern \"mediatool compress-video\"")
         );
         assert!(bundle.nushell_completions.contains("--input-path: string"));
         assert!(

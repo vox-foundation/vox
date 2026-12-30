@@ -1299,7 +1299,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": false,
     "maxReferenceImages": 2,
     "permitsAdultTier2": false,
-    "rationale": "Fast 3:4 visual-novel and RPG NPC bust synthesis with SeeDream 4.5 and FLUX.2 Pro fallback (`fableforge`, `containment`, `talehall`)."
+    "rationale": "Fast 3:4 visual-novel and RPG NPC bust synthesis with SeeDream 4.5 and FLUX.2 Pro fallback (`external-narrative-app`, `containment`, `external-vtt-app`)."
   },
   {
     "surface": "environment_16x9",
@@ -1313,7 +1313,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": false,
     "maxReferenceImages": 2,
     "permitsAdultTier2": false,
-    "rationale": "Cinematic 16:9 scene backdrop and storyboard synthesis (`fableforge`, `containment`, `console`)."
+    "rationale": "Cinematic 16:9 scene backdrop and storyboard synthesis (`external-narrative-app`, `containment`, `console`)."
   },
   {
     "surface": "battlemap_topdown",
@@ -1327,7 +1327,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": false,
     "maxReferenceImages": 1,
     "permitsAdultTier2": false,
-    "rationale": "Orthographic 90-degree top-down tactical RPG battlemap generation (`containment`, `talehall`)."
+    "rationale": "Orthographic 90-degree top-down tactical RPG battlemap generation (`containment`, `external-vtt-app`)."
   },
   {
     "surface": "token_1x1",
@@ -1341,7 +1341,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": false,
     "maxReferenceImages": 1,
     "permitsAdultTier2": false,
-    "rationale": "Crisp 1:1 RPG actor token and clean vector/emblem iconography (`containment`, `talehall`, `govSim`)."
+    "rationale": "Crisp 1:1 RPG actor token and clean vector/emblem iconography (`containment`, `external-vtt-app`, `govSim`)."
   },
   {
     "surface": "typography_plate",
@@ -1355,7 +1355,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": false,
     "maxReferenceImages": 1,
     "permitsAdultTier2": false,
-    "rationale": "Legible diegetic typography, dossiers, and title plates (`containment` `handout_plate_16x10`, `fableforge`)."
+    "rationale": "Legible diegetic typography, dossiers, and title plates (`containment` `handout_plate_16x10`, `external-narrative-app`)."
   },
   {
     "surface": "brand_favicon_semiotic",
@@ -1707,7 +1707,7 @@ export const TELEMETRY_ALERT_RULES_SNAPSHOT = [
     "symptomDescription": "Campaign room wake p99 latency exceeds 2,000ms for native_browser or 10,000ms for foundry_bridge.",
     "thresholdDescription": "p99Ms > 2000 (native_browser) or p99Ms > 10000 (foundry_bridge) over 5m window",
     "runbookPath": "docs/runbooks/RUNTIME_AND_BOOTSTRAP_RUNBOOKS.md#1-high-campaign-room-wake-p99-latency",
-    "firstCheckCommand": "pnpm check:bootstrap && curl -s https://talehall.to/api/telemetry/health",
+    "firstCheckCommand": "pnpm check:bootstrap && curl -s https://external-vtt.example/api/telemetry/health",
     "escalationTarget": "Platform Runtime On-Call (Cloudflare DO / Helios Docker Pool)"
   },
   {
@@ -1722,11 +1722,11 @@ export const TELEMETRY_ALERT_RULES_SNAPSHOT = [
   {
     "alertId": "ssot_bootstrap_surface_drift",
     "severity": "ticket",
-    "symptomDescription": "One or more of the 6 universal RPG surfaces drifted between Containment and TaleHall.",
+    "symptomDescription": "One or more of the 6 universal RPG surfaces drifted between Containment and external-vtt-app.",
     "thresholdDescription": "missingSurfaces.length > 0 or SSOT SHA-256 mismatch",
-    "runbookPath": "docs/runbooks/RUNTIME_AND_BOOTSTRAP_RUNBOOKS.md#3-containment-talehall-surface-or-ssot-drift",
-    "firstCheckCommand": "node containment/checks/talehall-bootstrap-contract.mjs",
-    "escalationTarget": "Containment <-> TaleHall Bootstrap Maintainer"
+    "runbookPath": "docs/runbooks/RUNTIME_AND_BOOTSTRAP_RUNBOOKS.md#3-containment-external-vtt-surface-or-ssot-drift",
+    "firstCheckCommand": "node containment/checks/external-vtt-bootstrap-contract.mjs",
+    "escalationTarget": "Containment <-> external-vtt-app Bootstrap Maintainer"
   },
   {
     "alertId": "ip_graduation_scaffold_leak",
@@ -1734,13 +1734,13 @@ export const TELEMETRY_ALERT_RULES_SNAPSHOT = [
     "symptomDescription": "Third-party scaffold or banned lore term detected in a first_party_clean_ip campaign build.",
     "thresholdDescription": "detectedScaffoldTermsInSample.length > 0 in first_party_clean_ip mode",
     "runbookPath": "docs/runbooks/RUNTIME_AND_BOOTSTRAP_RUNBOOKS.md#4-first-party-ip-graduation-scaffold-leak",
-    "firstCheckCommand": "node containment/checks/talehall-bootstrap-contract.mjs",
+    "firstCheckCommand": "node containment/checks/external-vtt-bootstrap-contract.mjs",
     "escalationTarget": "IP & Release Gate Maintainer"
   }
 ] as const;
 
 /**
- * Preserves leading '~' on OpenRouter ':latest' wire slugs (fixes fableforge tilde-stripping bug).
+ * Preserves leading '~' on OpenRouter ':latest' wire slugs (fixes tilde-stripping bug).
  */
 export function normalizeOpenRouterWireModel(rawModelId: string): string {
   const trimmed = rawModelId.trim();

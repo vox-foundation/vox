@@ -3,7 +3,7 @@ phase: 600-account-surfaces-gui-cli
 plan: "01"
 subsystem: gui-cli-account-surfaces
 tags: [accounts, gui, cli, mcp, sidebar, settings, e2e-mocks]
-requires: [598-gigme-sidebar, 599-account-core-keychain-spike]
+requires: [598-external-booking-app-sidebar, 599-account-core-keychain-spike]
 provides:
   - "Tauri account commands (`get_active_account`, `list_accounts`, `create_local_account`, `switch_account`, `sign_out_account`) replacing legacy `identity.rs`"
   - "CLI `vox auth login|logout|whoami|switch|status` backed by `vox-account` with `--no-browser` and `VOX_ACCOUNT` override"
@@ -77,4 +77,4 @@ completed: 2026-12-06
 - `cargo test -p vox-orchestrator-mcp --lib capability_tools::`: 7/7 passed.
 - `cargo test -p vox-cli --lib commands::capability_cmds::`: 7/7 passed.
 - Vitest (7 files updated/added: 73/73 passed + `BottomStatusBar.test.tsx`: 32/32 passed).
-- Playwright (`e2e/sidebar-gigme.spec.ts`, `e2e/axis-brand.spec.ts`, `--project=chromium`): 8/8 passed.
+- Playwright (`e2e/sidebar-external-booking-app.spec.ts`, `e2e/axis-brand.spec.ts`, `--project=chromium`): 8/8 passed.

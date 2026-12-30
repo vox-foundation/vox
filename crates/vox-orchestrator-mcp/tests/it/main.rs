@@ -27,6 +27,7 @@ mod pending_approvals_floor_tests;
 mod pending_approvals_tests;
 mod research_search_mcp_test;
 mod retrieval_evidence_context_envelope_contract;
+mod skill_compiler_via_plugin;
 mod stdio_daemon_routing_tests;
 mod telemetry_cache_miss;
 mod trace_propagation;

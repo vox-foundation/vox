@@ -368,9 +368,9 @@ Defer: chained edge syntax, `|md` blocks, edges directly to containers if the la
 ## Sources
 
 - Repo corpus (measured 2026-10-16 with a fence-aware script over `docs/src/`, cross-checked with `grep`): HIGH. Key files: `docs/src/architecture/*.md`, `docs/src/reference/populi.md`, `docs/src/index.mdx`.
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/diagramming-and-mermaid-evaluation-advisory-2026.md`: HIGH for repo intent (grammar sketch, 3-tier stack, migration phases). Its LLM error-rate numbers (18-35% vs 4-8%) are unsourced in the advisory; treat as LOW and do not repeat in requirements.
-- `/Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/mermaid.rs`, `/Users/brbrainerd/dev/vox/crates/vox-orchestrator-mcp/src/chat_tools/chat/mermaid_repair.rs`: HIGH (read directly).
-- `/Users/brbrainerd/dev/vox/docs-astro/src/components/PageSidebar.astro`, `/Users/brbrainerd/dev/vox/docs-astro/src/styles/reader-layout.css`: HIGH (current rendering and theming).
+- `/workspace/dev/vox/docs/src/architecture/diagramming-and-mermaid-evaluation-advisory-2026.md`: HIGH for repo intent (grammar sketch, 3-tier stack, migration phases). Its LLM error-rate numbers (18-35% vs 4-8%) are unsourced in the advisory; treat as LOW and do not repeat in requirements.
+- `/workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/mermaid.rs`, `/workspace/dev/vox/crates/vox-orchestrator-mcp/src/chat_tools/chat/mermaid_repair.rs`: HIGH (read directly).
+- `/workspace/dev/vox/docs-astro/src/components/PageSidebar.astro`, `/workspace/dev/vox/docs-astro/src/styles/reader-layout.css`: HIGH (current rendering and theming).
 - D2 sequence diagrams: https://d2lang.com/tour/sequence-diagrams/ (fetched): HIGH. Other D2 features (containers, `_`, chains, `|md`, layers, vars): MEDIUM, training knowledge.
 - Mermaid accessibility: https://mermaid.js.org/config/accessibility.html (fetched): HIGH.
 - WCAG 1.4.11 non-text contrast (3:1) and CSS custom properties not crossing `<img>` SVG boundaries: MEDIUM, standard web-platform knowledge, not re-fetched.

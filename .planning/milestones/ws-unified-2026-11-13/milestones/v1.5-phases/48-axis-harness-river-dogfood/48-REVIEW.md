@@ -53,7 +53,7 @@ resolved_findings:
 ### Warnings
 
 #### `W-01`: `deriveRiverSnapshot` double-counts in-progress tasks and counts completed tasks in `activeAgents`
-- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/riverMath.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/riverMath.ts#L107-L110)
+- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/riverMath.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/riverMath.ts#L107-L110)
 - **Lines:** `107–110`, `205–206`
 - **Problem:**
   ```ts
@@ -66,7 +66,7 @@ resolved_findings:
 - **Recommendation:** Compute `activeAgents = Math.min(15, Math.max(1, inProgressTasks + streamingCount))` so completed tasks do not inflate active agent counts and active tasks are counted once, and guard `task.title` with `(task?.title || task?.id || \`agent-0\${idx + 1}\`).slice(0, 18)`.
 
 #### `W-02`: 60fps `getBoundingClientRect()` layout read & missing `prefers-reduced-motion` / `document.hidden` guard in `HarnessRiverPanel`
-- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx#L91-L134)
+- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx#L91-L134)
 - **Lines:** `91–134`
 - **Problem:**
   1. Inside the `requestAnimationFrame` callback `draw(nowMs)`, `canvas.getBoundingClientRect()` is invoked on every animation frame (60fps), forcing a synchronous layout measurement per frame.
@@ -78,13 +78,13 @@ resolved_findings:
 ### Info
 
 #### `I-01`: `WaveformTierStrip` tier cards render interactive hover affordances when neither `onOpenRouting` nor `onFocusComposer` is wired
-- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/WaveformTierStrip.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/WaveformTierStrip.tsx#L60-L85), [`crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx#L136-L142)
+- **File:** [`crates/vox-gui/ui/src/components/surfaces/Harness/WaveformTierStrip.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/WaveformTierStrip.tsx#L60-L85), [`crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Harness/HarnessRiverPanel.tsx#L136-L142)
 - **Lines:** `WaveformTierStrip.tsx:61–85`, `HarnessRiverPanel.tsx:136–142`
 - **Problem:** When `HarnessRiverPanel` is mounted inside `GamifyView` (`<HarnessRiverPanel gamifyEnabled />`), neither `onOpenRouting` nor `onFocusComposer` is passed, but `handleSelectTier` is still passed to `WaveformTierStrip`, giving the tier `<button>` cards hover border highlights even though clicking them is a no-op.
 - **Recommendation:** Only pass `onSelectTier` when `Boolean(onOpenRouting || onFocusComposer)` is true, and apply `cursor-default` when `onSelectTier` is undefined.
 
 #### `I-02`: Cold-start `latestModelOverride` in `driveConsole.ts` does not seed from `SHELL_PREFERENCE_KEYS.chatModelOverride`
-- **File:** [`crates/vox-gui/ui/src/lib/driveConsole.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/lib/driveConsole.ts#L53-L65)
+- **File:** [`crates/vox-gui/ui/src/lib/driveConsole.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/lib/driveConsole.ts#L53-L65)
 - **Lines:** `53–65`
 - **Problem:** `latestModelOverride` starts as `null` in module state; while `HarnessRiverPanel` falls back to `readStoredModelOverride()`, initializing `latestModelOverride` from `SHELL_PREFERENCE_KEYS.chatModelOverride` in `driveConsole.ts` (when available) keeps `getLatestModelOverride()` consistent before `Loquela` mounts.
 - **Recommendation:** Seed `latestModelOverride` from `localStorage` (`SHELL_PREFERENCE_KEYS.chatModelOverride`) in `driveConsole.ts` with a safe `try/catch` helper.

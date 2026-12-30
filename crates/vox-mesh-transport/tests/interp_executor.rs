@@ -78,7 +78,7 @@ fn read_capped_does_not_mark_an_exact_max() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_voxscript_job_runs_and_returns_its_output() {
     let server = common::start_server_with(exec).await;
     server.trust.trust(&common::client_id(), None).unwrap();
@@ -96,7 +96,7 @@ async fn a_voxscript_job_runs_and_returns_its_output() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_sandboxed_peer_cannot_read_the_host_filesystem() {
     let server = common::start_server_with(exec).await;
     server.trust.trust(&common::client_id(), None).unwrap();
@@ -114,7 +114,7 @@ async fn a_sandboxed_peer_cannot_read_the_host_filesystem() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_forged_exit_77_under_grant_native_is_not_a_denial() {
     let server = common::start_server_with(exec).await;
     server
@@ -138,7 +138,7 @@ async fn a_forged_exit_77_under_grant_native_is_not_a_denial() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_runaway_allocation_is_killed_and_reported() {
     let limits = JobLimits {
         max_memory_bytes: 64 * 1024 * 1024,
@@ -164,7 +164,7 @@ async fn a_runaway_allocation_is_killed_and_reported() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_write_past_the_mesh_disk_quota_is_denied() {
     let limits = JobLimits {
         max_disk_bytes: 4,
@@ -189,7 +189,7 @@ async fn a_write_past_the_mesh_disk_quota_is_denied() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn output_is_capped_and_marked_only_when_over() {
     let limits = JobLimits {
         max_output_bytes: 64 * 1024,
@@ -217,7 +217,7 @@ async fn output_is_capped_and_marked_only_when_over() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn one_peer_cannot_cancel_another_peers_job() {
     let limits = JobLimits {
         max_steps: 50_000_000,
@@ -259,7 +259,7 @@ async fn one_peer_cannot_cancel_another_peers_job() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn a_reused_job_id_from_the_same_peer_is_refused() {
     let server = common::start_server_with(exec).await;
     server.trust.trust(&common::client_id(), None).unwrap();
@@ -287,7 +287,7 @@ async fn a_reused_job_id_from_the_same_peer_is_refused() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn ml_task_kinds_are_refused_with_a_reason_when_no_engine_is_installed() {
     let server = common::start_server_with(exec).await;
     server.trust.trust(&common::client_id(), None).unwrap();
@@ -299,7 +299,7 @@ async fn ml_task_kinds_are_refused_with_a_reason_when_no_engine_is_installed() {
 }
 
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn process_boundary_clears_unlisted_env_and_points_home_at_the_readonly_dir() {
     let server = common::start_server_with(exec).await;
     // `env.get` is gated; Sandboxed must not receive `env:` (see caps_mapping).
@@ -322,7 +322,7 @@ async fn process_boundary_clears_unlisted_env_and_points_home_at_the_readonly_di
 
 #[cfg(unix)]
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 slow: spawns the vox binary; runs in nightly.yml on Linux"]
 async fn unix_process_group_kill_reaches_a_grandchild() {
     let limits = JobLimits {
         // drift-allow(timeout-literal,duplicate-numeric-literal): test fixture duration, not an HTTP request timeout; a shared constant needs a vox-config edge
@@ -355,7 +355,7 @@ async fn unix_process_group_kill_reaches_a_grandchild() {
 
 #[cfg(windows)]
 #[tokio::test]
-#[ignore = "owner:mesh sunset:2026-12-31 slow: builds and spawns the vox binary"]
+#[ignore = "owner:mesh sunset:2027-06-30 Windows only, and no workflow runs it"]
 async fn windows_job_object_kill_reaches_a_grandchild() {
     let limits = JobLimits {
         wall_clock: std::time::Duration::from_millis(400),

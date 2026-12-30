@@ -8425,7 +8425,7 @@
       "id": "cli.ci.compile-matrix",
       "kind": "cli",
       "title": "Ci Compile-matrix",
-      "summary": "CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo (matches compile-matrix workflow)",
+      "summary": "CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo",
       "op_id": "ci.compile-matrix",
       "status": "active",
       "domain": "ci",

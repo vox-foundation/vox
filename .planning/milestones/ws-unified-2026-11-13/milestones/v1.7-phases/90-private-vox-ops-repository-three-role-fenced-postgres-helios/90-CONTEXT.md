@@ -9,14 +9,14 @@
 Bootstrap the private `~/dev/vox-ops` (`brbrainerd/vox-ops`) multi-crate Rust workspace and provision the three-role fenced PostgreSQL 17 database (`vox_ops`) on live `helios-postgres` (`q40ck888ggkkcsosgcwgc0oo` on `178.156.212.19`) (`PGFENCE-01..05`, `TYPING-03`, `HELIOS-01`, `DBAUDIT-03`):
 
 1. **Multi-Crate `vox-ops` Workspace (`PGFENCE-01`):**
-   - Create `/Users/brbrainerd/dev/vox-ops` with workspace crates:
+   - Create `/workspace/dev/vox-ops` with workspace crates:
      - `vox-ops-db` — Strongly-typed `sqlx::FromRow` models and fenced connection pools (`ingest_pool` vs `ops_pool`)
      - `vox-ops-ingest` — Taxonomy-validated OTLP `/v1/logs` HTTP collector (`vox_ingest_app`)
      - `vox-ops-syndication` — Social media & community broadcast outbox worker (`syndication.*`)
      - `vox-ops-ludus` — Multi-user competitive Ludus & zero-cheating `BLAKE3`/`Ed25519` leaderboard (`ludus_community.*`)
      - `vox-ops-intelligence` — $k \ge 20$ community intelligence aggregator & Ed25519 bundle signer (`intelligence_public.v_*`, `community.intelligence_bundles`)
      - `vox-ops-server` — Unified Axum binary mounting `/healthz`, `/v1/logs`, `/v1/intelligence/*`, and `/v1/ludus/leaderboard*`
-   - Sync `contracts/telemetry/collection-taxonomy.v1.json` from `/Users/brbrainerd/dev/vox`.
+   - Sync `contracts/telemetry/collection-taxonomy.v1.json` from `/workspace/dev/vox`.
 
 2. **Three-Role Fenced PostgreSQL 17 Schema (`PGFENCE-02`, `PGFENCE-03`, `TYPING-03`):**
    - Author `sql/001_vox_ops_fenced_schema.sql`:

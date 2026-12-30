@@ -18,7 +18,7 @@
 
 **Tech Stack:** Rust 2024 (`vox-research-shim`, `vox-search`, `vox-db`, `vox-orchestrator`, `vox-gui`, `vox-cli-research`), React 19 + TypeScript 5 (`crates/vox-gui/ui`, Vitest), SQLite / Turso FTS5 (`vox-db`), OpenRouter + MENS / Ollama LLM facades (`vox-actor-runtime`).
 
-**Spec:** [`docs/src/architecture/deep-research-full-surface-audit-and-roadmap-2026.md`](file:///Users/brbrainerd/dev/vox/docs/src/architecture/deep-research-full-surface-audit-and-roadmap-2026.md)
+**Spec:** [`docs/src/architecture/deep-research-full-surface-audit-and-roadmap-2026.md`](file:///workspace/dev/vox/docs/src/architecture/deep-research-full-surface-audit-and-roadmap-2026.md)
 
 ---
 

@@ -53,7 +53,7 @@ All analog paths below were checked with `git ls-files --error-unmatch` (tracked
 
 ### 1. `crates/vox-crypto/src/canonical.rs` (utility, transform) - D-10
 
-**Analog:** `/Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs` L18-72. Promote this, make it generic; the orchestrator file becomes a wrapper.
+**Analog:** `/workspace/dev/vox/crates/vox-orchestrator/src/preregistration/trusty_uri.rs` L18-72. Promote this, make it generic; the orchestrator file becomes a wrapper.
 
 **Error type to copy verbatim** (L18-26):
 ```rust
@@ -101,7 +101,7 @@ Generic signature to add: `pub fn canonical_json_bytes<T: Serialize + Deserializ
 
 ### 2. `crates/vox-research-trial-core/` new crate - D-02
 
-**Cargo.toml analog:** `/Users/brbrainerd/dev/vox/crates/vox-eval/Cargo.toml` (L2 peer, smallest) and `crates/vox-oauth-pkce/Cargo.toml` (scaffold commit `2ef9442ba`).
+**Cargo.toml analog:** `/workspace/dev/vox/crates/vox-eval/Cargo.toml` (L2 peer, smallest) and `crates/vox-oauth-pkce/Cargo.toml` (scaffold commit `2ef9442ba`).
 ```toml
 [package]
 name = "vox-research-trial-core"
@@ -128,7 +128,7 @@ workspace = true
 ```
 **Registration touchpoints (copy from commit `2ef9442ba`, 6 files):** root `Cargo.toml` row `vox-research-trial-core = { path = "crates/vox-research-trial-core" }` (next to `vox-eval` L101); `where-things-live.md` table row (format: ``| [`vox-eval`](../../../crates/vox-eval/) | description. |``, L100); `layers.toml` `[crates]` row `vox-research-trial-core = { layer = 2 }` next to L185 (do NOT add `max_loc`); `Cargo.lock`. Per RESEARCH A10 also refresh `workspace-hack` (hakari). Orphan rule is "error": `vox-cli-research` must depend on it in the same PR series.
 
-**Signing analog (typestate source):** `/Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/signing.rs`
+**Signing analog (typestate source):** `/workspace/dev/vox/crates/vox-orchestrator/src/preregistration/signing.rs`
 Imports (L15-21):
 ```rust
 use thiserror::Error;
@@ -147,7 +147,7 @@ Ok(Signature(hex::encode(sig_bytes)))
 ```
 Verify (L79-107) decodes hex -> `[u8;64]`, key hex -> `[u8;32]` -> `verifying_key_from_bytes`, then `verify(&vk, canonical.as_bytes(), &sig_arr)`. **Gap to close (Pitfall 1):** it never compares `prereg.id` to `compute_trusty_uri(...)`. `verify_campaign` must. Prefer the one-call `vox_crypto::verify_signature_hex(pubkey_hex, msg, sig_hex) -> Result<bool,String>` (facades.rs:259) used in RESEARCH's code example.
 
-**Gate analog:** `/Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/preregistration/gate.rs` L22-100.
+**Gate analog:** `/workspace/dev/vox/crates/vox-orchestrator/src/preregistration/gate.rs` L22-100.
 ```rust
 #[derive(Debug, Default, Clone)]
 pub struct PreregGate { trusted_signers: std::collections::BTreeSet<String> }
@@ -165,11 +165,11 @@ Copy into `SignerAllowlist` (`BTreeSet<String>`, lowercase on insert AND on look
 
 **Test names/shape to mirror** (gate.rs L143-260): helper `trusted_gate(sk)`, tests `refused_when_signer_is_not_trusted`, `trusted_signer_matches_case_insensitively`, `approved_with_valid_signed_prereg`, `refused_without_prereg`, `refused_without_signature`, `refused_with_bad_signature`. Add `tampered_campaign_id_fails`, `nested_key_order_independent`, `foreign_signer_refused` (names fixed by RESEARCH mutation proofs). Key generation in tests: `vox_crypto::facades::generate_signing_keypair()`.
 
-**Prereg struct analog:** `/Users/brbrainerd/dev/vox/crates/vox-research-events/src/preregistration.rs` L69-90 (plain `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]`, no `deny_unknown_fields`, `f64 cost_cap_usd` - both are things `CampaignPreregV1` must differ on: add `#[serde(deny_unknown_fields)]`, `i64` micros, `PartialEq` on the whole type tree for the canonicalizer's round-trip bound).
+**Prereg struct analog:** `/workspace/dev/vox/crates/vox-research-events/src/preregistration.rs` L69-90 (plain `#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]`, no `deny_unknown_fields`, `f64 cost_cap_usd` - both are things `CampaignPreregV1` must differ on: add `#[serde(deny_unknown_fields)]`, `i64` micros, `PartialEq` on the whole type tree for the canonicalizer's round-trip bound).
 
-**Lifecycle / identity analogs (partial):** pure data + pure fn, no I/O: `/Users/brbrainerd/dev/vox/crates/vox-eval/src/report.rs` L23-90 (`FailureClass` enum with `Serialize/Deserialize`, `classify_failure(&VerifyFacts)`); identity record shape: `crates/vox-eval/src/provenance.rs:16` `RunIdentity` (doc: "filled by 12-09"). Define `RunIdentity {campaign_id, run_id, replicate_id, attempt_index, retry_of_run_id}` to match IDENTITY_KEYS in `vox-telemetry/src/research_trial.rs:17-23`. No existing campaign state machine to copy; transition table is in RESEARCH Q2.
+**Lifecycle / identity analogs (partial):** pure data + pure fn, no I/O: `/workspace/dev/vox/crates/vox-eval/src/report.rs` L23-90 (`FailureClass` enum with `Serialize/Deserialize`, `classify_failure(&VerifyFacts)`); identity record shape: `crates/vox-eval/src/provenance.rs:16` `RunIdentity` (doc: "filled by 12-09"). Define `RunIdentity {campaign_id, run_id, replicate_id, attempt_index, retry_of_run_id}` to match IDENTITY_KEYS in `vox-telemetry/src/research_trial.rs:17-23`. No existing campaign state machine to copy; transition table is in RESEARCH Q2.
 
-**Ledger proposals:** entry shape at `/Users/brbrainerd/dev/vox/contracts/ci/crate-edges.allow.v1.json` L2141+:
+**Ledger proposals:** entry shape at `/workspace/dev/vox/contracts/ci/crate-edges.allow.v1.json` L2141+:
 ```json
 { "from": "vox-research-shim", "to": "vox-compiler",
   "reason": "…", "date": "2026-09-27",
@@ -183,7 +183,7 @@ Plan writes the 3 proposals (trial-core->vox-crypto, vox-cli-research->trial-cor
 
 **Analogs:** `VoxNanopubSigningKeyHex` (private ed25519 hex) and `VoxZenodoUploadAllowlist` (CSV). Touch list is the 4 places below; there is no per-id Rust code anywhere else (`git grep VoxZenodoUploadAllowlist` hits exactly these).
 
-**(a) enum variant** `/Users/brbrainerd/dev/vox/crates/vox-secrets/src/spec/ids.rs` near L99 / L134:
+**(a) enum variant** `/workspace/dev/vox/crates/vox-secrets/src/spec/ids.rs` near L99 / L134:
 ```rust
     VoxNanopubSigningKeyHex,
     …
@@ -210,7 +210,7 @@ SecretId::VoxUserRsaNanopubPrivateKeyB64 => SecretMetadata {
 ```
 The allowlist (public keys, non-secret in content) can join the `L625-657` `Integration/ApiKey/shareable` group or fall through to the `_ =>` default at L705; verify with the `metadata_and_spec_resolve_for_known_id` test (L743).
 
-**(c) registry spec** `/Users/brbrainerd/dev/vox/crates/vox-secrets/src/spec/registry/scholarly.rs` (or `config.rs`; keep with the same domain file):
+**(c) registry spec** `/workspace/dev/vox/crates/vox-secrets/src/spec/registry/scholarly.rs` (or `config.rs`; keep with the same domain file):
 ```rust
 SecretSpec {
     id: SecretId::VoxZenodoUploadAllowlist,
@@ -228,9 +228,9 @@ Signing key spec: copy `VoxNanopubSigningKeyHex` (scholarly.rs:336-346) changing
 
 **(d) generated contracts** `contracts/secrets/{managed-env-names.md,managed-env-names.v1.json,secret-capabilities.v1.json}` - regenerate; do not hand-edit. Entry shape (managed-env-names.v1.json L2334): `{id, canonical_env, aliases, deprecated_aliases, class, material_kind, capabilities:["Orchestration"]}`. Then `vox ci secret-env-guard` and `vox ci secrets-parity`.
 
-**(e) docs** `/Users/brbrainerd/dev/vox/docs/src/reference/secrets-ssot.md`: the "Managed Secret Env Names" section is `{{#include ../../../contracts/secrets/managed-env-names.md}}` (auto-updates); add one hand-written row to the "Secret Inventory" table (L32-58, row format at L43: `` | `ENV_NAMES` | purpose | Optional/Required | notes | ``).
+**(e) docs** `/workspace/dev/vox/docs/src/reference/secrets-ssot.md`: the "Managed Secret Env Names" section is `{{#include ../../../contracts/secrets/managed-env-names.md}}` (auto-updates); add one hand-written row to the "Secret Inventory" table (L32-58, row format at L43: `` | `ENV_NAMES` | purpose | Optional/Required | notes | ``).
 
-**Loader analog (CSV allowlist -> set)** `/Users/brbrainerd/dev/vox/crates/vox-publisher/src/scholarly/flags.rs:80-90`:
+**Loader analog (CSV allowlist -> set)** `/workspace/dev/vox/crates/vox-publisher/src/scholarly/flags.rs:80-90`:
 ```rust
 vox_secrets::resolve_secret(vox_secrets::SecretId::VoxZenodoUploadAllowlist)
     .expose()
@@ -245,7 +245,7 @@ Copy into `vox-cli-research/src/trial/allowlist.rs`, then lowercase + validate 6
 
 Analog commit for the domain-adding touch list: `5ff0c75dd` (harness_eval); analog for the baseline-bump touch list: `139bdd20e` (95). Combine: **8 files for the domain + 3 for the bump**.
 
-**DDL file** `/Users/brbrainerd/dev/vox/crates/vox-db/src/schema/domains/harness_eval.rs` L1-35 - module doc pointing to the VoxDb impl + record types, then one `pub const`:
+**DDL file** `/workspace/dev/vox/crates/vox-db/src/schema/domains/harness_eval.rs` L1-35 - module doc pointing to the VoxDb impl + record types, then one `pub const`:
 ```rust
 pub const SCHEMA_HARNESS_EVAL: &str = r#"
 CREATE TABLE IF NOT EXISTS harness_eval_run (
@@ -289,7 +289,7 @@ add `mod trials; pub use trials::*;` Downstream imports records via `vox_db::...
 pub const BASELINE_VERSION: i64 = 95;
 ```
 -> add `// 96: feat(vox-db): add trial_* tables (research/code benchmark campaign identity, Tier A)` and `= 96`.
-`/Users/brbrainerd/dev/vox/contracts/db/baseline-version-policy.yaml`:
+`/workspace/dev/vox/contracts/db/baseline-version-policy.yaml`:
 ```yaml
   repository_baseline_integer: 95
   …
@@ -297,9 +297,9 @@ pub const BASELINE_VERSION: i64 = 95;
   repository_baseline_digest_hex: "0x896929bf…"
 ```
 -> new integer, add a `# re-updated for 96: …` comment line, new digest. The digest is printed by the failing test `baseline_policy_matches_compiled_schema` (`manifest.rs:240-267`: "set repository_baseline_digest_hex to {digest}"); run it, copy the digest, re-run.
-`/Users/brbrainerd/dev/vox/crates/vox-db/src/codex_legacy.rs` `LEGACY_EXPORT_TABLES` (sorted; `"model_benchmark_results",` was inserted between `"metadata"` and `"model_pricing_catalog"`): insert the `trial_*` names in alphabetical position. Test: `local_tests.rs:507-522 legacy_export_covers_all_baseline_tables`.
+`/workspace/dev/vox/crates/vox-db/src/codex_legacy.rs` `LEGACY_EXPORT_TABLES` (sorted; `"model_benchmark_results",` was inserted between `"metadata"` and `"model_pricing_catalog"`): insert the `trial_*` names in alphabetical position. Test: `local_tests.rs:507-522 legacy_export_covers_all_baseline_tables`.
 
-**Record types** `/Users/brbrainerd/dev/vox/crates/vox-db-types/src/store_types/harness_eval.rs` L1-41:
+**Record types** `/workspace/dev/vox/crates/vox-db-types/src/store_types/harness_eval.rs` L1-41:
 ```rust
 use serde::{Deserialize, Serialize};
 /// One row per … 
@@ -313,7 +313,7 @@ pub struct HarnessEvalRunRecord {
 ```
 Plain structs, `i64`/`Option<_>` fields, no dependency on trial-core (keeps the `vox-db -> trial-core` edge avoided). Money as `*_micros: i64`.
 
-**VoxDb methods** `/Users/brbrainerd/dev/vox/crates/vox-db/src/harness_eval.rs` L1-51 (single-statement writes via the circuit breaker):
+**VoxDb methods** `/workspace/dev/vox/crates/vox-db/src/harness_eval.rs` L1-51 (single-statement writes via the circuit breaker):
 ```rust
 use crate::VoxDb;
 use crate::store::StoreError;
@@ -337,7 +337,7 @@ impl VoxDb {
 ```
 Copy the `breaker.call(|| async move {...})` + `params![]` + `StoreError` shape; drop the `last_insert_rowid` tail. Conditional-UPDATE CAS (terminal immutability): `UPDATE trial_runs SET state=?1 … WHERE run_id=?2 AND state='running'` and check the `u64` returned by `GuardedConnection::execute` equals 1 (`execute` returns rows changed, lib.rs:518-525).
 
-**Exclusive transaction (STORE-02): NO analog for the primitive.** Existing pattern to learn from and fix: `/Users/brbrainerd/dev/vox/crates/vox-db/src/store/ops_memory/knowledge.rs:335-365`:
+**Exclusive transaction (STORE-02): NO analog for the primitive.** Existing pattern to learn from and fix: `/workspace/dev/vox/crates/vox-db/src/store/ops_memory/knowledge.rs:335-365`:
 ```rust
 breaker.call(|| async move {
     conn.execute("BEGIN IMMEDIATE", ()).await.map_err(StoreError::from)?;
@@ -353,8 +353,8 @@ breaker.call(|| async move {
 ```
 Reuse the BEGIN IMMEDIATE / inner async block / ROLLBACK-on-error skeleton. **Why it is not enough:** `GuardedConnection` (lib.rs:472-532) takes `self.lock` (a `tokio::Mutex<()>` behind an `Arc`) per statement, so another task's statement can run inside your open tx. Add a method beside `query/execute/execute_batch` (lib.rs:499-532, same `#[inline] pub async fn` + `let _guard = self.lock.lock().await;` shape) that holds the guard across a closure and passes `&self.inner`. `inner` is a private field, so the helper must live in `lib.rs` next to the struct. The failpoint is a plain `pub enum PersistFailpoint { None, AfterRunRow, AfterSamples(usize) }` parameter (not `cfg(test)`: 12-09 tests live in another crate); no repo precedent.
 
-**Loud baseline guard arm (STORE-01):** insert after the `if current_version < BASELINE_VERSION { ... }` block in `/Users/brbrainerd/dev/vox/crates/vox-db/src/store/open.rs` (existing guard immediately above it, L112-124, is the style to match: `tracing::warn!` with `target: "vox_db::legacy_schema"`, then `return Err(StoreError::LegacySchemaChain {..})`).
-Error variant style `/Users/brbrainerd/dev/vox/crates/vox-db/src/store/types/error.rs:47-60` (thiserror message embeds remediation + `crate::schema::BASELINE_VERSION`):
+**Loud baseline guard arm (STORE-01):** insert after the `if current_version < BASELINE_VERSION { ... }` block in `/workspace/dev/vox/crates/vox-db/src/store/open.rs` (existing guard immediately above it, L112-124, is the style to match: `tracing::warn!` with `target: "vox_db::legacy_schema"`, then `return Err(StoreError::LegacySchemaChain {..})`).
+Error variant style `/workspace/dev/vox/crates/vox-db/src/store/types/error.rs:47-60` (thiserror message embeds remediation + `crate::schema::BASELINE_VERSION`):
 ```rust
     #[error("quarantine drop aborted: non-empty quarantined table(s) found: {}. … Remediation: …", tables.join(", "), crate::schema::BASELINE_VERSION)]
     QuarantineDropAborted { tables: Vec<String> },
@@ -374,9 +374,9 @@ Seed `schema_version` = 96 with no trial tables, call `migrate`, assert `Baselin
 
 ### 5. Telemetry producers and canary (TELEM-01/02)
 
-**Allowlist (landed):** `/Users/brbrainerd/dev/vox/crates/vox-telemetry/src/research_trial.rs` L1-80 - `IDENTITY_KEYS`, `RESEARCH_TRIAL_ALLOWLIST: &[(&str, &[&str])]`. Producer rows must use exactly these keys (e.g. `research_trial.run`: `config_hash, query_hash, build_version, status, duration_ms, served_from_cache, tokens_in, tokens_out, cost_usd_micros, llm_calls, tool_calls, retry_of_run_id` plus identity keys).
+**Allowlist (landed):** `/workspace/dev/vox/crates/vox-telemetry/src/research_trial.rs` L1-80 - `IDENTITY_KEYS`, `RESEARCH_TRIAL_ALLOWLIST: &[(&str, &[&str])]`. Producer rows must use exactly these keys (e.g. `research_trial.run`: `config_hash, query_hash, build_version, status, duration_ms, served_from_cache, tokens_in, tokens_out, cost_usd_micros, llm_calls, tool_calls, retry_of_run_id` plus identity keys).
 
-**Write path / choke point to call from the runner:** `/Users/brbrainerd/dev/vox/crates/vox-db/src/research_pipeline.rs:142-172`
+**Write path / choke point to call from the runner:** `/workspace/dev/vox/crates/vox-db/src/research_pipeline.rs:142-172`
 ```rust
 pub async fn record_research_metric(&self, session_id: i64, metric_type: &str, value: f64,
     metadata_json: Option<&str>) -> Result<(), StoreError> {
@@ -397,7 +397,7 @@ db.record_research_metric(sid, "research_trial.run", 1.0,
 ```
 Runner canary (`trial::canary_*`): run the fake-executor campaign with a distinctive query string, then `SELECT metadata_json FROM research_metrics` and assert the canary never appears. Mutation proof 8: bypass `validate_research_metric_row` in the runner's emitter.
 
-**Session creation and identity seam:** session key `trial:{run_id}` via `VoxDb::create_research_session(key, q)` (errors on a repeated key; test `create_research_session_rejects_a_repeated_key`). Pipeline label seam to modify: `/Users/brbrainerd/dev/vox/crates/vox-research-shim/src/research/orchestrator/pipeline.rs:128-137`
+**Session creation and identity seam:** session key `trial:{run_id}` via `VoxDb::create_research_session(key, q)` (errors on a repeated key; test `create_research_session_rejects_a_repeated_key`). Pipeline label seam to modify: `/workspace/dev/vox/crates/vox-research-shim/src/research/orchestrator/pipeline.rs:128-137`
 ```rust
 super::super::metering::set_run_session(if session_id > 0 {
     format!("research_session:{session_id}")
@@ -413,7 +413,7 @@ and `metering.rs:85-127` (`task_local! RUN_STATE`, `scope`, `set_run_session`, `
 
 ### 6. `crates/vox-cli-research/src/trial/{runner,executor,baseline}.rs` (service, batch)
 
-**Analog:** `/Users/brbrainerd/dev/vox/crates/vox-cli-research/src/eval.rs`.
+**Analog:** `/workspace/dev/vox/crates/vox-cli-research/src/eval.rs`.
 - Imports (L1-7): `use owo_colors::OwoColorize; use serde::{Deserialize, Serialize}; use uuid::Uuid; use vox_db::{DbConfig, VoxDb, now_unix_ms};`.
 - DB connect (L133): `VoxDb::connect(DbConfig::resolve_canonical().map_err(anyhow::Error::msg)?).await?`.
 - Per-item execution loop with failure -> worst-score sample, not dropped (L148-172):
@@ -433,7 +433,7 @@ match evaluate_single_query_pipeline(&run_id, item, &ctx, Some(&db), &config).aw
 
 **Usage plumbing (METER-01):** `metering::RunUsage` (metering.rs:33-47, `#[serde(default)]`, `Ttft::{NotApplicable, Measured}`) read from `result.research_metadata.usage`; unknown cost = `calls_with_unknown_cost > 0` -> Missing flag, never 0. Persist as `cost_usd_micros: i64`.
 
-**Clap wiring** `/Users/brbrainerd/dev/vox/crates/vox-cli-research/src/lib.rs:88-110` and `:205-209`: extend the existing variant, do not add a subcommand:
+**Clap wiring** `/workspace/dev/vox/crates/vox-cli-research/src/lib.rs:88-110` and `:205-209`: extend the existing variant, do not add a subcommand:
 ```rust
 Eval {
     #[arg(long)] queries: Option<std::path::PathBuf>,
@@ -450,9 +450,9 @@ Arg-order regression test already exists: `crates/vox-cli-research/tests/clap_ar
 
 ### 7. `results.v2` report and metrics (BASE-01, SCORE-04 R7)
 
-**v1 analog (what NOT to be):** `/Users/brbrainerd/dev/vox/contracts/reports/research-eval/results.v1.schema.json` (5 required metrics, `"schema_version": {"const": 1}`, `additionalProperties:false`) and `build_eval_report` (`eval.rs:~228-262`, hand-built `serde_json::json!`). Its test (`eval.rs:~661-679 eval_report_matches_results_schema`) compares key sets only - R7 asks for real validation.
+**v1 analog (what NOT to be):** `/workspace/dev/vox/contracts/reports/research-eval/results.v1.schema.json` (5 required metrics, `"schema_version": {"const": 1}`, `additionalProperties:false`) and `build_eval_report` (`eval.rs:~228-262`, hand-built `serde_json::json!`). Its test (`eval.rs:~661-679 eval_report_matches_results_schema`) compares key sets only - R7 asks for real validation.
 
-**v2 analog (typed, versioned, pure):** `/Users/brbrainerd/dev/vox/crates/vox-eval/src/report.rs`:
+**v2 analog (typed, versioned, pure):** `/workspace/dev/vox/crates/vox-eval/src/report.rs`:
 ```rust
 pub const REPORT_SCHEMA_VERSION: u32 = 2;
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -467,7 +467,7 @@ Copy the pattern: schema-version const, `Option<…>` for "nothing scorable" (ex
 
 ### 8. Hermetic test guard (TEST-01)
 
-**Analog:** `/Users/brbrainerd/dev/vox/crates/vox-search/src/lib.rs:95-120` (copy verbatim into `vox-cli-research/src/lib.rs` under `#[cfg(test)] mod test_egress_guard` and, for integration binaries, `tests/common/mod.rs` pattern):
+**Analog:** `/workspace/dev/vox/crates/vox-search/src/lib.rs:95-120` (copy verbatim into `vox-cli-research/src/lib.rs` under `#[cfg(test)] mod test_egress_guard` and, for integration binaries, `tests/common/mod.rs` pattern):
 ```rust
 #[cfg(test)]
 mod test_egress_guard {
@@ -489,7 +489,7 @@ Add `ctor` as a `[dev-dependencies]` workspace dep (already a workspace dep; no 
 
 ### 9. STORE-01 contract document (07-06)
 
-**Frontmatter analog:** `/Users/brbrainerd/dev/vox/docs/src/architecture/model-routing-handoff-2026-10-11.md` L1-7:
+**Frontmatter analog:** `/workspace/dev/vox/docs/src/architecture/model-routing-handoff-2026-10-11.md` L1-7:
 ```yaml
 ---
 title: "…"
@@ -506,7 +506,7 @@ training_eligible: false
 ## Shared Patterns
 
 ### Crypto only through `vox-crypto`
-**Source:** `/Users/brbrainerd/dev/vox/crates/vox-crypto/src/facades.rs` (`sign` L221, `verify` L226, `verify_signature_hex` L259, `interop_sha256` L98, `generate_signing_keypair` L209, `signing_key_from_bytes` L232, `to_verifying_key` L242, `verifying_key_to_bytes/from_bytes` L248/L252).
+**Source:** `/workspace/dev/vox/crates/vox-crypto/src/facades.rs` (`sign` L221, `verify` L226, `verify_signature_hex` L259, `interop_sha256` L98, `generate_signing_keypair` L209, `signing_key_from_bytes` L232, `to_verifying_key` L242, `verifying_key_to_bytes/from_bytes` L248/L252).
 **Apply to:** trial-core, canonicalizer, runner, tests. Never import `sha2`/`ed25519_dalek`/`blake3` outside `vox-crypto` (detector `vox/crypto/banned-crate-import`). To avoid a `vox-cli-research -> vox-crypto` edge, expose `TrialSigner::from_hex` from trial-core.
 
 ### Allowlist-first, typestate gate

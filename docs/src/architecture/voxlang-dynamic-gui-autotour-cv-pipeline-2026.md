@@ -20,7 +20,7 @@ This architecture specification eliminates visual drift between the VoxAxis Taur
 
 Previously, `.github/workflows/docs-deploy.yml` only triggered on `docs/**`, `docs-astro/**`, `crates/vox-doc-pipeline/**`, `crates/vox-diagram/**`, and `examples/**`. Consequently:
 
-1. **Path-Filter Blind Spot:** Merging UI overhauls in `crates/vox-gui/**` (`v10.1` Gigme drag-snap sidebar, `v10.4` Aurora polychrome, `v10.5` Living Polychrome Rome, `v11.0` VUV v2 `.vox` self-hosted decks and `<ChatCvFlywheelReceipt>`) never triggered `docs-deploy.yml` and left November static `.webp` captures on `voxlang.org`.
+1. **Path-Filter Blind Spot:** Merging UI overhauls in `crates/vox-gui/**` (`v10.1` external-booking-app drag-snap sidebar, `v10.4` Aurora polychrome, `v10.5` Living Polychrome Rome, `v11.0` VUV v2 `.vox` self-hosted decks and `<ChatCvFlywheelReceipt>`) never triggered `docs-deploy.yml` and left November static `.webp` captures on `voxlang.org`.
 2. **Manual Tour Synthesis:** `crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts` required manual `VOX_TOUR_CAPTURE=1` execution and out-of-band Sharp/WebP resizing into `docs/src/assets/axis/hd/` and `docs-astro/public/assets/axis/hd/`.
 3. **No Public Before/After CV Flywheel Proof:** While VoxAxis Chat renders `<ChatCvFlywheelReceipt>` with an interactive `clip-path` Before/After wipe loupe, `voxlang.org` (`VoxCarousel.astro`) only rendered single static screenshots with no inline visual proof of multi-pass CV Flywheel self-repair.
 

@@ -6,7 +6,7 @@
 
 ## Summary
 
-Phase 90 establishes the private operational backend repository (`/Users/brbrainerd/dev/vox-ops`) and provisions the fenced `vox_ops` database on the live `helios-postgres` container (`q40ck888ggkkcsosgcwgc0oo` on `178.156.212.19`):
+Phase 90 establishes the private operational backend repository (`/workspace/dev/vox-ops`) and provisions the fenced `vox_ops` database on the live `helios-postgres` container (`q40ck888ggkkcsosgcwgc0oo` on `178.156.212.19`):
 1. **Three-Role PostgreSQL 17 Fencing (`PGFENCE-02`, `PGFENCE-03`, `PGFENCE-05`):**
    - `vox_ops_owner` (`NOLOGIN`): Owns schemas `telemetry_ingest`, `intelligence_public`, `syndication`, `ludus_community`, and `community`, all base tables, and all 8 `SECURITY DEFINER` (`WITH (security_barrier = true)`) views.
    - `vox_ingest_app` (`LOGIN`): Granted `INSERT` only on `telemetry_ingest.*`. Cannot `SELECT`, `UPDATE`, `DELETE`, or `TRUNCATE` raw telemetry rows, and has zero access to `intelligence_public`, `syndication`, `ludus_community`, or `community`.
@@ -20,5 +20,5 @@ Phase 90 establishes the private operational backend repository (`/Users/brbrain
 
 ## Validation Architecture
 
-- **Plan `90-01`:** `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db` + live `deploy/helios/vox-ops-db-setup` privilege vector check (`t|f|f|t|f|f|t`).
-- **Plan `90-02`:** `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-ingest` verifying taxonomy validation, rejection of out-of-taxonomy values/oversized batches, and live PostgreSQL `CHECK` constraint + role fencing audit (`DBAUDIT-03`).
+- **Plan `90-01`:** `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db` + live `deploy/helios/vox-ops-db-setup` privilege vector check (`t|f|f|t|f|f|t`).
+- **Plan `90-02`:** `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-ingest` verifying taxonomy validation, rejection of out-of-taxonomy values/oversized batches, and live PostgreSQL `CHECK` constraint + role fencing audit (`DBAUDIT-03`).

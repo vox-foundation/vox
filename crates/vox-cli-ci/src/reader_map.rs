@@ -34,6 +34,9 @@ pub type Row = (
 );
 
 /// A row covers its path and everything below it. The longest matching row wins.
+///
+/// The `scope` step of `ci.yml` reads these lines as text before `vox` exists: one row per line,
+/// written like the others. `ci_workflow_contract` compares its answer with [`row_for`].
 #[rustfmt::skip]
 pub const ROWS: &[Row] = &[
     (".actrc", &[], &[]),
@@ -118,7 +121,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/index.yaml", &["vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-jsonschema-util", "vox-orchestrator"], &[]),
     ("contracts/intelligence", &[], &[]),
     ("contracts/journeys", &[], &[]),
-    ("contracts/kb", &["vox-cli", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
+    ("contracts/kb", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-db-types", "vox-orchestrator-mcp", "vox-populi", "vox-search"], &[]),
     ("contracts/l10n", &["vox-audit", "vox-cli", "vox-foundation"], &[]),
     ("contracts/ludus", &["vox-gamify"], &[]),
     ("contracts/manifest", &[], &[]),
@@ -181,7 +184,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/workflow", &["vox-workflow-runtime"], &[]),
     ("crates/_frozen.md", &["vox-doc-pipeline"], &[]),
     ("crates/_public.toml", &["vox-cli", "vox-cli-ci", "voxup"], &[]),
-    ("crates/vox-cargo-shim", &[], &["vox-build-queue"]), // a sample argument in a test
+    ("crates/vox-cargo-shim", &[], &["vox-build-queue", "vox-cli"]), // a sample argument in a test; the CI contract test names its command
     ("crates/vox-codegen-svelte", &["vox-codegen"], &[]),
     ("crates/vox-codegen-ts", &["vox-arch-check", "vox-cli-ci", "vox-cli-research", "vox-codegen", "vox-compiler"], &["vox-cli"]), // a sample path in a test
     ("crates/vox-plugin-skill-compiler", &["vox-cli-ci", "vox-plugin-host"], &[]),

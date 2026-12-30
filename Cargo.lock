@@ -19300,7 +19300,6 @@ dependencies = [
  "tiktoken-rs",
  "tokio",
  "toml 0.8.23",
- "tower",
  "tower-lsp-server",
  "tracing",
  "tracing-subscriber",

@@ -1,10 +1,10 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v10.1 — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry",
+  "milestone": "v10.1 — Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry",
   "status": "archived",
   "phases": [
-    { "number": 598, "name": "Gigme-Style Sidebar", "status": "completed" },
+    { "number": 598, "name": "external-booking-app-Style Sidebar", "status": "completed" },
     { "number": 599, "name": "Account Core & Keychain Spike", "status": "completed" },
     { "number": 600, "name": "Account Surfaces (GUI + CLI)", "status": "completed" },
     { "number": 601, "name": "Direct OAuth Sign-In (Google & GitHub)", "status": "completed" },

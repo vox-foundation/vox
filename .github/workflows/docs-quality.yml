@@ -81,6 +81,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      actions: read   # find and download the vox that CI built for the same commit
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         id: checkout
@@ -118,7 +119,40 @@ jobs:
       - uses: ./.github/actions/install-linux-system-deps
       - name: Build docs tooling
         id: build_tools
-        run: cargo build -p vox-cli -p vox-doc-pipeline
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Take the tools that CI built for this commit, if they are ready; else build them.
+          # Never wait for a CI run that is still going: that takes longer than building.
+          # Find the run first, by workflow, event and commit. An artifact found by its name alone
+          # could come from anyone's PR, and main may only use a build of the merge queue.
+          from_ci() {
+            local event=pull_request runs run dir
+            if [ "$GITHUB_EVENT_NAME" = push ]; then event=merge_group; fi
+            why="lookup failed"
+            runs=$(timeout 120 gh api --jq '.workflow_runs[].id' \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=$event&head_sha=$HEAD_SHA&per_page=5") || return 1
+            why="no CI run"
+            for run in $runs; do
+              why="no build in CI run $run"
+              dir=$(mktemp -d) || return 1
+              timeout 120 gh run download "$run" -R "$GITHUB_REPOSITORY" -n "vox-cli-bin-$GITHUB_SHA" -D "$dir" || continue
+              why="incomplete build in CI run $run"
+              if [ -f "$dir/vox" ] && [ -f "$dir/vox-doc-pipeline" ]; then
+                chmod +x "$dir/vox" "$dir/vox-doc-pipeline" && mkdir -p target/debug \
+                  && mv "$dir/vox" "$dir/vox-doc-pipeline" target/debug/ || return 1
+                echo "vox: from CI run $run for $GITHUB_SHA"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! from_ci; then
+            echo "vox: built here ($why)"
+            cargo build -p vox-cli -p vox-doc-pipeline
+          fi
 
       # Every check below runs even if an earlier one failed, so one CI run reports all
       # failures. Checks needing the vox binaries gate on build_tools; checks needing the

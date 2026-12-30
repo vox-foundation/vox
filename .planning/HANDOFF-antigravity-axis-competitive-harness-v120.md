@@ -23,7 +23,7 @@ Also mirrored at repo root planning path if present:
 5. **Forbidden:** mix PR #848 release work; Mens spoke training; paid fallback under free-only; second agent runtime; `git restore`/`reset --hard` of user files.
 
 ```bash
-cd /Users/brbrainerd/dev/vox   # already on wip tip when this was committed
+cd /workspace/dev/vox   # already on wip tip when this was committed
 # If dirty with unrelated mods, use a clean worktree:
 git fetch origin
 git worktree add ../vox-wt-axis-v120 3902de0e6

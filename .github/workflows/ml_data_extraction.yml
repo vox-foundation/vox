@@ -1,3 +1,4 @@
+# Kept although nothing runs it: training needs a GPU runner, and none is registered.
 name: ML Pipeline
 
 env:

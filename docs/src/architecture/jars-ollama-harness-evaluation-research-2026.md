@@ -1,13 +1,13 @@
 ---
 title: "JARS, FST/FTT Token Reduction, and Local Ollama Harness Architecture (2026)"
-description: "Cross-repo research and implementation specification for Joint Adaptive Routing & Scoring (JARS), Just-About-Right (JAR) [-2..+2] calibration, Compiled FST + Fuzzy-Trace Theory (FTT) Gist-Capsule token reduction, and zero-spend local Ollama evaluation across Vox, gigme, greaterFool, and the private platform repo SSOT."
+description: "Cross-repo research and implementation specification for Joint Adaptive Routing & Scoring (JARS), Just-About-Right (JAR) [-2..+2] calibration, Compiled FST + Fuzzy-Trace Theory (FTT) Gist-Capsule token reduction, and zero-spend local Ollama evaluation across Vox, external-booking-app, greaterFool, and the private platform repo SSOT."
 category: "Architecture SSOTs"
 status: "roadmap"
 topic: "model-evaluation"
 domain: "ml"
 authorship: "llm-assisted"
 authorship_model: "claude-opus-4-6"
-training_rationale: "Synthesizes cross-repo architecture decisions and quantitative evaluation standards for Vox, gigme, and platform-ssot."
+training_rationale: "Synthesizes cross-repo architecture decisions and quantitative evaluation standards for Vox, external-booking-app, and platform-ssot."
 
 schema_type: "TechArticle"
 ---
@@ -15,12 +15,12 @@ schema_type: "TechArticle"
 # JARS, FST/FTT Token Reduction, and Local Ollama Harness Architecture (2026)
 
 <!-- kb:summary -->
-This architecture specification documents the unified Joint Adaptive Routing and Scoring (JARS), Just-About-Right (JAR) penalty calibration, Compiled Finite-State Transducer (FST) intent classification, and Fuzzy-Trace Theory (FTT) Gist-Capsule token-reduction mechanics shared across Vox, gigme, greaterFool, and platform-ssot, alongside zero-spend local Ollama evaluation protocols and deterministic grammar-constrained sampling gates.
+This architecture specification documents the unified Joint Adaptive Routing and Scoring (JARS), Just-About-Right (JAR) penalty calibration, Compiled Finite-State Transducer (FST) intent classification, and Fuzzy-Trace Theory (FTT) Gist-Capsule token-reduction mechanics shared across Vox, external-booking-app, greaterFool, and platform-ssot, alongside zero-spend local Ollama evaluation protocols and deterministic grammar-constrained sampling gates.
 <!-- /kb:summary -->
 
 ## 1. Purpose & Cross-Repo Context
 
-This specification documents the unified **JARS / JARVS + FST/FTT Classifier Token-Reduction & Local Ollama Architecture** shared across **`Vox`** (`vox-orchestrator`, `vox-eval`, `vox-mcp-registry`, `vox-sampler`), **`gigme`** (Scout v2.0), **`greaterFool`** (FTT Dual-Trace Orchestrator v1.2), and the polyglot single source of truth in **`private/platform-ssot`**.
+This specification documents the unified **JARS / JARVS + FST/FTT Classifier Token-Reduction & Local Ollama Architecture** shared across **`Vox`** (`vox-orchestrator`, `vox-eval`, `vox-mcp-registry`, `vox-sampler`), **`external-booking-app`** (Scout v2.0), **`greaterFool`** (FTT Dual-Trace Orchestrator v1.2), and the polyglot single source of truth in **`private/platform-ssot`**.
 
 It extends two foundational Vox architecture documents:
 - [`context-management-mechanics-research-2026-07-31.md`](./context-management-mechanics-research-2026-07-31.md) (prompt-cache `tools -> system -> messages` prefix ordering, `clear_tool_uses_20250919`, `compact_20260112`)
@@ -34,7 +34,7 @@ It extends two foundational Vox architecture documents:
 Across our chat and agent harnesses, replacing ad-hoc surface regexes with a two-stage deterministic + grammar-constrained classifier eliminates both regex brittleness and cloud router latency:
 
 1. **Tier 0 — Compiled FST & Clause-Scoped Concept-Frame Scorer (`<0.1 ms`, `$0`)**:
-   - Uses `tantivy-fst` in Rust (`crates/vox-mcp-registry`, `crates/vox-orchestrator`) and `semanticIntentScorer.ts` in TypeScript (`gigme`, `private/platform-ssot`) to map morphological stems to weighted semantic frames (`constraint_correction`, `search_recalibration`, `memory_audit`, `deep_synthesis`, `tool_discovery`).
+   - Uses `tantivy-fst` in Rust (`crates/vox-mcp-registry`, `crates/vox-orchestrator`) and `semanticIntentScorer.ts` in TypeScript (`external-booking-app`, `private/platform-ssot`) to map morphological stems to weighted semantic frames (`constraint_correction`, `search_recalibration`, `memory_audit`, `deep_synthesis`, `tool_discovery`).
    - Enforces the **Clause-Scoped Negation Parity Invariant** (`N_snip === N_win (mod 2)`): negation operators (`not`, `never`, `without`, `refuse`, `cannot`) invert concept polarity only within their clause boundary (`but`, `however`, `;`, `.`), preventing false-positive intent triggers on negated statements.
 2. **Tier 1 — Pushdown / Earley Grammar-Constrained Local Classification (`crates/vox-sampler/src/earley.rs`)**:
    - When Tier 0 confidence falls in the borderline ambiguity band $[0.35, 0.72)$, a local model (`huihui_ai/qwen3-abliterated:8b` via Ollama or `vox-populi` local inference) is invoked with `EarleySampler` / JSON-schema logit masking (`<40 µs/token` overhead), guaranteeing valid structured output in a single pass.

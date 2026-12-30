@@ -183,6 +183,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `scientia_heuristics_parity` | — |
 | `scientia_worthiness_contract` | — |
 | `screenshot_consumers` | — |
+| `soc_guard` | — |
 | `status` | — |
 | `string_id_lint` | — |
 | `suppression_review_gate` | — |

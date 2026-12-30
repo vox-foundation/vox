@@ -50,4 +50,4 @@ completed: 2026-10-19
 
 ## Verification
 - `cargo test -p vox-gamify --lib` — **229 passed, 0 failed**.
-- `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-ludus` — **1 passed, 0 failed**.
+- `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-ludus` — **1 passed, 0 failed**.

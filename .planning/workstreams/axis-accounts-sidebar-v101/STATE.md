@@ -1,7 +1,7 @@
 ---
 gsd_state_version: "1.0"
 milestone: v10.1
-milestone_name: Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+milestone_name: Axis Accounts, external-booking-app-Style Sidebar & Account-Linked Telemetry
 status: archived
 last_updated: "2026-12-06T20:58:00Z"
 last_activity: 2026-12-06

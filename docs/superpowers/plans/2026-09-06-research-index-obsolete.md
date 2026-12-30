@@ -15,7 +15,7 @@
 - Do **not** generate a committed catalog. `SUMMARY.md` / `feed.xml` stay gitignored Astro outputs. No new `research-index.generated.md`.
 - Do **not** ingest or “refresh” files under `docs/src/archive/` for new planning (root `AGENTS.md` §Archival Protocol).
 - Do **not** touch `mesh-phase3-*` worktrees or `vox-mens-hub`.
-- Shared worktree `/Users/brbrainerd/dev/vox` is multi-agent. Implement from an isolated clone (`git clone /Users/brbrainerd/dev/vox /private/tmp/vox-research-index && git remote set-url origin https://github.com/vox-foundation/vox.git`) branched from `origin/main`.
+- Shared worktree `/workspace/dev/vox` is multi-agent. Implement from an isolated clone (`git clone /workspace/dev/vox /private/tmp/vox-research-index && git remote set-url origin https://github.com/vox-foundation/vox.git`) branched from `origin/main`.
 - Line endings LF. No new `.sh`/`.ps1`/`.py` glue. Secrets via `vox_secrets`. No `TURSO_*`.
 - `exceptions` ledger entries and crate-edge baseline enlargements are USER-AUTHORIZED-ONLY.
 - `#539` (`docs/true-workflow-durability`) currently adds a bullet to `research-index.md`. If `#539` merges first, this plan archives the file including that bullet. If this plan merges first, rebase `#539` and **drop** the `research-index.md` hunk (frontmatter on the new design doc is enough).

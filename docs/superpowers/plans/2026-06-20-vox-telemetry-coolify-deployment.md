@@ -1,6 +1,6 @@
 ---
 title: "Vox Telemetry Server — Coolify Deployment & Extensible Docker Architecture"
-description: "End-to-end plan to fold the vox-server telemetry ingest into the vox monorepo, deploy it to telemetry.voxlang.org on the existing Hetzner Coolify instance (separate Vox Foundation project, decoupled from FableForge), wire CI/CD with free-tier-aware compute placement, and mirror it locally."
+description: "End-to-end plan to fold the vox-server telemetry ingest into the vox monorepo, deploy it to telemetry.voxlang.org on the existing Hetzner Coolify instance (separate Vox Foundation project, decoupled from external-narrative-app), wire CI/CD with free-tier-aware compute placement, and mirror it locally."
 category: "CI & Quality"
 status: "current"
 ---
@@ -9,14 +9,14 @@ status: "current"
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Get `telemetry.voxlang.org` live on the existing Hetzner Coolify instance — receiving redacted OTLP telemetry into ClickHouse over verified TLS — as a Vox Foundation-owned service fully decoupled from FableForge, with a reusable "Vox service on Coolify" pattern and a free-tier-aware CI/CD compute-placement policy.
+**Goal:** Get `telemetry.voxlang.org` live on the existing Hetzner Coolify instance — receiving redacted OTLP telemetry into ClickHouse over verified TLS — as a Vox Foundation-owned service fully decoupled from external-narrative-app, with a reusable "Vox service on Coolify" pattern and a free-tier-aware CI/CD compute-placement policy.
 
 **Architecture:** Fold the local-only `vox-server` repo (`C:/Users/Owner/vox-server`) into `vox-foundation/vox` as an *excluded* workspace at `server/telemetry/` (ClickHouse deps never touch the main `cargo build`/arch-check graph). Deploy as a Coolify **Docker Compose** app (own project "Vox Foundation", own subdomain, own data volume) mirroring the proven `vox-eval` pipeline: GHCR image → `docker/vox-telemetry.compose.yml` → Traefik TLS → Gate-3 health probe. ClickHouse stays internal-only; the public ingest is bearer-gated (write-only anti-abuse key, not a confidentiality boundary). Heavy/GPU CI runs on the local self-hosted fleet; the deploy critical path runs on free GitHub-hosted runners (Vox is a public repo → unlimited free minutes) so deploys never wait on the workstation.
 
 **Tech Stack:** Rust (axum 0.7 + clickhouse 0.13), Docker Compose, Coolify + Traefik + Let's Encrypt, GitHub Actions, GHCR, ClickHouse 24.3.
 
 **Source-of-truth facts (verified against the codebase 2026-06-20):**
-- `vox-foundation/vox` is **PUBLIC** (unlimited free GitHub-hosted minutes); `brbrainerd/fableforge` is **PRIVATE** (2,000 free min/mo).
+- `vox-foundation/vox` is **PUBLIC** (unlimited free GitHub-hosted minutes); `brbrainerd/external-narrative-app` is **PRIVATE** (2,000 free min/mo).
 - Coolify instance: `http://178.156.212.19:8000`. Existing live service: `eval.voxlang.org` (app `COOLIFY_APP_UUID`).
 - Telemetry source today: `C:/Users/Owner/vox-server/vox-server/` (nested crate `vox-server`, bin `vox-server`, lib `vox_server`). Routes: `POST /v1/logs`, `GET /healthz`. Listens `0.0.0.0:4318`. No auth, no boot-migration.
 - `vox_server::schema::gen_ddl()` already emits `CREATE TABLE IF NOT EXISTS events_raw` + `CREATE MATERIALIZED VIEW IF NOT EXISTS …` and `load_taxonomy()` exists → boot-migration is a thin idempotent wrapper.
@@ -749,7 +749,7 @@ Frontmatter + the decision rule + both matrices. Content:
 ```markdown
 ---
 title: "CI/CD Compute Placement Policy"
-description: "Where each CI, CD, and nightly job runs — Hetzner VPS (always-on) vs local self-hosted fleet (CPU/disk/GPU) vs GitHub-hosted (neutral/free) — for vox (public) and FableForge (private), chosen by gating resource."
+description: "Where each CI, CD, and nightly job runs — Hetzner VPS (always-on) vs local self-hosted fleet (CPU/disk/GPU) vs GitHub-hosted (neutral/free) — for vox (public) and external-narrative-app (private), chosen by gating resource."
 category: "CI & Quality"
 status: "current"
 ---
@@ -769,7 +769,7 @@ status: "current"
 
 ## Free-tier economics
 - **vox = PUBLIC** → unlimited free GitHub-hosted minutes. Use hosted for the entire **deploy critical path** (image build, Coolify trigger, Gate-3) so deploys never wait on the workstation. Local fleet only for raw speed / GPU on latency-tolerant heavy jobs.
-- **FableForge = PRIVATE** → 2,000 free min/mo. Keep only the light merge gate + deploy trigger on hosted; push all heavy jobs to the local fleet to conserve minutes.
+- **external-narrative-app = PRIVATE** → 2,000 free min/mo. Keep only the light merge gate + deploy trigger on hosted; push all heavy jobs to the local fleet to conserve minutes.
 
 ## vox placement
 | Tier | Jobs |
@@ -778,7 +778,7 @@ status: "current"
 | Hetzner VPS | deploy triggers + Gate-3 probes, nightly ClickHouse maintenance (TTL/OPTIMIZE, backup→object storage), live-endpoint uptime, link/dep bots |
 | GitHub-hosted | Gate-1 portability build, docker-telemetry/docker-eval image builds, release-* cross-OS, mobile EAS, codeql/scorecard/gitleaks; ci-fallback-hosted.yml = safety valve |
 
-## FableForge placement
+## external-narrative-app placement
 | Tier | Jobs |
 |---|---|
 | Local fleet | nextjs-build-check, e2e-*/stagehand/semantic-vrt, dystopia-core-full-tests, studio-pipeline (GPU), test-coverage |
@@ -863,7 +863,7 @@ These steps are not code; execute them in order and record outcomes. They are ga
 
 - [ ] **Step 1: DNS** — Create an `A` record `telemetry.voxlang.org → 178.156.212.19` (same IP as `eval.voxlang.org`). Verify: `nslookup telemetry.voxlang.org` resolves to the VPS IP.
 
-- [ ] **Step 2: Coolify project** — In Coolify (`http://178.156.212.19:8000`), create a **new project** "Vox Foundation" (separate from "FableForge Production"). This is the decoupling boundary.
+- [ ] **Step 2: Coolify project** — In Coolify (`http://178.156.212.19:8000`), create a **new project** "Vox Foundation" (separate from "external-narrative-app Production"). This is the decoupling boundary.
 
 - [ ] **Step 3: Coolify resource** — Add Resource → **Docker Compose** → source = GitHub `vox-foundation/vox`, branch `main`, compose path `docker/vox-telemetry.compose.yml`. (Coolify reads the compose from the repo; the image is pulled from GHCR per `pull_policy: always`.)
 
@@ -900,7 +900,7 @@ These steps are not code; execute them in order and record outcomes. They are ga
 
 - [ ] **Step 1: Author a VoxLang wrapper** (honors AGENTS.md "no new .ps1/.sh/.py")
 
-It wraps the folded-in `server/telemetry/docker-compose.yml` (the local mirror — ClickHouse + vox-server + Grafana, `full` profile), runs migrations (now automatic on boot), and tails logs. Accepts `up` / `down` / `logs` subcommands, shelling out to `docker compose` via Vox's process API. Document that the local mirror runs **standalone** (not merged into FableForge's compose) — different ports (telemetry `4318/8123/3000` vs FableForge `3210/3211/6791/8200`) so both can run at once.
+It wraps the folded-in `server/telemetry/docker-compose.yml` (the local mirror — ClickHouse + vox-server + Grafana, `full` profile), runs migrations (now automatic on boot), and tails logs. Accepts `up` / `down` / `logs` subcommands, shelling out to `docker compose` via Vox's process API. Document that the local mirror runs **standalone** (not merged into external-narrative-app's compose) — different ports (telemetry `4318/8123/3000` vs external-narrative-app `3210/3211/6791/8200`) so both can run at once.
 
 - [ ] **Step 2: Smoke the wrapper**
 
@@ -963,7 +963,7 @@ git -C C:/Users/Owner/vox commit -m "docs(ci): Vox Coolify service registry + ad
 
 ## Self-Review
 
-**Spec coverage:** ✅ live on Coolify (Phases 2,3,6) · ✅ ClickHouse hosting decision = internal-only container w/ named volume (Section 2 / Task 2.1) · ✅ local mirror (Task 7.1) · ✅ extensible Docker architecture (Task 7.2 template) · ✅ privacy (Task 1.2 bearer + ClickHouse isolation + existing redaction) · ✅ decouple Vox/FableForge (separate Coolify project — Phase 6 Step 2; nothing Rust in FableForge) · ✅ nightly + CI/CD placement for both repos (Phase 4) · ✅ free-tier delegation (Phase 4 economics).
+**Spec coverage:** ✅ live on Coolify (Phases 2,3,6) · ✅ ClickHouse hosting decision = internal-only container w/ named volume (Section 2 / Task 2.1) · ✅ local mirror (Task 7.1) · ✅ extensible Docker architecture (Task 7.2 template) · ✅ privacy (Task 1.2 bearer + ClickHouse isolation + existing redaction) · ✅ decouple Vox/external-narrative-app (separate Coolify project — Phase 6 Step 2; nothing Rust in external-narrative-app) · ✅ nightly + CI/CD placement for both repos (Phase 4) · ✅ free-tier delegation (Phase 4 economics).
 
 **Placeholder scan:** the only intentional "fill-in" is `deploy-telemetry.yml`'s two bash steps, which MUST be copied verbatim from `deploy-hetzner.yml` (Task 3.2 Step 1 note) — this is deliberate reuse of battle-tested code, not a vague placeholder; the step says exactly which job/steps to copy.
 

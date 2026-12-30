@@ -15,7 +15,7 @@ score: 12/12 must-haves verified
 
 | Requirement | Plan | Description | Status | Evidence |
 |-------------|------|-------------|--------|----------|
-| `INTEL-01` | `92-01` | Server-side nightly aggregation (`k >= 20`) + Ed25519 signing of `CommunityIntelligenceBundleV1` | ✓ SATISFIED | `contracts/intelligence/community-intelligence-bundle.v1.schema.json`, `/Users/brbrainerd/dev/vox-ops/crates/vox-ops-intelligence/src/lib.rs`, `crates/vox-orchestrator/src/models/intelligence_bundle.rs` |
+| `INTEL-01` | `92-01` | Server-side nightly aggregation (`k >= 20`) + Ed25519 signing of `CommunityIntelligenceBundleV1` | ✓ SATISFIED | `contracts/intelligence/community-intelligence-bundle.v1.schema.json`, `/workspace/dev/vox-ops/crates/vox-ops-intelligence/src/lib.rs`, `crates/vox-orchestrator/src/models/intelligence_bundle.rs` |
 | `INTEL-02` | `92-01` | Local `vox-orchestrator` `ModelRegistry` Empirical Bayes prior blending (`±15%` max clamp) | ✓ SATISFIED | `crates/vox-orchestrator/src/models/registry.rs` (`apply_community_intelligence_bundle`), `cargo test -p vox-orchestrator --lib -- intelligence_bundle` (2 passed) |
 | `INTEL-03` | `92-02` | CLI (`vox telemetry intelligence {status,sync,inspect}`) and GUI Settings toggle | ✓ SATISFIED | `crates/vox-cli/src/commands/telemetry.rs`, `crates/vox-gui/ui/src/components/surfaces/Settings/SettingsView.tsx` |
 | `INTEL-04` | `92-01` | Zero behavioral penalty when `community_intelligence_enabled = false` | ✓ SATISFIED | `community_intelligence_empirical_bayes_clamps_to_15_pct_and_preserves_offline_equivalence` unit test |
