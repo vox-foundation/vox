@@ -29,7 +29,6 @@ Cost is the median of runner minutes per run, added up over all jobs, and the nu
 | `.github/workflows/differential-gate-nightly.yml` | schedule, workflow_dispatch | Daily, 07:17 UTC. Runs the golden examples in the interpreter and as native code and compares the results. | 20 min; 4/week |
 | `.github/workflows/distribution-parity.yml` | pull_request, push | Path-filtered. Tests of `voxup` that keep the distribution and toolchain contracts in step with the crates. | 6 min; 62/week |
 | `.github/workflows/docker-eval.yml` | schedule, workflow_dispatch | Daily, 03:00 UTC. Builds and pushes the `vox-eval` image. | 66 min; 4/week |
-| `.github/workflows/docker-telemetry.yml` | workflow_dispatch | Builds and pushes the telemetry server image that `docker/vox-telemetry.compose.yml` uses. Dormant. | rare |
 | `.github/workflows/docs-deploy.yml` | push, release, workflow_dispatch | Path-filtered on `main`. Lints the docs, builds the Starlight site, deploys it to GitHub Pages and Cloudflare Pages, and smoke-tests the live site. | 9 min; 29/week |
 | `.github/workflows/docs-drift-refresh.yml` | schedule, workflow_dispatch | Daily, 04:23 UTC. Refreshes the docs freshness ledger, findings and test inventory in a bot PR, and proposes external-link fixes in a separate one. | 18 min; 2/week |
 | `.github/workflows/docs-quality.yml` | pull_request, push | Path-filtered. Doc lint, doctests, tutorial tests, drift gate, internal links, Starlight build and browser checks of the built site. Not required for a merge. | 26 min; 176/week |
