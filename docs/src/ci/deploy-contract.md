@@ -55,7 +55,7 @@ Manual **`workflow_dispatch`** may set **`skip_public_health_probe: true`** only
 
 Live probes should use **`curl`** with default verification (not **`curl -k`**) before declaring production healthy.
 
-**Provisioning:** From a checkout with Coolify credentials in the environment (or resolved via vox-secrets locally), **`vox ci coolify-eval sync-compose`** pushes the composed YAML from **`vox-eval.compose.yml`** to **`PATCH /api/v1/applications/{uuid}`** and can trigger deploy. Optional workflow: **[`.github/workflows/coolify-eval-sync.yml`](../../../.github/workflows/coolify-eval-sync.yml)** (`workflow_dispatch`: discover-only vs sync).
+**Provisioning:** From a checkout with Coolify credentials in the environment (or resolved via vox-secrets locally), **`vox ci coolify-eval sync-compose`** pushes the composed YAML from **`vox-eval.compose.yml`** to **`PATCH /api/v1/applications/{uuid}`** and can trigger deploy. No workflow does this; **`vox ci coolify-eval discover`** only reads.
 
 ## Deploy trigger (Coolify API)
 
@@ -99,23 +99,21 @@ DNS: `voxlang.org` is on **Cloudflare** (nameservers `*.ns.cloudflare.com`).
 Let's Encrypt HTTP-01 challenge reaches the VPS and TLS terminates at Traefik
 (mirrors the eval host).
 
-The telemetry deploy (`.github/workflows/deploy-telemetry.yml`) reuses the **same**
-`COOLIFY_BASE_URL` / `COOLIFY_TOKEN` / `COOLIFY_READ_TOKEN` as eval, plus these
-telemetry-specific GitHub Secrets. They are consumed **directly by the workflow**
-(passed to `vox ci coolify-eval sync-compose --app-uuid …` and to the Gate-3 probe),
-so they do **not** require a `vox-secrets` `SecretId` binding for the deploy path.
+No workflow deploys telemetry. By hand, `vox ci coolify-eval sync-compose --app-uuid …`
+reuses the **same** `COOLIFY_BASE_URL` / `COOLIFY_TOKEN` / `COOLIFY_READ_TOKEN` as eval.
+A deployment also needs these telemetry-specific values:
 
-| GHA Secret Name | Description |
+| Name | Description |
 |---|---|
 | `COOLIFY_TELEMETRY_APP_UUID` | Coolify Docker-Compose app UUID for `telemetry.voxlang.org` (the **Vox Foundation** project — a separate project from eval/FableForge). Passed verbatim as `--app-uuid`. |
 | `VOX_TELEMETRY_INGEST_TOKEN` | Write-only ingest anti-abuse key (Sentry-DSN model — NOT a privacy boundary). Injected as a Coolify **project secret** on the telemetry app AND baked into the client default config. |
 | `CLICKHOUSE_PASSWORD` | ClickHouse password for the telemetry project. Coolify **project secret** only; never internet-routed. |
-| _(optional)_ `COOLIFY_PUBLIC_TELEMETRY_HEALTH_URL` | Overrides `https://telemetry.voxlang.org/healthz` for the Gate-3 public HTTPS + TLS probe. |
+| _(optional)_ `COOLIFY_PUBLIC_TELEMETRY_HEALTH_URL` | Overrides `https://telemetry.voxlang.org/healthz` as the address of the public HTTPS + TLS check. |
 
 > **Follow-up (Phase 7):** when a local `vox telemetry dev` subcommand needs to
 > resolve the app UUID by name, add `SecretId::CoolifyTelemetryAppUuid` to
 > `vox-secrets` (variant + `SecretSpec` + regenerate `contracts/secrets/*.v1.json`).
-> The deploy path does not need it today — the raw GitHub Secret above is sufficient.
+> The deploy path does not need it today: the UUID is passed as an argument.
 
 ### Operator checklist (GitHub Secrets + Coolify UI)
 
