@@ -59,6 +59,13 @@ jobs:
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       # Restore the shared `workspace` cache that cache-seed.yml refreshes on main
       # every 6 h. A cache of this job's own would expire between weekly runs
@@ -149,6 +156,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       # Only `main` WRITES: a PR-scoped cache entry is unreadable from any
       # other ref and evicts the main-scope entries every job restores from

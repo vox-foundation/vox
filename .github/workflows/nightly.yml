@@ -45,8 +45,7 @@ jobs:
     name: Cache warmup + path filter
     # GitHub-hosted (2026-09, hosted-primary CI migration): the self-hosted
     # fleet this job used to require is defunct — see AGENTS.md §Local CI Gate
-    # Tiers. x64 coverage is carried by cross-platform-check, which already
-    # builds x86_64 on GitHub-hosted runners.
+    # Tiers.
     runs-on: ubuntu-latest
     # Cold `cargo build -p vox-cli` on ephemeral runners (no actions/cache hit)
     # routinely exceeds 20m; fail-closed at 40m so downstream gates are not skipped.
@@ -67,6 +66,15 @@ jobs:
       affects_scripts: ${{ steps.affected.outputs.affects_scripts }}
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 
@@ -179,6 +187,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin
@@ -541,6 +556,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin
@@ -694,6 +716,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin
@@ -836,6 +865,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
         uses: ./.github/actions/install-linux-system-deps
         with:
@@ -901,6 +937,13 @@ jobs:
         timeout-minutes: 10
         if: ${{ !cancelled() }}
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin
@@ -1277,6 +1320,13 @@ jobs:
         timeout-minutes: 10
         if: ${{ !cancelled() }}
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin
@@ -1498,6 +1548,13 @@ jobs:
     continue-on-error: ${{ matrix.label == 'macOS' }}
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
         if: ${{ !cancelled() && (runner.os == 'Linux') }}
         uses: ./.github/actions/install-linux-system-deps
@@ -1526,7 +1583,7 @@ jobs:
       # `crates/vox-gui/ui/dist` (frontendDist in tauri.conf.json). That
       # directory is gitignored, so a fresh checkout does not have it and
       # tauri_build::try_build fails on every leg (hosted runners are always
-      # cold). Same pnpm shape as gui-cross-build.yml.
+      # cold).
       - uses: pnpm/action-setup@v6
         with:
           version: 11
@@ -1590,6 +1647,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: pnpm/action-setup@v6
         with:
           version: 11
@@ -1613,6 +1677,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
         uses: ./.github/actions/install-linux-system-deps
@@ -1648,6 +1719,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -1671,6 +1749,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - name: docker compose config (mesh example)
         run: docker compose -f examples/mesh-compose.yml config
         timeout-minutes: 90
@@ -1683,6 +1768,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - name: docker build default image
         run: docker build -t vox:ci-smoke .
         timeout-minutes: 90
@@ -1702,6 +1794,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
@@ -1750,6 +1849,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - uses: ./.github/actions/install-linux-system-deps
 
@@ -1844,6 +1950,13 @@ jobs:
             browser: firefox
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: pnpm/action-setup@v6
         with:
           version: 11
@@ -1879,6 +1992,13 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
       - name: Download review bundles
@@ -1953,6 +2073,13 @@ jobs:
           - vox-openclaw-runtime
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
         # No per-leg cache-key-suffix: it gave each crate its own cache entry,
@@ -1975,6 +2102,13 @@ jobs:
         timeout-minutes: 10
         if: ${{ !cancelled() }}
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
         with:
@@ -2040,6 +2174,13 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/setup-rust
         with:
           cache: "false"
@@ -2064,6 +2205,7 @@ jobs:
       CUDA_COMPUTE_CAP: "80"
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -2109,13 +2251,20 @@ jobs:
 
   compile-suite-smokes:
     name: Compile-suite codegen smokes (native-binary + desktop Tauri)
-    # Moved from compile-matrix.yml's PR lane: two release builds for the native-binary
-    # workspace plus a cold `cargo tauri build` for the desktop app cannot fit that
-    # lane's 30-min cap (it timed out on nearly every PR).
+    # Nightly only: two release builds for the native-binary
+    # workspace plus a cold `cargo tauri build` for the desktop app cannot fit the
+    # 30-min cap of PR jobs.
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/setup-rust
         with:
           cache: "false"   # Swatinem below is the only Rust cache

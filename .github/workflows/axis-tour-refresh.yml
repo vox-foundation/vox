@@ -33,6 +33,16 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        timeout-minutes: 3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -95,7 +105,8 @@ jobs:
 
       - name: Recapture, re-encode and re-stamp the tour
         if: steps.drift.outputs.drift == 'true'
-        run: ./target/debug/vox run scripts/docs/refresh-axis-tour.vox
+        # --interp: the default "auto" mode took this script for an app and tried to bundle it.
+        run: ./target/debug/vox run --interp scripts/docs/refresh-axis-tour.vox
 
       - name: Stage screenshots only and open draft PR (never auto-merge)
         if: steps.drift.outputs.drift == 'true'

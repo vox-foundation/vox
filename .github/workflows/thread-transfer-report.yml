@@ -26,6 +26,18 @@ jobs:
     steps:
       - name: Checkout trusted publisher
         uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            contracts/reports
+            .github/workflows
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |

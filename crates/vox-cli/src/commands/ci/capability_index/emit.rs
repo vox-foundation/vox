@@ -88,17 +88,12 @@ pub(crate) fn llms_compact(index: &CapabilityIndex) -> String {
             count_kind(index, &d.id, RowKind::Surface),
         ));
     }
-    // CLI surface links the hand-written reference: the Starlight slug of
-    // `cli-command-surface.generated.md` is unverified (RESEARCH A2).
+    // No voxlang.org links here: `llms-verified --write` cannot move a line in a generated
+    // block to "Needs review", so a drifting page would fail the drift refresh. The reference
+    // links are curated in llms.txt instead.
     out.push_str(&format!(
-        "\n- [MCP tool reference]({}): every MCP tool, its schema and contract\n\
-         - [GUI navigation]({}): desktop app surfaces and how to reach them\n\
-         - [CLI reference]({}): all `vox` subcommands\n\
-         - [Capability index JSON]({INDEX_URL}): the machine-readable index this section is generated from\n\
+        "\n- [Capability index JSON]({INDEX_URL}): the machine-readable index this section is generated from\n\
          \n{QUERY_HINT}\n",
-        site_url("docs/src/reference/mcp-tool-registry-contract.md"),
-        site_url("docs/src/reference/gui-navigation.md"),
-        site_url("docs/src/reference/cli.md"),
     ));
     out
 }
@@ -494,12 +489,13 @@ mod tests {
     }
 
     #[test]
-    fn compact_region_links_mcp_and_gui() {
+    fn compact_region_counts_without_site_links() {
         let s = llms_compact(&fixture());
+        assert!(
+            !s.contains("voxlang.org"),
+            "site link in generated block:\n{s}"
+        );
         for needle in [
-            "reference/mcp-tool-registry-contract/",
-            "reference/gui-navigation/",
-            "reference/cli/",
             "vox_capability_explain",
             "- Compiler: 1 CLI commands, 2 MCP tools, 0 GUI surfaces",
             "- Mesh: 1 CLI commands, 0 MCP tools, 1 GUI surfaces",

@@ -55,9 +55,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 
@@ -99,8 +108,7 @@ jobs:
       - name: Install Linux Dependencies
         if: runner.os == 'Linux'
         # libasound2-dev: vox-gui's cpal mic-capture (desktop speech-to-text) pulls
-        # alsa-sys, whose build script needs the ALSA dev headers (see the same
-        # note in gui-cross-build.yml — this workflow was missing it).
+        # alsa-sys, whose build script needs the ALSA dev headers.
         uses: ./.github/actions/install-linux-system-deps
         with:
           extra-packages: libappindicator3-dev librsvg2-dev patchelf libasound2-dev
@@ -269,6 +277,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - uses: actions/download-artifact@v8
         with:

@@ -1,4 +1,4 @@
-//! Local smoke for `vox compile` wiring — mirrors `.github/workflows/compile-matrix.yml`.
+//! Local smoke for `vox compile` wiring.
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -43,7 +43,7 @@ fn try_compile_help_via_binary(repo_root: &Path, exe: &Path) -> Option<std::proc
 ///
 /// - **Preferred:** run an existing `vox` binary (`current_exe`, then `target/{debug,release}/vox`)
 ///   so Windows dev shells avoid `cargo run` relinking while `vox.exe` is locked.
-/// - **Fallback:** `cargo run -p vox-cli -- compile --help` — matches `.github/workflows/compile-matrix.yml`.
+/// - **Fallback:** `cargo run -p vox-cli -- compile --help`.
 pub fn run(repo_root: &Path) -> Result<()> {
     for exe in compile_help_candidates(repo_root) {
         if let Some(status) = try_compile_help_via_binary(repo_root, &exe)

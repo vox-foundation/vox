@@ -46,9 +46,18 @@ jobs:
             runs_on: '["windows-latest"]'
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 0
 

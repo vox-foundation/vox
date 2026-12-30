@@ -398,7 +398,7 @@ pub enum CiCmd {
     /// `cargo check -p vox-cli` for each supported feature set.
     #[command(name = "feature-matrix")]
     FeatureMatrix,
-    /// Smoke `vox compile --help` via `cargo run -p vox-cli` (cross-host parity with `compile-matrix.yml`).
+    /// Smoke `vox compile --help` via `cargo run -p vox-cli`.
     #[command(name = "compile-matrix")]
     CompileMatrix,
     /// Scan `vox-deprecated-since` markers and fail when `retire-by` semver is <= the workspace version.
@@ -1163,26 +1163,21 @@ pub enum CiCmd {
         #[arg(long)]
         measure: bool,
     },
-    /// Plan (and short-circuit) CI gates for the merge-base diff using
-    /// `contracts/ci/changed-path-owners.v1.yaml` (t3code `check:changed` analog).
-    /// Inert-only diffs exit 0 without spawning cargo.
+    /// The one check before a push: the fast pre-push tier, then clippy and tests for the
+    /// crates with changed files, then the related UI tests. It also prints what CI will test,
+    /// which is usually more. With no changed files it runs nothing.
     #[command(name = "check-changed")]
     CheckChanged {
         /// Compare against merge-base with this ref (default `origin/main`).
         #[arg(long, default_value = "origin/main")]
         base: String,
-        /// Print the owner/gate plan only; never spawn cargo.
+        /// Print the commands and run nothing.
         #[arg(long)]
         dry_run: bool,
-        /// Newline-delimited changed paths (skip git). Relative to repo root.
+        /// Select crates and UI tests from this list (one path per line, relative to the repo
+        /// root). The fast tier still compares with `--base`.
         #[arg(long)]
         changed: Option<std::path::PathBuf>,
-        /// Override path-owners contract.
-        #[arg(long)]
-        owners: Option<std::path::PathBuf>,
-        /// Write `inert` / `owners` / `file_count` for GitHub Actions `$GITHUB_OUTPUT`.
-        #[arg(long)]
-        github_output: Option<std::path::PathBuf>,
     },
     /// Fail-closed parse of `.github/VOUCHED.td` (t3code vouch trust list).
     #[command(name = "vouched-parse")]

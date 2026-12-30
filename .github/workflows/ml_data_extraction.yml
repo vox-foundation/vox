@@ -1,3 +1,4 @@
+# Kept although nothing runs it: training needs a GPU runner, and none is registered.
 name: ML Pipeline
 
 env:
@@ -74,6 +75,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          fetch-depth: 2   # need HEAD^ for diff
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
         with:
           fetch-depth: 2   # need HEAD^ for diff
 
@@ -235,6 +245,13 @@ jobs:
       VCS_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
 
       - name: Download training data
         uses: actions/download-artifact@v8

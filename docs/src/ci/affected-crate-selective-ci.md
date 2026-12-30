@@ -97,7 +97,7 @@ A run without test jobs (no crate reads the change, or a failed `build` job) has
 ## Future work
 
 - **F1:** Decide on the narrow rule once 30 PRs are recorded.
-- **F3:** ✅ `vox ci check-changed` + `contracts/ci/changed-path-owners.v1.yaml` (v5.4 Phase 301).
+- **F3:** ✅ `vox ci check-changed` uses the same selection code as CI.
 - **F4:** Complete `pr_scope` on all CI checks.
 - **F5:** Update `rcicd-coverage-cost-matrix-2026.md`.
 
@@ -116,6 +116,6 @@ Transfer-budget CI artifact: `vox ci transfer-budget-report` writes
 ## Local parity
 
 - `vox ci affected-crates --changed <file>` — same closure as CI.
-- `vox ci check-changed [--base origin/main] [--dry-run] [--changed <list>]` — t3code `check:changed` analog over `contracts/ci/changed-path-owners.v1.yaml`. Inert-only diffs (e.g. `.planning/**`) exit 0 without spawning cargo; non-inert diffs print owners/gates and optional `$GITHUB_OUTPUT` (`inert`/`owners`/`file_count`).
+- `vox ci check-changed [--base origin/main] [--dry-run] [--changed <list>]` — the one command before a push. It runs the fast tier, then clippy and tests for the crates with changed files, then `vitest related` for changed UI sources. It prints how many crates CI will test; that is usually more, because CI adds dependents and readers. An older installed `vox` gives a warning, not a refusal.
 - `vox ci pre-push --full --since origin/main` — mirrors PR scope (note: pre-push may use a broader fallback for docs/scripts locally).
 - `vox ci pre-push --full --with-coverage --include-slow` — broader than the merge queue; closest to nightly.

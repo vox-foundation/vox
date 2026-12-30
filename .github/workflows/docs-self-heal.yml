@@ -59,6 +59,17 @@ jobs:
       promotion_eligible: ${{ steps.golden_eval.outputs.promotion_eligible }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        timeout-minutes: 3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -226,6 +237,17 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        timeout-minutes: 3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -263,6 +285,10 @@ jobs:
 
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
+
+      # The checkout is a detached SHA, so the draft-PR base `main` has no local ref.
+      - name: Create local main for draft-PR worktrees
+        run: git rev-parse --verify -q main || git branch main origin/main
 
       - name: Hydrate prior bot-metrics.v1.json from bot/docs-self-heal-state (bounded)
         shell: bash

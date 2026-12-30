@@ -134,7 +134,7 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: doctest-md --> Doctests (`vox-doc-pipeline`, `vox ci doctest-md --strict`) | ` ```vox ` fences that do not compile (`// vox:skip` opts out) | pre-push fast, pre-push complete, docs-quality.yml | report |
 | <!-- gate: facet-backlog --> KB facet backlog ratchet | Backlog growth in `kb-facet-backlog.v1.yaml` | pre-push fast, pre-push complete | report (shrink-only) |
 | <!-- gate: mermaid-ratchet --> Legacy-Mermaid ratchet (`vox-doc-pipeline --mermaid-lint`) | Legacy Mermaid baseline growth across `docs/src` | pre-push fast, pre-push complete, docs-quality.yml | report (shrink-only) |
-| <!-- gate: ssot-drift --> `vox ci ssot-drift` | Any generated artifact out of date (~40 stages, `ssot_drift_stages()`); reports every failing stage in one run; `ssot_regen_parity` fails when `scripts/ssot-regen.vox` or the lefthook retry diverge from the table | pre-push fast, pre-push complete, ci.yml | fix locally / report in CI |
+| <!-- gate: ssot-drift --> `vox ci ssot-drift` | Any generated artifact out of date (~40 stages, `ssot_drift_stages()`); reports every failing stage in one run; `ssot_regen_parity` fails when `scripts/ssot-regen.vox` diverges from the table | pre-push fast, pre-push complete, ci.yml | fix locally / report in CI |
 | <!-- gate: ssot-autoregen --> `ssot-autoregen` job | Same drift on a PR | ci.yml (same-repo) | **fix** (bot commit) |
 | <!-- gate: check-links --> `vox ci check-links` | Broken internal Markdown links; a missing `docs/src` or target is an error; expired, unneeded or unused allowlist entries fail | pre-push fast, pre-push complete, docs-quality.yml | report |
 | <!-- gate: starlight-links --> `starlight-links-validator` | Broken internal links and hashes in the built site | docs-quality.yml, docs-deploy.yml | report (fatal) |
@@ -142,7 +142,7 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: check-drift --> `vox audit docs --check-drift` | New freshness deficits on reader-facing `status: current` pages | docs-quality.yml | report |
 | <!-- gate: retired-symbol-check --> Retired-symbol check | Prose using symbols in `contracts/documentation/retired-symbols.v1.yaml`; `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `copilot-instructions.md` and `.cursor/rules` are mandatory inputs | pre-push complete, nightly.yml | report |
 | <!-- gate: canonical-map-verify --> `canonical-map-verify` | A second canonical doc for a registered domain | pre-push complete, docs-quality.yml | report |
-| <!-- gate: sync-ignore-files --> `sync-ignore-files --verify` | Derived ignore files drifted from `.voxignore` | pre-push fast, pre-push complete, ci.yml | report (pre-push fallback regenerates) |
+| <!-- gate: sync-ignore-files --> `sync-ignore-files --verify` | Derived ignore files drifted from `.voxignore` | pre-push fast, pre-push complete, ci.yml | report (the message names the repair command) |
 | <!-- gate: playwright-docs --> Build-output Playwright specs (`docs-astro/tests/build-output/`) | Alerts, archive exclusion, dates, honesty, links, `llms.txt`, repo mounts | docs-quality.yml | report |
 | <!-- gate: frontmatter-governance-parity --> `frontmatter_governance_parity.rs` | Governance page and lint rules disagree | cargo test -p vox-arch-check | report |
 | <!-- gate: overlay-parity --> Overlay parity (`overlay_parity` ssot-drift stage) | An overlay line contradicting a claim in `contracts/documentation/overlay-claims.v1.yaml`; a claim whose `AGENTS.md` anchor vanished; a missing overlay file | ssot-drift, pre-push fast, ci.yml | report |
@@ -152,9 +152,9 @@ Legend: **fix** rewrites the drift automatically; **report** fails or warns and 
 | <!-- gate: docs-self-heal --> Guarded Tier-2 OpenWiki claim verification & self-heal Draft PRs (`docs-self-heal.yml` + `scripts/docs-fix-drafts.vox`) | Bounded Clavis-backed (`VOX_SECRETS_BACKEND=env_only`) NLI claim verification (`llm-verify-cache.v1.json`), PR outcome reconciliation (`bot-metrics.v1.json`), and `<= 3` human-reviewed `bot/doc-self-heal-*` section-rewrite Draft PRs gated by `run_self_heal_bot_check` | docs-self-heal.yml (daily) | draft PRs only (never auto-merged) |
 | <!-- gate: docs-system-parity --> Docs-system SSOT parity (`docs_system_parity` ssot-drift stage) | §4 gate rows, `Where it runs` targets/workflows, `GATE_PROBES` code anchors, and closed-gap status in `docs-system-ssot.md` | ssot-drift, pre-push fast, ci.yml | report |
 
-The pre-push hook (`lefthook.yml` → `vox ci pre-push`) retries once after regenerating fmt,
-line endings, ignore files, GUI/capability/plugin syncs, and crate API docs (checked against
-`ssot_drift_stages()` by `ssot_regen_parity`). Git hooks never build and never run generators
+The pre-push hook (`lefthook.yml` → `vox ci pre-push`) runs the fast tier once. The tier repairs
+formatting, line endings and each stale file that has an auto-repair in `ssot_drift_stages()`; a
+failure that remains names the command that fixes it. Git hooks never build and never run generators
 that need a fresh `vox`.
 
 ## 5. Agent-facing surfaces

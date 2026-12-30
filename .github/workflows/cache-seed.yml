@@ -29,6 +29,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true   # retried below
+      - name: Retry actions/checkout
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 3
       - uses: ./.github/actions/install-linux-system-deps
         with:
           extra-packages: libasound2-dev   # superset, so the cached .debs also cover ci.yml's ui job

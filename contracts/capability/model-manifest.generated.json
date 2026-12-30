@@ -6299,7 +6299,7 @@
       ],
       "implicit": false,
       "title": "Ci Compile-matrix",
-      "description_model": "CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo (matches compile-matrix workflow)",
+      "description_model": "CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo",
       "side_effect_class": "spawns_process",
       "curated": true
     },
