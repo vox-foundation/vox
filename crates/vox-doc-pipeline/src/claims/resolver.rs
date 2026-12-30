@@ -3251,6 +3251,25 @@ mod tests {
     }
 
     #[test]
+    fn env_vars_given_to_a_compose_service_resolve() {
+        let (root, _) = ignore_repo("compose-env", false);
+        fs::create_dir_all(root.join("docker")).unwrap();
+        fs::write(
+            root.join("docker/app.compose.yml"),
+            "services:\n  app:\n    environment:\n      VOX_COMPOSE_ONLY_TOKEN: ${VOX_COMPOSE_ONLY_TOKEN}\n",
+        )
+        .unwrap();
+        let reg = GroundTruthRegistry::load(&root).expect("load ground truth");
+        let status = |ev: &str| {
+            reg.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev))
+                .status
+        };
+        assert_eq!(status("VOX_COMPOSE_ONLY_TOKEN"), ResolutionStatus::Resolved);
+        assert_eq!(status("VOX_NOT_IN_COMPOSE"), ResolutionStatus::Missing);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn external_deps_prelude_reexports_and_live_env_vars_resolve() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -3289,11 +3308,7 @@ mod tests {
             ResolutionStatus::Missing
         );
 
-        for ev in [
-            "VOX_INFERENCE_PRIVACY",
-            "VOX_BROKER_RESERVED_SLOTS",
-            "VOX_TELEMETRY_INGEST_TOKEN",
-        ] {
+        for ev in ["VOX_INFERENCE_PRIVACY", "VOX_BROKER_RESERVED_SLOTS"] {
             let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev));
             assert_eq!(
                 r.status,
