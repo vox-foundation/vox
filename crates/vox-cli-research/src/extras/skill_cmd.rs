@@ -1,4 +1,4 @@
-//! Clap surface for `vox skill` (ARS + local registry; requires `--features ars`).
+//! Clap surface for `vox skill` (ARS + local registry), in every build of `vox`.
 
 use std::path::PathBuf;
 

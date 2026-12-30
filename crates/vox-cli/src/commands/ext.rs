@@ -10,7 +10,6 @@ pub enum ExtCmd {
         cmd: crate::commands::extras::ludus_cli::LudusCli,
     },
     /// ARS skill registry + promote / context
-    #[cfg(feature = "ars")]
     Skill {
         #[command(subcommand)]
         cmd: crate::commands::extras::skill_cmd::SkillCmd,
@@ -59,7 +58,6 @@ pub async fn run(cmd: ExtCmd) -> Result<()> {
         ExtCmd::Ludus { cmd } => {
             crate::cli_dispatch::run_ars_cmd(crate::latin_cmd::ArsCmd::Ludus { cmd }).await
         }
-        #[cfg(feature = "ars")]
         ExtCmd::Skill { cmd } => {
             crate::cli_dispatch::run_ars_cmd(crate::latin_cmd::ArsCmd::Skill { cmd }).await
         }

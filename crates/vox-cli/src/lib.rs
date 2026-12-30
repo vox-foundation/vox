@@ -392,7 +392,6 @@ pub enum Cli {
         cmd: crate::commands::extras::snippet_cli::SnippetCli,
     },
     /// ARS skill registry + promote / context (`vox skill`).
-    #[cfg(feature = "ars")]
     Skill {
         #[command(subcommand)]
         cmd: crate::commands::extras::skill_cmd::SkillCmd,

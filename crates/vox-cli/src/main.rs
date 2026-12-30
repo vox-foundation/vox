@@ -34,7 +34,7 @@
 //! | `vox codex verify \| export-legacy \| import-legacy \| cutover \| import-orchestrator-memory \| import-skill-bundle \| socrates-metrics \| socrates-eval-snapshot` | `commands::codex` |
 //! | `vox openclaw …` | `commands::openclaw` (needs `--features ars`) |
 //! | `vox snippet …` / `vox share …` | `commands::extras` |
-//! | `vox skill …` | `commands::extras::skill_cmd` (needs `--features ars`) |
+//! | `vox skill …` | `commands::extras::skill_cmd` |
 //! | `vox ludus …` | `commands::extras::ludus_cli` (needs `--features extras-ludus`) |
 //! | `vox stub-check …` | `commands::stub_check` (needs `--features stub-check`) |
 //! | `vox architect …` | `commands::diagnostics::tools::architect` (needs `--features stub-check` and/or `codex`) |

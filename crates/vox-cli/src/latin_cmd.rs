@@ -64,7 +64,6 @@ pub enum ArsCmd {
         cmd: crate::commands::extras::share_cli::ShareCli,
     },
     /// ARS skill registry + promote / context
-    #[cfg(feature = "ars")]
     Skill {
         #[command(subcommand)]
         cmd: crate::commands::extras::skill_cmd::SkillCmd,

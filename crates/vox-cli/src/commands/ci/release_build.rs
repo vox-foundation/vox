@@ -1,3 +1,4 @@
+use crate::commands::toolchain_upgrade::extract_binary;
 use crate::utils::release_artifacts::{
     artifact_filename as release_artifact_filename, checksum_line, is_windows_target,
     package_tar_gz, package_zip, sha256_file,
@@ -70,6 +71,8 @@ pub fn run(
             executable_name(target),
             "vox",
         )?;
+        // Before the checksum: a broken archive is deleted and must not be listed.
+        smoke_packaged_vox(&out_dir_abs.join(&artifact_name), target, repo_root)?;
         let digest = sha256_file(&out_dir_abs.join(&artifact_name))?;
         checksum_lines.push(checksum_line(&digest, &artifact_name));
     }
@@ -123,6 +126,27 @@ pub fn run(
     println!("  target: {target}");
     println!("  package: {:?}", package);
     println!("  checksums: {}", checksums.display());
+    Ok(())
+}
+
+/// Run the release smoke on `vox` as a user gets it: unpacked from the finished
+/// archive the way `vox upgrade` unpacks it. On failure the archive is deleted.
+fn smoke_packaged_vox(archive: &Path, target: &str, repo_root: &Path) -> Result<()> {
+    let smoke = || -> Result<()> {
+        let unpacked = tempfile::tempdir().context("temp dir to unpack into")?;
+        let bin = executable_name(target);
+        extract_binary(archive, unpacked.path(), bin)?;
+        // No chmod: an archive that lost the executable bit must fail here.
+        super::release_smoke::smoke_vox_binary(&unpacked.path().join(bin), repo_root)
+    };
+    if let Err(error) = smoke() {
+        let mut failure = format!("release smoke failed for {target}: {}", archive.display());
+        if let Err(remove) = fs::remove_file(archive) {
+            failure.push_str(&format!(" (and it could not be deleted: {remove})"));
+        }
+        return Err(error.context(failure));
+    }
+    println!("release-smoke: OK vox {target}");
     Ok(())
 }
 
@@ -233,7 +257,68 @@ mod tests {
     use crate::utils::release_artifacts::artifact_filename;
     use vox_bounded_fs::read_utf8_path_capped;
 
-    use super::{checksum_line, executable_name, plugin_executable_name, validate_release_target};
+    use super::{
+        checksum_line, executable_name, package_tar_gz, plugin_executable_name, smoke_packaged_vox,
+        validate_release_target,
+    };
+
+    /// Archive a text file under `member`, run the packaged smoke, and return
+    /// its error. The archive must be gone and named in the error.
+    fn smoke_a_bad_archive(member: &str) -> String {
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = tempfile::tempdir().expect("tmp");
+        let text = dir.path().join("text");
+        std::fs::write(&text, "not a program\n").expect("write");
+        let target = "x86_64-unknown-linux-gnu";
+        let archive = dir.path().join("vox-bad.tar.gz");
+        package_tar_gz(&text, &archive, member).expect("pack");
+
+        let err = smoke_packaged_vox(&archive, target, &repo_root).expect_err("bad archive");
+        assert!(!archive.exists(), "a failed archive must be deleted");
+        let err = format!("{err:#}");
+        assert!(
+            err.contains(target) && err.contains("vox-bad.tar.gz"),
+            "{err}"
+        );
+        err
+    }
+
+    #[test]
+    fn packaged_smoke_rejects_a_vox_that_does_not_run() {
+        let err = smoke_a_bad_archive("vox");
+        assert!(err.contains("could not run"), "{err}");
+    }
+
+    #[test]
+    fn packaged_smoke_rejects_an_archive_without_vox() {
+        let err = smoke_a_bad_archive("other");
+        assert!(
+            !err.contains("could not run"),
+            "nothing was unpacked: {err}"
+        );
+    }
+
+    /// The smoke runs after the `vox` archive exists and before its checksum line.
+    #[test]
+    fn vox_archive_is_smoked_before_its_checksum() {
+        let code = include_str!("release_build.rs")
+            .split("\nmod tests {")
+            .next()
+            .expect("non-test part");
+        let vox_step = code
+            .split_once("if want_vox {")
+            .and_then(|(_, rest)| rest.split_once("if want_mens {"))
+            .expect("the vox step of run")
+            .0;
+        let at = |call: &str| {
+            vox_step
+                .find(call)
+                .unwrap_or_else(|| panic!("{call} is not in the vox step"))
+        };
+        assert!(at("build_and_package_binary(") < at("smoke_packaged_vox("));
+        assert!(at("smoke_packaged_vox(") < at("sha256_file("));
+        assert!(at("smoke_packaged_vox(") < at("checksum_line("));
+    }
 
     #[test]
     fn unsupported_target_errors() {
