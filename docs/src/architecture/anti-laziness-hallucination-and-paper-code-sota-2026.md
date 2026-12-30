@@ -50,7 +50,7 @@ Autoregressive LLMs minimize local token cross-entropy conditioned on their cont
   - Functions called **exclusively** inside `#[cfg(test)]` (with zero production call sites in the crate) are flagged as `paper_code_symbols` (`[PAPER CODE WARNING: fn <name> is only referenced in #[cfg(test)] and has 0 production call sites]`).
 
 ### 2.2 Pillar 2: Sub-Millisecond Hollow-Body, Stub & Placeholder Gate (`HOLLOW-GATE` — Phase 184)
-- **Mechanism (`detect_hollow_and_stub_bodies` in `zero_paper_and_ratchet.rs`)**
+- **Mechanism (`detect_hollow_and_stub_bodies` in `zero_paper_and_ratchet.rs`)**:
   - Inspects production function bodies at write time (`PreToolUse`) for:
     - Trivial default returns on non-constructor functions: `Ok(())`, `Ok(Default::default())`, `Default::default()`, `Vec::new()`, `String::new()`, `None`, `Ok(true)`.
     - Deferred execution markers: `todo!()`, `unimplemented!()`, `// TODO`, `// FIXME`, `// HACK`, `/* stub */`, `// implement later`.

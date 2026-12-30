@@ -12,7 +12,7 @@ authorship_model: "gemini-3.1-pro"
 # Vox Axis v7.2 Visual Audit, Photorealistic Diegetic FX & Multi-Resolution CV Flywheel SSOT
 
 <!-- kb:summary -->
-Defines the computer-vision audit findings, layout invariants, and modular rendering architecture for Vox Axis Milestone v7.2 across the `SURFACE_REGISTRY` entries (`gamify`, `harness`, `harness-health`, `vox-search`, `scientia`, and the `add` group). Specifies hero screenshot generation at a crop of 752×250 pixels with output widths of 752 and 1504 px, and tour documentation images at 1280×800. Enforces responsive layouts targeting a minimum hero crop width of 752 px.
+Defines the computer-vision audit findings, layout invariants, and modular rendering architecture for Vox Axis Milestone v7.2 across all 33 `SURFACE_REGISTRY` views and all 14 Chat dock panels. Establishes the reusable `PhotorealisticCanvasFx` compositing stage for perspective-integrated Roman legionaries, sunlit crepuscular rays, multi-octave water caustics, and torch pools; mandates edge-to-edge panel-filling SVG/canvas telemetry charts; and enforces zero-clipping responsive layouts down to `900x600`.
 <!-- /kb:summary -->
 
 ## 1. Scope & Computer-Vision Defect Taxonomy
