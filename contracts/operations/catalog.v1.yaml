@@ -2977,7 +2977,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3005,7 +3005,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3033,7 +3033,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3061,7 +3061,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3089,7 +3089,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3117,7 +3117,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3145,7 +3145,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3173,7 +3173,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3201,7 +3201,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3229,7 +3229,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3257,7 +3257,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3285,7 +3285,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3313,7 +3313,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -3341,7 +3341,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17835,7 +17835,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17864,7 +17864,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17893,7 +17893,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17922,7 +17922,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17951,7 +17951,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -17980,7 +17980,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18009,7 +18009,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18038,7 +18038,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18067,7 +18067,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18096,7 +18096,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18125,7 +18125,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18154,7 +18154,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18183,7 +18183,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -18212,7 +18212,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20340,7 +20340,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20368,7 +20368,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20396,7 +20396,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20424,7 +20424,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20452,7 +20452,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20480,7 +20480,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20508,7 +20508,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20536,7 +20536,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20564,7 +20564,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20592,7 +20592,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20620,7 +20620,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20648,7 +20648,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20676,7 +20676,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -20704,7 +20704,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -26050,7 +26050,7 @@ operations:
     status: active
     latin_ns: null
     handler_rust: commands::mcp::run
-    feature_gate: mcp-server
+    feature_gate: null
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
@@ -37052,7 +37052,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: commands::extras::skill_cmd
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
@@ -37083,7 +37083,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37110,7 +37110,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37137,7 +37137,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37168,7 +37168,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37195,7 +37195,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37226,7 +37226,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37257,7 +37257,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37288,7 +37288,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37336,7 +37336,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37388,7 +37388,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37419,7 +37419,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37446,7 +37446,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
@@ -37477,7 +37477,7 @@ operations:
     status: active
     latin_ns: ars
     handler_rust: null
-    feature_gate: ars
+    feature_gate: null
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
