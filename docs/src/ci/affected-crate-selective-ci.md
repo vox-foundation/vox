@@ -102,7 +102,6 @@ A run without test jobs (no crate reads the change, or a failed `build` job) has
 - **F1:** Decide on the narrow rule once 30 PRs are recorded.
 - **F3:** ✅ `vox ci check-changed` uses the same selection code as CI.
 - **F4:** Complete `pr_scope` on all CI checks.
-- **F5:** Update `rcicd-coverage-cost-matrix-2026.md`.
 
 
 ## Weighted sharding (`--shards`)
