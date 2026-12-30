@@ -2653,7 +2653,7 @@ mod queue_scope {
         );
         assert_eq!(
             needs(&ci["jobs"]["gate"]),
-            ["build", "linux", "tests", "ui", "gui-rust"]
+            ["build", "linux", "tests", "ui", "gui-rust", "metal"]
         );
 
         // The nightly run covers what the queue skips.
@@ -2773,6 +2773,87 @@ mod queue_scope {
         for file in ["docs/src/a.md", "Vox.toml.md", "crates/vox-db/src/lib.rs"] {
             assert!(!filter.is_match(file), "{file}");
         }
+    }
+
+    const METAL_PLUGIN: &str = "vox-plugin-mens-candle-metal";
+
+    /// A patched folder that the Metal plugin builds with starts the macOS job.
+    #[test]
+    fn metal_is_due_for_every_patch_the_plugin_builds_with() {
+        let doc = parse(CI);
+        let step = step(&doc["jobs"]["build"], "Metal inputs changed?");
+        assert_eq!(step["id"].as_str(), Some("metal"));
+        let script = step["run"].as_str().unwrap();
+        assert!(script.contains("/tmp/changed.txt"));
+        let answer = |changed: Option<&str>| {
+            let dir = tempfile::tempdir().unwrap();
+            let (list, out) = (dir.path().join("changed"), dir.path().join("out"));
+            if let Some(text) = changed {
+                std::fs::write(&list, text).unwrap();
+            }
+            let script = script.replace("/tmp/changed.txt", list.to_str().unwrap());
+            let status = std::process::Command::new("bash")
+                .args(["--noprofile", "--norc", "-eo", "pipefail", "-c", &script])
+                .env("GITHUB_OUTPUT", &out)
+                .status()
+                .unwrap();
+            assert!(status.success(), "{changed:?}");
+            std::fs::read_to_string(out).unwrap()
+        };
+
+        let patches: Vec<String> = vox_cli_ci::reader_map::ROWS
+            .iter()
+            .filter(|(key, readers, _)| {
+                key.starts_with("patches/") && readers.contains(&METAL_PLUGIN)
+            })
+            .map(|(key, _, _)| format!("{key}/src/lib.rs"))
+            .collect();
+        assert!(patches.len() >= 4, "{patches:?}");
+        let own = [
+            ".github/workflows/ci.yml",
+            ".github/actions/setup-rust/action.yml",
+        ];
+        for file in patches.iter().map(String::as_str).chain(own) {
+            let list = format!("docs/a.md\n{file}\n");
+            assert_eq!(answer(Some(&list)), "metal=true\n", "{file}");
+        }
+        for file in [
+            "patches/aegis-0.9.8/src/lib.rs",
+            "docs/a.md",
+            ".github/actions/install-linux-system-deps/action.yml",
+            "crates/vox-db/src/lib.rs",
+        ] {
+            let list = format!("{file}\n");
+            assert_eq!(answer(Some(&list)), "metal=false\n", "{file}");
+        }
+        // Without a list nobody knows, so the job runs.
+        assert_eq!(answer(None), "metal=true\n");
+        assert_eq!(answer(Some("")), "metal=true\n");
+    }
+
+    #[test]
+    fn metal_job_compiles_the_plugin_on_macos_when_due() {
+        let doc = parse(CI);
+        assert_eq!(
+            doc["jobs"]["build"]["outputs"]["metal"].as_str(),
+            Some("${{ steps.metal.outputs.metal }}")
+        );
+        let job = &doc["jobs"]["metal"];
+        assert_eq!(needs(job), ["build"]);
+        assert_eq!(
+            job["if"].as_str(),
+            Some("needs.build.outputs.metal != 'false'")
+        );
+        assert_eq!(job["runs-on"].as_str(), Some("macos-latest"));
+        assert!(job["continue-on-error"].is_null());
+        let runs: Vec<&str> = job["steps"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["run"].as_str())
+            .collect();
+        let check = format!("cargo check --all-targets -p {METAL_PLUGIN} --locked");
+        assert_eq!(runs, [check]);
     }
 
     #[test]
@@ -3409,15 +3490,32 @@ for f in $FILES; do echo built > "$2/$f"; done
                 ]
             };
 
-            fn wrong_gate_answers(script: &str) -> Vec<[&'static str; 6]> {
+            /// (result of `metal`, is it due?, may the PR merge?), with every other job green.
+            const METAL_CASES: [(&str, &str, bool); 8] = [
+                ("skipped", "false", true),
+                ("success", "true", true),
+                ("skipped", "true", false),
+                ("failure", "true", false),
+                ("cancelled", "true", false),
+                ("failure", "false", false),
+                ("skipped", "", false),
+                ("", "", false),
+            ];
+
+            fn wrong_gate_answers(script: &str) -> Vec<Vec<&'static str>> {
                 let dir = tempfile::tempdir().unwrap();
-                GATE_CASES
-                    .iter()
-                    .filter(|(values, merge)| {
-                        let env: Vec<_> = NAMES.into_iter().zip(*values).collect();
+                let (green, _) = GATE_CASES[0];
+                let not_due = GATE_CASES.map(|(values, merge)| (values, "skipped", "false", merge));
+                let metal = METAL_CASES.map(|(result, due, merge)| (green, result, due, merge));
+                not_due
+                    .into_iter()
+                    .chain(metal)
+                    .filter(|(values, result, due, merge)| {
+                        let mut env: Vec<_> = NAMES.into_iter().zip(*values).collect();
+                        env.extend([("METAL", *result), ("METAL_DUE", *due)]);
                         run(dir.path(), script, &env).0 != *merge
                     })
-                    .map(|(values, _)| *values)
+                    .map(|(values, result, due, _)| [&values[..], &[result, due]].concat())
                     .collect()
             }
 
@@ -3426,14 +3524,17 @@ for f in $FILES; do echo built > "$2/$f"; done
                 let doc = parse(CI);
                 let step = &doc["jobs"]["gate"]["steps"][0];
                 let env = step["env"].as_mapping().unwrap();
-                assert_eq!(env.len(), NAMES.len());
-                for (name, value) in NAMES.into_iter().zip([
+                let names = NAMES.into_iter().chain(["METAL", "METAL_DUE"]);
+                assert_eq!(env.len(), NAMES.len() + 2);
+                for (name, value) in names.zip([
                     "build.result",
                     "linux.result",
                     "tests.result",
                     "build.outputs.run_tests",
                     "ui.result",
                     "gui-rust.result",
+                    "metal.result",
+                    "build.outputs.metal",
                 ]) {
                     let value = format!("${{{{ needs.{value} }}}}");
                     assert_eq!(env[name].as_str(), Some(value.as_str()));
@@ -3443,7 +3544,7 @@ for f in $FILES; do echo built > "$2/$f"; done
 
                 // Every line that can fail the gate is needed.
                 let checks: Vec<&str> = script.lines().filter(|l| l.contains("exit 1")).collect();
-                assert_eq!(checks.len(), 6);
+                assert_eq!(checks.len(), 7);
                 for check in checks {
                     let without = script.replacen(check, "", 1);
                     assert!(!wrong_gate_answers(&without).is_empty(), "{check}");
