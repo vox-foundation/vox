@@ -280,4 +280,27 @@ mod semcov_wave1c_tests {
             "binding ident should cover all remaining cases"
         );
     }
+
+    // The parser has no `true`/`false` patterns, so literal arms are built here.
+    #[test]
+    fn bool_exhaustiveness_counts_both_literals() {
+        let sp = Span::new(0, 1);
+        let arm = |value: bool| HirMatchArm {
+            pattern: HirPattern::Literal(Box::new(HirExpr::BoolLit(value, sp)), sp),
+            guard: None,
+            body: Box::new(HirExpr::IntLit(0, sp)),
+            span: sp,
+        };
+        let missing = |arms: &[HirMatchArm]| {
+            let mut diags = Vec::new();
+            check_bool_exhaustiveness(arms, sp, &mut diags, "match b {}");
+            diags
+                .into_iter()
+                .flat_map(|d| d.missing_cases)
+                .collect::<Vec<_>>()
+        };
+        assert!(missing(&[arm(true), arm(false)]).is_empty());
+        assert_eq!(missing(&[arm(true)]), ["false"]);
+        assert_eq!(missing(&[arm(false)]), ["true"]);
+    }
 }
