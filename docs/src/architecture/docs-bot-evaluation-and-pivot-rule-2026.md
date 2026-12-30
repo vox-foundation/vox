@@ -59,7 +59,7 @@ Academic research on code-documentation inconsistency provides rigorous explanat
 - **The Solution**: Synthesizing executable assertions from prose. An inconsistency is flagged **only** if:
   1. The existing code fails the synthesized test; AND
   2. A corrected reference implementation derived from the doc text passes it.
-- **Application to Vox**: This validates Vox's decision to treat tutorials and examples as executable tests (`TUT-02` and `vox doctest`), where code fences are executed against the actual `vox` compiler.
+- **Application to Vox**: This validates Vox's decision to treat tutorials and examples as executable tests (`TUT-02` and `vox ci doctest-md`), where code fences are executed against the actual `vox` compiler.
 
 ---
 

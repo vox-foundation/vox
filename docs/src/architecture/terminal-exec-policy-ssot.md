@@ -46,7 +46,7 @@ The machine-checked policy lives in [`contracts/terminal/exec-policy.v1.yaml`](.
 - `blocked_parameters` — currently blocks `-Recurse` globally
 - `network_fetch_*` — fetch verbs and domain allowlist
 
-Future work (deferred, not blocking): `vox ci terminal-policy-sync` / `terminal-policy-verify` to project this contract into Cursor `terminalAllowlist`, Gemini TOML, and Codex `prefix_rule` fragments. See [`crates/vox-cli/src/commands/ci/operations_catalog.rs`](../../../crates/vox-cli/src/commands/ci/operations_catalog.rs) for the pattern.
+Future work (planned, not blocking): `vox ci terminal-policy-sync` / `terminal-policy-verify` to project this contract into Cursor `terminalAllowlist`, Gemini TOML, and Codex `prefix_rule` fragments. See [`crates/vox-cli/src/commands/ci/operations_catalog.rs`](../../../crates/vox-cli/src/commands/ci/operations_catalog.rs) for the pattern.
 
 ## Do we need a benchmark?
 

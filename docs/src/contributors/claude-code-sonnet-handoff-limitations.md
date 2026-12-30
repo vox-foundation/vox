@@ -30,7 +30,7 @@ Reusable across handoffs. When you hand any implementation plan to **Claude 4.6 
 - **`cargo fmt --all` is BANNED.** Use `vox run scripts/fmt.vox` or `cargo fmt -p <crate>`.
 - **No new `.ps1`/`.sh`/`.py` automation** — VoxLang (`.vox`) only.
 - **`docs/src/` files need frontmatter** (`title`, `description`, `category`, `status`).
-- **New crate ⇒ same-PR updates** to `crates/vox-arch-check/layers.toml` **and** `where-things-live.md`.
+- **New crate ⇒ same-PR updates** to `docs/src/architecture/layers.toml` **and** `where-things-live.md`.
 - **`.vox` files are Vox source** — not Rust/TS. Honor `// vox:skip`.
 
 ## 4. Build / verify gotchas (Windows-primary)

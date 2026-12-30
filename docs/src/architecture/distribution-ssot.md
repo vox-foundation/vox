@@ -54,7 +54,7 @@ taxonomy is deleted, and no third bundle-resolution code path is introduced.
 
 ## Enforcement
 
-`crates/voxup/tests/distribution_parity.rs` (CI: `distribution-parity.yml`)
+`crates/voxup/tests/static_contracts/distribution_parity.rs` (CI: `distribution-parity.yml`)
 fails when the manifest drifts from: the toolchain contract, `_public.toml`,
 the agy-containment rule, or the on-disk crate dirs.
 

@@ -302,7 +302,7 @@ New models released on OpenRouter are automatically discovered, classified, scor
 | W2-1: `ModelAdmissionFilter` struct | New: `models/admission.rs` |
 | W2-2: Wire admission to `maybe_refresh_catalogs()` | `models/registry.rs` |
 | W2-3: Persist `PendingPricing` models to VoxDb `model_admission_queue` | `budget/persistence.rs` |
-| W2-4: `vox model catalog status` CLI command | `crates/vox-cli/src/commands/model.rs` |
+| W2-4: a catalog status command (planned; until then use `vox model list` and `vox model discover`) | `crates/vox-cli/src/commands/model/mod.rs` |
 | W2-5: Replace `HuggingFaceCatalog` static list with HF warm API | `catalog.rs` |
 
 ### Wave 3 — Enforcement & Maintainability

@@ -2,7 +2,7 @@
 title: "Workspace Reorg — Build-Time + Layered Architecture (2026-05-08)"
 description: "Design document for the 2026-05-08 workspace reorg: build-time wins, layered architecture, and phase plan."
 category: "Architecture SSOTs"
-status: "current"
+status: "research"
 training_eligible: false
 ---
 

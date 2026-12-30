@@ -37,7 +37,7 @@ copy this label onto a new job; run CUDA work locally instead.
 > **retired**: the hosted-primary migration moved every workflow to hosted
 > runners and Tasks 9/10/14 of
 > `docs/superpowers/plans/2026-09-22-ci-audit-remediation.md` deleted the
-> fleet's tooling (`vox ci queue`, `runner-scale`, `runner-preflight`,
+> fleet's tooling (now deleted: `vox ci queue`, `runner-scale`, `runner-preflight`,
 > `runner-status`, the runner image and its scripts). Do not add a
 > runner-version check or an operator host-hygiene step; there is no host to
 > keep hygienic. The parked GPU workflow above is the only survivor.

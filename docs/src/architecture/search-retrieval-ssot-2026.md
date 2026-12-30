@@ -158,7 +158,7 @@ It is the only sanitizer on the KB path. Two prompt helpers stay outside it and 
 
 ## 7. Telemetry
 
-Orchestrator wraps retrieval in **`RetrievalEvidenceEnvelope`** (`crates/vox-orchestrator/src/mcp_tools/memory_tools/retrieval.rs`). New retrieval paths must preserve this envelope.
+Orchestrator wraps retrieval in **`RetrievalEvidenceEnvelope`** (`crates/vox-orchestrator-mcp/src/memory_tools/retrieval.rs`). New retrieval paths must preserve this envelope.
 
 ## 8. Sandbox tiers
 

@@ -31,7 +31,7 @@ The input is the frozen Mermaid corpus under `crates/vox-diagram/tests/fixtures/
 - The ten largest graphs are ranked by nodes plus edges, descending, with the fixture stem ascending as tiebreak. The tenth scores 20 and the eleventh 19. `corpus_top10_ranking` asserts the list and both scores.
 - A diagram **needs a DSL tweak** only if it returns `Err` or shows a hard defect that editing its DSL alone would fix. An edge grazing a node is a known dagre behaviour and does not count. The go threshold is at most 2 of 10; more than 2 means stop and ask about `dugong`.
 
-The ten rendered diagrams are pinned as byte-exact goldens in [the corpus golden directory](../../../crates/vox-diagram/tests/fixtures/svg/corpus/). The light and dark contact sheet is committed at `.planning/workstreams/voxdiagram/phases/85-graph-layout-deterministic-svg/85-CONTACT-SHEET.html` (a planning artifact, so cited by path rather than linked).
+The ten rendered diagrams are pinned as byte-exact goldens in [the corpus golden directory](../../../crates/vox-diagram/tests/fixtures/svg/corpus/). The light and dark contact sheet is committed at `.planning/milestones/ws-voxdiagram-2026-11-13/milestones/v1.7-phases/85-graph-layout-deterministic-svg/85-CONTACT-SHEET.html` (a planning artifact, so cited by path rather than linked).
 
 ## Results
 

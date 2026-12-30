@@ -110,7 +110,7 @@ A deployment also needs these telemetry-specific values:
 | `CLICKHOUSE_PASSWORD` | ClickHouse password for the telemetry project. Coolify **project secret** only; never internet-routed. |
 | _(optional)_ `COOLIFY_PUBLIC_TELEMETRY_HEALTH_URL` | Overrides `https://telemetry.voxlang.org/healthz` as the address of the public HTTPS + TLS check. |
 
-> **Follow-up (Phase 7):** when a local `vox telemetry dev` subcommand needs to
+> **Follow-up (Phase 7):** when the planned local `vox telemetry dev` subcommand needs to
 > resolve the app UUID by name, add `SecretId::CoolifyTelemetryAppUuid` to
 > `vox-secrets` (variant + `SecretSpec` + regenerate `contracts/secrets/*.v1.json`).
 > The deploy path does not need it today: the UUID is passed as an argument.
