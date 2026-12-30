@@ -2777,7 +2777,7 @@ mod queue_scope {
 
     const METAL_PLUGIN: &str = "vox-plugin-mens-candle-metal";
 
-    /// A patched folder that the Metal plugin builds with starts the macOS job.
+    /// The Metal plugin's own crate, or a patched folder that it builds with, starts the macOS job.
     #[test]
     fn metal_is_due_for_every_patch_the_plugin_builds_with() {
         let doc = parse(CI);
@@ -2810,6 +2810,7 @@ mod queue_scope {
             .collect();
         assert!(patches.len() >= 4, "{patches:?}");
         let own = [
+            "crates/vox-plugin-mens-candle-metal/src/lib.rs",
             ".github/workflows/ci.yml",
             ".github/actions/setup-rust/action.yml",
         ];
