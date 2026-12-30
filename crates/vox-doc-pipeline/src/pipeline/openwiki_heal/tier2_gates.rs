@@ -3,8 +3,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::claims::llm_verifier::{
-    contains_whole_identifier_token, is_valid_line_range_citation,
-    is_valid_line_range_citation_on_disk, load_evidence_spans_jailed,
+    is_valid_line_range_citation, is_valid_line_range_citation_on_disk, load_evidence_spans_jailed,
+    span_grounds_token,
 };
 use crate::claims::self_heal_bot::BotDraftPrSpec;
 use crate::pipeline::doctest::check_doctests;
@@ -261,9 +261,7 @@ pub fn verify_tier2_candidate_four_gates(
         let new_backticks = extract_backtick_tokens(&new_edited);
         for tok in new_backticks {
             if !orig_backticks.contains(&tok)
-                && !loaded_spans
-                    .iter()
-                    .any(|s| contains_whole_identifier_token(&s.text, &tok))
+                && !loaded_spans.iter().any(|s| span_grounds_token(s, &tok))
             {
                 rewrite_guard_passed = false;
                 diagnostics.push(format!(

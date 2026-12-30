@@ -184,6 +184,37 @@ fn bot_enforces_pre_pr_gates_concurrency_cap_and_in_place_updates() {
 }
 
 #[test]
+fn plan_or_update_batch_draft_pr_holds_many_pages_and_drops_invalid_ones() {
+    let mut ledger = BotMetricsLedger::default();
+    let batch = [
+        valid_patch("architecture", "docs/src/architecture/db.md"),
+        valid_patch("architecture", "docs/src/architecture/x.generated.md"),
+        valid_patch("architecture", "docs/src/architecture/mcp.md"),
+    ];
+    let pr = ledger
+        .plan_or_update_batch_draft_pr("architecture", &batch)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        pr.modified_paths,
+        [
+            "docs/src/architecture/db.md",
+            "docs/src/architecture/mcp.md"
+        ]
+    );
+    assert!(pr.is_draft && !pr.auto_merge);
+    assert!(pr.title.contains("2 pages"), "{}", pr.title);
+    assert!(pr.body.contains("docs/src/architecture/mcp.md"));
+    assert_eq!(ledger.discarded_candidates, 1);
+    assert_eq!(ledger.open_draft_branches.len(), 1);
+    assert!(
+        ledger
+            .plan_or_update_batch_draft_pr("architecture", &batch[1..2])
+            .is_err()
+    );
+}
+
+#[test]
 fn bot_rejects_a_patch_with_an_invalid_vox_diagram_fence() {
     let mut p = valid_patch("db", "docs/src/architecture/db.md");
     p.updated_markdown.push_str(

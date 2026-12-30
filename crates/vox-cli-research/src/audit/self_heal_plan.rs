@@ -4,15 +4,16 @@ use anyhow::{Context, Result, anyhow, bail};
 use std::path::Path;
 
 use super::docs_cli::DocsAuditArgs;
+use super::self_heal_patch_plan::apply_section_edit_preserving_eol;
 use super::self_heal_pr::{
-    fetch_live_open_bot_draft_branches, materialize_draft_pr_branch_in_temp_worktree,
+    fetch_live_open_bot_draft_branches, materialize_draft_pr_files_in_temp_worktree,
     push_and_open_or_update_draft_pr, should_skip_new_draft_pr,
 };
 use super::self_heal_staging::{
     SelfHealStagingCandidate, SelfHealStagingOutcome, collect_self_heal_candidates,
-    finalize_self_heal_staging_result, finalize_self_heal_staging_result_with_mode,
-    is_ephemeral_ci_stage, load_self_heal_patch_plan, stage_candidates_into_voxdb,
-    staging_proposal_id, write_self_heal_patch_plan,
+    ensure_not_silent, finalize_self_heal_staging_result,
+    finalize_self_heal_staging_result_with_mode, is_ephemeral_ci_stage, load_self_heal_patch_plan,
+    stage_candidates_into_voxdb, staging_proposal_id, write_self_heal_patch_plan,
 };
 
 /// Run `--self-heal-plan` / `--open-draft-prs` / `--write-patch-plan` / `--from-patch-plan`.
@@ -33,7 +34,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
         ledger.is_auto_paused()
     );
 
-    let candidates_to_stage: Vec<SelfHealStagingCandidate> =
+    let (candidates_to_stage, open_findings): (Vec<SelfHealStagingCandidate>, usize) =
         if let Some(plan_in) = &args.from_patch_plan {
             // CR-15: Job 2 loads pre-synthesized, 4-gate-verified candidates with zero LLM calls.
             let loaded = load_self_heal_patch_plan(root, plan_in)?;
@@ -42,7 +43,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
                 loaded.len(),
                 plan_in.display()
             );
-            loaded
+            (loaded, 0)
         } else {
             collect_self_heal_candidates(root, args)?
         };
@@ -55,6 +56,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
             plan_out.display()
         );
         if !args.open_draft_prs {
+            ensure_not_silent(open_findings, written)?;
             return Ok(true);
         }
     }
@@ -66,6 +68,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
             .filter(|c| c.candidate.gate_report.passed)
             .count()
     );
+    ensure_not_silent(open_findings, candidates_to_stage.len())?;
 
     let ephemeral_ci = is_ephemeral_ci_stage(args.from_patch_plan.is_some());
     let mut candidates_for_prs = candidates_to_stage.clone();
@@ -143,7 +146,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
         } else {
             let mut live_open_branches = fetch_live_open_bot_draft_branches(root)?;
             persisted_ledger.discarded_candidates = ledger.discarded_candidates;
-            for (spec, patched_md) in &planned_specs {
+            for (spec, patched) in &planned_specs {
                 if should_skip_new_draft_pr(&live_open_branches, &spec.branch_name) {
                     eprintln!(
                         "Live GitHub open Draft PR cap ({}) reached (open={}); skipping new Draft PR for `{}`",
@@ -153,7 +156,7 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
                     );
                     continue;
                 }
-                materialize_draft_pr_branch_in_temp_worktree(root, spec, patched_md)?;
+                materialize_draft_pr_files_in_temp_worktree(root, spec, patched)?;
                 let opened_or_updated =
                     push_and_open_or_update_draft_pr(root, spec, &mut live_open_branches)?;
                 if opened_or_updated {
@@ -170,68 +173,116 @@ pub(super) fn run_self_heal_plan_cli(root: &Path, args: &DocsAuditArgs) -> Resul
                 }
             }
             persisted_ledger.save_to_file(&bot_path)?;
+            // Proposals still waiting for review are fine; proposals nobody can see are not.
+            let visible = live_open_branches
+                .iter()
+                .filter(|b| b.starts_with("bot/doc-self-heal-"))
+                .count();
+            ensure_not_silent(candidates_to_stage.len(), visible)
+                .context("no self-heal draft PR was opened and none is open for review")?;
         }
     }
 
     Ok(false)
 }
 
+/// Most pages in one draft PR, so a person can still review it in one sitting.
+const MAX_PAGES_PER_DRAFT_PR: usize = 25;
+
+/// Merge all passing candidates for one page into a single patched page. Every candidate was
+/// built from the same original, so non-overlapping edits are applied bottom-up, which keeps the
+/// line numbers of the edits above valid. Overlapping edits wait for the next run.
+fn compose_page_patch(
+    doc_path: &str,
+    mut items: Vec<&SelfHealStagingCandidate>,
+) -> Result<vox_doc_pipeline::claims::self_heal_bot::CandidateDocPatch> {
+    let start = |c: &SelfHealStagingCandidate| {
+        c.candidate
+            .section_edit
+            .as_ref()
+            .map_or(0, |e| e.line_start)
+    };
+    items.sort_by_key(|c| std::cmp::Reverse(start(c)));
+    let first = items[0];
+    let mut markdown = first.candidate.patched_markdown.clone();
+    let mut citations = first.evidence_citations.clone();
+    let mut summaries = vec![first.candidate.summary.as_str()];
+    let mut top = start(first);
+    for item in &items[1..] {
+        let Some(edit) = item.candidate.section_edit.as_ref() else {
+            continue;
+        };
+        if edit.line_end >= top {
+            eprintln!(
+                "warning: {doc_path}:L{}: overlaps another fix; left for the next run",
+                edit.line_start
+            );
+            continue;
+        }
+        markdown = apply_section_edit_preserving_eol(doc_path, &markdown, edit)?;
+        top = edit.line_start;
+        summaries.push(&item.candidate.summary);
+        for c in &item.evidence_citations {
+            if !citations.contains(c) {
+                citations.push(c.clone());
+            }
+        }
+    }
+    Ok(vox_doc_pipeline::claims::self_heal_bot::CandidateDocPatch {
+        subsystem: vox_doc_pipeline::pipeline::openwiki_heal::derive_doc_area(doc_path),
+        target_doc_path: doc_path.to_string(),
+        updated_markdown: markdown,
+        evidence_citations: citations,
+        summary: summaries.join("\n"),
+    })
+}
+
+/// Group candidates into one draft PR per docs area. Each spec comes with the patched pages in
+/// the order of `spec.modified_paths`.
 pub(super) fn plan_deduplicated_draft_prs(
     ledger: &mut vox_doc_pipeline::claims::self_heal_bot::BotMetricsLedger,
     candidates_to_stage: &[SelfHealStagingCandidate],
 ) -> Result<
     Vec<(
         vox_doc_pipeline::claims::self_heal_bot::BotDraftPrSpec,
-        String,
+        Vec<String>,
     )>,
 > {
-    let mut planned_specs = Vec::new();
-    let mut seen_docs = std::collections::BTreeSet::new();
-    let mut seen_branches: std::collections::BTreeMap<String, String> =
-        std::collections::BTreeMap::new();
-
+    use std::collections::BTreeMap;
+    let mut pages: BTreeMap<&str, Vec<&SelfHealStagingCandidate>> = BTreeMap::new();
     for item in candidates_to_stage {
+        let doc_path = item.candidate.doc_path.as_str();
         if !item.candidate.gate_report.passed {
             eprintln!(
-                "warning: skipping `{}`: 4-gate verification did not pass ({})",
-                item.candidate.doc_path,
+                "warning: skipping `{doc_path}`: 4-gate verification did not pass ({})",
                 item.candidate.gate_report.diagnostics.join("; ")
             );
-            continue;
+        } else if !doc_path.starts_with("docs/src/") {
+            eprintln!("warning: skipping `{doc_path}`: doc_path outside `docs/src/`");
+        } else {
+            pages.entry(doc_path).or_default().push(item);
         }
-        if !item.candidate.doc_path.starts_with("docs/src/") {
+    }
+
+    let mut areas: BTreeMap<String, Vec<_>> = BTreeMap::new();
+    for (doc_path, items) in pages {
+        let patch = compose_page_patch(doc_path, items)?;
+        areas
+            .entry(patch.subsystem.clone())
+            .or_default()
+            .push(patch);
+    }
+
+    let mut planned_specs = Vec::new();
+    for (area, mut patches) in areas {
+        if patches.len() > MAX_PAGES_PER_DRAFT_PR {
             eprintln!(
-                "warning: skipping `{}`: doc_path outside `docs/src/`",
-                item.candidate.doc_path
+                "{area}: {} pages to fix; this PR takes the first {MAX_PAGES_PER_DRAFT_PR}",
+                patches.len()
             );
-            continue;
+            patches.truncate(MAX_PAGES_PER_DRAFT_PR);
         }
-        if !seen_docs.insert(item.candidate.doc_path.clone()) {
-            eprintln!(
-                "warning: skipping duplicate candidate for `{}`",
-                item.candidate.doc_path
-            );
-            continue;
-        }
-        let subsystem = vox_doc_pipeline::pipeline::openwiki_heal::derive_doc_subsystem(
-            &item.candidate.doc_path,
-        );
-        let branch_name = format!("bot/doc-self-heal-{subsystem}");
-        if let Some(first_doc) = seen_branches.get(&branch_name) {
-            eprintln!(
-                "warning: skipping {} because branch `{branch_name}` was already planned for {first_doc}",
-                item.candidate.doc_path
-            );
-            continue;
-        }
-        let patch = vox_doc_pipeline::claims::self_heal_bot::CandidateDocPatch {
-            subsystem,
-            target_doc_path: item.candidate.doc_path.clone(),
-            updated_markdown: item.candidate.patched_markdown.clone(),
-            evidence_citations: item.evidence_citations.clone(),
-            summary: item.candidate.summary.clone(),
-        };
-        match ledger.plan_or_update_draft_pr(&patch) {
+        match ledger.plan_or_update_batch_draft_pr(&area, &patches) {
             Ok(Some(spec)) => {
                 if !spec.is_draft || spec.auto_merge {
                     bail!(
@@ -241,22 +292,19 @@ pub(super) fn plan_deduplicated_draft_prs(
                         spec.branch_name
                     );
                 }
-                seen_branches.insert(spec.branch_name.clone(), item.candidate.doc_path.clone());
-                planned_specs.push((spec, item.candidate.patched_markdown.clone()));
+                let patched = patches
+                    .into_iter()
+                    .filter(|p| spec.modified_paths.contains(&p.target_doc_path))
+                    .map(|p| p.updated_markdown)
+                    .collect();
+                planned_specs.push((spec, patched));
             }
-            Ok(None) => {
-                eprintln!(
-                    "Draft PR cap ({}) reached or bot auto-paused; skipping {}",
-                    vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS,
-                    item.candidate.doc_path
-                );
-            }
-            Err(rej) => {
-                eprintln!(
-                    "warning: draft PR rejected for {}: {:?}",
-                    item.candidate.doc_path, rej
-                );
-            }
+            Ok(None) => eprintln!(
+                "Draft PR cap ({}) reached or bot auto-paused; skipping {area} ({} pages)",
+                vox_doc_pipeline::claims::self_heal_bot::MAX_CONCURRENT_BOT_DRAFT_PRS,
+                patches.len()
+            ),
+            Err(rej) => eprintln!("warning: draft PR rejected for {area}: {rej:?}"),
         }
     }
     Ok(planned_specs)

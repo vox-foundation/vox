@@ -992,6 +992,18 @@ pub fn contains_whole_identifier_token(haystack: &str, needle: &str) -> bool {
     false
 }
 
+/// True when `span` supports `tok`: the token occurs in the cited text, or it is exactly the
+/// path of the cited file (which citation validation has already proven to exist in the repo).
+#[must_use]
+pub fn span_grounds_token(span: &EvidenceSpan, tok: &str) -> bool {
+    contains_whole_identifier_token(&span.text, tok)
+        || span
+            .citation
+            .trim_start_matches('[')
+            .rsplit_once(":L")
+            .is_some_and(|(path, _)| path == tok)
+}
+
 /// Extract backticked code tokens from `prose` that appear as whole identifier tokens inside at
 /// least one evidence span's text (never matching citation file paths/extensions).
 #[must_use]
@@ -1004,11 +1016,7 @@ pub fn grounded_backtick_symbols_from_spans(
     let _ = parts.next();
     while let Some(code) = parts.next() {
         let tok = code.trim();
-        if !tok.is_empty()
-            && spans
-                .iter()
-                .any(|s| contains_whole_identifier_token(&s.text, tok))
-        {
+        if !tok.is_empty() && spans.iter().any(|s| span_grounds_token(s, tok)) {
             out.insert(tok.to_string());
         }
         let _ = parts.next();

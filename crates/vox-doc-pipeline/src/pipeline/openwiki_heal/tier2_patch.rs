@@ -56,6 +56,27 @@ pub fn derive_doc_subsystem(doc_rel_path: &str) -> String {
     }
 }
 
+/// Docs area a page belongs to (`docs/src/reference/foo.md` -> `reference`), used to group many
+/// page fixes into one reviewable draft PR. Pages directly under `docs/src/` share `general`.
+#[must_use]
+pub fn derive_doc_area(doc_rel_path: &str) -> String {
+    let norm = doc_rel_path.trim().replace('\\', "/");
+    let inner = norm.trim_start_matches("./");
+    let inner = inner.strip_prefix("docs/src/").unwrap_or(inner);
+    match inner.split_once('/') {
+        Some((area, _)) => derive_doc_subsystem(area),
+        None => "general".to_string(),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn derive_doc_area_groups_pages_by_top_level_folder() {
+    assert_eq!(derive_doc_area("docs/src/how-to/a.md"), "how-to");
+    assert_eq!(derive_doc_area("docs/src/how-to/deep/b.mdx"), "how-to");
+    assert_eq!(derive_doc_area("docs/src/index.md"), "general");
+}
+
 pub fn synthesize_grounded_prose_patch(
     repo_root: &Path,
     doc_rel_path: &str,

@@ -189,11 +189,6 @@ const RETIRED_CRATE_REPLACEMENTS: &[(&str, &str, &str)] = &[
         "Retired crate; replaced by vox-http-client",
     ),
     (
-        "vox-lang",
-        "vox-compiler",
-        "Retired crate; replaced by vox-compiler",
-    ),
-    (
         "vox-runtime-v1",
         "vox-runtime",
         "Retired crate alias; use vox-runtime",
@@ -876,6 +871,16 @@ impl GroundTruthRegistry {
             "vox-ops-auth-relay",
             "vox-ops-telemetry-ingest",
             "vox-vscode",
+            // CI compile-cache bucket, generated-app binary, web research track
+            "vox-sccache",
+            "vox-app",
+            // Cargo feature of vox-terminal-core and vox-term; sample app under apps/
+            "vox-lang",
+            "vox-mental-tracker",
+            "vox-vuv-hybrid",
+            // crates of the private vox-ops repository
+            "vox-ops-ludus",
+            "vox-plugin-cloud",
         ] {
             known_vox_identifiers.insert(non_crate_id.to_string());
         }
@@ -944,6 +949,11 @@ impl GroundTruthRegistry {
                 "mens hub publish",
                 "mens hub verify",
                 "mens eval-reasoning-compare",
+                "mens eval-collateral-damage",
+                "mens canary",
+                "mens canary receipt",
+                // Hidden from help and the registry, but run by `vox ci pre-push`.
+                "ci dev-loop-guard",
             ] {
                 cli_commands.insert(ml_cmd.to_string());
             }
@@ -1056,6 +1066,38 @@ impl GroundTruthRegistry {
             "VOX_MINICHECK_MODEL",
         ] {
             env_vars.insert(v.to_string());
+        }
+        // Variables the code reads that still await registration. `vox ci config-registry-parity`
+        // and `config-hygiene` keep both lists honest, so a listed variable is real.
+        for baseline in [
+            "config-registry-baseline.txt",
+            "config-hygiene-baseline.txt",
+        ] {
+            if let Ok(text) = fs::read_to_string(repo_root.join("contracts/config").join(baseline))
+            {
+                env_vars.extend(
+                    text.lines()
+                        .filter_map(|l| l.rsplit('|').next())
+                        .map(str::trim)
+                        .filter(|v| v.starts_with("VOX_"))
+                        .map(str::to_string),
+                );
+            }
+        }
+        // Variables a service in the repo's compose files is given.
+        for entry in fs::read_dir(repo_root.join("docker"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if let Ok(text) = fs::read_to_string(entry.path()) {
+                env_vars.extend(
+                    text.lines()
+                        .filter_map(|l| l.trim().split_once(": ").map(|(k, _)| k))
+                        .filter(|k| k.starts_with("VOX_"))
+                        .map(str::to_string),
+                );
+            }
         }
         collect_vox_env_vars_from_source_file(
             &repo_root.join("crates/vox-config/src/config_registry.rs"),
@@ -1567,18 +1609,32 @@ impl GroundTruthRegistry {
                 return true;
             }
         }
-        for (mod_pref, target_pref) in &idx.sub_globs {
-            let Some(after_mod) = subpath.strip_prefix(&format!("{mod_pref}::")) else {
-                continue;
-            };
-            let candidate = format!("{target_pref}::{after_mod}");
-            if idx.exact_paths.contains(&candidate) {
-                return true;
-            }
-            if let Some((parent, _)) = candidate.rsplit_once("::")
-                && idx.type_paths.contains(parent)
-            {
-                return true;
+        // Follow `pub use x::*` through nested modules (`hir::T` -> `hir::nodes::T` ->
+        // `hir::nodes::decl::T`), nearest first. The cap stops a module that re-exports itself.
+        let mut paths = vec![subpath.to_string()];
+        paths.extend(idx.glob_prefixes.iter().map(|g| format!("{g}::{subpath}")));
+        let mut next = 0;
+        while next < paths.len() && paths.len() < 256 {
+            let path = paths[next].clone();
+            next += 1;
+            for (mod_pref, target_pref) in &idx.sub_globs {
+                let Some(after_mod) = path
+                    .strip_prefix(mod_pref.as_str())
+                    .and_then(|r| r.strip_prefix("::"))
+                else {
+                    continue;
+                };
+                let candidate = format!("{target_pref}::{after_mod}");
+                if idx.exact_paths.contains(&candidate)
+                    || candidate
+                        .rsplit_once("::")
+                        .is_some_and(|(parent, _)| idx.type_paths.contains(parent))
+                {
+                    return true;
+                }
+                if !paths.contains(&candidate) {
+                    paths.push(candidate);
+                }
             }
         }
         false
@@ -3058,6 +3114,9 @@ mod tests {
             "clippy::collapsible_if",
             "vox_secrets::SecretId::OpenRouterApiKey",
             "vox_db::DbConfig::resolve_standalone",
+            // Two nested `pub use x::*` hops.
+            "vox_compiler::hir::HirModule",
+            "vox_db_types::SaveSnippetParams",
         ] {
             let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::RustSymbol, sym));
             assert_eq!(
@@ -3067,7 +3126,21 @@ mod tests {
             );
         }
 
-        for ev in ["VOX_INFERENCE_PRIVACY", "VOX_BROKER_RESERVED_SLOTS"] {
+        assert_eq!(
+            registry
+                .resolve_mention(&mk_prescribes_mention(
+                    MentionKind::RustSymbol,
+                    "vox_compiler::hir::HirNoSuchThing"
+                ))
+                .status,
+            ResolutionStatus::Missing
+        );
+
+        for ev in [
+            "VOX_INFERENCE_PRIVACY",
+            "VOX_BROKER_RESERVED_SLOTS",
+            "VOX_TELEMETRY_INGEST_TOKEN",
+        ] {
             let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev));
             assert_eq!(
                 r.status,

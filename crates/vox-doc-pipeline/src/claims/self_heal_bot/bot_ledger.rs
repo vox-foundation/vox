@@ -232,46 +232,79 @@ impl BotMetricsLedger {
         &mut self,
         patch: &CandidateDocPatch,
     ) -> Result<Option<BotDraftPrSpec>, BotPatchRejection> {
-        if self.is_auto_paused() {
-            return Ok(None);
-        }
-
-        if let Err(rej) = validate_bot_patch_scope_and_gates(patch) {
-            self.discarded_candidates += 1;
-            return Err(rej);
-        }
-
         let branch_name = format!("bot/doc-self-heal-{}", patch.subsystem);
-        if let Some(existing_target) = self.open_draft_branches.get(&branch_name)
-            && existing_target != &patch.target_doc_path
+        if !self.is_auto_paused()
+            && self
+                .open_draft_branches
+                .get(&branch_name)
+                .is_some_and(|open_for| open_for != &patch.target_doc_path)
+            && validate_bot_patch_scope_and_gates(patch).is_ok()
         {
             return Ok(None);
         }
-        let already_open = self.open_draft_branches.contains_key(&branch_name);
+        self.plan_or_update_batch_draft_pr(&patch.subsystem, std::slice::from_ref(patch))
+    }
 
+    /// Stages or updates one draft PR on `bot/doc-self-heal-<subsystem>` holding every valid page
+    /// patch in `patches` (one patch per page). Same pause, gate and concurrency rules as
+    /// [`Self::plan_or_update_draft_pr`]; invalid pages are dropped and counted as discarded, and
+    /// the first rejection is returned when no page is left.
+    pub fn plan_or_update_batch_draft_pr(
+        &mut self,
+        subsystem: &str,
+        patches: &[CandidateDocPatch],
+    ) -> Result<Option<BotDraftPrSpec>, BotPatchRejection> {
+        if self.is_auto_paused() {
+            return Ok(None);
+        }
+        if let Err(rej) = validate_bot_subsystem_slug(subsystem) {
+            self.discarded_candidates += patches.len();
+            return Err(rej);
+        }
+
+        let mut valid = Vec::new();
+        let mut first_rejection = None;
+        for patch in patches {
+            match validate_bot_patch_scope_and_gates(patch) {
+                Ok(()) => valid.push(patch),
+                Err(rej) => {
+                    self.discarded_candidates += 1;
+                    first_rejection.get_or_insert(rej);
+                }
+            }
+        }
+        let Some(first) = valid.first() else {
+            return first_rejection.map_or(Ok(None), Err);
+        };
+
+        let branch_name = format!("bot/doc-self-heal-{subsystem}");
+        let already_open = self.open_draft_branches.contains_key(&branch_name);
         if !already_open && self.open_draft_branches.len() >= MAX_CONCURRENT_BOT_DRAFT_PRS {
             return Ok(None);
         }
-
         self.open_draft_branches
-            .insert(branch_name.clone(), patch.target_doc_path.clone());
+            .insert(branch_name.clone(), first.target_doc_path.clone());
 
-        let citations_list = patch
-            .evidence_citations
+        let pages = valid
             .iter()
-            .map(|c| format!("- `{c}`"))
+            .map(|p| {
+                let citations = p
+                    .evidence_citations
+                    .iter()
+                    .map(|c| format!("- `{c}`"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                format!(
+                    "### `{}`\n{}\n\n**Ground-Truth Evidence Citations**\n{citations}",
+                    p.target_doc_path, p.summary
+                )
+            })
             .collect::<Vec<_>>()
-            .join("\n");
-
-        let body = format!(
-            "## Automated Documentation Self-Heal (Draft PR)\n\n\
-             **Subsystem:** `{}`\n\
-             **Target Page:** `{}`\n\n\
-             ### Summary\n{}\n\n\
-             ### Ground-Truth Evidence Citations\n{}\n\n\
-             > Human review required (`BOT-01`). Auto-merge is disabled.",
-            patch.subsystem, patch.target_doc_path, patch.summary, citations_list
-        );
+            .join("\n\n");
+        let what = match valid.len() {
+            1 => first.target_doc_path.clone(),
+            n => format!("{n} pages"),
+        };
 
         Ok(Some(BotDraftPrSpec {
             branch_name,
@@ -279,12 +312,13 @@ impl BotMetricsLedger {
             is_draft: true,
             auto_merge: false,
             updated_in_place: already_open,
-            title: format!(
-                "docs({}): self-heal drift in {}",
-                patch.subsystem, patch.target_doc_path
+            title: format!("docs({subsystem}): self-heal drift in {what}"),
+            body: format!(
+                "## Automated Documentation Self-Heal (Draft PR)\n\n\
+                 **Subsystem:** `{subsystem}`\n\n{pages}\n\n\
+                 > Human review required (`BOT-01`). Auto-merge is disabled."
             ),
-            body,
-            modified_paths: vec![patch.target_doc_path.clone()],
+            modified_paths: valid.iter().map(|p| p.target_doc_path.clone()).collect(),
         }))
     }
 
