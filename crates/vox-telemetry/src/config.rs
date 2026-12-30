@@ -331,6 +331,11 @@ pub fn set_surface_activated_for_test(active: bool) {
     SURFACE_ACTIVATED.store(active, Ordering::Relaxed);
 }
 
+#[doc(hidden)]
+pub fn set_ignore_hermetic_env_for_test(ignore: bool) {
+    IGNORE_HERMETIC_ENV_FOR_TEST.store(ignore, Ordering::Relaxed);
+}
+
 /// Returns true when any hard-off kill switch is active across org policy, env vars,
 /// user config, or persisted `ConsentState::Denied`.
 #[must_use]

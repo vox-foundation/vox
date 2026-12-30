@@ -19,6 +19,7 @@ fn is_local_path_like(raw: &str) -> bool {
         || trimmed.starts_with('~')
         || trimmed.contains("file://")
         || trimmed.contains("/Users/")
+        // vox-arch-check: allow abs-path
         || trimmed.contains("/home/")
         || trimmed.contains('\\')
         || (trimmed.len() > 2 && trimmed.as_bytes()[1] == b':')
@@ -90,6 +91,7 @@ pub fn hash_public_catalog_token(domain: &str, raw: &str, install_salt: &str) ->
     let is_allowlisted_public = !trimmed.is_empty()
         && !is_local_path_like(trimmed)
         && !trimmed.contains("/Users/")
+        // vox-arch-check: allow abs-path
         && !trimmed.contains("/home/")
         && trimmed
             .bytes()

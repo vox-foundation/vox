@@ -43,8 +43,11 @@ fn upload_allowed_when_consent_granted_and_master_on() {
             std::env::remove_var("VOX_TELEMETRY");
         }
         set_remote_consent(ConsentState::Granted);
+        vox_telemetry::config::set_ignore_hermetic_env_for_test(true);
+        let allowed = vox_telemetry::config::is_remote_allowed();
+        vox_telemetry::config::set_ignore_hermetic_env_for_test(false);
         assert!(
-            vox_telemetry::config::is_remote_allowed(),
+            allowed,
             "upload must be allowed when consent is Granted and master is on"
         );
     });
@@ -164,9 +167,10 @@ async fn upload_pending_otlp_batches_and_acks_when_granted() {
     });
 
     let endpoint = format!("http://{addr}/v1/logs");
-    let uploaded = upload_pending_otlp_with_auth(&spool, &endpoint, Some("test-token"))
-        .await
-        .expect("upload_pending_otlp_with_auth");
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(true);
+    let uploaded_res = upload_pending_otlp_with_auth(&spool, &endpoint, Some("test-token")).await;
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(false);
+    let uploaded = uploaded_res.expect("upload_pending_otlp_with_auth");
     assert_eq!(uploaded, 3);
     assert_eq!(std::fs::read_dir(&pending).unwrap().count(), 0);
 
@@ -233,9 +237,11 @@ async fn batched_upload_merges_pending_files_and_deletes_on_200() {
     });
 
     let endpoint = format!("http://{addr}/v1/logs");
-    let uploaded = upload_pending_otlp_with_auth(spool_dir.path(), &endpoint, Some("tok-123"))
-        .await
-        .expect("upload_pending_otlp_with_auth");
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(true);
+    let uploaded_res =
+        upload_pending_otlp_with_auth(spool_dir.path(), &endpoint, Some("tok-123")).await;
+    vox_telemetry::config::set_ignore_hermetic_env_for_test(false);
+    let uploaded = uploaded_res.expect("upload_pending_otlp_with_auth");
     assert_eq!(uploaded, 3);
     let remaining: Vec<_> = std::fs::read_dir(&pending)
         .unwrap()
