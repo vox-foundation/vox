@@ -138,7 +138,9 @@ fn is_placeholder(token: &str) -> bool {
     false
 }
 
-pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
+/// The arguments after `vox` (or `cargo run -p vox-cli ... --`), up to the first shell operator.
+/// Empty when `mention` does not run the CLI.
+fn cli_tokens(mention: &str) -> Vec<&str> {
     let trimmed = mention.trim().trim_matches('`').trim();
 
     // Strip environment variables if present at start (e.g. CI=1 vox ...)
@@ -164,29 +166,21 @@ pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
             } else if let Some(after_pkg) = s.strip_prefix("vox") {
                 s = after_pkg.trim_start();
             } else {
-                return CliVerdict::Ok;
+                return Vec::new();
             }
         }
-        if let Some(after_dash) = s.strip_prefix("--") {
-            s = after_dash.trim_start();
-        }
-        rest = s;
+        // Cargo's own options, such as `--features gui`, come before the separator.
+        rest = match s.split_once("-- ") {
+            Some((_, after)) => after,
+            None => s.strip_prefix("--").unwrap_or(s),
+        };
     } else {
-        return CliVerdict::Ok;
-    }
-
-    if rest.is_empty() {
-        return CliVerdict::Ok;
-    }
-
-    let raw_tokens: Vec<&str> = rest.split_whitespace().collect();
-    if raw_tokens.is_empty() {
-        return CliVerdict::Ok;
+        return Vec::new();
     }
 
     // Stop at first shell operator token
     let mut tokens = Vec::new();
-    for t in raw_tokens {
+    for t in rest.split_whitespace() {
         let clean = t.trim_end_matches(';');
         if clean == "|"
             || clean == ">"
@@ -211,10 +205,11 @@ pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
             break;
         }
     }
+    tokens
+}
 
-    if tokens.is_empty() {
-        return CliVerdict::Ok;
-    }
+pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
+    let mut tokens = cli_tokens(mention);
 
     // Skip leading root flags (tokens starting with '-' before the first command token)
     while !tokens.is_empty() && tokens[0].starts_with('-') {
@@ -656,6 +651,90 @@ fn json_block_args((line, body): (usize, String)) -> Vec<(usize, Option<Vec<Stri
     args.into_iter().map(|a| (line, a)).collect()
 }
 
+/// Pages about skills and MCP on which every `vox` command is checked, not only the
+/// `skill`, `mcp` and `serve` ones.
+const ALL_COMMANDS_PAGES: &[&str] = &[
+    "docs/src/how-to/how-to-mcp-vox-validate.md",
+    "docs/src/reference/skill_marketplace.md",
+    "docs/src/reference/capability-profiles.md",
+    "AGENTS.md",
+];
+
+/// A `vox` command as a page writes it, without the leading `vox`.
+struct DocumentedCommand {
+    line: usize,
+    argv: Vec<String>,
+    /// A fenced line is copied as it stands, so it must parse completely. An inline mention may
+    /// leave out required arguments, and so may a line that goes on after a backslash.
+    complete: bool,
+}
+
+/// The commands on `page` that must parse. For `skill`, `mcp` and `serve` neither the page's
+/// status nor the words around the command excuse anything.
+fn documented_commands(page: &str, content: &str) -> Vec<DocumentedCommand> {
+    static PLACEHOLDER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"<[A-Za-z][^<>`\n]*>").expect("placeholder regex")
+    });
+
+    // The extractor takes a command with `<name>` in it for an illustration. Same length, so
+    // that lines and offsets stay right.
+    let text = PLACEHOLDER.replace_all(content, |c: &regex::Captures| "x".repeat(c[0].len()));
+    let mut commands = Vec::new();
+    for mention in extract_mentions(Path::new(page), &text) {
+        if mention.kind != MentionKind::CliCommand || !is_vox_cli_invocation(&mention.raw_text) {
+            continue;
+        }
+        // `#` starts a shell comment. A word outside ASCII is where a diagram or prose goes on.
+        let mut argv: Vec<String> = cli_tokens(&mention.raw_text)
+            .into_iter()
+            .take_while(|t| t.is_ascii() && !t.starts_with('#'))
+            .map(str::to_string)
+            .collect();
+        let group = argv.iter().find(|t| !t.starts_with('-'));
+        if !matches!(group.map(String::as_str), Some("skill" | "mcp" | "serve"))
+            && !(ALL_COMMANDS_PAGES.contains(&page) && mention.role == MentionRole::Prescribes)
+        {
+            continue;
+        }
+        let continued = argv.last().is_some_and(|t| t == "\\");
+        if continued {
+            argv.pop();
+        }
+        commands.push(DocumentedCommand {
+            line: mention.line_number,
+            argv,
+            complete: mention.fence_info.is_some() && !continued,
+        });
+    }
+    commands
+}
+
+/// Why the real parser rejects `command`, or `None` when it accepts it or only misses what a page
+/// may leave out.
+fn rejection(command: &DocumentedCommand) -> Option<clap::error::ErrorKind> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+
+    let err = parse_documented(&command.argv).err()?;
+    let about_placeholder = matches!(
+        err.kind(),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation
+    ) && matches!(
+        err.get(ContextKind::InvalidValue),
+        Some(ContextValue::String(value)) if value.contains("xxx")
+    );
+    let left_out = !command.complete
+        && match err.kind() {
+            ErrorKind::MissingSubcommand
+            | ErrorKind::MissingRequiredArgument
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => true,
+            ErrorKind::InvalidValue | ErrorKind::TooFewValues | ErrorKind::WrongNumberOfValues => {
+                command.argv.last().is_some_and(|t| t.starts_with('-'))
+            }
+            _ => false,
+        };
+    (!about_placeholder && !left_out).then(|| err.kind())
+}
+
 /// Parse `argv` (without the leading `vox`) with the parser the binary uses. Nothing is run.
 fn parse_documented(argv: &[String]) -> std::result::Result<(), clap::Error> {
     use clap::{Parser, error::ErrorKind};
@@ -693,6 +772,15 @@ fn check_skills_and_mcp_pages(root: &Path) -> Result<Vec<String>> {
                         "{page}:{line}: MCP client JSON runs `vox {}`, which does not parse: {}",
                         args.join(" "),
                         e.kind()
+                    ));
+                }
+            }
+            for command in documented_commands(&page, &content) {
+                if let Some(kind) = rejection(&command) {
+                    findings.push(format!(
+                        "{page}:{}: `vox {}` does not parse: {kind}",
+                        command.line,
+                        command.argv.join(" ")
                     ));
                 }
             }
@@ -1239,8 +1327,6 @@ mod tests {
         );
     }
 
-    const HOW_TO: &str = "docs/src/how-to/how-to-mcp-vox-validate.md";
-
     /// Findings of the second pass for a tree that holds only `pages`.
     fn findings_for(pages: &[(&str, &str)]) -> Vec<String> {
         let tmp = tempfile::tempdir().unwrap();
@@ -1310,6 +1396,74 @@ mod tests {
         }
     }
 
+    /// Findings of the second pass for `text` alone on an ordinary page.
+    fn findings_in(text: &str) -> Vec<String> {
+        findings_for(&[("docs/src/reference/brand-new.md", text)])
+    }
+
+    #[test]
+    fn documented_commands_that_do_not_parse_are_reported() {
+        for wrong in [
+            "Run `vox skill no-such-verb`.",
+            "Run `vox skill no-such-verb <id>`.",
+            "Run `vox --json skill no-such-verb`.",
+            "Run `vox skill list|search`.",
+            "Run `cargo run -p vox-cli --features gui -- skill no-such-verb`.",
+            "Where a <b, run `vox mcp --no-such-flag`, not c> d.",
+            // Neither the words around it nor the page's status excuse one.
+            "`vox skill no-such-verb` was removed.",
+            "---\nstatus: research\n---\nRun `vox mcp --no-such-flag`.",
+            // A fenced line must be complete.
+            "```bash\nvox skill search\n```",
+            "```bash\nvox skill no-such-verb \\\n  more\n```",
+        ] {
+            let found = findings_in(wrong);
+            assert_eq!(found.len(), 1, "{wrong}: {found:#?}");
+        }
+        for right in [
+            "Run `vox skill search <query>`, `vox mcp --profile <ids>` or `vox serve`.",
+            "`vox mcp --profile`, the group `vox skill` and `vox skill search`.",
+            "```bash\nvox skill search foo   # by keyword\nvox skill list | head\n```",
+            "```bash\nvox skill search \\\n  foo\n```",
+            "```text\nvox mcp ──▶│ proxy\n```",
+        ] {
+            let found = findings_in(right);
+            assert!(found.is_empty(), "{right}: {found:#?}");
+        }
+    }
+
+    #[test]
+    fn wrong_command_is_reported_with_page_and_line_without_a_list() {
+        let found = findings_for(&[
+            ("README.md", "# Vox\n\nRun `vox mcp --no-such-flag`.\n"),
+            (
+                "docs/src/how-to/brand-new.md",
+                "# <Page>\n\nRun `vox mcp --no-such-flag`.\n",
+            ),
+        ]);
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(found[0].starts_with("README.md:3: "), "{found:#?}");
+        assert!(
+            found[1].starts_with("docs/src/how-to/brand-new.md:3: "),
+            "{found:#?}"
+        );
+    }
+
+    #[test]
+    fn other_commands_are_checked_on_the_short_list_only() {
+        let wrong = "Run `vox no-such-command`.\n";
+        assert!(findings_in(wrong).is_empty());
+        for page in ALL_COMMANDS_PAGES {
+            assert_eq!(findings_for(&[(page, wrong)]).len(), 1, "{page}");
+        }
+        let agents = |text: &str| findings_for(&[("AGENTS.md", text)]);
+        assert!(agents("`vox no-such-command` was removed.").is_empty());
+        // A placeholder stands for a right value, not for a right option.
+        assert!(agents("Run `vox ci toestub-scoped --mode <mode>`.").is_empty());
+        assert_eq!(agents("Run `vox ci toestub-scoped --mode no`.").len(), 1);
+        assert_eq!(agents("Run `vox ci toestub-scoped --no <mode>`.").len(), 1);
+    }
+
     #[test]
     fn skills_and_mcp_pages_parse() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1317,11 +1471,27 @@ mod tests {
             .iter()
             .map(|p| page_name(&root, p))
             .collect();
-        for page in ["README.md", "AGENTS.md", HOW_TO] {
+        for page in ["README.md"].iter().chain(ALL_COMMANDS_PAGES) {
             assert!(pages.iter().any(|p| p == page), "{page} is not checked");
         }
-        let how_to = vox_bounded_fs::read_utf8_path_capped(&root.join(HOW_TO)).unwrap();
-        assert!(!mcp_json_args(&how_to).is_empty(), "no client JSON read");
+        let read = |page: &str| vox_bounded_fs::read_utf8_path_capped(&root.join(page)).unwrap();
+        assert!(
+            !mcp_json_args(&read(ALL_COMMANDS_PAGES[0])).is_empty(),
+            "no client JSON read"
+        );
+        // Shown with `--no-capture`: every distinct command the pass checks.
+        let mut checked = std::collections::BTreeMap::<String, usize>::new();
+        for page in &pages {
+            for command in documented_commands(page, &read(page)) {
+                *checked.entry(command.argv.join(" ")).or_default() += 1;
+            }
+        }
+        for (command, times) in &checked {
+            println!("checked {times}x: vox {command}");
+        }
+        for group in ["skill", "mcp", "serve"] {
+            assert!(checked.contains_key(group), "`vox {group}` is not checked");
+        }
 
         let findings = check_skills_and_mcp_pages(&root).unwrap();
         assert!(findings.is_empty(), "documented commands: {findings:#?}");
