@@ -7,7 +7,7 @@
 > several other agent tabs are working in this same repository concurrently
 > and the numbers below are a snapshot, not a live value.
 
-**Repo:** `vox-foundation/vox` (GitHub), local clone at `/Users/brbrainerd/dev/vox`.
+**Repo:** `vox-foundation/vox` (GitHub), local clone at `/workspace/dev/vox`.
 **Your job:** land the remaining work, close the remaining gaps, clean up
 finished worktrees, and report a final state — without breaking anything a
 concurrent tab is mid-edit on.
@@ -31,7 +31,7 @@ main target/:    33 GB
 Re-run this before doing anything else:
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 git fetch -q origin && git checkout -q main && git reset -q --hard origin/main
 git rev-parse --short HEAD
 git status --porcelain          # should be empty or only the two files in §3.1
@@ -80,7 +80,7 @@ came within one command of destroying another tab's work.
 
 ### 2.1 This repo has multiple agent tabs working in it concurrently, right now
 
-`/Users/brbrainerd/dev/vox` is the **shared main worktree**. Other Claude
+`/workspace/dev/vox` is the **shared main worktree**. Other Claude
 Code / agent sessions read and write files in it directly, live, while you
 are also working there. Symptoms observed this session: untracked files
 appearing mid-task that nobody in the current conversation created; a
@@ -99,7 +99,7 @@ tracked file's diff changing between two `git status` calls; a worktree's
 - For any branch-creation, rebase, or file-surgery task, prefer an
   **isolated clone** over working directly in the shared worktree:
   ```bash
-  git clone -q /Users/brbrainerd/dev/vox /private/tmp/scratch-$$
+  git clone -q /workspace/dev/vox /private/tmp/scratch-$$
   cd /private/tmp/scratch-$$
   git remote set-url origin https://github.com/vox-foundation/vox.git
   ```

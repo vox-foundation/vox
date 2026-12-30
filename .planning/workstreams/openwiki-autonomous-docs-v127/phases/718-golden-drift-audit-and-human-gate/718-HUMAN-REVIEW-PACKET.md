@@ -615,7 +615,7 @@
 
 - **Verification:** verified benign editorial edit at HEAD (`doc_exists_at_head=true`, `fixed_line_present_at_head=true`, `stale_flagged=false`, `fixed_flagged=false`)
 - **`case_sha256`:** `583f5c76a2fc76f44f380e10e752d2412205b0ae8e7db78e95169e66aa0fc37d`
-- **Stale line:** `/Users/brbrainerd/dev/vox/.vox/cache/graphify/` on 2026-09-04:
+- **Stale line:** `/workspace/dev/vox/.vox/cache/graphify/` on 2026-09-04:
 - **Fixed line:** `.vox/cache/graphify/` on 2026-09-04:
 
 ### GD2-2666 — `benign` (`e9c70f945` | `docs/src/architecture/mesh-phase0-foundations-plan-2026.md`)
@@ -650,7 +650,7 @@
 
 - **Verification:** verified benign editorial edit at HEAD (`doc_exists_at_head=true`, `fixed_line_present_at_head=true`, `stale_flagged=false`, `fixed_flagged=false`)
 - **`case_sha256`:** `608896aa659283901b48db965283abf7dec1de9d012b120fae5c19ecfb8726c1`
-- **Stale line:** We audited the active repository portfolio under `~/dev` against `/Users/brbrainerd/dev/vox` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):
+- **Stale line:** We audited the active repository portfolio under `~/dev` against `/workspace/dev/vox` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):
 - **Fixed line:** We audited the active repository portfolio under `~/dev` against `.` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):
 
 ## Section 3: Human Sign-Off Instructions

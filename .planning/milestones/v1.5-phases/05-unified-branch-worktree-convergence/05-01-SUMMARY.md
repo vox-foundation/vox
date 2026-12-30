@@ -9,7 +9,7 @@ completed: 2026-10-14
 # Phase 05 Plan 01: Unified Branch Creation & Main/Docs-Freshness Merge Summary
 
 ## Objective
-Create the unified branch `feat/unified-2026-q4` on the root worktree (`/Users/brbrainerd/dev/vox`), commit all 403 uncommitted files across 4 logical atomic commits, and merge `origin/main` (`f76e5559e`) and `docs-freshness-p20-1` (`b33b37011`) while preserving all 42 git worktrees intact.
+Create the unified branch `feat/unified-2026-q4` on the root worktree (`/workspace/dev/vox`), commit all 403 uncommitted files across 4 logical atomic commits, and merge `origin/main` (`f76e5559e`) and `docs-freshness-p20-1` (`b33b37011`) while preserving all 42 git worktrees intact.
 
 ## Completed Tasks
 1. **Task 1: Create `feat/unified-2026-q4` and commit root worktree dirty state in 4 atomic commits**

@@ -31,7 +31,7 @@ Modern codebases — especially ones developed with agentic AI assistance — ac
 - Were created independently by different agents or contributors at different times, and
 - **Neither LLM agents nor human reviewers** routinely notice the duplication because no single diff ever showed both sides.
 
-Classic examples from the Vox/FableForge corpus (documented in prior sessions):
+Classic examples from the Vox/external-narrative-app corpus (documented in prior sessions):
 
 | Left (older) | Right (newer) | Relationship |
 |---|---|---|
@@ -39,7 +39,7 @@ Classic examples from the Vox/FableForge corpus (documented in prior sessions):
 | `recall()` | `recall_async()` | Deprecated sync vs. current async |
 | `persist_fact()` | `sync_to_db()` | Renamed during migration, both exist |
 | `vox-dei` | `vox-orchestrator` | Retired crate vs. canonical replacement |
-| `ClassRegistry` (FableForge) | `classRegistry` (camelCase variant) | JS module fragmentation |
+| `ClassRegistry` (external-narrative-app) | `classRegistry` (camelCase variant) | JS module fragmentation |
 
 The hazard compounds with LLMs: an agent asked to "call the function that starts combat" may hallucinate a third name that sounds plausible but maps to neither, or — worse — may assume both names refer to the same entity and write code that calls both, causing double-execution bugs.
 

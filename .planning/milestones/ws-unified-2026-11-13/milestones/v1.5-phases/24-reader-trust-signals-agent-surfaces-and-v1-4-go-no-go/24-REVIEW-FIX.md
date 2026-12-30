@@ -14,7 +14,7 @@ status: all_fixed
 **Fixed at:** 2026-10-13T14:56:30Z
 **Source review:** `.planning/workstreams/docs-freshness/phases/24-reader-trust-signals-agent-surfaces-and-v1-4-go-no-go/24-REVIEW.md`
 **Iteration:** 1
-**Verification environment:** Main checkout (`/Users/brbrainerd/dev/vox`; git commits deferred to Claude Code per `.agents/rules/00-core.md` Rule 6)
+**Verification environment:** Main checkout (`/workspace/dev/vox`; git commits deferred to Claude Code per `.agents/rules/00-core.md` Rule 6)
 
 **Summary:**
 - Findings in scope: 11 (1 Critical, 8 Warnings, 2 Info)

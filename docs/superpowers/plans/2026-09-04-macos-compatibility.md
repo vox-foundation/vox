@@ -78,7 +78,7 @@ Three existing lanes each miss it: `cross-platform-check.yml:80` is `--workspace
 - [ ] **Step 1: Reproduce all three failures**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 for c in vox-plugin-mens-candle-metal vox-plugin-mens-candle-cuda; do
   cargo check -p "$c" > "/tmp/$c.log" 2>&1; echo "$c => $?"
 done

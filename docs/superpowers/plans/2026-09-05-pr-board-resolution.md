@@ -102,7 +102,7 @@ Run: `docker ps --format '{{.Names}}\t{{.Status}}'`
 Expected if resolved: a list of container names (the two CI runner
 containers), no error.
 Expected if still down: `Cannot connect to the Docker daemon at
-unix:///Users/brbrainerd/.colima/default/docker.sock`.
+unix:///workspace/.colima/default/docker.sock`.
 
 - [ ] **Step 2: If still down, confirm the queue is still stuck (not just slow)**
 

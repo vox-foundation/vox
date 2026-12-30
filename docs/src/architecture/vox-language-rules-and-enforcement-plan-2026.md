@@ -27,7 +27,7 @@ vox_relevance:
 >
 > **Language platform orientation (2026):** [Compiler pipeline map](vox-compiler-architecture-research-2026.md), [LSP capability matrix](vox-lsp-capabilities-ssot-2026.md), [Diagnostic UX taxonomy](vox-diagnostic-ux-ssot-2026.md).
 >
-> **Source audit:** A 73-item Rust↔Vox AI-rules interplay audit, originally generated against a sister project (FableForge) and re-scoped to Vox-only. The audit's item numbers are referenced inline as `[A.NN]` so a reader can trace any plan task back to the original observation.
+> **Source audit:** A 73-item Rust↔Vox AI-rules interplay audit, originally generated against a sister project (external-narrative-app) and re-scoped to Vox-only. The audit's item numbers are referenced inline as `[A.NN]` so a reader can trace any plan task back to the original observation.
 
 ---
 

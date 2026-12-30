@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-27
 **Workstream:** `vox-mesh-gui-live-cv-v129` (Phases `730–734`)
-**Method:** 3 parallel fresh-context adversarial `research` subagents given `ARTIFACT + CONTRACT` only (no `CLAIM`, no reasoning), biased to disprove against live files in `/Users/brbrainerd/dev/vox`. `archive/` and `docs/src/archive/` were never read.
+**Method:** 3 parallel fresh-context adversarial `research` subagents given `ARTIFACT + CONTRACT` only (no `CLAIM`, no reasoning), biased to disprove against live files in `/workspace/dev/vox`. `archive/` and `docs/src/archive/` were never read.
 
 ## Subagent Audits
 

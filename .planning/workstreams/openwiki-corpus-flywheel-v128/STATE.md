@@ -19,7 +19,7 @@ progress:
 
 See: `.planning/PROJECT.md` (shared; untouched per GSD #2308)
 Workstream: `openwiki-corpus-flywheel-v128`
-Branch / Worktree: `chore/openwiki-v128-live-proof-and-archive` (`/Users/brbrainerd/dev/vox-wt-openwiki-v127`, merged PR #937 @ `ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3`)
+Branch / Worktree: `chore/openwiki-v128-live-proof-and-archive` (`/workspace/dev/vox-wt-openwiki-v127`, merged PR #937 @ `ee3b1f32e64cfba81d5a19c6f4d79b49fc846ea3`)
 
 ## Current Position
 

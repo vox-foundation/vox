@@ -108,7 +108,7 @@ Plan-04-specific constraints:
 - [ ] **Step 1: Confirm the types and helpers exist**
 
 ```bash
-cd /Users/brbrainerd/dev/vox/.worktrees/capability-profiles
+cd /workspace/dev/vox/.worktrees/capability-profiles
 rg -n "pub fn authorize_tool|pub struct CallContext|pub enum CallerRole|pub enum ProfileDenial" crates/vox-mcp-registry/src/
 rg -n "pub fn guard_tool|pub fn denial_error_json" crates/vox-orchestrator-mcp/src/profiles.rs
 rg -n "pub active_profile|pub boot_report|fn boot_report_snapshot" crates/vox-orchestrator-mcp/src/server_state.rs crates/vox-orchestrator-mcp/src/server_state/

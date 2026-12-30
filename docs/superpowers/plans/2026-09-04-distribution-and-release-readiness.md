@@ -46,7 +46,7 @@
 - [ ] **Step 1: Confirm the probe currently exits 0 on a clean tree**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 cargo run -q -p vox-cli-ci --example ssot_probe > /tmp/ssot.log 2>&1; echo "exit=$?"
 cat /tmp/ssot.log
 ```
@@ -414,7 +414,7 @@ crates.io has `vox` taken by an unrelated crate at `0.10.0-rc.7`; `vox-cli`, `vo
 - [ ] **Step 1: Find what is actually publishable**
 
 ```bash
-cd /Users/brbrainerd/dev/vox
+cd /workspace/dev/vox
 grep -l 'publish = false' crates/*/Cargo.toml | wc -l
 for f in crates/*/Cargo.toml; do
   grep -q 'publish = false' "$f" || echo "$f"

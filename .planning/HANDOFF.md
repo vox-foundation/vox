@@ -1,7 +1,7 @@
 # Handoff — v5.6 chat arc
 
 **Written:** 2026-10-29 evening PT
-**Repo:** `/Users/brbrainerd/dev/vox`
+**Repo:** `/workspace/dev/vox`
 **Branch:** `cursor/t3-deeper-extraction-v55-510f`
 **HEAD:** `b458794b8` (phase 320 plans; context remains `445cb8ba3`)
 **For:** the next Claude session continuing this chat

@@ -18,8 +18,8 @@ completed: 2026-10-15
 # Phase 49 Plan 03: Nushell Structured Shell Skill & `/nu` Command Summary
 
 ## Accomplishments
-- Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///Users/brbrainerd/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
-- Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
+- Authored spec-compliant [`crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md`](file:///workspace/dev/vox/crates/vox-skills/skills/superpowers/nushell-structured-shell/SKILL.md) with `vox-shell: nushell` metadata and structured JSON pipeline patterns.
+- Registered `/nu` in [`crates/vox-terminal-core/src/commands.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/commands.rs) (`CommandRegistry::default()`) and routed `/nu --help` / bare `/nu` to help output while `/nu <pipeline>` executes structured capture.
 
 ## Verification
 - `cargo --config 'build.rustc-wrapper=""' test -p vox-terminal-core` -> `43 passed; 0 failed`.

@@ -161,13 +161,13 @@
     "vuv_v2_sealed_confirm": 36
   },
   "sources": [
-    "/Users/brbrainerd/dev/vox/mens/data/verified_vox_codegen_v2.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/v11_vox_lang_vuv2.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/mit_teacher_rft_v94.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/mit_teacher_gapfill_v96.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/vox_reasoning_traces.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/v7_teacher_repairs.jsonl",
-    "/Users/brbrainerd/dev/vox/mens/data/mix_sources/v7_error_correction.jsonl"
+    "/workspace/dev/vox/mens/data/verified_vox_codegen_v2.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/v11_vox_lang_vuv2.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/mit_teacher_rft_v94.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/mit_teacher_gapfill_v96.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/vox_reasoning_traces.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/v7_teacher_repairs.jsonl",
+    "/workspace/dev/vox/mens/data/mix_sources/v7_error_correction.jsonl"
   ],
   "train_path": "mens/data/canary/vox-lang/rows_500/train.jsonl",
   "val_path": null,

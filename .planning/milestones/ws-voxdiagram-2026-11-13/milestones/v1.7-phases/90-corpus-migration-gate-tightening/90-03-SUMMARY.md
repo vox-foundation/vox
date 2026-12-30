@@ -84,7 +84,7 @@ Doc lint scoped to each batch: `lint complete — no hard errors.` Built site: `
 
 ## Contact-sheet review (every PNG read)
 
-PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/` (`b5/`, `b6/` after the fix; `b6-pre/` before it; `<stem>.png` and `<stem>-column.png`). Column PNGs of wide figures are clipped on the right where the real page scrolls (Phase 89 design).
+PNGs under `/workspace/dev/vox-voxdiagram/target/vd-migration/` (`b5/`, `b6/` after the fix; `b6-pre/` before it; `<stem>.png` and `<stem>-column.png`). Column PNGs of wide figures are clipped on the right where the real page scrolls (Phase 89 design).
 
 | stem | doc:line | Mermaid shows | VoxDiagram shows | defects | disposition |
 |---|---|---|---|---|---|

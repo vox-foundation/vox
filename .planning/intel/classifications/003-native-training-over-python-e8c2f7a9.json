@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/003-native-training-over-python.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/003-native-training-over-python.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

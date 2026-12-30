@@ -14,10 +14,10 @@ tech-stack:
   patterns: ["Pre-insert taxonomy validation + ConstantTimeEq bearer verification + zero IP/header logging"]
 key-files:
   created:
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-ingest/Cargo.toml
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-ingest/src/validate.rs
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-ingest/src/lib.rs
-    - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-db/src/audit.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-ingest/Cargo.toml
+    - /workspace/dev/vox-ops/crates/vox-ops-ingest/src/validate.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-ingest/src/lib.rs
+    - /workspace/dev/vox-ops/crates/vox-ops-db/src/audit.rs
   modified: []
 key-decisions:
   - "POST /v1/logs never extracts ConnectInfo, X-Forwarded-For, or User-Agent headers, ensuring client IP addresses never enter logs or database rows."
@@ -39,4 +39,4 @@ completed: 2026-10-19
 - Implemented `PostgresFenceAuditReport` and `audit_postgres_fenced_shapes` in `crates/vox-ops-db/src/audit.rs`.
 
 ## Verification
-- `cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` — passed.
+- `cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` — passed.

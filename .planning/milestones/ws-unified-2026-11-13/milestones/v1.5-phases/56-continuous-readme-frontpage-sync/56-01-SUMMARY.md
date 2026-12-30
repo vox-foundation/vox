@@ -24,11 +24,11 @@ Implemented automatic, deterministic synchronization between `README.md` (`<!-- 
 ## Key Changes
 
 1. **`transform_readme_block_for_mdx` & `sync_readme_to_frontpage` (`FRONTPAGE-01`)**:
-   - Added `transform_readme_block_for_mdx` and `sync_readme_to_frontpage(root, write)` in [`crates/vox-doc-pipeline/src/pipeline/lint.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/lint.rs).
+   - Added `transform_readme_block_for_mdx` and `sync_readme_to_frontpage(root, write)` in [`crates/vox-doc-pipeline/src/pipeline/lint.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/lint.rs).
    - Automatically transforms `docs/src/assets/...` image paths to `./assets/...` for Starlight MDX compatibility while preserving byte-exact normalized parity with `check_readme_sync`.
 2. **CLI & CI Autoregen Wiring (`FRONTPAGE-02`)**:
-   - Wired `--sync-readme-frontpage [--write]` and `--fix` into [`crates/vox-doc-pipeline/src/pipeline/mod.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/mod.rs).
-   - Wired `vox_doc_pipeline::pipeline::sync_readme_to_frontpage(repo_root, write)` into [`crates/vox-cli/src/commands/ci/command_sync.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-cli/src/commands/ci/command_sync.rs) so `vox ci command-sync --write` and `scripts/ssot-regen.vox` keep `docs/src/index.mdx` synchronized with `README.md` automatically.
+   - Wired `--sync-readme-frontpage [--write]` and `--fix` into [`crates/vox-doc-pipeline/src/pipeline/mod.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/mod.rs).
+   - Wired `vox_doc_pipeline::pipeline::sync_readme_to_frontpage(repo_root, write)` into [`crates/vox-cli/src/commands/ci/command_sync.rs`](file:///workspace/dev/vox/crates/vox-cli/src/commands/ci/command_sync.rs) so `vox ci command-sync --write` and `scripts/ssot-regen.vox` keep `docs/src/index.mdx` synchronized with `README.md` automatically.
 
 ## Verification
 

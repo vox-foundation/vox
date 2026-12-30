@@ -1,7 +1,7 @@
 ---
 phase: 88-mcp-tool-cli-agent-guidance
 fixed_at: 2026-10-17T21:30:00Z
-review_path: /Users/brbrainerd/dev/vox-voxdiagram/.planning/workstreams/voxdiagram/phases/88-mcp-tool-cli-agent-guidance/88-REVIEW.md
+review_path: /workspace/dev/vox-voxdiagram/.planning/workstreams/voxdiagram/phases/88-mcp-tool-cli-agent-guidance/88-REVIEW.md
 iteration: 1
 findings_in_scope: 9
 fixed: 9
@@ -20,7 +20,7 @@ status: all_fixed
 - Fixed: 9
 - Skipped: 0
 
-**Where it ran:** `workflow.use_worktrees` is `false`, so edits and commits landed directly in the `/Users/brbrainerd/dev/vox-voxdiagram` checkout on `milestone/v1.7-voxdiagram`. No worktree, temp branch or recovery sentinel was created. Verification ran in that same checkout, so every number below is reproducible from it.
+**Where it ran:** `workflow.use_worktrees` is `false`, so edits and commits landed directly in the `/workspace/dev/vox-voxdiagram` checkout on `milestone/v1.7-voxdiagram`. No worktree, temp branch or recovery sentinel was created. Verification ran in that same checkout, so every number below is reproducible from it.
 
 Two commits, because the code and docs hunks overlap in the same files:
 - `d36720b86` covers the docs, the AGENTS.md subsection and the grammar card (WR-05, WR-06 docs, IN-04).

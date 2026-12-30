@@ -63,7 +63,7 @@
   },
   "paired_comparison": {
     "blinded_judge_protocol": true,
-    "before_report_path": "/Users/brbrainerd/dev/vox/contracts/reports/scientia-v76-before-baseline.v1.json",
+    "before_report_path": "/workspace/dev/vox/contracts/reports/scientia-v76-before-baseline.v1.json",
     "axes": [
       {
         "axis": "performance",

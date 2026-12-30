@@ -153,7 +153,7 @@ client allowlist are both generated from (one source, no drift).
   or OTel Collector + ClickHouse exporter (decided in infra-audit track — both ingest OTLP).
 - **Schema**: `events_raw` (wide, TTL'd) + materialized-view rollups per category; generated
   from the §5 taxonomy SSOT.
-- **Hosting**: evaluate **FableForge Coolify** (existing deployment; ClickHouse as a Docker
+- **Hosting**: evaluate **external-narrative-app Coolify** (existing deployment; ClickHouse as a Docker
   service) vs **Hetzner self-managed**. Audit the existing Coolify project/`vox deploy`/compose
   artifacts first; reuse if a Vox project already exists. Deploy incrementally within the plan.
 - **Dashboards**: Grafana or Metabase over ClickHouse, one board per §5 category, with the

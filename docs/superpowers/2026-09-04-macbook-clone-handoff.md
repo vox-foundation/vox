@@ -44,7 +44,7 @@ not.
 
 ## 3. Where to put it
 
-The Mac keeps its checkouts in `~/Developer/GitHub` — that is where `gigme`, `fableforge` and
+The Mac keeps its checkouts in `~/Developer/GitHub` — that is where `external-booking-app`, `external-narrative-app` and
 ~35 other repos live. Clone vox beside them:
 
 ```bash
@@ -138,8 +138,8 @@ cargo run -p vox-cli -- commands --recommended
 ## 7. Credentials
 
 `.env.example` is tracked, so the clone brings it. **There is no real `.env` on the Windows
-machine to copy** — only the example — so nothing secret needs to move for vox, unlike gigme and
-fableforge.
+machine to copy** — only the example — so nothing secret needs to move for vox, unlike external-booking-app and
+external-narrative-app.
 
 Copy the template and fill in what you actually need:
 
@@ -151,7 +151,7 @@ The keys it declares:
 
 | Key | Notes |
 |---|---|
-| `OPENROUTER_API_KEY` | Same provider gigme uses; a working key already exists in `~/Developer/GitHub/gigme/.env` |
+| `OPENROUTER_API_KEY` | Same provider external-booking-app uses; a working key already exists in `~/Developer/GitHub/external-booking-app/.env` |
 | `GEMINI_API_KEY` | |
 | `VOX_DB_URL`, `VOX_DB_TOKEN`, `VOX_DB_PATH` | Database wiring |
 | `VOX_GITHUB_TOKEN` | |
@@ -194,4 +194,4 @@ Neither blocks the clone; both are noted so they are not mistaken for real files
 - `docs/agents/handoff-protocol.md` — the project's own handoff conventions
 - `README.md` §Install — upstream build-from-source instructions this document follows
 - `CONTRIBUTING.md:54` — the targeted-test expectation for changed crates
-- For the sibling project on the same machine: `~/Developer/GitHub/gigme/docs/HANDOFF.md`
+- For the sibling project on the same machine: `~/Developer/GitHub/external-booking-app/docs/HANDOFF.md`

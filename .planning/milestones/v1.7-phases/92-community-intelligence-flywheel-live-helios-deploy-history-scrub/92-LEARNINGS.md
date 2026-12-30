@@ -17,8 +17,8 @@ missing_artifacts:
 
 ## Decisions
 
-### Authored /Users/brbrainerd/dev/vox-ops/Dockerfile (multi-stage rust:slim...
-Authored `/Users/brbrainerd/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/Users/brbrainerd/dev/vox-ops/deploy/helios-compose.yml`.
+### Authored /workspace/dev/vox-ops/Dockerfile (multi-stage rust:slim...
+Authored `/workspace/dev/vox-ops/Dockerfile` (multi-stage `rust:slim-bookworm` builder -> `debian:bookworm-slim` runtime) and `/workspace/dev/vox-ops/deploy/helios-compose.yml`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 92-03-SUMMARY.md

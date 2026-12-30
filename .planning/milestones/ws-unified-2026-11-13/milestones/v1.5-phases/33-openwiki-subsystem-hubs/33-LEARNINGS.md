@@ -17,7 +17,7 @@ missing_artifacts:
 ## Decisions
 
 ### Implemented parse_layers_toml and SUBSYSTEM_LAYERS (L0–L5) in [crates/vo...
-Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
+Implemented `parse_layers_toml` and `SUBSYSTEM_LAYERS` (`L0`–`L5`) in [`crates/vox-doc-pipeline/src/pipeline/openwiki.rs`](file:///workspace/dev/vox/crates/vox-doc-pipeline/src/pipeline/openwiki.rs) (`WIKI-01`, `WIKI-04`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 33-01-SUMMARY.md

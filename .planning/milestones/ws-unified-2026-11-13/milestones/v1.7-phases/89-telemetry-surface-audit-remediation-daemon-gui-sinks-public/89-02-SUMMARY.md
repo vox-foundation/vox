@@ -25,7 +25,7 @@ key-files:
     - docs/src/adr/023-optional-telemetry-remote-upload.md
 key-decisions:
   - "Merged pending spool files into standard OTLP/HTTP ExportLogsServiceRequest batches (up to 200 logRecords or 256 KiB per POST) and delete queued files only after receiving HTTP 2xx."
-  - "Staged server/telemetry/ into /Users/brbrainerd/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace."
+  - "Staged server/telemetry/ into /workspace/dev/vox-ops/legacy-clickhouse-reference/ and removed it from the public vox workspace."
 patterns-established:
   - "Offline-first inspection via `vox telemetry preview --format json|table` using the exact `merge_otlp_log_batch` function used by `upload_pending`."
 requirements-completed: [BATCH-01, BATCH-02, PREVIEW-01, REPO-01, REPO-02]
@@ -41,7 +41,7 @@ completed: 2026-10-19
 - Added `OTLP_BATCH_MAX_RECORDS` (`200`), `OTLP_BATCH_MAX_BYTES` (`256 * 1024`), and `merge_otlp_log_batch` in `crates/vox-telemetry-otlp/src/otlp_json.rs`.
 - Updated `upload_pending_otlp_with_auth` in `crates/vox-telemetry-otlp/src/upload.rs` and `upload_pending` in `crates/vox-cli/src/telemetry_spool.rs` to chunk pending spool files and delete files only after `HTTP 2xx`.
 - Unified `vox telemetry preview [--spool <PATH>] [--limit <N>] [--format json|table]` in `crates/vox-cli/src/commands/telemetry.rs`.
-- Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/Users/brbrainerd/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
+- Staged `server/telemetry/` and `contracts/telemetry/collection-taxonomy.v1.json` into `/workspace/dev/vox-ops`, removed `server/telemetry/` from public `vox` and `Cargo.toml`, and updated `telemetry-trust-ssot.md` and `023-optional-telemetry-remote-upload.md`.
 
 ## Verification
 - `cargo test -p vox-telemetry-otlp --all-features` — passed.

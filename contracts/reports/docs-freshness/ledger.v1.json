@@ -24900,7 +24900,7 @@
       "broken_mentions": []
     },
     "docs/src/architecture/as-any-casts-reduction-strategy-research-2026.md": {
-      "title": "FableForge as any Casts Reduction Strategy",
+      "title": "external-narrative-app as any Casts Reduction Strategy",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -28835,7 +28835,7 @@
       "broken_mentions": []
     },
     "docs/src/architecture/combat-knowledge-graph-research-2026.md": {
-      "title": "FableForge Combat Knowledge Graph",
+      "title": "external-narrative-app Combat Knowledge Graph",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -43894,9 +43894,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/archive/research-2026-q1/fableforge-to-vox-conversion-research-2026.md",
+          "id": "claim:docs/src/archive/external-conversion.md",
           "kind": "path",
-          "target": "docs/src/archive/research-2026-q1/fableforge-to-vox-conversion-research-2026.md",
+          "target": "docs/src/archive/external-conversion.md",
           "content_hash": "991939d5391f7442ea37f3d2cb6b138be5ab84c89f2898f7a0c4aac8e1a5b49a",
           "verified_hash": "991939d5391f7442ea37f3d2cb6b138be5ab84c89f2898f7a0c4aac8e1a5b49a",
           "source": "extracted_claim"
@@ -46462,9 +46462,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/architecture/ffscript-panel-schema-spec-2026.md",
+          "id": "claim:docs/src/architecture/external-dsl-panel.md",
           "kind": "path",
-          "target": "docs/src/architecture/ffscript-panel-schema-spec-2026.md",
+          "target": "docs/src/architecture/external-dsl-panel.md",
           "content_hash": "d9feeecc2d418b9427e68e047d4fdf2f45aa12f54a735a76da9d01243126c609",
           "verified_hash": "bbfabdc81f00cb7e0d7d86cbd1efa8db84352b6a25715f5ed1bdf4e4adc556e6",
           "source": "extracted_claim"
@@ -46806,9 +46806,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md",
+          "id": "claim:docs/src/architecture/external-roadmap-audit.md",
           "kind": "path",
-          "target": "docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md",
+          "target": "docs/src/architecture/external-roadmap-audit.md",
           "content_hash": "10c533497f3d53ed39abdb88cdea6388014846b1e4d4a0986f17b50836bb5df2",
           "verified_hash": "10c533497f3d53ed39abdb88cdea6388014846b1e4d4a0986f17b50836bb5df2",
           "source": "extracted_claim"
@@ -47774,9 +47774,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/architecture/fableforge-impl/HANDOFF.md",
+          "id": "claim:docs/src/architecture/external-narrative-impl/HANDOFF.md",
           "kind": "path",
-          "target": "docs/src/architecture/fableforge-impl/HANDOFF.md",
+          "target": "docs/src/architecture/external-narrative-impl/HANDOFF.md",
           "content_hash": "c655660efc3c6e361df8d14984decfd7f7e53163581e4673927d8cfa06608231",
           "verified_hash": "e0fe269cfaeea9a5c31c2e45eca2d58ed57da9577c655af06da925e44772af83",
           "source": "extracted_claim"
@@ -47942,9 +47942,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/architecture/ffscript-linter-design-2026.md",
+          "id": "claim:docs/src/architecture/external-dsl-linter.md",
           "kind": "path",
-          "target": "docs/src/architecture/ffscript-linter-design-2026.md",
+          "target": "docs/src/architecture/external-dsl-linter.md",
           "content_hash": "c2d881f488eb5c640a728871da5a8a0a426257ccfd8e2e9c1197d93fd2f35920",
           "verified_hash": "5e23b3bb50e984917eb177c79f134e5732a255e76f1838b3bac4a819a16c8bbe",
           "source": "extracted_claim"
@@ -48174,9 +48174,9 @@
           "source": "extracted_claim"
         },
         {
-          "id": "claim:docs/src/architecture/ffscript-mutation-api-spec-2026.md",
+          "id": "claim:docs/src/architecture/external-dsl-mutations.md",
           "kind": "path",
-          "target": "docs/src/architecture/ffscript-mutation-api-spec-2026.md",
+          "target": "docs/src/architecture/external-dsl-mutations.md",
           "content_hash": "dc5b6fd3e4941b5e44b94be57c0aedf0499b803c4f6c2e12719fe140ea96a8ed",
           "verified_hash": "ad0eed2ee16d9bb74e1b017ed992e45b49776cb20c3102d8da3aa7bdc69e5166",
           "source": "extracted_claim"
@@ -50618,8 +50618,8 @@
       ],
       "broken_mentions": []
     },
-    "docs/src/architecture/fableforge-impl/HANDOFF.md": {
-      "title": "FableForge — Developer Handoff Brief",
+    "docs/src/architecture/external-narrative-impl/HANDOFF.md": {
+      "title": "external-narrative-app — Developer Handoff Brief",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -50627,8 +50627,8 @@
       "anchors": [],
       "broken_mentions": []
     },
-    "docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md": {
-      "title": "FableForge Roadmap Audit — 2026-04-23",
+    "docs/src/architecture/external-roadmap-audit.md": {
+      "title": "external-narrative-app Roadmap Audit — 2026-04-23",
       "category": "Architecture SSOTs",
       "status": "roadmap",
       "state": "historical",
@@ -50654,8 +50654,8 @@
       ],
       "broken_mentions": []
     },
-    "docs/src/architecture/ffscript-linter-design-2026.md": {
-      "title": "FFScript Linter Engine Design (T-046)",
+    "docs/src/architecture/external-dsl-linter.md": {
+      "title": "external-dsl Linter Engine Design (T-046)",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -50663,8 +50663,8 @@
       "anchors": [],
       "broken_mentions": []
     },
-    "docs/src/architecture/ffscript-mutation-api-spec-2026.md": {
-      "title": "FFScript Mutation API Spec (T-041)",
+    "docs/src/architecture/external-dsl-mutations.md": {
+      "title": "external-dsl Mutation API Spec (T-041)",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -50672,8 +50672,8 @@
       "anchors": [],
       "broken_mentions": []
     },
-    "docs/src/architecture/ffscript-panel-schema-spec-2026.md": {
-      "title": "FFScript Panel Schema Spec (v0.2.0)",
+    "docs/src/architecture/external-dsl-panel.md": {
+      "title": "external-dsl Panel Schema Spec (v0.2.0)",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",
@@ -97721,8 +97721,8 @@
       ],
       "broken_mentions": []
     },
-    "docs/src/archive/research-2026-q1/fableforge-to-vox-conversion-research-2026.md": {
-      "title": "FableForge to Vox Conversion Analysis",
+    "docs/src/archive/external-conversion.md": {
+      "title": "external-narrative-app to Vox Conversion Analysis",
       "category": "Architecture SSOTs",
       "status": "research",
       "state": "historical",

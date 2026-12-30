@@ -7,7 +7,7 @@
 
 ## Executive Summary
 
-Vox currently has zero built-in localization across its Axis desktop GUI (`crates/vox-gui/ui/`: 484 TSX component/view files, 32 `SURFACE_REGISTRY` screens, 7 self-hosted VUV `.vox` screens), Rust CLI/Compiler/LSP (`crates/vox-cli`, `crates/vox-compiler`, `crates/vox-lsp`), and `voxlang.org` (`docs-astro/`: Astro 7.4 + Starlight 0.42 over `1,231` Markdown/MDX files). Adapting FableForge's `v11.1` hybrid localization blueprint gives Vox a single maintainable, low-token-spend architecture tailored to developers and AI builders.
+Vox currently has zero built-in localization across its Axis desktop GUI (`crates/vox-gui/ui/`: 484 TSX component/view files, 32 `SURFACE_REGISTRY` screens, 7 self-hosted VUV `.vox` screens), Rust CLI/Compiler/LSP (`crates/vox-cli`, `crates/vox-compiler`, `crates/vox-lsp`), and `voxlang.org` (`docs-astro/`: Astro 7.4 + Starlight 0.42 over `1,231` Markdown/MDX files). Adapting external-narrative-app's `v11.1` hybrid localization blueprint gives Vox a single maintainable, low-token-spend architecture tailored to developers and AI builders.
 
 The design ships **7 Tier-1 target locales + `en` source** (`en`, `zh-Hans`, `ja`, `ko`, `es`, `pt-BR`, `de`, `fr`) using:
 - **Paraglide JS 2.0** (`@inlang/paraglide-js` CLI prebuild + `@inlang/plugin-message-format`) for tree-shaken, WKWebView-safe `m.*()` message functions in Axis GUI and VUV `.vox` self-hosted surfaces.
@@ -38,6 +38,6 @@ The design ships **7 Tier-1 target locales + `en` source** (`en`, `zh-Hans`, `ja
 
 | Area | Confidence | Notes |
 |---|---|---|
-| Stack | HIGH | Verified against `crates/vox-gui/ui/package.json`, `vite.config.ts`, `index.html`, `docs-astro/astro.config.mjs`, `crates/vox-cli/src/diagnostics.rs`, and FableForge `v11.1` research. |
+| Stack | HIGH | Verified against `crates/vox-gui/ui/package.json`, `vite.config.ts`, `index.html`, `docs-astro/astro.config.mjs`, `crates/vox-cli/src/diagnostics.rs`, and external-narrative-app `v11.1` research. |
 | Scope & Token Budget | HIGH | Based on actual repo file counts (`484` TSX files, `1,231` docs files across verified directories, `1.04 MB` `capabilityIndex.generated.ts`). |
 | Constraints & Guards | HIGH | Aligned with `AGENTS.md` (model-agnostic `vox_actor_runtime::llm`, `vox-arch-check` three-way parity, `vox ci cross-repo-parity`, no hand-edited generated files). |
