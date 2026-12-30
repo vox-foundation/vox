@@ -22,7 +22,7 @@ The codebase-wide Tauri audit found three important facts:
 
 - Tauri is currently a manifest-hint layer, not a runtime/build dependency for generated applications.
 - The generated user app uses Axum and `rust-embed`; those are appropriate for explicit server/dashboard surfaces but not for the native application shell.
-- The only concrete blocker to full mobile convergence is the `vox-sherpa-transcribe` Capacitor plugin in `apps/vox-mental-tracker`.
+- The only concrete blocker to full mobile convergence is the `vox-sherpa-transcribe` Capacitor plugin (since removed) in `apps/vox-mental-tracker`.
 
 This ADR records the product and architecture decision so implementation can proceed as a mechanical migration instead of a recurring strategy debate.
 
@@ -32,9 +32,9 @@ This ADR records the product and architecture decision so implementation can pro
 
 1. **Tauri 2 is the canonical generated application shell** for `vox compile --target desktop`, `vox compile --target mobile-android`, and `vox compile --target mobile-ios`.
 2. **Generated desktop/mobile applications must produce real Tauri projects and invoke Tauri build tooling**, not only emit `tauri-packaging/` hints.
-3. **Axum remains canonical for server/dashboard surfaces only**: `vox dashboard`, explicit server targets, daemon/API surfaces, and ADR-024 dashboard integration. The generated desktop/mobile user-app shell must not depend on `axum` or `rust-embed`.
+3. **Axum remains canonical for server/dashboard surfaces only**: `vox dashboard` (command since removed), explicit server targets, daemon/API surfaces, and ADR-024 dashboard integration. The generated desktop/mobile user-app shell must not depend on `axum` or `rust-embed`.
 4. **Capacitor is retired for new Vox application work**. Existing Capacitor call sites are temporary, explicitly allowlisted, and removed by the Tauri convergence migration plan.
-5. **`vox-sherpa-transcribe` is ported to a Tauri 2 mobile plugin** rather than preserving a long-term Tauri desktop / Capacitor mobile split.
+5. **`vox-sherpa-transcribe` is ported to a Tauri 2 mobile plugin** (the Capacitor plugin was since removed) rather than preserving a long-term Tauri desktop / Capacitor mobile split.
 6. **Retirement is enforced by architecture checks**: `docs/src/architecture/layers.toml` owns forbidden patterns for retired Capacitor and Axum-as-app code, with current call sites listed in `exempt_files` until each phase removes them.
 
 ---

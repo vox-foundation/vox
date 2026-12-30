@@ -19,7 +19,7 @@ Vox introduces a "Capability-Gated" mechanism inside its runtime. Because Vox or
 When an Agent evaluates code, or when the orchestrator mounts an untrusted plugin process, it runs within a restrictive sandbox.
 
 ### Network Constraints
-By default, the global HTTP policy (controlled via `vox-reqwest-defaults`) denies all outbound connections triggered dynamically inside a sandboxed evaluation context unless explicit hostnames have been whitelisted within the project manifest.
+A sandboxed skill has no network access unless its manifest asks for it. The manifest's `NetworkPolicy` (`crates/vox-openclaw-runtime/src/manifest.rs`) defaults to `none`; `loopback` and `unrestricted` must be set explicitly, and `unrestricted` is meant only for operator-pinned trusted skills. There is no per-hostname allowlist.
 
 ### Filesystem Constraints
 `std.fs` targets are strictly bounded to the workspace's `%TEMP%` alias and sandboxed virtual roots. If an LLM-invoked execution attempts:

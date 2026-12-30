@@ -32,7 +32,7 @@ To satisfy the `> 1000` sample requirement without building a stale monolithic e
 2. **Markdown Documentation (`docs/src/**/*.md`)**
    - Parses the actual documentation site, building Q&A instructional pairs dynamically based on `vox` code blocks.
    - Yields ~1,500+ samples.
-3. **Synthetic Generation (`crates/vox-cli/src/training/datagen.rs`)**
+3. **Synthetic Generation (`crates/vox-corpus/src/synthetic_gen/`)**
    - Template-based dynamic code expansion to satisfy complex component and workflow structural coverage.
    - Yields ~2,000+ samples.
 

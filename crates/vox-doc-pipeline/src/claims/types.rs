@@ -90,4 +90,15 @@ impl ResolvedMention {
                 ResolutionStatus::Missing | ResolutionStatus::Retired
             )
     }
+
+    /// An actionable deficit outside the changelog and history pages, whose old names were right
+    /// when written and must not be "corrected". Decision records and dated pages still count
+    /// until lifecycle triage demotes them.
+    #[must_use]
+    pub fn is_open_finding(&self) -> bool {
+        let page = &self.extracted.source_file;
+        self.is_actionable_deficit()
+            && !page.ends_with("/changelog.md")
+            && !page.contains("/history/")
+    }
 }

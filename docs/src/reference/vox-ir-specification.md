@@ -72,8 +72,8 @@ While internal HIR layouts may evolve between compiler versions, **Vox IR** (v2.
 
 ## Verification
 
-- CI: `crates/vox-compiler/tests/ir_emission_test.rs` lowers a fixture through `hir_export`, serializes `VoxIrModule`, and validates against `vox-ir.schema.json` (same JSON shape as `vox check --emit-ir`).
-- Golden examples: `crates/vox-compiler/tests/golden_vox_examples.rs` (parse + lower + WebIR validate + Syntax-K metrics).
+- CI: `crates/vox-codegen/tests/it/ir_emission_test.rs` lowers a fixture through `hir_export`, serializes `VoxIrModule`, and validates against `vox-ir.schema.json` (same JSON shape as `vox check --emit-ir`).
+- Golden examples: `crates/vox-codegen/tests/it/golden_vox_examples_test.rs` (parse + lower + WebIR validate + Syntax-K metrics).
 
 ## Canonical example (`*.vox-ir.json`)
 

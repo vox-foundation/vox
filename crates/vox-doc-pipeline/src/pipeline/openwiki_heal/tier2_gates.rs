@@ -3,8 +3,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::claims::llm_verifier::{
-    contains_whole_identifier_token, is_valid_line_range_citation,
-    is_valid_line_range_citation_on_disk, load_evidence_spans_jailed,
+    is_valid_line_range_citation, is_valid_line_range_citation_on_disk, load_evidence_spans_jailed,
+    span_grounds_token,
 };
 use crate::claims::self_heal_bot::BotDraftPrSpec;
 use crate::pipeline::doctest::check_doctests;
@@ -255,15 +255,40 @@ pub fn verify_tier2_candidate_four_gates(
             ));
         }
 
+        // A correction may reword an item, never silently drop it.
+        let items = |lines: &[&str]| {
+            lines
+                .iter()
+                .map(|l| l.trim_start())
+                .filter(|l| {
+                    l.starts_with(['|', '-', '*', '+'])
+                        || l.split_once(". ")
+                            .is_some_and(|(n, _)| n.parse::<u32>().is_ok())
+                })
+                .count()
+        };
+        if items(new_edited_lines) < items(orig_edited_lines) {
+            rewrite_guard_passed = false;
+            diagnostics.push("rewrite_guard: list item or table row dropped".to_string());
+        }
+
+        // A correction never repeats a heading the page already has.
+        let count = |lines: &[&str], h: &str| lines.iter().filter(|l| l.trim() == h).count();
+        if let Some(h) = new_edited_lines.iter().map(|l| l.trim()).find(|h| {
+            let was = count(&orig_lines, h);
+            h.starts_with('#') && was > 0 && count(&patched_lines, h) > was
+        }) {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!("rewrite_guard: heading `{h}` repeated"));
+        }
+
         // 2. Symbol-grounding guard: every newly introduced backticked token must appear as a
         // whole identifier token in on-disk evidence spans (or already exist in original_md).
         let orig_backticks = extract_backtick_tokens(original_md);
         let new_backticks = extract_backtick_tokens(&new_edited);
         for tok in new_backticks {
             if !orig_backticks.contains(&tok)
-                && !loaded_spans
-                    .iter()
-                    .any(|s| contains_whole_identifier_token(&s.text, &tok))
+                && !loaded_spans.iter().any(|s| span_grounds_token(s, &tok))
             {
                 rewrite_guard_passed = false;
                 diagnostics.push(format!(
@@ -414,6 +439,47 @@ mod tests {
         .to_string();
         fs::write(root.join(&doc_rel), &orig_md).unwrap();
         (root, doc_rel, orig_md)
+    }
+
+    #[test]
+    fn body_section_guard_rejects_a_dropped_list_item() {
+        let (root, doc_rel, _) = setup_body_guard_fixture("items");
+        let page = |items: &str| {
+            format!(
+                "---\ntitle: \"Guide\"\nstatus: \"current\"\n---\n\n# Guide\n\nIntro.\n\n{items}\nEnd.\n"
+            )
+        };
+        let orig = page("- first thing it does\n- second thing it does\n- third thing it does\n");
+        let dropped = page("- first thing it does\n- a reworded third thing\n");
+        let reworded =
+            page("- first thing it does\n- another thing it does\n- third thing it does\n");
+        let cit = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let lost_item = |md: &str| {
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig, md, &cit)
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("list item or table row dropped"))
+        };
+        assert!(lost_item(&dropped));
+        assert!(!lost_item(&reworded));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn body_section_guard_rejects_a_repeated_heading() {
+        let (root, doc_rel, orig) = setup_body_guard_fixture("heading");
+        let cit = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let good = orig.replace("30 seconds", "45 seconds");
+        let echoed = good.replace("Pipeline timeout", "# Guide\nPipeline timeout");
+        let repeated = |md: &str| {
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig, md, &cit)
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("repeated"))
+        };
+        assert!(repeated(&echoed));
+        assert!(!repeated(&good));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

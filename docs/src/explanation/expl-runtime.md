@@ -21,7 +21,7 @@ The runtime-facing story in today’s codebase is split across:
 
 - `crates/vox-actor-runtime/src/lib.rs`: actor/process/runtime primitives and exported runtime modules.
 - `crates/vox-actor-runtime/src/builtins/mod.rs`: standard builtin implementations used by generated Rust code.
-- `crates/vox-compiler/src/codegen_rust/emit/http.rs`: generated Axum app host for routes/server/query/mutation handlers.
+- `crates/vox-codegen/src/codegen_rust/emit/http.rs`: generated Axum app host for routes/server/query/mutation handlers.
 - `crates/vox-compiler/src/app_contract.rs`: app-surface contract projection used to keep route/RPC/server config mapping centralized.
 
 ## 1. Actor-Based Concurrency and Tokio

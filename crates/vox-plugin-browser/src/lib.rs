@@ -1,9 +1,8 @@
 //! vox-plugin-browser — chromiumoxide CDP browser automation plugin.
 //!
-//! Exposes the full `vox-browser` `BrowserEngine` API surface behind the
-//! `BrowserAutomation` sabi_trait extension point. Code ported from
-//! `crates/vox-browser/src/engine.rs`; the original crate remains in-tree
-//! for transitional consumers that haven't yet migrated to the plugin host.
+//! Exposes the full `BrowserEngine` API surface behind the
+//! `BrowserAutomation` sabi_trait extension point. This is the only browser
+//! engine in the workspace; the standalone crate it was ported from was deleted.
 
 mod browser;
 mod engine;

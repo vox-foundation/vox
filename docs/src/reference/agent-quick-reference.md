@@ -21,7 +21,7 @@ code_anchors:
 2. `vox ci command-compliance`: Check CLI compliance updates.
 3. `vox stub-check` (`TOESTUB`): Prevent submitting `todo!()`, `unimplemented!()`, `empty-bodies`, or any stubs.
 4. `vox ci sync-ignore-files`: Ensures `AGENTS.md` rules and `.voxignore` exclusions correctly sync to `.cursorignore` and `.aiignore`.
-5. `vox ci clavis-parity`: Requires secret references securely bind to `resolve_secret(...)`. No static env variables allowed! (CI command name retained for backward compat; checks against `secrets-ssot.md`.)
+5. `vox ci secrets-parity`: Requires secret references securely bind to `resolve_secret(...)`. No static env variables allowed! (CI command name retained for backward compat; checks against `secrets-ssot.md`.)
 
 ## Documentation Rules Fast Track
 - Do NOT read or modify files within `docs/src/archive/` or `archive/` for current work streams.

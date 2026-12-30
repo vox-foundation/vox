@@ -53,7 +53,7 @@ Use **`vox_config::env_parse`** for numeric defaults and operator tuning (e.g. H
 | `VOX_APP_DB_URL` | App data-plane SQL URL (postgres/mysql/libsql/sqlite) | Optional | `vox-sql` backend selection for app-plane execution |
 | `VOX_TELEMETRY_UPLOAD_URL`, `VOX_TELEMETRY_UPLOAD_TOKEN`, `VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST` | Optional telemetry ingest (`vox telemetry upload`) and pinned Ed25519 public-key CSV allowlist for `OperatorFleet` `CommunityIntelligenceBundleV1` sync (`vox telemetry intelligence sync`) | Optional | `vox-cli` & `vox-orchestrator` resolve via `SecretId::VoxTelemetryUploadUrl` / `VoxTelemetryUploadToken` / `VoxTelemetryBundleSignerAllowlist`; see [ADR 023](../adr/023-optional-telemetry-remote-upload.md) |
 | `VOX_SEARCH_QDRANT_API_KEY` | Qdrant HTTP `api-key` (optional RAG sidecar) | Optional | [`vox_search::vector_qdrant`](../../../crates/vox-search/src/vector_qdrant.rs) via `SecretId::VoxSearchQdrantApiKey` |
-| `VOX_SEARCH_WEB_RESEARCH_DISABLED` | **Not a credential** — an operator/test kill switch. When truthy (`1`/`true`/`yes`/`on`), forces `SearchPolicy::web_research_enabled = false`, so no search leg (SearXNG, Tavily, Wikipedia/arXiv/DuckDuckGo fallbacks) can reach a live network endpoint regardless of research intent. Default: unset, i.e. web research **enabled** | Optional (operator/CI/test hermeticity only) | [`vox_search::policy::SearchPolicy::from_env`](../../../crates/vox-search/src/policy.rs) via `SecretId::VoxSearchWebResearchDisabled`; set by `vox-orchestrator-mcp`'s hermetic test init (`src/lib.rs`, `tests/common/mod.rs`) so no test process ever reaches a live search engine — never set by production code |
+| `VOX_SEARCH_WEB_RESEARCH_DISABLED` | **Not a credential** — an operator/test kill switch. When truthy (`1`/`true`/`yes`/`on`), forces `SearchPolicy::web_research_enabled = false`, so no search leg (SearXNG, Tavily, Wikipedia/arXiv/DuckDuckGo fallbacks) can reach a live network endpoint regardless of research intent. Default: unset, i.e. web research **enabled** | Optional (operator/CI/test hermeticity only) | [`vox_search::policy::SearchPolicy::from_env`](../../../crates/vox-search/src/policy.rs) via `SecretId::VoxSearchWebResearchDisabled`; set by `vox-orchestrator-mcp`'s hermetic test init (`crates/vox-orchestrator-mcp/src/lib.rs`, `crates/vox-orchestrator-mcp/tests/common/mod.rs`) so no test process ever reaches a live search engine — never set by production code |
 | `VOX_MESH_TOKEN` | Populi control-plane auth (legacy full-access token) | Workflow-specific required (any mesh-class token) | Mesh transport/auth |
 | `VOX_MESH_WORKER_TOKEN` | Worker-scoped populi HTTP bearer | Optional (advance pools) | `POST` join/heartbeat/inbox/ack |
 | `VOX_MESH_SUBMITTER_TOKEN` | Submitter-scoped populi HTTP bearer | Optional | `POST` A2A deliver only |
@@ -63,7 +63,7 @@ Use **`vox_config::env_parse`** for numeric defaults and operator tuning (e.g. H
 | `VOX_API_KEY`, `VOX_BEARER_TOKEN` | Runtime ingress auth | Optional hardening | `vox-actor-runtime` auth gate |
 | `VOX_MCP_HTTP_BEARER_TOKEN`, `VOX_MCP_HTTP_READ_BEARER_TOKEN` | MCP HTTP gateway auth | Optional hardening | `vox-orchestrator-mcp` HTTP gateway auth surfaces |
 | `V0_API_KEY`, `VOX_OPENCLAW_TOKEN` | Auxiliary tooling | Optional | island generation / OpenClaw |
-| `VOX_RESEARCH_TRIAL_SIGNING_KEY_HEX`, `VOX_RESEARCH_TRIAL_SIGNER_ALLOWLIST` | Research-trial campaign and benchmark-bundle signing (one trust root, D-07): Ed25519 private key (hex) and CSV of hex Ed25519 public keys trusted to sign | Optional (required only to sign or run a campaign) | `vox-cli-research` trial runner (`vox research eval --sign/--campaign`) and Phase 12 eval bundles via `vox_cli_research::trial_core`, resolved through `SecretId::VoxResearchTrialSigningKeyHex` / `VoxResearchTrialSignerAllowlist`; the signing key is vault-only in strict mode; an unset allowlist trusts no signer |
+| `VOX_RESEARCH_TRIAL_SIGNING_KEY_HEX`, `VOX_RESEARCH_TRIAL_SIGNER_ALLOWLIST` | Research-trial campaign and benchmark-bundle signing (one trust root, D-07): Ed25519 private key (hex) and CSV of hex Ed25519 public keys trusted to sign | Optional (required only to sign or run a campaign) | `vox-cli-research` trial runner (`vox research eval --sign/--campaign`) and Phase 12 eval bundles via `vox_orchestrator::preregistration::trial_core`, resolved through `SecretId::VoxResearchTrialSigningKeyHex` / `VoxResearchTrialSignerAllowlist`; the signing key is vault-only in strict mode; an unset allowlist trusts no signer |
 | `VOX_CONTEXT_ENVELOPE_SIGNING_SECRET` | Server key for context-envelope `obo_token` MACs | Required only with context-lifecycle enforcement; provision with `vox secrets set VOX_CONTEXT_ENVELOPE_SIGNING_SECRET --stdin` (nothing generates it; use one value on nodes that must accept each other's tokens) | `vox-orchestrator` `context_lifecycle::envelope_signing_key`, via `SecretId::VoxContextEnvelopeSigningSecret`; verification fails closed if no key can be read |
 | `*_TUNING_TEMPERATURE`, `*_TUNING_TOP_P` | LLM inference overrides (Gemini, Ollama, OpenAI, Anthropic, Together) | Optional | Resolution precedence: Request > Env > Tool Default |
 
@@ -95,7 +95,7 @@ master-key fallback. **Never** commit vault files or `.env` import fragments.
 
 ## Required vs Optional Model
 
-- `vox secrets doctor` evaluates **blocking requirement groups** (`AnyOf`/`AllOf`) per workflow/profile.
+- `vox secrets status` evaluates **blocking requirement groups** (`AnyOf`/`AllOf`) per workflow/profile.
 - `Chat`/`Mcp` blocking model in cloud mode is **OpenRouter-first** (`OPENROUTER_API_KEY` / `VOX_OPENROUTER_API_KEY`); alternate providers are optional capability keys.
 - `local` mode requires no cloud key; `auto` resolves from `VOX_INFERENCE_PROFILE`.
 - Optional keys are reported separately as capability unlocks (not startup blockers).
@@ -125,7 +125,7 @@ master-key fallback. **Never** commit vault files or `.env` import fragments.
 
 ## Command Surfaces
 
-- `vox secrets doctor --workflow <...> --profile <dev|ci|mobile|prod> --mode <auto|local|cloud> [--bundle <minimal-local-dev|minimal-cloud-dev|gpu-cloud|publish-review>]`
+- `vox secrets status --workflow <...> --profile <dev|ci|mobile|prod> --mode <auto|local|cloud> [--bundle <minimal-local-dev|minimal-cloud-dev|gpu-cloud|publish-review>]`
 - `vox secrets set <CANONICAL_ENV_NAME> --stdin`
 - `vox secrets get <CANONICAL_ENV_NAME | clavis://<secret_id>>`
 - `vox secrets backend-status`

@@ -22,7 +22,7 @@ Vox resolves OpenClaw endpoints in this order:
 3. upstream discovery (`/.well-known/openclaw.json`)
 4. deterministic local defaults
 
-The shared resolver lives in `crates/vox-skills/src/openclaw_discovery.rs` and is consumed by CLI, MCP, and runtime adapter connect paths.
+The shared resolver lives in `crates/vox-openclaw-runtime/src/openclaw_discovery.rs` and is consumed by CLI, MCP, and runtime adapter connect paths.
 
 ## Discovery inputs
 
@@ -59,7 +59,7 @@ Opt-out:
 
 Runtime supervision SSOT:
 
-- `crates/vox-cli/src/process_supervision.rs` centralizes managed binary resolution,
+- `crates/vox-cli-core/src/daemon_ipc/process_supervision.rs` centralizes managed binary resolution,
   detached spawn, version probing, and process-tree termination used by OpenClaw doctor,
   daemon dispatch, and Populi lifecycle commands.
 - OpenClaw doctor persists sidecar runtime state at

@@ -110,7 +110,7 @@ When `target = "bare-metal"`, `vox deploy` generates and installs a systemd serv
 Before this architecture, deployment was scattered across four commands and files:
 
 - `vox deploy` → `deploy.rs` (only OCI)
-- `vox deploy-infra` → `deploy_infra.rs` (Terraform + Compose generation)
+- `vox deploy-infra` → `deploy_infra.rs` (Terraform + Compose generation; since removed)
 - `vox container` → `container.rs` (raw runtime operations)
 - Bare-metal was buried in `vox-container/src/bare_metal.rs`, unreachable from CLI
 

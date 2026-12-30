@@ -1,6 +1,6 @@
 [package]
 name = "vox-foundation"
-description = "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init."
+description = "Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Replaces the formerly separate vox-primitives, vox-protocol, and vox-tracing-init."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

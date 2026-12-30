@@ -63,7 +63,7 @@ cargo test -p vox-compiler --test golden_vox_examples
 
 - Parser / HIR changes include tests (unit or `tests/*.rs`).
 - `cargo test -p vox-compiler` runs completely green.
-- `vox corpus eval --mode ast examples/golden/` passes without new failures.
+- `vox ci vox-parse-check 'examples/golden/**/*.vox'` passes.
 - New declaration kinds either get a dedicated `Hir*` vector or land in `legacy_ast_nodes` **only** with an inventory update and a graduation plan.
 - The changed files pass `vox stub-check` with no god-object violations.
 

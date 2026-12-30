@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 use walkdir::WalkDir;
 
 use super::llm_verifier::EvidenceSpan;
@@ -189,11 +189,6 @@ const RETIRED_CRATE_REPLACEMENTS: &[(&str, &str, &str)] = &[
         "Retired crate; replaced by vox-http-client",
     ),
     (
-        "vox-lang",
-        "vox-compiler",
-        "Retired crate; replaced by vox-compiler",
-    ),
-    (
         "vox-runtime-v1",
         "vox-runtime",
         "Retired crate alias; use vox-runtime",
@@ -333,7 +328,21 @@ pub struct GroundTruthRegistry {
     retired_symbols: Vec<CompiledRetiredSymbol>,
     symbol_cache: RwLock<HashMap<String, Arc<CrateSymbolIndex>>>,
     ast_span_cache: RwLock<HashMap<String, Arc<CrateAstSpanIndex>>>,
+    source_cache: RwLock<HashMap<String, Arc<Vec<SourceText>>>>,
+    code_name_files: OnceLock<HashMap<String, Vec<String>>>,
 }
+
+/// One source file's non-test text, with a lowercase copy whose byte offsets match.
+pub(crate) struct SourceText {
+    pub rel: String,
+    pub text: String,
+    pub lower: String,
+    /// Byte offset of the start of each line.
+    pub line_starts: Vec<usize>,
+}
+
+/// A name in more files than this says too little about which code a page means.
+const MAX_FILES_PER_CODE_NAME: usize = 6;
 
 fn parse_cargo_package_and_bins(cargo_toml: &str) -> (Option<String>, Vec<String>) {
     enum Section {
@@ -377,31 +386,52 @@ fn parse_cargo_package_and_bins(cargo_toml: &str) -> (Option<String>, Vec<String
     (pkg_name, bin_names)
 }
 
+/// Compiled rules of `dir/.gitignore`, if it exists and parses. Compiling is slow and this runs
+/// for every evidence path, so rules are reused for as long as the file's contents are the same.
+fn gitignore_rules(dir: &Path) -> Option<Arc<ignore::gitignore::Gitignore>> {
+    type Compiled = (Vec<u8>, Option<Arc<ignore::gitignore::Gitignore>>);
+    static CACHE: OnceLock<RwLock<HashMap<PathBuf, Compiled>>> = OnceLock::new();
+    let file = dir.join(".gitignore");
+    if !file.is_file() {
+        return None;
+    }
+    let contents = std::fs::read(&file).ok()?;
+    let cache = CACHE.get_or_init(RwLock::default);
+    if let Ok(guard) = cache.read()
+        && let Some((seen, rules)) = guard.get(dir)
+        && *seen == contents
+    {
+        return rules.clone();
+    }
+    let mut builder = ignore::gitignore::GitignoreBuilder::new(dir);
+    let rules = match builder.add(&file) {
+        None => builder.build().ok().map(Arc::new),
+        Some(_) => None,
+    };
+    if let Ok(mut guard) = cache.write() {
+        guard.insert(dir.to_path_buf(), (contents, rules.clone()));
+    }
+    rules
+}
+
 /// True when the repo's own `.gitignore` files (root and every ancestor dir of
 /// `rel`, each rooted at its own dir) ignore `rel`. In-process via the `ignore`
 /// crate already in this crate's deps — no git subprocess, no new edge. The
 /// target may not exist, so it is tested as both a file and a directory.
 pub(crate) fn is_gitignored(repo_root: &Path, rel: &str) -> bool {
-    use ignore::gitignore::GitignoreBuilder;
     let rel_path = Path::new(rel);
     let mut dir = repo_root.to_path_buf();
     let mut comps = rel_path.components().peekable();
     loop {
-        let gi = dir.join(".gitignore");
-        if gi.is_file() {
-            let mut b = GitignoreBuilder::new(&dir);
-            if b.add(&gi).is_none()
-                && let Ok(m) = b.build()
+        if let Some(m) = gitignore_rules(&dir) {
+            let sub = rel_path
+                .strip_prefix(dir.strip_prefix(repo_root).unwrap_or(Path::new("")))
+                .unwrap_or(rel_path);
+            if [true, false]
+                .iter()
+                .any(|&d| m.matched_path_or_any_parents(sub, d).is_ignore())
             {
-                let sub = rel_path
-                    .strip_prefix(dir.strip_prefix(repo_root).unwrap_or(Path::new("")))
-                    .unwrap_or(rel_path);
-                if [true, false]
-                    .iter()
-                    .any(|&d| m.matched_path_or_any_parents(sub, d).is_ignore())
-                {
-                    return true;
-                }
+                return true;
             }
         }
         match comps.next() {
@@ -876,6 +906,16 @@ impl GroundTruthRegistry {
             "vox-ops-auth-relay",
             "vox-ops-telemetry-ingest",
             "vox-vscode",
+            // CI compile-cache bucket, generated-app binary, web research track
+            "vox-sccache",
+            "vox-app",
+            // Cargo feature of vox-terminal-core and vox-term; sample app under apps/
+            "vox-lang",
+            "vox-mental-tracker",
+            "vox-vuv-hybrid",
+            // crates of the private vox-ops repository
+            "vox-ops-ludus",
+            "vox-plugin-cloud",
         ] {
             known_vox_identifiers.insert(non_crate_id.to_string());
         }
@@ -944,6 +984,11 @@ impl GroundTruthRegistry {
                 "mens hub publish",
                 "mens hub verify",
                 "mens eval-reasoning-compare",
+                "mens eval-collateral-damage",
+                "mens canary",
+                "mens canary receipt",
+                // Hidden from help and the registry, but run by `vox ci pre-push`.
+                "ci dev-loop-guard",
             ] {
                 cli_commands.insert(ml_cmd.to_string());
             }
@@ -1057,6 +1102,38 @@ impl GroundTruthRegistry {
         ] {
             env_vars.insert(v.to_string());
         }
+        // Variables the code reads that still await registration. `vox ci config-registry-parity`
+        // and `config-hygiene` keep both lists honest, so a listed variable is real.
+        for baseline in [
+            "config-registry-baseline.txt",
+            "config-hygiene-baseline.txt",
+        ] {
+            if let Ok(text) = fs::read_to_string(repo_root.join("contracts/config").join(baseline))
+            {
+                env_vars.extend(
+                    text.lines()
+                        .filter_map(|l| l.rsplit('|').next())
+                        .map(str::trim)
+                        .filter(|v| v.starts_with("VOX_"))
+                        .map(str::to_string),
+                );
+            }
+        }
+        // Variables a service in the repo's compose files is given.
+        for entry in fs::read_dir(repo_root.join("docker"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if let Ok(text) = fs::read_to_string(entry.path()) {
+                env_vars.extend(
+                    text.lines()
+                        .filter_map(|l| l.trim().split_once(": ").map(|(k, _)| k))
+                        .filter(|k| k.starts_with("VOX_"))
+                        .map(str::to_string),
+                );
+            }
+        }
         collect_vox_env_vars_from_source_file(
             &repo_root.join("crates/vox-config/src/config_registry.rs"),
             &mut env_vars,
@@ -1146,6 +1223,8 @@ impl GroundTruthRegistry {
             retired_symbols,
             symbol_cache: RwLock::new(HashMap::new()),
             ast_span_cache: RwLock::new(HashMap::new()),
+            source_cache: RwLock::new(HashMap::new()),
+            code_name_files: OnceLock::new(),
         })
     }
 
@@ -1171,6 +1250,8 @@ impl GroundTruthRegistry {
             retired_symbols: Vec::new(),
             symbol_cache: RwLock::new(HashMap::new()),
             ast_span_cache: RwLock::new(HashMap::new()),
+            source_cache: RwLock::new(HashMap::new()),
+            code_name_files: OnceLock::new(),
         }
     }
 
@@ -1502,6 +1583,108 @@ impl GroundTruthRegistry {
         Vec::new()
     }
 
+    /// Text of the file at `place`, or of every Rust source and manifest under it when it is a
+    /// folder in `crates/`. Read once per registry; test code is left out because it holds sample
+    /// values, not the behaviour a page describes.
+    pub(crate) fn source_texts(&self, place: &str) -> Arc<Vec<SourceText>> {
+        if let Ok(guard) = self.source_cache.read()
+            && let Some(found) = guard.get(place)
+        {
+            return Arc::clone(found);
+        }
+        let texts = self
+            .source_rels(place)
+            .into_iter()
+            .filter_map(|rel| {
+                let text = self.read_non_test_source(&rel)?;
+                let lower = text.to_ascii_lowercase();
+                let line_starts = std::iter::once(0)
+                    .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+                    .filter(|start| *start < text.len())
+                    .collect();
+                Some(SourceText {
+                    rel,
+                    text,
+                    lower,
+                    line_starts,
+                })
+            })
+            .collect();
+        let built = Arc::new(texts);
+        if let Ok(mut guard) = self.source_cache.write() {
+            guard.insert(place.to_string(), Arc::clone(&built));
+        }
+        built
+    }
+
+    fn source_rels(&self, place: &str) -> Vec<String> {
+        let full = self.repo_root.join(place);
+        let mut rels: Vec<String> = Vec::new();
+        if full.is_file() {
+            rels.push(place.to_string());
+        } else if place.starts_with("crates/") && !place.split('/').any(|seg| seg == "..") {
+            for entry in walkdir::WalkDir::new(&full)
+                .follow_links(false)
+                .sort_by_file_name()
+                .into_iter()
+                .filter_entry(|e| {
+                    !matches!(
+                        e.file_name().to_str(),
+                        Some("tests" | "target" | "node_modules")
+                    )
+                })
+                .flatten()
+            {
+                let Ok(rel) = entry.path().strip_prefix(&self.repo_root) else {
+                    continue;
+                };
+                let rel = rel.to_string_lossy().replace('\\', "/");
+                if (rel.ends_with(".rs") || rel.ends_with("/Cargo.toml"))
+                    && !rel.ends_with("/tests.rs")
+                {
+                    rels.push(rel);
+                }
+            }
+        }
+        rels
+    }
+
+    fn read_non_test_source(&self, rel: &str) -> Option<String> {
+        if !is_permitted_evidence_rel_path(&self.repo_root, rel) {
+            return None;
+        }
+        let raw = vox_bounded_fs::read_utf8_path_capped(&self.repo_root.join(rel)).ok()?;
+        let text = raw.split("\n#[cfg(test)]\nmod ").next()?;
+        Some(text.to_string())
+    }
+
+    /// The few crate source files that use the code name `name` (`snake_case`, `CamelCase`, or a
+    /// bare file name like `foo.rs`); empty when it is unknown or used too widely to be specific.
+    pub(crate) fn files_using_code_name(&self, name: &str) -> &[String] {
+        let index = self.code_name_files.get_or_init(|| {
+            let ident = Regex::new(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+|[a-z0-9][A-Z])\w*")
+                .expect("static regex");
+            let mut index: HashMap<String, Vec<String>> = HashMap::new();
+            for rel in self.source_rels("crates/") {
+                let Some(text) = self.read_non_test_source(&rel) else {
+                    continue;
+                };
+                let base = rel.rsplit('/').next().unwrap_or(&rel);
+                let mut names: HashSet<&str> = ident.find_iter(&text).map(|m| m.as_str()).collect();
+                names.insert(base);
+                for n in names {
+                    let files = index.entry(n.to_string()).or_default();
+                    if files.len() <= MAX_FILES_PER_CODE_NAME {
+                        files.push(rel.clone());
+                    }
+                }
+            }
+            index.retain(|_, files| files.len() <= MAX_FILES_PER_CODE_NAME);
+            index
+        });
+        index.get(name).map_or(&[], Vec::as_slice)
+    }
+
     fn get_or_build_crate_index(&self, crate_name: &str) -> Option<Arc<CrateSymbolIndex>> {
         if let Ok(guard) = self.symbol_cache.read()
             && let Some(idx) = guard.get(crate_name)
@@ -1567,18 +1750,32 @@ impl GroundTruthRegistry {
                 return true;
             }
         }
-        for (mod_pref, target_pref) in &idx.sub_globs {
-            let Some(after_mod) = subpath.strip_prefix(&format!("{mod_pref}::")) else {
-                continue;
-            };
-            let candidate = format!("{target_pref}::{after_mod}");
-            if idx.exact_paths.contains(&candidate) {
-                return true;
-            }
-            if let Some((parent, _)) = candidate.rsplit_once("::")
-                && idx.type_paths.contains(parent)
-            {
-                return true;
+        // Follow `pub use x::*` through nested modules (`hir::T` -> `hir::nodes::T` ->
+        // `hir::nodes::decl::T`), nearest first. The cap stops a module that re-exports itself.
+        let mut paths = vec![subpath.to_string()];
+        paths.extend(idx.glob_prefixes.iter().map(|g| format!("{g}::{subpath}")));
+        let mut next = 0;
+        while next < paths.len() && paths.len() < 256 {
+            let path = paths[next].clone();
+            next += 1;
+            for (mod_pref, target_pref) in &idx.sub_globs {
+                let Some(after_mod) = path
+                    .strip_prefix(mod_pref.as_str())
+                    .and_then(|r| r.strip_prefix("::"))
+                else {
+                    continue;
+                };
+                let candidate = format!("{target_pref}::{after_mod}");
+                if idx.exact_paths.contains(&candidate)
+                    || candidate
+                        .rsplit_once("::")
+                        .is_some_and(|(parent, _)| idx.type_paths.contains(parent))
+                {
+                    return true;
+                }
+                if !paths.contains(&candidate) {
+                    paths.push(candidate);
+                }
             }
         }
         false
@@ -3020,6 +3217,18 @@ mod tests {
     }
 
     #[test]
+    fn edited_gitignore_takes_effect_at_once() {
+        let root = std::env::temp_dir().join(format!("vox-gi-edit-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join(".gitignore"), "aaa\n").unwrap();
+        assert!(is_gitignored(&root, "aaa") && !is_gitignored(&root, "bbb"));
+        fs::write(root.join(".gitignore"), "bbb\n").unwrap();
+        assert!(!is_gitignored(&root, "aaa") && is_gitignored(&root, "bbb"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn gitignored_existing_path_is_not_missing() {
         let (root, reg) = ignore_repo("existing", true);
         let r = reg.resolve_mention(&mk_prescribes_mention(
@@ -3042,6 +3251,25 @@ mod tests {
     }
 
     #[test]
+    fn env_vars_given_to_a_compose_service_resolve() {
+        let (root, _) = ignore_repo("compose-env", false);
+        fs::create_dir_all(root.join("docker")).unwrap();
+        fs::write(
+            root.join("docker/app.compose.yml"),
+            "services:\n  app:\n    environment:\n      VOX_COMPOSE_ONLY_TOKEN: ${VOX_COMPOSE_ONLY_TOKEN}\n",
+        )
+        .unwrap();
+        let reg = GroundTruthRegistry::load(&root).expect("load ground truth");
+        let status = |ev: &str| {
+            reg.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev))
+                .status
+        };
+        assert_eq!(status("VOX_COMPOSE_ONLY_TOKEN"), ResolutionStatus::Resolved);
+        assert_eq!(status("VOX_NOT_IN_COMPOSE"), ResolutionStatus::Missing);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn external_deps_prelude_reexports_and_live_env_vars_resolve() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -3058,6 +3286,9 @@ mod tests {
             "clippy::collapsible_if",
             "vox_secrets::SecretId::OpenRouterApiKey",
             "vox_db::DbConfig::resolve_standalone",
+            // Two nested `pub use x::*` hops.
+            "vox_compiler::hir::HirModule",
+            "vox_db_types::SaveSnippetParams",
         ] {
             let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::RustSymbol, sym));
             assert_eq!(
@@ -3066,6 +3297,16 @@ mod tests {
                 "expected `{sym}` to resolve cleanly"
             );
         }
+
+        assert_eq!(
+            registry
+                .resolve_mention(&mk_prescribes_mention(
+                    MentionKind::RustSymbol,
+                    "vox_compiler::hir::HirNoSuchThing"
+                ))
+                .status,
+            ResolutionStatus::Missing
+        );
 
         for ev in ["VOX_INFERENCE_PRIVACY", "VOX_BROKER_RESERVED_SLOTS"] {
             let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev));

@@ -1,9 +1,10 @@
 //! Ground-truth evidence span resolution for files, contracts, CLI operations, and Rust AST symbols.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use crate::claims::llm_verifier::EvidenceSpan;
+use crate::claims::resolver::GroundTruthRegistry;
 
 const ANCHOR_TOKEN_STOPWORDS: &[&str] = &[
     "crates", "src", "lib", "mod", "main", "vox", "docs", "rust", "file", "test", "spec", "code",
@@ -161,6 +162,152 @@ pub(super) fn file_head(repo_root: &Path, rel: &str) -> Option<EvidenceSpan> {
         citation: format!("[{rel}:L1-L{end}]"),
         text: head.join("\n"),
     })
+}
+
+const WINDOW_LINES: usize = 24;
+const MAX_WINDOWS: usize = 3;
+/// What an exact code name from the claim is worth against one ordinary word.
+const NAME_WEIGHT: usize = 4;
+
+/// The parts of the files or crates a claim names that talk about what it says: up to
+/// [`MAX_WINDOWS`] stretches of non-test code sharing a code name, or several words, with it.
+/// The top of a file or a crate's header rarely settles a claim either way.
+///
+// ponytail: word overlap scanned per claim; build a full inverted index if scans get slow.
+pub(super) fn relevant_windows(
+    registry: &GroundTruthRegistry,
+    claim_anchors: &[String],
+    claim_text: &str,
+) -> Vec<EvidenceSpan> {
+    let mut places: Vec<String> = claim_anchors
+        .iter()
+        .filter_map(|anchor| {
+            let place = anchor.split('#').next()?.trim().trim_end_matches('/');
+            if place.contains('/') {
+                Some(place.to_string())
+            } else {
+                place.starts_with("vox-").then(|| format!("crates/{place}"))
+            }
+        })
+        .collect();
+    if places.is_empty() {
+        // The page names code without saying where it lives.
+        for anchor in claim_anchors {
+            let name = anchor.rsplit("::").next().unwrap_or(anchor);
+            places.extend_from_slice(registry.files_using_code_name(name));
+        }
+    }
+    places.sort();
+    places.dedup();
+
+    // Code names the claim gives in backticks, minus the places themselves.
+    let names: HashSet<String> = claim_text
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(|code| code.trim().trim_end_matches("()"))
+        .filter(|code| {
+            !places
+                .iter()
+                .any(|p| p.contains(code.trim_end_matches('/')))
+        })
+        .filter_map(|code| code.rsplit("::").next())
+        .filter(|n| {
+            n.len() >= 4
+                && n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+        .map(str::to_string)
+        .collect();
+    let mut words = HashSet::new();
+    collect_meaningful_tokens(claim_text, &mut words);
+    let mut place_words = HashSet::new();
+    for place in &places {
+        collect_meaningful_tokens(place, &mut place_words);
+    }
+    words.retain(|w| !place_words.contains(w));
+    if names.is_empty() && words.len() < NAME_WEIGHT {
+        return Vec::new();
+    }
+
+    let any_of = |terms: &HashSet<String>, whole: bool| {
+        let mut alts: Vec<String> = terms.iter().map(|t| regex::escape(t)).collect();
+        // Longest first, so a word that starts another word does not hide it.
+        alts.sort_by_key(|t| (std::cmp::Reverse(t.len()), t.clone()));
+        let b = if whole { r"\b" } else { "" };
+        (!alts.is_empty())
+            .then(|| regex::Regex::new(&format!("{b}(?:{}){b}", alts.join("|"))).ok())
+            .flatten()
+    };
+    let (name_re, word_re) = (any_of(&names, true), any_of(&words, false));
+
+    let step = WINDOW_LINES / 2;
+    let mut scored: Vec<(usize, usize, EvidenceSpan)> = Vec::new();
+    for place in &places {
+        for source in registry.source_texts(place).iter() {
+            // Window `w` covers lines `w * step .. w * step + WINDOW_LINES`.
+            let mut hits: BTreeMap<usize, HashSet<(bool, &str)>> = BTreeMap::new();
+            for (re, text, is_name) in [
+                (&name_re, &source.text, true),
+                (&word_re, &source.lower, false),
+            ] {
+                let Some(re) = re else { continue };
+                for m in re.find_iter(text) {
+                    let line = source.line_starts.partition_point(|s| *s <= m.start()) - 1;
+                    let w = line / step;
+                    hits.entry(w).or_default().insert((is_name, m.as_str()));
+                    if w > 0 {
+                        hits.entry(w - 1).or_default().insert((is_name, m.as_str()));
+                    }
+                }
+            }
+            for (w, found) in hits {
+                let score: usize = found
+                    .iter()
+                    .map(|(is_name, _)| if *is_name { NAME_WEIGHT } else { 1 })
+                    .sum();
+                if score < NAME_WEIGHT {
+                    continue;
+                }
+                let first = w * step;
+                let end = (first + WINDOW_LINES).min(source.line_starts.len());
+                let stop = source
+                    .line_starts
+                    .get(end)
+                    .copied()
+                    .unwrap_or(source.text.len());
+                scored.push((
+                    score,
+                    w,
+                    EvidenceSpan {
+                        citation: format!("[{}:L{}-L{end}]", source.rel, first + 1),
+                        text: source.text[source.line_starts[first]..stop]
+                            .trim_end()
+                            .to_string(),
+                    },
+                ));
+            }
+        }
+    }
+    // Stable sort: ties keep path and line order, so the same tree always gives the same evidence.
+    scored.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
+    let file_of = |span: &EvidenceSpan| span.citation.split(":L").next().map(str::to_string);
+    let mut picked: Vec<(Option<String>, usize, EvidenceSpan)> = Vec::new();
+    for (_, w, span) in scored {
+        let file = file_of(&span);
+        // Neighbouring windows share half their lines.
+        if picked
+            .iter()
+            .any(|(f, other, _)| *f == file && other.abs_diff(w) < 2)
+        {
+            continue;
+        }
+        picked.push((file, w, span));
+        if picked.len() == MAX_WINDOWS {
+            break;
+        }
+    }
+    picked.into_iter().map(|(_, _, span)| span).collect()
 }
 
 /// Line of `needle` (case-insensitive) in a repo file, as a one-line citation.
@@ -427,6 +574,43 @@ pub(super) fn resolve_rust_symbol_span(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn relevant_windows_find_the_code_a_claim_is_about_and_skip_tests() {
+        let root = std::env::temp_dir().join(format!("vox-windows-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("crates/vox-w/src")).unwrap();
+        let filler = "// nothing here\n".repeat(60);
+        fs::write(
+            root.join("crates/vox-w/src/lib.rs"),
+            format!(
+                "//! Header.\n{filler}pub const RETRY_LIMIT: u32 = 7;\n{filler}\n#[cfg(test)]\nmod tests {{\n    const RETRY_LIMIT: u32 = 99;\n}}\n"
+            ),
+        )
+        .unwrap();
+        let find = |claim: &str| {
+            let registry = GroundTruthRegistry::load(&root).unwrap();
+            let anchors = vec!["RETRY_LIMIT".to_string(), "vox-w".to_string()];
+            relevant_windows(&registry, &anchors, claim)
+        };
+        let spans = find("`vox-w` stops after `RETRY_LIMIT` tries.");
+        assert!(!spans.is_empty());
+        assert!(
+            spans.iter().all(|s| s.text.contains("u32 = 7")),
+            "{spans:?}"
+        );
+        assert!(find("`vox-w` is great.").is_empty());
+
+        // A code name alone finds the file that uses it.
+        let registry = GroundTruthRegistry::load(&root).unwrap();
+        let bare = vec!["RETRY_LIMIT".to_string()];
+        let spans = relevant_windows(&registry, &bare, "`RETRY_LIMIT` is 9.");
+        assert!(
+            !spans.is_empty() && spans[0].text.contains("u32 = 7"),
+            "{spans:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn evidence_path_security_policy_allows_and_rejects_expected_paths() {

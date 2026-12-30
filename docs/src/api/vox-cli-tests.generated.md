@@ -41,7 +41,7 @@ The harness checks five things per fixture:
 CLI-panics) that snapshot tests miss.
 3. **Expected files exist** in the output directory.
 4. **TypeScript compiles** — every emitted `*.tsx`/`*.ts` passes `npx tsc --noEmit`
-against a shared `tests/tsconfig.json`.
+against a shared `crates/vox-cli-tests/tests/tsconfig.json`.
 5. **Rust compiles** (when the build target produces `target/generated/Cargo.toml`) —
 `cargo check --manifest-path target/generated/Cargo.toml` succeeds.
 

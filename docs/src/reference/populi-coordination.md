@@ -243,8 +243,8 @@ Lock TTL defaults: 30s for file edits, 5m for long-running tasks.
 - `docs/src/adr/004-codex-arca-turso-ssot.md` — Turso naming conventions
 - `docs/src/reference/orchestration-unified.md` — Orchestrator internals
 - `docs/src/reference/external-repositories.md` — Repo discovery
-- `crates/vox-orchestrator/src/locks.rs` — In-process + distributed advisory locks
-- `crates/vox-orchestrator/src/a2a.rs` — A2A message bus
+- `crates/vox-orchestrator-queue/src/locks/` — In-process + distributed advisory locks
+- `crates/vox-orchestrator/src/a2a/mod.rs` — A2A message bus
 - `crates/vox-orchestrator/src/occ.rs` — OCC write guards
 - `crates/vox-db/src/circuit_breaker.rs` — DB circuit breaker
 - `crates/vox-db/src/schema/domains/sql/coordination.sql` — coordination DDL (Arca fragment; merged in `gamification_coordination.rs`)

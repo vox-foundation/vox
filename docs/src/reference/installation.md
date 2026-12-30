@@ -285,7 +285,7 @@ cp .env.example .env  # fill in GEMINI_API_KEY
 docker compose up
 ```
 
-An example multi-service mens compose file lives at `examples/mens-compose.yml`.
+An example multi-service mesh compose file lives at `examples/mesh-compose.yml`.
 
 ## Platform notes
 

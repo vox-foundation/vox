@@ -200,7 +200,7 @@ Both forbidden-pattern and the detector trait are **walkers over disk driven by 
 config**, not allowlists. A crate added next month is scanned on the next run with zero
 edits; the only per-site maintenance is adding an `allow_annotation` when a platform call is
 *intentionally* one-sided — which is the desired forcing function. A new
-`contracts/portability/surface-registry.v1.yaml` was considered and **rejected**:
+`contracts/portability/surface-registry.v1.yaml` was proposed and **rejected**:
 cross-platform hazards are anti-patterns to *forbid*, not surfaces to *enumerate*, so the
 forbidden-pattern model fits better than the GUI-style surface registry.
 

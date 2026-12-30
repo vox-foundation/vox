@@ -63,7 +63,7 @@ status: current
 | [`vox-effort-route`](./vox-effort-route.generated.md) | `0.7.0` | Routes effort-audit findings to verified, drafted enforcement artifacts |
 | [`vox-eval`](./vox-eval.generated.md) | `0.7.0` | Evaluation metrics for model outputs and Vox code samples: deterministic scoring heuristics (format/safety/quality/parse) + MENS CompileVerdict. Not the interpreter — the `--interp` evaluator lives in vox-compiler/src/eval/. |
 | [`vox-forge`](./vox-forge.generated.md) | `0.7.0` | Platform-agnostic Git forge API for Vox — GitHub, Gitea, Forgejo (GitLab deprecated) |
-| [`vox-foundation`](./vox-foundation.generated.md) | `0.7.0` | Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init. |
+| [`vox-foundation`](./vox-foundation.generated.md) | `0.7.0` | Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Replaces the formerly separate vox-primitives, vox-protocol, and vox-tracing-init. |
 | [`vox-gamify`](./vox-gamify.generated.md) | `0.7.0` | Gamification layer for Vox — companions, quests, battles, and free AI integration |
 | [`vox-git`](./vox-git.generated.md) | `0.7.0` | Pure-Rust Git bridge for Vox — bidirectional sync using gix (no C, no libgit2) |
 | [`vox-grammar-export`](./vox-grammar-export.generated.md) | `0.7.0` | Exports the Vox grammar artifact for downstream tooling. |

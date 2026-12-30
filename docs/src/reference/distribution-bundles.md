@@ -20,7 +20,7 @@ A Vox bundle is a tarball with the `vox` host binary plus a curated `plugins/` d
 | Train ML models locally on NVIDIA hardware               | `vox-ml`       |
 | Run a headless backend server with mesh + cloud sync     | `vox-server`   |
 | Run a node in a Populi mesh                              | `vox-mesh`     |
-| Use Vox as a managed cloud client (no local ML/mesh)     | `vox-cloud-only`|
+| Run a thin client with no plugins                        | `vox-base`     |
 | Run on edge / on-device with skills only                 | `vox-edge`     |
 | Hack on Vox itself with everything available             | `vox-dev`      |
 | Build your own custom bundle                             | `vox-base` + plugins |

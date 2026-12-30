@@ -94,7 +94,7 @@ Manual model pins and task overrides still win over automatic routing (see prece
 
 ### Runtime SSOT resolver (OpenAI-compatible chat)
 
-`vox_actor_runtime::model_resolution::resolve_chat_provider_route` applies fixed precedence: **manual** → **Mens (GPU-prefer)** → **HF dedicated** (token + dedicated env) → **HF router** (token + `HF_CHAT_MODEL`) → **OpenRouter** (key) → **any Mens** → **OpenRouter bootstrap** (`OPENROUTER_AUTO`). Map the result with `chat_route_to_llm_config` before `vox_actor_runtime::llm::llm_chat`.
+`vox_orchestrator::models::decide()` picks the model, and a reactive fallback chain takes over when a provider fails. Map a chat route to a request config with `vox_actor_runtime::model_resolution::chat_route_to_llm_config` before `vox_actor_runtime::llm::llm_chat`. (The earlier fixed-precedence resolver in `model_resolution` was deleted on 2026-07-16.)
 
 ### Unified four-lane backend semantics (orchestrator / MCP / runtime chat)
 

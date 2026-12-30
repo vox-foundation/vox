@@ -3,7 +3,7 @@
 //! ## Single source of truth
 //!
 //! This crate is **one of two** lowerings for Vox components. The web lowering
-//! (under `vox_codegen::codegen_ts::reactive` + `component`) consumes the same
+//! (`crates/vox-codegen-ts/src/reactive/mod.rs` + `component`) consumes the same
 //! `HirModule` and produces React DOM + Tailwind output; this crate consumes the
 //! same `HirModule` and produces React Native + StyleSheet output. The HIR is the
 //! shared source of truth — there is no separate "RN HIR".

@@ -1494,9 +1494,16 @@ fn self_heal_has_no_write_job() {
         !draft_job_str.contains("OPENROUTER_API_KEY") && !draft_job_str.contains("GEMINI_API_KEY"),
         "open-self-heal-draft-prs must NOT hold OPENROUTER_API_KEY or GEMINI_API_KEY (CR-15)"
     );
-    assert!(
-        !draft_job_str.contains("SSOT_AUTOREGEN_TOKEN") && draft_job_str.contains("github.token"),
-        "open-self-heal-draft-prs must use github.token and NEVER SSOT_AUTOREGEN_TOKEN so draft pushes do not stampede PR CI"
+    // The repo bars github.token from creating PRs, so the one step that opens them needs the PAT.
+    assert_eq!(
+        fix_drafts_step["env"]["GH_TOKEN"].as_str(),
+        Some("${{ secrets.SSOT_AUTOREGEN_TOKEN }}"),
+        "the draft-PR step must use SSOT_AUTOREGEN_TOKEN; github.token cannot create PRs here"
+    );
+    assert_eq!(
+        yml.matches("secrets.SSOT_AUTOREGEN_TOKEN").count(),
+        1,
+        "only the draft-PR step may hold SSOT_AUTOREGEN_TOKEN; every other step uses github.token"
     );
     assert!(
         verify_steps.iter().any(|s| {

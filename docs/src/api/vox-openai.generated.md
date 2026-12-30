@@ -28,7 +28,7 @@ OpenAI-compatible chat completions JSON types (wire and SSE streaming).
 
 OpenAI-compatible **non-streaming** chat completion JSON shapes (`/v1/chat/completions`).
 
-Streaming (`text/event-stream`) line assembly lives in `vox-openai-sse`.
+Streaming (`text/event-stream`) line assembly lives in [`sse`].
 
 
 ## Public API Surface

@@ -184,6 +184,37 @@ fn bot_enforces_pre_pr_gates_concurrency_cap_and_in_place_updates() {
 }
 
 #[test]
+fn plan_or_update_batch_draft_pr_holds_many_pages_and_drops_invalid_ones() {
+    let mut ledger = BotMetricsLedger::default();
+    let batch = [
+        valid_patch("architecture", "docs/src/architecture/db.md"),
+        valid_patch("architecture", "docs/src/architecture/x.generated.md"),
+        valid_patch("architecture", "docs/src/architecture/mcp.md"),
+    ];
+    let pr = ledger
+        .plan_or_update_batch_draft_pr("architecture", &batch)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        pr.modified_paths,
+        [
+            "docs/src/architecture/db.md",
+            "docs/src/architecture/mcp.md"
+        ]
+    );
+    assert!(pr.is_draft && !pr.auto_merge);
+    assert!(pr.title.contains("2 pages"), "{}", pr.title);
+    assert!(pr.body.contains("docs/src/architecture/mcp.md"));
+    assert_eq!(ledger.discarded_candidates, 1);
+    assert_eq!(ledger.open_draft_branches.len(), 1);
+    assert!(
+        ledger
+            .plan_or_update_batch_draft_pr("architecture", &batch[1..2])
+            .is_err()
+    );
+}
+
+#[test]
 fn bot_rejects_a_patch_with_an_invalid_vox_diagram_fence() {
     let mut p = valid_patch("db", "docs/src/architecture/db.md");
     p.updated_markdown.push_str(
@@ -1575,4 +1606,55 @@ fn advisory_verification_partial_outage_does_not_advance_cursor_past_failed_doc(
         Some("docs/src/guides/a.md"),
         "cursor must stop at doc A and never advance past failed doc B onto doc C"
     );
+}
+
+/// The healer once spent every nightly budget on dated records and claims with no evidence, so
+/// it stayed silent while looking healthy. Runs on the real docs with a stand-in judge.
+#[test]
+fn healer_budget_goes_to_checkable_claims_on_current_pages() {
+    use crate::claims::llm_verifier::{DocClaimCandidate, JudgeOutput};
+    struct Unsure;
+    impl ClaimEntailmentJudge for Unsure {
+        fn judge(&self, _: &DocClaimCandidate, spans: &[EvidenceSpan]) -> Option<JudgeOutput> {
+            assert!(!spans.is_empty());
+            Some(JudgeOutput {
+                verdict: ClaimVerdictKind::Uncertain,
+                rationale: "stand-in".to_string(),
+                estimated_tokens: 1,
+            })
+        }
+    }
+    let root = repo_root_for_tests();
+    let cache = std::env::temp_dir().join(format!("vox-budget-{}.json", std::process::id()));
+    let _ = fs::remove_file(&cache);
+    let started = std::time::Instant::now();
+    let report = run_advisory_claim_verification_with_options(
+        root,
+        &cache,
+        DocVerifyBudget {
+            max_claims_per_run: 40,
+            max_tokens_per_run: 25_000,
+        },
+        None,
+        Some(&Unsure),
+        &VerifyRunOptions::default(),
+    )
+    .unwrap();
+    let _ = fs::remove_file(&cache);
+    let entries: Vec<_> = report.cache.entries.values().collect();
+    let judged = entries.iter().filter(|v| v.estimated_tokens > 0).count();
+    println!(
+        "judged {judged} of {} claims seen in {:?}",
+        entries.len(),
+        started.elapsed()
+    );
+    // Claims with the same text and evidence share one entry.
+    assert!(judged >= 30, "only {judged} claims reached the judge");
+    for v in entries {
+        assert!(
+            crate::pipeline::openwiki_heal::is_autofix_eligible_path(&v.doc_path),
+            "{}",
+            v.doc_path
+        );
+    }
 }

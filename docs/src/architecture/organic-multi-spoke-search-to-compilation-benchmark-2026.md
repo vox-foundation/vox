@@ -85,7 +85,7 @@ To prove that every Mens spoke operates organically rather than only on syntheti
 | `organic_mcp_02_search_query_architecture` | `"vox_search_query docs/src/architecture mens continuous training flywheel spoke_roundtrip.rs"` | `crates/vox-corpus/src/training/spoke_roundtrip.rs` (`RR=1.00`) | `vox_search_query`, `docs/src/architecture` (`100%`) | `mcp_registry+vox_search_scope_verified(docs/src/architecture)` | 2,243 µs |
 | `organic_mcp_03_validate_mermaid_graph` | `"vox_validate_mermaid flowchart TD mcp_01_validate_mermaid spoke_roundtrip.rs"` | `crates/vox-corpus/src/training/spoke_roundtrip.rs` (`RR=1.00`) | `vox_validate_mermaid`, `flowchart TD` (`100%`) | `mcp_registry+mermaid_flowchart_ast_verified` | 1,174 µs |
 
-### Spoke 5: `agent_harness` (`vox-dei` `TaskPlanEnvelope` -> Scope/Budget/Safety -> On-Disk Target Verification)
+### Spoke 5: `agent_harness` (`vox-corpus` `TaskPlanEnvelope` -> Scope/Budget/Safety -> On-Disk Target Verification)
 
 | Case ID | Organic Search Query | Top Retrieved File (`Rank 1`) | Grounding Tokens | Agent Harness & On-Disk Verification Receipt | Latency |
 | :--- | :--- | :--- | :--- | :--- | ---: |

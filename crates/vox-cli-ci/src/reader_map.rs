@@ -197,7 +197,7 @@ pub const ROWS: &[Row] = &[
     ("crates/vox-plugin-skill-v0", &["vox-plugin-host"], &[]),
     ("crates/vox-scientia-jsonschema-codegen", &[], &[]),
     ("deny.toml", &[], &[]),
-    ("docker", &["vox-cli", "vox-cli-research", "vox-container", "vox-container-types", "vox-deploy-codegen", "vox-integration-tests", "vox-orchestrator-mcp", "vox-plugin-runtime-container", "vox-skill-runtime", "vox-terminal-core"], &[]),
+    ("docker", &["vox-cli", "vox-cli-research", "vox-container", "vox-container-types", "vox-deploy-codegen", "vox-doc-pipeline", "vox-integration-tests", "vox-orchestrator-mcp", "vox-plugin-runtime-container", "vox-skill-runtime", "vox-terminal-core"], &[]),
     ("docker-compose.yml", &["vox-cli"], &[]),
     ("docs-astro", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-repository", "vox-research-shim"], &[]),
     ("docs/agents", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-inventory"], &[]),
