@@ -35,7 +35,18 @@
 3. A documented command that no longer parses fails CI.
 4. A bundled skill naming a tool that does not exist fails CI; today's two cases (`vox_browser_research`, `vox_search_query`) are fixed.
 5. One copy of each bundled skill remains, each with a keep, fix or drop decision, and every v12.6 requirement has a grade.
-**Watch for:** removing the `mcp-server` gate enables `populi-transport`; measure binary size and dependencies first.
+**Watch for:** `vox mcp` ships without the `mcp-server` mesh feature, so no new dependency enters the default build. Tool calls also need `vox-orchestrator-d`, which releases lack today.
+**Plans:** 8 plans
+
+Plans:
+- [ ] 751-01-PLAN.md — `vox skill` and `vox mcp` in every build, with one smoke for PR tests and release builds (wave 1)
+- [ ] 751-02-PLAN.md — fixture MCP servers over stdio and HTTP, driven by a real chat turn (wave 1)
+- [ ] 751-03-PLAN.md — CI check on bundled skills, five fixes, one copy of each GSD skill (wave 2)
+- [ ] 751-04-PLAN.md — skills and MCP documentation commands checked by the real parser (wave 2)
+- [ ] 751-05-PLAN.md — `vox-orchestrator-d` in the command-line archives and installers, so tool calls work (wave 3, waits for the user's decision D-03, removable with 751-07)
+- [ ] 751-06-PLAN.md — v12.6 grades and the keep, fix or drop table; removals after the user's decision D-09 (wave 3, nothing waits for it)
+- [ ] 751-07-PLAN.md — `vox-orchestrator-d` in the desktop app, then one release rehearsal with the user's permission and the tool call on nightly builds (wave 4, same D-03 answer as 751-05)
+- [ ] 751-08-PLAN.md — smoke result of every released target, read from the nightly jobs (wave 3, needs only 751-01 and 751-04)
 
 ### Phase 752: Skills reach the model
 **Goal:** A skill the user has is offered to the model, arrives whole when used, and affects only the session that used it.
@@ -99,7 +110,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
-| 751 | 0/TBD | Not started | - |
+| 751 | 0/8 | Planned | - |
 | 752 | 0/TBD | Not started | - |
 | 753 | 0/TBD | Not started | - |
 | 754 | 0/TBD | Not started | - |

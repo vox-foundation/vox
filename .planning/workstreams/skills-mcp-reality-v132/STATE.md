@@ -1,16 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v13.2
-milestone_name: "Skills and MCP that actually run"
+current_phase: 751
+current_phase_name: Proof harness, shipping and skill audit
 status: planning
-last_updated: "2026-12-30T10:30:00.000Z"
+last_updated: "2026-12-30T11:33:51.457Z"
 last_activity: 2026-12-30
+state_head: 0f8c4dc056da0dabab4b9654275c162b855612bd
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 0
+  total_plans: 8
   completed_plans: 0
   percent: 0
+milestone_name: Skills and MCP that actually run
 ---
 
 # Project State
@@ -24,10 +27,10 @@ Workstream: `skills-mcp-reality-v132`
 
 ## Current Position
 
-Phase: 751 of 756 (not started)
-Plan: none yet
-Status: Roadmap approved, ready to plan Phase 751
-Last activity: 2026-12-30. Milestone v13.2 created.
+Phase: 751 (Proof harness, shipping and skill audit) — READY TO EXECUTE
+Plan: 0 of 8 done
+Status: Phase 751 planned and checked, ready to execute. Open for the user: D-03 (daemon in releases), D-09 (skill keep, fix or drop)
+Last activity: 2026-12-30. Phase 751 planned (8 plans).
 
 ## Decisions
 
