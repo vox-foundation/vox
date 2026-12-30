@@ -272,6 +272,23 @@ pub fn verify_tier2_candidate_four_gates(
             diagnostics.push("rewrite_guard: list item or table row dropped".to_string());
         }
 
+        // A correction changes a fact and leaves the rest of the passage standing.
+        let words = |text: &str| -> std::collections::HashSet<String> {
+            text.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .filter(|w| w.chars().count() >= 4)
+                .map(str::to_lowercase)
+                .collect()
+        };
+        let orig_words = words(&orig_edited);
+        let kept = orig_words.intersection(&words(&new_edited)).count();
+        if orig_words.len() >= 8 && kept * 3 < orig_words.len() * 2 {
+            rewrite_guard_passed = false;
+            diagnostics.push(format!(
+                "rewrite_guard: passage replaced, only {kept} of {} words kept",
+                orig_words.len()
+            ));
+        }
+
         // A correction never repeats a heading the page already has.
         let count = |lines: &[&str], h: &str| lines.iter().filter(|l| l.trim() == h).count();
         if let Some(h) = new_edited_lines.iter().map(|l| l.trim()).find(|h| {
@@ -462,6 +479,29 @@ mod tests {
         };
         assert!(lost_item(&dropped));
         assert!(!lost_item(&reworded));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn body_section_guard_rejects_a_replaced_passage() {
+        let (root, doc_rel, _) = setup_body_guard_fixture("replaced");
+        let page = |p: &str| format!("# Guide\n\n{p}\n\nEnd.\n");
+        // Shortened from the first live run, which rewrote a whole page summary this way.
+        let text = "Defines the audit findings, layout invariants, and modular rendering architecture across all 33 views and 14 dock panels. Establishes the reusable compositing stage for perspective-integrated legionaries, sunlit rays, water caustics, and torch pools; mandates edge-to-edge telemetry charts.";
+        let orig = page(text);
+        let replaced = page(
+            "Defines the audit findings, layout invariants, and modular rendering architecture across the registry entries. Specifies hero screenshot generation at a fixed crop with two output widths, and tour documentation images.",
+        );
+        let corrected = page(&text.replace("33 views", "45 views"));
+        let cit = vec!["[src/lib.rs:L1-L4]".to_string()];
+        let rejected = |md: &str| {
+            verify_tier2_candidate_four_gates(&root, &doc_rel, &orig, md, &cit)
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("passage replaced"))
+        };
+        assert!(rejected(&replaced));
+        assert!(!rejected(&corrected));
         let _ = fs::remove_dir_all(&root);
     }
 

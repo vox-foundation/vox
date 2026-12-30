@@ -601,6 +601,18 @@ mod tests {
         );
         assert!(find("`vox-w` is great.").is_empty());
 
+        // A test module counts as one however it is declared.
+        let lib = root.join("crates/vox-w/src/lib.rs");
+        let text = fs::read_to_string(&lib).unwrap();
+        for decl in ["pub(crate) mod tests", "#[allow(dead_code)]\nmod tests"] {
+            fs::write(&lib, text.replace("mod tests", decl)).unwrap();
+            let spans = find("`vox-w` stops after `RETRY_LIMIT` tries.");
+            assert!(
+                !spans.is_empty() && spans.iter().all(|s| s.text.contains("u32 = 7")),
+                "{decl}: {spans:?}"
+            );
+        }
+
         // A code name alone finds the file that uses it.
         let registry = GroundTruthRegistry::load(&root).unwrap();
         let bare = vec!["RETRY_LIMIT".to_string()];

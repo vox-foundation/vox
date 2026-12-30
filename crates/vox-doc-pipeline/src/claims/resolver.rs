@@ -1654,7 +1654,12 @@ impl GroundTruthRegistry {
             return None;
         }
         let raw = vox_bounded_fs::read_utf8_path_capped(&self.repo_root.join(rel)).ok()?;
-        let text = raw.split("\n#[cfg(test)]\nmod ").next()?;
+        static TEST_MOD: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        let test_mod = TEST_MOD.get_or_init(|| {
+            Regex::new(r"\n#\[cfg\(test\)\]\n(?:#\[[^\n]*\]\n)*(?:pub(?:\([^)]*\))? )?mod ")
+                .expect("valid test module regex")
+        });
+        let text = test_mod.split(&raw).next()?;
         Some(text.to_string())
     }
 
