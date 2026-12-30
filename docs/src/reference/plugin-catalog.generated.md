@@ -40,7 +40,7 @@ _Columns: `id`, `payload-kind`, `extension-points`/`exposes-tools`, `default-sou
 | `skill-rag` | `vox_visual_rag_query` | `local:crates/vox-plugin-skill-rag` | `vox-fullstack`, `vox-dev` |
 | `skill-testing` | `vox_run_tests`, `vox_test_all` | `local:crates/vox-plugin-skill-testing` | `vox-fullstack`, `vox-dev` |
 | `skill-testing-validate` | `vox_validate_file`, `vox_validate_source` | `local:crates/vox-plugin-skill-testing-validate` | `vox-fullstack`, `vox-dev` |
-| `skill-v0` | `vox_generate_code`, `vox_write_file` | `local:crates/vox-plugin-skill-v0` | `vox-fullstack`, `vox-edge` |
+| `skill-v0` | `vox_generate_code` | `local:crates/vox-plugin-skill-v0` | `vox-fullstack`, `vox-edge` |
 
 ## Composite plugins
 

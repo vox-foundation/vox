@@ -79416,7 +79416,7 @@
       "id": "skill.vox-graph",
       "kind": "skill",
       "title": "vox-graph",
-      "summary": "Vox Graph structural discovery: call vox_search / vox_discover BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'.",
+      "summary": "Vox Graph structural discovery: call vox_search_structural / vox_search_neighbors BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'.",
       "op_id": null,
       "status": null,
       "domain": "skills",
