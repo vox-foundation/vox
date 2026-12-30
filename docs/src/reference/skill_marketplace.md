@@ -41,12 +41,14 @@ First root wins for a given skill id. Search uses `vox skill search` / `vox_skil
 
 ## Bundled library (`assets/skills/`)
 
-Shipped with the repo; provenance in `assets/skills/SOURCES.toml`; catalog SSOT in `crates/vox-plugin-catalog/catalog.toml` (`[[skill-bundle]]` rows).
+Shipped with the repo; provenance in `assets/skills/SOURCES.toml`; catalog SSOT in `crates/vox-plugin-catalog/catalog.toml` (`[[skill-bundle]]` rows). A released `vox` that runs outside the Vox repository lists no bundled skills yet.
 
-| Upstream | License | Count |
-|----------|---------|------:|
-| [anthropics/skills](https://github.com/anthropics/skills) | Apache-2.0 | 12 |
-| [obra/superpowers](https://github.com/obra/superpowers) | MIT | 14 |
+| Upstream | License |
+|----------|---------|
+| [anthropics/skills](https://github.com/anthropics/skills) | Apache-2.0 |
+| [obra/superpowers](https://github.com/obra/superpowers) | MIT |
+
+`assets/skills/SOURCES.toml` lists the skills taken from each.
 
 Refresh vendored copies:
 
@@ -81,6 +83,7 @@ After import, run `vox skill discover` or restart the orchestrator so the regist
 | `vox skill list` | Installed skills (registry SSOT) |
 | `vox skill search <query>` | Keyword search over installed skills |
 | `vox skill discover` | Re-scan discovery roots |
+| `vox skill add <source>` | Add a skill from a git URL or a local path into `.vox/skills` |
 | `vox skill info <id>` | Manifest + body for one skill |
 | `vox codex import-skill-bundle --file <bundle.json>` | Install from `VoxSkillBundle` JSON |
 

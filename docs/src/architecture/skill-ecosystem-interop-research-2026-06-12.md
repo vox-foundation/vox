@@ -54,7 +54,7 @@ catalog + `vox_skill_use` tool for tool-calling OpenRouter models).
   `^[a-z0-9][a-z0-9-]{0,63}$`, description ≤ 1024, name==crate short-name) and
   `vox ci plugin-skill-parity` (SKILL.md `vox-tools` ⇄ `Plugin.toml` `exposes`,
   SKILL.md is authoritative, `--write` autocorrects).
-- **CLI:** `vox skill list|install|uninstall|search|info|create|run|eval-task|promote|context-assemble|discover`
+- **CLI:** `vox skill` with `list`, `install`, `uninstall`, `search`, `info`, `create`, `run`, `eval-task`, `promote`, `context-assemble`, `discover`
   (`crates/vox-cli/src/commands/extras/skill_cmd.rs`, dispatch to `extras/ars/*`,
   feature `ars`). `ars::discover` walks the workspace (depth 6) for `.skill.md`.
 - **First-party skills (9):** `crates/vox-plugin-skill-{compiler,git,memory,orchestrator,rag,testing,testing-validate,v0}`

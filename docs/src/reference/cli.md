@@ -674,9 +674,9 @@ Connection uses `DbConfig::resolve_standalone()` (`VOX_DB_*`, then Turso compati
 
 Always available in the minimal binary. **`vox snippet`** — `save`, `search`, and `export` use the local Codex database (`VOX_DB_URL` / `VOX_DB_TOKEN` or `.vox/store.db`). **`vox share`** — `publish`, `search`, `list`, `review` against the same index.
 
-### `vox skill` (feature `ars`)
+### `vox skill`
 
-**Not in default builds.** `cargo build -p vox-cli --features ars`. Subcommands mirror the ARS helpers: `list`, `install`, `uninstall`, `search`, `info`, `create`, `eval-task`, `promote`, `run`, `context-assemble`, `discover` (see `commands::extras::ars`).
+Subcommands mirror the ARS helpers: `list`, `install`, `add`, `uninstall`, `search`, `info`, `create`, `eval-task`, `promote`, `run`, `context-assemble`, `discover`, `suggest` (see `commands::extras::ars`).
 
 ### `vox plugin install`
 
@@ -736,7 +736,7 @@ Spawns the **`vox-lsp`** binary (from the `vox-lsp` crate) with stdio inherited.
 
 ### `vox mcp`
 
-Starts the stdio MCP server (feature `mcp-server`). Tool calls are forwarded to the shared `vox-orchestrator-d`. `--profile <ids>` scopes `tools/list` and dispatch to a capability profile (default: `VOX_PROFILE`, then `VOX_PROFILE` in `~/.vox/config.toml`, then `dev` = every tool). A running daemon with a different profile is not adopted (`profile_mismatch`). See [capability-profiles.md](capability-profiles.md).
+Starts the stdio MCP server. Listing tools works with `vox` alone; calling them needs `vox-orchestrator-d` next to `vox`, in `~/.vox/bin` or on `PATH`. `--profile <ids>` scopes `tools/list` and dispatch to a capability profile (default: `VOX_PROFILE`, then `VOX_PROFILE` in `~/.vox/config.toml`, then `dev` = every tool). A running daemon with a different profile is not adopted (`profile_mismatch`). See [capability-profiles.md](capability-profiles.md).
 
 ### `vox serve`
 
@@ -989,7 +989,7 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `diagram` | default | `commands::diagram::run` |
 | `gui` | `gui` | `commands::gui` — launch Axis; `vox gui drive` is `commands::gui::drive` |
 | `harness` | default | `commands::harness` |
-| `mcp` | `mcp-server` | `commands::mcp::run` — start the Model Context Protocol server; without the feature it fails with a rebuild instruction |
+| `mcp` | default | `commands::mcp::run` — start the Model Context Protocol server |
 | `serve` | default | `commands::serve::run` — foreground `vox-orchestrator-d` with the HTTP gateway enabled and no stdio MCP, scoped by `--profile` |
 | `add` | default | `commands::add` |
 | `approvals` | default | `commands::approvals` (CLI twin for `ApprovalsView`) |
@@ -1039,7 +1039,7 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `telemetry` | default | `commands::telemetry` (optional upload queue; ADR 023) |
 | `term` | default | `vox_term::app::run` |
 | `openclaw` | `ars` | `commands::openclaw` |
-| `skill` | `ars` | `commands::extras::skill_cmd` |
+| `skill` | default | `commands::extras::skill_cmd` |
 | `gamify` | `extras-ludus` | `commands::extras::ludus_cli` |
 | `stub-check` | `stub-check` | `commands::stub_check` |
 | `ci` | default | `commands::ci` |

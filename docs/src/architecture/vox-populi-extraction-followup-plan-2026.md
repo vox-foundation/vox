@@ -168,7 +168,7 @@ Concrete steps (small, ship as one commit):
 
 ### CC-4: AgentSkills export shim
 
-`vox skill export --format agentskills <id>` flattens Plugin.toml + SKILL.md into a spec-compliant directory. Makes Vox skills publishable to any AgentSkills-compatible host.
+A proposed `export` subcommand of `vox skill` (`--format agentskills <id>`) flattens Plugin.toml + SKILL.md into a spec-compliant directory. Makes Vox skills publishable to any AgentSkills-compatible host.
 
 ### CC-5: Honest deferred-status notes in existing plans
 
