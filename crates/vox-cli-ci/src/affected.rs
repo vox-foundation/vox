@@ -474,6 +474,23 @@ mod tests {
     }
 
     #[test]
+    fn affected_skill_text_in_a_plugin_crate_runs_the_skill_checks() {
+        for file in ["populi.skill.md", "Plugin.toml"] {
+            let path = format!("crates/vox-plugin-populi-mesh/{file}");
+            for rule in [compute_affected as Rule, compute_narrow] {
+                let Affected::Crates(crates) = select(rule, &[&path]) else {
+                    panic!("{path} must select crates");
+                };
+                assert!(crates.contains("vox-cli"), "{path}: {crates:?}");
+                assert!(
+                    crates.contains("vox-plugin-populi-mesh"),
+                    "{path}: {crates:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn affected_wide_adds_the_dependents_of_a_reader_and_narrow_does_not() {
         for path in [
             "docs/src/reference/cli.md",
