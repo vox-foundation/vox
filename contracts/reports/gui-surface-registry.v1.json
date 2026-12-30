@@ -2,6 +2,7 @@
   "schema_version": 1,
   "top_level_groups": [
     "add",
+    "approvals",
     "architect",
     "ars",
     "attention",
@@ -46,6 +47,7 @@
     "import-ui",
     "init",
     "kb",
+    "l10n",
     "learner",
     "live",
     "llm",
@@ -56,6 +58,7 @@
     "mcp",
     "memory",
     "mens",
+    "mesh",
     "migrate",
     "model",
     "new",
@@ -87,9 +90,11 @@
     "snapshot",
     "snippet",
     "speech",
+    "status",
     "stop",
     "stub-check",
     "sync",
+    "tasks",
     "telemetry",
     "term",
     "test",
@@ -99,7 +104,12 @@
     "visus",
     "workflow"
   ],
-  "surface_count": 114,
-  "unclassified_backfilled": [],
+  "surface_count": 111,
+  "unclassified_backfilled": [
+    "approvals",
+    "mesh",
+    "status",
+    "tasks"
+  ],
   "wiring_violations": []
 }

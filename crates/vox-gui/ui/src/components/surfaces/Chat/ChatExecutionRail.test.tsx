@@ -1568,7 +1568,7 @@ describe('countCompletedTurns', () => {
     }
   });
 
-  it('hides inline task repo select when onSetTaskRepo is absent (CR-1) and guards rapid out-of-order failures (CR-10)', async () => {
+  it('persists inline task repo edits directly via backend when onSetTaskRepo is absent (CR-1) and guards rapid out-of-order failures (CR-10)', async () => {
     const prevImpl = vi.mocked(invoke).getMockImplementation();
     vi.mocked(invoke).mockImplementation((cmd: string) => {
       if (cmd === 'get_context_budget') return Promise.resolve(mockBudget);
@@ -1579,13 +1579,23 @@ describe('countCompletedTurns', () => {
       const { unmount } = render(
         <LanguageProvider>
           <ChatExecutionRail
-            tasks={[{ id: 't-no-cb', title: 'No callback', status: 'pending', origin: 'hopper', repositoryId: 'repo-alpha' }]}
+            tasks={[{ id: 't-no-cb', title: 'Direct persist', status: 'pending', origin: 'hopper', repositoryId: 'repo-alpha' }]}
             sessionId="sess-no-cb"
-            capsuleRepos={[{ repository_id: 'repo-alpha', access_mode: 'rw' }]}
+            capsuleRepos={[
+              { repository_id: 'repo-alpha', access_mode: 'rw' },
+              { repository_id: 'repo-beta', access_mode: 'rw' },
+            ]}
           />
         </LanguageProvider>,
       );
-      expect(screen.queryByTestId('execution-rail-task-repo-t-no-cb')).toBeNull();
+      const directSel = screen.getByTestId('execution-rail-task-repo-t-no-cb');
+      fireEvent.keyDown(directSel, { key: 'ArrowDown' });
+      fireEvent.click(screen.getByRole('option', { name: 'repo-beta' }));
+      expect(invoke).toHaveBeenCalledWith('hopper_rename', {
+        itemId: 't-no-cb',
+        repositoryId: 'repo-beta',
+        clearRepositoryId: false,
+      });
       unmount();
 
       let rejectB!: (err: Error) => void;

@@ -125,6 +125,53 @@
       }
     },
     {
+      "id": "cli.approvals",
+      "kind": "cli",
+      "title": "Approvals",
+      "summary": "Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).",
+      "op_id": "approvals",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "approvals"
+        ],
+        "invocation": "vox approvals",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/approvals.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.architect",
       "kind": "cli",
       "title": "Architect",
@@ -6273,9 +6320,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -11077,6 +11124,54 @@
           "knip-gui"
         ],
         "invocation": "vox ci knip-gui",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.ci.l10n-check",
+      "kind": "cli",
+      "title": "Ci L10n-check",
+      "summary": "CLI operation `vox ci l10n-check`",
+      "op_id": "ci.l10n-check",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "l10n-check"
+        ],
+        "invocation": "vox ci l10n-check",
         "feature_gate": null
       },
       "mcp": null,
@@ -35163,9 +35258,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35211,9 +35306,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35260,9 +35355,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35308,9 +35403,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35356,9 +35451,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35404,9 +35499,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "harness",
+        "nav_label": "Harness",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -35765,6 +35860,149 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.l10n",
+      "kind": "cli",
+      "title": "L10n",
+      "summary": "CLI operation `vox l10n`",
+      "op_id": "l10n",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "l10n"
+        ],
+        "invocation": "vox l10n",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/l10n.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
+      "id": "cli.l10n.status",
+      "kind": "cli",
+      "title": "L10n Status",
+      "summary": "CLI operation `vox l10n status`",
+      "op_id": "l10n.status",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "l10n",
+          "status"
+        ],
+        "invocation": "vox l10n status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/l10n.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.l10n.sync",
+      "kind": "cli",
+      "title": "L10n Sync",
+      "summary": "CLI operation `vox l10n sync`",
+      "op_id": "l10n.sync",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "l10n",
+          "sync"
+        ],
+        "invocation": "vox l10n sync",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/l10n.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -37923,6 +38161,53 @@
         "basis": "none",
         "ambiguous": false,
         "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.mesh",
+      "kind": "cli",
+      "title": "Mesh",
+      "summary": "Peer pairing & mesh trust allowlist (Delegated to vox-ml-cli, ADR-047).",
+      "op_id": "mesh",
+      "status": "active",
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "spawns_process",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "mesh"
+        ],
+        "invocation": "vox mesh",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
       }
     },
     {
@@ -42392,9 +42677,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42440,9 +42725,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42488,9 +42773,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42536,9 +42821,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42584,9 +42869,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -42632,9 +42917,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "policies",
+        "nav_label": "Policies",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -50868,6 +51153,53 @@
       }
     },
     {
+      "id": "cli.status",
+      "kind": "cli",
+      "title": "Status",
+      "summary": "Show repository status summary (`vox repo status`).",
+      "op_id": "status",
+      "status": "active",
+      "domain": "vcs",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "status"
+        ],
+        "invocation": "vox status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.stop",
       "kind": "cli",
       "title": "Stop",
@@ -50992,6 +51324,53 @@
         "rule": "cli_module"
       },
       "source_path": "crates/vox-cli/src/commands/sync.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
+      "id": "cli.tasks",
+      "kind": "cli",
+      "title": "Tasks",
+      "summary": "Manage Hopper queue tasks (CLI twin for TasksView; alias `hopper`).",
+      "op_id": "tasks",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "tasks"
+        ],
+        "invocation": "vox tasks",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/tasks.rs",
       "docs": [
         {
           "path": "docs/src/reference/cli-command-surface.generated.md",
@@ -51997,9 +52376,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "console",
+        "nav_label": "Console",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52332,9 +52711,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52380,9 +52759,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52428,9 +52807,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52476,9 +52855,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -52524,9 +52903,9 @@
       },
       "mcp": null,
       "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
         "catalog_form": true
       },
       "owner": {
@@ -60571,6 +60950,82 @@
       }
     },
     {
+      "id": "mcp.vox_hopper_rename",
+      "kind": "mcp_tool",
+      "title": "Hopper Rename",
+      "summary": "Rename a non-terminal hopper item's intent text.",
+      "op_id": "hopper.rename",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_hopper_rename"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_hopper_reopen",
+      "kind": "mcp_tool",
+      "title": "Hopper Reopen",
+      "summary": "Reopen a done or cancelled hopper item back to the inbox queue.",
+      "op_id": "hopper.reopen",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_hopper_reopen"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_hopper_reprioritize",
       "kind": "mcp_tool",
       "title": "Hopper Reprioritize",
@@ -60660,6 +61115,82 @@
       "cli": null,
       "mcp": {
         "name": "vox_inline_edit"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_jj_op_restore",
+      "kind": "mcp_tool",
+      "title": "JJ Operation Restore",
+      "summary": "Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).",
+      "op_id": "jj.op_restore",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_jj_op_restore"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_jj_workspace_status",
+      "kind": "mcp_tool",
+      "title": "JJ Workspace Status",
+      "summary": "Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.",
+      "op_id": "jj.workspace_status",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_jj_workspace_status"
       },
       "gui": null,
       "owner": {
@@ -62087,6 +62618,49 @@
       }
     },
     {
+      "id": "mcp.vox_mesh_discover_peers",
+      "kind": "mcp_tool",
+      "title": "Mesh Discover Peers",
+      "summary": "Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.",
+      "op_id": "mesh.discover.peers",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_discover_peers"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_mesh_dispatch",
       "kind": "mcp_tool",
       "title": "Mesh Dispatch",
@@ -62100,6 +62674,92 @@
       "cli": null,
       "mcp": {
         "name": "vox_mesh_dispatch"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_mint_token",
+      "kind": "mcp_tool",
+      "title": "Mesh Mint Token",
+      "summary": "Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.",
+      "op_id": "mesh.mint.token",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_mint_token"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_node_lifecycle",
+      "kind": "mcp_tool",
+      "title": "Mesh Node Lifecycle",
+      "summary": "Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.",
+      "op_id": "mesh.node.lifecycle",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_node_lifecycle"
       },
       "gui": {
         "view_key": "mesh",
@@ -62186,6 +62846,49 @@
       "cli": null,
       "mcp": {
         "name": "vox_mesh_queue_stats"
+      },
+      "gui": {
+        "view_key": "mesh",
+        "nav_label": "Mesh",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_mesh_revoke_token",
+      "kind": "mcp_tool",
+      "title": "Mesh Revoke Token",
+      "summary": "Revoke a previously minted mesh enrollment token by token_id.",
+      "op_id": "mesh.revoke.token",
+      "status": null,
+      "domain": "mesh",
+      "product_lane": "workflow",
+      "side_effect_class": "remote_mutation",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_mesh_revoke_token"
       },
       "gui": {
         "view_key": "mesh",
@@ -63564,6 +64267,92 @@
       }
     },
     {
+      "id": "mcp.vox_plan_node_delete",
+      "kind": "mcp_tool",
+      "title": "Plan Node Delete",
+      "summary": "Delete a single plan node row from a plan session version.",
+      "op_id": "plan.node.delete",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "workflow",
+      "side_effect_class": "destructive",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_plan_node_delete"
+      },
+      "gui": {
+        "view_key": "gsd",
+        "nav_label": "GSD",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_plan_node_status",
+      "kind": "mcp_tool",
+      "title": "Plan Node Status",
+      "summary": "Update a single plan node's lifecycle status.",
+      "op_id": "plan.node.status",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_plan_node_status"
+      },
+      "gui": {
+        "view_key": "gsd",
+        "nav_label": "GSD",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_plan_node_upsert",
       "kind": "mcp_tool",
       "title": "Plan Node Upsert",
@@ -64283,6 +65072,82 @@
       "cli": null,
       "mcp": {
         "name": "vox_preference_set"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_project_capsule_list",
+      "kind": "mcp_tool",
+      "title": "Project Capsule List",
+      "summary": "List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.",
+      "op_id": "project.capsule_list",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_project_capsule_list"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_project_capsule_upsert",
+      "kind": "mcp_tool",
+      "title": "Project Capsule Upsert",
+      "summary": "Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.",
+      "op_id": "project.capsule_upsert",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_project_capsule_upsert"
       },
       "gui": null,
       "owner": {
@@ -65857,6 +66722,44 @@
         "skill.skill-compiler",
         "skill.skill-testing"
       ],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_scheduler_queue_status",
+      "kind": "mcp_tool",
+      "title": "Scheduler Queue Status",
+      "summary": "Return read-only pity-timer scheduler policy and active queue score breakdowns.",
+      "op_id": "scheduler.queue_status",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_scheduler_queue_status"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -70529,6 +71432,7 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "cli.chat",
         "mcp.vox_chat_compact_up_to",
         "mcp.vox_chat_edit_message_in_place",
         "mcp.vox_chat_history",
@@ -70550,54 +71454,13 @@
       }
     },
     {
-      "id": "surface.coderabbit",
-      "kind": "surface",
-      "title": "CodeRabbit",
-      "summary": "date-scoped importance sweep + slice review",
-      "op_id": null,
-      "status": null,
-      "domain": "gui",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": {
-        "view_key": "coderabbit",
-        "nav_label": "CodeRabbit",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
-      "owner": {
-        "crate": "vox-gui",
-        "layer": 5,
-        "rule": "surface_crate"
-      },
-      "source_path": "crates/vox-gui/",
-      "docs": [
-        {
-          "path": "docs/src/reference/gui-navigation.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": {
-        "kind": null,
-        "basis": "none",
-        "ambiguous": false,
-        "reason": "UI entry point has no callers by design"
-      }
-    },
-    {
       "id": "surface.console",
       "kind": "surface",
       "title": "Console",
       "summary": null,
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "runtime",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -70623,7 +71486,9 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.term"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",
@@ -70719,10 +71584,10 @@
       "id": "surface.flow",
       "kind": "surface",
       "title": "Flow",
-      "summary": "agent flow graph",
+      "summary": "agent flow graph / durable workflows",
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "runtime",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -70748,7 +71613,13 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.workflow",
+        "cli.workflow.drain",
+        "cli.workflow.ls",
+        "cli.workflow.preview",
+        "cli.workflow.signal"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",
@@ -70924,6 +71795,8 @@
         "mcp.vox_gsd_verify_work",
         "mcp.vox_plan",
         "mcp.vox_plan_list_sessions",
+        "mcp.vox_plan_node_delete",
+        "mcp.vox_plan_node_status",
         "mcp.vox_plan_node_upsert",
         "mcp.vox_plan_nodes_approve",
         "mcp.vox_plan_resume",
@@ -70943,7 +71816,7 @@
       "summary": null,
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "orchestrator",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -70970,6 +71843,12 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "cli.harness",
+        "cli.harness.eval",
+        "cli.harness.eval.compaction",
+        "cli.harness.history",
+        "cli.harness.publish",
+        "cli.harness.report",
         "mcp.vox_harness_corpus_scan",
         "mcp.vox_harness_fix_propose",
         "mcp.vox_harness_fix_resolve",
@@ -71158,47 +72037,6 @@
       }
     },
     {
-      "id": "surface.mercatus",
-      "kind": "surface",
-      "title": "Market",
-      "summary": "Price-watch surface; IPC-backed coverage matrix over price-watch.config.json",
-      "op_id": null,
-      "status": null,
-      "domain": "gui",
-      "product_lane": null,
-      "side_effect_class": null,
-      "tier": null,
-      "cli": null,
-      "mcp": null,
-      "gui": {
-        "view_key": "mercatus",
-        "nav_label": "Market",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
-      "owner": {
-        "crate": "vox-gui",
-        "layer": 5,
-        "rule": "surface_crate"
-      },
-      "source_path": "crates/vox-gui/",
-      "docs": [
-        {
-          "path": "docs/src/reference/gui-navigation.md",
-          "origin": "default"
-        }
-      ],
-      "skills": [],
-      "equivalents": [],
-      "refs": [],
-      "coverage": {
-        "kind": null,
-        "basis": "none",
-        "ambiguous": false,
-        "reason": "UI entry point has no callers by design"
-      }
-    },
-    {
       "id": "surface.mesh",
       "kind": "surface",
       "title": "Mesh",
@@ -71232,9 +72070,13 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "mcp.vox_mesh_discover_peers",
         "mcp.vox_mesh_dispatch",
+        "mcp.vox_mesh_mint_token",
+        "mcp.vox_mesh_node_lifecycle",
         "mcp.vox_mesh_nodes",
-        "mcp.vox_mesh_queue_stats"
+        "mcp.vox_mesh_queue_stats",
+        "mcp.vox_mesh_revoke_token"
       ],
       "coverage": {
         "kind": null,
@@ -71414,7 +72256,7 @@
       "summary": "unified policy registry catalog + per-branch status (read-only Phase 1)",
       "op_id": null,
       "status": null,
-      "domain": "gui",
+      "domain": "ci",
       "product_lane": null,
       "side_effect_class": null,
       "tier": null,
@@ -71440,7 +72282,14 @@
       ],
       "skills": [],
       "equivalents": [],
-      "refs": [],
+      "refs": [
+        "cli.policy",
+        "cli.policy.domains",
+        "cli.policy.groups",
+        "cli.policy.list",
+        "cli.policy.show",
+        "cli.policy.status"
+      ],
       "coverage": {
         "kind": null,
         "basis": "none",

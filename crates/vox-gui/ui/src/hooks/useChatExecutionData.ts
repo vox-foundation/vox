@@ -152,7 +152,10 @@ export function useChatExecutionData(sessionId: string | undefined): ChatExecuti
             session_id: sessionId,
             limit: CHAT_LOCK_ACTIVITY_LIMIT,
             before_id: null,
-          }).catch(() => []),
+          }).catch((err) => {
+            if (!nextError) nextError = sanitizeErrorForToast(err);
+            return [];
+          }),
         ]);
         if (cancelled) return;
         const orchForSession = (Array.isArray(rows) ? rows : []).map(r => ({

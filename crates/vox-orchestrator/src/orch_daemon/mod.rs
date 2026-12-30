@@ -892,6 +892,30 @@ pub async fn dispatch_request(
                     .get_or_insert_with(TaskEnqueueHints::default)
                     .chat_session_id = Some(chat_session_id);
             }
+            let project_id = req
+                .params
+                .get("project_id")
+                .filter(|v| !v.is_null())
+                .and_then(|x| x.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            if let Some(project_id) = project_id {
+                enqueue_hints
+                    .get_or_insert_with(TaskEnqueueHints::default)
+                    .project_id = Some(project_id);
+            }
+            let repository_id = req
+                .params
+                .get("repository_id")
+                .filter(|v| !v.is_null())
+                .and_then(|x| x.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            if let Some(repository_id) = repository_id {
+                enqueue_hints
+                    .get_or_insert_with(TaskEnqueueHints::default)
+                    .repository_id = Some(repository_id);
+            }
             let session_id = req
                 .params
                 .get("session_id")
@@ -1045,6 +1069,9 @@ pub async fn dispatch_request(
                         "category": t.task_category,       // raw: "General"|"Chat"|... (TaskCategory)
                         "agent_id": agent_id,
                         "session_id": t.session_id,
+                        "chat_session_id": t.chat_session_id,
+                        "project_id": t.project_id,
+                        "repository_id": t.repository_id,
                         "estimated_complexity": t.estimated_complexity,
                         "depends_on": t.depends_on.iter().map(|d| d.0).collect::<Vec<u64>>(),
                         "write_files": write_files,
@@ -1063,13 +1090,32 @@ pub async fn dispatch_request(
             let Some(task_id) = req.params.get("task_id").and_then(|x| x.as_u64()) else {
                 return response_err(&req.id, "params.task_id (u64) required");
             };
-            let Some(description) = req.params.get("description").and_then(|x| x.as_str()) else {
-                return response_err(&req.id, "params.description (string) required");
+            let description = req.params.get("description").and_then(|x| x.as_str());
+            let repo_update = match req.params.get("repository_id") {
+                None => None,
+                Some(serde_json::Value::Null) => Some(None),
+                Some(serde_json::Value::String(s)) => Some(Some(s.clone())),
+                Some(_) => {
+                    return response_err(&req.id, "params.repository_id must be a string or null");
+                }
             };
-            match orch.edit_task_description(TaskId(task_id), description.to_string()) {
-                Ok(()) => response_result(&req.id, serde_json::json!({ "ok": true })),
-                Err(e) => response_err(&req.id, e),
+            if description.is_none() && repo_update.is_none() {
+                return response_err(
+                    &req.id,
+                    "params.description (string) or params.repository_id (string|null) required",
+                );
             }
+            if let Some(desc) = description {
+                if let Err(e) = orch.edit_task_description(TaskId(task_id), desc.to_string()) {
+                    return response_err(&req.id, e);
+                }
+            }
+            if let Some(repo) = repo_update {
+                if let Err(e) = orch.edit_task_repository(TaskId(task_id), repo) {
+                    return response_err(&req.id, e);
+                }
+            }
+            response_result(&req.id, serde_json::json!({ "ok": true }))
         }
         orch_daemon_method::SET_MESH_POLICY => {
             let Some(task_id) = req.params.get("task_id").and_then(|x| x.as_u64()) else {
@@ -1323,7 +1369,7 @@ pub async fn dispatch_request(
         orch_daemon_method::SAFETY_LEDGER => {
             let filter_agent = req.params.get("agent_id").and_then(|x| x.as_u64());
             let ledger_handle = orch.tool_ledger_handle();
-            let ledger = ledger_handle.read().unwrap();
+            let ledger = crate::sync_lock::rw_read(&ledger_handle);
             let snapshot = ledger.snapshot();
             let receipts: Vec<serde_json::Value> = snapshot
                 .iter()
@@ -1869,6 +1915,74 @@ mod task_dispatch_tests {
         .await;
         let tasks = result_value(&list)["tasks"].as_array().unwrap();
         assert_eq!(tasks[0]["description"].as_str(), Some("rewritten"));
+    }
+
+    #[tokio::test]
+    async fn submit_edit_and_list_tasks_roundtrip_project_and_repository_id() {
+        let orch = Arc::new(Orchestrator::new(OrchestratorConfig::for_testing()));
+        let submit = dispatch_request(
+            "rid",
+            Arc::clone(&orch),
+            &req(
+                orch_daemon_method::SUBMIT_TASK,
+                serde_json::json!({
+                    "description": "scoped daemon task",
+                    "project_id": "proj-d1",
+                    "repository_id": "repo-d1"
+                }),
+            ),
+        )
+        .await;
+        let task_id = result_value(&submit)["task_id"].as_u64().expect("task_id");
+
+        let list1 = dispatch_request(
+            "rid",
+            Arc::clone(&orch),
+            &req(orch_daemon_method::LIST_TASKS, serde_json::json!({})),
+        )
+        .await;
+        let tasks1 = result_value(&list1)["tasks"].as_array().unwrap();
+        let row1 = tasks1
+            .iter()
+            .find(|t| t["id"].as_u64() == Some(task_id))
+            .expect("task row");
+        assert_eq!(row1["project_id"].as_str(), Some("proj-d1"));
+        assert_eq!(row1["repository_id"].as_str(), Some("repo-d1"));
+
+        let edit = dispatch_request(
+            "rid",
+            Arc::clone(&orch),
+            &req(
+                orch_daemon_method::EDIT_TASK,
+                serde_json::json!({ "task_id": task_id, "repository_id": "repo-d2" }),
+            ),
+        )
+        .await;
+        assert_eq!(result_value(&edit)["ok"], true);
+
+        let clear = dispatch_request(
+            "rid",
+            Arc::clone(&orch),
+            &req(
+                orch_daemon_method::EDIT_TASK,
+                serde_json::json!({ "task_id": task_id, "repository_id": null }),
+            ),
+        )
+        .await;
+        assert_eq!(result_value(&clear)["ok"], true);
+
+        let list2 = dispatch_request(
+            "rid",
+            orch,
+            &req(orch_daemon_method::LIST_TASKS, serde_json::json!({})),
+        )
+        .await;
+        let tasks2 = result_value(&list2)["tasks"].as_array().unwrap();
+        let row2 = tasks2
+            .iter()
+            .find(|t| t["id"].as_u64() == Some(task_id))
+            .expect("task row after clear");
+        assert!(row2["repository_id"].is_null());
     }
 
     #[tokio::test]

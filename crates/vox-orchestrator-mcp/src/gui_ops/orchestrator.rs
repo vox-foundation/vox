@@ -129,7 +129,12 @@ pub struct HopperReprioritizeParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct HopperRenameParams {
     pub item_id: String,
-    pub intent: String,
+    #[serde(default)]
+    pub intent: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    #[serde(default)]
+    pub clear_repository_id: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -182,16 +187,68 @@ pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String
         Ok(db) => db,
         Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
     };
-    let trimmed = p.intent.trim().to_string();
-    if trimmed.is_empty() {
-        return ToolResult::<HopperTaskDto>::err("intent must not be empty").to_json();
+    let wants_repo = p.clear_repository_id == Some(true) || p.repository_id.is_some();
+    if p.intent.is_none() && !wants_repo {
+        return ToolResult::<HopperTaskDto>::err("intent or repository_id update required")
+            .to_json();
     }
-    match sqlite_hopper(state, db)
-        .rename(&HopperItemId(p.item_id), trimmed)
-        .await
-    {
-        Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
-        Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
+    let trimmed_intent = match p.intent {
+        Some(raw_intent) => {
+            let trimmed = raw_intent.trim().to_string();
+            if trimmed.is_empty() {
+                return ToolResult::<HopperTaskDto>::err("intent must not be empty").to_json();
+            }
+            Some(trimmed)
+        }
+        None => None,
+    };
+    let hopper = sqlite_hopper(state, db);
+    let mut last_item = None;
+    let mut prev_intent = None;
+    if let Some(trimmed) = trimmed_intent {
+        if wants_repo {
+            prev_intent = hopper
+                .inbox()
+                .await
+                .into_iter()
+                .chain(hopper.assigned().await)
+                .find(|i| i.item_id.0 == p.item_id)
+                .map(|i| i.intent);
+        }
+        match hopper
+            .rename(&HopperItemId(p.item_id.clone()), trimmed)
+            .await
+        {
+            Ok(item) => last_item = Some(item),
+            Err(e) => return ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
+        }
+    }
+    if wants_repo {
+        let next_repo = if p.clear_repository_id == Some(true) {
+            None
+        } else {
+            p.repository_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        match hopper
+            .set_repository(&HopperItemId(p.item_id.clone()), next_repo)
+            .await
+        {
+            Ok(item) => last_item = Some(item),
+            Err(e) => {
+                if let Some(orig) = prev_intent {
+                    let _ = hopper.rename(&HopperItemId(p.item_id), orig).await;
+                }
+                return ToolResult::<HopperTaskDto>::err(e.to_string()).to_json();
+            }
+        }
+    }
+    match last_item {
+        Some(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
+        None => {
+            ToolResult::<HopperTaskDto>::err("intent or repository_id update required").to_json()
+        }
     }
 }
 
@@ -1225,13 +1282,31 @@ mod tests {
                 gs.server_state(),
                 HopperRenameParams {
                     item_id: item_id.clone(),
-                    intent: "  renamed drop  ".into(),
+                    intent: Some("  renamed drop  ".into()),
+                    repository_id: Some("repo-x".into()),
+                    clear_repository_id: None,
                 },
             )
             .await,
         );
         assert_eq!(renamed["success"], true, "{renamed}");
         assert_eq!(renamed["data"]["intent"], "renamed drop");
+        assert_eq!(renamed["data"]["repository_id"], "repo-x");
+
+        let cleared_repo = tool_json(
+            &hopper_rename(
+                gs.server_state(),
+                HopperRenameParams {
+                    item_id: item_id.clone(),
+                    intent: None,
+                    repository_id: None,
+                    clear_repository_id: Some(true),
+                },
+            )
+            .await,
+        );
+        assert_eq!(cleared_repo["success"], true, "{cleared_repo}");
+        assert!(cleared_repo["data"].get("repository_id").is_none());
 
         let cancelled = tool_json(
             &hopper_cancel(

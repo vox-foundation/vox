@@ -27,6 +27,7 @@ pub(super) async fn handle_ws(
     let mut rx = state.server_state.orchestrator.event_bus().subscribe();
     let mut topic_rx = state.topic_tx.subscribe();
     let mut subscribed_topics: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut scope_filter = WsScopeFilter::default();
 
     loop {
         tokio::select! {
@@ -53,6 +54,14 @@ pub(super) async fn handle_ws(
                                             if let Some(bt) = state.bearer_token.as_ref() {
                                                 if constant_time_eq(token_val.as_bytes(), bt.as_bytes()) {
                                                     role_opt = Some(AccessRole::Write);
+                                                    authenticated = true;
+                                                }
+                                            }
+                                        }
+                                        if !authenticated {
+                                            if let Some(rbt) = state.read_bearer_token.as_ref() {
+                                                if constant_time_eq(token_val.as_bytes(), rbt.as_bytes()) {
+                                                    role_opt = Some(AccessRole::Read);
                                                     authenticated = true;
                                                 }
                                             }
@@ -90,7 +99,41 @@ pub(super) async fn handle_ws(
                         // Topic subscription control messages are handled inline
                         // (they mutate per-connection state rather than producing a tool result).
                         if let Ok(ref req) = parsed {
+                            if req.msg_type == "set_scope" {
+                                scope_filter = WsScopeFilter::from_args(req.args.as_ref());
+                                let out = WsMessageOut {
+                                    id: req.id.clone(),
+                                    msg_type: "set_scope_result".to_string(),
+                                    success: true,
+                                    is_error: false,
+                                    data: serde_json::json!({
+                                        "session_id": scope_filter.session_id,
+                                        "project_id": scope_filter.project_id,
+                                        "repository_id": scope_filter.repository_id,
+                                    }),
+                                    error: None,
+                                };
+                                if socket
+                                    .send(Message::Text(
+                                        serde_json::to_string(&out).unwrap_or_default().into(),
+                                    ))
+                                    .await
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                                continue;
+                            }
                             if req.msg_type == "subscribe" || req.msg_type == "unsubscribe" {
+                                let args_filter_events = req
+                                    .args
+                                    .as_ref()
+                                    .and_then(|v| v.get("filter_agent_events"))
+                                    .and_then(|v| v.as_bool())
+                                    .unwrap_or(false);
+                                if req.msg_type == "subscribe" && args_filter_events {
+                                    scope_filter = WsScopeFilter::from_args(req.args.as_ref());
+                                }
                                 let topic = req
                                     .args
                                     .as_ref()
@@ -218,12 +261,19 @@ pub(super) async fn handle_ws(
             recv_res = rx.recv() => {
                 match recv_res {
                     Ok(event) => {
+                        if role_opt.is_none() {
+                            continue;
+                        }
+                        let event_val = serde_json::to_value(&event).unwrap_or(Value::Null);
+                        if !scope_filter.matches_agent_event(&event_val) {
+                            continue;
+                        }
                         let out = WsMessageOut {
                             id: None,
                             msg_type: "agent_event".to_string(),
                             success: true,
                             is_error: false,
-                            data: serde_json::to_value(&event).unwrap_or(Value::Null),
+                            data: event_val,
                             error: None,
                         };
                         if socket.send(Message::Text(
@@ -233,6 +283,9 @@ pub(super) async fn handle_ws(
                         }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        if role_opt.is_none() {
+                            continue;
+                        }
                         let out = lagged_resync_frame(skipped);
                         if socket.send(Message::Text(
                             serde_json::to_string(&out).unwrap_or_default().into()
@@ -246,6 +299,9 @@ pub(super) async fn handle_ws(
             recv_res = topic_rx.recv() => {
                 match recv_res {
                     Ok(topic_msg) => {
+                        if role_opt.is_none() {
+                            continue;
+                        }
                         if !super::scientia_feed::should_forward(&subscribed_topics, &topic_msg.topic) {
                             continue;
                         }
@@ -264,6 +320,9 @@ pub(super) async fn handle_ws(
                         }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        if role_opt.is_none() {
+                            continue;
+                        }
                         let out = lagged_resync_frame(skipped);
                         if socket.send(Message::Text(
                             serde_json::to_string(&out).unwrap_or_default().into()
@@ -497,5 +556,107 @@ mod envelope_parity_tests {
         assert_eq!(lag_frames[0].msg_type, "resync_required");
         assert_eq!(lag_frames[0].data["oldest_available_seq"], 3);
         assert_eq!(lag_frames[0].data["latest_seq"], 4);
+    }
+
+    #[test]
+    fn ws_scope_filter_matches_matching_and_rejects_cross_scope_events() {
+        let filter = super::WsScopeFilter::from_args(Some(&serde_json::json!({
+            "session_id": "sess-a",
+            "project_id": "proj-1",
+            "repository_id": "repo-1"
+        })));
+        let ok_ev = serde_json::json!({
+            "kind": {
+                "session_id": "sess-a",
+                "project_id": "proj-1",
+                "repository_id": "repo-1"
+            }
+        });
+        let wrong_sess = serde_json::json!({
+            "kind": {
+                "session_id": "sess-b",
+                "project_id": "proj-1",
+                "repository_id": "repo-1"
+            }
+        });
+        let wrong_repo = serde_json::json!({
+            "kind": {
+                "session_id": "sess-a",
+                "project_id": "proj-1",
+                "repository_id": "repo-2"
+            }
+        });
+        let missing_scope = serde_json::json!({
+            "kind": { "type": "heartbeat" }
+        });
+        let top_level_repo = serde_json::json!({
+            "repository_id": "repo-1",
+            "kind": {
+                "session_id": "sess-a",
+                "project_id": "proj-1"
+            }
+        });
+        assert!(filter.matches_agent_event(&ok_ev));
+        assert!(filter.matches_agent_event(&top_level_repo));
+        assert!(!filter.matches_agent_event(&wrong_sess));
+        assert!(!filter.matches_agent_event(&wrong_repo));
+        assert!(!filter.matches_agent_event(&missing_scope));
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub(super) struct WsScopeFilter {
+    pub(super) session_id: Option<String>,
+    pub(super) project_id: Option<String>,
+    pub(super) repository_id: Option<String>,
+}
+
+impl WsScopeFilter {
+    pub(super) fn from_args(args: Option<&Value>) -> Self {
+        let field = |k: &str| {
+            args.and_then(|v| v.get(k))
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        };
+        Self {
+            session_id: field("session_id"),
+            project_id: field("project_id"),
+            repository_id: field("repository_id"),
+        }
+    }
+
+    pub(super) fn matches_agent_event(&self, event: &Value) -> bool {
+        let kind = event.get("kind");
+        if let Some(ref want) = self.session_id {
+            match kind
+                .and_then(|k| k.get("session_id"))
+                .and_then(|v| v.as_str())
+            {
+                Some(got) if got == want => {}
+                _ => return false,
+            }
+        }
+        if let Some(ref want) = self.project_id {
+            match kind
+                .and_then(|k| k.get("project_id"))
+                .and_then(|v| v.as_str())
+            {
+                Some(got) if got == want => {}
+                _ => return false,
+            }
+        }
+        if let Some(ref want) = self.repository_id {
+            match kind
+                .and_then(|k| k.get("repository_id"))
+                .or_else(|| event.get("repository_id"))
+                .and_then(|v| v.as_str())
+            {
+                Some(got) if got == want => {}
+                _ => return false,
+            }
+        }
+        true
     }
 }

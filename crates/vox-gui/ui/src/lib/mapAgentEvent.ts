@@ -339,6 +339,7 @@ export function mapAgentEvent(e: AgentEventFrame): StreamItem {
       ...(typeof kind.tool_name === 'string' ? { toolName: kind.tool_name } : {}),
       ...(typeof kind.status === 'string' ? { status: kind.status } : {}),
       ...(typeof kind.session_id === 'string' ? { sessionId: kind.session_id } : {}),
+      ...(typeof kind.project_id === 'string' ? { projectId: kind.project_id } : {}),
       ...(typeof kind.repository_id === 'string' ? { repositoryId: kind.repository_id } : {}),
       ...(typeof kind.ok === 'boolean' ? { ok: kind.ok } : {}),
     },

@@ -25,6 +25,8 @@ pub fn intake_to_task(item: &IntakeItem) -> AgentTask {
     );
     task.session_id = item.session_id.clone();
     task.resource_id = item.resource_id.clone();
+    task.project_id = item.project_id.clone();
+    task.repository_id = item.repository_id.clone();
     task
 }
 

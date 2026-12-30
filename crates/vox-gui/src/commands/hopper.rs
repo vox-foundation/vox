@@ -90,6 +90,27 @@ pub(crate) async fn rename_impl<B: BackendCalls>(
     tool_data(RENAME_TOOL, b.call_tool(RENAME_TOOL, args).await?)
 }
 
+pub(crate) async fn set_repository_impl<B: BackendCalls>(
+    b: &B,
+    item_id: String,
+    repository_id: Option<String>,
+    clear_repository_id: bool,
+) -> Result<HopperTaskDto, String> {
+    let mut args = json!({ "item_id": item_id });
+    let obj = args.as_object_mut().expect("json! object");
+    if clear_repository_id {
+        obj.insert("clear_repository_id".into(), json!(true));
+    } else if let Some(rid) = repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        obj.insert("repository_id".into(), json!(rid));
+    } else {
+        obj.insert("clear_repository_id".into(), json!(true));
+    }
+    tool_data(RENAME_TOOL, b.call_tool(RENAME_TOOL, args).await?)
+}
+
 pub(crate) async fn item_op_impl<B: BackendCalls>(
     b: &B,
     tool: &str,
@@ -162,9 +183,36 @@ pub async fn hopper_rename(
     app_handle: tauri::AppHandle,
     backend: State<'_, Arc<BackendState>>,
     item_id: String,
-    intent: String,
+    intent: Option<String>,
+    repository_id: Option<String>,
+    clear_repository_id: Option<bool>,
 ) -> Result<HopperTaskDto, String> {
-    let item = rename_impl(&backend.current().await, item_id, intent).await?;
+    let b = backend.current().await;
+    let wants_repo = clear_repository_id == Some(true) || repository_id.is_some();
+    if intent.is_none() && !wants_repo {
+        return Err("hopper_rename: intent or repository_id required".to_string());
+    }
+    let mut args = json!({ "item_id": item_id });
+    if let Some(obj) = args.as_object_mut() {
+        if let Some(raw_intent) = intent {
+            let trimmed = raw_intent.trim().to_string();
+            if trimmed.is_empty() {
+                return Err("hopper_rename: intent must not be empty".to_string());
+            }
+            obj.insert("intent".into(), json!(trimmed));
+        }
+        if clear_repository_id == Some(true) {
+            obj.insert("clear_repository_id".into(), json!(true));
+        } else if let Some(rid) = repository_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+        {
+            obj.insert("repository_id".into(), json!(rid));
+        } else if wants_repo {
+            obj.insert("clear_repository_id".into(), json!(true));
+        }
+    }
+    let item = tool_data(RENAME_TOOL, b.call_tool(RENAME_TOOL, args).await?)?;
     emit_tasks_changed(&app_handle);
     Ok(item)
 }
@@ -273,6 +321,27 @@ mod tests {
         assert_eq!(calls[4].0, format!("tool:{REOPEN_TOOL}"));
         assert_eq!(calls[5].0, format!("tool:{CANCEL_TOOL}"));
         assert_eq!(calls[6].1, json!({ "item_id": "h1" }));
+        set_repository_impl(&b, "h1".into(), Some(" repo-b ".into()), false)
+            .await
+            .unwrap();
+        set_repository_impl(&b, "h1".into(), None, true)
+            .await
+            .unwrap();
+        let calls = b.calls();
+        assert_eq!(
+            calls[7],
+            (
+                format!("tool:{RENAME_TOOL}"),
+                json!({ "item_id": "h1", "repository_id": "repo-b" })
+            )
+        );
+        assert_eq!(
+            calls[8],
+            (
+                format!("tool:{RENAME_TOOL}"),
+                json!({ "item_id": "h1", "clear_repository_id": true })
+            )
+        );
     }
 
     #[test]

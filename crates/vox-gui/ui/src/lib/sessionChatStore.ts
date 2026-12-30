@@ -108,7 +108,7 @@ function bufferPending(
 
 export type SessionChatAction =
   | { type: 'submit'; sessionId: string; runId: string; prompt: string }
-  | { type: 'submitResolved'; sessionId: string; runId: string; taskId: string }
+  | { type: 'submitResolved'; sessionId: string; runId: string; taskId: string; repositoryId?: string | null }
   | { type: 'failRun'; sessionId: string; runId: string; error: string }
   | { type: 'agentEvent'; event: AgentEventFrame }
   | { type: 'hydrate'; sessionId: string; messages: ChatMessage[] }
@@ -180,9 +180,15 @@ export function resolveSessionForEvent(store: SessionChatStore, event: AgentEven
     type === 'task_phase_changed'
   ) {
     const taskId = kind.task_id != null ? String(kind.task_id) : '';
+    const repoId = typeof kind.repository_id === 'string' ? kind.repository_id.trim() : '';
+    if (taskId && repoId) {
+      const scoped = store.taskToSession[`${repoId}:${taskId}`];
+      if (scoped) return scoped;
+      if (kind.session_id != null && String(kind.session_id)) return String(kind.session_id);
+      return undefined;
+    }
     if (taskId && store.taskToSession[taskId]) return store.taskToSession[taskId];
     if (kind.session_id != null && String(kind.session_id)) return String(kind.session_id);
-    if (taskId) return store.taskToSession[taskId];
   }
 
   if (
@@ -253,9 +259,12 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
         runId: action.runId,
         taskId,
       });
+      const repoId =
+        typeof action.repositoryId === 'string' ? action.repositoryId.trim() : '';
+      const mapKey = repoId ? `${repoId}:${taskId}` : taskId;
       let next: SessionChatStore = {
         ...withSession(store, sid, resolved),
-        taskToSession: { ...store.taskToSession, [taskId]: sid },
+        taskToSession: { ...store.taskToSession, [mapKey]: sid },
       };
       // Replay frames that raced ahead of this resolution, in arrival
       // order. Frames that are STILL unroutable re-buffer themselves via
@@ -305,12 +314,14 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
       let taskToSession = store.taskToSession;
       if (kind.type === 'task_started' && kind.task_id != null) {
         const taskId = String(kind.task_id);
+        const repoId = typeof kind.repository_id === 'string' ? kind.repository_id.trim() : '';
+        const mapKey = repoId ? `${repoId}:${taskId}` : taskId;
         const sid =
           kind.session_id != null
             ? String(kind.session_id)
-            : store.taskToSession[taskId];
+            : (store.taskToSession[mapKey] ?? (!repoId ? store.taskToSession[taskId] : undefined));
         if (sid) {
-          taskToSession = { ...taskToSession, [taskId]: sid };
+          taskToSession = { ...taskToSession, [mapKey]: sid };
         }
       }
 
@@ -418,18 +429,22 @@ export function sessionChatReducer(store: SessionChatStore, action: SessionChatA
         }
       }
 
+      const isSettledLocal = (mStatus: ChatMessage['status']) =>
+        mStatus === 'done' || mStatus === 'failed';
       const matchesDb = (m: ChatMessage): boolean => {
         if (seenDbIds.has(m.id)) return true;
         if (m.taskId && dbRoleTaskIds.has(roleTaskKey(m.role, String(m.taskId)))) {
           return true;
         }
-        const text = m.text.trim();
-        if (text && dbRoleTextKeys.has(roleTextKey(m.role, text))) {
-          return true;
-        }
-        const err = m.error?.trim();
-        if (err && dbRoleTextKeys.has(roleTextKey(m.role, err))) {
-          return true;
+        if (isSettledLocal(m.status)) {
+          const text = m.text.trim();
+          if (text && dbRoleTextKeys.has(roleTextKey(m.role, text))) {
+            return true;
+          }
+          const err = m.error?.trim();
+          if (err && dbRoleTextKeys.has(roleTextKey(m.role, err))) {
+            return true;
+          }
         }
         return false;
       };

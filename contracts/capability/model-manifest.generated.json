@@ -1818,6 +1818,24 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_hopper_rename",
+      "mcp_tool": "vox_hopper_rename",
+      "implicit": false,
+      "title": "Hopper Rename",
+      "description_model": "Rename a non-terminal hopper item's intent text.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_hopper_reopen",
+      "mcp_tool": "vox_hopper_reopen",
+      "implicit": false,
+      "title": "Hopper Reopen",
+      "description_model": "Reopen a done or cancelled hopper item back to the inbox queue.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_hopper_reprioritize",
       "mcp_tool": "vox_hopper_reprioritize",
       "implicit": false,
@@ -1842,6 +1860,36 @@
       "title": "Inline Edit",
       "description_model": "AI inline edit on a file range. Editor sends current text; Rust queries LLM and returns replacement.",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_jj_op_restore",
+      "mcp_tool": "vox_jj_op_restore",
+      "implicit": false,
+      "title": "JJ Operation Restore",
+      "description_model": "Restore a Jujutsu operation checkpoint across the repository working copy (always requires human approval).",
+      "side_effect_class": "writes_files",
+      "scope_kind": "repository",
+      "reversible": false,
+      "requires_repo": true,
+      "preferred_for_models": false,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_jj_workspace_status",
+      "mcp_tool": "vox_jj_workspace_status",
+      "implicit": false,
+      "title": "JJ Workspace Status",
+      "description_model": "Return read-only Jujutsu workspace triple identity (change_id, commit_id, op_id) and active conflict count.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -2186,6 +2234,15 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_mesh_discover_peers",
+      "mcp_tool": "vox_mesh_discover_peers",
+      "implicit": false,
+      "title": "Mesh Discover Peers",
+      "description_model": "Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_mesh_dispatch",
       "mcp_tool": "vox_mesh_dispatch",
       "implicit": false,
@@ -2194,6 +2251,28 @@
       "side_effect_class": "spawns_process",
       "scope_kind": "global",
       "reversible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_mint_token",
+      "mcp_tool": "vox_mesh_mint_token",
+      "implicit": false,
+      "title": "Mesh Mint Token",
+      "description_model": "Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_node_lifecycle",
+      "mcp_tool": "vox_mesh_node_lifecycle",
+      "implicit": false,
+      "title": "Mesh Node Lifecycle",
+      "description_model": "Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": true,
       "curated": true
     },
     {
@@ -2212,6 +2291,17 @@
       "title": "Mesh Queue Stats",
       "description_model": "Vox Populi mesh pending-queue stats (control plane preferred, local queue_depth fallback).",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_mesh_revoke_token",
+      "mcp_tool": "vox_mesh_revoke_token",
+      "implicit": false,
+      "title": "Mesh Revoke Token",
+      "description_model": "Revoke a previously minted mesh enrollment token by token_id.",
+      "side_effect_class": "remote_mutation",
+      "scope_kind": "global",
+      "reversible": false,
       "curated": true
     },
     {
@@ -2545,6 +2635,24 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_plan_node_delete",
+      "mcp_tool": "vox_plan_node_delete",
+      "implicit": false,
+      "title": "Plan Node Delete",
+      "description_model": "Delete a single plan node row from a plan session version.",
+      "side_effect_class": "destructive",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_plan_node_status",
+      "mcp_tool": "vox_plan_node_status",
+      "implicit": false,
+      "title": "Plan Node Status",
+      "description_model": "Update a single plan node's lifecycle status.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_plan_node_upsert",
       "mcp_tool": "vox_plan_node_upsert",
       "implicit": false,
@@ -2708,6 +2816,36 @@
       "title": "Preference Set",
       "description_model": "Set a user preference key to a value in VoxDb.",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_project_capsule_list",
+      "mcp_tool": "vox_project_capsule_list",
+      "implicit": false,
+      "title": "Project Capsule List",
+      "description_model": "List all validated One-Tab-Per-Project multi-repo capsule manifests under .vox/projects/.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_project_capsule_upsert",
+      "mcp_tool": "vox_project_capsule_upsert",
+      "implicit": false,
+      "title": "Project Capsule Upsert",
+      "description_model": "Persist a validated One-Tab-Per-Project multi-repo capsule manifest under .vox/projects/<slug>.json.",
+      "side_effect_class": "writes_files",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "preferred_for_models": false,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -3083,6 +3221,21 @@
       "title": "Run Tests",
       "description_model": "Run cargo test for a specific crate, optionally filtered by test name.",
       "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_scheduler_queue_status",
+      "mcp_tool": "vox_scheduler_queue_status",
+      "implicit": false,
+      "title": "Scheduler Queue Status",
+      "description_model": "Return read-only pity-timer scheduler policy and active queue score breakdowns.",
+      "side_effect_class": "read_only",
+      "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": false,
+      "preferred_for_models": true,
+      "human_takeover_friendly": true,
+      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -4118,6 +4271,17 @@
       "implicit": false,
       "title": "Add",
       "description_model": "CLI operation `vox add`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.approvals",
+      "cli_path": [
+        "approvals"
+      ],
+      "implicit": false,
+      "title": "Approvals",
+      "description_model": "Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {
@@ -6818,6 +6982,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.ci.l10n-check",
+      "cli_path": [
+        "ci",
+        "l10n-check"
+      ],
+      "implicit": false,
+      "title": "Ci L10n-check",
+      "description_model": "CLI operation `vox ci l10n-check`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.ci.line-endings",
       "cli_path": [
         "ci",
@@ -7739,6 +7915,7 @@
       "implicit": false,
       "title": "Ci Sync-ignore-files",
       "description_model": "CLI operation `vox ci sync-ignore-files`",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -12996,6 +13173,41 @@
       "curated": true
     },
     {
+      "capability_id": "cli.l10n",
+      "cli_path": [
+        "l10n"
+      ],
+      "implicit": false,
+      "title": "L10n",
+      "description_model": "CLI operation `vox l10n`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.l10n.status",
+      "cli_path": [
+        "l10n",
+        "status"
+      ],
+      "implicit": false,
+      "title": "L10n Status",
+      "description_model": "CLI operation `vox l10n status`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.l10n.sync",
+      "cli_path": [
+        "l10n",
+        "sync"
+      ],
+      "implicit": false,
+      "title": "L10n Sync",
+      "description_model": "CLI operation `vox l10n sync`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "cli.learner",
       "cli_path": [
         "learner"
@@ -13490,6 +13702,17 @@
       "implicit": false,
       "title": "Mens Workflow Run",
       "description_model": "CLI operation `vox mens workflow run`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.mesh",
+      "cli_path": [
+        "mesh"
+      ],
+      "implicit": false,
+      "title": "Mesh",
+      "description_model": "Peer pairing & mesh trust allowlist (Delegated to vox-ml-cli, ADR-047).",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {
@@ -16563,6 +16786,17 @@
       "curated": true
     },
     {
+      "capability_id": "cli.status",
+      "cli_path": [
+        "status"
+      ],
+      "implicit": false,
+      "title": "Status",
+      "description_model": "Show repository status summary (`vox repo status`).",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.stop",
       "cli_path": [
         "stop"
@@ -16591,6 +16825,17 @@
       "implicit": false,
       "title": "Sync",
       "description_model": "CLI operation `vox sync`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.tasks",
+      "cli_path": [
+        "tasks"
+      ],
+      "implicit": false,
+      "title": "Tasks",
+      "description_model": "Manage Hopper queue tasks (CLI twin for TasksView; alias `hopper`).",
+      "side_effect_class": "remote_mutation",
       "curated": true
     },
     {

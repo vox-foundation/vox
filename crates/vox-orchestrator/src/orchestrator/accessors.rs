@@ -268,6 +268,35 @@ impl Orchestrator {
         Err(format!("task {} not found in any queue", task_id.0))
     }
 
+    /// Update the target `repository_id` of a queued task (`None` or blank clears it).
+    /// Returns an error if the task is unknown or not in `Queued` status.
+    pub fn edit_task_repository(
+        &self,
+        task_id: TaskId,
+        repository_id: Option<String>,
+    ) -> Result<(), String> {
+        let normalized = repository_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let agents = crate::sync_lock::rw_read(&self.agents);
+        for queue_lock in agents.values() {
+            let mut queue = crate::sync_lock::rw_write(queue_lock);
+            for task in queue.all_tasks_mut() {
+                if task.id == task_id {
+                    if !matches!(task.status, crate::TaskStatus::Queued) {
+                        return Err(format!(
+                            "task {} is {} and cannot be edited",
+                            task_id.0, task.status
+                        ));
+                    }
+                    task.repository_id = normalized;
+                    return Ok(());
+                }
+            }
+        }
+        Err(format!("task {} not found in any queue", task_id.0))
+    }
+
     /// Update the `mesh_policy` of a queued task. Returns an error if the task
     /// is unknown or not in `Queued` status.
     pub fn set_task_mesh_policy(
@@ -711,5 +740,31 @@ mod tests {
             crate::attention::DEFAULT_ATTENTION_BUDGET_MS
         );
         let _ = serde_json::to_value(&status).expect("status serializes");
+    }
+
+    #[tokio::test]
+    async fn edit_task_repository_updates_and_clears_queued_task() {
+        let orch = crate::Orchestrator::new(crate::config::OrchestratorConfig::for_testing());
+        let tid = orch
+            .submit_task("repo edit test", vec![], None, None, None)
+            .await
+            .expect("submit");
+        orch.edit_task_repository(tid, Some("  repo-alpha  ".into()))
+            .expect("set repo");
+        let after_set = orch
+            .all_tasks()
+            .into_iter()
+            .find(|t| t.id == tid)
+            .expect("task");
+        assert_eq!(after_set.repository_id.as_deref(), Some("repo-alpha"));
+
+        orch.edit_task_repository(tid, Some("   ".into()))
+            .expect("blank clears repo");
+        let after_clear = orch
+            .all_tasks()
+            .into_iter()
+            .find(|t| t.id == tid)
+            .expect("task");
+        assert_eq!(after_clear.repository_id, None);
     }
 }

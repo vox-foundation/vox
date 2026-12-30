@@ -94,6 +94,34 @@ impl SqliteHopper {
         Ok(item)
     }
 
+    /// Update the target `repository_id` of a non-terminal hopper item.
+    pub async fn set_repository(
+        &self,
+        item_id: &HopperItemId,
+        repository_id: Option<String>,
+    ) -> Result<IntakeItem, HopperError> {
+        let mut item = self.load_item(item_id).await?;
+        if matches!(
+            item.state,
+            ItemState::Done | ItemState::Overridden | ItemState::Cancelled
+        ) {
+            return Err(HopperError::Terminal);
+        }
+        let normalized = repository_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Err(e) = self
+            .db
+            .hopper_update_repository(&item_id.0, normalized.as_deref())
+            .await
+        {
+            tracing::error!("Failed to update repository_id in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
+        }
+        item.repository_id = normalized;
+        Ok(item)
+    }
+
     /// Reopen a `Done` or `Cancelled` item back to `Inbox` in place.
     /// Returns `Ok(item)` idempotently when already `Inbox` or `Assigned`;
     /// refuses `Overridden` with [`HopperError::Terminal`].
@@ -122,7 +150,7 @@ fn row_to_item(row: HopperInboxRow) -> IntakeItem {
     let priority_hint = PriorityHint::Unspecified;
     let source = serde_json::from_str(&row.source).unwrap_or(IntakeSource::Developer);
     let session_id = row.session_id;
-    let classified_priority = TaskPriority::from_u8(row.priority as u8);
+    let classified_priority = TaskPriority::from_u8(u8::try_from(row.priority).unwrap_or(1));
     let state = serde_json::from_str(&row.state).unwrap_or(ItemState::Inbox);
 
     let priority_source = if state == ItemState::Overridden {
@@ -147,7 +175,7 @@ fn row_to_item(row: HopperInboxRow) -> IntakeItem {
         confidence: 0.85,
         privacy_class: "local-only".into(),
         state,
-        submitted_at: row.submitted_at as u64,
+        submitted_at: u64::try_from(row.submitted_at).unwrap_or(0),
         override_history: vec![],
     }
 }
@@ -200,7 +228,7 @@ impl HopperIntake for SqliteHopper {
         let source_json = serde_json::to_string(&item.source).unwrap();
         let state_json = serde_json::to_string(&item.state).unwrap();
         let priority_int = item.classified_priority as i64;
-        let submitted_at_int = item.submitted_at as i64;
+        let submitted_at_int = i64::try_from(item.submitted_at).unwrap_or(i64::MAX);
 
         match self
             .db
@@ -417,7 +445,7 @@ impl HopperIntake for SqliteHopper {
         let source_json = serde_json::to_string(&item.source).unwrap();
         let state_json = serde_json::to_string(&item.state).unwrap();
         let priority_int = item.classified_priority as i64;
-        let submitted_at_int = item.submitted_at as i64;
+        let submitted_at_int = i64::try_from(item.submitted_at).unwrap_or(i64::MAX);
 
         if let Err(e) = self
             .db
@@ -1044,5 +1072,31 @@ mod tests {
         assert_eq!(loaded.project_id.as_deref(), Some("proj-1"));
         assert_eq!(loaded.repository_id.as_deref(), Some("repo-2"));
         assert_eq!(loaded.session_id.as_deref(), Some("sess-scope"));
+
+        let updated = hopper
+            .set_repository(&item_id, Some("  repo-3  ".into()))
+            .await
+            .expect("set repository");
+        assert_eq!(updated.repository_id.as_deref(), Some("repo-3"));
+        let reloaded_updated = hopper
+            .inbox()
+            .await
+            .into_iter()
+            .find(|i| i.item_id == item_id)
+            .expect("reloaded updated item");
+        assert_eq!(reloaded_updated.repository_id.as_deref(), Some("repo-3"));
+
+        let cleared = hopper
+            .set_repository(&item_id, None)
+            .await
+            .expect("clear repository");
+        assert_eq!(cleared.repository_id, None);
+        let reloaded_cleared = hopper
+            .inbox()
+            .await
+            .into_iter()
+            .find(|i| i.item_id == item_id)
+            .expect("reloaded cleared item");
+        assert_eq!(reloaded_cleared.repository_id, None);
     }
 }

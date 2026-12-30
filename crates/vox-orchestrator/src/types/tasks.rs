@@ -275,6 +275,12 @@ pub struct TaskEnqueueHints {
     /// lineage); stored on [`AgentTask::chat_session_id`] for correlation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat_session_id: Option<String>,
+    /// Optional Project Capsule identifier scoping this task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    /// Optional target repository identifier within a capsule or workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_id: Option<String>,
 }
 
 /// Attribution record for which model was actually used to execute a task.
@@ -609,6 +615,12 @@ pub struct AgentTask {
     /// for calls dispatched inside a chat turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat_session_id: Option<String>,
+    /// Optional Project Capsule identifier scoping this task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    /// Optional target repository identifier within a capsule or workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_id: Option<String>,
     /// Optional logical thread id preserving branch continuity for handoff or remote execution.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread_id: Option<String>,
@@ -756,6 +768,8 @@ impl AgentTask {
             session_id: None,
             resource_id: None,
             chat_session_id: None,
+            project_id: None,
+            repository_id: None,
             thread_id: None,
             attention_weight: 0.0,
             approval_tier: None,
@@ -966,6 +980,18 @@ impl AgentTask {
         if let Some(ref source) = h.trigger_source {
             if let Some(parsed) = crate::mode::TriggerSource::from_label(source) {
                 self.trigger_source = Some(parsed);
+            }
+        }
+        if let Some(ref pid) = h.project_id {
+            let trimmed = pid.trim();
+            if !trimmed.is_empty() {
+                self.project_id = Some(trimmed.to_string());
+            }
+        }
+        if let Some(ref rid) = h.repository_id {
+            let trimmed = rid.trim();
+            if !trimmed.is_empty() {
+                self.repository_id = Some(trimmed.to_string());
             }
         }
     }
@@ -1403,6 +1429,8 @@ mod tests {
             grounding_check_enabled: None,
             trigger_source: None,
             chat_session_id: None,
+            project_id: None,
+            repository_id: None,
         };
         let json = serde_json::to_string(&hints).expect("serialize hints");
         let back: TaskEnqueueHints = serde_json::from_str(&json).expect("deserialize hints");

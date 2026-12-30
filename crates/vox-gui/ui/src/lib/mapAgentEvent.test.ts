@@ -241,8 +241,9 @@ describe('mapAgentEvent', () => {
     const validStr = mapAgentEvent({
       id: 5,
       timestamp_ms: 0,
-      kind: { type: 'task_started', task_id: ' 42 ' },
+      kind: { type: 'task_started', task_id: ' 42 ', project_id: 'proj-alpha' },
     });
     expect(validStr.taskId).toBe(42);
+    expect(validStr.metadata?.projectId).toBe('proj-alpha');
   });
 });

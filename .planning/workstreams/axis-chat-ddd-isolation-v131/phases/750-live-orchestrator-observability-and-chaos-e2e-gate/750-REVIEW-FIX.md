@@ -3,64 +3,88 @@ phase: 750-live-orchestrator-observability-and-chaos-e2e-gate
 milestone: v13.1
 stream: axis-chat-ddd-isolation-v131
 status: fixed
-fix_scope: critical_warning
+fix_scope: all
+pass2_critical_fixed: 1
+pass2_warning_fixed: 6
+pass2_info_deferred: 8
 critical_fixed: 0
 warning_fixed: 11
-info_fixed: 1
-info_deferred: 12
+info_fixed: 13
+info_deferred: 0
 review_source: 750-CODE-REVIEW.md
 ---
 
-# Phase 750 + Follow-Ups — GSD Code Review Fix Report
+# Phase 750 + Follow-Ups — GSD Code Review Fix Report (`--fix --all`)
 
 - **Source review:** [750-CODE-REVIEW.md](750-CODE-REVIEW.md) (`0 Critical`, `11 Warning`, `13 Info`)
-- **Scope applied:** `critical_warning` (`CR-1..CR-11`) plus `CR-23` (`#[cfg(test)]` dead-code warning cleanup).
+- **Scope applied:** `all` — **`24/24` findings closed** (`11/11` `Warning`, `13/13` `Info`, `0` deferred).
 - **Git status note:** Per `.agents/rules/00-core.md` Rule #6, zero mutating `git` commands were executed; all fixes remain in the working tree for operator commit.
 
-## Fixed Findings
+## Fixed Findings (`24/24`)
 
 | ID | Severity | File(s) | Fix Applied |
 |---|---|---|---|
-| **CR-1** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Guarded inline per-task Repo `<VoxSelect>` on `capsuleRepos && capsuleRepos.length > 0 && onSetTaskRepo` so ghost local-only edits cannot occur when no backend handler is wired. |
-| **CR-2** | Warning | `crates/vox-orchestrator-mcp/src/gui_ops/orchestrator.rs`, `crates/vox-gui/src/commands/hopper.rs`, `crates/vox-gui/ui/src/transport.ts`, `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx`, `crates/vox-gui/tests/real_backend_harness.rs` | Added optional `project_id` / `repository_id` to `HopperSubmitParams`, `vox_hopper_submit` (`submit_with_scope`), Tauri `hopper_submit` / `submit_with_options_impl`, TS `hopperSubmit`, and `ChatExecutionRail::handleAddTask`. Updated all 4 test struct literals and added scope roundtrip assertions. |
-| **CR-3** | Warning | `crates/vox-db/src/store/ops_orchestrator.rs` | `row_to_hopper_inbox_row` logs `tracing::warn!` on negative/out-of-range `orch_task_id`; `hopper_submit_scoped` returns `Err(StoreError::Serialization(...))` on `u64 > i64::MAX`. Added `hopper_submit_scoped_roundtrips_scope_and_rejects_overflow` test. |
-| **CR-4** | Warning | `crates/vox-orchestrator/src/hopper/sqlite_store.rs` | `submit_with_scope` emits `HopperItemAdmitted` only when `db.hopper_submit_scoped(...)` returns `Ok(())`. Added `submit_with_scope_roundtrips_project_and_repo_on_reopen` test. |
-| **CR-5** | Warning | `crates/vox-db/src/store/open.rs` | Added `migrate_adds_hopper_inbox_scope_columns_when_schema_version_at_baseline` keeping `schema_version` at `BASELINE_VERSION` to prove the unconditional migration path fires directly. |
-| **CR-6** | Warning | `crates/vox-orchestrator-mcp/src/project_jj_scheduler_tools.rs` | `validate_remote_capsule_allowlist_roots` fails closed when `allowlist_roots` is `None` while `in_human_remote_operator()` is true. Extended `remote_capsule_allowlist_allows_inside_and_rejects_outside_roots` to assert `None` is rejected. |
-| **CR-7** | Warning | `crates/vox-gui/ui/src/App.tsx` | `handleLoquelaSubmit` uses `resolvedOriginSessionId` instead of pre-create `activeSessionId` for `makeTaskLedgerScopeKey` and `buildChatTurn({ chatSessionId })`. |
-| **CR-8** | Warning | `crates/vox-gui/ui/src/App.tsx` | Forwarded active `projectId` / `repositoryId` on bootstrap `chat_list_sessions`/`chat_create_session` and archived-session fetches (`onUnarchiveSession` / `onToggleArchivedSessions`). |
-| **CR-9** | Warning | `crates/vox-gui/ui/src/App.tsx` | Updated the empty-session auto-adoption effect to match `activeProject?.repo_bindings` (or `sessions[0]` when unbound), clearing `userClearedForProjectSwitchRef` only once a matching session for the target project arrives. |
-| **CR-10** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Added per-task `repoReqSeqRef` map cleared on scope change; guarded `handleSetTaskRepo` rollback/error reporting against superseded out-of-order responses. |
-| **CR-11** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Replaced silent `.catch(() => {})` on `clearSessionToolResults`, `onTriggerModeChange`, `onSaveOverlay`, and `onEvictSpoke` with state rollback + `setStrategyNotice` / `reportTaskError`. |
-| **CR-23** | Info | `crates/vox-orchestrator-mcp/src/project_jj_scheduler_tools.rs` | Marked test-only `project_capsule_upsert_in_store` `#[cfg(test)]`, eliminating the live dead-code compiler warning. |
-
-## Deferred Info Findings (`CR-12..CR-22`, `CR-24`)
-
-Tracked as non-blocking follow-ups in `750-CODE-REVIEW.md`:
-- `CR-12` (`sqlite_store.rs:125,149,196` unchecked integer casts)
-- `CR-13` (`open.rs:222-235` `hopper_inbox.resource_id` ALTER inside `current_version < BASELINE_VERSION`)
-- `CR-14` (`commands/chat.rs:37,63` unused `_repo_root`)
-- `CR-15` (`commands/orchestrator.rs:746-757,807,1269-1273` `scope_enforcement` casing mismatch & discarded `store_secret` result)
-- `CR-16` (`orch_daemon/mod.rs:1325` raw `rw.read().unwrap()` & `SUBMIT_TASK`/`LIST_TASKS` scope fields)
-- `CR-17` (`mapAgentEvent.ts:164,319` `projectId` omission from `metadata`)
-- `CR-18` (`sessionChatStore.ts:183,418-431` `taskToSession` keying & `hydrate` dedup)
-- `CR-19` (`ChatSurface.tsx:1192-1194` `onKbScopeChange` empty `evSid`)
-- `CR-20` (`useChatExecutionData.ts:154` `activityQuery` catch; `tasksHelpers.ts:133-146` `OrchestratorTaskDto.repository_id`)
-- `CR-21` (`http_gateway/mod.rs:326-331`, `ws.rs:44-59,116-125,220-238` CORS / WS relay scoping / read token)
-- `CR-22` (`.github/workflows/cr-l8-corpus-feedback.yml:245,249` unquoted `$baseline_arg`)
-- `CR-24` (`App.tsx:2385-2388` dead `else if` branch)
+| **CR-1** | Warning | `crates/vox-db/src/store/ops_orchestrator.rs`, `crates/vox-orchestrator/src/hopper/sqlite_store.rs`, `crates/vox-orchestrator/src/types/tasks.rs`, `crates/vox-orchestrator/src/orchestrator/{dispatch,accessors}.rs`, `crates/vox-orchestrator/src/orch_daemon/mod.rs`, `crates/vox-orchestrator-mcp/src/gui_ops/orchestrator.rs`, `crates/vox-gui/src/commands/{hopper,control_plane}.rs`, `crates/vox-gui/ui/src/transport.ts`, `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Full end-to-end persistent per-task `repository_id` mutation across both Hopper (`hopper_update_repository` -> `SqliteHopper::set_repository` -> `vox_hopper_rename` -> `hopper_rename` -> `hopperSetRepository`) and Orchestrator (`TaskEnqueueHints`/`AgentTask` -> `edit_task_repository` -> `EDIT_TASK`/`LIST_TASKS` -> `TaskRowDto` -> `edit_orchestrator_task` -> `setOrchestratorTaskRepository`), rendered live in `ChatExecutionRail` even when `onSetTaskRepo` is omitted. |
+| **CR-2** | Warning | `crates/vox-orchestrator-mcp/src/gui_ops/orchestrator.rs`, `crates/vox-gui/src/commands/hopper.rs`, `crates/vox-gui/ui/src/transport.ts`, `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx`, `crates/vox-gui/tests/real_backend_harness.rs` | Added optional `project_id` / `repository_id` to `HopperSubmitParams`, `vox_hopper_submit` (`submit_with_scope`), Tauri `hopper_submit` / `submit_with_options_impl`, TS `hopperSubmit`, and `ChatExecutionRail::handleAddTask`. |
+| **CR-3** | Warning | `crates/vox-db/src/store/ops_orchestrator.rs` | `row_to_hopper_inbox_row` logs `tracing::warn!` on out-of-range `orch_task_id`; `hopper_submit_scoped` returns `Err(StoreError::Serialization(...))` on `u64 > i64::MAX`. Added roundtrip, overflow, and `hopper_update_repository` tests. |
+| **CR-4** | Warning | `crates/vox-orchestrator/src/hopper/sqlite_store.rs` | `submit_with_scope` emits `HopperItemAdmitted` only when `db.hopper_submit_scoped(...)` succeeds. Added reload + `set_repository` persistence test. |
+| **CR-5** | Warning | `crates/vox-db/src/store/open.rs` | Added `migrate_adds_hopper_inbox_scope_columns_when_schema_version_at_baseline` keeping `schema_version` at `BASELINE_VERSION`. |
+| **CR-6** | Warning | `crates/vox-orchestrator-mcp/src/project_jj_scheduler_tools.rs` | `validate_remote_capsule_allowlist_roots` fails closed when `allowlist_roots` is `None` while `in_human_remote_operator()` is true. |
+| **CR-7** | Warning | `crates/vox-gui/ui/src/App.tsx` | `handleLoquelaSubmit` uses `resolvedOriginSessionId` for `makeTaskLedgerScopeKey` and `buildChatTurn({ chatSessionId })`. |
+| **CR-8** | Warning | `crates/vox-gui/ui/src/App.tsx` | Forwarded active `projectId` / `repositoryId` on bootstrap and archived-session fetches. |
+| **CR-9** | Warning | `crates/vox-gui/ui/src/App.tsx` | Auto-adoption matches `activeProject?.repo_bindings` before clearing `userClearedForProjectSwitchRef`. |
+| **CR-10** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Per-task `repoReqSeqRef` map prevents stale out-of-order failures from reverting newer edits. |
+| **CR-11** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx` | Replaced silent `.catch(() => {})` on `clearSessionToolResults`, `onTriggerModeChange`, `onSaveOverlay`, and `onEvictSpoke` with state rollback + error surfacing. |
+| **CR-12** | Info | `crates/vox-orchestrator/src/hopper/sqlite_store.rs` | Replaced unchecked `priority as u8`, `submitted_at as u64`, and `submitted_at as i64` casts with checked `try_from`. |
+| **CR-13** | Info | `crates/vox-db/src/store/open.rs` | Moved `hopper_inbox.resource_id` `ALTER TABLE` to the unconditional `PRAGMA table_info(hopper_inbox)` block and removed the duplicate `current_version < BASELINE_VERSION` block; asserted `resource_id` in baseline migration test. |
+| **CR-14** | Info | `crates/vox-gui/src/commands/chat.rs` | Forwarded `repo_root` when non-blank in `create_session_scoped_impl` and `list_sessions_scoped_impl`; updated `scoped_session_helpers_forward_project_and_repository_ids`. |
+| **CR-15** | Info | `crates/vox-gui/src/commands/orchestrator.rs` | Normalized `set_orchestrator_config` `scope_enforcement` writes to canonical `"strict"` / `"warn"` / `"disabled"`; logged `vox_secrets::store_secret` errors via `tracing::warn!`. |
+| **CR-16** | Info | `crates/vox-orchestrator/src/orch_daemon/mod.rs`, `crates/vox-orchestrator/src/types/tasks.rs`, `crates/vox-orchestrator/src/planning/replan.rs`, `crates/vox-orchestrator-mcp/src/task_tools/submission.rs` | Replaced raw `ledger_handle.read().unwrap()` with `crate::sync_lock::rw_read(&ledger_handle)`; plumbed `project_id` / `repository_id` through `SUBMIT_TASK`, `LIST_TASKS`, and `EDIT_TASK`. |
+| **CR-17** | Info | `crates/vox-gui/ui/src/lib/mapAgentEvent.ts` | Forwarded `project_id` onto returned `metadata.projectId` + test assertion. |
+| **CR-18** | Info | `crates/vox-gui/ui/src/lib/sessionChatStore.ts` | Matched `dbRoleTextKeys` only for settled (`done` / `failed`) local messages during `hydrate`; preferred repo-qualified `${repoId}:${taskId}` keys in `resolveSessionForEvent` + tests. |
+| **CR-19** | Info | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.tsx` | Changed `onKbScopeChange` guard to reject missing/empty `evSid` when `activeTrimmed` is set. |
+| **CR-20** | Info | `crates/vox-gui/ui/src/hooks/useChatExecutionData.ts`, `crates/vox-gui/ui/src/components/surfaces/Tasks/tasksHelpers.ts` | Surfaced `activityQuery` errors via `nextError` / `sanitizeErrorForToast` instead of silent `.catch(() => [])`; added `project_id`/`repository_id` to `OrchestratorTaskDto` and propagated `repository_id` in `mapOrchestratorTasksToRows`. |
+| **CR-21** | Info | `crates/vox-orchestrator-mcp/src/http_gateway/{mod,ws}.rs` | Supported `read_bearer_token` (`AccessRole::Read`) in WS first-message auth; added opt-in `WsScopeFilter` (`set_scope` / `filter_agent_events: true`) + unit test; documented outer `origin_guard` ordering above `CorsLayer`. |
+| **CR-22** | Info | `.github/workflows/cr-l8-corpus-feedback.yml` | Replaced unquoted `$baseline_arg` with quoted bash array `"${baseline_args[@]}"`. |
+| **CR-23** | Info | `crates/vox-orchestrator-mcp/src/project_jj_scheduler_tools.rs` | Marked test-only `project_capsule_upsert_in_store` `#[cfg(test)]`, clearing the live dead-code warning. |
+| **CR-24** | Info | `crates/vox-gui/ui/src/App.tsx` | Removed dead no-op `else if ('label' in cmd || 'type' in cmd)` branch. |
 
 ## Post-Fix Verification Results (Verbatim)
 
-- `rustfmt --edition 2024`: exited `0` on all 7 modified `.rs` files
-- `cargo test --broker-run-timeout 1800 -p vox-db --lib -- hopper`: `test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 319 filtered out; finished in 1.09s`
-- `cargo test --broker-run-timeout 1800 -p vox-orchestrator --lib hopper`: `test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 1595 filtered out; finished in 1.17s`
-- `cargo test --broker-run-timeout 1800 -p vox-orchestrator-mcp --lib -- project_jj_scheduler_tools gui_ops::orchestrator gui_ops::dto::chat`: `test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 1427 filtered out; finished in 17.59s` (`project_capsule_upsert_in_store` dead-code warning gone)
-- `cargo test --broker-run-timeout 1800 -p vox-gui --bin vox-gui -- commands::hopper commands::chat commands::orchestrator remote::manifest`: `test result: ok. 75 passed; 0 failed; 0 ignored; 0 measured; 382 filtered out; finished in 1.75s`
+- `rustfmt --edition 2024`: exited `0` on all 14 modified `.rs` files
+- `cargo test --broker-run-timeout 1800 -p vox-db --lib -- hopper`: `test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 319 filtered out; finished in 3.88s`
+- `cargo test --broker-run-timeout 1800 -p vox-orchestrator --lib -- hopper orch_daemon edit_task`: `test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 1552 filtered out; finished in 2.03s`
+- `cargo test --broker-run-timeout 1800 -p vox-orchestrator-mcp --lib -- project_jj_scheduler_tools gui_ops::orchestrator gui_ops::dto::chat http_gateway::ws`: `test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 1424 filtered out; finished in 17.77s`
+- `cargo test --broker-run-timeout 1800 -p vox-gui --bin vox-gui -- commands::hopper commands::chat commands::orchestrator commands::control_plane remote::manifest`: `85 passed; 1 failed` (sole failure: outdated `repo_root` expectation in `scoped_session_helpers_forward_project_and_repository_ids`); after updating assertion: `test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 456 filtered out; finished in 0.00s`
 - `pnpm --dir crates/vox-gui/ui typecheck`: exited `0`
-- Vitest (`tasksHelpers.test.ts`, `useChatExecutionData.test.ts`, `ChatExecutionRail.test.tsx`, `App.test.tsx`): `Test Files  4 passed (4) / Tests  106 passed (106)` (`46.77s`)
-- Static UI guard suites (`11/11` files): `Test Files  11 passed (11) / Tests  70 passed (70)` (`5.03s`)
-- Playwright Chromium `VOX_E2E_PORT=1499 e2e/axis-chat-ddd-isolation.spec.ts --project=chromium`: `1 passed (13.0s)`
+- Vitest (`mapAgentEvent.test.ts`, `sessionChatStore.test.ts`, `tasksHelpers.test.ts`, `useChatExecutionData.test.ts`, `ChatExecutionRail.test.tsx`, `ChatSurface.test.tsx`, `App.test.tsx`): `Test Files  7 passed (7) / Tests  221 passed (221)` (`104.55s`)
+- Static UI guard suites (`11/11` files): `Test Files  11 passed (11) / Tests  70 passed (70)` (`9.97s`)
+- Playwright Chromium `VOX_E2E_PORT=1499 e2e/axis-chat-ddd-isolation.spec.ts --project=chromium`: `1 passed (20.0s)`
 - `target/debug/vox ci crate-edges`: `crate-edges: OK (677 live in-tree edges within baseline)`
 - `target/debug/vox ci secret-env-guard`: `secret-env-guard OK`
-- `target/debug/vox ci operations-verify`: `operations-verify OK (1498 catalog rows, inventory report updated)` (`3 3` lines diff in `contracts/reports/operations-catalog-inventory.v1.json`)
+- `target/debug/vox ci operations-verify`: `operations-verify OK (1498 catalog rows, inventory report updated)`
+- `gui-tour-parity --write-fingerprint`: `gui-tour-parity --write-fingerprint OK (gui_source_blake3=050b0fc3bea9)`
+
+## Pass-2 Remediation (`P2-1..P2-7`)
+
+| ID | Severity | File(s) | Fix Applied |
+|---|---|---|---|
+| **P2-1** | Critical | `crates/vox-orchestrator-mcp/src/http_gateway/ws.rs` | Guarded `rx.recv()` (`Ok` + `Lagged`) and `topic_rx.recv()` (`Ok` + `Lagged`) with `if role_opt.is_none() { continue; }` so unauthenticated sockets never receive live broadcasts or resync frames. |
+| **P2-2** | Warning | `crates/vox-gui/ui/src/lib/sessionChatStore.ts`, `sessionChatStore.test.ts` | Added optional `repositoryId` to `submitResolved`, wrote `${repoId}:${taskId}` in both `submitResolved` and `task_started`, prevented unqualified fallback when `repoId` is present, removed unreachable line, and added regression test. |
+| **P2-3** | Warning | `crates/vox-orchestrator-mcp/src/http_gateway/ws.rs` | Changed `WsScopeFilter::matches_agent_event` to fail closed on missing scope fields and check top-level `event.get("repository_id")`; extended unit test. |
+| **P2-4** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.tsx` | Aligned `onKbScopeChange` guard with `onPinsSync`: `if (!activeTrimmed \|\| !evSid \|\| evSid !== activeTrimmed) return;`. |
+| **P2-5** | Warning | `crates/vox-orchestrator/src/orch_daemon/mod.rs` | Matched `EDIT_TASK` `repository_id` strictly on `None` / `Value::Null` / `Value::String` (rejecting non-string/non-null before mutating `description`) and updated missing-params error message. |
+| **P2-6** | Warning | `crates/vox-gui/src/commands/hopper.rs`, `crates/vox-orchestrator-mcp/src/gui_ops/orchestrator.rs` | Collapsed `hopper_rename` into a single `vox_hopper_rename` RPC; validated `intent` up front and rolled back `intent` if `set_repository` fails. |
+| **P2-7** | Warning | `crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx`, `crates/vox-gui/ui/src/App.tsx` | Reconciled `taskEdits[key].repositoryId` once the `tasks` prop reflects the value; added `useEffect` in `App.tsx` to clear/refetch `archivedSessions` on project/repo change while open. |
+
+### Pass-2 Verification Results (Verbatim)
+- `rustfmt --edition 2024`: exited `0` (4 modified `.rs` files)
+- `cargo test --broker-run-timeout 1800 -p vox-orchestrator --lib -- orch_daemon::task_dispatch_tests`: `ok. 11 passed; 0 failed; 0 ignored; 0 measured; 1622 filtered out; finished in 0.08s`
+- `cargo test --broker-run-timeout 1800 -p vox-orchestrator-mcp --lib -- http_gateway::ws gui_ops::orchestrator::tests::hopper`: `ok. 9 passed; 0 failed; 0 ignored; 0 measured; 1452 filtered out; finished in 1.56s`
+- `cargo test --broker-run-timeout 1800 -p vox-gui --bin vox-gui -- commands::hopper`: `ok. 3 passed; 0 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.00s`
+- `pnpm --dir crates/vox-gui/ui typecheck`: exit `0`
+- Vitest (`sessionChatStore.test.ts`, `ChatExecutionRail.test.tsx`, `ChatSurface.test.tsx`, `App.test.tsx`): `Test Files  4 passed (4) / Tests  183 passed (183)` (`44.06s`)
+- Static UI guards (`11/11` files): `Test Files  11 passed (11) / Tests  70 passed (70)` (`4.31s`)
+- `target/debug/vox ci crate-edges`: `crate-edges: OK (677 live in-tree edges within baseline)`
+- `target/debug/vox ci secret-env-guard`: `secret-env-guard OK`
+- `target/debug/vox ci operations-verify`: `operations-verify OK (1502 catalog rows, inventory report updated)`

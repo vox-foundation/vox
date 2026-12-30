@@ -372,6 +372,9 @@ pub fn build_app(state: GatewayState) -> Router {
         .route("/v1/mobile", get(http_mobile_workspace))
         .route("/v1/mobile/status", get(http_mobile_status));
 
+    // SAFETY (CR-21): `origin_guard::check_origin_allowlist` is registered as an outer
+    // middleware layer below, so Axum executes it before `CorsLayer` and rejects any
+    // non-allowlisted `Origin` header with 403 Forbidden.
     let cors = tower_http::cors::CorsLayer::new()
         .allow_origin(tower_http::cors::Any)
         .allow_methods(tower_http::cors::Any)

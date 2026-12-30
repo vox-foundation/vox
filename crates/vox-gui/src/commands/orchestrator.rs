@@ -744,12 +744,10 @@ pub async fn set_orchestrator_config(
         );
     }
     if let Some(iso) = config.get("isolation").and_then(|v| v.as_str()) {
-        let val = if iso == "wasm" {
-            "Wasm"
-        } else if iso == "ctr" {
-            "Container"
-        } else {
-            "Native"
+        let val = match iso.trim().to_ascii_lowercase().as_str() {
+            "strict" | "wasm" => "strict",
+            "disabled" | "native" => "disabled",
+            _ => "warn",
         };
         orch_table.insert(
             "scope_enforcement".to_string(),
@@ -805,11 +803,13 @@ pub async fn set_orchestrator_config(
     }
     if let Some(v) = config.get("chatResearchEnabled").and_then(|v| v.as_bool()) {
         orch_table.insert("chat_research_enabled".to_string(), toml::Value::Boolean(v));
-        let _ = vox_secrets::store_secret(
+        if let Err(e) = vox_secrets::store_secret(
             vox_secrets::SecretId::VoxChatResearchEnabled,
             if v { "true" } else { "false" },
             None,
-        );
+        ) {
+            tracing::warn!("failed to store VoxChatResearchEnabled secret: {e}");
+        }
     }
 
     // 3. Save it back

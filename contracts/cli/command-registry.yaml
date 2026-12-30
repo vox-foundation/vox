@@ -17,6 +17,17 @@ operations:
   handler_rust: commands::add
 - surface: vox-cli
   path:
+  - approvals
+  status: active
+  latin_ns: null
+  product_lane: workflow
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: commands::approvals
+- surface: vox-cli
+  path:
   - architect
   status: active
   latin_ns: diag
@@ -2817,6 +2828,18 @@ operations:
   path:
   - ci
   - knip-gui
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
+  - l10n-check
   status: active
   latin_ns: ci
   product_lane: platform
@@ -9188,6 +9211,41 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - l10n
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
+- surface: vox-cli
+  path:
+  - l10n
+  - status
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
+- surface: vox-cli
+  path:
+  - l10n
+  - sync
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::l10n
+- surface: vox-cli
+  path:
   - learner
   status: active
   latin_ns: null
@@ -9718,6 +9776,17 @@ operations:
   latin_ns: mens
   product_lane: ai
   feature_gate: mens-dei
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mesh
+  status: active
+  latin_ns: null
+  product_lane: workflow
+  feature_gate: null
   catalog_group: null
   ref_cli_required: true
   reachability_required: null
@@ -12960,6 +13029,17 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - status
+  status: active
+  latin_ns: null
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
   - stop
   status: active
   latin_ns: null
@@ -12991,6 +13071,17 @@ operations:
   ref_cli_required: true
   reachability_required: null
   handler_rust: commands::sync
+- surface: vox-cli
+  path:
+  - tasks
+  status: active
+  latin_ns: null
+  product_lane: workflow
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: commands::tasks
 - surface: vox-cli
   path:
   - telemetry

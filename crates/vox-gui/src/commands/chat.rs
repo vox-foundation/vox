@@ -34,7 +34,7 @@ pub(crate) async fn create_session_scoped_impl<B: BackendCalls>(
     title: Option<String>,
     project_id: Option<String>,
     repository_id: Option<String>,
-    _repo_root: Option<String>,
+    repo_root: Option<String>,
 ) -> Result<ChatSessionDto, String> {
     let mut args = json!({ "title": title });
     if let Some(obj) = args.as_object_mut() {
@@ -43,6 +43,9 @@ pub(crate) async fn create_session_scoped_impl<B: BackendCalls>(
         }
         if let Some(rid) = non_blank_owned(repository_id) {
             obj.insert("repository_id".into(), serde_json::Value::String(rid));
+        }
+        if let Some(root) = non_blank_owned(repo_root) {
+            obj.insert("repo_root".into(), serde_json::Value::String(root));
         }
     }
     tool_data(CREATE_TOOL, b.call_tool(CREATE_TOOL, args).await?)
@@ -62,7 +65,7 @@ pub(crate) async fn list_sessions_scoped_impl<B: BackendCalls>(
     include_archived: Option<bool>,
     project_id: Option<String>,
     repository_id: Option<String>,
-    _repo_root: Option<String>,
+    repo_root: Option<String>,
 ) -> Result<Vec<ChatSessionDto>, String> {
     let path = path_with_query(
         "/chat/sessions",
@@ -74,6 +77,7 @@ pub(crate) async fn list_sessions_scoped_impl<B: BackendCalls>(
             ),
             ("project_id", non_blank_owned(project_id)),
             ("repository_id", non_blank_owned(repository_id)),
+            ("repo_root", non_blank_owned(repo_root)),
         ],
     );
     api_data(b.api_v2_get(&path).await?)
@@ -900,6 +904,7 @@ mod tests {
                 "title": "Capsule",
                 "project_id": "proj-1",
                 "repository_id": "repo-2",
+                "repo_root": "/tmp/repo-2",
             })
         );
         assert_eq!(

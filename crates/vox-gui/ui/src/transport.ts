@@ -2108,6 +2108,18 @@ export function hopperRename(itemId: string, intent: string): Promise<HopperTask
   return safeInvoke<HopperTaskDto>('hopper_rename', { itemId, intent });
 }
 
+/** Update or clear a hopper task item's target `repository_id`. */
+export function hopperSetRepository(
+  itemId: string,
+  repositoryId: string | null,
+): Promise<HopperTaskDto> {
+  return safeInvoke<HopperTaskDto>('hopper_rename', {
+    itemId,
+    repositoryId,
+    clearRepositoryId: repositoryId === null,
+  });
+}
+
 /** Cancel a hopper task item. */
 export function hopperCancel(itemId: string): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_cancel', { itemId });
@@ -2185,6 +2197,18 @@ export function predictFeedback(kind: PredictKind, outcome: PredictOutcome): Pro
 /** Edit an orchestrator task's description. */
 export function editOrchestratorTask(taskId: number | string, description: string): Promise<unknown> {
   return safeInvoke('edit_orchestrator_task', { taskId, description });
+}
+
+/** Update or clear an orchestrator task's target `repository_id`. */
+export function setOrchestratorTaskRepository(
+  taskId: number | string,
+  repositoryId: string | null,
+): Promise<unknown> {
+  return safeInvoke('edit_orchestrator_task', {
+    taskId: typeof taskId === 'number' ? taskId : Number(taskId),
+    repositoryId,
+    clearRepositoryId: repositoryId === null,
+  });
 }
 
 /** Reorder an orchestrator task's priority (`"urgent"` | `"normal"` | `"background"`). */

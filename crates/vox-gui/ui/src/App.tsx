@@ -831,6 +831,29 @@ function AppInner() {
   }, [activeProjectId, activeProject, chatSessionsApi.sessions]);
   const [showArchivedSessions, setShowArchivedSessions] = useState(false);
   const [archivedSessions, setArchivedSessions] = useState<ChatSession[]>([]);
+  useEffect(() => {
+    if (!showArchivedSessions) {
+      setArchivedSessions([]);
+      return;
+    }
+    let cancelled = false;
+    const scopeArgs: Record<string, unknown> = { limit: 200 };
+    if (activeProjectId?.trim()) scopeArgs.projectId = activeProjectId.trim();
+    if (activeRepoBinding?.repository_id?.trim()) scopeArgs.repositoryId = activeRepoBinding.repository_id.trim();
+    Promise.all([
+      invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: false }),
+      invokeCmd<ChatSession[]>('chat_list_sessions', { ...scopeArgs, includeArchived: true }),
+    ])
+      .then(([active, all]) => {
+        if (!cancelled) {
+          setArchivedSessions(all.filter(s => !active.some(a => a.session_id === s.session_id)));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setArchivedSessions([]);
+      });
+    return () => { cancelled = true; };
+  }, [activeProjectId, activeRepoBinding?.repository_id, showArchivedSessions]);
   const [chatTaskCounts, setChatTaskCounts] = useState<Record<string, number>>({});
   // Batched open-task counts per chat session, feeding the sidebar's
   // per-session task badges (SessionSidebarSection). Re-fetches whenever the
@@ -2404,8 +2427,6 @@ function AppInner() {
       setSelectedAgentId(cmd.id);
     } else if ('command' in cmd) {
       navigateTo('catalog');
-    } else if ('label' in cmd || 'type' in cmd) {
-      const action = cmd as { label?: string; type?: string };
     }
   }, [data, installedSkillEntries, handlePause, handleResume, handleAckAlert, handleLoquelaSubmit, activeProjectId, activeRepoBinding, pushToast, navigateTo, focusComposer]);
 

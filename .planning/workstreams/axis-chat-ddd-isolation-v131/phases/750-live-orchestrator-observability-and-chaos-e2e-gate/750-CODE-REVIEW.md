@@ -85,3 +85,24 @@ None.
 - `tasksHelpers.ts` / `useChatExecutionData.ts` (F7) and `ChatExecutionRail.tsx::handleSetTaskRepo` (F3) verified clean.
 - `.github/workflows/cr-l8-corpus-feedback.yml` fails closed on unknown exit codes and satisfies concurrency/timeout/cache policies.
 - Policy checks: zero `unsafe`, zero raw `<select>`, zero new secret env var reads, zero retired user-visible copy, fonts `>= 11px`.
+
+---
+
+## Pass-2 Re-Review (`2026-12-30`, `depth: standard`, 30 files/ranges)
+
+- **Reviewer:** `code-reviewer` subagent (`80738769-7e24-44f9-9c00-b4db294da095`)
+- **Status:** `findings` (`1 Critical`, `6 Warning`, `8 Info`) — all `Critical` + `Warning` (`P2-1..P2-7`) fixed in [750-REVIEW-FIX.md](750-REVIEW-FIX.md).
+
+### Critical
+- **P2-1** (`crates/vox-orchestrator-mcp/src/http_gateway/ws.rs:253-312`): `rx.recv()` and `topic_rx.recv()` broadcast live events and `Lagged` frames before checking `role_opt.is_some()`.
+
+### Warning
+- **P2-2** (`crates/vox-gui/ui/src/lib/sessionChatStore.ts:165-174,240-254,281-290`): Repo-qualified `taskToSession` keys were never written by `submitResolved`/`task_started`, fell back to unqualified keys on repo mismatch, and had an unreachable line.
+- **P2-3** (`crates/vox-orchestrator-mcp/src/http_gateway/ws.rs:608-640`): `WsScopeFilter::matches_agent_event` failed open when scope fields were missing and ignored top-level `repository_id`.
+- **P2-4** (`crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.tsx:1192-1208`): `onKbScopeChange` allowed cross-session events when `activeId` was empty.
+- **P2-5** (`crates/vox-orchestrator/src/orch_daemon/mod.rs:1089-1115`): `EDIT_TASK` silently coerced non-string, non-null `repository_id` to `None`, clearing the repo.
+- **P2-6** (`crates/vox-gui/src/commands/hopper.rs:181-205`, `crates/vox-orchestrator-mcp/src/gui_ops/orchestrator.rs:195-245`): `hopper_rename` issued two RPCs for combined rename + repo update without rollback if the second failed.
+- **P2-7** (`crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.tsx:956`, `crates/vox-gui/ui/src/App.tsx:832`): Sticky `taskEdits[key].repositoryId` shadowed external `tasks` prop updates; `archivedSessions` did not refresh on project/repo switch while open.
+
+### Info (Deferred Non-Blocking Notes)
+- `P2-8` (`cr-l8-corpus-feedback.yml:245-247`), `P2-9` (`ChatExecutionRail.tsx:1844-1848`), `P2-10` (`mapAgentEvent.ts:341-342`), `P2-11` (`tasksHelpers.ts:154-174`), `P2-12` (`sqlite_store.rs:957-995`), `P2-13` (`accessors.rs:747-770`), `P2-14` (`commands/chat.rs:962-985`), `P2-15` (`transport.ts:2208`, `docs/src/reference/cli.md`).

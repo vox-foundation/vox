@@ -348,6 +348,9 @@ pub struct TaskRowDto {
     pub lifecycle: String,
     pub agent_id: Option<u64>,
     pub session_id: Option<String>,
+    pub chat_session_id: Option<String>,
+    pub project_id: Option<String>,
+    pub repository_id: Option<String>,
     pub estimated_complexity: u8,
     pub depends_on: Vec<u64>,
     pub write_files: Vec<String>,
@@ -408,6 +411,18 @@ pub async fn list_orchestrator_tasks(
                 .get("session_id")
                 .and_then(|v| v.as_str())
                 .map(ToString::to_string),
+            chat_session_id: t
+                .get("chat_session_id")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string),
+            project_id: t
+                .get("project_id")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string),
+            repository_id: t
+                .get("repository_id")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string),
             estimated_complexity: t
                 .get("estimated_complexity")
                 .and_then(|v| v.as_u64())
@@ -438,15 +453,31 @@ pub async fn list_orchestrator_tasks(
 pub async fn edit_orchestrator_task(
     app_handle: tauri::AppHandle,
     task_id: u64,
-    description: String,
+    description: Option<String>,
+    repository_id: Option<String>,
+    clear_repository_id: Option<bool>,
     daemon: tauri::State<'_, Arc<BackendState>>,
 ) -> Result<ControlPlaneResult, String> {
-    call_orchestrator_daemon(
-        &daemon,
-        orch_daemon_method::EDIT_TASK,
-        serde_json::json!({ "task_id": task_id, "description": description }),
-    )
-    .await?;
+    let mut payload = serde_json::json!({ "task_id": task_id });
+    if let Some(obj) = payload.as_object_mut() {
+        if let Some(desc) = description {
+            obj.insert("description".into(), serde_json::Value::String(desc));
+        }
+        if clear_repository_id == Some(true) {
+            obj.insert("repository_id".into(), serde_json::Value::Null);
+        } else if let Some(rid) = repository_id {
+            let trimmed = rid.trim();
+            if trimmed.is_empty() {
+                obj.insert("repository_id".into(), serde_json::Value::Null);
+            } else {
+                obj.insert(
+                    "repository_id".into(),
+                    serde_json::Value::String(trimmed.to_string()),
+                );
+            }
+        }
+    }
+    call_orchestrator_daemon(&daemon, orch_daemon_method::EDIT_TASK, payload).await?;
     let result = Ok(ControlPlaneResult {
         ok: true,
         message: format!("task {task_id} updated"),

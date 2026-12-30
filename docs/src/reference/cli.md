@@ -932,6 +932,7 @@ The sections above document 50 of the 76 top-level `vox` commands. The remaining
 | `vox chat` | Send one message through the harness's chat pipeline and print the reply (`vox chat`) |
 | `vox component` | Vendor a shadcn/ui component into the project (fetches source from ui.shadcn.com and writes it under your `components.json` aliases) |
 | `vox config` | Manage global configuration and preferences |
+| `vox approvals` | Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView) |
 | `vox container` | Manage OCI containers: build/run the current project with resource limits |
 | `vox dispatch` | Dispatch-time routing preview — project what the dispatcher would do (P2-T6) |
 | `vox drift-check` | Workspace drift and pattern-repetition linter |
@@ -941,6 +942,7 @@ The sections above document 50 of the 76 top-level `vox` commands. The remaining
 | `vox harness` | Evaluate the harness itself (not a model) against a golden task set with a pass^k multi-sample gate (`vox harness eval`) |
 | `vox learner` | Import, export, delete, and convert opt-in `vox.trace_event.v1` traces into sealed `TrainingRecordV2` snapshots (`vox learner import`, `vox learner run`, `vox learner export`, `vox learner delete`) |
 | `vox llm` | LLM-native context and prompt generation tools (`vox llm prompt`) |
+| `vox mesh` | Peer pairing and mesh trust allowlist (delegated to `vox-ml-cli`, ADR-047) |
 | `vox model` | Manage models: discovery, scoreboard, and explainability (`vox model`) |
 | `vox new` | Scaffold a new Vox application from opinionated presets (`vox new web`) |
 | `vox plan` | Agentic Planning tools: Create, replan, and bypass planning steps (`vox plan`) |
@@ -951,7 +953,9 @@ The sections above document 50 of the 76 top-level `vox` commands. The remaining
 | `vox repl` | Interactive Vox expression REPL (read-eval-print loop) |
 | `vox rollback` | Undo an operation recorded in the live vox-orchestrator-d daemon's operation log (requires a running daemon) |
 | `vox snapshot` | Insta snapshot helpers: detect and clean up orphaned `.snap` files (`vox snapshot orphans [--clean]`) |
+| `vox status` | Show repository status summary (`vox repo status`) |
 | `vox stop` | Emergency stop the orchestrator (MCP/daemon local stop request) |
+| `vox tasks` | Manage Hopper queue tasks (CLI twin for TasksView; alias `hopper`) |
 | `vox term` | Headless-capable ratatui terminal UI — block-model shell + AI agent strip |
 
 ## CLI command reachability
@@ -984,8 +988,10 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `gui` | `gui` | `commands::gui` — launch Axis; `vox gui drive` is `commands::gui::drive` |
 | `harness` | default | `commands::harness` |
 | `mcp` | `mcp-server` | `commands::mcp::run` — start the Model Context Protocol server; without the feature it fails with a rebuild instruction |
+| `mesh` | default | delegated to `vox-ml-cli` (ADR-047) |
 | `serve` | default | `commands::serve::run` — foreground `vox-orchestrator-d` with the HTTP gateway enabled and no stdio MCP, scoped by `--profile` |
 | `add` | default | `commands::add` |
+| `approvals` | default | `commands::approvals` |
 | `audit` | default | `commands::audit` |
 | `auth` | default | `commands::auth` |
 | `remove` | default | `commands::remove` |
@@ -1025,7 +1031,9 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `db` | default | `commands::db` + `commands::db_cli` dispatch |
 | `scientia` | default | `commands::scientia` (facade over `db_cli` research helpers) |
 | `speech` | default | delegated to `vox-ml-cli` (alias: `oratio`) |
+| `status` | default | `commands::repo::status` |
 | `stop` | `dei` | `commands::dei::stop` |
+| `tasks` | default | `commands::tasks` (visible alias `hopper`) |
 | `telemetry` | default | `commands::telemetry` (optional upload queue; ADR 023) |
 | `term` | default | `vox_term::app::run` |
 | `openclaw` | `ars` | `commands::openclaw` |

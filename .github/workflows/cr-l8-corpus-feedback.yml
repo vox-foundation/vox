@@ -242,13 +242,13 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          baseline_arg=""
+          baseline_args=()
           if [ -n "${{ steps.baseline.outputs.PATH }}" ]; then
-            baseline_arg="--baseline ${{ steps.baseline.outputs.PATH }}"
+            baseline_args=(--baseline "${{ steps.baseline.outputs.PATH }}")
           fi
           cargo run --quiet -p vox-audit -- stdlib-coverage \
             --no-canonical-report \
-            $baseline_arg \
+            "${baseline_args[@]}" \
             > stdlib-coverage-result.json
           echo "EXIT=$?" >> "$GITHUB_OUTPUT"
 

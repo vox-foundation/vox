@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 438
+**Total tools:** 446
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -224,6 +224,8 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_heartbeat` | ai |  | No | Send an active heartbeat from a Vox agent session. |
 | `vox_hopper_cancel` | workflow |  | No | Cancel a hopper item, removing it from the open queue. |
 | `vox_hopper_mark_done` | workflow |  | No | Mark a hopper item completed. |
+| `vox_hopper_rename` | workflow |  | No | Rename a non-terminal hopper item's intent text. |
+| `vox_hopper_reopen` | workflow |  | No | Reopen a done or cancelled hopper item back to the inbox queue. |
 | `vox_hopper_reprioritize` | workflow |  | No | Override a hopper item's priority (0 background, 1 normal, 2 urgent) with a developer capability. |
 | `vox_hopper_submit` | workflow |  | No | Submit an intent to the persistent task hopper as a developer-sourced item. |
 | `vox_inline_edit` | ai |  | No | AI inline edit on a file range. Editor sends current text; Rust queries LLM and returns replacement. |
@@ -263,9 +265,13 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_memory_save_db` | ai |  | No | Persist a typed memory fact to VoxDb agent_memory table. |
 | `vox_memory_search` | ai |  | No | Hybrid retrieval over memory logs, VoxDb document chunks, and repo inventory (`vox memory search`; MCP `vox_memory_search`). |
 | `vox_memory_store` | ai |  | No | Persist a key-value fact to long-term memory (MEMORY.md). |
+| `vox_mesh_discover_peers` | workflow |  | Yes | Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true. |
 | `vox_mesh_dispatch` | workflow |  | No | Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL). |
+| `vox_mesh_mint_token` | workflow |  | No | Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest. |
+| `vox_mesh_node_lifecycle` | workflow |  | No | Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence. |
 | `vox_mesh_nodes` | workflow |  | Yes | List Vox Populi mesh nodes (control plane preferred, local-registry fallback) with status, GPU, trust tier, advertised models. |
 | `vox_mesh_queue_stats` | workflow |  | Yes | Vox Populi mesh pending-queue stats (control plane preferred, local queue_depth fallback). |
+| `vox_mesh_revoke_token` | workflow |  | No | Revoke a previously minted mesh enrollment token by token_id. |
 | `vox_models_preference_set` | ai |  | No | Persist one Models/Settings preference (active_model, routing_priority, selection_policy) for the local GUI user; other keys are refused and values are validated. |
 | `vox_muse_pool_adopt` | ai |  | No | Adopt the winning Muse worktree variant and delete the losing variants' worktree directories. |
 | `vox_muse_pool_spawn` | ai |  | No | Plan 1-4 Muse worktree variants for a run, creating their directories and provisioning untracked env files. |
@@ -299,6 +305,8 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_pipeline_status` | app |  | No | Get current compiler pipeline health and status (lexer, parser, typeck, codegen). |
 | `vox_plan` | ai |  | No | Generate a Cursor-style structured task plan for a goal. Optionally writes PLAN.md to workspace root. |
 | `vox_plan_list_sessions` | ai |  | No | List active and recent plan sessions. |
+| `vox_plan_node_delete` | workflow |  | No | Delete a single plan node row from a plan session version. |
+| `vox_plan_node_status` | workflow |  | No | Update a single plan node's lifecycle status. |
 | `vox_plan_node_upsert` | workflow |  | No | Edit a not-yet-dispatched plan node's description, or insert a new step (blocked while the plan is unapproved). |
 | `vox_plan_nodes_approve` | workflow |  | No | Approve every blocked_on_approval node in a plan session; returns how many were released. |
 | `vox_plan_resume` | ai |  | No | Resume a suspended or pending plan session. |

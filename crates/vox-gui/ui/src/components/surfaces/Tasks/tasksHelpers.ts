@@ -142,6 +142,8 @@ export interface OrchestratorTaskDto {
   agent_id: number | null;
   session_id: string | null;
   chat_session_id?: string | null;
+  project_id?: string | null;
+  repository_id?: string | null;
   estimated_complexity: number;
   depends_on: number[];
   write_files: string[];
@@ -166,6 +168,7 @@ export function mapOrchestratorTasksToRows(
     depends_on: t.depends_on,
     write_files: t.write_files,
     remote_node: t.remote_node,
+    ...(t.repository_id !== undefined ? { repository_id: t.repository_id } : {}),
     origin: 'orchestrator' as const,
     handle: formatTaskHandle({ origin: 'orchestrator', taskId: t.id }),
   }));

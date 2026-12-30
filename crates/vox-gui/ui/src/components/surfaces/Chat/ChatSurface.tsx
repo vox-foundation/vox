@@ -1190,7 +1190,7 @@ export function ChatSurface({
       }>;
       const activeTrimmed = activeId.trim();
       const evSid = typeof custom.detail?.sessionId === 'string' ? custom.detail.sessionId.trim() : '';
-      if (activeTrimmed && evSid && evSid !== activeTrimmed) return;
+      if (!activeTrimmed || !evSid || evSid !== activeTrimmed) return;
       if (
         custom.detail?.projectId !== undefined &&
         (custom.detail.projectId ?? null) !== (effectiveProjectId ?? null)

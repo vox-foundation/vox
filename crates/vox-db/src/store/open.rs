@@ -132,22 +132,28 @@ impl crate::VoxDb {
         // table already exists without `trial_run_label` so we add it first and then re-run
         // downstream tables.
         Self::ensure_latency_columns(conn).await?;
-        // 747 H3: ensure project_id, repository_id, and orch_task_id exist even on existing
-        // BASELINE_VERSION databases (where the `current_version < BASELINE_VERSION` block is skipped).
+        // 747 H3 + CR-13: ensure resource_id, project_id, repository_id, and orch_task_id exist
+        // even on existing BASELINE_VERSION databases (where the `current_version < BASELINE_VERSION` block is skipped).
         let mut hopper_cols_rows = conn.query("PRAGMA table_info(hopper_inbox)", ()).await?;
         let mut hopper_exists = false;
+        let mut has_hopper_resource_id = false;
         let mut has_hopper_project_id = false;
         let mut has_hopper_repository_id = false;
         let mut has_hopper_orch_task_id = false;
         while let Some(row) = hopper_cols_rows.next().await? {
             hopper_exists = true;
             let name: String = row.get(1)?;
+            has_hopper_resource_id |= name == "resource_id";
             has_hopper_project_id |= name == "project_id";
             has_hopper_repository_id |= name == "repository_id";
             has_hopper_orch_task_id |= name == "orch_task_id";
         }
         drop(hopper_cols_rows);
         if hopper_exists {
+            if !has_hopper_resource_id {
+                conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN resource_id TEXT;")
+                    .await?;
+            }
             if !has_hopper_project_id {
                 conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN project_id TEXT;")
                     .await?;
@@ -221,24 +227,6 @@ impl crate::VoxDb {
                          ALTER TABLE research_misguidance_events ADD COLUMN resolved_at_ms INTEGER;",
                     )
                     .await;
-            }
-
-            // Schema baseline 94 (Phase 5 D-08): hopper_inbox.resource_id for resource-locked hopper tasks.
-            let has_hopper_resource_id = {
-                let mut cols = conn.query("PRAGMA table_info(hopper_inbox)", ()).await?;
-                let mut found = false;
-                while let Some(row) = cols.next().await? {
-                    let name: String = row.get(1)?;
-                    if name == "resource_id" {
-                        found = true;
-                        break;
-                    }
-                }
-                found
-            };
-            if !has_hopper_resource_id {
-                conn.execute_batch("ALTER TABLE hopper_inbox ADD COLUMN resource_id TEXT;")
-                    .await?;
             }
 
             // Schema baseline 95 (KB Phase 2): library-index columns. Same PRAGMA-guarded shape as
@@ -811,7 +799,6 @@ mod tests {
                 priority INTEGER NOT NULL,
                 source TEXT NOT NULL,
                 session_id TEXT,
-                resource_id TEXT,
                 state TEXT NOT NULL,
                 submitted_at INTEGER NOT NULL
             );
@@ -833,7 +820,7 @@ mod tests {
         while let Some(row) = cols.next().await.expect("next") {
             names.push(row.get::<String>(1).expect("col name"));
         }
-        for col in ["project_id", "repository_id", "orch_task_id"] {
+        for col in ["resource_id", "project_id", "repository_id", "orch_task_id"] {
             assert!(
                 names.iter().any(|n| n == col),
                 "expected baseline-path migrated column {col} in {names:?}"

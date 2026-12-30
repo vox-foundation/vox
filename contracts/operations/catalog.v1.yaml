@@ -641,6 +641,32 @@ operations:
     requires:
     - compiler
   cli: null
+- id: approvals
+  title: Approvals
+  description: Manage pending HITL approvals and per-repo tool allowlist (CLI twin for ApprovalsView).
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - approvals
+    status: active
+    latin_ns: null
+    handler_rust: commands::approvals
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: architect
   title: Architect
   description: CLI operation `vox architect`
@@ -24332,6 +24358,50 @@ operations:
     requires:
     - db
   cli: null
+- id: hopper.rename
+  title: Hopper Rename
+  description: Rename a non-terminal hopper item's intent text.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_hopper_rename
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: hopper.reopen
+  title: Hopper Reopen
+  description: Reopen a done or cancelled hopper item back to the inbox queue.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_hopper_reopen
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: hopper.reprioritize
   title: Hopper Reprioritize
   description: Override a hopper item's priority (0 background, 1 normal, 2 urgent) with a developer capability.
@@ -26629,6 +26699,54 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: mesh
+  title: Mesh
+  description: Peer pairing & mesh trust allowlist (Delegated to vox-ml-cli, ADR-047).
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mesh
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: mesh.discover.peers
+  title: Mesh Discover Peers
+  description: Probe Tailscale peers (read-only) for manual enrollment; every peer carries needs_ticket=true.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_discover_peers
+    http_read_role_eligible: true
+    exposure: public
+    requires:
+    - mesh
+  cli: null
 - id: mesh.dispatch
   title: Mesh Dispatch
   description: Dispatch a .vox script or bundle to the Vox Populi control plane for remote execution on a mesh worker (requires configured control URL).
@@ -26646,6 +26764,50 @@ operations:
   latin_aliases: null
   mcp:
     name: vox_mesh_dispatch
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - mesh
+  cli: null
+- id: mesh.mint.token
+  title: Mesh Mint Token
+  description: Mint a single-use, TTL-bounded mesh enrollment token storing only its BLAKE3 digest.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_mint_token
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - mesh
+  cli: null
+- id: mesh.node.lifecycle
+  title: Mesh Node Lifecycle
+  description: Pause, resume, drain, or remove a remote mesh node with mandatory self-node guard and local override persistence.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_node_lifecycle
     http_read_role_eligible: false
     exposure: operator
     requires:
@@ -26692,6 +26854,28 @@ operations:
     name: vox_mesh_queue_stats
     http_read_role_eligible: true
     exposure: public
+    requires:
+    - mesh
+  cli: null
+- id: mesh.revoke.token
+  title: Mesh Revoke Token
+  description: Revoke a previously minted mesh enrollment token by token_id.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: global
+  reversible: false
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_mesh_revoke_token
+    http_read_role_eligible: false
+    exposure: operator
     requires:
     - mesh
   cli: null
@@ -29148,6 +29332,50 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: plan.node.delete
+  title: Plan Node Delete
+  description: Delete a single plan node row from a plan session version.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_plan_node_delete
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: plan.node.status
+  title: Plan Node Status
+  description: Update a single plan node's lifecycle status.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_plan_node_status
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: plan.node.upsert
   title: Plan Node Upsert
   description: Edit a not-yet-dispatched plan node's description, or insert a new step (blocked while the plan is unapproved).
@@ -37201,6 +37429,32 @@ operations:
     exposure: operator
     requires: []
   cli: null
+- id: status
+  title: Status
+  description: Show repository status summary (`vox repo status`).
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - status
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: stop
   title: Stop
   description: CLI operation `vox stop`
@@ -37345,6 +37599,32 @@ operations:
     requires:
     - agent_fleet
   cli: null
+- id: tasks
+  title: Tasks
+  description: Manage Hopper queue tasks (CLI twin for TasksView; alias `hopper`).
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: remote_mutation
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - tasks
+    status: active
+    latin_ns: null
+    handler_rust: commands::tasks
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: telemetry
   title: Telemetry
   description: CLI operation `vox telemetry`

@@ -569,6 +569,32 @@ impl crate::VoxDb {
             .await
     }
 
+    /// Update the target `repository_id` of a hopper item (`None` clears it to `NULL`).
+    pub async fn hopper_update_repository(
+        &self,
+        item_id: &str,
+        repository_id: Option<&str>,
+    ) -> Result<(), StoreError> {
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        let item_id = item_id.to_string();
+        let repository_id = repository_id.map(String::from);
+        breaker
+            .call(move || {
+                let item_id = item_id.clone();
+                let repository_id = repository_id.clone();
+                async move {
+                    conn.execute(
+                        "UPDATE hopper_inbox SET repository_id = ?2 WHERE item_id = ?1",
+                        params![item_id, repository_id],
+                    )
+                    .await?;
+                    Ok(())
+                }
+            })
+            .await
+    }
+
     // ── Activity log (activity_log) ──────────────────────────────────────────
 
     /// Insert one row into `activity_log`. Best-effort persistence for the
@@ -857,6 +883,30 @@ mod canary_sweep_tests {
         assert_eq!(row.project_id.as_deref(), Some("proj-a"));
         assert_eq!(row.repository_id.as_deref(), Some("repo-b"));
         assert_eq!(row.orch_task_id, Some(42));
+
+        db.hopper_update_repository("h-scoped-1", Some("repo-c"))
+            .await
+            .expect("update repository");
+        let updated = db
+            .hopper_inbox_list()
+            .await
+            .expect("list inbox after update")
+            .into_iter()
+            .find(|r| r.item_id == "h-scoped-1")
+            .expect("updated row");
+        assert_eq!(updated.repository_id.as_deref(), Some("repo-c"));
+
+        db.hopper_update_repository("h-scoped-1", None)
+            .await
+            .expect("clear repository");
+        let cleared = db
+            .hopper_inbox_list()
+            .await
+            .expect("list inbox after clear")
+            .into_iter()
+            .find(|r| r.item_id == "h-scoped-1")
+            .expect("cleared row");
+        assert_eq!(cleared.repository_id, None);
 
         let err = db
             .hopper_submit_scoped(

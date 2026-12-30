@@ -23,11 +23,13 @@ import {
   getSessionChatPosture,
   hopperSubmit,
   hopperRename,
+  hopperSetRepository,
   hopperCancel,
   hopperMarkDone,
   hopperReopen,
   hopperReprioritize,
   editOrchestratorTask,
+  setOrchestratorTaskRepository,
   reorderOrchestratorTask,
   cancelOrchestratorTask,
   doubtOrchestratorTask,
@@ -951,6 +953,28 @@ export function ChatExecutionRail({
     });
   };
 
+  useEffect(() => {
+    setTaskEdits((prev) => {
+      let changed = false;
+      const next: typeof prev = { ...prev };
+      for (const task of tasks) {
+        const key = taskKey(task);
+        const patch = next[key];
+        if (!patch || !('repositoryId' in patch)) continue;
+        if ((task.repositoryId ?? null) === (patch.repositoryId ?? null)) {
+          const { repositoryId: _dropped, ...rest } = patch;
+          changed = true;
+          if (Object.keys(rest).length === 0) {
+            delete next[key];
+          } else {
+            next[key] = rest;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [tasks]);
+
   const handleSetTaskRepo = (task: ChatExecutionTask, nextValue: string) => {
     setTaskError(null);
     const repositoryId = nextValue.trim() ? nextValue : null;
@@ -971,7 +995,19 @@ export function ChatExecutionRail({
       reportTaskError(err);
     };
     try {
-      void Promise.resolve(onSetTaskRepo?.(task, repositoryId)).catch(onFail);
+      let req: Promise<unknown>;
+      if (onSetTaskRepo) {
+        req = Promise.resolve(onSetTaskRepo(task, repositoryId));
+      } else if (task.origin === 'orchestrator') {
+        const orchId = resolveOrchTaskId(task);
+        if (orchId == null) {
+          throw new Error('Task is missing a numeric orchestrator id');
+        }
+        req = setOrchestratorTaskRepository(orchId, repositoryId);
+      } else {
+        req = hopperSetRepository(task.id, repositoryId);
+      }
+      void req.catch(onFail);
     } catch (err) {
       onFail(err);
     }
@@ -1910,7 +1946,7 @@ export function ChatExecutionRail({
                         </button>
                       </div>
                     </div>
-                    {capsuleRepos && capsuleRepos.length > 0 && onSetTaskRepo && (
+                    {capsuleRepos && capsuleRepos.length > 0 && (
                       <div className="mt-1 flex items-center gap-1.5">
                         <span className="shrink-0 font-mono text-[11px] text-text-muted">Repo</span>
                         <VoxSelect

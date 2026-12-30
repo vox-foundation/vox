@@ -713,4 +713,40 @@ describe('sessionChatStore', () => {
       resolveSessionForEvent(store, evt({ type: 'tool_call_completed', tool_name: 'vox_git_status', session_id: 'sess-obs' })),
     ).toBe('sess-obs');
   });
+
+  it('prefers repo-qualified taskToSession keys and retains pending duplicate-prompt messages during hydrate (CR-18)', () => {
+    const scopedStore = {
+      sessions: {},
+      taskToSession: { '55': 'sess-default', 'repo-b:55': 'sess-repo-b' },
+      pending: [],
+    };
+    expect(
+      resolveSessionForEvent(
+        scopedStore,
+        evt({ type: 'task_submitted', task_id: 55, repository_id: 'repo-b' }),
+      ),
+    ).toBe('sess-repo-b');
+    // Unmatched repo-qualified event must NOT fall back to unqualified taskToSession['55'] (P2-2)
+    expect(
+      resolveSessionForEvent(
+        scopedStore,
+        evt({ type: 'task_submitted', task_id: 55, repository_id: 'repo-c' }),
+      ),
+    ).toBeUndefined();
+
+    let store = sessionChatReducer(initialSessionChatStore, {
+      type: 'submit',
+      sessionId: 'sess-h',
+      runId: 'R-dup-2',
+      prompt: 'repeat me',
+    });
+    store = sessionChatReducer(store, {
+      type: 'hydrate',
+      sessionId: 'sess-h',
+      messages: [{ id: 'db-1', role: 'user', text: 'repeat me', status: 'done', runId: 'db-1' }],
+    });
+    const msgs = getSessionMessages(store, 'sess-h');
+    expect(msgs.some((m) => m.id === 'db-1')).toBe(true);
+    expect(msgs.some((m) => m.status === 'pending' && m.role === 'assistant')).toBe(true);
+  });
 });

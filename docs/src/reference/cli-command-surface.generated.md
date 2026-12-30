@@ -21,11 +21,12 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1088
+**schema_version:** `1` · **vox-cli operations:** 1092
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
 | `vox add` | active | — | pm | platform | — |
+| `vox approvals` | active | — | — | workflow | — |
 | `vox architect` | active | codex|stub-check | diag | platform | — |
 | `vox ars` | active | — | ars | interop | — |
 | `vox ars ludus` | active | extras-ludus | ars | interop | — |
@@ -810,6 +811,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox mens workflow inspect` | active | mens-dei | mens | ai | — |
 | `vox mens workflow list` | active | mens-dei | mens | ai | — |
 | `vox mens workflow run` | active | mens-dei | mens | ai | — |
+| `vox mesh` | active | — | — | workflow | — |
 | `vox migrate` | active | — | pm | platform | — |
 | `vox migrate names` | active | — | pm | platform | — |
 | `vox migrate web` | active | — | pm | platform | — |
@@ -1078,9 +1080,11 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox snippet save` | active | — | ars | interop | — |
 | `vox snippet search` | active | — | ars | interop | — |
 | `vox speech` | active | oratio | fabrica | ai | speech |
+| `vox status` | active | — | — | platform | — |
 | `vox stop` | active | dei | — | platform | — |
 | `vox stub-check` | active | stub-check | diag | platform | — |
 | `vox sync` | active | — | pm | platform | — |
+| `vox tasks` | active | — | — | workflow | — |
 | `vox telemetry` | active | — | ci | platform | — |
 | `vox telemetry account` | active | — | ci | platform | — |
 | `vox telemetry account opt-in` | active | — | ci | platform | — |

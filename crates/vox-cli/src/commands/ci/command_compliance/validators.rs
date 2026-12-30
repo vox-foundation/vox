@@ -615,7 +615,10 @@ fn lib_contains_subcommand(lib_rs: &str, kebab_name: &str) -> bool {
     }
     for line in lib_rs.lines() {
         let t = line.trim_start();
-        if t.starts_with(&format!("{pascal},")) || t == pascal {
+        if t.starts_with(&format!("{pascal},"))
+            || t.starts_with(&format!("{pascal}("))
+            || t == pascal
+        {
             return true;
         }
     }

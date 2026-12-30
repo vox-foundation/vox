@@ -87,15 +87,15 @@
       {
         "id": "orchestrator",
         "label": "Orchestrator & agents",
-        "cli": 38,
-        "mcp": 82,
-        "surfaces": 3
+        "cli": 40,
+        "mcp": 84,
+        "surfaces": 4
       },
       {
         "id": "mesh",
         "label": "Mesh / Populi",
-        "cli": 6,
-        "mcp": 3,
+        "cli": 7,
+        "mcp": 7,
         "surfaces": 2
       },
       {
@@ -124,7 +124,7 @@
         "label": "GUI",
         "cli": 16,
         "mcp": 9,
-        "surfaces": 13
+        "surfaces": 7
       },
       {
         "id": "data",
@@ -136,9 +136,9 @@
       {
         "id": "ci",
         "label": "CI & governance",
-        "cli": 241,
+        "cli": 242,
         "mcp": 0,
-        "surfaces": 1
+        "surfaces": 2
       },
       {
         "id": "skills",
@@ -150,7 +150,7 @@
       {
         "id": "vcs",
         "label": "VCS & repo",
-        "cli": 28,
+        "cli": 29,
         "mcp": 19,
         "surfaces": 1
       },
@@ -159,7 +159,7 @@
         "label": "Runtime & scripts",
         "cli": 15,
         "mcp": 2,
-        "surfaces": 0
+        "surfaces": 2
       },
       {
         "id": "speech",
@@ -192,8 +192,8 @@
       {
         "id": "platform",
         "label": "Platform (other)",
-        "cli": 59,
-        "mcp": 144,
+        "cli": 62,
+        "mcp": 151,
         "surfaces": 3
       }
     ]
