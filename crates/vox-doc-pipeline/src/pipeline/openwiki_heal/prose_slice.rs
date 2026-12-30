@@ -186,25 +186,23 @@ fn starts_item(line: &str) -> bool {
 }
 
 /// Replies arrive trimmed, which would move a nested list item out to the top level.
-fn with_indent_of(original: &str, replacement: String) -> String {
+fn with_indent_of(original: &str, replacement: &str) -> String {
     let indent = &original[..original.len() - original.trim_start().len()];
     if replacement.starts_with([' ', '\t']) {
-        return replacement;
+        return replacement.to_string();
     }
     format!("{indent}{replacement}")
 }
 
-/// The rewriter is shown the section's heading for context and sometimes repeats it. The heading
-/// sits outside the replaced lines, so a repeated one would appear twice on the page.
-fn without_echoed_heading(replacement: &str, heading: Option<&str>) -> String {
+/// The rewriter is shown the section's heading for context and sometimes repeats it, not always
+/// word for word. The replaced lines never hold a heading, so one that opens the reply is dropped.
+fn without_echoed_heading(replacement: &str) -> &str {
     let text = replacement.trim_start_matches('\n');
-    match (text.split_once('\n'), heading) {
-        (Some((first, rest)), Some(h))
-            if first.trim().trim_start_matches("HEADING CONTEXT:").trim() == h =>
-        {
-            rest.trim_start_matches('\n').to_string()
+    match text.split_once('\n') {
+        Some((first, rest)) if first.starts_with('#') || first.starts_with("HEADING CONTEXT:") => {
+            rest.trim_start_matches('\n')
         }
-        _ => replacement.to_string(),
+        _ => replacement,
     }
 }
 
@@ -259,8 +257,7 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
         .rewrite_section(doc_rel_path, &section, evidence_citations, evidence_spans)
         .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?
         .replace("\r\n", "\n");
-    let replacement = without_echoed_heading(&replacement, section.section_heading.as_deref());
-    let replacement = with_indent_of(&section.prose_text, replacement);
+    let replacement = with_indent_of(&section.prose_text, without_echoed_heading(&replacement));
 
     let orig_lines: Vec<&str> = norm_orig.lines().collect();
     let mut new_lines = Vec::with_capacity(orig_lines.len());
@@ -360,28 +357,21 @@ mod rewrite_scope_tests {
 
     #[test]
     fn a_nested_item_keeps_its_indent() {
-        assert_eq!(with_indent_of("  - two", "- 2".into()), "  - 2");
-        assert_eq!(with_indent_of("  - two", "  - 2".into()), "  - 2");
-        assert_eq!(with_indent_of("- two", "- 2".into()), "- 2");
+        assert_eq!(with_indent_of("  - two", "- 2"), "  - 2");
+        assert_eq!(with_indent_of("  - two", "  - 2"), "  - 2");
+        assert_eq!(with_indent_of("- two", "- 2"), "- 2");
     }
 
     #[test]
-    fn only_a_repeat_of_the_section_heading_is_removed() {
-        let h = Some("## References");
-        assert_eq!(
-            without_echoed_heading("## References\n\n- a\n- b", h),
-            "- a\n- b"
-        );
-        assert_eq!(
-            without_echoed_heading("HEADING CONTEXT: ## References\n- a", h),
-            "- a"
-        );
-        for kept in ["- a\n- b", "## Other\n- a", "## References"] {
-            assert_eq!(without_echoed_heading(kept, h), kept);
+    fn a_heading_that_opens_the_reply_is_removed() {
+        for reply in [
+            "## References\n\n- a\n- b",
+            "### 2.2 Slightly altered\n- a\n- b",
+            "HEADING CONTEXT: ## References\n- a\n- b",
+            "- a\n- b",
+        ] {
+            assert_eq!(without_echoed_heading(reply), "- a\n- b");
         }
-        assert_eq!(
-            without_echoed_heading("## References\n- a", None),
-            "## References\n- a"
-        );
+        assert_eq!(without_echoed_heading("## References"), "## References");
     }
 }
