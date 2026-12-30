@@ -167,7 +167,7 @@ fn run_node_esm(script_path: &PathBuf, cwd: &PathBuf) -> std::process::Output {
 /// `react-dom/server`, and assert the rendered markup is non-empty and contains
 /// the expected element/text.
 #[test]
-#[ignore = "requires node in PATH + ts-noemit-scratch/node_modules; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_behavioral_test -- --ignored --nocapture — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "requires node in PATH + ts-noemit-scratch/node_modules; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_behavioral_test -- --ignored --nocapture — owner: integration-tests sunset: 2027-06-30"]
 fn golden_components_render_to_expected_markup() {
     let scratch = scratch_dir();
     let golden_dir = golden_ts_dir();

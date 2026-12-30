@@ -1,5 +1,5 @@
 /**
- * Milestone v10.1 — Gigme-Style Collapsible Sidebar, Multi-Account Switcher,
+ * Milestone v10.1 — Rail-Toggle Collapsible Sidebar, Multi-Account Switcher,
  * Email OTP Auth, and Telemetry Attribution/Consent SSOT CV Flywheel.
  *
  * Run BEFORE baseline:

@@ -21,7 +21,7 @@ status: all_fixed
 - Skipped: 0
 - Info, outside scope: 4 trivial ones fixed (IN-02, IN-04, IN-07, IN-08); 4 skipped (IN-01, IN-03, IN-05, IN-06)
 
-Worktrees were disabled (`workflow.use_worktrees: false`). Every fix and every verification ran in the main checkout `/Users/brbrainerd/dev/vox-voxdiagram` on `milestone/v1.7-voxdiagram`.
+Worktrees were disabled (`workflow.use_worktrees: false`). Every fix and every verification ran in the main checkout `/workspace/dev/vox-voxdiagram` on `milestone/v1.7-voxdiagram`.
 
 ## Fixed Issues
 

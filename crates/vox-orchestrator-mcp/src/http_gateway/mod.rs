@@ -989,6 +989,12 @@ mod tests {
             .unwrap();
         let resp = app.oneshot(req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp.into_body(), 64 * 1024)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["v"], 1);
+        assert_eq!(body["data"]["status"], "ok");
     }
 
     /// The vcs isolation routes are registered on the production router (not 404).

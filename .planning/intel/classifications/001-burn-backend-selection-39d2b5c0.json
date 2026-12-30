@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/001-burn-backend-selection.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/001-burn-backend-selection.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

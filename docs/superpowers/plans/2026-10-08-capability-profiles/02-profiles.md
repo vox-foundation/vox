@@ -32,7 +32,7 @@ Copied from [`00-contracts.md`](00-contracts.md) §Global constraints — apply 
 
 Plan-02-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never touch `/Users/brbrainerd/dev/vox` outside `.worktrees/`.
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`). Never touch `/workspace/dev/vox` outside `.worktrees/`.
 - Plan 01 has landed: `vox-mcp-registry` exports `Exposure`, `SideEffectClass`, `Subsystem`, `subsystem_closure`, `registry_entry`, and `McpToolRegistryEntry { name, description, product_lane, http_read_role_eligible, exposure, side_effect_class, requires }`; its `build.rs` `ToolEntry` has `exposure: String`, `side_effect_class: String`, `requires: Vec<String>`; `tier`/`VOX_MCP_TIERS` filtering is gone from `server.rs::list_tools`. Line numbers below are from `origin/main` before plan 01 and may have shifted by a few lines — locate by the quoted code, not the number.
 - Plan 02 does **not** change caller-role/off-loopback semantics: every host call site passes `CallContext::LOCAL_WRITE` to the guard, and the HTTP gateway keeps its existing `AccessRole` allowlist logic. Plan 04 switches the gateway to the real `CallContext`.
 

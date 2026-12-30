@@ -507,6 +507,26 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
             regen: None,
         },
         SsotDriftStage {
+            name: "soc_guard",
+            run: |root, _| vox_cli_ci::soc_guard::run(root),
+            regen: None,
+        },
+        SsotDriftStage {
+            name: "standalone_sovereignty",
+            run: |root, _| {
+                let report = vox_repository::verify_standalone_sovereignty(root)
+                    .map_err(|e| anyhow::anyhow!(e))?;
+                if !report.is_sovereign {
+                    return Err(anyhow!(
+                        "standalone-sovereignty failed: {}",
+                        report.violations.join("; ")
+                    ));
+                }
+                Ok(())
+            },
+            regen: None,
+        },
+        SsotDriftStage {
             name: "ssot_regen_parity",
             run: |root, _| {
                 let vox_path = root.join("scripts/ssot-regen.vox");

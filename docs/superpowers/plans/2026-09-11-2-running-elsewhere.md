@@ -84,7 +84,7 @@ timeout 2700s cargo run -p vox-ml-cli --features gpu --release -- <subcommand>
 
 ## Global constraints
 
-- **Verify before you write.** Every symbol, path, flag and line number below was confirmed against `/Users/brbrainerd/dev/vox-audit2` at `7295b4470`; the commands are in §Verification log. If a step's premise no longer holds, stop and re-verify rather than adapting the code to the plan.
+- **Verify before you write.** Every symbol, path, flag and line number below was confirmed against `/workspace/dev/vox-audit2` at `7295b4470`; the commands are in §Verification log. If a step's premise no longer holds, stop and re-verify rather than adapting the code to the plan.
 - Attribution: `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>`.
 
 ## The architecture split, stated once as verified fact
@@ -2199,7 +2199,7 @@ fn the_export_gguf_error_only_names_flags_that_exist() {
 
 ## Verification log
 
-All commands run in `/Users/brbrainerd/dev/vox-audit2` at `7295b4470` (`git log --oneline -1`), **read-only**. Rows above the rule are carried from the previous revision and were independently spot-checked ~25 deep with zero false entries; rows below the rule are new to this revision.
+All commands run in `/workspace/dev/vox-audit2` at `7295b4470` (`git log --oneline -1`), **read-only**. Rows above the rule are carried from the previous revision and were independently spot-checked ~25 deep with zero false entries; rows below the rule are new to this revision.
 
 | Cited symbol / path / flag | Command | Result |
 |---|---|---|

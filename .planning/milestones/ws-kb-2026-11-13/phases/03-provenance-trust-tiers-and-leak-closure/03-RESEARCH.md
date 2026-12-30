@@ -160,7 +160,7 @@ This is the core of the phase. Each row was read from source this session.
 
 **Measured on this machine (read-only `sqlite3 -readonly`, 2026-10-03):**
 - `~/Library/Application Support/vox/vox.db` (schema 94): `knowledge_bases`=0, `kb_entries`=0, `kb_routing_rules`=0. `search_documents` by prefix: `https:`=26, `web-ingest:`=14. `knowledge_nodes`: `research_source`=26, `external_research`=26, `research_cache`=1.
-- `/Users/brbrainerd/dev/vox/.vox/store.db` (schema 94): all three VoxKB tables 0. `search_documents` and `knowledge_nodes` empty.
+- `/workspace/dev/vox/.vox/store.db` (schema 94): all three VoxKB tables 0. `search_documents` and `knowledge_nodes` empty.
 - This resolves the STATE.md todo "Count legacy `kb_entries`/`knowledge_bases` rows on real user DBs" **for this machine**. Other users' DBs still need the in-code count + migrate.
 
 ## Architecture Patterns
@@ -610,7 +610,7 @@ async fn legacy_kb_entries_are_counted_then_copied_as_pending_findings() {
 - `crates/vox-ml-cli/src/commands/mens/pipeline.rs:592-688`
 - `crates/vox-crypto/src/facades.rs:1-105`; `crates/vox-config/src/paths.rs:9-599` (consts); `.gitignore:108-133`; `.voxignore`
 - `contracts/ci/crate-edges.allow.v1.json` (edge set); `docs/src/architecture/layers.toml:1-60,123-271`; `contracts/operations/catalog.v1.yaml:26687-26926`; `contracts/mcp/http-read-role-governance.yaml:1-20`; `contracts/db/baseline-version-policy.yaml`; `contracts/retirement/retired-surfaces.v1.yaml`; `contracts/documentation/retired-symbols.v1.yaml`; `.config/nextest.toml:30-52`; `.github/workflows/nightly.yml:1578`
-- Read-only `sqlite3` counts on `~/Library/Application Support/vox/vox.db` and `/Users/brbrainerd/dev/vox/.vox/store.db`
+- Read-only `sqlite3` counts on `~/Library/Application Support/vox/vox.db` and `/workspace/dev/vox/.vox/store.db`
 - `.planning/workstreams/kb/{ROADMAP,REQUIREMENTS,STATE}.md`; `research/{SUMMARY,ARCHITECTURE,PITFALLS}.md`; `docs/src/architecture/knowledge-base-practices-research-2026.md`
 
 ### Secondary (MEDIUM)

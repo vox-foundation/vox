@@ -109,7 +109,7 @@ All with before/after presence checks and a restore verified by `diff` against a
 - **Label insertion point** (`parser/edges.rs`): `map_or(to.span.end, |b| b.form.end)` (count 1, mutant 0) -> `let at = to.span.end;` (count 0, mutant 1) -> `mermaid_m2_label_goes_after_a_bracketed_target` and `mermaid_corpus_fixtures_repair` FAILED -> restored (count 1, `diff` identical). The first attempt showed only the corpus test caught it, so the targeted test was added.
 - **M1 replacement text** (`parser/edges.rs`): `replace(hop.span, "->")` -> `"-->"` (count 1 -> 0, mutant 0 -> 1) -> `mutate_and_repair` and `every_corruption_kind_applies_and_repairs` FAILED (0 passed, 2 failed) -> restored (`diff` identical). The `repair_props.proptest-regressions` file the mutation wrote was deleted, not committed.
 
-## Closing gates (all run from `/Users/brbrainerd/dev/vox-voxdiagram`)
+## Closing gates (all run from `/workspace/dev/vox-voxdiagram`)
 
 | Gate | Result |
 |------|--------|

@@ -60,7 +60,7 @@ You are one subagent executing one task. You have no prior context and no follow
 `Bash(run_in_background: true)` sends you no notification and no monitor wakes you. If you background a command and stop, your task is dead and a human must rescue it. **Five agents did this on this plan.** Run anything you need the result of in the foreground with an explicit timeout:
 
 ```bash
-cd /Users/brbrainerd/dev/vox && timeout 540s cargo test -p vox-ml-cli --features gpu,execution-api -- eval_collateral 2>&1 | tail -40
+cd /workspace/dev/vox && timeout 540s cargo test -p vox-ml-cli --features gpu,execution-api -- eval_collateral 2>&1 | tail -40
 ```
 
 Use GNU `timeout` (on PATH at `/opt/homebrew/bin/timeout`) *inside* the command as well as the tool's `timeout` parameter. Exit 124 means the inner timeout fired — that is data, not a crash.
@@ -80,7 +80,7 @@ Retrying an identical command after a transient failure is fine. Changing parame
 The shell does not persist between Bash calls. Anything needing a server up *while* a request is sent does it in a single call:
 
 ```bash
-cd /Users/brbrainerd/dev/vox && timeout 540s bash -c '
+cd /workspace/dev/vox && timeout 540s bash -c '
   set -o pipefail
   LOG=$(mktemp)
   ./target/debug/vox-ml-cli mens serve --model "$RUN_DIR" --host 127.0.0.1 --port 11435 >"$LOG" 2>&1 &
@@ -151,7 +151,7 @@ Each verified against `main`. Several tasks exist *only* because of these.
 
 ### The four from Revision 1 — all confirmed true
 
-**D-1. `blaptop04` was never blocked.** Three sessions recorded it as blocked on an operator fixing a Windows OpenSSH ACL. The real cause was the client invocation: bare `ssh blaptop04` defaults to local username `brbrainerd`, but the authorized key lives under `iacch`. `ssh iacch@blaptop04.tail4f69a0.ts.net` connects instantly. **No operator action is required.** *(Host fact; not verifiable from the repo. Its consequence is.)*
+**D-1. `blaptop04` was never blocked.** Three sessions recorded it as blocked on an operator fixing a Windows OpenSSH ACL. The real cause was the client invocation: bare `ssh blaptop04` defaults to local username `brbrainerd`, but the authorized key lives under `iacch`. `ssh iacch@blaptop04.tailnet-internal.ts.net` connects instantly. **No operator action is required.** *(Host fact; not verifiable from the repo. Its consequence is.)*
 
 **D-2. There is reachable CUDA hardware, and it is small.** `blaptop04` carries an NVIDIA Quadro T1000, 4096 MiB. `bdesktop`/`bdesktop2` (the 4080 Supers) remain offline. 4 GB fits exactly one rung in `mens/config/gpu-specs.yaml` — `qwen3_code`'s Qwen3-0.6B at `floor_mb: 2000`; the next lowest rung anywhere is 6000. Enough to validate the CUDA lane, which has had **zero live hardware validation** across this program. Not enough to train a production spoke.
 
@@ -901,7 +901,7 @@ Ordered C1 → C2 → C3 → C4 → C5. **C1 first, because C2 is untestable in 
 
 **Do not dispatch any of these as subagent tasks.** Each is a remote-host build, a GPU run, or a cross-machine serve that exceeds the 600s ceiling with no in-turn completion signal. They run on a different machine and block nothing in Lanes 0-E.
 
-**H1 — Stand up `blaptop04`.** Connect as `ssh iacch@blaptop04.tail4f69a0.ts.net` (D-1). A cold Rust + CUDA build on a Quadro T1000 with no toolchain installed is a multi-hour operation behind an SSH pipe, with installers that may prompt.
+**H1 — Stand up `blaptop04`.** Connect as `ssh iacch@blaptop04.tailnet-internal.ts.net` (D-1). A cold Rust + CUDA build on a Quadro T1000 with no toolchain installed is a multi-hour operation behind an SSH pipe, with installers that may prompt.
 
 Revision 1's instruction "use one persistent remote shell, not a chain of one-shot commands" **is not achievable through the Bash tool** — each call is an independent process. The `vcvars` footgun documented at `mens-training.md:171` is specifically the *nested* `cmd.exe /c "vcvars64.bat && cargo build"` form; the single-process form that works is `Enter-VsDevShell` (which sets the environment in the *current* PowerShell process) followed by `cargo build` in that same process. Verify the VS install path with `vswhere` first.
 

@@ -7,7 +7,7 @@ score: 4/4 must-haves verified
 
 # Phase 05: Unified Branch & Worktree Convergence Verification Report
 
-**Phase Goal:** Converge all uncommitted work in `/Users/brbrainerd/dev/vox` and all active feature worktrees (`origin/main`, `true-workflow-durability`, `fmt-safety`, `warp-fork-axis-gui`, `kb` Phases 1–4, `discoverability` Phases 06.1–06.3, `capability-profiles`) onto a single branch (`feat/unified-2026-q4`) in `/Users/brbrainerd/dev/vox` without deleting any worktrees on disk.
+**Phase Goal:** Converge all uncommitted work in `/workspace/dev/vox` and all active feature worktrees (`origin/main`, `true-workflow-durability`, `fmt-safety`, `warp-fork-axis-gui`, `kb` Phases 1–4, `discoverability` Phases 06.1–06.3, `capability-profiles`) onto a single branch (`feat/unified-2026-q4`) in `/workspace/dev/vox` without deleting any worktrees on disk.
 **Verified:** 2026-10-13T21:58:30-07:00
 **Status:** passed
 

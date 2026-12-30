@@ -68,8 +68,8 @@ For the accepted convergence decision and executable migration sequence, see [AD
 ## Verification
 
 - `vox ci retirement-audit` — scan `vox-deprecated-since` / `retire-by` markers against the workspace semver; fails when a marker is overdue.
-- `vox ci compile-matrix` — local smoke for `vox compile --help` (prefers an existing `target/{debug,release}/vox` binary when present so Windows avoids relinking a locked `vox.exe`; if cargo run fails to relink, run from the built `vox.exe`; falls back to `cargo run -p vox-cli -- compile --help`); CI matches `.github/workflows/compile-matrix.yml`.
-- CI: `.github/workflows/compile-matrix.yml` exercises compile wiring on Linux self-hosted, Windows, and macOS hosts.
+- `vox ci compile-matrix` — local smoke for `vox compile --help` (prefers an existing `target/{debug,release}/vox` binary when present so Windows avoids relinking a locked `vox.exe`; if cargo run fails to relink, run from the built `vox.exe`; falls back to `cargo run -p vox-cli -- compile --help`).
+- CI: the nightly job `compile-suite-smokes` in `.github/workflows/nightly.yml` builds the fixture workspace on Linux. No job runs `vox compile` on Windows or macOS.
 - Fixture workspace layout: [`examples/compile-suite/`](../../../examples/compile-suite/README.md) (`[workspace.members]` + per-member `Vox.toml`).
 
 ## Related

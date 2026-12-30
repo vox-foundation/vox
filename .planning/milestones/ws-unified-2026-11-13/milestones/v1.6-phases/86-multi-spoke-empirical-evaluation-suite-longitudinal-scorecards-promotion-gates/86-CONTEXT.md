@@ -14,15 +14,15 @@ Deliver the 5-spoke empirical evaluation suite (`EVAL-01`), paired candidate-vs-
 ## Implementation Decisions
 
 ### Unified 5-Spoke Scorecard (`EVAL-01`)
-- `MensEvalSpoke` (`VoxLang`, `RustWorkspace`, `ShellCommand`, `McpToolInvocation`, `AgentHarnessPlan`), `SpokeAttemptOutcome`, `SpokeProblemInput`, `SpokeEvalMetrics`, `MensFiveSpokeScorecardV1`, and `evaluate_mens_five_spokes` live in [`crates/vox-eval/src/mens.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-eval/src/mens.rs).
+- `MensEvalSpoke` (`VoxLang`, `RustWorkspace`, `ShellCommand`, `McpToolInvocation`, `AgentHarnessPlan`), `SpokeAttemptOutcome`, `SpokeProblemInput`, `SpokeEvalMetrics`, `MensFiveSpokeScorecardV1`, and `evaluate_mens_five_spokes` live in [`crates/vox-eval/src/mens.rs`](file:///workspace/dev/vox/crates/vox-eval/src/mens.rs).
 
 ### Paired Multi-Spoke Comparison & Promotion Gate (`EVAL-02`, `EVAL-04`)
-- `SpokeDeltaSummary`, `PromotionGateVerdict` (`Promote`, `RejectRegression`, `HoldNoImprovement`), `MultiSpokeComparisonV1`, and `compare_mens_five_spokes` live in [`crates/vox-eval/src/compare.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-eval/src/compare.rs).
+- `SpokeDeltaSummary`, `PromotionGateVerdict` (`Promote`, `RejectRegression`, `HoldNoImprovement`), `MultiSpokeComparisonV1`, and `compare_mens_five_spokes` live in [`crates/vox-eval/src/compare.rs`](file:///workspace/dev/vox/crates/vox-eval/src/compare.rs).
 
 ### Longitudinal Scorecard Ledger (`EVAL-03`)
-- `MensLongitudinalScorecardV1` and `MensLongitudinalLedger` (with `append_run`, `verify_monotonic_progression`, `to_jsonl`, `from_jsonl`) live in [`crates/vox-eval/src/trial_flywheel.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-eval/src/trial_flywheel.rs).
+- `MensLongitudinalScorecardV1` and `MensLongitudinalLedger` (with `append_run`, `verify_monotonic_progression`, `to_jsonl`, `from_jsonl`) live in [`crates/vox-eval/src/trial_flywheel.rs`](file:///workspace/dev/vox/crates/vox-eval/src/trial_flywheel.rs).
 
 ### Multi-Spoke Markdown + JSON Reporting (`EVAL-05`)
-- `render_multi_spoke_comparison_markdown` and `render_multi_spoke_comparison_json` live in [`crates/vox-eval/src/report.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-eval/src/report.rs).
+- `render_multi_spoke_comparison_markdown` and `render_multi_spoke_comparison_json` live in [`crates/vox-eval/src/report.rs`](file:///workspace/dev/vox/crates/vox-eval/src/report.rs).
 
 </decisions>

@@ -128,7 +128,7 @@ All logs under `target/vd-migration/final/`.
 
 ## Pre-existing failures (noted, not fixed)
 
-- `pnpm --dir docs-astro check` errors are confined to `astro.config.mjs`, `src/components/Banner.astro`, `src/components/VoxPlayground.astro` (25), `src/content/docs/architecture/fableforge-impl/*.ts` (4 files), `src/examples/golden/ts_source_ffi_helper.ts` and `tests/smoke.spec.ts` (3). The phase diff under `docs-astro/` touches only `tests/lib/diagrams.ts`, `tests/migration-contact-sheet.spec.ts`, `tests/vox-diagram.spec.ts`, and none of those has an error. All are TypeScript strictness errors in files this milestone never edited.
+- `pnpm --dir docs-astro check` errors are confined to `astro.config.mjs`, `src/components/Banner.astro`, `src/components/VoxPlayground.astro` (25), `src/content/docs/architecture/external-narrative-app-impl/*.ts` (4 files), `src/examples/golden/ts_source_ffi_helper.ts` and `tests/smoke.spec.ts` (3). The phase diff under `docs-astro/` touches only `tests/lib/diagrams.ts`, `tests/migration-contact-sheet.spec.ts`, `tests/vox-diagram.spec.ts`, and none of those has an error. All are TypeScript strictness errors in files this milestone never edited.
 - Not run, per the orchestrator's list of known failures outside this milestone: playwright `llms.spec.ts` TRUST-02, unit `tutorial-record`, the 27 clippy errors in `vox-doc-pipeline` `src/claims/*`. Only the diagram specs and `vox-diagram` clippy were run.
 
 ## Deviations from Plan

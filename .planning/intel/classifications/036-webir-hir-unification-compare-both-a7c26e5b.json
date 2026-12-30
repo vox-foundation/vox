@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/036-webir-hir-unification-compare-both.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/036-webir-hir-unification-compare-both.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

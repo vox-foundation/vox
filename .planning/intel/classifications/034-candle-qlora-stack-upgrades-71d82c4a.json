@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/034-candle-qlora-stack-upgrades.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/034-candle-qlora-stack-upgrades.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

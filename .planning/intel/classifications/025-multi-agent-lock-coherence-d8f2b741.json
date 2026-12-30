@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/025-multi-agent-lock-coherence.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/025-multi-agent-lock-coherence.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

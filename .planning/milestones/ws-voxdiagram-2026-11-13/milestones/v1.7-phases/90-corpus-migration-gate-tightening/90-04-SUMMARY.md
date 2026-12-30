@@ -70,7 +70,7 @@ Doc lint scoped to each batch: `lint complete — no hard errors.` Built site (`
 
 ## Contact-sheet review (every PNG read: 4 in batch 7, 8 in batch 8)
 
-PNGs under `/Users/brbrainerd/dev/vox-voxdiagram/target/vd-migration/b7/` and `b8/` (`<stem>.png` and `<stem>-column.png`). Column PNGs of wide figures are clipped on the right where the real page scrolls (Phase 89 design), and the tall column PNGs show the sticky site header drawn across the figure (tooling artefact of the element screenshot, noted in 90-02).
+PNGs under `/workspace/dev/vox-voxdiagram/target/vd-migration/b7/` and `b8/` (`<stem>.png` and `<stem>-column.png`). Column PNGs of wide figures are clipped on the right where the real page scrolls (Phase 89 design), and the tall column PNGs show the sticky site header drawn across the figure (tooling artefact of the element screenshot, noted in 90-02).
 
 | stem | doc:line | Mermaid shows | VoxDiagram shows | defects | disposition |
 |---|---|---|---|---|---|

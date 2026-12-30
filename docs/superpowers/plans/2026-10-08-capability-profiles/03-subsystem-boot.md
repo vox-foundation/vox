@@ -35,7 +35,7 @@ Copied verbatim from `00-contracts.md` §Global constraints:
 
 Plan-03-specific constraints:
 
-- Work only in `/Users/brbrainerd/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
+- Work only in `/workspace/dev/vox/.worktrees/capability-profiles` (branch `feat/capability-profiles`).
 - Boot tests live in `crates/vox-orchestrator-d/tests/`, **not** `vox-test-harness`. Spec §9.3 names `vox-test-harness`, but `vox-orchestrator-d → vox-test-harness` is not in `contracts/ci/crate-edges.allow.v1.json`, and adding it would break the no-new-edges rule. `tempfile` is an external dev-dependency, so it is not a workspace edge.
 - Every new file stays under 500 non-blank lines (`arch/god_object`). `server_state.rs` grows by ≤ 12 lines; everything else goes in the new `server_state/boot_gate.rs`.
 
@@ -118,7 +118,7 @@ Marker steps succeed without IO. Each one exists so the subsystem shows up in th
 - [ ] **Step 1: Confirm plan 02 landed as written.**
 
 ```bash
-cd /Users/brbrainerd/dev/vox/.worktrees/capability-profiles
+cd /workspace/dev/vox/.worktrees/capability-profiles
 rg -n "pub active_profile: Arc<crate::profiles::ActiveProfile>|pub boot_report: Arc<PrRwLock<crate::profiles::BootReport>>" crates/vox-orchestrator-mcp/src/server_state.rs
 rg -n "serde::Deserialize" crates/vox-mcp-registry/src/boot.rs
 rg -n "pub fn denial_error_json|pub fn full_boot_report" crates/vox-orchestrator-mcp/src/profiles.rs
@@ -1456,9 +1456,9 @@ Expected: 8 existing bin tests + 1 new + 12 (`boot_plan`) + 8 (`daemon_steps`): 
 
 ```bash
 cd "$(mktemp -d)" && printf '[package]\nname = "smoke"\nversion = "0.0.0"\n' > Vox.toml
-echo '{"id":"1","method":"orch.ping","params":{}}' | RUST_LOG=info VOX_ORCHESTRATOR_DAEMON_SOCKET=stdio cargo run -q --manifest-path /Users/brbrainerd/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d 2>dev.log | head -1
+echo '{"id":"1","method":"orch.ping","params":{}}' | RUST_LOG=info VOX_ORCHESTRATOR_DAEMON_SOCKET=stdio cargo run -q --manifest-path /workspace/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d 2>dev.log | head -1
 rm -rf .vox
-echo '{"id":"1","method":"orch.ping","params":{}}' | RUST_LOG=info VOX_PROFILE=attention VOX_ORCHESTRATOR_DAEMON_SOCKET=stdio cargo run -q --manifest-path /Users/brbrainerd/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d 2>attention.log | head -1
+echo '{"id":"1","method":"orch.ping","params":{}}' | RUST_LOG=info VOX_PROFILE=attention VOX_ORCHESTRATOR_DAEMON_SOCKET=stdio cargo run -q --manifest-path /workspace/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d 2>attention.log | head -1
 rg -c "boot step ok" dev.log attention.log; rg "daemon boot plan finished" attention.log; ls .vox 2>&1
 ```
 
@@ -1893,9 +1893,9 @@ Plan 02's filter then runs on the refreshed report.
 
 ```bash
 cd "$(mktemp -d)" && printf '[package]\nname = "e2e"\nversion = "0.0.0"\n' > Vox.toml
-VOX_PROFILE=knowledge VOX_ORCHESTRATOR_DAEMON_SOCKET=127.0.0.1:9799 cargo run -q --manifest-path /Users/brbrainerd/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d &
+VOX_PROFILE=knowledge VOX_ORCHESTRATOR_DAEMON_SOCKET=127.0.0.1:9799 cargo run -q --manifest-path /workspace/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-orchestrator-d &
 sleep 5
-printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | VOX_PROFILE=knowledge VOX_ORCHESTRATOR_DAEMON_SOCKET=127.0.0.1:9799 cargo run -q --manifest-path /Users/brbrainerd/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-cli -- mcp | rg -o '"name":"vox_[a-z_]+"' | sort -u | head -50
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | VOX_PROFILE=knowledge VOX_ORCHESTRATOR_DAEMON_SOCKET=127.0.0.1:9799 cargo run -q --manifest-path /workspace/dev/vox/.worktrees/capability-profiles/Cargo.toml -p vox-cli -- mcp | rg -o '"name":"vox_[a-z_]+"' | sort -u | head -50
 kill %1
 ```
 

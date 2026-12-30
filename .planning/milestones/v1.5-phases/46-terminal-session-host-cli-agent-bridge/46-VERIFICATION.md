@@ -7,7 +7,7 @@ score: 4/4 must-haves verified
 
 # Phase 46: Terminal Session Host — CLI & Agent Bridge (`vox-terminal-core` / `vox-term` / `vox-orchestrator-d`) Verification Report
 
-**Phase Goal:** Complete Tasks H6 and H8 of [`docs/src/architecture/terminal-session-host-design-2026.md`](file:///Users/brbrainerd/dev/vox/docs/src/architecture/terminal-session-host-design-2026.md) across `vox-terminal-core`, `vox-term`, and `vox-orchestrator-d`: add `BlockOrigin` (`User` vs `Agent { agent_id }`), wire `vox term --attach <id>` / `--local` and `/sessions` palette switching onto `DaemonHost`, and expose the `vox-orchestrator-d` agent command bridge (`run_agent_command` + `term.context`) with oversight floor enforcement and `vox-redact` output scrubbing.
+**Phase Goal:** Complete Tasks H6 and H8 of [`docs/src/architecture/terminal-session-host-design-2026.md`](file:///workspace/dev/vox/docs/src/architecture/terminal-session-host-design-2026.md) across `vox-terminal-core`, `vox-term`, and `vox-orchestrator-d`: add `BlockOrigin` (`User` vs `Agent { agent_id }`), wire `vox term --attach <id>` / `--local` and `/sessions` palette switching onto `DaemonHost`, and expose the `vox-orchestrator-d` agent command bridge (`run_agent_command` + `term.context`) with oversight floor enforcement and `vox-redact` output scrubbing.
 **Verified:** 2026-10-14
 **Status:** passed
 

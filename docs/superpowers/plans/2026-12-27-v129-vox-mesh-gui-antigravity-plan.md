@@ -2,7 +2,7 @@
 
 **Workstream:** `vox-mesh-gui-live-cv-v129` (Phases `730–734`)
 **DDD Audit:** [`.planning/workstreams/vox-mesh-gui-live-cv-v129/DOUBT-AUDIT.md`](../../../.planning/workstreams/vox-mesh-gui-live-cv-v129/DOUBT-AUDIT.md)
-**Concept Art:** `/Users/brbrainerd/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg` (`957cc0af-2559-58a6-a1c6-b761785c6ae4.jpg`)
+**Concept Art:** `/workspace/.gemini/antigravity/brain/a5014f13-28cb-4a0e-b8f2-ecbe9cdb9b4a/.user_uploaded/media_1798378815155_22bfd48d.jpg` (`957cc0af-2559-58a6-a1c6-b761785c6ae4.jpg`)
 **Execution Target:** Google Antigravity (`Carbon` planner/verifier + `Neon` / `Helium` parallel workers)
 **Plan Rules:** Honors [`antigravity-handoff-and-skill-gaps-2026-06-18.md`](../../src/contributors/antigravity-handoff-and-skill-gaps-2026-06-18.md) and [`gemini-3-5-flash-antigravity-limitations-2026-06-18.md`](../../src/architecture/gemini-3-5-flash-antigravity-limitations-2026-06-18.md).
 

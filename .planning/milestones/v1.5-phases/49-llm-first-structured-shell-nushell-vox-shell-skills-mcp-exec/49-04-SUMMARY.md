@@ -19,8 +19,8 @@ completed: 2026-10-15
 # Phase 49 Plan 04: GUI Console Structured JSON Badge & Shell Mode Selector Summary
 
 ## Accomplishments
-- Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
-- Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
+- Added `term-shell-mode-select` (`default | nu | vox`) to [`InputEditor.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/InputEditor.tsx) with automatic `!nu ` prefixing in `nu` mode.
+- Added structured JSON detection and `term-block-structured-badge` (`structured json`) rendering in [`BlockStreamView.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.tsx).
 
 ## Verification
 - `pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Console/BlockStreamView.test.tsx src/components/surfaces/Console/InputEditor.test.tsx` -> `7 passed; 0 failed`.

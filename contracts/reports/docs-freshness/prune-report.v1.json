@@ -5008,8 +5008,8 @@
       "disposition_rationale": "Already located under docs/src/archive/"
     },
     {
-      "relative_path": "docs/src/archive/research-2026-q1/fableforge-to-vox-conversion-research-2026.md",
-      "title": "FableForge to Vox Conversion Analysis",
+      "relative_path": "docs/src/archive/external-conversion.md",
+      "title": "external-narrative-app to Vox Conversion Analysis",
       "category": "Architecture SSOTs",
       "status": "research",
       "dead_mentions_count": 3,
@@ -10233,8 +10233,8 @@
       "disposition_rationale": "Frontmatter status is 'research', grouped into Internals sidebar per MEASURE-06"
     },
     {
-      "relative_path": "docs/src/architecture/ffscript-panel-schema-spec-2026.md",
-      "title": "FFScript Panel Schema Spec (v0.2.0)",
+      "relative_path": "docs/src/architecture/external-dsl-panel.md",
+      "title": "external-dsl Panel Schema Spec (v0.2.0)",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 0,
@@ -10943,8 +10943,8 @@
       "disposition_rationale": "Active public reader documentation with valid references"
     },
     {
-      "relative_path": "docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md",
-      "title": "FableForge Roadmap Audit — 2026-04-23",
+      "relative_path": "docs/src/architecture/external-roadmap-audit.md",
+      "title": "external-narrative-app Roadmap Audit — 2026-04-23",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 1,
@@ -12225,7 +12225,7 @@
     },
     {
       "relative_path": "docs/src/architecture/as-any-casts-reduction-strategy-research-2026.md",
-      "title": "FableForge as any Casts Reduction Strategy",
+      "title": "external-narrative-app as any Casts Reduction Strategy",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 1,
@@ -12912,8 +12912,8 @@
       "disposition_rationale": "Active public reader documentation with valid references"
     },
     {
-      "relative_path": "docs/src/architecture/fableforge-impl/HANDOFF.md",
-      "title": "FableForge — Developer Handoff Brief",
+      "relative_path": "docs/src/architecture/external-narrative-impl/HANDOFF.md",
+      "title": "external-narrative-app — Developer Handoff Brief",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 6,
@@ -13262,8 +13262,8 @@
       "disposition_rationale": "Active public reader documentation with valid references"
     },
     {
-      "relative_path": "docs/src/architecture/ffscript-linter-design-2026.md",
-      "title": "FFScript Linter Engine Design (T-046)",
+      "relative_path": "docs/src/architecture/external-dsl-linter.md",
+      "title": "external-dsl Linter Engine Design (T-046)",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 1,
@@ -13682,7 +13682,7 @@
     },
     {
       "relative_path": "docs/src/architecture/combat-knowledge-graph-research-2026.md",
-      "title": "FableForge Combat Knowledge Graph",
+      "title": "external-narrative-app Combat Knowledge Graph",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 4,
@@ -13714,8 +13714,8 @@
       "disposition_rationale": "Active public reader documentation with valid references"
     },
     {
-      "relative_path": "docs/src/architecture/ffscript-mutation-api-spec-2026.md",
-      "title": "FFScript Mutation API Spec (T-041)",
+      "relative_path": "docs/src/architecture/external-dsl-mutations.md",
+      "title": "external-dsl Mutation API Spec (T-041)",
       "category": "Architecture SSOTs",
       "status": "current",
       "dead_mentions_count": 8,

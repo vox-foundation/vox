@@ -398,7 +398,7 @@ pub enum CiCmd {
     /// `cargo check -p vox-cli` for each supported feature set.
     #[command(name = "feature-matrix")]
     FeatureMatrix,
-    /// Smoke `vox compile --help` via `cargo run -p vox-cli` (cross-host parity with `compile-matrix.yml`).
+    /// Smoke `vox compile --help` via `cargo run -p vox-cli`.
     #[command(name = "compile-matrix")]
     CompileMatrix,
     /// Scan `vox-deprecated-since` markers and fail when `retire-by` semver is <= the workspace version.

@@ -6,7 +6,7 @@
 
 **Architecture:** Keep the zero-dep `vox-telemetry` L1 facade; add one feature-gated L3 exporter crate (`vox-telemetry-otlp`) that implements `TelemetryRecorder`, redacts at egress, and ships events as OTLP LogRecords. A separate private repo (`vox-telemetry-server`) ingests OTLP into ClickHouse and surfaces dashboards. Consent is two-tier (local opt-out / remote opt-in). Spec SSOT: `docs/superpowers/specs/2026-06-19-centralized-telemetry-design.md`.
 
-**Tech Stack:** Rust (workspace + new server repo), `opentelemetry`/`opentelemetry-otlp`/`opentelemetry_sdk` `0.32.x`, `tracing-opentelemetry` (pin compatible w/ 0.32 via `cargo add`), `reqwest`, `governor` (client backoff), `axum` + `clickhouse` `0.13.3` (server), ClickHouse, Grafana/Metabase, Docker/Coolify (FableForge) or Hetzner.
+**Tech Stack:** Rust (workspace + new server repo), `opentelemetry`/`opentelemetry-otlp`/`opentelemetry_sdk` `0.32.x`, `tracing-opentelemetry` (pin compatible w/ 0.32 via `cargo add`), `reqwest`, `governor` (client backoff), `axum` + `clickhouse` `0.13.3` (server), ClickHouse, Grafana/Metabase, Docker/Coolify (external-narrative-app) or Hetzner.
 
 ---
 
@@ -179,7 +179,7 @@ git add contracts/telemetry/collection-taxonomy.v1.json contracts/telemetry/SCHE
 git commit -m "feat(telemetry): collection-taxonomy v1 SSOT + privacy parity test"
 ```
 
-### Task A4: Infra audit (FableForge / Coolify / existing Vox project)
+### Task A4: Infra audit (external-narrative-app / Coolify / existing Vox project)
 
 **Files:**
 - Create: `docs/superpowers/specs/2026-06-19-telemetry-infra-audit.md`
@@ -188,14 +188,14 @@ git commit -m "feat(telemetry): collection-taxonomy v1 SSOT + privacy parity tes
   `infra/coolify/` (if present), `docs/src/reference/deployment-compose.md`,
   `docs/src/reference/cli-vox-deploy.md`, and the `vox deploy` command source. Record: what
   Coolify project(s) exist, what services are defined, whether a Vox project already exists on
-  FableForge, and how `vox deploy` targets it. NOTE: `vox-eval.compose.yml` at repo root is an
+  external-narrative-app, and how `vox deploy` targets it. NOTE: `vox-eval.compose.yml` at repo root is an
   **eval harness, not deployment infra** — do not treat it as the telemetry topology; there is
   no ClickHouse service today, you are adding one.
 - [ ] **Step 2: Decide ingest topology.** In the audit doc, choose between **(a) OTel Collector
   + ClickHouse exporter** (less code, standard) vs **(b) axum + `clickhouse` crate** (typed,
   fewer moving parts). Record the decision + rationale. Default recommendation: (b) for a thin,
   auditable MVP; (a) if the Collector is already deployed.
-- [ ] **Step 3: Decide hosting.** FableForge-Coolify ClickHouse container (reuse existing
+- [ ] **Step 3: Decide hosting.** external-narrative-app-Coolify ClickHouse container (reuse existing
   project if found) vs Hetzner self-managed. Record decision + the concrete target.
 - [ ] **Step 4: Pin versions + scope the otel decision.** Enumerate existing `opentelemetry*`
   consumers: `grep -rn "opentelemetry" --include=Cargo.toml crates/` (known: `vox-foundation`'s
@@ -616,7 +616,7 @@ git commit -m "feat(cli): feature-gated OTLP uploader + vox telemetry CLI + firs
 
 > Executes the hosting decision from A4. Deploy **as you go**: stand up ClickHouse first,
 > verify, then ingest, then dashboards. Use the existing `vox deploy` / Coolify project if A4
-> found one; otherwise create a new Coolify project on FableForge (or Hetzner).
+> found one; otherwise create a new Coolify project on external-narrative-app (or Hetzner).
 
 ### Task D1: Provision ClickHouse
 - [ ] Add a `clickhouse` service to the chosen compose/Coolify project (single-node, volume-
@@ -788,7 +788,7 @@ new segment fn; test.
   GUI/daemon registration is net-new follow-up. (8) Added `default_decision` category +
   `record_default_decision!` + A2b/E1b for the "sensible defaults" surface.
 - **Gaps to flag at execution:** otel pin scope decision — keep 0.29 vs bump 0.32 (resolve in
-  A4 Step 4); whether FableForge already hosts a Vox project (A4 Step 1); OTel-Collector-vs-axum
+  A4 Step 4); whether external-narrative-app already hosts a Vox project (A4 Step 1); OTel-Collector-vs-axum
   ingest (A4 Step 2); the exact projection arm for each less-common `TelemetryEvent` variant
   (drive from the E1 inventory; default `None`/no-upload until mapped).
 

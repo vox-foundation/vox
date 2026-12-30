@@ -4,7 +4,7 @@
 
 ## Phases
 
-- [x] **Phase 620: Unified Sidebar Theme Polarity & Remaining `v10.4` Defect Closure** (`POLARITY-01..03`) — Align `color.nav.*` tokens with each theme's luminance polarity, update `sidebar-gigme.spec.ts`, and eliminate the 5 Pass-2 `Chat`/`Mens` contrast and `960×640` clipping defects plus `RomanCrestPlate` error fallback.
+- [x] **Phase 620: Unified Sidebar Theme Polarity & Remaining `v10.4` Defect Closure** (`POLARITY-01..03`) — Align `color.nav.*` tokens with each theme's luminance polarity, update `sidebar-external-booking-app.spec.ts`, and eliminate the 5 Pass-2 `Chat`/`Mens` contrast and `960×640` clipping defects plus `RomanCrestPlate` error fallback.
 - [x] **Phase 621: Multi-Frame Temporal & Counterfactual CV Flywheel Harness** (`TEMPORAL-CV-01..05`) — Build `temporalCvMetrics.ts` and `v105-living-rome-temporal-flywheel.spec.ts` to measure `loopClosurePsnrDb`, `outOfMaskWaterFlowRatio`, ROI motion, `sidebarMainPolarityMismatch`, `highLoad / idle` scaling, and stitched diagnostic contact sheets.
 - [x] **Phase 622: Periodic Loop Clock & Perspective UV Scene Rigs** (`LOOP-01..03`, `WATER-MASK-01`, `WATER-MASK-03`) — Ship `periodicLoopClock.ts` (`T = 8000ms`), `urbsSceneRig.v1.ts` (calibrated `URBS` water channels, foreground building occluders, street splines, sky crow tracks), and `castellumSceneRig.v1.ts` (`carrara` & `slate` sluice polygons).
 - [x] **Phase 623: Perspective-Clipped Hydraulics & Single-Canvas Lock** (`WATER-MASK-02`, `WATER-MASK-04`) — Lock `LudusSandbox` and `HarnessRiverPanel` plates 1:1 inside canvas rendering, remove floating green pin DOM overlays and canvas sticker boxes, and clip all hydraulic shaders strictly inside registered stone channels (`outOfMaskWaterFlowRatio <= 0.003`).

@@ -84,7 +84,7 @@ re_verification: false
 
 Not applicable in the UI sense; the renderer is a pure function of the IR. Corpus goldens come from `mermaid::import` -> `check` -> `svg::render` (the shipped path), so the data is real.
 
-### Behavioral Spot-Checks (run by me, in `/Users/brbrainerd/dev/vox-voxdiagram`)
+### Behavioral Spot-Checks (run by me, in `/workspace/dev/vox-voxdiagram`)
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|

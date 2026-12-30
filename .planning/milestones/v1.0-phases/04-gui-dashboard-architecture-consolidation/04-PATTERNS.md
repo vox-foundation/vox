@@ -79,7 +79,7 @@ form for consistency within this ratification.
 
 **Current content** (full file, single line):
 ```json
-{"source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/045-tauri-gui-replaces-axum-dashboard.md", "type": "ADR", "confidence": "medium", "manifest_override": true, "title": "ADR 045 — Tauri GUI Replaces Axum Dashboard", "summary": "Decommission legacy Axum dashboard and unify into Tauri 2 GUI with CLI as SSOT.", "scope": ["Tauri 2", "vox-gui", "vox-cli", "CommandCatalog", "dashboard", "UI"], "cross_refs": [], "locked": false, "precedence": null, "notes": "No explicit 'Status: Accepted' line in document body. Frontmatter has status='current' which is non-standard for ADRs."}
+{"source_path": "/workspace/dev/vox/docs/src/adr/045-tauri-gui-replaces-axum-dashboard.md", "type": "ADR", "confidence": "medium", "manifest_override": true, "title": "ADR 045 — Tauri GUI Replaces Axum Dashboard", "summary": "Decommission legacy Axum dashboard and unify into Tauri 2 GUI with CLI as SSOT.", "scope": ["Tauri 2", "vox-gui", "vox-cli", "CommandCatalog", "dashboard", "UI"], "cross_refs": [], "locked": false, "precedence": null, "notes": "No explicit 'Status: Accepted' line in document body. Frontmatter has status='current' which is non-standard for ADRs."}
 ```
 
 **Analog locked-ADR shape** (041's JSON — the target field values to mirror):

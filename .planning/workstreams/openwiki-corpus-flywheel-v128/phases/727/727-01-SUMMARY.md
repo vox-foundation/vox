@@ -2,7 +2,7 @@
 
 - **Milestone:** `v12.8` (`openwiki-corpus-flywheel-v128`)
 - **Requirements:** `TRIAGE-01..04` — Complete
-- **Worktree / Branch:** `/Users/brbrainerd/dev/vox-wt-openwiki-v127` (`feat/openwiki-corpus-flywheel-v128`)
+- **Worktree / Branch:** `/workspace/dev/vox-wt-openwiki-v127` (`feat/openwiki-corpus-flywheel-v128`)
 
 ## What Shipped
 

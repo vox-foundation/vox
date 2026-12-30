@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/002-diataxis-doc-architecture.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/002-diataxis-doc-architecture.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

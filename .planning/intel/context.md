@@ -244,7 +244,7 @@ Synthesized from DOC classifications (research, architecture background, operati
 
 ## Cross-project environment variable handoff
 - source: docs/src/architecture/cross-project-environment-variable-handoff-findings-2026-09-01.md
-- summary: September 2026 catalog of declared environment-variable names across Vox, FableForge, and GigMe projects with security boundaries.
+- summary: September 2026 catalog of declared environment-variable names across Vox, external-narrative-app, and external-booking-app projects with security boundaries.
 - scope: environment variables, cross-project configuration, secret management, configuration catalog
 
 ## Dashboard Migration Research 2026
@@ -382,25 +382,25 @@ Synthesized from DOC classifications (research, architecture background, operati
 - summary: Five-phase strategic plan for React/TS ecosystem bidirectional interop: backend-only mode, component imports/exports, @island retirement, auth library, and backend-only deployments.
 - scope: frontend interop, React ecosystem, backend-only mode, component interop, wire format, auth, @island retirement
 
-## FableForge as any Casts Reduction Strategy
+## external-narrative-app as any Casts Reduction Strategy
 - source: docs/src/architecture/as-any-casts-reduction-strategy-research-2026.md
-- summary: Systemic strategy for auditing, classifying, and eliminating ~8,871 TypeScript as-any casts across FableForge monorepo via five sequential sweeps.
-- scope: TypeScript type safety, as-any cast reduction, FableForge, Convex migration, Zod schema alignment, mock builders
+- summary: Systemic strategy for auditing, classifying, and eliminating ~8,871 TypeScript as-any casts across external-narrative-app monorepo via five sequential sweeps.
+- scope: TypeScript type safety, as-any cast reduction, external-narrative-app, Convex migration, Zod schema alignment, mock builders
 
-## FableForge Combat Knowledge Graph
+## external-narrative-app Combat Knowledge Graph
 - source: docs/src/architecture/combat-knowledge-graph-research-2026.md
-- summary: Directed knowledge graph (4,838 nodes, 13,683 edges) spanning Dystopia/FableForge combat engine layers from legacy C to TypeScript.
+- summary: Directed knowledge graph (4,838 nodes, 13,683 edges) spanning Dystopia/external-narrative-app combat engine layers from legacy C to TypeScript.
 - scope: combat engine, knowledge graph, legacy C, TypeScript, C-to-TS migration
 
-## FableForge Roadmap Audit — 2026-04-23
-- source: docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md
+## external-narrative-app Roadmap Audit — 2026-04-23
+- source: docs/src/architecture/external-roadmap-audit.md
 - summary: Document-level audit of 280-task roadmap: internal consistency errors, redundancies, mis-prioritizations, prunable tasks, re-ranked top-30 execution list.
-- scope: FableForge roadmap, audit, task prioritization, execution planning
+- scope: external-narrative-app roadmap, audit, task prioritization, execution planning
 
-## FableForge — Developer Handoff Brief
-- source: docs/src/architecture/fableforge-impl/HANDOFF.md
-- summary: Handoff brief for FableForge implementation: task verification results, PR sequence (1–6), implementation files mapping, and state after planning.
-- scope: FableForge, implementation handoff, task verification, PR sequence
+## external-narrative-app — Developer Handoff Brief
+- source: docs/src/architecture/external-narrative-impl/HANDOFF.md
+- summary: Handoff brief for external-narrative-app implementation: task verification results, PR sequence (1–6), implementation files mapping, and state after planning.
+- scope: external-narrative-app, implementation handoff, task verification, PR sequence
 
 ## Fast LLM instruction plan
 - source: docs/src/architecture/planning-meta/02-fast-llm-instruction-plan.md
@@ -1124,8 +1124,8 @@ Synthesized from DOC classifications (research, architecture background, operati
 
 ## Village Narrative Architecture Research Audit
 - source: docs/src/architecture/village-narrative-architecture-findings-2026.md
-- summary: Research audit on game narrative architecture with five-layer framework, critical LLM constraints, identified bugs, and preliminary recommendations for FableForge village.
-- scope: narrative architecture, game design, FableForge village, LLM narration, drama management, story beats, NPC systems
+- summary: Research audit on game narrative architecture with five-layer framework, critical LLM constraints, identified bugs, and preliminary recommendations for external-narrative-app village.
+- scope: narrative architecture, game design, external-narrative-app village, LLM narration, drama management, story beats, NPC systems
 
 ## visus-audit-grounding.v1.md
 - source: docs/src/architecture/prompts/visus-audit-grounding.v1.md

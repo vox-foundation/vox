@@ -580,12 +580,6 @@ docs:
   - facet-missing-domain
   - facet-missing-summary
   - facet-missing-topic
-- path: docs/src/architecture/as-any-casts-reduction-strategy-research-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
 - path: docs/src/architecture/auto-debugging-zero-annotation-research-2026-06-18.md
   rules:
   - facet-missing-authorship
@@ -748,12 +742,6 @@ docs:
   - facet-missing-domain
   - facet-missing-summary
   - facet-missing-topic
-- path: docs/src/architecture/combat-knowledge-graph-research-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
 - path: docs/src/architecture/comprehensive-audit-v2-2026.md
   rules:
   - facet-missing-authorship
@@ -833,12 +821,6 @@ docs:
   - facet-missing-summary
   - facet-missing-topic
 - path: docs/src/architecture/cross-platform-ssot-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/cross-project-environment-variable-handoff-findings-2026-09-01.md
   rules:
   - facet-missing-authorship
   - facet-missing-domain
@@ -1060,37 +1042,7 @@ docs:
   - facet-missing-domain
   - facet-missing-summary
   - facet-missing-topic
-- path: docs/src/architecture/fableforge-impl/HANDOFF.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/fableforge-roadmap-audit-2026-04-23.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
 - path: docs/src/architecture/feature-growth-boundaries.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/ffscript-linter-design-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/ffscript-mutation-api-spec-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/ffscript-panel-schema-spec-2026.md
   rules:
   - facet-missing-authorship
   - facet-missing-domain
@@ -2249,12 +2201,6 @@ docs:
   - facet-missing-summary
   - facet-missing-topic
 - path: docs/src/architecture/vcs-as-vox-language-feature-jujutsu-2026.md
-  rules:
-  - facet-missing-authorship
-  - facet-missing-domain
-  - facet-missing-summary
-  - facet-missing-topic
-- path: docs/src/architecture/village-narrative-architecture-findings-2026.md
   rules:
   - facet-missing-authorship
   - facet-missing-domain

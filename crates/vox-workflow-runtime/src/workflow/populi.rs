@@ -399,8 +399,7 @@ mod tests {
     // PopuliActivity has no source field — mesh Dispatch cannot invent one
     // (the old HTTP plane synthesized `workflow_durable_shim::execute_activity`).
     #[tokio::test]
-    #[ignore = "owner:mesh sunset:2026-12-31 slow: spawns the vox binary via InterpExecutor"]
-    async fn dispatch_runs_real_source_on_a_loopback_peer() {
+    async fn dispatch_without_a_source_fails() {
         let activity = PopuliActivity {
             name: "mesh_dispatch".into(),
             populi_op: PopuliHttpOp::Dispatch,

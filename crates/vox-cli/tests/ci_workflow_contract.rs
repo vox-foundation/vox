@@ -99,8 +99,8 @@ fn linux_ci_runs_workspace_tests_and_windows_stack_wrappers_stay_cfg_gated() {
 
 #[test]
 fn nightly_runs_compile_suite_workspace_smoke() {
-    // These smokes live in nightly.yml: three release builds do not fit
-    // compile-matrix.yml's 30-min PR lane.
+    // These smokes live in nightly.yml: three release builds do not fit the
+    // 30-min cap of PR jobs.
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../.github/workflows/nightly.yml"
@@ -190,64 +190,11 @@ fn ml_workflow_grammar_drift_and_eval_stay_native() {
 }
 
 #[test]
-fn cross_platform_gate_is_required_three_os_matrix() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Runs on the weekly schedule, not pull_request/merge_group: the full
-    // Win/macOS/Ubuntu matrix (90m/60m) exceeds the fast-lane 30-min cap
-    // (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "cross-platform gate must trigger on schedule"
-    );
-    // All three target OSes must be present.
-    assert!(yml.contains("windows-latest"), "must cover Windows");
-    assert!(yml.contains("macos-latest"), "must cover macOS");
-    assert!(
-        yml.contains("ubuntu-latest"),
-        "must cover Ubuntu (gate name claims cross-platform)"
-    );
-    // Compilation must be proven on every OS (cheap `cargo check`).
-    assert!(
-        yml.contains("cargo check --workspace"),
-        "must `cargo check --workspace`"
-    );
-    assert!(
-        yml.contains("cargo clippy --workspace --exclude vox-gui --target ${{ matrix.target }} -- -D warnings"),
-        "must run workspace clippy -D warnings per target"
-    );
-    assert!(
-        yml.contains("cargo nextest run --workspace --exclude vox-gui"),
-        "must run workspace nextest"
-    );
-}
-
-#[test]
-fn cross_platform_gate_has_stable_required_job_name() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/cross-platform-check.yml"
-    ));
-    // Branch protection pins the *job-level* `name:` field (under `jobs.<id>.name:`),
-    // not the workflow-level `name:` on line 1. The job-level name is indented with
-    // 4 spaces in standard GitHub Actions YAML. We assert the indented form so that
-    // renaming the workflow-level name does not produce a false-positive, and so that
-    // swapping the job name to match the workflow-level name is caught immediately.
-    assert!(
-        yml.contains("    name: Cross-Platform (Win/macOS/Ubuntu)"),
-        "cross-check job must carry the stable job-level name branch-protection requires \
-         (indented 4 spaces, under jobs.<id>:, not the top-level workflow name:)"
-    );
-}
-
-#[test]
 fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
     // Regression guard for the original Linux build break: `libc` must only
     // appear under `[target.'cfg(unix)'.dependencies]`, never as a bare
     // top-level `[dependencies]` entry. If someone reverts the target-gate or
-    // re-adds a bare `libc` dep, this test catches it before cross-platform CI.
+    // re-adds a bare `libc` dep, this test catches it on Linux.
     let cargo_toml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../crates/vox-ml-cli/Cargo.toml"
@@ -287,40 +234,6 @@ fn vox_ml_cli_cargo_toml_libc_is_target_gated() {
         );
     }
 }
-
-#[test]
-fn gui_cross_build_covers_three_os_with_webkit() {
-    let yml = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
-    ));
-    assert!(
-        yml.contains("windows-latest")
-            && yml.contains("macos-latest")
-            && yml.contains("ubuntu-latest")
-    );
-    assert!(
-        yml.contains("./.github/actions/install-linux-system-deps"),
-        "Linux GUI build needs WebKitGTK (installed by the composite action)"
-    );
-    // `cargo gui-build` is the .cargo/config.toml alias for the same build with link.exe
-    // on Windows (lld-link cannot link vox-gui).
-    assert!(
-        yml.contains("cargo gui-build") || yml.contains("cargo build -p vox-gui"),
-        "must actually compile the GUI crate"
-    );
-    // Runs on schedule, not pull_request/merge_group: the full matrix build
-    // (90m) exceeds the fast-lane 30-min cap (workflow_policy_guard).
-    assert!(
-        yml.contains("schedule:"),
-        "gui-cross-build must run on schedule"
-    );
-}
-
-// cross_platform_pr_is_path_filtered removed: cross-platform-check.yml no
-// longer triggers on pull_request (moved to schedule, see
-// cross_platform_gate_is_required_three_os_matrix) — the PR path-filter it
-// asserted no longer exists.
 
 #[test]
 fn check_targets_declares_pr_scope() {
@@ -719,31 +632,19 @@ fn ssot_drift_includes_crate_graph_check() {
 fn vox_gui_is_tested_somewhere() {
     let yml = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../.github/workflows/gui-cross-build.yml"
+        "/../../.github/workflows/ci.yml"
     ));
-    // `cargo test -p vox-gui --test gui_tauri_prereqs` already exists; require the full suite.
-    // rfind (not find): the file has two "Stage Tauri external sidecar" steps
-    // (Windows, then Unix) before the full-suite step; `find` matches the
-    // Windows one, which happens to also precede `full` on this OS-ordered
-    // file but proves nothing about ordering relative to the step that
-    // actually runs on the same OS as `full`. rfind anchors on the step
-    // immediately preceding it.
-    // `cargo gui-test` is the .cargo/config.toml alias for the same suite with link.exe on Windows.
-    // Scope to the gui-cross-build job: the gui-windows-build-smoke job after it has its
-    // own sidecar staging step, which would otherwise win the rfind.
-    let yml = yml
-        .split_once("\n  gui-cross-build:")
-        .expect("gui-cross-build job")
+    let job = workflow_jobs(yml)
+        .into_iter()
+        .find(|(job, _)| *job == "gui-rust")
+        .expect("gui-rust job")
         .1;
-    let yml = yml
-        .split_once("\n  gui-windows-build-smoke:")
-        .map_or(yml, |(job, _)| job);
-    let full = yml
-        .find("cargo gui-test --locked")
-        .or_else(|| yml.find("cargo test -p vox-gui --locked"))
+    // The whole suite, not one `--test` target.
+    let full = job
+        .find("cargo test -p vox-gui --locked\n")
         .expect("full vox-gui test suite");
-    let sidecar = yml
-        .rfind("Stage Tauri external sidecar")
+    let sidecar = job
+        .find("uses: ./.github/actions/stage-tauri-sidecars")
         .expect("sidecar staging step");
     assert!(full > sidecar, "tests need the staged sidecar");
 }
@@ -913,8 +814,7 @@ fn every_vox_gui_compile_stages_sidecars_from_tauri_conf() {
     for known in [
         "release-gui.yml:build-tauri",
         "nightly-artifacts.yml:build-gui",
-        "gui-cross-build.yml:gui-cross-build",
-        "gui-cross-build.yml:gui-windows-build-smoke",
+        "ci.yml:gui-rust",
         "nightly.yml:gui-orchestrator-relaunch-smoke",
     ] {
         assert!(
@@ -2753,7 +2653,7 @@ mod queue_scope {
         );
         assert_eq!(
             needs(&ci["jobs"]["gate"]),
-            ["build", "linux", "tests", "ui", "gui-rust"]
+            ["build", "linux", "tests", "ui", "gui-rust", "metal"]
         );
 
         // The nightly run covers what the queue skips.
@@ -2875,6 +2775,88 @@ mod queue_scope {
         }
     }
 
+    const METAL_PLUGIN: &str = "vox-plugin-mens-candle-metal";
+
+    /// The Metal plugin's own crate, or a patched folder that it builds with, starts the macOS job.
+    #[test]
+    fn metal_is_due_for_every_patch_the_plugin_builds_with() {
+        let doc = parse(CI);
+        let step = step(&doc["jobs"]["build"], "Metal inputs changed?");
+        assert_eq!(step["id"].as_str(), Some("metal"));
+        let script = step["run"].as_str().unwrap();
+        assert!(script.contains("/tmp/changed.txt"));
+        let answer = |changed: Option<&str>| {
+            let dir = tempfile::tempdir().unwrap();
+            let (list, out) = (dir.path().join("changed"), dir.path().join("out"));
+            if let Some(text) = changed {
+                std::fs::write(&list, text).unwrap();
+            }
+            let script = script.replace("/tmp/changed.txt", list.to_str().unwrap());
+            let status = std::process::Command::new("bash")
+                .args(["--noprofile", "--norc", "-eo", "pipefail", "-c", &script])
+                .env("GITHUB_OUTPUT", &out)
+                .status()
+                .unwrap();
+            assert!(status.success(), "{changed:?}");
+            std::fs::read_to_string(out).unwrap()
+        };
+
+        let patches: Vec<String> = vox_cli_ci::reader_map::ROWS
+            .iter()
+            .filter(|(key, readers, _)| {
+                key.starts_with("patches/") && readers.contains(&METAL_PLUGIN)
+            })
+            .map(|(key, _, _)| format!("{key}/src/lib.rs"))
+            .collect();
+        assert!(patches.len() >= 4, "{patches:?}");
+        let own = [
+            "crates/vox-plugin-mens-candle-metal/src/lib.rs",
+            ".github/workflows/ci.yml",
+            ".github/actions/setup-rust/action.yml",
+        ];
+        for file in patches.iter().map(String::as_str).chain(own) {
+            let list = format!("docs/a.md\n{file}\n");
+            assert_eq!(answer(Some(&list)), "metal=true\n", "{file}");
+        }
+        for file in [
+            "patches/aegis-0.9.8/src/lib.rs",
+            "docs/a.md",
+            ".github/actions/install-linux-system-deps/action.yml",
+            "crates/vox-db/src/lib.rs",
+        ] {
+            let list = format!("{file}\n");
+            assert_eq!(answer(Some(&list)), "metal=false\n", "{file}");
+        }
+        // Without a list nobody knows, so the job runs.
+        assert_eq!(answer(None), "metal=true\n");
+        assert_eq!(answer(Some("")), "metal=true\n");
+    }
+
+    #[test]
+    fn metal_job_compiles_the_plugin_on_macos_when_due() {
+        let doc = parse(CI);
+        assert_eq!(
+            doc["jobs"]["build"]["outputs"]["metal"].as_str(),
+            Some("${{ steps.metal.outputs.metal }}")
+        );
+        let job = &doc["jobs"]["metal"];
+        assert_eq!(needs(job), ["build"]);
+        assert_eq!(
+            job["if"].as_str(),
+            Some("needs.build.outputs.metal != 'false'")
+        );
+        assert_eq!(job["runs-on"].as_str(), Some("macos-latest"));
+        assert!(job["continue-on-error"].is_null());
+        let runs: Vec<&str> = job["steps"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["run"].as_str())
+            .collect();
+        let check = format!("cargo check --all-targets -p {METAL_PLUGIN} --locked");
+        assert_eq!(runs, [check]);
+    }
+
     #[test]
     fn ui_filter_accepts_the_gate_and_the_actions_it_uses() {
         let filter = job_filter("ui", "UI changed?");
@@ -2892,7 +2874,7 @@ mod queue_scope {
     /// A rename must list both names, and git must not quote a name.
     #[test]
     fn diffs_that_feed_a_decision_list_plain_names_without_renames() {
-        for (name, yml, count) in [("ci", CI, 6), ("nightly", NIGHTLY, 1)] {
+        for (name, yml, count) in [("ci", CI, 7), ("nightly", NIGHTLY, 1)] {
             let diffs: Vec<&str> = yml
                 .lines()
                 .filter(|l| l.contains("--name-only") && l.contains("HEAD"))
@@ -2923,7 +2905,11 @@ mod queue_scope {
             )
         );
         assert_eq!(needs(&doc["jobs"]["linux"]), ["build"]);
-        assert!(doc["jobs"]["linux"]["if"].is_null());
+        // Without a status function this also needs `build` to succeed.
+        assert_eq!(
+            doc["jobs"]["linux"]["if"].as_str(),
+            Some("needs.build.outputs.compile != 'false'")
+        );
     }
 
     #[test]
@@ -3003,6 +2989,7 @@ mod queue_scope {
             ("run_tests", "plan.outputs.run_tests"),
             ("toolchain", "bump.outputs.toolchain"),
             ("drift", "drift.outputs.drift"),
+            ("compile", "scope.outputs.compile"),
         ] {
             let value = format!("${{{{ steps.{value} }}}}");
             assert_eq!(outputs[name].as_str(), Some(value.as_str()), "{name}");
@@ -3072,7 +3059,8 @@ mod queue_scope {
             probe["if"].as_str(),
             Some(
                 "github.event_name == 'pull_request' \
-                 && github.event.pull_request.head.repo.full_name == github.repository"
+                 && github.event.pull_request.head.repo.full_name == github.repository \
+                 && steps.scope.outputs.compile != 'false'"
             )
         );
         // The bot must regenerate what the probe looked at.
@@ -3371,6 +3359,178 @@ mod queue_scope {
             }
         }
 
+        /// The docs job takes the `vox` that CI built for the same commit, or builds it.
+        mod docs_build {
+            use super::*;
+
+            const DOCS: &str = include_str!("../../../.github/workflows/docs-quality.yml");
+            const SHA: &str = "1111111111111111111111111111111111111111";
+            const HEAD: &str = "2222222222222222222222222222222222222222";
+
+            /// `gh api` prints `RUNS`; `gh run download` leaves `FILES`, except for the run `BAD`.
+            const GH: &str = r#"#!/bin/bash
+echo "gh $*" >> "$LOG"
+if [ "$1" = api ]; then
+  [ "$RUNS" != fail ] || exit 1
+  [ -z "$RUNS" ] || printf '%s\n' $RUNS
+  exit 0
+fi
+run=$3
+while [ "$1" != -D ]; do shift; done
+for f in $FILES; do echo built > "$2/$f"; done
+[ "$run" != "$BAD" ] || exit 124
+"#;
+
+            struct Outcome {
+                passed: bool,
+                /// The line that says which build was used.
+                said: String,
+                /// Every call of `gh`, `timeout` and `cargo`.
+                calls: Vec<String>,
+                /// Both tools are in `target/debug` and executable.
+                ready: bool,
+            }
+
+            fn run(event: &str, runs: &str, files: &str, bad: &str, cargo: &str) -> Outcome {
+                use std::os::unix::fs::PermissionsExt;
+                let doc = parse(DOCS);
+                let step = step(&doc["jobs"]["docs-quality"], "Build docs tooling");
+                assert_eq!(step["id"].as_str(), Some("build_tools"));
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let env = &step["env"];
+                assert_eq!(env["GH_TOKEN"].as_str(), Some("${{ github.token }}"));
+                assert_eq!(
+                    env["HEAD_SHA"].as_str(),
+                    Some("${{ github.event.pull_request.head.sha || github.sha }}")
+                );
+
+                let dir = tempfile::tempdir().unwrap();
+                let bin = dir.path().join("bin");
+                std::fs::create_dir(&bin).unwrap();
+                for (name, text) in [
+                    ("gh", GH),
+                    (
+                        "timeout",
+                        "#!/bin/bash\necho \"timeout $1\" >> \"$LOG\"; shift; exec \"$@\"\n",
+                    ),
+                    (
+                        "cargo",
+                        "#!/bin/bash\necho \"cargo $*\" >> \"$LOG\"; exit $CARGO\n",
+                    ),
+                ] {
+                    std::fs::write(bin.join(name), text).unwrap();
+                    let mode = std::fs::Permissions::from_mode(0o755);
+                    std::fs::set_permissions(bin.join(name), mode).unwrap();
+                }
+                let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+                let log = dir.path().join("log");
+                let out = Command::new("bash")
+                    .args(["--noprofile", "--norc", "-eo", "pipefail", "-c"])
+                    .arg(step["run"].as_str().unwrap())
+                    .current_dir(dir.path())
+                    .env("PATH", path)
+                    .env("LOG", &log)
+                    .env("GITHUB_EVENT_NAME", event)
+                    .env("GITHUB_REPOSITORY", "o/r")
+                    .env("GITHUB_SHA", SHA)
+                    .env("HEAD_SHA", if event == "push" { SHA } else { HEAD })
+                    .envs([
+                        ("RUNS", runs),
+                        ("FILES", files),
+                        ("BAD", bad),
+                        ("CARGO", cargo),
+                    ])
+                    .output()
+                    .unwrap();
+                let text = String::from_utf8(out.stdout).unwrap();
+                let said: Vec<&str> = text.lines().filter(|l| l.starts_with("vox: ")).collect();
+                assert_eq!(said.len(), 1, "{text}");
+                let calls = std::fs::read_to_string(log).unwrap();
+                Outcome {
+                    passed: out.status.success(),
+                    said: said[0].to_string(),
+                    calls: calls.lines().map(String::from).collect(),
+                    ready: ["vox", "vox-doc-pipeline"].iter().all(|name| {
+                        std::fs::metadata(dir.path().join("target/debug").join(name))
+                            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                    }),
+                }
+            }
+
+            const ALL: &str = "vox vox-doc-pipeline vox-drift-check";
+            const BUILD: &str = "cargo build -p vox-cli -p vox-doc-pipeline";
+
+            #[test]
+            fn docs_build_takes_the_ci_build_of_the_same_commit() {
+                for (event, ci_event, head) in [
+                    ("push", "merge_group", SHA),
+                    ("pull_request", "pull_request", HEAD),
+                ] {
+                    // The first run has no build, the second one has.
+                    let got = run(event, "7 8", ALL, "7", "1");
+                    assert!(got.passed && got.ready, "{event}");
+                    assert_eq!(got.said, format!("vox: from CI run 8 for {SHA}"));
+                    let query = format!(
+                        "repos/o/r/actions/workflows/ci.yml/runs?event={ci_event}&head_sha={head}&"
+                    );
+                    assert!(got.calls[1].contains(&query), "{:?}", got.calls);
+                    let gh = |c: &&String| c.starts_with("gh run download ");
+                    let downloads: Vec<_> = got.calls.iter().filter(gh).collect();
+                    assert_eq!(downloads.len(), 2, "{:?}", got.calls);
+                    for call in downloads {
+                        assert!(call.contains(&format!("-n vox-cli-bin-{SHA} ")), "{call}");
+                    }
+                    // Each call to GitHub has a limit of two minutes.
+                    let limits = got.calls.iter().filter(|c| *c == "timeout 120").count();
+                    assert_eq!(limits, 3, "{:?}", got.calls);
+                }
+            }
+
+            #[test]
+            fn docs_build_builds_when_there_is_no_usable_build() {
+                for (runs, files, bad, why) in [
+                    ("fail", ALL, "", "lookup failed"),
+                    ("", ALL, "", "no CI run"),
+                    ("7", ALL, "7", "no build in CI run 7"),
+                    ("7", "vox", "", "incomplete build in CI run 7"),
+                    ("7", "vox-doc-pipeline", "", "incomplete build in CI run 7"),
+                ] {
+                    for event in ["push", "pull_request"] {
+                        let got = run(event, runs, files, bad, "0");
+                        assert!(got.passed && !got.ready, "{why}");
+                        assert_eq!(got.said, format!("vox: built here ({why})"));
+                        assert_eq!(got.calls.last().unwrap(), BUILD);
+                        let builds = got.calls.iter().filter(|c| c.starts_with("cargo"));
+                        assert_eq!(builds.count(), 1, "{:?}", got.calls);
+                        assert!(!run(event, runs, files, bad, "1").passed, "failed build");
+                    }
+                }
+            }
+
+            #[test]
+            fn docs_build_wiring() {
+                let doc = parse(DOCS);
+                let rights = |v: &serde_yaml::Value| -> Vec<String> {
+                    let all = v["permissions"].as_mapping().unwrap().iter();
+                    all.map(|(k, v)| format!("{}: {}", k.as_str().unwrap(), v.as_str().unwrap()))
+                        .collect()
+                };
+                assert_eq!(rights(&doc), ["contents: read"]);
+                assert_eq!(
+                    rights(&doc["jobs"]["docs-quality"]),
+                    ["contents: read", "pull-requests: write", "actions: read"]
+                );
+                let ci = parse(CI);
+                let upload = step(&ci["jobs"]["build"], "Upload vox CLI and tools");
+                let with = &upload["with"];
+                assert_eq!(with["name"].as_str(), Some("vox-cli-bin-${{ github.sha }}"));
+                let paths: Vec<_> = with["path"].as_str().unwrap().lines().collect();
+                for tool in ["target/debug/vox", "target/debug/vox-doc-pipeline"] {
+                    assert!(paths.contains(&tool), "{tool}");
+                }
+            }
+        }
+
         /// The real scripts behind the split into `build`, `linux` and `tests`.
         mod one_build {
             use super::*;
@@ -3393,45 +3553,85 @@ mod queue_scope {
                 (status.success(), text.trim().to_string())
             }
 
-            const NAMES: [&str; 6] = ["BUILD", "LINUX", "TESTS", "RUN_TESTS", "UI", "GUI_RUST"];
+            const NAMES: [&str; 7] = [
+                "BUILD",
+                "COMPILE",
+                "LINUX",
+                "TESTS",
+                "RUN_TESTS",
+                "UI",
+                "GUI_RUST",
+            ];
             /// (values for `NAMES`, may the PR merge?)
-            const GATE_CASES: [([&str; 6], bool); 22] = {
+            const GATE_CASES: [([&str; 7], bool); 33] = {
                 const OK: &str = "success";
                 [
-                    ([OK, OK, OK, "true", OK, OK], true),
-                    ([OK, OK, "skipped", "false", OK, OK], true),
-                    (["failure", OK, OK, "true", OK, OK], false),
-                    (["cancelled", OK, OK, "true", OK, OK], false),
-                    (["skipped", OK, "skipped", "false", OK, OK], false),
-                    (["", OK, "skipped", "false", OK, OK], false),
-                    ([OK, "failure", OK, "true", OK, OK], false),
-                    ([OK, "cancelled", OK, "true", OK, OK], false),
-                    ([OK, "skipped", OK, "true", OK, OK], false),
-                    ([OK, OK, "skipped", "true", OK, OK], false),
-                    ([OK, OK, "failure", "true", OK, OK], false),
-                    ([OK, OK, "cancelled", "true", OK, OK], false),
-                    ([OK, OK, OK, "false", OK, OK], false),
-                    ([OK, OK, "failure", "false", OK, OK], false),
-                    ([OK, OK, OK, "", OK, OK], false),
-                    ([OK, OK, "skipped", "", OK, OK], false),
-                    ([OK, OK, "skipped", "no", OK, OK], false),
-                    ([OK, OK, OK, "true", "failure", OK], false),
-                    ([OK, OK, OK, "true", "skipped", OK], false),
-                    ([OK, OK, OK, "true", OK, "failure"], false),
-                    ([OK, OK, OK, "true", OK, "cancelled"], false),
-                    ([OK, OK, OK, "true", OK, "skipped"], false),
+                    ([OK, "true", OK, OK, "true", OK, OK], true),
+                    ([OK, "true", OK, "skipped", "false", OK, OK], true),
+                    (["failure", "true", OK, OK, "true", OK, OK], false),
+                    (["cancelled", "true", OK, OK, "true", OK, OK], false),
+                    (["skipped", "true", OK, "skipped", "false", OK, OK], false),
+                    (["", "true", OK, "skipped", "false", OK, OK], false),
+                    ([OK, "true", "failure", OK, "true", OK, OK], false),
+                    ([OK, "true", "cancelled", OK, "true", OK, OK], false),
+                    ([OK, "true", "skipped", OK, "true", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "true", OK, OK], false),
+                    ([OK, "true", OK, "failure", "true", OK, OK], false),
+                    ([OK, "true", OK, "cancelled", "true", OK, OK], false),
+                    ([OK, "true", OK, OK, "false", OK, OK], false),
+                    ([OK, "true", OK, "failure", "false", OK, OK], false),
+                    ([OK, "true", OK, OK, "", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "", OK, OK], false),
+                    ([OK, "true", OK, "skipped", "no", OK, OK], false),
+                    ([OK, "true", OK, OK, "true", "failure", OK], false),
+                    ([OK, "true", OK, OK, "true", "skipped", OK], false),
+                    ([OK, "true", OK, OK, "true", OK, "failure"], false),
+                    ([OK, "true", OK, OK, "true", OK, "cancelled"], false),
+                    ([OK, "true", OK, OK, "true", OK, "skipped"], false),
+                    // Nothing to compile: `linux` and the tests must both be skipped.
+                    ([OK, "false", "skipped", "skipped", "false", OK, OK], true),
+                    ([OK, "false", OK, "skipped", "false", OK, OK], false),
+                    ([OK, "false", "failure", "skipped", "false", OK, OK], false),
+                    (
+                        [OK, "false", "cancelled", "skipped", "false", OK, OK],
+                        false,
+                    ),
+                    ([OK, "false", "skipped", OK, "true", OK, OK], false),
+                    ([OK, "false", "skipped", "skipped", "true", OK, OK], false),
+                    ([OK, "", OK, OK, "true", OK, OK], false),
+                    ([OK, "", "skipped", "skipped", "false", OK, OK], false),
+                    ([OK, "no", OK, OK, "true", OK, OK], false),
+                    ([OK, "no", "skipped", "skipped", "false", OK, OK], false),
+                    ([OK, "true", "skipped", "skipped", "false", OK, OK], false),
                 ]
             };
 
-            fn wrong_gate_answers(script: &str) -> Vec<[&'static str; 6]> {
+            /// (result of `metal`, is it due?, may the PR merge?), with every other job green.
+            const METAL_CASES: [(&str, &str, bool); 8] = [
+                ("skipped", "false", true),
+                ("success", "true", true),
+                ("skipped", "true", false),
+                ("failure", "true", false),
+                ("cancelled", "true", false),
+                ("failure", "false", false),
+                ("skipped", "", false),
+                ("", "", false),
+            ];
+
+            fn wrong_gate_answers(script: &str) -> Vec<Vec<&'static str>> {
                 let dir = tempfile::tempdir().unwrap();
-                GATE_CASES
-                    .iter()
-                    .filter(|(values, merge)| {
-                        let env: Vec<_> = NAMES.into_iter().zip(*values).collect();
+                let (green, _) = GATE_CASES[0];
+                let not_due = GATE_CASES.map(|(values, merge)| (values, "skipped", "false", merge));
+                let metal = METAL_CASES.map(|(result, due, merge)| (green, result, due, merge));
+                not_due
+                    .into_iter()
+                    .chain(metal)
+                    .filter(|(values, result, due, merge)| {
+                        let mut env: Vec<_> = NAMES.into_iter().zip(*values).collect();
+                        env.extend([("METAL", *result), ("METAL_DUE", *due)]);
                         run(dir.path(), script, &env).0 != *merge
                     })
-                    .map(|(values, _)| *values)
+                    .map(|(values, result, due, _)| [&values[..], &[result, due]].concat())
                     .collect()
             }
 
@@ -3440,14 +3640,18 @@ mod queue_scope {
                 let doc = parse(CI);
                 let step = &doc["jobs"]["gate"]["steps"][0];
                 let env = step["env"].as_mapping().unwrap();
-                assert_eq!(env.len(), NAMES.len());
-                for (name, value) in NAMES.into_iter().zip([
+                let names = NAMES.into_iter().chain(["METAL", "METAL_DUE"]);
+                assert_eq!(env.len(), NAMES.len() + 2);
+                for (name, value) in names.zip([
                     "build.result",
+                    "build.outputs.compile",
                     "linux.result",
                     "tests.result",
                     "build.outputs.run_tests",
                     "ui.result",
                     "gui-rust.result",
+                    "metal.result",
+                    "build.outputs.metal",
                 ]) {
                     let value = format!("${{{{ needs.{value} }}}}");
                     assert_eq!(env[name].as_str(), Some(value.as_str()));
@@ -3457,10 +3661,324 @@ mod queue_scope {
 
                 // Every line that can fail the gate is needed.
                 let checks: Vec<&str> = script.lines().filter(|l| l.contains("exit 1")).collect();
-                assert_eq!(checks.len(), 6);
+                assert_eq!(checks.len(), 8);
                 for check in checks {
                     let without = script.replacen(check, "", 1);
                     assert!(!wrong_gate_answers(&without).is_empty(), "{check}");
+                }
+            }
+
+            const SCOPE: &str = "Does a crate read the changed files?";
+            const MAP: &str = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../vox-cli-ci/src/reader_map.rs"
+            );
+            const MAP_IN_REPO: &str = "crates/vox-cli-ci/src/reader_map.rs";
+
+            /// A step script of `build` that keeps its files in `tmp`.
+            fn build_script(name: &str, tmp: &Path) -> String {
+                let doc = parse(CI);
+                let step = step(&doc["jobs"]["build"], name);
+                assert_eq!(step["shell"].as_str(), Some("bash"));
+                let script = step["run"].as_str().unwrap();
+                script.replace("/tmp/", &format!("{}/", tmp.display()))
+            }
+
+            /// The answer of the real script when `git diff` prints `changed` and exits `code`.
+            fn scope(dir: &Path, changed: &[&str], code: i32, event: &str) -> String {
+                use std::os::unix::fs::PermissionsExt;
+                let bin = dir.join("bin");
+                std::fs::create_dir_all(&bin).unwrap();
+                let list: String = changed.iter().map(|c| format!("{c}\n")).collect();
+                std::fs::write(dir.join("list"), list).unwrap();
+                let fake = format!("#!/bin/bash\ncat '{}/list'\nexit {code}\n", dir.display());
+                std::fs::write(bin.join("git"), fake).unwrap();
+                let mode = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(bin.join("git"), mode).unwrap();
+                let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+                let env = [("PATH", &*path), ("BASE_SHA", "base"), ("EVENT", event)];
+                let (passed, output) = run(dir, &build_script(SCOPE, dir), &env);
+                assert!(passed, "{changed:?}");
+                output
+            }
+
+            fn dir_with_map() -> tempfile::TempDir {
+                let dir = tempfile::tempdir().unwrap();
+                let map = dir.path().join(MAP_IN_REPO);
+                std::fs::create_dir_all(map.parent().unwrap()).unwrap();
+                std::fs::copy(MAP, map).unwrap();
+                dir
+            }
+
+            fn names_without_readers() -> Vec<&'static str> {
+                let rows = vox_cli_ci::reader_map::ROWS.iter();
+                rows.filter(|(key, readers, _)| readers.is_empty() && !key.contains('/'))
+                    .map(|(key, _, _)| *key)
+                    .collect()
+            }
+
+            /// The script reads `reader_map.rs` as text, before `vox` exists.
+            #[test]
+            fn scope_step_agrees_with_the_reader_map() {
+                use std::collections::BTreeMap;
+                let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+                let mut names: BTreeMap<String, BTreeMap<bool, String>> = BTreeMap::new();
+                for file in bash(&root, "git -c core.quotepath=off ls-files", &[]).lines() {
+                    let unread = vox_cli_ci::reader_map::row_for(file)
+                        .is_some_and(|(key, readers, _)| readers.is_empty() && !key.contains('/'));
+                    let name = file.split('/').next().unwrap().to_string();
+                    names.entry(name).or_default().insert(unread, file.into());
+                }
+                let dir = dir_with_map();
+                let mut skipped = 0;
+                for (name, files) in &names {
+                    // The script sees only the first part of a path.
+                    assert_eq!(files.len(), 1, "{name}: some files have readers: {files:?}");
+                    let (unread, file) = files.first_key_value().unwrap();
+                    let wanted = format!("compile={}", !unread);
+                    assert_eq!(
+                        scope(dir.path(), &[file], 0, "pull_request"),
+                        wanted,
+                        "{file}"
+                    );
+                    skipped += usize::from(*unread);
+                }
+                assert!(skipped > 5 && skipped < names.len(), "{skipped}");
+            }
+
+            #[test]
+            fn scope_step_compiles_unless_it_is_certain() {
+                let dir = dir_with_map();
+                let dir = dir.path();
+                let (yes, no, pr) = ("compile=true", "compile=false", "pull_request");
+                let planning = ".planning/a.md";
+                let all = names_without_readers();
+                assert_eq!(scope(dir, &all, 0, pr), no);
+                assert_eq!(scope(dir, &[planning, ".planning/b/c.md"], 0, pr), no);
+                for changed in [
+                    &[planning, "docs/a.md"][..],
+                    &["docs/a.md", planning],
+                    &["never-listed/a.md"],
+                    &["docs/.planning/a.md"],
+                    &[".planning2/a.md"],
+                    &["*"],
+                    &["\".planning/a\\nb\""], // git quotes a name with a line break
+                    &[],
+                ] {
+                    assert_eq!(scope(dir, changed, 0, pr), yes, "{changed:?}");
+                }
+                // A long list whose first name decides.
+                let mut long = vec!["docs/a.md"];
+                long.resize(20_000, planning);
+                assert_eq!(scope(dir, &long, 0, pr), yes);
+
+                assert_eq!(scope(dir, &[planning], 1, pr), yes, "git failed");
+                assert_eq!(scope(dir, &[planning], 0, "merge_group"), yes);
+                std::fs::write(dir.join(MAP_IN_REPO), "pub const ROWS: &[Row] = &[];\n").unwrap();
+                assert_eq!(scope(dir, &[planning], 0, pr), yes, "no row");
+                std::fs::remove_file(dir.join(MAP_IN_REPO)).unwrap();
+                assert_eq!(scope(dir, &[planning], 0, pr), yes, "no map");
+            }
+
+            /// With real git: both names of a moved file count, and an unknown base compiles.
+            #[test]
+            fn scope_step_reads_the_real_diff() {
+                let answer = |before: &str, after: &str, base: Option<&str>| {
+                    let copy = format!(
+                        "mkdir -p crates/vox-cli-ci/src; cp '{MAP}' {MAP_IN_REPO}\n{before}"
+                    );
+                    // `Repo` changes README in both commits; undo that.
+                    let repo = Repo::new(&copy, &format!("put README x\n{after}"));
+                    let real = repo.base();
+                    let env = [
+                        ("BASE_SHA", base.unwrap_or(&real)),
+                        ("EVENT", "pull_request"),
+                    ];
+                    let script = build_script(SCOPE, repo.0.path());
+                    run(&repo.0.path().join("repo"), &script, &env)
+                };
+                let is = |compile: bool| (true, format!("compile={compile}"));
+                let planning = "put .planning/a.md x";
+                assert_eq!(answer("", planning, None), is(false));
+                assert_eq!(answer("", planning, Some("")), is(true));
+                assert_eq!(answer("", planning, Some(&"1".repeat(40))), is(true));
+                let text = "'the same long line in both commits'";
+                assert_eq!(
+                    answer(
+                        &format!("put crates/a.rs {text}"),
+                        "mkdir .planning; mv crates/a.rs .planning/a.rs",
+                        None
+                    ),
+                    is(true)
+                );
+            }
+
+            #[test]
+            fn build_skips_only_what_compiles_when_nothing_reads_the_change() {
+                let doc = parse(CI);
+                let steps = doc["jobs"]["build"]["steps"].as_sequence().unwrap();
+                let label = |s: &serde_yaml::Value| -> String {
+                    let text = s["name"].as_str().or(s["uses"].as_str()).unwrap();
+                    text.split('@').next().unwrap().to_string()
+                };
+                let at = |name: &str| steps.iter().position(|s| label(s) == name).unwrap();
+                assert_eq!(at(SCOPE), at("Retry actions/checkout") + 1);
+                assert_eq!(steps[at(SCOPE)]["id"].as_str(), Some("scope"));
+                assert!(steps[at(SCOPE)]["if"].is_null());
+                let skipped: Vec<String> = steps
+                    .iter()
+                    .filter(|s| {
+                        let cond = s["if"].as_str().unwrap_or_default();
+                        cond.ends_with("steps.scope.outputs.compile != 'false'")
+                    })
+                    .map(label)
+                    .collect();
+                assert_eq!(
+                    skipped,
+                    [
+                        "./.github/actions/install-linux-system-deps",
+                        "Swatinem/rust-cache",
+                        "Build vox CLI and the tools CI runs",
+                        "Upload vox CLI and tools",
+                        "Affected crates",
+                        "Shadow plan (recording only)",
+                        "Upload shadow plan",
+                        "Generated files out of date?",
+                    ]
+                );
+            }
+
+            /// The licence rules have no reader in Rust, but cargo-deny reads them.
+            #[test]
+            fn cargo_deny_still_runs_when_nothing_is_compiled() {
+                let dir = dir_with_map();
+                let fake = "#!/bin/sh\n[ \"$1\" = deny ] && touch called\n";
+                let path = crate::path_with_fake_cargo(dir.path(), fake);
+                let name = "cargo-deny licenses/bans/sources (dependency changes only)";
+                let script = build_script(name, dir.path());
+                for (changed, called) in [
+                    (vec![".planning/a.md"], false),
+                    (names_without_readers(), true),
+                ] {
+                    let answer = scope(dir.path(), &changed, 0, "pull_request");
+                    assert_eq!(answer, "compile=false");
+                    assert!(run(dir.path(), &script, &[("PATH", &path)]).0);
+                    assert_eq!(dir.path().join("called").exists(), called, "{changed:?}");
+                }
+            }
+
+            /// These packages are not in the workspace, and no other PR check runs them.
+            #[test]
+            fn packages_outside_the_workspace_are_checked_when_they_change() {
+                const SHIM: &str = "--manifest-path crates/vox-cargo-shim/Cargo.toml";
+                let doc = parse(CI);
+                let (clippy, test) = (
+                    format!("cargo clippy {SHIM} --all-targets -- -D warnings"),
+                    format!("cargo test {SHIM}"),
+                );
+                let ui = ["pnpm/action-setup@", "actions/setup-node@"];
+                for (job, filter, output, name, folder, setup, commands, files) in [
+                    (
+                        "ui",
+                        "UI changed?",
+                        "vscode",
+                        "VS Code extension",
+                        Some("apps/editor/vox-vscode"),
+                        &ui[..],
+                        &["npm ci", "npm run compile", "npm run lint"][..],
+                        &[
+                            "apps/editor/vox-vscode/src/a.ts",
+                            "contracts/mcp/tool-registry.canonical.yaml",
+                            "crates/vox-orchestrator-mcp/src/tool_aliases.rs",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "ui",
+                        "UI changed?",
+                        "visualizer",
+                        "Visualizer",
+                        Some("apps/experimental/visualizer"),
+                        &ui[..],
+                        &[
+                            "pnpm install --frozen-lockfile",
+                            "pnpm run build",
+                            "pnpm run test:ingest",
+                        ][..],
+                        &[
+                            "apps/experimental/visualizer/src/a.ts",
+                            ".github/workflows/ci.yml",
+                        ][..],
+                    ),
+                    (
+                        "gui-rust",
+                        "vox-gui inputs changed?",
+                        "shim",
+                        "Cargo shim",
+                        None,
+                        &["./.github/actions/setup-rust"][..],
+                        &[&*clippy, &*test][..],
+                        &[
+                            "crates/vox-cargo-shim/src/main.rs",
+                            "crates/vox-build-queue/src/lib.rs",
+                            "rust-toolchain.toml",
+                        ][..],
+                    ),
+                ] {
+                    assert!(needs(&doc["jobs"]["gate"]).contains(&job));
+                    let job = &doc["jobs"][job];
+                    let filter = step(job, filter);
+                    let wanted = format!(
+                        "steps.{}.outputs.{output} == 'true'",
+                        filter["id"].as_str().unwrap()
+                    );
+
+                    let check = step(job, name);
+                    assert_eq!(check["if"].as_str(), Some(&*wanted));
+                    assert_eq!(check["working-directory"].as_str(), folder, "{name}");
+                    assert!(check["continue-on-error"].is_null(), "{name}");
+                    assert!(check["timeout-minutes"].as_u64().unwrap() <= 8, "{name}");
+                    let lines: Vec<&str> = check["run"].as_str().unwrap().lines().collect();
+                    assert_eq!(lines, commands, "{name}");
+                    let before = job["steps"].as_sequence().unwrap().iter();
+                    let before: Vec<_> = before.take_while(|s| *s != check).collect();
+                    for tool in setup {
+                        let uses = |s: &&&serde_yaml::Value| {
+                            s["uses"].as_str().is_some_and(|u| u.starts_with(tool))
+                        };
+                        let tool_step = before.iter().find(uses).unwrap();
+                        assert!(
+                            tool_step["if"].as_str().unwrap().contains(&wanted),
+                            "{tool}"
+                        );
+                    }
+
+                    // The real filter script. Every `Repo` changes README.
+                    let script = filter["run"].as_str().unwrap();
+                    let answer = |after: &str, base: Option<&str>| {
+                        let repo = Repo::new("", after);
+                        let real = repo.base();
+                        let script =
+                            script.replace("/tmp/", &format!("{}/", repo.0.path().display()));
+                        let env = [("BASE_SHA", base.unwrap_or(&real))];
+                        let (passed, out) = run(&repo.0.path().join("repo"), &script, &env);
+                        assert!(passed);
+                        let line = out
+                            .lines()
+                            .find_map(|l| l.strip_prefix(&*format!("{output}=")));
+                        line.unwrap().to_string()
+                    };
+                    for file in files {
+                        assert_eq!(answer(&format!("put {file} x"), None), "true", "{file}");
+                    }
+                    assert_eq!(answer("put docs/a.md x", None), "false", "{name}");
+                    assert_eq!(answer("", Some("HEAD")), "false", "{name}: no change");
+                    assert_eq!(answer("", Some("")), "true", "{name}: no base");
+                    assert_eq!(
+                        answer("", Some(&"1".repeat(40))),
+                        "true",
+                        "{name}: unknown base"
+                    );
                 }
             }
 

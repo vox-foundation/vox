@@ -156,6 +156,22 @@ export async function encodeShot(
   return records;
 }
 
+/** A `retired-*` shot has no panel left to capture; its committed images stay as they are. */
+export const isRetired = (shot) => shot.state?.startsWith('retired-') ?? false;
+
+/** The existing HD asset records of a retired shot, so a full re-encode does not drop them. */
+export function retiredAssetRecords(shot, assets = {}) {
+  return Object.fromEntries(
+    shot.themes.flatMap((theme) =>
+      shot.outputs.map((width) => {
+        const rel = `${HD_REL}/${shot.id}-${theme}-${width}.webp`;
+        if (!assets[rel]) throw new Error(`retired shot ${shot.id}: no committed asset record for ${rel}`);
+        return [rel, assets[rel]];
+      }),
+    ),
+  );
+}
+
 /** The manifest is authored text: a tour path must be a relative `.webp` that stays inside a tour root. */
 function assertSafeTourPath(outRoot, rel) {
   const abs = resolve(outRoot, String(rel));
@@ -268,6 +284,7 @@ async function encodeOnly(ids, capturesDir) {
   for (const id of ids) {
     const shot = byId.get(id);
     if (!shot) throw new Error(`--only ${id}: no such shot in shots[] (have: ${[...byId.keys()]})`);
+    if (isRetired(shot)) continue;
     Object.assign(manifest.assets, await encodeShot(shot, manifest.capture, capturesDir));
   }
   for (const tour of manifest.animated_tours ?? []) {
@@ -312,9 +329,10 @@ async function main() {
 
   // 1. Every manifest shot x theme x output, cut from its 2880x1800 master.
   for (const shot of existingManifest.shots) {
-    for (const [rel, rec] of Object.entries(
-      await encodeShot(shot, existingManifest.capture, capturesDir),
-    )) {
+    const records = isRetired(shot)
+      ? retiredAssetRecords(shot, existingManifest.assets)
+      : await encodeShot(shot, existingManifest.capture, capturesDir);
+    for (const [rel, rec] of Object.entries(records)) {
       assetsByRel.set(rel, rec);
     }
   }

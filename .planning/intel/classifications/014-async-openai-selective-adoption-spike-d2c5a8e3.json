@@ -1,5 +1,5 @@
 {
-  "source_path": "/Users/brbrainerd/dev/vox/docs/src/adr/014-async-openai-selective-adoption-spike.md",
+  "source_path": "/workspace/dev/vox/docs/src/adr/014-async-openai-selective-adoption-spike.md",
   "type": "ADR",
   "confidence": "high",
   "manifest_override": true,

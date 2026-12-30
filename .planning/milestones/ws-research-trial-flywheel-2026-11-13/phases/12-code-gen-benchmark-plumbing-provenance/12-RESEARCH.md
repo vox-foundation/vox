@@ -415,7 +415,7 @@ Mock::given(method("POST")).and(path("/v1/chat/completions"))
 
 | Dependency | Required By | Available | Version | Fallback |
 |------------|------------|-----------|---------|----------|
-| cargo (broker shim) | all builds/tests | ✓ | `/Users/brbrainerd/.vox/build-broker/bin/cargo` | — |
+| cargo (broker shim) | all builds/tests | ✓ | `/workspace/.vox/build-broker/bin/cargo` | — |
 | `vox` binary (verifier) | eval-corpus E2E, binary hash | ✓ | `target/debug/vox`, `target/release/vox` (163,522,240 bytes, Oct 10 02:56) | build via broker |
 | Ollama | optional MENS/GGUF host | ✓ | `/opt/homebrew/bin/ollama` | — |
 | A trained MENS run | `mens/*` E2E | ✗ | `mens/runs/` contains only `logs` | hermetic wiremock + synthetic run dir fixtures |

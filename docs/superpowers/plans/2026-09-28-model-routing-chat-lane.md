@@ -190,7 +190,7 @@ If `McpChatModelResolution` has no `complexity` field, or its type is not `u8`, 
 
 - [ ] **Step 3: Run to verify failure; save the output**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::select::tests::scorer_ > target/chat-lane-red-a.txt 2>&1; tail -20 target/chat-lane-red-a.txt; timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- model_route_policy::resolve::tests::chat_lane > target/chat-lane-red-b.txt 2>&1; tail -20 target/chat-lane-red-b.txt`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::select::tests::scorer_ > target/chat-lane-red-a.txt 2>&1; tail -20 target/chat-lane-red-a.txt; timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- model_route_policy::resolve::tests::chat_lane > target/chat-lane-red-b.txt 2>&1; tail -20 target/chat-lane-red-b.txt`
 Expected: `scorer_excludes_a_flagship_on_cost_first_axes`, `..._on_balanced_axes` and `chat_lane_does_not_pick_a_flagship_on_default_axes` FAIL (the cheaper flagship wins); `scorer_allows_a_flagship_on_quality_first_axes` and `scorer_falls_back_...` pass. If the two chat-lane and cost-first tests already pass, the fixture is not making the flagship win: STOP and report the scores you can see, do not proceed.
 
 - [ ] **Step 4: Implement** — in `select_via_scorer`, replace the single `registry.best_for_with_filter(...)` call:
@@ -233,7 +233,7 @@ with
 
 - [ ] **Step 5: Run to verify pass**
 
-Run: `cd /Users/brbrainerd/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::select 2>&1 | tail -20; timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- model_route_policy 2>&1 | tail -20`
+Run: `cd /workspace/dev/vox && timeout 1500s cargo test -p vox-orchestrator --lib -- models::select 2>&1 | tail -20; timeout 1500s cargo test -p vox-orchestrator-mcp --lib -- model_route_policy 2>&1 | tail -20`
 Expected: all pass, including every pre-existing `select` and `model_route_policy` test. If a pre-existing test fails, STOP and name it with the assertion.
 
 - [ ] **Step 6: Mutation proof** — change `let no_flagship = intent.axes.intelligence < 50;` to `let no_flagship = false;`, run the Step 3 commands into `target/chat-lane-mutant.txt`, confirm the three tests named in Step 3 FAIL, restore, confirm `git diff` shows only the Step 4 edit and the tests.

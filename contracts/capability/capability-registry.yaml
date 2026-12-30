@@ -3181,7 +3181,7 @@ curated:
   parameters: null
 - id: cli.ci.compile-matrix
   title: Ci Compile-matrix
-  description_human: CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo (matches compile-matrix workflow)
+  description_human: CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo
   description_model: null
   intent_tags: []
   side_effect_class: spawns_process

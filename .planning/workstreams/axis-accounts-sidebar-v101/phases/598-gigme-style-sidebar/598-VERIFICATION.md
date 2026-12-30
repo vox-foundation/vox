@@ -1,6 +1,6 @@
 ---
 phase: "598"
-name: "Gigme-Style Sidebar"
+name: "external-booking-app-Style Sidebar"
 status: passed
 verified: 2026-12-06
 requirements: [SIDE-01, SIDE-02, SIDE-03, SIDE-04, SIDE-05, E2E-01]
@@ -16,7 +16,7 @@ requirements: [SIDE-01, SIDE-02, SIDE-03, SIDE-04, SIDE-05, E2E-01]
 4. **Vitest layout + persistence + contrast + App suites:**
    - `Sidebar.test.tsx` (30/30), `Sidebar.branding.test.tsx` (3/3), `Sidebar.landmarks.test.tsx` (2/2), `AppShell.narrow.test.tsx` (2/2), `AppShell.test.tsx` (4/4), `shellPersistence.test.ts` (2/2), `contrast.test.ts` (16/16) — **7/7 files, 59/59 tests passed**.
    - `App.test.tsx` — **1/1 file, 35/35 tests passed**.
-5. **Playwright E2E (`chromium`):** `/opt/homebrew/bin/timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/sidebar-gigme.spec.ts e2e/axis-brand.spec.ts --project=chromium` — **8/8 tests passed** (`8.2s`).
+5. **Playwright E2E (`chromium`):** `/opt/homebrew/bin/timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/sidebar-external-booking-app.spec.ts e2e/axis-brand.spec.ts --project=chromium` — **8/8 tests passed** (`8.2s`).
 6. **TypeScript (`tsc --noEmit`):** 0 errors in Phase 598 files; 2 pre-existing errors in unrelated dirty `src/components/CommandCatalogForm.tsx` (`lines 28, 81`).
 
 ## Requirement Coverage

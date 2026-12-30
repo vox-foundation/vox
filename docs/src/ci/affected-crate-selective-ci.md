@@ -39,6 +39,8 @@ The PR broke a crate that depends on the change only indirectly. The failed test
 
 An empty list of changed paths also selects the whole workspace: it means that the change is unknown.
 
+A PR that changes only top-level paths without readers, such as `.planning/**`, compiles nothing: the `scope` step of the `build` job decides this from the reader map, and the `linux` and `tests` jobs are skipped. The merge queue skips nothing, so checks that look at every file, such as line endings, still run before the merge.
+
 Other workflows and contracts have no special rule: they select their readers. The nightly run still tests the whole workspace, so it also catches a reader that the map does not list.
 
 ### Adding a row to the reader map
@@ -76,6 +78,7 @@ The "Affected crates" step writes the final cargo arguments to the GitHub job st
 - A line that is there but empty means that nothing is selected. Clippy and the test shards are then skipped, and the required check still reports success.
 - Every diff that feeds a decision uses `--no-renames`, so a moved file counts at its old and its new path.
 - The `ui` and `gui-rust` jobs start without waiting for `build`, so each has its own filter. `ci_workflow_contract` keeps the `gui-rust` filter in step with the reader map.
+- The `metal` job (macOS) runs unless `build` reports `metal=false`. A missing answer counts as due, and the required check accepts a skipped job only with that explicit `false`. The same test keeps its filter in step with the reader map.
 
 Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 

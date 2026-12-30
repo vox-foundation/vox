@@ -105,7 +105,8 @@ jobs:
 
       - name: Recapture, re-encode and re-stamp the tour
         if: steps.drift.outputs.drift == 'true'
-        run: ./target/debug/vox run scripts/docs/refresh-axis-tour.vox
+        # --interp: the default "auto" mode took this script for an app and tried to bundle it.
+        run: ./target/debug/vox run --interp scripts/docs/refresh-axis-tour.vox
 
       - name: Stage screenshots only and open draft PR (never auto-merge)
         if: steps.drift.outputs.drift == 'true'

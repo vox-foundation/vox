@@ -58,7 +58,7 @@ fn compile_to_ts(src: &str, label: &str) -> Vec<(String, String)> {
 /// The main test: for every `.vox` file in `examples/golden-ts/`, emit TS and verify
 /// that `tsc --noEmit` succeeds.
 #[test]
-#[ignore = "requires node/npx in PATH; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_typecheck_test -- --ignored --nocapture — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "runs in ts-emit-noemit.yml; requires node/npx in PATH; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_typecheck_test -- --ignored --nocapture — owner: integration-tests sunset: 2027-06-30"]
 fn all_golden_fixtures_emit_valid_typescript() {
     let scratch = ts_scratch_dir();
     let golden_dir = golden_ts_dir();
@@ -182,7 +182,7 @@ fn all_golden_fixtures_emit_valid_typescript() {
 /// emitted admin output. See docs/superpowers/antigravity-handoff-ledger.md §C
 /// AGH-0005.
 #[test]
-#[ignore = "requires node/npx in PATH; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_typecheck_test -- --ignored --nocapture — owner: integration-tests sunset: 2026-12-31"]
+#[ignore = "runs in ts-emit-noemit.yml; requires node/npx in PATH; run explicitly with: cargo test -p vox-integration-tests --test ts_emit_typecheck_test -- --ignored --nocapture — owner: integration-tests sunset: 2027-06-30"]
 fn admin_output_typechecks_when_gated() {
     use vox_compiler::hir::nodes::DefId;
     use vox_compiler::hir::{HirModule, HirTable, HirTableField, HirType};

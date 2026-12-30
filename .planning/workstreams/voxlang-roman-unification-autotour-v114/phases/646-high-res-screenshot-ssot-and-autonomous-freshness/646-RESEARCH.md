@@ -4,7 +4,7 @@ name: high-res-screenshot-ssot-and-autonomous-freshness
 researched: 2026-12-18
 domain: docs screenshots (Playwright capture -> sharp encode -> BLAKE3 manifest -> Astro/README consumers -> hosted-CI refresh)
 confidence: HIGH (measurements taken this session against the worktree, origin/main and live voxlang.org)
-worktree: /Users/brbrainerd/dev/vox-wt-frontpage (branch docs/frontpage-story, PR #827)
+worktree: /workspace/dev/vox-wt-frontpage (branch docs/frontpage-story, PR #827)
 requirements: [SHOT-01, SHOT-02, SHOT-03, SHOT-04, SHOT-05]
 ---
 
@@ -51,7 +51,7 @@ The real problems are elsewhere:
 - **GUI visual policy:** screenshots must come from deterministic Playwright with mock IPC, a frozen clock and reduced motion. No real user data.
 - **Cross-repo:** `crates/vox-gui/README.md` is mirrored to `vox-foundation/vox-axis` with repo-relative `assets/screens|tours|diagrams/...` paths. Any rename must keep those paths resolving in the satellite repo (AGENTS.md §Multi-Repository Federation).
 - **Lean verification:** `cargo check -p vox-cli-ci` plus targeted `cargo nextest run -p vox-cli-ci gui_tour_parity`. No workspace-wide runs.
-- **Worktree only:** never touch `/Users/brbrainerd/dev/vox` (another session is mid-merge there).
+- **Worktree only:** never touch `/workspace/dev/vox` (another session is mid-merge there).
 
 <phase_requirements>
 ## Phase Requirements

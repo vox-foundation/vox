@@ -18,9 +18,9 @@ created: 2026-10-19
 | Property | Value |
 |----------|-------|
 | **Framework** | Rust `cargo test` (`~/dev/vox-ops`) + `deploy/helios/vox-ops-db-setup` |
-| **Config file** | `/Users/brbrainerd/dev/vox-ops/Cargo.toml` |
-| **Quick run command** | `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` |
-| **Full suite command** | `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` |
+| **Config file** | `/workspace/dev/vox-ops/Cargo.toml` |
+| **Quick run command** | `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` |
+| **Full suite command** | `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db -p vox-ops-ingest` |
 | **Estimated runtime** | ~30 seconds |
 
 ---
@@ -29,10 +29,10 @@ created: 2026-10-19
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|--------|
-| 90-01-01 | 01 | 1 | `PGFENCE-01`, `TYPING-03` | T-90-01 | Multi-crate `vox-ops` workspace + `sqlx::FromRow` typed row models | unit | `timeout 900s cargo check --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
-| 90-01-02 | 01 | 1 | `PGFENCE-02`, `PGFENCE-03`, `PGFENCE-05`, `HELIOS-01` | T-90-02 | Three-role fenced PostgreSQL 17 DDL + SCRAM-SHA-256 setup + `t\|f\|f\|t\|f\|f\|t` vector | unit / DB | `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
-| 90-02-01 | 02 | 2 | `PGFENCE-04`, `TYPING-03` | T-90-03 | `TaxonomyValidator` + `POST /v1/logs` zero-IP collector | unit | `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-ingest` | ⬜ pending |
-| 90-02-02 | 02 | 2 | `DBAUDIT-03`, `TYPING-03` | T-90-04 | PostgreSQL `CHECK` constraint & privilege vector audit | unit | `timeout 900s cargo test --manifest-path /Users/brbrainerd/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
+| 90-01-01 | 01 | 1 | `PGFENCE-01`, `TYPING-03` | T-90-01 | Multi-crate `vox-ops` workspace + `sqlx::FromRow` typed row models | unit | `timeout 900s cargo check --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
+| 90-01-02 | 01 | 1 | `PGFENCE-02`, `PGFENCE-03`, `PGFENCE-05`, `HELIOS-01` | T-90-02 | Three-role fenced PostgreSQL 17 DDL + SCRAM-SHA-256 setup + `t\|f\|f\|t\|f\|f\|t` vector | unit / DB | `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
+| 90-02-01 | 02 | 2 | `PGFENCE-04`, `TYPING-03` | T-90-03 | `TaxonomyValidator` + `POST /v1/logs` zero-IP collector | unit | `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-ingest` | ⬜ pending |
+| 90-02-02 | 02 | 2 | `DBAUDIT-03`, `TYPING-03` | T-90-04 | PostgreSQL `CHECK` constraint & privilege vector audit | unit | `timeout 900s cargo test --manifest-path /workspace/dev/vox-ops/Cargo.toml -p vox-ops-db` | ⬜ pending |
 
 ---
 

@@ -1,22 +1,22 @@
 <!--
-  Maintaining this README & Cross-Repository Separation of Concerns (README-SYNC-MAP):
-  - Single Source of Ownership across the 4 `vox-foundation` repositories:
+  Maintaining this README & Repository Separation of Concerns (README-SYNC-MAP):
+  - Single Source of Ownership across the `vox-foundation` monorepo + private ops repo:
     1. `vox-foundation/vox/README.md` (this file): Language grammar, effect/capability algebra, VUV v2 compile-time UI engine,
        compiler/interpreter lanes (React 19 + Axum & Svelte 5 + Tauri 2), durable workflows & signed MCP harness,
        3-layer HippoRAG KB & 7-stage Scientia pipeline, pure-Rust Candle QLoRA + Apple Silicon oMLX lane,
        sandboxed Polars/Arrow stdlib, 5-shell OSC 633 PTY, Clavis/vox-crypto boundaries, and the 60-row status matrix.
-    2. `vox-foundation/vox-axis/README.md` (`crates/vox-gui/README.md`): Desktop Tauri 2 operator console,
+    2. `crates/vox-gui/README.md`: Desktop Tauri 2 operator console (Vox Axis, consolidated into the monorepo),
        all 33 catalog-generated GUI surfaces (7 self-hosted in `.vox`), `VRBS ROMA` 3D/2.5D simulator,
        `AQVAEDUCTUS` cascade, Clutch CV Flywheel, and 4 enforced WCAG theme profiles.
-    3. `vox-foundation/voxlang.org/README.md` (`docs-astro/README.md`): Public Astro 7.4 + Starlight 0.42 site,
+    3. `docs-astro/README.md`: Public Astro 7.4 + Starlight 0.42 site (consolidated into the monorepo),
        `vox-doc-pipeline` compiler-verified `.vox` doctests, W3C SKOS taxonomy, `<VoxPlayground />` (`SINGLE-DEMO-01`),
        BLAKE3-verified VoxAxis auto-tour & live CV Before/After loupe, `<VoxInsideCodex />`, and `eval.voxlang.org`.
-    4. `vox-ops/README.md`: Private OTLP/ClickHouse telemetry ingest and external spot GPU fleet adapters.
-  - Artwork & Voice Invariant: Each repository maintains its own bespoke hero image and slow 5-stop (`6.5s–7.5s`)
-    guided `.webp` tour. Never duplicate animations across repositories, and use raster `.webp`/`.png` graphics only.
+    4. `vox-ops/README.md` (private): Optional OTLP/ClickHouse telemetry ingest and external spot GPU fleet adapters.
+  - Artwork & Voice Invariant: Each surface maintains its own bespoke hero image and slow 5-stop (`6.5s–7.5s`)
+    guided `.webp` tour. Never duplicate animations across surfaces, and use raster `.webp`/`.png` graphics only.
     This repository's README hero is the `hero` shot declared in `docs-astro/src/data/tour-manifest.v1.json`
     (a live Vox Axis capture, shown at its 1x width so it is exactly 2x on DPR-2 screens); do not restore the old
-    illustrated banner. The vox-axis README keeps its own.
+    illustrated banner. `crates/vox-gui/README.md` keeps its own.
   - Status tables: strictly `Working` / `Prototype` / `Research` / `Not started`. Nothing goes above `Working`.
   - Under `SINGLE-DEMO-01` (v11.4), `docs/src/index.mdx` demonstrates multi-target projection interactively in `<VoxPlayground />`
     while `README.md` demonstrates execution and projection once in `## Code & Execution Lanes`.
@@ -40,7 +40,7 @@
     <a href="https://voxlang.org/tutorials/tut-deep-research-and-scientia/">Research &amp; Scientia</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-knowledgebase-and-openwiki/">KB &amp; OpenWiki</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/reference/ref-syntax/">Syntax</a> &nbsp;·&nbsp;
-    <a href="https://github.com/vox-foundation/vox-axis"><strong>Vox Axis GUI</strong></a> &nbsp;·&nbsp;
+    <a href="crates/vox-gui/README.md"><strong>Vox Axis GUI</strong></a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/llms.txt"><code>/llms.txt</code></a>
   </p>
 
@@ -75,7 +75,7 @@ Prefer stepping through live compiler outputs and desktop captures interactively
   </p>
 </div>
 
-**Jump to:** [Why Vox](#why-vox) · [Code & Execution Lanes](#code--execution-lanes) · [Suite Architecture & 4-Repo Split](#suite-architecture--4-repo-split) · [Tradeoffs](#tradeoffs) · [60-Row Status Matrix](#status) · [Log](#log) · [Trying It](#trying-it) · [Prior Art](#intellectual-lineage-prior-art--references)
+**Jump to:** [Why Vox](#why-vox) · [Code & Execution Lanes](#code--execution-lanes) · [Suite Architecture & Repo Split](#suite-architecture--repo-split) · [Tradeoffs](#tradeoffs) · [60-Row Status Matrix](#status) · [Log](#log) · [Trying It](#trying-it) · [Prior Art](#intellectual-lineage-prior-art--references)
 
 ---
 
@@ -144,7 +144,7 @@ fn main() {
 
 ---
 
-## Suite Architecture & 4-Repo Split
+## Suite Architecture & Repo Split
 
 The `crates/` tree comprises **142 directories**: **134 Rust Cargo crates** organized in an acyclic **6-layer DAG (`L0`–`L5`)** policed by `vox-arch-check` ([`layers.toml`](docs/src/architecture/layers.toml), `0` circular dependencies; `33` foundation crates dry-run verified for `crates.io`) plus **8 runtime `vox-plugin-skill-*` packages**:
 
@@ -165,14 +165,12 @@ The `crates/` tree comprises **142 directories**: **134 Rust Cargo crates** orga
   </p>
 </div>
 
-### Four-Repository Federation (`vox-foundation`)
+### Two-Repository Federation (`vox-foundation`)
 
 | Repository | Visibility | Owns | Explicitly Excludes |
 |:---|:---|:---|:---|
-| [**`vox-foundation/vox`**](https://github.com/vox-foundation/vox) *(here)* | Public (`Apache-2.0`) | Compiler, VUV v2, `--caps` interpreter, `1,444`-op CLI, `424`-tool MCP, `VoxDb` (`v100`), HippoRAG KB, MENS + `oMLX`, `33` `crates.io` crates, [`docs/src/`](docs/src/), and the 60-row status matrix. | 33-screen GUI visual reference (owned by `vox-axis`) and private billing/telemetry receivers (`vox-ops`). |
-| [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) ([`crates/vox-gui/`](crates/vox-gui/README.md)) | Public (`Apache-2.0`) | Tauri 2 desktop workbench: **33 `SURFACE_REGISTRY` views** (**`7` self-hosted in `.vox`**), `VRBS ROMA` simulator[^12], `AQVAEDUCTUS`, Non-Modal Doc Dock, Clutch CV receipts, and Local IPC / TOFU TLS. | Language grammar tables and compiler status rows. |
-| [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) ([`docs-astro/`](docs-astro/README.md)) | Public (`Apache-2.0`) | Astro 7.4 + Starlight 0.42 site, `vox-doc-pipeline` doctests & SKOS facets, `<VoxPlayground />`, **`BLAKE3`-verified VoxAxis auto-tour & live CV Before/After loupe**, `<VoxInsideCodex />`, and Coolify `eval.voxlang.org`. | Hand-copied CLI/MCP tables (`*.generated.md` emit from Rust source). |
-| **`vox-foundation/vox-ops`** *(private)* | Private | Optional OTLP/ClickHouse ingest (`telemetry.voxlang.org`), `Ed25519` leaderboard signing, and external spot GPU fleet brokers. | Zero compile/runtime edges into `vox` (`vox ci standalone-sovereignty`); synced via `56` `BLAKE3` schemas. |
+| [**`vox-foundation/vox`**](https://github.com/vox-foundation/vox) *(here)* | Public (`Apache-2.0`) | Compiler, VUV v2, `--caps` interpreter, `1,444`-op CLI, `424`-tool MCP, `VoxDb` (`v100`), HippoRAG KB, MENS + `oMLX`, `33` `crates.io` crates, [`crates/vox-gui/`](crates/vox-gui/README.md) (Vox Axis Tauri 2 workbench: **33 `SURFACE_REGISTRY` views**, **`7` self-hosted in `.vox`**, `VRBS ROMA` simulator[^12], `AQVAEDUCTUS`, Non-Modal Doc Dock, Clutch CV receipts, Local IPC / TOFU TLS), [`docs-astro/`](docs-astro/README.md) (Astro 7.4 + Starlight 0.42 site, `<VoxPlayground />`, `BLAKE3`-verified auto-tour, `<VoxInsideCodex />`, Coolify `eval.voxlang.org`), [`docs/src/`](docs/src/), and the 60-row status matrix. | Private billing/telemetry receivers (`vox-ops`). |
+| **`vox-foundation/vox-ops`** *(private)* | Private | Optional OTLP/ClickHouse ingest (`telemetry.voxlang.org`), `Ed25519` leaderboard signing, and external spot GPU fleet brokers. | Zero compile/runtime edges into `vox` (`vox ci standalone-sovereignty`); synced via `contracts/telemetry/`. |
 
 ---
 
@@ -250,16 +248,16 @@ Verification pass: **2026-12-09** across **134 Rust crates** (`L0`–`L5`) and *
 | SCIENTIA & publication (`vox scientia`) | Prototype | 2026-11-18 | 7-stage `arXiv.org` lifecycle (`draft` → `published`), SPDX/ORCID/DOI validation, `SHA3-256` content-bound dual-reviewer `ApprovalToken`, Nanopublication Trusty URIs, and zero-stub LaTeX `.tar.gz` bundles[^9][^14]. |
 | Socrates evidence gate | Prototype | 2026-11-18 | 3-tier NLI claim verification (`Supported`, `Contradicted`, `Abstained`) + Anti-Ouroboros synthetic-citation taint tracking + Novelty × Utility worthiness stepper (`ADR-005`). |
 | Code & symbol graph (`vox graph`) | Working | 2026-12-08 | Polyglot 7-language AST graph (`404` federated nodes, `8` cross-repo contract edges across Rust, `.vox`, TS/JS, Python, Go, SQL, Markdown) stamped with `HonestyLevel` weights + `crate-map` & `history forgotten`. |
-| Multi-repo catalog (`vox repo`, `vox catalog`) | Working | 2026-11-18 | Resolves `vox`, `vox-axis`, `voxlang.org`, `vox-ops`, and zero-footprint `--read-only` brownfield mounts (`~/.vox/repos/<id>/`). |
+| Multi-repo catalog (`vox repo`, `vox catalog`) | Working | 2026-11-18 | Resolves `vox`, optional `vox-ops`, and zero-footprint `--read-only` brownfield mounts (`~/.vox/repos/<id>/`). |
 | Polyglot Self-Healing OpenWiki (`vox ci wiki-sync`) | Prototype | 2026-11-18 | 5-layer wikis inside `openwiki:auto` fences with Tier-1 (`0` LLM token) AST blast-radius updates (`--polyglot --heal`) and Tier-2 4-gate verified prose proposals (`kb_heal_proposals`). |
 
 ### 4. Interfaces
 
 | Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Operator GUI (`vox-gui`, **Vox Axis** / Tauri 2) | Prototype | 2026-12-09 | [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) ([`crates/vox-gui/README.md`](crates/vox-gui/README.md)): **33 `SURFACE_REGISTRY` views**, **`7` self-hosted in `.vox`** (`vox ci gui-vuv-sync --check`), `<ChatCvFlywheelReceipt>` Before/After wipe loupe, Living Polychrome Rome `VRBS ROMA`[^12], Non-Modal Doc Dock, and 4 WCAG themes (`0` Axe violations). |
+| Operator GUI (`vox-gui`, **Vox Axis** / Tauri 2) | Prototype | 2026-12-09 | [`crates/vox-gui/README.md`](crates/vox-gui/README.md): **33 `SURFACE_REGISTRY` views**, **`7` self-hosted in `.vox`** (`vox ci gui-vuv-sync --check`), `<ChatCvFlywheelReceipt>` Before/After wipe loupe, Living Polychrome Rome `VRBS ROMA`[^12], Non-Modal Doc Dock, and 4 WCAG themes (`0` Axe violations). |
 | Terminal sessions (`vox term`, `vox-terminal-core`) | Prototype | 2026-12-08 | Roman Scriptorium 5-shell (`zsh`, `bash`, `fish`, `pwsh`, `nu`) `OSC 633` WebGL2 PTY (**`0.0061 ms` p50 / `0.0339 ms` p99 input-to-frame**, `4.45 MB/s` scroll, `100.0%` (`1,000/1,000`) segmentation, `271 KB` RSS at `1,000` blocks), **`!nu` structured JSON pipelines**, persistent `VoxReplSession`, and wax-seal Co-Pilot approvals. |
-| Public docs site ([voxlang.org](https://voxlang.org)) | Working | 2026-12-09 | [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) ([`docs-astro/README.md`](docs-astro/README.md)): Astro 7.4 + Starlight 0.42, Classical Roman Polychrome theme + self-hosted `Cinzel`/`EB Garamond`, `BLAKE3` auto-tour (`tour-manifest.v1.json`), live `<VoxCvBeforeAfterLoupe />`, `<VoxInsideCodex />`, `202` `VoxDiagram` SVGs, and `/llms.txt`. |
+| Public docs site ([voxlang.org](https://voxlang.org)) | Working | 2026-12-09 | [`docs-astro/README.md`](docs-astro/README.md): Astro 7.4 + Starlight 0.42, Classical Roman Polychrome theme + self-hosted `Cinzel`/`EB Garamond`, `BLAKE3` auto-tour (`tour-manifest.v1.json`), live `<VoxCvBeforeAfterLoupe />`, `<VoxInsideCodex />`, `202` `VoxDiagram` SVGs, and `/llms.txt`. |
 | Browser eval sandbox (`eval.voxlang.org`) | Working | 2026-11-10 | Stateless Coolify `/v1/eval` container running `vox run --interp --caps deterministic`. |
 | VS Code extension (`vox-vscode`) | Prototype | 2026-11-10 | [`apps/editor/vox-vscode/`](apps/editor/vox-vscode/README.md); connects to `vox lsp` (unpublished to Marketplace). |
 | Installer & updater (`voxup`, `vox upgrade`) | Prototype | 2026-11-10 | `/voxup` and `/voxup.ps1` served and smoke-tested on `voxlang.org`; build from source pre-1.0. |
@@ -304,14 +302,14 @@ Longer-horizon targets: [v1.0 release criteria](docs/src/architecture/v1-release
 
 Newest first.
 
-- **2026-12-09** (`v11.4`): Unified `voxlang.org` and the 3 public repository entrypoints under Vox Axis's **Classical Roman Polychrome** palette (`Imperial Carrara` & `Obsidian Basalt` + self-hosted `Cinzel` & `EB Garamond`), wired the **`BLAKE3`-verified live-GUI auto-tour + seeded `#view=harness-health` Pass-1/Pass-2 CV capture pipeline**, replaced `<VoxSubsystemsCarousel />` with the 6-pillar **`<VoxInsideCodex />` Roman Bento + Scriptorium Proof Well**, retired the duplicate `why_vox` frontpage clone under **`SINGLE-DEMO-01`**, and synchronized deep 6-pillar documentation across all `134` Cargo crates and `8` skill packages.
+- **2026-12-09** (`v11.4`): Unified `voxlang.org` and the monorepo entrypoint under Vox Axis's **Classical Roman Polychrome** palette (`Imperial Carrara` & `Obsidian Basalt` + self-hosted `Cinzel` & `EB Garamond`), wired the **`BLAKE3`-verified live-GUI auto-tour + seeded `#view=harness-health` Pass-1/Pass-2 CV capture pipeline**, replaced `<VoxSubsystemsCarousel />` with the 6-pillar **`<VoxInsideCodex />` Roman Bento + Scriptorium Proof Well**, retired the duplicate `why_vox` frontpage clone under **`SINGLE-DEMO-01`**, and synchronized deep 6-pillar documentation across all `134` Cargo crates and `8` skill packages.
 - **2026-12-08** (`v11.0–v11.3`): Shipped the **35-check VUV v2 compile-time UI guarantee engine** ([SSOT](docs/src/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)), **Svelte 5 runes + Tauri 2 typed `Channel<T>` IPC & `@uses` ACL codegen** (`vox-codegen`, `vox-codegen`), structural `.tsx`/`.svelte` → `.vox` lifters (`vox import-ui`, `vox import-types`), **Apple Silicon `oMLX` serving & Candle-to-MLX LoRA export** + 13-spoke `spoke-scope-policy.v1.yaml` (8 deterministic spokes blocked) + 16-suite `HeldoutFirewall`, the **Clutch-Aware 3-Stage In-Chat CV Flywheel** ([SSOT](docs/src/architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)), and **in-place `.vox` self-hosting across 7 VoxAxis surfaces** (`vox ci gui-vuv-sync`).
 - **2026-11-19** (`v9.0`): Refreshed `16:10` captures (`axeViolations: 0`), promoted `<VoxGuiTourCarousel />` above the fold, cut `10 Mbps` WAN initial load (`5,824 ms -> 319 ms`, `CLS = 0`), and verified sibling button/card alignment (`<= 2px`).
 - **2026-11-18** (`v8.1–v8.9`): Shipped interactive `.mdx` tutorials ([Deep Research & Scientia](docs/src/tutorials/tut-deep-research-and-scientia.mdx), [KB & OpenWiki](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx)), closed the 7-stage `arXiv.org` Scientia `.tar.gz` pipeline + Live KB Preflight + `+1 Wave` steering, and added the workspace-wide **Non-Modal Multi-Format Doc Dock** (`vox://open-doc`).
 - **2026-11-17** (`v7.9–v8.0`): Shipped Universal Multi-Repo Onboarding (`vox repo`), polyglot 7-language Graphify + **HippoRAG PageRank + Leiden** (`vox-search`), **5-layer Self-Healing OpenWiki** (`vox ci wiki-sync --polyglot --heal`), and 5-shell `OSC 633` PTY (`0.0061 ms` p50) + `!nu` structured pipelines.
 - **2026-11-16** (`v7.4–v7.6`): Shipped the `Off | Auto | Fast | Deep` research continuum + Socrates 3-tier NLI, `5 -> 2` **Concilium & Populi** causal swarm observatory, **Roman Scriptorium** WebGL2 `@xterm`, and `vox-build-queue` flight coalescing.
 - **2026-11-13** (`v5.6–v6.9`): Shipped calibrated `<think>` prefixes, `uv`-locked `vox-python-bridge` (`vox py`, `std.frame`), and `W-BFD` `forward_packed` / `--use-rslora` MENS QLoRA upgrades.
-- **2026-11-10** (`v6.7–v6.8`): Federated across `vox`, `vox-axis`, `voxlang.org`, and air-gapped `vox-ops`; verified `16,491 / 16,491` tests across 3 Linux CI shards (`b2ce949b4`) and `33` `crates.io` publishable crates.
+- **2026-11-10** (`v6.7–v6.8`): Initially federated across `vox`, `crates/vox-gui`, `docs-astro`, and air-gapped `vox-ops` (separate GUI/docs mirrors later consolidated into the `vox` monorepo); verified `16,491 / 16,491` tests across 3 Linux CI shards (`b2ce949b4`) and `33` `crates.io` publishable crates.
 - **2026-10-30 – 2026-11-02**: Replaced Mermaid authoring with typed `VoxDiagram` (`#681`) and moved model defaults to live `~family-latest` aliases (`#682`).
 - **2026-10-09 – 2026-10-14**: Landed `Phase 12` seeded `pass@k` & McNemar `eval-compare`, durable `VoxDbTracker` workflow replay, TOFU SPKI-pinned Remote Axis + `SessionHost` PTY (`#641`), Tantivy 0.22 `vox kb` + 4-tier quarantine (`#645`), and `/v1/eval` deterministic Coolify sandbox.
 - **2026-09-08 – 2026-10-02**: Signed `BLAKE3/HMAC` MCP tool receipts ([ADR-029](docs/src/adr/029-formal-intent.md)), SQLite hopper resource locks ([ADR-025](docs/src/adr/025-multi-agent-lock-coherence.md)), 4-state status audit ([2026-09-21](docs/src/architecture/suite-status-audit-2026-09-21.md)), and interpreter-as-sandbox convergence ([ADR-048](docs/src/adr/048-interpreter-is-the-execution-and-sandbox-tier.md)).

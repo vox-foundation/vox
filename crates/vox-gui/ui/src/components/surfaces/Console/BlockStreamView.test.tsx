@@ -138,7 +138,7 @@ describe('BlockStreamView', () => {
   it('renders cwd basename, git_branch, Pinned header badge vs Unpin toggle, and collapse/expand output', () => {
     const richBlock = {
       ...sampleBlocks[0]!,
-      cwd: '/Users/brbrainerd/dev/vox',
+      cwd: '/workspace/vox',
       git_branch: 'feat/warp-blocks',
       output: [
         { stream: 'Stdout' as const, text: '\x1b[32mline one\x1b[0m\nline two\nline three\n', ts_ms: 120 },
@@ -158,7 +158,7 @@ describe('BlockStreamView', () => {
     );
 
     expect(screen.getByText('vox')).toBeTruthy();
-    expect(screen.getByTitle('/Users/brbrainerd/dev/vox')).toBeTruthy();
+    expect(screen.getByTitle('/workspace/vox')).toBeTruthy();
     expect(screen.getByText('feat/warp-blocks')).toBeTruthy();
     expect(screen.getByText('Pinned')).toBeTruthy();
     expect(screen.getByTestId('term-block-pin-1').textContent).toBe('Unpin');

@@ -18,7 +18,7 @@ missing_artifacts:
 ## Decisions
 
 ### Added TermSecurityLevel (L1ReadOnly, L2SafeExec, L3WorkspaceWrite, L4Sys...
-Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-terminal-core/src/host.rs).
+Added `TermSecurityLevel` (`L1ReadOnly`, `L2SafeExec`, `L3WorkspaceWrite`, `L4SystemExec`, `L5AutopilotFloor`) and `TermControlMode` (`Manual`, `CoPilot`, `Autopilot`) in [`crates/vox-terminal-core/src/host.rs`](file:///workspace/dev/vox/crates/vox-terminal-core/src/host.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-01-SUMMARY.md
@@ -34,7 +34,7 @@ Enforced `TermSecurityLevel::allows_agent_command` on `BlockOrigin::Agent` submi
 ---
 
 ### Exposed term.security and term.control RPC handlers in [crates/vox-orche...
-Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///Users/brbrainerd/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
+Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestrator-d/src/term_dispatch.rs`](file:///workspace/dev/vox/crates/vox-orchestrator-d/src/term_dispatch.rs).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-01-SUMMARY.md
@@ -42,7 +42,7 @@ Exposed `term.security` and `term.control` RPC handlers in [`crates/vox-orchestr
 ---
 
 ### Created [crates/vox-gui/ui/src/lib/terminalBridge.ts](file:///Users/brbr...
-Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/lib/terminalBridge.ts) to synchronize active terminal session, blocks, pinned block IDs, `L1..L5` security level, and `Manual | Co-Pilot | Autopilot` control mode with `Loquela`.
+Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///workspace/dev/vox/crates/vox-gui/ui/src/lib/terminalBridge.ts) to synchronize active terminal session, blocks, pinned block IDs, `L1..L5` security level, and `Manual | Co-Pilot | Autopilot` control mode with `Loquela`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-02-SUMMARY.md
@@ -50,7 +50,7 @@ Created [`crates/vox-gui/ui/src/lib/terminalBridge.ts`](file:///Users/brbrainerd
 ---
 
 ### Added term-security-level-select and term-control-mode-pill to [Console....
-Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx) with automatic `Autopilot -> Manual` drop on user submission.
+Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx) with automatic `Autopilot -> Manual` drop on user submission.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-02-SUMMARY.md
@@ -58,7 +58,7 @@ Added `term-security-level-select` and `term-control-mode-pill` to [`Console.tsx
 ---
 
 ### Extended Loquela @ autocomplete popover in [Loquela.tsx](file:///Users/b...
-Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
+Extended `Loquela` `@` autocomplete popover in [`Loquela.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.tsx) with `@term`, `@term:last`, `@term:failed`, and `@term:pinned` options (`data-testid="loquela-at-term-option"`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-03-SUMMARY.md
@@ -74,7 +74,7 @@ Rendered `data-testid="loquela-ambient-term-pill"` in `Loquela` when failed or p
 ---
 
 ### Wired Cmd/Ctrl+Shift+L (open Ask Agent composer) and Cmd/Ctrl+Shift+K (p...
-Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///Users/brbrainerd/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
+Wired `Cmd/Ctrl+Shift+L` (open Ask Agent composer) and `Cmd/Ctrl+Shift+K` (pin/unpin latest block) keyboard shortcuts in [`Console.tsx`](file:///workspace/dev/vox/crates/vox-gui/ui/src/components/surfaces/Console/Console.tsx).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 50-04-SUMMARY.md

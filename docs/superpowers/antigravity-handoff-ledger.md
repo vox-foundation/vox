@@ -408,12 +408,12 @@ agent_deviations: []
 decisions_locked:
   - "Client hand-encodes OTLP/HTTP logs JSON (NO opentelemetry SDK on client; workspace 0.29 pin untouched)"
   - "Ingest topology: axum + clickhouse crate (NOT OTel Collector — not yet deployed)"
-  - "Hosting: New Coolify project on FableForge, separate from Vox MCP service"
+  - "Hosting: New Coolify project on external-narrative-app, separate from Vox MCP service"
   - "No new client workspace deps required (reqwest/governor/serde/uuid all already pinned)"
   - "ClickHouse version: 23.8 LTS (Docker: clickhouse/clickhouse-server:23.8-alpine)"
 follow_ups:
   - "B+C can now start in parallel (A is the gate; all SSOT artifacts committed)"
-  - "Track D hosting: confirm FableForge capacity before D1; Hetzner CX21 as fallback"
+  - "Track D hosting: confirm external-narrative-app capacity before D1; Hetzner CX21 as fallback"
   - "E1 must drive from emit-site-inventory.csv proposed rows (5 new product-category sites)"
   - "E1b instruments the 12 default-decision sites in default-decision-sites.csv"
   - "Server-side: add opentelemetry-proto pin in vox-telemetry-server Cargo.toml (Track C)"
@@ -435,7 +435,7 @@ Default-decision inventory: 12 tunable-constant sites confirmed in the real code
 
 Taxonomy SSOT: `collection-taxonomy.v1.json` v1 with 7 categories (command_usage, skill_activation, edit_pattern, harness_usage, error_surface, default_decision, model_prompt). Every field is `enum|int|bool|hash` — privacy invariant §3.2 verified by the 4-test parity suite.
 
-Infra audit: No ClickHouse service exists today. Decision locked: axum + clickhouse crate (not OTel Collector), new Coolify project on FableForge. Client hand-encodes OTLP/HTTP logs JSON — the 0.29 workspace otel pin is **untouched** (this sidesteps the 0.29→0.32 breaking migration entirely).
+Infra audit: No ClickHouse service exists today. Decision locked: axum + clickhouse crate (not OTel Collector), new Coolify project on external-narrative-app. Client hand-encodes OTLP/HTTP logs JSON — the 0.29 workspace otel pin is **untouched** (this sidesteps the 0.29→0.32 breaking migration entirely).
 
 **Gate status: OPEN — Tracks B and C may now start in parallel.**
 

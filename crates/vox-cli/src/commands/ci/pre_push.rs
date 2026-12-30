@@ -706,7 +706,13 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
     } else {
         let changed_md: Vec<PathBuf> = changed_files
             .iter()
-            .filter(|f| f.ends_with(".md") && (f.starts_with("docs/") || !f.contains('/')))
+            .filter(|f| {
+                f.ends_with(".md")
+                    && ((f.starts_with("docs/src/") && !f.split('/').any(|c| c == "archive"))
+                        || f.strip_prefix("docs/")
+                            .is_some_and(|rest| !rest.contains('/'))
+                        || !f.contains('/'))
+            })
             .map(|f| root.join(f))
             .filter(|p| p.is_file())
             .collect();
