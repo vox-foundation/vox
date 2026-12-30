@@ -212,7 +212,7 @@ fn tools_in_reply(line: &str) -> Result<usize> {
     if let Some(error) = reply.get("error") {
         bail!("the tools/list request failed: {error}");
     }
-    match reply["result"]["tools"].as_array() {
+    match reply.pointer("/result/tools").and_then(Value::as_array) {
         Some(tools) if !tools.is_empty() => Ok(tools.len()),
         _ => bail!("the server listed no tools: {line}"),
     }
