@@ -92,7 +92,7 @@ impl TelemetryRecorder for SpoolSink {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::FileTimes;
+    use std::fs::{self, FileTimes};
     use std::time::{Duration, SystemTime};
     use vox_telemetry::{LintFindingEvent, TelemetryEvent};
 

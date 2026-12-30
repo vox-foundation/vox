@@ -258,6 +258,16 @@ pub async fn upload_pending_with_account(
             "remote telemetry upload is disabled (consent not granted or VOX_TELEMETRY=off; run `vox telemetry consent grant`)"
         ));
     }
+    upload_pending_with_account_inner(root, url, bearer, account_subject_id, dry_run).await
+}
+
+async fn upload_pending_with_account_inner(
+    root: &Path,
+    url: &str,
+    bearer: Option<&str>,
+    account_subject_id: Option<&str>,
+    dry_run: bool,
+) -> Result<(usize, usize)> {
     if url.trim().is_empty() {
         return Err(anyhow!("telemetry upload URL is empty"));
     }
@@ -276,6 +286,7 @@ pub async fn upload_pending_with_account(
     let paths = list_pending(root)?;
     let mut ok = 0usize;
     let mut fail = 0usize;
+    let mut transport_err: Option<anyhow::Error> = None;
 
     let send_payload = |body_str: String| {
         let mut req = client.post(url).body(body_str).header(
@@ -351,11 +362,17 @@ pub async fn upload_pending_with_account(
         let status = if raw.len() > MAX_BATCH_BYTES && batch_paths.len() > 1 {
             reqwest::StatusCode::PAYLOAD_TOO_LARGE
         } else {
-            send_payload(raw)
-                .send()
-                .await
-                .with_context(|| format!("POST batch of {} files", batch_paths.len()))?
-                .status()
+            match send_payload(raw).send().await {
+                Ok(r) => r.status(),
+                Err(e) => {
+                    transport_err = Some(
+                        anyhow::Error::new(e)
+                            .context(format!("POST batch of {} files", batch_paths.len())),
+                    );
+                    fail += batch_paths.len();
+                    break;
+                }
+            }
         };
 
         if status.is_success() {
@@ -427,6 +444,9 @@ pub async fn upload_pending_with_account(
             0
         };
         let _ = vox_telemetry_otlp::spool::save_spool_state(root, &state);
+    }
+    if let Some(err) = transport_err {
+        return Err(err);
     }
     Ok((ok, fail))
 }
@@ -649,14 +669,6 @@ mod prune_tests {
 
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let cfg_dir = tempfile::tempdir().unwrap();
-        #[cfg(not(windows))]
-        #[allow(unsafe_code)]
-        unsafe {
-            std::env::set_var("XDG_CONFIG_HOME", cfg_dir.path());
-            std::env::remove_var("VOX_TELEMETRY");
-        }
-        vox_telemetry::config::set_remote_consent(vox_telemetry::config::ConsentState::Granted);
 
         let pending = ensure_spool(root).unwrap();
         let make_env = |name: &str| {
@@ -732,7 +744,7 @@ mod prune_tests {
         let endpoint = format!("http://{addr}/v1/logs");
         let (ok, fail) = tokio::time::timeout(
             vox_config::timeouts::D_15S,
-            upload_pending_with_account(root, &endpoint, Some("tok"), None, false),
+            upload_pending_with_account_inner(root, &endpoint, Some("tok"), None, false),
         )
         .await
         .expect("upload_pending_with_account timed out")
