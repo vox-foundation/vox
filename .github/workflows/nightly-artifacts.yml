@@ -90,7 +90,9 @@ jobs:
     # Nightlies are exercise builds: one cancelled/failed OS must not wipe the day.
     continue-on-error: true
     env:
-      CARGO_BUILD_JOBS: "2"
+      # Windows runners have 4 cores and 16 GB. At 2 jobs the Windows build passed the
+      # 180 min cap once the daemon joined it. The others keep 2.
+      CARGO_BUILD_JOBS: ${{ matrix.target == 'x86_64-pc-windows-msvc' && '4' || '2' }}
       CARGO_PROFILE_DEV_DEBUG: "0"
       # Fat LTO + 1 codegen unit took 2h19m (arm64) to 2h53m (x86_64) on hosted Macs, so
       # nightlies kept hitting the 180 min cap. Nightlies are test builds, not ship
