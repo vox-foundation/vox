@@ -17,6 +17,7 @@ use crate::claims::llm_verifier::{
 };
 use crate::claims::resolver::{GroundTruthRegistry, is_permitted_evidence_rel_path};
 use crate::claims::types::{MentionKind, MentionRole, ResolutionStatus};
+use crate::pipeline::openwiki_inplace::CodeFenceTracker;
 
 fn push_allowed_spans(
     doc_path: &str,
@@ -134,6 +135,38 @@ pub fn build_doc_symbol_span_hashes(
     (symbol_hashes, doc_anchors)
 }
 
+/// 1-based lines under a heading below the page title that carries a full `YYYY-MM-DD` date,
+/// subsections included.
+fn lines_in_dated_sections(content: &str) -> HashSet<usize> {
+    let mut fence = CodeFenceTracker::default();
+    let mut dated_level: Option<usize> = None;
+    let mut out = HashSet::new();
+    for (i, line) in content.lines().enumerate() {
+        let level = line.chars().take_while(|&c| c == '#').count();
+        if !fence.step(line) && (2..=6).contains(&level) && line[level..].starts_with(' ') {
+            if dated_level.is_some_and(|d| level <= d) {
+                dated_level = None;
+            }
+            if dated_level.is_none() && has_full_date(line) {
+                dated_level = Some(level);
+            }
+        }
+        if dated_level.is_some() {
+            out.insert(i + 1);
+        }
+    }
+    out
+}
+
+fn has_full_date(s: &str) -> bool {
+    s.as_bytes().windows(10).any(|w| {
+        w.iter().enumerate().all(|(i, b)| match i {
+            4 | 7 => *b == b'-',
+            _ => b.is_ascii_digit(),
+        })
+    })
+}
+
 /// Extract live `HEAD` claim candidates for a document using the shared evidence-grounded
 /// symbol-span hasher (`BLAST-01`, `BLAST-03`).
 pub fn extract_doc_claims_at_head(
@@ -152,6 +185,9 @@ pub fn extract_doc_claims_at_head(
         &doc_anchors,
         inherit_relevant_doc_anchors,
     );
+    // A dated section records what was true that day; later code does not make it wrong.
+    let dated = lines_in_dated_sections(content);
+    claims.retain(|c| !dated.contains(&c.line));
     // The judge also reads these windows, so a change in them must retire its cached verdict.
     for claim in &mut claims {
         let windows = relevant_windows(registry, &claim.symbol_anchors, &claim.claim_text);
@@ -435,4 +471,31 @@ pub fn verify_claim_grounded_detailed(
         },
         judge_failure,
     )
+}
+
+#[cfg(test)]
+mod dated_section_tests {
+    use super::*;
+
+    #[test]
+    fn a_dated_section_covers_its_subsections_and_nothing_after() {
+        let md = "# Page 2026-01-01\nnow\n## Audit (2026-10-19)\nthen\n### Detail\nthen\n```\n## not a heading\n```\nthen\n## Today\nnow\n";
+        let mut lines: Vec<_> = lines_in_dated_sections(md).into_iter().collect();
+        lines.sort_unstable();
+        assert_eq!(lines, (3..=10).collect::<Vec<_>>());
+        assert!(!has_full_date("## Status 2026-10"));
+    }
+
+    #[test]
+    fn claims_in_a_dated_section_are_not_extracted() {
+        let md = "# Page\n\n## Audit (2026-10-19)\n\nThe `crates/a/src/old.rs` sink handles 6 events.\n\n## Today\n\nThe `crates/a/src/new.rs` sink handles 26 events.\n";
+        let claims = extract_doc_claims_at_head(
+            Path::new("."),
+            &GroundTruthRegistry::empty(),
+            "docs/src/a.md",
+            md,
+            &mut HashMap::new(),
+        );
+        assert_eq!(claims.iter().map(|c| c.line).collect::<Vec<_>>(), [9]);
+    }
 }

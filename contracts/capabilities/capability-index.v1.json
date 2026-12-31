@@ -63101,7 +63101,7 @@
       "status": null,
       "domain": "platform",
       "product_lane": "interop",
-      "side_effect_class": "writes_files",
+      "side_effect_class": "network",
       "tier": null,
       "cli": null,
       "mcp": {

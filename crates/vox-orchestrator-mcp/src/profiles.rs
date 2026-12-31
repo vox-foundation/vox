@@ -517,6 +517,41 @@ mod tests {
         assert!(err.to_string().contains("Meta Rule of Two violation"));
     }
 
+    /// Listing external MCP servers reads untrusted text and reaches out; it reads nothing private.
+    /// Classed `writes_files` it was all three axes on its own, so dispatch refused every call.
+    #[test]
+    fn listing_mcp_servers_is_two_axes_and_stays_apart_from_private_access() {
+        let two_axes = SessionRiskAxes {
+            untrusted_external_input: true,
+            private_workspace_or_clavis_access: false,
+            external_egress_or_state_mutation: true,
+        };
+        assert_eq!(classify_tool_risk_axes("vox_list_mcp_servers"), two_axes);
+
+        let listed =
+            enforce_meta_rule_of_two(SessionRiskAxes::default(), "vox_list_mcp_servers").unwrap();
+        for private_tool in ["vox_git_status", "vox_secrets_doctor"] {
+            assert!(registry_entry(private_tool).is_some(), "{private_tool}");
+            let private =
+                enforce_meta_rule_of_two(SessionRiskAxes::default(), private_tool).unwrap();
+            assert!(
+                private.private_workspace_or_clavis_access && private.active_axes_count() == 1,
+                "{private_tool}: {private:?}"
+            );
+            assert!(enforce_meta_rule_of_two(private, "vox_list_mcp_servers").is_err());
+            assert!(enforce_meta_rule_of_two(listed, private_tool).is_err());
+        }
+
+        // Its neighbour keeps its classification: untrusted input only.
+        assert_eq!(
+            classify_tool_risk_axes("vox_call_mcp_lazy"),
+            SessionRiskAxes {
+                untrusted_external_input: true,
+                ..SessionRiskAxes::default()
+            }
+        );
+    }
+
     #[test]
     fn unknown_risky_tools_and_network_spawns_process_classify_conservatively() {
         let bash_axes = classify_tool_risk_axes("bash");

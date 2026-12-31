@@ -91,6 +91,10 @@ pub fn is_autofix_eligible_path(doc_rel_path: &str) -> bool {
         return false;
     }
     let name = rel.rsplit('/').next().unwrap_or(&rel);
+    // Decision records also live outside `adr/`, e.g. `architecture/adr-042-….md`.
+    if name.to_ascii_lowercase().starts_with("adr-") {
+        return false;
+    }
     let bytes = name.as_bytes();
     // `YYYY-MM-DD` anywhere in the file name.
     !(0..bytes.len().saturating_sub(9)).any(|i| {

@@ -10,6 +10,13 @@ name = "gui-visual-review"
 path = "src/bin/gui-visual-review.rs"
 required-features = ["gui-visual-review"]
 
+# Test-only stdio MCP server for `tests/it/mcp_fixture_chat.rs` (a `[[bin]]` so tests get
+# `CARGO_BIN_EXE_*`). It never ships: releases build named packages and archive named files.
+[[bin]]
+name = "vox-mcp-fixture-server"
+path = "tests/fixtures/mcp_fixture_server.rs"
+test = false
+
 [features]
 default = ["toestub-gate", "json-schema"]
 # Mirrors the parent orchestrator features. The crate is always compiled with

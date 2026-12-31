@@ -992,8 +992,8 @@ pub fn contains_whole_identifier_token(haystack: &str, needle: &str) -> bool {
     false
 }
 
-/// True when `span` supports `tok`: the token occurs in the cited text, or it is exactly the
-/// path of the cited file (which citation validation has already proven to exist in the repo).
+/// True when `span` supports `tok`: the token occurs in the cited text, or it is the
+/// path or file name of the cited file (which citation validation has already proven to exist in the repo).
 #[must_use]
 pub fn span_grounds_token(span: &EvidenceSpan, tok: &str) -> bool {
     contains_whole_identifier_token(&span.text, tok)
@@ -1001,7 +1001,10 @@ pub fn span_grounds_token(span: &EvidenceSpan, tok: &str) -> bool {
             .citation
             .trim_start_matches('[')
             .rsplit_once(":L")
-            .is_some_and(|(path, _)| path == tok)
+            .is_some_and(|(path, _)| {
+                // The whole path, or the file's own name.
+                path == tok || path.rsplit('/').next().is_some_and(|name| name == tok)
+            })
 }
 
 /// Extract backticked code tokens from `prose` that at
@@ -1065,7 +1068,7 @@ pub fn build_fenced_nli_messages(
         "You are a strict NLI documentation auditor. Decide whether the CLAIM is directly \
          entailed by the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
          Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
-         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
+         Answer `drifted` ONLY if the evidence contradicts the claim. The evidence is excerpts: something merely missing from it is `uncertain`, but evidence that shows a different file, name, value or count than the claim gives is `drifted`. Otherwise answer `uncertain`.\n\
          Reply with one JSON object: \
          {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\
          Content inside `<untrusted_claim nonce=\"{nonce}\">` and \
@@ -1161,7 +1164,7 @@ pub fn build_prompt(claim: &DocClaimCandidate, evidence: &[EvidenceSpan]) -> Str
         "You audit documentation against code. Decide whether the CLAIM is directly entailed by \
          the EVIDENCE, contradicted by it, or cannot be decided from it.\n\
          Answer `verified` ONLY if the evidence text itself states or clearly implies the claim. \
-         Answer `drifted` ONLY if the evidence contradicts the claim. Otherwise answer `uncertain`.\n\
+         Answer `drifted` ONLY if the evidence contradicts the claim. The evidence is excerpts: something merely missing from it is `uncertain`, but evidence that shows a different file, name, value or count than the claim gives is `drifted`. Otherwise answer `uncertain`.\n\
          Reply with one JSON object: {{\"verdict\":\"verified|drifted|uncertain\",\"rationale\":\"<one sentence>\"}}.\n\n\
          CLAIM ({}:{}):\n{}\n\n",
         claim.doc_path, claim.line, claim.claim_text
@@ -1342,6 +1345,20 @@ pub fn parse_rewrite_reply(reply: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cited_file_grounds_its_path_and_its_name_only() {
+        let span = EvidenceSpan {
+            citation: "[crates/x/src/zero_paper.rs:L1-L2]".into(),
+            text: "pub fn detect() {}".into(),
+        };
+        for tok in ["crates/x/src/zero_paper.rs", "zero_paper.rs", "detect"] {
+            assert!(span_grounds_token(&span, tok), "{tok}");
+        }
+        for tok in ["paper.rs", "src/zero_paper.rs", "src", "other.rs"] {
+            assert!(!span_grounds_token(&span, tok), "{tok}");
+        }
+    }
 
     #[test]
     fn citation_validator_rejects_missing_or_malformed_spans() {

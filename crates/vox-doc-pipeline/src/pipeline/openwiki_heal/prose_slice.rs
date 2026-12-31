@@ -154,6 +154,17 @@ pub fn extract_enclosing_prose_section(
         end_idx = next;
     }
 
+    // In a list or table, only the item that holds the claim is rewritten.
+    if let Some(item) = (start_idx..=target_idx)
+        .rev()
+        .find(|&i| starts_item(lines[i]))
+    {
+        start_idx = item;
+    }
+    if let Some(next) = (target_idx + 1..=end_idx).find(|&i| starts_item(lines[i])) {
+        end_idx = next - 1;
+    }
+
     let slice_lines = &lines[start_idx..=end_idx];
     let prose_text = slice_lines.join("\n");
 
@@ -165,15 +176,33 @@ pub fn extract_enclosing_prose_section(
     })
 }
 
-/// The rewriter is shown the section's heading for context and sometimes repeats it. The heading
-/// sits outside the replaced lines, so a repeated one would appear twice on the page.
-fn without_echoed_heading(replacement: &str, heading: Option<&str>) -> String {
+/// Whether a line opens a list item or is a table row.
+fn starts_item(line: &str) -> bool {
+    let l = line.trim_start();
+    l.starts_with('|')
+        || ["- ", "* ", "+ "].iter().any(|m| l.starts_with(m))
+        || l.split_once(". ")
+            .is_some_and(|(n, _)| n.parse::<u32>().is_ok())
+}
+
+/// Replies arrive trimmed, which would move a nested list item out to the top level.
+fn with_indent_of(original: &str, replacement: &str) -> String {
+    let indent = &original[..original.len() - original.trim_start().len()];
+    if replacement.starts_with([' ', '\t']) {
+        return replacement.to_string();
+    }
+    format!("{indent}{replacement}")
+}
+
+/// The rewriter is shown the section's heading for context and sometimes repeats it, not always
+/// word for word. The replaced lines never hold a heading, so one that opens the reply is dropped.
+fn without_echoed_heading(replacement: &str) -> &str {
     let text = replacement.trim_start_matches('\n');
-    match (text.split_once('\n'), heading) {
-        (Some((first, rest)), Some(h)) if first.trim() == h => {
-            rest.trim_start_matches('\n').to_string()
+    match text.split_once('\n') {
+        Some((first, rest)) if first.starts_with('#') || first.starts_with("HEADING CONTEXT:") => {
+            rest.trim_start_matches('\n')
         }
-        _ => replacement.to_string(),
+        _ => replacement,
     }
 }
 
@@ -228,7 +257,7 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
         .rewrite_section(doc_rel_path, &section, evidence_citations, evidence_spans)
         .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?
         .replace("\r\n", "\n");
-    let replacement = without_echoed_heading(&replacement, section.section_heading.as_deref());
+    let replacement = with_indent_of(&section.prose_text, without_echoed_heading(&replacement));
 
     let orig_lines: Vec<&str> = norm_orig.lines().collect();
     let mut new_lines = Vec::with_capacity(orig_lines.len());
@@ -259,7 +288,10 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
         evidence_citations,
     );
     if !gate_report.passed {
-        return Err(format!("four gates failed: {:?}", gate_report.diagnostics));
+        return Err(format!(
+            "four gates failed: {:?}; rejected text: {replacement:?}",
+            gate_report.diagnostics
+        ));
     }
 
     // Entailment check: if judge is provided, score the patched claim
@@ -305,22 +337,41 @@ pub fn synthesize_section_scoped_prose_heal_from_markdown(
 }
 
 #[cfg(test)]
-mod echoed_heading_tests {
-    use super::without_echoed_heading;
+mod rewrite_scope_tests {
+    use super::{extract_enclosing_prose_section, with_indent_of, without_echoed_heading};
 
     #[test]
-    fn only_a_repeat_of_the_section_heading_is_removed() {
-        let h = Some("## References");
-        assert_eq!(
-            without_echoed_heading("## References\n\n- a\n- b", h),
-            "- a\n- b"
-        );
-        for kept in ["- a\n- b", "## Other\n- a", "## References"] {
-            assert_eq!(without_echoed_heading(kept, h), kept);
+    fn only_the_item_holding_the_claim_is_rewritten() {
+        let md = "# T\n\nIntro line\nwraps.\n- one\n  - two\n    wraps\n  - three\n\n| a |\n|---|\n| b |\n| c |\n";
+        let slice = |line| {
+            extract_enclosing_prose_section(md, line)
+                .unwrap()
+                .prose_text
+        };
+        assert_eq!(slice(4), "Intro line\nwraps.");
+        assert_eq!(slice(5), "- one");
+        assert_eq!(slice(6), "  - two\n    wraps");
+        assert_eq!(slice(7), "  - two\n    wraps");
+        assert_eq!(slice(12), "| b |");
+    }
+
+    #[test]
+    fn a_nested_item_keeps_its_indent() {
+        assert_eq!(with_indent_of("  - two", "- 2"), "  - 2");
+        assert_eq!(with_indent_of("  - two", "  - 2"), "  - 2");
+        assert_eq!(with_indent_of("- two", "- 2"), "- 2");
+    }
+
+    #[test]
+    fn a_heading_that_opens_the_reply_is_removed() {
+        for reply in [
+            "## References\n\n- a\n- b",
+            "### 2.2 Slightly altered\n- a\n- b",
+            "HEADING CONTEXT: ## References\n- a\n- b",
+            "- a\n- b",
+        ] {
+            assert_eq!(without_echoed_heading(reply), "- a\n- b");
         }
-        assert_eq!(
-            without_echoed_heading("## References\n- a", None),
-            "## References\n- a"
-        );
+        assert_eq!(without_echoed_heading("## References"), "## References");
     }
 }

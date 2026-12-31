@@ -25632,7 +25632,7 @@ operations:
   description_human: null
   product_lane: interop
   intent_tags: []
-  side_effect_class: writes_files
+  side_effect_class: network
   scope_kind: null
   reversible: null
   requires_repo: null

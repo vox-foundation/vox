@@ -30,6 +30,35 @@ pub(super) fn handle_eval_sample(
     Ok(())
 }
 
+/// Files `head` changed since it left `base`. Comparing the two tips directly would also count
+/// whatever `base` gained in the meantime.
+fn changed_files(root: &Path, base: &str, head: &str) -> Result<Vec<String>> {
+    let output = git_cmd_isolated(root)
+        .args([
+            "diff",
+            "--merge-base",
+            "--name-only",
+            "-z",
+            base,
+            head,
+            "--",
+        ])
+        .output()?;
+    if !output.status.success() {
+        anyhow::bail!(
+            "git diff --merge-base --name-only -z {base} {head} failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(output
+        .stdout
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
+        .filter(|s| !s.is_empty())
+        .collect())
+}
+
 pub(super) fn handle_pr_impact_and_dod(
     root: &Path,
     args: &DocsAuditArgs,
@@ -48,22 +77,7 @@ pub(super) fn handle_pr_impact_and_dod(
         if base.is_empty() || head.is_empty() || base.starts_with('-') || head.starts_with('-') {
             anyhow::bail!("invalid git diff ref(s): base={base:?}, head={head:?}");
         }
-        let output = git_cmd_isolated(root)
-            .args(["diff", "--name-only", "-z", base, head, "--"])
-            .output()?;
-        if !output.status.success() {
-            anyhow::bail!(
-                "git diff --name-only -z {base} {head} failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
-        }
-        output
-            .stdout
-            .split(|&b| b == 0)
-            .filter(|s| !s.is_empty())
-            .map(|s| String::from_utf8_lossy(s).trim().replace('\\', "/"))
-            .filter(|s| !s.is_empty())
-            .collect()
+        changed_files(root, base, head)?
     };
 
     if is_pr_impact {
@@ -305,4 +319,34 @@ pub(super) fn handle_check_drift(
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod changed_files_tests {
+    use super::*;
+
+    #[test]
+    fn what_base_gained_later_is_not_counted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let git = |args: &[&str]| {
+            let out = git_cmd_isolated(root).args(args).output().unwrap();
+            assert!(out.status.success(), "git {args:?}");
+        };
+        let commit = |file: &str| {
+            std::fs::write(root.join(file), file).unwrap();
+            git(&["add", "."]);
+            git(&["commit", "-qm", file]);
+        };
+        git(&["init", "-qb", "main"]);
+        git(&["config", "user.name", "Test"]);
+        git(&["config", "user.email", "test@example.com"]);
+        git(&["config", "commit.gpgsign", "false"]);
+        commit("start");
+        git(&["switch", "-qc", "pr"]);
+        commit("mine");
+        git(&["switch", "-q", "main"]);
+        commit("theirs");
+        assert_eq!(changed_files(root, "main", "pr").unwrap(), ["mine"]);
+    }
 }
