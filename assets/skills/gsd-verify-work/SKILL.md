@@ -12,7 +12,7 @@ metadata:
 # GSD Verify Work
 
 > **Workflow Stage:** Phase Verification  
-> **CLI:** `vox gsd verify-work <phase> [--passed] --evidence "<text>"` (without `--passed` the phase is recorded as failed)  
+> **CLI:** `vox gsd verify-work <phase> [--passed] [--evidence "<text>"]` (without `--passed` the phase is recorded as failed)  
 > **MCP:** `vox_gsd_verify_work`
 
 ## Objective

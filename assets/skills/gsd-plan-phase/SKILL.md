@@ -42,7 +42,7 @@ Create detailed wave-ordered PLAN.md artifacts with verification assertions and 
    - [ ] `cli` Wire the parser into the command | files: src/main.rs | verify: `cargo test cli`
    ```
 
-   Every task of a wave waits for all tasks of the wave before it. Start each title with a plain verb such as Add, Fix, Update, Test or Write. The tool refuses the whole plan if a title starts another way or if a file is `TBD`.
+   Every task of a wave waits for all tasks of the wave before it. Start each title with a plain verb such as Add, Fix, Update, Test or Write. The tool refuses the whole plan if it finds no such verb in the first six words of a title, or if a file is `TBD`.
 5. Call `vox_gsd_plan_phase` with `phase`. Check that it returns your tasks and not a placeholder.
 
 ## Verification & Exit Criteria
