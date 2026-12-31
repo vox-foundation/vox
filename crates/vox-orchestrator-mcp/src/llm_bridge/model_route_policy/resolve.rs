@@ -586,15 +586,21 @@ fn resolve_mcp_chat_model_sync_inner(
                     ..Default::default()
                 };
                 caps.supports_tool_use = true;
+                let (cost_in, cost_out, cost_avg) = if is_free_slug {
+                    (0.0, 0.0, 0.0)
+                } else {
+                    // Conservative non-zero fallback ($5/$20 per 1M tokens) matching spend_guard.
+                    (0.005, 0.020, 0.0125)
+                };
                 let m = ModelSpec {
                     id: slug.to_string(),
                     canonical_slug: slug.to_string(),
                     provider: "openrouter".to_string(),
                     provider_type: ProviderType::OpenRouter,
                     max_tokens: 128_000,
-                    cost_per_1k: 0.0,
-                    cost_per_1k_input: 0.0,
-                    cost_per_1k_output: 0.0,
+                    cost_per_1k: cost_avg,
+                    cost_per_1k_input: cost_in,
+                    cost_per_1k_output: cost_out,
                     is_free: is_free_slug,
                     observed_cost_per_1k: None,
                     cache_creation_cost_per_1k: 0.0,

@@ -1568,20 +1568,79 @@ async fn stream_events_once_with_timeouts(
     let res = tokio::time::timeout(initial_timeout, http.send())
         .await
         .map_err(|_| {
-            EgressError::Http(format!(
+            let msg = format!(
                 "streaming response headers timed out after {}ms",
                 initial_timeout.as_millis()
-            ))
+            );
+            crate::spend_guard::record_egress_spend_fields(
+                &req_base_url,
+                &req_model,
+                None,
+                true,
+                0,
+                0,
+                0,
+                None,
+                req_start.elapsed().as_millis() as u64,
+                None,
+                false,
+                Some(msg.clone()),
+            );
+            EgressError::Http(msg)
         })?
-        .map_err(|e| EgressError::Http(e.to_string()))?;
+        .map_err(|e| {
+            crate::spend_guard::record_egress_spend_fields(
+                &req_base_url,
+                &req_model,
+                None,
+                true,
+                0,
+                0,
+                0,
+                None,
+                req_start.elapsed().as_millis() as u64,
+                None,
+                false,
+                Some(e.to_string()),
+            );
+            EgressError::Http(e.to_string())
+        })?;
     let status = res.status();
     if status.as_u16() == 429 {
         let retry_after = throttle::retry_after_from_headers(res.headers());
         throttle::on_rate_limited(&req.throttle_key, retry_after);
+        crate::spend_guard::record_egress_spend_fields(
+            &req_base_url,
+            &req_model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            req_start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some("429 rate limited".into()),
+        );
         return Err(EgressError::RateLimited { retry_after });
     }
     if !status.is_success() {
         let body = res.text().await.unwrap_or_default();
+        crate::spend_guard::record_egress_spend_fields(
+            &req_base_url,
+            &req_model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            req_start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some(format!("HTTP {}: {body}", status.as_u16())),
+        );
         return Err(EgressError::Status {
             code: status.as_u16(),
             body,
@@ -1598,32 +1657,15 @@ async fn stream_events_once_with_timeouts(
     let byte_stream = res.bytes_stream();
     let out = stream! {
         let _permit = permit;
+        let mut spend_guard = StreamSpendGuard::new(req_base_url, req_model, req_start, cost_usd);
         let mut buf = Utf8LineBuffer::new();
-        let mut last_prompt_tok: u32 = 0;
-        let mut last_completion_tok: u32 = 0;
-        let mut last_cache_read_tok: u32 = 0;
-        let mut reported_cost: Option<f64> = cost_usd;
-        let mut served_model: Option<String> = None;
-        let mut ttft_ms: Option<u64> = None;
         futures_util::pin_mut!(byte_stream);
         loop {
             let next_chunk = match tokio::time::timeout(idle_chunk_timeout, byte_stream.next()).await {
                 Ok(item) => item,
                 Err(_) => {
-                    crate::spend_guard::record_egress_spend_fields(
-                        &req_base_url,
-                        &req_model,
-                        served_model.clone(),
-                        true,
-                        last_prompt_tok,
-                        last_completion_tok,
-                        last_cache_read_tok,
-                        reported_cost,
-                        req_start.elapsed().as_millis() as u64,
-                        ttft_ms,
-                        false,
-                        Some("SSE idle timeout".into()),
-                    );
+                    spend_guard.error_preview = Some("SSE idle timeout".into());
+                    spend_guard.flush();
                     yield Err(EgressError::Http(format!(
                         "streaming SSE chunk idle timeout after {}ms",
                         idle_chunk_timeout.as_millis()
@@ -1640,27 +1682,27 @@ async fn stream_events_once_with_timeouts(
                     buf.push_lossy_bytes(&bytes, |line| {
                         capture_sse_usage_line(
                             line,
-                            &mut served_model,
-                            &mut reported_cost,
-                            &mut last_prompt_tok,
-                            &mut last_completion_tok,
-                            &mut last_cache_read_tok,
+                            &mut spend_guard.served_model,
+                            &mut spend_guard.reported_cost,
+                            &mut spend_guard.prompt_tokens,
+                            &mut spend_guard.completion_tokens,
+                            &mut spend_guard.cache_read_tokens,
                         );
                         if let Some(ev) = sse_data_line_delta_event(line) {
-                            if ttft_ms.is_none()
+                            if spend_guard.ttft_ms.is_none()
                                 && (ev.content.as_deref().is_some_and(|s| !s.is_empty())
                                     || !ev.tool_calls.is_empty())
                             {
-                                ttft_ms = Some(req_start.elapsed().as_millis() as u64);
+                                spend_guard.ttft_ms = Some(req_start.elapsed().as_millis() as u64);
                             }
                             if let Some(p) = ev.prompt_tokens {
-                                last_prompt_tok = p;
+                                spend_guard.prompt_tokens = p;
                             }
                             if let Some(c) = ev.completion_tokens {
-                                last_completion_tok = c;
+                                spend_guard.completion_tokens = c;
                             }
                             if let Some(cr) = ev.cache_read_tokens {
-                                last_cache_read_tok = cr;
+                                spend_guard.cache_read_tokens = cr;
                             }
                             emitted.push(ev);
                         }
@@ -1670,20 +1712,8 @@ async fn stream_events_once_with_timeouts(
                     }
                 }
                 Err(e) => {
-                    crate::spend_guard::record_egress_spend_fields(
-                        &req_base_url,
-                        &req_model,
-                        served_model.clone(),
-                        true,
-                        last_prompt_tok,
-                        last_completion_tok,
-                        last_cache_read_tok,
-                        reported_cost,
-                        req_start.elapsed().as_millis() as u64,
-                        ttft_ms,
-                        false,
-                        Some(e.to_string()),
-                    );
+                    spend_guard.error_preview = Some(e.to_string());
+                    spend_guard.flush();
                     yield Err(EgressError::Http(e.to_string()));
                     return;
                 }
@@ -1693,11 +1723,11 @@ async fn stream_events_once_with_timeouts(
         buf.flush_trailing(|line| {
             capture_sse_usage_line(
                 line,
-                &mut served_model,
-                &mut reported_cost,
-                &mut last_prompt_tok,
-                &mut last_completion_tok,
-                &mut last_cache_read_tok,
+                &mut spend_guard.served_model,
+                &mut spend_guard.reported_cost,
+                &mut spend_guard.prompt_tokens,
+                &mut spend_guard.completion_tokens,
+                &mut spend_guard.cache_read_tokens,
             );
             if let Some(ev) = sse_data_line_delta_event(line) {
                 tail.push(ev);
@@ -1706,20 +1736,8 @@ async fn stream_events_once_with_timeouts(
         for ev in tail {
             yield Ok(ev);
         }
-        crate::spend_guard::record_egress_spend_fields(
-            &req_base_url,
-            &req_model,
-            served_model,
-            true,
-            last_prompt_tok,
-            last_completion_tok,
-            last_cache_read_tok,
-            reported_cost,
-            req_start.elapsed().as_millis() as u64,
-            ttft_ms,
-            true,
-            None,
-        );
+        spend_guard.ok = true;
+        spend_guard.flush();
     };
     Ok((Box::pin(out), cost_usd))
 }

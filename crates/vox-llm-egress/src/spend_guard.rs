@@ -85,13 +85,39 @@ fn env_spend_cap_usd() -> Option<f64> {
 
 fn redact_spend_error(raw: &str) -> String {
     let mut out = raw.to_string();
-    for prefix in ["sk-or-v1-", "sk-ant-", "sk-", "AIza", "hf_"] {
-        while let Some(idx) = out.find(prefix) {
-            let end = out[idx..]
-                .find(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
-                .map(|off| idx + off)
+    for prefix in [
+        "sk-or-v1-",
+        "sk-ant-",
+        "sk-",
+        "AIza",
+        "hf_",
+        "gsk_",
+        "xai-",
+        "Bearer ",
+        "bearer ",
+        "x-api-key: ",
+        "x-api-key=",
+        "?key=",
+        "&key=",
+    ] {
+        let mut cursor = 0;
+        while let Some(rel) = out[cursor..].find(prefix) {
+            let idx = cursor + rel;
+            let val_start = idx + prefix.len();
+            let end = out[val_start..]
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_' && c != '.')
+                .map(|off| val_start + off)
                 .unwrap_or(out.len());
-            out.replace_range(idx..end, "[REDACTED]");
+            if prefix.ends_with(' ') || prefix.ends_with('=') {
+                out.replace_range(val_start..end, "[REDACTED]");
+                cursor = val_start + "[REDACTED]".len();
+            } else {
+                out.replace_range(idx..end, "[REDACTED]");
+                cursor = idx + "[REDACTED]".len();
+            }
+            if cursor >= out.len() {
+                break;
+            }
         }
     }
     out.chars().take(240).collect()
@@ -112,28 +138,45 @@ fn host_of(base_url: &str) -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-fn sum_ledger_file(path: &Path) -> f64 {
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return 0.0;
-    };
-    raw.lines()
-        .filter_map(|line| {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                return None;
-            }
-            serde_json::from_str::<LiveSpendEntry>(trimmed).ok()
-        })
-        .map(|e| e.effective_cost_usd.max(0.0))
-        .sum()
+fn sum_ledger_file(path: &Path) -> Result<f64, String> {
+    if !path.exists() {
+        return Ok(0.0);
+    }
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| format!("failed to read spend ledger {}: {e}", path.display()))?;
+    let mut sum = 0.0;
+    for (idx, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let entry: LiveSpendEntry = serde_json::from_str(trimmed).map_err(|e| {
+            format!(
+                "corrupt spend ledger {} at line {}: {e}",
+                path.display(),
+                idx + 1
+            )
+        })?;
+        if !entry.effective_cost_usd.is_finite() || entry.effective_cost_usd < 0.0 {
+            return Err(format!(
+                "invalid effective_cost_usd in spend ledger {} at line {}",
+                path.display(),
+                idx + 1
+            ));
+        }
+        sum += entry.effective_cost_usd;
+    }
+    Ok(sum)
 }
 
 fn ensure_hydrated(st: &mut LedgerState, ledger_path: Option<&Path>) {
     let Some(path) = ledger_path else {
         return;
     };
-    if st.hydrated_path.as_deref() != Some(path) {
-        st.cumulative_usd = sum_ledger_file(path);
+    if st.hydrated_path.as_deref() != Some(path)
+        && let Ok(total) = sum_ledger_file(path)
+    {
+        st.cumulative_usd = total;
         st.hydrated_path = Some(path.to_path_buf());
     }
 }
@@ -163,8 +206,12 @@ pub fn check_spend_cap_before_call(base_url: &str, model: &str) -> Result<(), Eg
         let mut st = ledger_state().lock().unwrap_or_else(|e| e.into_inner());
         ensure_hydrated(&mut st, path.as_deref());
         // Re-read disk when a ledger path is active so sibling CLI processes stay synchronized.
+        // Fail closed if an existing ledger file cannot be read or parsed.
         if let Some(p) = path.as_deref() {
-            let disk_total = sum_ledger_file(p);
+            let disk_total = sum_ledger_file(p).map_err(|msg| EgressError::Status {
+                code: 402,
+                body: format!("LIVE_SPEND_LEDGER_ERROR: {msg}; failing closed"),
+            })?;
             if disk_total > st.cumulative_usd {
                 st.cumulative_usd = disk_total;
             }
@@ -242,11 +289,11 @@ pub fn record_egress_spend(entry: &mut LiveSpendEntry) -> f64 {
     let path = env_ledger_path();
     let mut st = ledger_state().lock().unwrap_or_else(|e| e.into_inner());
     ensure_hydrated(&mut st, path.as_deref());
-    if let Some(p) = path.as_deref() {
-        let disk_total = sum_ledger_file(p);
-        if disk_total > st.cumulative_usd {
-            st.cumulative_usd = disk_total;
-        }
+    if let Some(p) = path.as_deref()
+        && let Ok(disk_total) = sum_ledger_file(p)
+        && disk_total > st.cumulative_usd
+    {
+        st.cumulative_usd = disk_total;
     }
     st.cumulative_usd += entry.effective_cost_usd.max(0.0);
     entry.cumulative_cost_usd = st.cumulative_usd;
@@ -385,6 +432,33 @@ mod tests {
         let redacted = redact_spend_error("bad key sk-or-v1-abc123def456 in header");
         assert!(!redacted.contains("abc123def456"));
         assert!(redacted.contains("[REDACTED]"));
+        let bearer = redact_spend_error("Authorization: Bearer secret_tok_987654?key=abcXYZ");
+        assert!(!bearer.contains("secret_tok_987654"));
+        assert!(!bearer.contains("abcXYZ"));
+        let corrupt_ledger = std::env::temp_dir().join(format!(
+            "vox-spend-guard-corrupt-{}.jsonl",
+            std::process::id()
+        ));
+        std::fs::write(&corrupt_ledger, "{not valid json\n").unwrap();
+        unsafe {
+            std::env::set_var("VOX_LIVE_SPEND_CAP_USD", "10.00");
+            std::env::set_var("VOX_LIVE_SPEND_LEDGER_PATH", &corrupt_ledger);
+        }
+        reset_state_for_test();
+        let corrupt_err = check_spend_cap_before_call(
+            "https://openrouter.ai/api/v1/chat/completions",
+            "openai/gpt-4.1-mini",
+        );
+        assert!(matches!(
+            corrupt_err,
+            Err(EgressError::Status { code: 402, .. })
+        ));
+        unsafe {
+            std::env::remove_var("VOX_LIVE_SPEND_CAP_USD");
+            std::env::remove_var("VOX_LIVE_SPEND_LEDGER_PATH");
+        }
+        let _ = std::fs::remove_file(&corrupt_ledger);
+        reset_state_for_test();
     }
 
     #[test]

@@ -465,23 +465,37 @@ pub(super) async fn try_run_agent_turn_with_governance(
     }
     let pinned = choice.pinned;
 
+    let system_prompt_est_tokens = system_prompt.len() / 4;
+    let user_prompt_est_tokens = user_prompt.len() / 4;
     // CTX-01: Re-compact `prior_conversation` if the resolved model's context window
     // is smaller than what pre-routing compaction assumed.
     let prior_conversation = {
         let est_prior_tokens: usize = prior_conversation.iter().map(|m| m.content.len() / 4).sum();
-        if model.max_tokens > 0 && est_prior_tokens > (model.max_tokens as usize) / 2 {
-            let (recompacted, _) = super::super::conversation::load_conversation_with_model_audit(
-                state,
-                session_id,
-                Some(&model.id),
-            )
-            .await;
+        if model.max_tokens > 0
+            && est_prior_tokens + system_prompt_est_tokens + user_prompt_est_tokens
+                > (model.max_tokens as usize) / 2
+        {
+            let (recompacted, recompact_audit) =
+                super::super::conversation::load_conversation_with_model_audit(
+                    state,
+                    session_id,
+                    Some(&model.id),
+                )
+                .await;
+            tracing::debug!(
+                target: "vox_mcp::conversation",
+                session_id = %session_id,
+                model = %model.id,
+                compacted = recompact_audit.compacted,
+                messages_after = recompact_audit.messages_after,
+                bpe_tokens_after = recompact_audit.bpe_tokens_after,
+                "post-route re-compaction completed"
+            );
             recompacted
         } else {
             prior_conversation
         }
     };
-    let system_prompt_est_tokens = system_prompt.len() / 4;
 
     let stream_tokens = !matches!(
         model.provider_type,

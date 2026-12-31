@@ -434,7 +434,10 @@ async fn run_harness_turn(args: &ChatArgs, message: &str) -> Result<()> {
     let force_free = match args.budget_usd {
         Some(cap) if !cap.is_finite() => bail!("--budget-usd must be a finite number (got {cap})"),
         Some(cap) if cap <= 0.0 => true,
-        _ => false,
+        Some(cap) => bail!(
+            "--budget-usd {cap} is not enforced per-turn on the harness path yet; set VOX_LIVE_SPEND_CAP_USD={cap} in the environment (or pass --budget-usd 0 for free-tier only, or --raw-llm)"
+        ),
+        None => false,
     };
     if force_free {
         payload["clutch"] = serde_json::json!("free");

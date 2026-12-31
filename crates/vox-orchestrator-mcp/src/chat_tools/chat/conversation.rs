@@ -736,8 +736,10 @@ pub(crate) async fn load_conversation_with_model_audit(
             audit.summarizer_fallback = condense.used_fallback;
         }
         if !archived_handles.is_empty() {
+            let example_args =
+                serde_json::json!({ "turn_id": "<id>", "session_id": session_id }).to_string();
             let handle_msg = format!(
-                "[ARCHIVED TURN HANDLES — call vox_context_fetch {{\"digest\": \"<short>\"}} or {{\"turn_id\": \"<id>\", \"session_id\": \"{session_id}\"}} for exact verbatim text: {}]",
+                "[ARCHIVED TURN HANDLES — call vox_context_fetch {{\"digest\": \"<short>\"}} or {example_args} for exact verbatim text: {}]",
                 archived_handles.join(", ")
             );
             let insert_at = bounded.iter().take_while(|m| m.role == "system").count();

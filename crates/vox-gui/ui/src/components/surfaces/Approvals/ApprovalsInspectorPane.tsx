@@ -42,12 +42,18 @@ export function isTaskReviewApproval(approvalId: string, tool: string): boolean 
   );
 }
 
+const READ_ONLY_TOOL_PATTERN =
+  /^(?:vox_)?(?:search|repo_query|skill_list|list_|get_|read_|context_fetch|status|health|pending_approvals|query_)/i;
+
 export function classifyApprovalRisk(tool: string, approvalId = ''): RiskClassId {
   if (isTaskReviewApproval(approvalId, tool)) return 'task_review';
   if (/allowlist|policy|secret|permission/i.test(tool)) return 'policy_mutation';
   if (/shell|exec|bash|cmd|dispatch/i.test(tool)) return 'shell_exec';
-  if (/patch|write|edit|delete|remove|store/i.test(tool)) return 'writes_files';
-  return 'read_only';
+  if (/patch|write|edit|delete|remove|store|push|deploy|migrate|http_post|spawn|submit|apply/i.test(tool)) {
+    return 'writes_files';
+  }
+  if (READ_ONLY_TOOL_PATTERN.test(tool.trim())) return 'read_only';
+  return 'writes_files';
 }
 
 const RISK_MATRIX: Array<{

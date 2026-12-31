@@ -934,7 +934,8 @@ fn nearest_cargo_package_name(file_path: &std::path::Path) -> Option<String> {
                     && let Some(rest) = trimmed.strip_prefix("name")
                     && let Some(val) = rest.trim_start().strip_prefix('=')
                 {
-                    let name = val.trim().trim_matches('"').trim_matches('\'');
+                    let val_no_comment = val.split('#').next().unwrap_or(val);
+                    let name = val_no_comment.trim().trim_matches('"').trim_matches('\'');
                     if !name.is_empty() {
                         return Some(name.to_string());
                     }
@@ -996,9 +997,16 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
     };
 
     if !original_text.contains(target_content) {
-        let msg = if original_text.lines().count() <= 160 {
+        let lower_path = file_path.to_ascii_lowercase();
+        let is_sensitive_path = lower_path.contains(".env")
+            || lower_path.ends_with(".pem")
+            || lower_path.ends_with(".key")
+            || lower_path.contains("credential")
+            || lower_path.contains("secret");
+        let msg = if !is_sensitive_path && original_text.lines().count() <= 160 {
+            let redacted = vox_redact::redact_owned(&original_text);
             format!(
-                "target_content not found in {file_path}. Current file contents:\n```\n{original_text}\n```"
+                "target_content not found in {file_path}. Current file contents:\n```\n{redacted}\n```"
             )
         } else {
             format!("target_content not found in {file_path}; read the exact snippet first")
@@ -1046,13 +1054,19 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
             {
                 cmd.arg("-p").arg(pkg);
             }
-            if let Ok(output) = cmd.output().await {
-                if !output.status.success() {
-                    let stderr = String::from_utf8_lossy(&output.stderr);
-                    error_feedback = stderr.to_string();
+            match tokio::time::timeout(std::time::Duration::from_secs(180), cmd.output()).await {
+                Ok(Ok(output)) => {
+                    if !output.status.success() {
+                        let stderr = String::from_utf8_lossy(&output.stderr);
+                        error_feedback = stderr.to_string();
+                    }
                 }
-            } else {
-                error_feedback = "Failed to run cargo check".to_string();
+                Ok(Err(_)) => {
+                    error_feedback = "Failed to run cargo check".to_string();
+                }
+                Err(_) => {
+                    error_feedback = "cargo check timed out after 180s".to_string();
+                }
             }
             // Revert shadow apply if there was an error
             if !error_feedback.is_empty() {

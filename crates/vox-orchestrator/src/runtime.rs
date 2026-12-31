@@ -152,6 +152,20 @@ fn short_id_from_str(s: &str) -> &str {
 /// `line` is expected already `str::trim`-med and to start with `"@tool "`
 /// (callers filter for this); a defensive fallback still handles a bare
 /// `"@tool"` with no trailing name.
+fn is_terminal_guard_rejection(json: &str) -> bool {
+    json.contains("was not approved (outcome:")
+        || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
+        || json.contains("READ_ONLY_REPO")
+        || json.contains("DRY_RUN_OR_PLAN_MODE_READ_ONLY")
+        || json.contains("QUARANTINE GUARDRAIL")
+        || json.contains("TAINTED_FLOW_DENIED")
+        || json.contains("SYSTEM_INTERVENTION")
+        || json.contains("SCOPE_VIOLATION")
+        || json.contains("Rule of Two")
+}
+
+/// Parse a single `@tool <name> [json args]` line emitted by the bounded
+/// executor.
 fn parse_tool_intent_line(line: &str) -> (String, serde_json::Value) {
     let rest = line.strip_prefix("@tool").unwrap_or(line).trim_start();
     let rest = rest.trim();
@@ -1047,6 +1061,7 @@ impl TaskProcessor for AiTaskProcessor {
                 let mut tool_calls_run = 0usize;
                 let mut pester_retries = 0usize;
                 let mut final_summary = String::new();
+                let mut completed_with_final_answer = false;
                 let mut had_terminal_guard_or_rejection = false;
                 let phase_seq = [
                     crate::types::TaskPhase::Inspect,
@@ -1141,6 +1156,7 @@ impl TaskProcessor for AiTaskProcessor {
                         });
                         for tc in calls {
                             if cancel.load(Ordering::Acquire) {
+                                self.orchestrator.abort_interrupted_task(task.id, agent_id);
                                 anyhow::bail!("Task {} cancelled during tool batch", task.id);
                             }
                             tool_calls_run += 1;
@@ -1162,13 +1178,7 @@ impl TaskProcessor for AiTaskProcessor {
                             });
                             let body = match dispatch_res {
                                 Ok(json) => {
-                                    if json.contains("was not approved (outcome:")
-                                        || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
-                                        || json.contains("READ_ONLY_REPO")
-                                        || json.contains("DRY_RUN_OR_PLAN_MODE_READ_ONLY")
-                                        || json.contains("QUARANTINE GUARDRAIL")
-                                        || json.contains("TAINTED_FLOW_DENIED")
-                                    {
+                                    if is_terminal_guard_rejection(&json) {
                                         had_terminal_guard_or_rejection = true;
                                     }
                                     json
@@ -1186,47 +1196,134 @@ impl TaskProcessor for AiTaskProcessor {
                         continue;
                     }
 
-                    // No tool calls: anti-pester continuation if agent stalled asking for permission.
+                    // No tool calls: evaluate the shared pester gate so high-risk confirmations
+                    // and strict/cautious oversight policies always escalate to the human instead
+                    // of being auto-continued.
                     if !had_terminal_guard_or_rejection
                         && pester_retries == 0
                         && tool_calls_run == 0
                         && dispatch_permission_mode != Some("plan")
-                        && !matches!(
-                            crate::attention::classify_pester_reply(
-                                &task.description,
-                                &resp.content
-                            ),
-                            crate::attention::PesterKind::NotPestering
-                        )
                     {
-                        pester_retries += 1;
-                        messages.push(vox_actor_runtime::llm::LlmChatMessage {
-                            role: "assistant".to_string(),
-                            content: resp.content,
-                            ..Default::default()
-                        });
-                        messages.push(vox_actor_runtime::llm::LlmChatMessage {
-                            role: "user".to_string(),
-                            content: "[AUTONOMOUS CONTINUATION]: Proceed immediately using the provided tools instead of asking for confirmation.".to_string(),
-                            ..Default::default()
-                        });
-                        continue;
+                        let (att_snap, trust_score) = {
+                            let bm = crate::sync_lock::rw_read(&*self.orchestrator.budget_manager);
+                            let trust = bm
+                                .trust_snapshot()
+                                .get(&agent_id)
+                                .map(|t| t.trust_score)
+                                .unwrap_or(0.5);
+                            (bm.attention_snapshot(), trust)
+                        };
+                        let pending_backlog =
+                            self.orchestrator.feedback.open_needs_you().len() as u32;
+                        let agent_label = format!("agent-{}", agent_id.0);
+                        let now_ms = crate::types::now_unix_ms();
+                        let cal_offset = self
+                            .orchestrator
+                            .interruption_calibration()
+                            .task_submit_gain_offset_bits;
+                        let pester_decision = {
+                            let mut inbox =
+                                crate::sync_lock::rw_write(&*self.orchestrator.attention_inbox);
+                            crate::attention::evaluate_pester_gate(
+                                &crate::attention::PesterEvaluationInput {
+                                    raw_user_prompt: &raw_task_description,
+                                    candidate_reply: &resp.content,
+                                    agent_id_label: &agent_label,
+                                    is_read_only_or_plan: false,
+                                    json_mode: false,
+                                    had_terminal_guard_or_rejection,
+                                    auto_replies_used: pester_retries,
+                                    max_auto_replies: 1,
+                                    iteration_can_continue: iter + 1 < MAX_TASK_TOOL_ITERATIONS,
+                                    tool_calls_made: tool_calls_run,
+                                    attention: &att_snap,
+                                    attention_enabled: attn_enabled,
+                                    attention_alert_threshold: attn_alert_threshold,
+                                    base_interrupt_cost_ms: attn_base_cost_ms,
+                                    oversight_policy: &effective_oversight_policy,
+                                    trust_score,
+                                    pending_backlog,
+                                    channel: crate::attention::InterruptionChannel::TaskSubmit,
+                                    calibration_gain_offset_bits: cal_offset,
+                                    now_ms,
+                                },
+                                Some(&mut inbox),
+                            )
+                        };
+                        if let crate::attention::PesterGateDecision::AutoReplyAndContinue {
+                            pester_kind,
+                            auto_reply_message,
+                            policy_reason,
+                            deferred,
+                            expected_gain_bits,
+                        } = pester_decision
+                        {
+                            let event_type = if deferred {
+                                crate::attention::AttentionEventType::PolicyDeferred
+                            } else {
+                                crate::attention::AttentionEventType::PolicyProceedAuto
+                            };
+                            crate::sync_lock::rw_read(&*self.orchestrator.budget_manager)
+                                .record_attention(&crate::attention::AttentionEvent {
+                                    agent_id,
+                                    task_id: Some(task.id),
+                                    event_type,
+                                    tier: crate::attention::ApprovalTier::AutoApprove,
+                                    cost_ms: 0,
+                                    outcome: crate::attention::ApprovalOutcome::AutoApproved,
+                                    trust_score_at_time: trust_score,
+                                    effective_complexity: 1.0,
+                                    decision_entropy_bits: expected_gain_bits,
+                                    timestamp_ms: now_ms,
+                                    channel: Some("vox_submit_task".to_string()),
+                                    policy_reason: Some(policy_reason.clone()),
+                                });
+                            self.orchestrator.feedback.register(
+                                crate::feedback::FeedbackKind::Clarification,
+                                resp.content.chars().take(400).collect(),
+                                vec![],
+                                vec![task.id],
+                                None,
+                                expected_gain_bits,
+                                0,
+                                crate::feedback::Surface::Withheld,
+                                task_session_key.map(str::to_string),
+                                Some(agent_id),
+                                now_ms,
+                                Some(serde_json::json!({
+                                    "channel": "vox_submit_task",
+                                    "pester_kind": pester_kind.as_wire_str(),
+                                    "auto_steered": true,
+                                    "policy_reason": policy_reason,
+                                })),
+                            );
+                            pester_retries += 1;
+                            messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                                role: "assistant".to_string(),
+                                content: resp.content,
+                                ..Default::default()
+                            });
+                            messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                                role: "user".to_string(),
+                                content: auto_reply_message,
+                                ..Default::default()
+                            });
+                            continue;
+                        }
                     }
 
                     final_summary = resp.content;
+                    completed_with_final_answer = true;
                     break;
                 }
 
-                if final_summary.trim().is_empty() {
-                    final_summary = format!(
-                        "Completed task #{} with {} tool call(s).",
-                        task.id.0, tool_calls_run
-                    );
-                }
                 let latency_ms = dispatch_start.elapsed().as_millis() as u64;
+                let routed_matches_executed = routed.as_ref().filter(|m| {
+                    m.id == task_llm_cfg.model || m.canonical_slug == task_llm_cfg.model
+                });
                 let cost_usd = if saw_real_cost {
                     total_cost_usd
-                } else if let Some(m) = routed.as_ref() {
+                } else if let Some(m) = routed_matches_executed {
                     (total_in_tok as f64 / 1000.0) * m.cost_per_1k_input
                         + (total_out_tok as f64 / 1000.0) * m.cost_per_1k_output
                 } else {
@@ -1241,9 +1338,22 @@ impl TaskProcessor for AiTaskProcessor {
                         total_out_tok,
                         cost_usd,
                         saw_real_cost.then_some(total_cost_usd),
-                        routed.as_ref().map(|m| m.pricing_source.clone()),
+                        routed_matches_executed.map(|m| m.pricing_source.clone()),
                     )
                     .await;
+                if !completed_with_final_answer {
+                    self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                    return Err(anyhow::anyhow!(
+                        "Task #{} hit MAX_TASK_TOOL_ITERATIONS ({MAX_TASK_TOOL_ITERATIONS}) after {tool_calls_run} tool call(s) without producing a final summary",
+                        task.id.0
+                    ));
+                }
+                if final_summary.trim().is_empty() {
+                    final_summary = format!(
+                        "Completed task #{} with {} tool call(s).",
+                        task.id.0, tool_calls_run
+                    );
+                }
                 let agent_name = self
                     .orchestrator
                     .agent_queue(agent_id)
@@ -1595,6 +1705,10 @@ impl TaskProcessor for AiTaskProcessor {
                 .filter(|line| line.starts_with("@tool "))
                 .collect();
             for tool_line in tool_lines {
+                if cancel.load(Ordering::Acquire) {
+                    self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                    return Err(anyhow::anyhow!("task interrupted during tool dispatch"));
+                }
                 tracing::info!(
                     agent_id = agent_id.0,
                     task_id = task.id.0,
@@ -1621,15 +1735,7 @@ impl TaskProcessor for AiTaskProcessor {
                     });
                     let result_block = match dispatch_result {
                         Ok(json) => {
-                            if json.contains("was not approved (outcome:")
-                                || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
-                                || json.contains("READ_ONLY_REPO")
-                                || json.contains("QUARANTINE GUARDRAIL")
-                                || json.contains("TAINTED_FLOW_DENIED")
-                                || json.contains("SYSTEM_INTERVENTION")
-                                || json.contains("SCOPE_VIOLATION")
-                                || json.contains("Rule of Two")
-                            {
+                            if is_terminal_guard_rejection(&json) {
                                 had_terminal_guard_or_rejection = true;
                             }
                             format!("[tool_result: {tool_name}]\n{json}")

@@ -340,6 +340,23 @@ pub(crate) async fn run_agent_turn_with_governance(
     // the user's utterance and none is explicitly pinned yet.
     if turn_ctx.active_skill_id.is_none() {
         let lower_u = raw_ranking_utterance.to_ascii_lowercase();
+        let word_matches = |haystack: &str, needle: &str| -> bool {
+            if needle.is_empty() {
+                return false;
+            }
+            haystack.match_indices(needle).any(|(start, _)| {
+                let end = start + needle.len();
+                let before_ok = haystack[..start]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_ascii_alphanumeric());
+                let after_ok = haystack[end..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| !c.is_ascii_alphanumeric());
+                before_ok && after_ok
+            })
+        };
         let best_skill = state
             .skill_registry
             .list(None)
@@ -349,9 +366,7 @@ pub(crate) async fn run_agent_turn_with_governance(
                 let name_l = m.name.to_ascii_lowercase();
                 let desc_l = m.description.to_ascii_lowercase();
                 let mut score = 0usize;
-                if (!id_l.is_empty() && lower_u.contains(&id_l))
-                    || (!name_l.is_empty() && lower_u.contains(&name_l))
-                {
+                if word_matches(&lower_u, &id_l) || word_matches(&lower_u, &name_l) {
                     score += 100;
                 }
                 for tok in lower_u.split(|c: char| !c.is_ascii_alphanumeric()) {
@@ -361,10 +376,10 @@ pub(crate) async fn run_agent_turn_with_governance(
                             "this" | "that" | "with" | "from" | "have" | "what" | "your"
                         )
                     {
-                        if id_l.contains(tok) || name_l.contains(tok) {
+                        if word_matches(&id_l, tok) || word_matches(&name_l, tok) {
                             score += 30;
                         }
-                        if desc_l.contains(tok) {
+                        if word_matches(&desc_l, tok) {
                             score += 10;
                         }
                     }
@@ -924,10 +939,7 @@ pub(crate) async fn run_agent_turn_with_governance(
                     ok: call_succeeded,
                     memo_hit: is_deduped_read_hit,
                     result_bytes: content.len(),
-                    result_preview: super::flight_recorder::truncate_preview(
-                        &vox_redact::redact_owned(&content),
-                        240,
-                    ),
+                    result_preview: turn_events::redact_and_truncate_preview(&content, 240),
                 });
                 if !call_succeeded
                     && !is_read_only_memoizable(&call.name)

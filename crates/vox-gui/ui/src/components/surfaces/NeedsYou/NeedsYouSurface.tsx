@@ -162,7 +162,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
   const lowRiskApprovals = approvals.filter(
     (a) =>
       !isTaskReviewApproval(a.approval_id, a.tool) &&
-      !a.summary.startsWith('[floor:') &&
+      !a.summary.includes('[floor:') &&
       classifyApprovalRisk(a.tool, a.approval_id) === 'read_only',
   );
   const doubtItems = effectiveNeedsYou.filter((i) => i.kind === 'doubt');

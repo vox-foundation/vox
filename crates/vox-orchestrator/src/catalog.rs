@@ -753,6 +753,7 @@ impl OllamaCatalog {
                         .and_then(|(_, v)| v.as_u64())
                 });
         let caps_arr = body.get("capabilities").and_then(|v| v.as_array());
+        let has_explicit_capabilities = caps_arr.is_some_and(|arr| !arr.is_empty());
         let has_cap = |needle: &str| {
             caps_arr.is_some_and(|arr| {
                 arr.iter()
@@ -767,7 +768,8 @@ impl OllamaCatalog {
             });
         OllamaShowMetadata {
             context_length,
-            supports_tools: has_cap("tools") || template_has_tools,
+            has_explicit_capabilities,
+            supports_tools: has_cap("tools") || (!has_explicit_capabilities && template_has_tools),
             supports_thinking: has_cap("thinking"),
             supports_vision: has_cap("vision"),
         }
@@ -777,6 +779,7 @@ impl OllamaCatalog {
 #[derive(Debug, Default, Clone, Copy)]
 struct OllamaShowMetadata {
     context_length: Option<u64>,
+    has_explicit_capabilities: bool,
     supports_tools: bool,
     supports_thinking: bool,
     supports_vision: bool,
@@ -784,6 +787,12 @@ struct OllamaShowMetadata {
 
 fn ollama_family_supports_tools(model_name: &str) -> bool {
     let lower = model_name.to_ascii_lowercase();
+    if ["embed", "bge", "nomic", "mxbai", "e5"]
+        .iter()
+        .any(|kw| lower.contains(kw))
+    {
+        return false;
+    }
     [
         "qwen2.5",
         "qwen3",
@@ -838,7 +847,11 @@ impl ModelCatalog for OllamaCatalog {
                 .as_ref()
                 .and_then(|d| d.parameter_size.as_deref())
                 .and_then(parse_ollama_parameter_size);
-            let supports_tool_use = meta.supports_tools || ollama_family_supports_tools(&m.name);
+            let supports_tool_use = if meta.has_explicit_capabilities {
+                meta.supports_tools
+            } else {
+                meta.supports_tools || ollama_family_supports_tools(&m.name)
+            };
             let supports_vision =
                 meta.supports_vision || m.name.to_ascii_lowercase().contains("-vl");
             let mut capabilities = ModelCapabilities {
@@ -3112,5 +3125,14 @@ mod mens_catalog_tests {
             .await
             .expect("offline fallback must succeed");
         assert_eq!(offline.len(), 3);
+    }
+
+    #[test]
+    fn ollama_family_supports_tools_excludes_embedding_models() {
+        assert!(ollama_family_supports_tools("qwen3.8:27b"));
+        assert!(!ollama_family_supports_tools("qwen3-embedding:0.6b"));
+        assert!(!ollama_family_supports_tools("qwen3-embed:latest"));
+        assert!(!ollama_family_supports_tools("nomic-embed-text:latest"));
+        assert!(!ollama_family_supports_tools("bge-large:latest"));
     }
 }
