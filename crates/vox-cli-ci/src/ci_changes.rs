@@ -3,7 +3,6 @@
 use anyhow::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use vox_orchestrator_mcp::git_exec::{GitExec, GitExecError};
 
 fn classify(path: &str) -> Vec<&'static str> {
     let p = path.replace('\\', "/");
@@ -30,14 +29,13 @@ fn classify(path: &str) -> Vec<&'static str> {
 }
 
 fn git_names(root: &Path, base: &str) -> Result<Vec<String>> {
-    let stdout =
-        match GitExec::new(root).run_blocking(&["diff", "--name-only", "--no-renames", base]) {
-            Ok(out) => out.stdout,
-            Err(GitExecError::NonZero { code, stderr, .. }) => {
-                anyhow::bail!("git diff --name-only {base} failed (status={code}): {stderr}");
-            }
-            Err(err) => return Err(err.into()),
-        };
+    let stdout = match vox_git::read_only(root, &["diff", "--name-only", "--no-renames", base]) {
+        Ok(out) => out,
+        Err(vox_git::GitReadError::NonZero { code, stderr }) => {
+            anyhow::bail!("git diff --name-only {base} failed (status={code}): {stderr}");
+        }
+        Err(err) => return Err(err.into()),
+    };
     Ok(stdout
         .lines()
         .filter(|l| !l.is_empty())

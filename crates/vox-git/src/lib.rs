@@ -29,7 +29,7 @@ pub mod read_cmd;
 /// Reference (branch/tag) utilities.
 pub mod refs;
 pub use bridge::GitBridge;
-pub use read_cmd::{GitReadError, read_only};
+pub use read_cmd::{GitReadError, GitReadOutput, read_only, read_only_raw};
 
 #[cfg(test)]
 mod semcov_wave38_tests;

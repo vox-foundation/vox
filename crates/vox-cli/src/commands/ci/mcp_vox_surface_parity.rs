@@ -23,7 +23,7 @@ struct FixtureRow {
 }
 
 pub fn run() -> Result<()> {
-    let repo = crate::repo_root();
+    let repo = vox_repository::resolve_repo_root_for_ci();
     let load = vox_orchestrator_mcp::workspace_mcp::WorkspaceMcpLoader::load_repo(
         &repo,
         &vox_orchestrator_mcp::workspace_mcp::load_scan_config(&repo),

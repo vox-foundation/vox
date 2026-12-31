@@ -36,7 +36,6 @@ which = { workspace = true }
 reqwest = { workspace = true }
 strsim = { workspace = true }
 vox-grammar-export = { workspace = true }
-vox-orchestrator-mcp = { workspace = true }
 vox-scaling-policy = { workspace = true }
 toml = { workspace = true }
 toml_edit = { workspace = true }

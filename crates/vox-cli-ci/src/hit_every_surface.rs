@@ -3,7 +3,6 @@
 use anyhow::Result;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use vox_orchestrator_mcp::git_exec::{GitExec, GitExecError};
 
 const CHECKLIST: &[&str] = &[
     "entry points (CLI / Tauri / MCP registration)",
@@ -36,12 +35,9 @@ fn classify(path: &str) -> Option<&'static str> {
 }
 
 fn git_diff_names(root: &Path, base: &str) -> Result<Vec<String>> {
-    let stdout = match GitExec::new(root).run_blocking(&["diff", "--name-only", base]) {
-        Ok(out) => out.stdout,
-        Err(GitExecError::NonZero { stdout, .. }) => stdout,
-        Err(err) => return Err(err.into()),
-    };
-    Ok(stdout
+    let out = vox_git::read_only_raw(root, &["diff", "--name-only", base])?;
+    Ok(out
+        .stdout
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())

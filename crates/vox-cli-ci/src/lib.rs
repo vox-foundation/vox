@@ -34,7 +34,6 @@ pub mod grammar_ssot_parity;
 pub mod gui_smoke;
 pub mod helpers;
 pub mod job_timings;
-pub mod mcp_vox_surface_parity;
 pub mod mens_scorecard;
 pub mod overlay_parity;
 pub mod reader_map;

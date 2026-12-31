@@ -127,7 +127,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/manifest", &[], &[]),
     ("contracts/market", &["vox-cli-core"], &[]),
     ("contracts/marquee", &["vox-audit"], &[]),
-    ("contracts/mcp", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-mcp-registry", "vox-orchestrator-mcp"], &[]),
+    ("contracts/mcp", &["vox-cli", "vox-cli-research", "vox-doc-pipeline", "vox-mcp-registry", "vox-orchestrator-mcp"], &[]),
     ("contracts/mens", &["vox-cli-research", "vox-corpus", "vox-ml-cli", "vox-orchestrator-mcp", "vox-populi"], &[]),
     ("contracts/naming", &["vox-arch-check", "vox-compiler"], &[]),
     ("contracts/openclaw", &["vox-audit", "vox-cli-ci", "vox-openclaw-runtime"], &[]),
