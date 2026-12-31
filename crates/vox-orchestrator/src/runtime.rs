@@ -737,7 +737,6 @@ impl TaskProcessor for AiTaskProcessor {
         task: crate::types::AgentTask,
         cancel: Arc<AtomicBool>,
     ) -> anyhow::Result<crate::types::TaskId> {
-        let task = task;
         // Drive Console: a task's clutch (explicit hint, or category/source policy)
         // overrides the global cost preference and can force the free-only model
         // pool. RiskPosture governs grounding/Socrates/approval gates independently
