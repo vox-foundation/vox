@@ -90,6 +90,7 @@ When that path works, `voxup install default` (what the bootstrap runs) installs
 | Path | Contents |
 |---|---|
 | `~/.vox/bin/vox` | The Vox CLI (real binary from the release archive), including `vox gui` / `vox axis` |
+| `~/.vox/bin/vox-orchestrator-d` | The background program that answers the MCP tool calls of `vox mcp`; it comes in the `vox` archive |
 | `~/.vox/bin/vox-lsp` | The standalone Language Server Protocol binary — `vox lsp` and editor integrations (e.g. the VS Code extension) spawn this from `PATH` |
 | `~/.vox/bin/vox-gui` | Axis desktop binary (from the separate `axis-<tag>-<target>` archive) |
 | `~/Applications/Vox.app` (macOS) | Native app bundle for Spotlight / Launchpad (when the axis archive includes it) |

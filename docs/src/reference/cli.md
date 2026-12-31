@@ -736,7 +736,7 @@ Spawns the **`vox-lsp`** binary (from the `vox-lsp` crate) with stdio inherited.
 
 ### `vox mcp`
 
-Starts the stdio MCP server. Listing tools works with `vox` alone; calling them needs `vox-orchestrator-d` next to `vox`, in `~/.vox/bin` or on `PATH`. `--profile <ids>` scopes `tools/list` and dispatch to a capability profile (default: `VOX_PROFILE`, then `VOX_PROFILE` in `~/.vox/config.toml`, then `dev` = every tool). A running daemon with a different profile is not adopted (`profile_mismatch`). See [capability-profiles.md](capability-profiles.md).
+Starts the stdio MCP server. Listing tools works with `vox` alone; calling them needs `vox-orchestrator-d` next to `vox`, in `~/.vox/bin` or on `PATH`. Release archives contain both. If the `vox` or `voxup` that carried out an upgrade comes from a release that did not contain `vox-orchestrator-d` yet, you get the new `vox` without it; running the [install script](installation.md) again adds it. `--profile <ids>` scopes `tools/list` and dispatch to a capability profile (default: `VOX_PROFILE`, then `VOX_PROFILE` in `~/.vox/config.toml`, then `dev` = every tool). A running daemon with a different profile is not adopted (`profile_mismatch`). See [capability-profiles.md](capability-profiles.md).
 
 ### `vox serve`
 
