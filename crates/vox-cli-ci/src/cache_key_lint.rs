@@ -324,6 +324,43 @@ fn yaml_files_in(dir: &Path) -> Result<Vec<std::path::PathBuf>> {
     Ok(entries)
 }
 
+/// Rule 4: workspace cache hygiene invariants that prevent cold rebuild storms and 10 GB LRU eviction.
+fn check_cache_hygiene(doc: &serde_yaml::Value, file: &str, out: &mut Vec<SaveViolation>) {
+    for step in steps_of(doc) {
+        let Some(uses) = str_field(step, "uses") else {
+            continue;
+        };
+        if !uses.starts_with(RUST_CACHE_PREFIX) {
+            continue;
+        }
+        let with = field(step, "with").and_then(|w| w.as_mapping());
+        if file == "cache-seed.yml" {
+            let caches_ws = with
+                .and_then(|w| field(w, "cache-workspace-crates"))
+                .is_some_and(|v| v.as_bool() == Some(true) || v.as_str() == Some("true"));
+            if !caches_ws {
+                out.push(SaveViolation {
+                    file: file.to_string(),
+                    step: step_name(step),
+                    why: "cache-seed.yml must set `cache-workspace-crates: true` so PR shards do not recompile all workspace crates cold".to_string(),
+                });
+            }
+        }
+        if file == "setup-e2e.yml" {
+            let disabled = with.and_then(|w| field(w, "save-if")).is_some_and(|v| {
+                v.as_bool() == Some(false) || v.as_str().is_some_and(|s| s.trim() == "false")
+            });
+            if !disabled {
+                out.push(SaveViolation {
+                    file: file.to_string(),
+                    step: step_name(step),
+                    why: "setup-e2e.yml clean-room builds must set `save-if: false` so multi-GB platform caches do not evict the shared workspace cache".to_string(),
+                });
+            }
+        }
+    }
+}
+
 pub fn run(repo_root: &Path) -> Result<()> {
     let gh = repo_root.join(".github");
 
@@ -340,6 +377,7 @@ pub fn run(repo_root: &Path) -> Result<()> {
         let doc = parse(&path)?;
         check_doc(&doc, &name, &mut violations);
         check_save_scope(&doc, &name, false, &mut saves);
+        check_cache_hygiene(&doc, &name, &mut saves);
         if uses_sccache_without_size(&doc) {
             unsized_sccache.push(name);
         }
@@ -433,6 +471,13 @@ mod tests {
         let doc: serde_yaml::Value = serde_yaml::from_str(yaml).unwrap();
         let mut out = Vec::new();
         check_save_scope(&doc, file, false, &mut out);
+        out
+    }
+
+    fn hygiene_violations_for(yaml: &str, file: &str) -> Vec<SaveViolation> {
+        let doc: serde_yaml::Value = serde_yaml::from_str(yaml).unwrap();
+        let mut out = Vec::new();
+        check_cache_hygiene(&doc, file, &mut out);
         out
     }
 
@@ -629,5 +674,18 @@ mod tests {
         let (keys, saves) = composite_violations_for(action, "setup-rust/action.yml");
         assert_eq!(keys.len(), 1, "lockfile key without toolchain");
         assert_eq!(saves.len(), 1, "unconditional save");
+    }
+
+    #[test]
+    fn cache_seed_requires_workspace_crates_and_setup_e2e_forbids_saves() {
+        let seed_bad = "on:\n  schedule:\n    - cron: '0 6 * * *'\njobs:\n  seed:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace\n          save-if: ${{ github.ref == 'refs/heads/main' }}\n";
+        assert_eq!(hygiene_violations_for(seed_bad, "cache-seed.yml").len(), 1);
+        let seed_ok = "on:\n  schedule:\n    - cron: '0 6 * * *'\njobs:\n  seed:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace\n          cache-workspace-crates: true\n          save-if: ${{ github.ref == 'refs/heads/main' }}\n";
+        assert!(hygiene_violations_for(seed_ok, "cache-seed.yml").is_empty());
+
+        let e2e_bad = "on:\n  schedule:\n    - cron: '0 2 * * *'\njobs:\n  test-setup:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n";
+        assert_eq!(hygiene_violations_for(e2e_bad, "setup-e2e.yml").len(), 1);
+        let e2e_ok = "on:\n  schedule:\n    - cron: '0 2 * * *'\njobs:\n  test-setup:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace\n          cache-workspace-crates: true\n          save-if: false\n";
+        assert!(hygiene_violations_for(e2e_ok, "setup-e2e.yml").is_empty());
     }
 }

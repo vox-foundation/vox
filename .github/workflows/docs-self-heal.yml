@@ -79,6 +79,14 @@ jobs:
       - uses: ./.github/actions/install-linux-system-deps
 
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: workspace
+          cache-workspace-crates: true
+          save-if: false
 
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
@@ -283,6 +291,14 @@ jobs:
       - uses: ./.github/actions/install-linux-system-deps
 
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: workspace
+          cache-workspace-crates: true
+          save-if: false
 
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked

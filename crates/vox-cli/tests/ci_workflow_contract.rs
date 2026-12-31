@@ -2626,8 +2626,9 @@ mod queue_scope {
             }
         }
 
-        /// The path list of `gui-rust` names few of the crates that `vox-gui` depends on, so it
-        /// may only skip the tests of a PR. The merge queue always runs them.
+        /// On pull_request, `gui-rust` uses its direct input filter. On merge_group, it skips
+        /// only when the transitive dependency closure from `crate-graph.v1.json` and
+        /// `reader_map.rs` shows no affected crate/reader. Missing graph/map fails closed.
         #[test]
         fn gui_rust_tests_are_skipped_on_pull_requests_only() {
             let doc = parse(CI);
@@ -2655,6 +2656,51 @@ mod queue_scope {
                 bash(&tmp.join("repo"), &script, &env);
                 let got = std::fs::read_to_string(&output).unwrap();
                 assert!(got.lines().any(|l| l == wanted), "{event}: {got}");
+            }
+        }
+
+        #[test]
+        fn gui_rust_merge_group_uses_transitive_closure_and_fails_closed() {
+            let doc = parse(CI);
+            let script = step(&doc["jobs"]["gui-rust"], "vox-gui inputs changed?")["run"]
+                .as_str()
+                .unwrap();
+            let seed = concat!(
+                "put contracts/ci/crate-graph.v1.json ",
+                r#"'{"schema_version":1,"crates":{"vox-gui":["mid"],"mid":["leaf"],"other":[]}}'"#,
+                "\n",
+                "put crates/vox-cli-ci/src/reader_map.rs ",
+                r#"'    ("README", &[], &[]),'"#,
+                "\nprintf '%s\\n' ",
+                r#"'    ("docs", &["other"], &[]),'"#,
+                " >> crates/vox-cli-ci/src/reader_map.rs\n",
+            );
+            let docs = Repo::new(seed, "put docs/a.md x");
+            let other = Repo::new(seed, "put crates/other/src/lib.rs x");
+            let leaf = Repo::new(seed, "put crates/leaf/src/lib.rs x");
+            let no_graph = Repo::new("", "put docs/a.md x");
+            for (name, repo, event, wanted) in [
+                ("docs", &docs, "merge_group", "run=false"),
+                ("other", &other, "merge_group", "run=false"),
+                ("leaf", &leaf, "merge_group", "run=true"),
+                ("no_graph", &no_graph, "merge_group", "run=true"),
+                ("unknown_event", &docs, "", "run=true"),
+            ] {
+                let tmp = repo.0.path();
+                let script = script.replace("/tmp/", &format!("{}/", tmp.display()));
+                let output = tmp.join("output");
+                std::fs::write(&output, "").unwrap();
+                let env = [
+                    ("BASE_SHA", &*repo.base()),
+                    ("GITHUB_EVENT_NAME", event),
+                    ("GITHUB_OUTPUT", output.to_str().unwrap()),
+                ];
+                bash(&tmp.join("repo"), &script, &env);
+                let got = std::fs::read_to_string(&output).unwrap();
+                assert!(
+                    got.lines().any(|l| l == wanted),
+                    "{name} ({event}): wanted {wanted}, got {got}"
+                );
             }
         }
 

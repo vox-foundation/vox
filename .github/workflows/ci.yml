@@ -94,7 +94,8 @@ jobs:
         if: steps.scope.outputs.compile != 'false'
         with:
           shared-key: workspace
-          save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
+          cache-workspace-crates: true
+          save-if: false   # cache-seed.yml on main is the only writer (default-branch caches are shared)
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-deny
@@ -260,7 +261,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace
-          save-if: false   # nightly.yml on main is the only writer (default-branch caches are shared)
+          cache-workspace-crates: true
+          save-if: false   # cache-seed.yml on main is the only writer (default-branch caches are shared)
       - name: Download vox CLI and tools
         uses: actions/download-artifact@v8
         with:
@@ -400,6 +402,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace
+          cache-workspace-crates: true
           save-if: false   # cache-seed.yml on main is the writer (default-branch caches are shared)
       - uses: taiki-e/install-action@v2
         with:
@@ -703,14 +706,50 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          # Fail closed: an empty base or a git error runs the tests. So does the merge queue: the
-          # list below names few of the crates that vox-gui depends on.
+          # Fail closed: an empty base, a git error, or missing graph/reader_map runs the tests.
+          # On pull_request, only direct inputs trigger vox-gui. On merge_group, compute vox-gui's
+          # transitive dependency closure from crate-graph.v1.json and reader_map.rs.
           list=false
           if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
-             && list=true \
-             && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] \
-             && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|(mens|apps|patches/aegis-0\.9\.8)/|contracts/(gui|mens|operations)/|contracts/reports/mens|Vox\.toml$|Cargo\.lock$|\.github/(workflows/ci\.yml$|actions/))' /tmp/changed.txt; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
+             && list=true; then
+            if grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|(mens|apps|patches/aegis-0\.9\.8)/|contracts/(gui|mens|operations)/|contracts/reports/mens|Vox\.toml$|Cargo\.lock$|\.github/(workflows/ci\.yml$|actions/))' /tmp/changed.txt; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            elif [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            elif [ "${GITHUB_EVENT_NAME:-}" = merge_group ] && [ -s /tmp/changed.txt ] && python3 -c '
+          import json, pathlib, re, sys
+          changed = [l.strip() for l in pathlib.Path(sys.argv[1]).read_text().splitlines() if l.strip()]
+          sentinels = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", "contracts/ci/crate-graph.v1.json")
+          prefixes = (".cargo/", ".config/", ".github/actions/", "contracts/toolchain/", "crates/workspace-hack/", "patches/")
+          gp, rp = pathlib.Path("contracts/ci/crate-graph.v1.json"), pathlib.Path("crates/vox-cli-ci/src/reader_map.rs")
+          if not changed or not gp.is_file() or not rp.is_file(): sys.exit(1)
+          crates = json.loads(gp.read_text()).get("crates", {})
+          if "vox-gui" not in crates: sys.exit(1)
+          deps, stack = set(), ["vox-gui"]
+          while stack:
+              c = stack.pop()
+              if c not in deps:
+                  deps.add(c)
+                  stack.extend(crates.get(c, ()))
+          rows = [(k, set(re.findall(r"\"([^\"]+)\"", r))) for k, r in re.findall(r"^\s*\(\"([^\"]+)\",\s*&\[([^\]]*)\]", rp.read_text(), re.M)]
+          for p in changed:
+              if p in sentinels or p.startswith(prefixes): sys.exit(1)
+              if p.startswith("crates/"):
+                  parts = p.split("/")
+                  if len(parts) >= 2:
+                      k = parts[1]
+                      if k == "vox-cargo-shim": continue
+                      if k in deps or k not in crates: sys.exit(1)
+                      continue
+              hits = [k for k, _ in rows if p == k or p.startswith(k + "/")]
+              if not hits: sys.exit(1)
+              best = max(hits, key=len)
+              if next(r for k, r in rows if k == best) & deps: sys.exit(1)
+          ' /tmp/changed.txt; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
@@ -739,6 +778,7 @@ jobs:
         if: steps.gui.outputs.run == 'true'
         with:
           shared-key: workspace
+          cache-workspace-crates: true
           save-if: false
       # No test reads the built frontend; tauri-build only needs the directory to exist.
       - name: Frontend placeholder

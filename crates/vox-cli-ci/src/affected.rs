@@ -477,4 +477,35 @@ mod tests {
         // Almost every crate depends on it, so one reader there would select them all.
         assert!(!crates.contains("vox-config"));
     }
+
+    #[test]
+    fn affected_daily_docs_drift_refresh_stays_narrow() {
+        let files = [
+            "contracts/reports/docs-freshness/external-links.v1.json",
+            "contracts/reports/docs-freshness/findings.v1.json",
+            "contracts/reports/docs-freshness/ledger.v1.json",
+            "contracts/reports/docs-freshness/metrics.v1.json",
+            "contracts/reports/test-inventory.v1.json",
+            "docs/src/.well-known/llms.txt",
+        ];
+        let Affected::Crates(crates) = select(compute_narrow, &files) else {
+            panic!("expected crates");
+        };
+        for heavy in [
+            "vox-populi",
+            "vox-ml-cli",
+            "vox-compiler",
+            "vox-codegen",
+            "vox-integration-tests",
+            "vox-orchestrator",
+            "vox-orchestrator-mcp",
+        ] {
+            assert!(
+                !crates.contains(heavy),
+                "unexpected heavy crate {heavy}: {crates:?}"
+            );
+        }
+        assert!(crates.len() <= 5, "{crates:?}");
+        assert!(crates.contains("vox-doc-pipeline"), "{crates:?}");
+    }
 }

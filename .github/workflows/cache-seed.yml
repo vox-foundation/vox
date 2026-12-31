@@ -41,13 +41,18 @@ jobs:
           extra-packages: libasound2-dev   # superset, so the cached .debs also cover ci.yml's ui job
       - uses: ./.github/actions/setup-rust
         with:
+          components: rustfmt, clippy
           cache: "false"   # Swatinem below is the only Rust cache
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace
+          cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - name: Build the test binaries PR shards build
-        run: cargo nextest run --workspace --exclude vox-gui --profile ci-gate --locked --no-run
+      - name: Build CLI tools, clippy metadata, and nextest binaries
+        run: |
+          cargo build -p vox-cli -p vox-drift-check -p vox-doc-pipeline --locked
+          cargo clippy --workspace --exclude vox-gui --all-targets --locked
+          cargo nextest run --workspace --exclude vox-gui --profile ci-gate --locked --no-run
