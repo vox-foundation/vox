@@ -115,6 +115,7 @@ pub async fn stream_measured_once(
     messages: &[ChatMessage],
     params: &ChatParams<'_>,
 ) -> Result<MeasuredCompletion, EgressError> {
+    crate::spend_guard::check_spend_cap_before_call(&req.base_url, &req.model)?;
     let client = vox_http_client::client();
     let _permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
 
@@ -134,18 +135,59 @@ pub async fn stream_measured_once(
     }
 
     let start = Instant::now();
-    let res = http
-        .send()
-        .await
-        .map_err(|e| EgressError::Http(e.to_string()))?;
+    let res = http.send().await.map_err(|e| {
+        crate::spend_guard::record_egress_spend_fields(
+            &req.base_url,
+            &req.model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some(e.to_string()),
+        );
+        EgressError::Http(e.to_string())
+    })?;
     let status = res.status();
     if status.as_u16() == 429 {
         let retry_after = throttle::retry_after_from_headers(res.headers());
         throttle::on_rate_limited(&req.throttle_key, retry_after);
+        crate::spend_guard::record_egress_spend_fields(
+            &req.base_url,
+            &req.model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some("429 rate limited".into()),
+        );
         return Err(EgressError::RateLimited { retry_after });
     }
     if !status.is_success() {
         let body = res.text().await.unwrap_or_default();
+        crate::spend_guard::record_egress_spend_fields(
+            &req.base_url,
+            &req.model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some(format!("HTTP {}: {body}", status.as_u16())),
+        );
         return Err(EgressError::Status {
             code: status.as_u16(),
             body,
@@ -164,7 +206,23 @@ pub async fn stream_measured_once(
     let mut buf = vox_openai::sse::Utf8LineBuffer::new();
     let mut bytes = res.bytes_stream();
     while let Some(chunk) = bytes.next().await {
-        let chunk = chunk.map_err(|e| EgressError::Http(e.to_string()))?;
+        let chunk = chunk.map_err(|e| {
+            crate::spend_guard::record_egress_spend_fields(
+                &req.base_url,
+                &req.model,
+                out.served_model.clone(),
+                true,
+                out.prompt_tokens,
+                out.completion_tokens,
+                0,
+                out.cost_usd,
+                start.elapsed().as_millis() as u64,
+                out.first_token_ms,
+                false,
+                Some(e.to_string()),
+            );
+            EgressError::Http(e.to_string())
+        })?;
         let elapsed = start.elapsed().as_millis() as u64;
         buf.push_lossy_bytes(&chunk, |line| {
             if let Some(payload) = line.trim().strip_prefix("data:") {
@@ -179,6 +237,20 @@ pub async fn stream_measured_once(
         }
     });
     out.latency_ms = elapsed;
+    crate::spend_guard::record_egress_spend_fields(
+        &req.base_url,
+        &req.model,
+        out.served_model.clone(),
+        true,
+        out.prompt_tokens,
+        out.completion_tokens,
+        0,
+        out.cost_usd,
+        out.latency_ms,
+        out.ttft_ms,
+        true,
+        None,
+    );
     Ok(out)
 }
 

@@ -2,6 +2,7 @@ pub mod agent_loop;
 pub(crate) mod compaction_condense;
 pub(crate) mod conversation;
 pub mod cv_flywheel;
+pub mod flight_recorder;
 mod harness_issue_judge;
 mod harness_issue_scorer;
 mod history;

@@ -25,6 +25,7 @@ fn is_skill_infrastructure_tool(tool_name: &str) -> bool {
             | "vox_spawn_agent"
             | "vox_submit_task"
             | "vox_task_status"
+            | "vox_context_fetch"
     ) || tool_name.starts_with("vox_chat_")
 }
 

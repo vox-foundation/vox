@@ -1025,6 +1025,7 @@ pub async fn chat_once(
     messages: &[ChatMessage],
     params: &ChatParams<'_>,
 ) -> Result<EgressChatResponse, EgressError> {
+    crate::spend_guard::check_spend_cap_before_call(&req.base_url, &req.model)?;
     let client = http_client_for_request(req);
     let _permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
 
@@ -1043,10 +1044,38 @@ pub async fn chat_once(
     if status.as_u16() == 429 {
         let retry_after = throttle::retry_after_from_headers(res.headers());
         throttle::on_rate_limited(&req.throttle_key, retry_after);
+        crate::spend_guard::record_egress_spend_fields(
+            &req.base_url,
+            &req.model,
+            None,
+            false,
+            0,
+            0,
+            0,
+            Some(0.0),
+            start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some("429 rate limited".into()),
+        );
         return Err(EgressError::RateLimited { retry_after });
     }
     if !status.is_success() {
         let body = res.text().await.unwrap_or_default();
+        crate::spend_guard::record_egress_spend_fields(
+            &req.base_url,
+            &req.model,
+            None,
+            false,
+            0,
+            0,
+            0,
+            Some(0.0),
+            start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some(format!("HTTP {}: {}", status.as_u16(), body)),
+        );
         return Err(EgressError::Status {
             code: status.as_u16(),
             body,
@@ -1082,6 +1111,20 @@ pub async fn chat_once(
         .or_else(|| usage["cost"].as_f64())
         .or(header_cost);
     let model = json["model"].as_str().unwrap_or(&req.model).to_string();
+    crate::spend_guard::record_egress_spend_fields(
+        &req.base_url,
+        &req.model,
+        Some(model.clone()),
+        false,
+        prompt_tokens,
+        completion_tokens,
+        cache_read_tokens,
+        cost_usd,
+        latency_ms,
+        None,
+        true,
+        None,
+    );
     let tool_calls = parse_tool_calls(&json["choices"][0]["message"]["tool_calls"]);
     let message = &json["choices"][0]["message"];
     let reasoning = ["reasoning", "reasoning_content"]
@@ -1128,10 +1171,13 @@ fn parse_tool_calls(value: &serde_json::Value) -> Option<Vec<EgressToolCall>> {
             // call — see `tool_calls_entry_missing_name_is_dropped` for the locked-in
             // behavior.
             let name = tc["function"]["name"].as_str()?.to_string();
-            let arguments = tc["function"]["arguments"]
-                .as_str()
-                .and_then(|s| serde_json::from_str(s).ok())
-                .unwrap_or(serde_json::Value::Null);
+            let arguments = match &tc["function"]["arguments"] {
+                serde_json::Value::String(s) => {
+                    serde_json::from_str(s).unwrap_or(serde_json::Value::Null)
+                }
+                obj @ serde_json::Value::Object(_) => obj.clone(),
+                _ => serde_json::Value::Null,
+            };
             Some(EgressToolCall {
                 id,
                 name,
@@ -1175,10 +1221,14 @@ async fn stream_once_with_timeouts(
     use async_stream::stream;
     use futures_util::StreamExt;
 
+    crate::spend_guard::check_spend_cap_before_call(&req.base_url, &req.model)?;
     let client = http_client_for_request(req);
     // Hold a permit across the whole stream lifetime by acquiring before the request;
     // the permit drops when the returned stream is dropped (it is moved into the closure).
     let permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
+    let req_start = Instant::now();
+    let req_base_url = req.base_url.clone();
+    let req_model = req.model.clone();
 
     let body = build_request(req, params, messages, true);
     let body_str = serde_json::to_string(&body).map_err(|e| EgressError::Decode(e.to_string()))?;
@@ -1197,20 +1247,79 @@ async fn stream_once_with_timeouts(
     let res = tokio::time::timeout(initial_timeout, http.send())
         .await
         .map_err(|_| {
-            EgressError::Http(format!(
+            let msg = format!(
                 "streaming response headers timed out after {}ms",
                 initial_timeout.as_millis()
-            ))
+            );
+            crate::spend_guard::record_egress_spend_fields(
+                &req_base_url,
+                &req_model,
+                None,
+                true,
+                0,
+                0,
+                0,
+                None,
+                req_start.elapsed().as_millis() as u64,
+                None,
+                false,
+                Some(msg.clone()),
+            );
+            EgressError::Http(msg)
         })?
-        .map_err(|e| EgressError::Http(e.to_string()))?;
+        .map_err(|e| {
+            crate::spend_guard::record_egress_spend_fields(
+                &req_base_url,
+                &req_model,
+                None,
+                true,
+                0,
+                0,
+                0,
+                None,
+                req_start.elapsed().as_millis() as u64,
+                None,
+                false,
+                Some(e.to_string()),
+            );
+            EgressError::Http(e.to_string())
+        })?;
     let status = res.status();
     if status.as_u16() == 429 {
         let retry_after = throttle::retry_after_from_headers(res.headers());
         throttle::on_rate_limited(&req.throttle_key, retry_after);
+        crate::spend_guard::record_egress_spend_fields(
+            &req_base_url,
+            &req_model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            req_start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some("429 rate limited".into()),
+        );
         return Err(EgressError::RateLimited { retry_after });
     }
     if !status.is_success() {
         let body = res.text().await.unwrap_or_default();
+        crate::spend_guard::record_egress_spend_fields(
+            &req_base_url,
+            &req_model,
+            None,
+            true,
+            0,
+            0,
+            0,
+            None,
+            req_start.elapsed().as_millis() as u64,
+            None,
+            false,
+            Some(format!("HTTP {}: {body}", status.as_u16())),
+        );
         return Err(EgressError::Status {
             code: status.as_u16(),
             body,
@@ -1229,6 +1338,7 @@ async fn stream_once_with_timeouts(
     let out = stream! {
         // Keep the throttle permit alive for the duration of the stream.
         let _permit = permit;
+        let mut spend_guard = StreamSpendGuard::new(req_base_url, req_model, req_start, cost_usd);
         use vox_openai::sse::{sse_data_line_delta, Utf8LineBuffer};
         let mut buf = Utf8LineBuffer::new();
         futures_util::pin_mut!(byte_stream);
@@ -1236,6 +1346,8 @@ async fn stream_once_with_timeouts(
             let next_chunk = match tokio::time::timeout(idle_chunk_timeout, byte_stream.next()).await {
                 Ok(item) => item,
                 Err(_) => {
+                    spend_guard.error_preview = Some("SSE idle timeout".into());
+                    spend_guard.flush();
                     yield Err(EgressError::Http(format!(
                         "streaming SSE chunk idle timeout after {}ms",
                         idle_chunk_timeout.as_millis()
@@ -1250,7 +1362,18 @@ async fn stream_once_with_timeouts(
                 Ok(bytes) => {
                     let mut emitted: Vec<String> = Vec::new();
                     buf.push_lossy_bytes(&bytes, |line| {
+                        capture_sse_usage_line(
+                            line,
+                            &mut spend_guard.served_model,
+                            &mut spend_guard.reported_cost,
+                            &mut spend_guard.prompt_tokens,
+                            &mut spend_guard.completion_tokens,
+                            &mut spend_guard.cache_read_tokens,
+                        );
                         if let Some(s) = sse_data_line_delta(line) {
+                            if spend_guard.ttft_ms.is_none() && !s.is_empty() {
+                                spend_guard.ttft_ms = Some(spend_guard.started.elapsed().as_millis() as u64);
+                            }
                             emitted.push(s);
                         }
                     });
@@ -1259,6 +1382,8 @@ async fn stream_once_with_timeouts(
                     }
                 }
                 Err(e) => {
+                    spend_guard.error_preview = Some(e.to_string());
+                    spend_guard.flush();
                     yield Err(EgressError::Http(e.to_string()));
                     return;
                 }
@@ -1266,6 +1391,14 @@ async fn stream_once_with_timeouts(
         }
         let mut tail: Vec<String> = Vec::new();
         buf.flush_trailing(|line| {
+            capture_sse_usage_line(
+                line,
+                &mut spend_guard.served_model,
+                &mut spend_guard.reported_cost,
+                &mut spend_guard.prompt_tokens,
+                &mut spend_guard.completion_tokens,
+                &mut spend_guard.cache_read_tokens,
+            );
             if let Some(s) = sse_data_line_delta(line) {
                 tail.push(s);
             }
@@ -1273,6 +1406,8 @@ async fn stream_once_with_timeouts(
         for s in tail {
             yield Ok(s);
         }
+        spend_guard.ok = true;
+        spend_guard.flush();
     };
     Ok((Box::pin(out), cost_usd))
 }
@@ -1291,6 +1426,113 @@ pub async fn stream_events_once(
         .await
 }
 
+struct StreamSpendGuard {
+    base_url: String,
+    model: String,
+    started: Instant,
+    served_model: Option<String>,
+    prompt_tokens: u32,
+    completion_tokens: u32,
+    cache_read_tokens: u32,
+    reported_cost: Option<f64>,
+    ttft_ms: Option<u64>,
+    ok: bool,
+    error_preview: Option<String>,
+    recorded: bool,
+}
+
+impl StreamSpendGuard {
+    fn new(base_url: String, model: String, started: Instant, cost_usd: Option<f64>) -> Self {
+        Self {
+            base_url,
+            model,
+            started,
+            served_model: None,
+            prompt_tokens: 0,
+            completion_tokens: 0,
+            cache_read_tokens: 0,
+            reported_cost: cost_usd,
+            ttft_ms: None,
+            ok: false,
+            error_preview: None,
+            recorded: false,
+        }
+    }
+
+    fn flush(&mut self) {
+        if self.recorded {
+            return;
+        }
+        self.recorded = true;
+        crate::spend_guard::record_egress_spend_fields(
+            &self.base_url,
+            &self.model,
+            self.served_model.take(),
+            true,
+            self.prompt_tokens,
+            self.completion_tokens,
+            self.cache_read_tokens,
+            self.reported_cost,
+            self.started.elapsed().as_millis() as u64,
+            self.ttft_ms,
+            self.ok,
+            self.error_preview.take(),
+        );
+    }
+}
+
+impl Drop for StreamSpendGuard {
+    fn drop(&mut self) {
+        self.flush();
+    }
+}
+
+fn capture_sse_usage_line(
+    line: &str,
+    served_model: &mut Option<String>,
+    reported_cost: &mut Option<f64>,
+    last_prompt_tok: &mut u32,
+    last_completion_tok: &mut u32,
+    last_cache_read_tok: &mut u32,
+) {
+    if !line.contains("\"usage\"") && !line.contains("\"model\"") {
+        return;
+    }
+    let Some(payload) = line.trim().strip_prefix("data:") else {
+        return;
+    };
+    let payload = payload.trim();
+    if payload.is_empty() || payload == "[DONE]" {
+        return;
+    }
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
+        if let Some(m) = v["model"].as_str().filter(|s| !s.is_empty()) {
+            *served_model = Some(m.to_string());
+        }
+        let usage = &v["usage"];
+        if usage.is_object() {
+            if let Some(c) = usage["total_cost"]
+                .as_f64()
+                .or_else(|| usage["cost"].as_f64())
+            {
+                *reported_cost = Some(c);
+            }
+            if let Some(p) = usage["prompt_tokens"].as_u64() {
+                *last_prompt_tok = p as u32;
+            }
+            if let Some(c) = usage["completion_tokens"].as_u64() {
+                *last_completion_tok = c as u32;
+            }
+            if let Some(cr) = usage["cache_read_input_tokens"]
+                .as_u64()
+                .or_else(|| usage["prompt_tokens_details"]["cached_tokens"].as_u64())
+            {
+                *last_cache_read_tok = cr as u32;
+            }
+        }
+    }
+}
+
 async fn stream_events_once_with_timeouts(
     req: &EgressRequest,
     messages: &[ChatMessage],
@@ -1302,8 +1544,12 @@ async fn stream_events_once_with_timeouts(
     use futures_util::StreamExt;
     use vox_openai::sse::{SseDeltaEvent, Utf8LineBuffer, sse_data_line_delta_event};
 
+    crate::spend_guard::check_spend_cap_before_call(&req.base_url, &req.model)?;
     let client = http_client_for_request(req);
     let permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
+    let req_start = Instant::now();
+    let req_base_url = req.base_url.clone();
+    let req_model = req.model.clone();
 
     let body = build_request(req, params, messages, true);
     let body_str = serde_json::to_string(&body).map_err(|e| EgressError::Decode(e.to_string()))?;
@@ -1353,11 +1599,31 @@ async fn stream_events_once_with_timeouts(
     let out = stream! {
         let _permit = permit;
         let mut buf = Utf8LineBuffer::new();
+        let mut last_prompt_tok: u32 = 0;
+        let mut last_completion_tok: u32 = 0;
+        let mut last_cache_read_tok: u32 = 0;
+        let mut reported_cost: Option<f64> = cost_usd;
+        let mut served_model: Option<String> = None;
+        let mut ttft_ms: Option<u64> = None;
         futures_util::pin_mut!(byte_stream);
         loop {
             let next_chunk = match tokio::time::timeout(idle_chunk_timeout, byte_stream.next()).await {
                 Ok(item) => item,
                 Err(_) => {
+                    crate::spend_guard::record_egress_spend_fields(
+                        &req_base_url,
+                        &req_model,
+                        served_model.clone(),
+                        true,
+                        last_prompt_tok,
+                        last_completion_tok,
+                        last_cache_read_tok,
+                        reported_cost,
+                        req_start.elapsed().as_millis() as u64,
+                        ttft_ms,
+                        false,
+                        Some("SSE idle timeout".into()),
+                    );
                     yield Err(EgressError::Http(format!(
                         "streaming SSE chunk idle timeout after {}ms",
                         idle_chunk_timeout.as_millis()
@@ -1372,7 +1638,30 @@ async fn stream_events_once_with_timeouts(
                 Ok(bytes) => {
                     let mut emitted: Vec<SseDeltaEvent> = Vec::new();
                     buf.push_lossy_bytes(&bytes, |line| {
+                        capture_sse_usage_line(
+                            line,
+                            &mut served_model,
+                            &mut reported_cost,
+                            &mut last_prompt_tok,
+                            &mut last_completion_tok,
+                            &mut last_cache_read_tok,
+                        );
                         if let Some(ev) = sse_data_line_delta_event(line) {
+                            if ttft_ms.is_none()
+                                && (ev.content.as_deref().is_some_and(|s| !s.is_empty())
+                                    || !ev.tool_calls.is_empty())
+                            {
+                                ttft_ms = Some(req_start.elapsed().as_millis() as u64);
+                            }
+                            if let Some(p) = ev.prompt_tokens {
+                                last_prompt_tok = p;
+                            }
+                            if let Some(c) = ev.completion_tokens {
+                                last_completion_tok = c;
+                            }
+                            if let Some(cr) = ev.cache_read_tokens {
+                                last_cache_read_tok = cr;
+                            }
                             emitted.push(ev);
                         }
                     });
@@ -1381,6 +1670,20 @@ async fn stream_events_once_with_timeouts(
                     }
                 }
                 Err(e) => {
+                    crate::spend_guard::record_egress_spend_fields(
+                        &req_base_url,
+                        &req_model,
+                        served_model.clone(),
+                        true,
+                        last_prompt_tok,
+                        last_completion_tok,
+                        last_cache_read_tok,
+                        reported_cost,
+                        req_start.elapsed().as_millis() as u64,
+                        ttft_ms,
+                        false,
+                        Some(e.to_string()),
+                    );
                     yield Err(EgressError::Http(e.to_string()));
                     return;
                 }
@@ -1388,6 +1691,14 @@ async fn stream_events_once_with_timeouts(
         }
         let mut tail: Vec<SseDeltaEvent> = Vec::new();
         buf.flush_trailing(|line| {
+            capture_sse_usage_line(
+                line,
+                &mut served_model,
+                &mut reported_cost,
+                &mut last_prompt_tok,
+                &mut last_completion_tok,
+                &mut last_cache_read_tok,
+            );
             if let Some(ev) = sse_data_line_delta_event(line) {
                 tail.push(ev);
             }
@@ -1395,6 +1706,20 @@ async fn stream_events_once_with_timeouts(
         for ev in tail {
             yield Ok(ev);
         }
+        crate::spend_guard::record_egress_spend_fields(
+            &req_base_url,
+            &req_model,
+            served_model,
+            true,
+            last_prompt_tok,
+            last_completion_tok,
+            last_cache_read_tok,
+            reported_cost,
+            req_start.elapsed().as_millis() as u64,
+            ttft_ms,
+            true,
+            None,
+        );
     };
     Ok((Box::pin(out), cost_usd))
 }

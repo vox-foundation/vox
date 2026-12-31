@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v13.6
 milestone_name: "Live End-to-End Chat & Orchestrator Harness Overhaul, Flight Recorder Observability & Multi-Model Empirical Proof"
-current_phase: 774
-current_phase_name: "Flight Recorder Observability & Hard $8.00 Spend Circuit Breaker"
-status: in_progress
+current_phase: 779
+current_phase_name: "Live Multi-Model Gauntlet & Verbatim Proof"
+status: ready_to_ship
 last_activity: 2026-12-31
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 6
   total_plans: 6
-  completed_plans: 0
-  percent: 0
+  completed_plans: 6
+  percent: 100
 ---
 
 # Project State
@@ -28,10 +28,10 @@ Target Isolation: `VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=live-chat-orchestrator-v
 
 ## Current Position
 
-Phase: 774 (`Flight Recorder Observability & Hard $8.00 Spend Circuit Breaker`) — IN PROGRESS
-Plan: 1 of 6 active
-Status: Worktree initialized on `feat/v13.6-live-chat-orchestrator-harness` (`212705d23`).
-Last activity: 2026-12-31 — Milestone `v13.6` initialized (`Phases 774–779`, `22` requirements).
+Phase: 779 (`Live Multi-Model Gauntlet & Verbatim Proof`) — COMPLETE
+Plan: 6 of 6 complete
+Status: All `22/22` requirements verified live across OpenRouter (`$0.305310` ground-truth spend) and local Ollama (`$0.00`); `code-reviewer` `Critical` findings closed; 5-crate `clippy --all-targets --locked -- -D warnings` exited `0`.
+Last activity: 2026-12-31 — Milestone `v13.6` complete (`ready_to_ship`, see `DOUBT-RECONCILIATION.md`).
 
 ## Decisions
 
@@ -46,4 +46,4 @@ Last activity: 2026-12-31 — Milestone `v13.6` initialized (`Phases 774–779`,
 
 ## Next Action
 
-Implement Phase 774 (`spend_guard.rs` + `HarnessTurnReceiptV1` flight recorder).
+Await user decision on pushing `feat/v13.6-live-chat-orchestrator-harness` / opening a PR, or starting follow-up catalog cleanup.

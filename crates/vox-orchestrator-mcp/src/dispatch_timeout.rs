@@ -172,6 +172,11 @@ pub fn timeout_for_chat_message_with_mode(
     }
 }
 
+/// Local 27B–56B Ollama/MENS models with thinking enabled can legitimately spend
+/// 40–100s per tool-calling iteration, so give explicit local chat turns a
+/// 600s outer ceiling without changing cloud `CHAT_MESSAGE_TIMEOUT` (180s).
+pub const LOCAL_MODEL_CHAT_TIMEOUT: Duration = Duration::from_secs(600);
+
 /// Same as [`timeout_for_chat_message`], but reads `prompt`/`message`
 /// (alias), `research_mode`, `force_research`, `research_scope`, and `waves`
 /// straight off the raw dispatch-time `serde_json::Value` args — the exact
@@ -191,6 +196,22 @@ pub fn timeout_for_chat_message_args(args: &serde_json::Value) -> Duration {
         .get("waves")
         .and_then(|v| v.as_u64())
         .map(|n| n as usize);
+    let model_override = args
+        .get("model_override")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let tier = args
+        .get("tier")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    if model_override.starts_with("ollama/")
+        || model_override.starts_with("mens/")
+        || tier.eq_ignore_ascii_case("local")
+    {
+        return LOCAL_MODEL_CHAT_TIMEOUT;
+    }
     timeout_for_chat_message_with_mode(prompt, research_mode, force_research, research_scope, waves)
 }
 
@@ -250,6 +271,31 @@ mod tests {
     /// a GUI/client caller times out before the server even finishes. This is
     /// the assertion B1 asked for, in a crate (`vox-orchestrator-mcp`) that
     /// owns both constants directly — no new crate edge needed.
+    #[test]
+    fn local_model_chat_gets_extended_timeout() {
+        assert_eq!(
+            timeout_for_chat_message_args(&serde_json::json!({
+                "prompt": "fix src/lib.rs",
+                "model_override": "ollama/qwen4:35b-a3b-q4_K_M"
+            })),
+            LOCAL_MODEL_CHAT_TIMEOUT
+        );
+        assert_eq!(
+            timeout_for_chat_message_args(&serde_json::json!({
+                "prompt": "fix src/lib.rs",
+                "tier": "local"
+            })),
+            LOCAL_MODEL_CHAT_TIMEOUT
+        );
+        assert_eq!(
+            timeout_for_chat_message_args(&serde_json::json!({
+                "prompt": "fix src/lib.rs",
+                "model_override": "openai/gpt-4.1-mini"
+            })),
+            CHAT_MESSAGE_TIMEOUT
+        );
+    }
+
     #[test]
     fn chat_client_deadline_exceeds_deep_chat_budget() {
         assert!(CHAT_MESSAGE_CLIENT_DEADLINE > DEEP_CHAT_MESSAGE_TIMEOUT);

@@ -498,7 +498,11 @@ fn resolve_mcp_chat_model_sync_inner(
     if let Some(raw) = pref {
         let id = raw.trim();
         if !id.is_empty() {
-            if let Some(m) = registry.get(id) {
+            let lookup = registry
+                .get(id)
+                .or_else(|| id.strip_prefix("ollama/").and_then(|s| registry.get(s)))
+                .or_else(|| id.strip_prefix("openrouter/").and_then(|s| registry.get(s)));
+            if let Some(m) = lookup {
                 if !mcp_local_model_allowed(&m) {
                     return Err(
                         "Sticky MCP model uses Ollama but vox_populi::inference_PROFILE does not allow local Ollama HTTP; use desktop_ollama or lan_gateway, pick a cloud model, or clear the override (see docs/src/architecture/mobile-edge-ai-ssot.md).".into(),
@@ -528,6 +532,84 @@ fn resolve_mcp_chat_model_sync_inner(
                 *rationale_out = Some(format!(
                     "Sticky VoxLocal: `{id}` synthesized (not yet in orch registry)"
                 ));
+                return Ok((m.clone(), m.is_free));
+            }
+            // Explicit `ollama/<tag>` pins should enter the full tool-calling agent loop
+            // directly instead of falling back to an unrelated cloud model.
+            if let Some(tag) = id.strip_prefix("ollama/").filter(|s| !s.trim().is_empty()) {
+                let mut caps = vox_orchestrator::models::ModelCapabilities {
+                    tier: vox_orchestrator::models::ModelTier::Local,
+                    supports_json: true,
+                    supports_vision: tag.to_ascii_lowercase().contains("-vl"),
+                    ..Default::default()
+                };
+                caps.supports_tool_use = true;
+                let m = ModelSpec {
+                    id: tag.to_string(),
+                    canonical_slug: format!("ollama/{tag}"),
+                    provider: "ollama".to_string(),
+                    provider_type: ProviderType::Ollama,
+                    max_tokens: 32_768,
+                    cost_per_1k: 0.0,
+                    cost_per_1k_input: 0.0,
+                    cost_per_1k_output: 0.0,
+                    is_free: true,
+                    observed_cost_per_1k: None,
+                    cache_creation_cost_per_1k: 0.0,
+                    cache_read_cost_per_1k: 0.0,
+                    supports_prompt_caching: false,
+                    pricing_source: vox_orchestrator::models::spec::PricingSource::Bootstrap,
+                    strengths: vec![vox_orchestrator::models::StrengthTag::Generalist],
+                    capabilities: caps,
+                    supported_parameters: vec!["tools".to_string()],
+                };
+                if mcp_local_model_allowed(&m) {
+                    *rationale_out = Some(format!("Explicit Ollama model `{tag}`"));
+                    return Ok((m, true));
+                }
+                return Err(format!(
+                    "Explicit Ollama model `{tag}` is blocked by local model policy."
+                ));
+            }
+            // Explicit OpenRouter `<vendor>/<model>` slugs enter the full tool-calling
+            // agent loop directly (skipping `mens/` and `auto`) when the registry TTL
+            // hasn't loaded the slug yet.
+            if id.contains('/')
+                && !id.starts_with("mens/")
+                && !id.starts_with("ollama/")
+                && !id.eq_ignore_ascii_case("openrouter/auto")
+            {
+                let slug = id.strip_prefix("openrouter/").unwrap_or(id);
+                let is_free_slug = slug.ends_with(":free");
+                let mut caps = vox_orchestrator::models::ModelCapabilities {
+                    supports_json: true,
+                    ..Default::default()
+                };
+                caps.supports_tool_use = true;
+                let m = ModelSpec {
+                    id: slug.to_string(),
+                    canonical_slug: slug.to_string(),
+                    provider: "openrouter".to_string(),
+                    provider_type: ProviderType::OpenRouter,
+                    max_tokens: 128_000,
+                    cost_per_1k: 0.0,
+                    cost_per_1k_input: 0.0,
+                    cost_per_1k_output: 0.0,
+                    is_free: is_free_slug,
+                    observed_cost_per_1k: None,
+                    cache_creation_cost_per_1k: 0.0,
+                    cache_read_cost_per_1k: 0.0,
+                    supports_prompt_caching: slug.starts_with("anthropic/")
+                        || slug.starts_with("openai/")
+                        || slug.starts_with("google/")
+                        || slug.starts_with("deepseek/"),
+                    pricing_source: vox_orchestrator::models::spec::PricingSource::Bootstrap,
+                    strengths: vec![vox_orchestrator::models::StrengthTag::Generalist],
+                    capabilities: caps,
+                    supported_parameters: vec!["tools".to_string()],
+                };
+                let m = enforce_free_tier_if_needed(&registry, &res, m)?;
+                *rationale_out = Some(format!("Explicit OpenRouter model `{slug}`"));
                 return Ok((m.clone(), m.is_free));
             }
             // Requested-but-unresolved: the pref names a model id that isn't in the

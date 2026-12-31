@@ -285,6 +285,18 @@ pub struct AgentTurnOutcome {
     pub clarification_interrupt_debited: bool,
     /// Number of autonomous anti-pester continuation replies injected during this turn.
     pub pester_auto_replies: usize,
+    /// Flight Recorder per-tool call trace entries (`OBS-03`).
+    pub tool_calls_trace: Vec<super::super::flight_recorder::ToolCallTraceEntry>,
+    /// Number of tool schemas attached to the LLM request (`OBS-03`).
+    pub tool_schema_count: usize,
+    /// Estimated token cost of attached tool schemas (`OBS-03`).
+    pub tool_schema_est_tokens: usize,
+    /// Cumulative wall-clock milliseconds spent executing tools (`OBS-03`).
+    pub tool_exec_total_ms: u64,
+    /// Number of synchronous repair interventions injected during this turn (`OBS-03`).
+    pub repair_interventions: usize,
+    /// Active skill at turn end, reflecting mid-turn `vox_skill_use` activations (`OBS-03`).
+    pub active_skill: Option<String>,
 }
 
 /// Max chars of a model-authored string (e.g. a raw skill id) echoed into a

@@ -276,7 +276,7 @@ pub(crate) async fn run_agent_turn_with_governance(
     let mut turn_ctx = TurnContext {
         permission_mode: permission_mode.map(str::to_string),
         lanes: vec!["ai", "app"],
-        active_skill_id,
+        active_skill_id: active_skill_id.clone(),
         max_tools: DEFAULT_RANKED_MAX_TOOLS,
         // Never offer chat-turn-entry tools (`vox_chat_*`, e.g. `vox_chat_message`)
         // as callable tools inside an agent turn. `select_tools_for_turn`'s
@@ -316,10 +316,73 @@ pub(crate) async fn run_agent_turn_with_governance(
             "vox_submit_task",
             "vox_task_status",
             "vox_answer_question",
+            "vox_skill_use",
+            "vox_repo_query_file",
         ],
         query: Some(extract_raw_utterance_for_tool_ranking(&user_message).to_string()),
     };
+    if permission_mode != Some("plan") && !turn_ctx.pin_names.contains(&"vox_apply_structured_edit")
+    {
+        turn_ctx.pin_names.push("vox_apply_structured_edit");
+    }
     let raw_ranking_utterance = extract_raw_utterance_for_tool_ranking(&user_message);
+    // CTX-03: Whenever history contains compaction/CAS markers, always expose `vox_context_fetch`.
+    let has_compaction_marker = messages.iter().any(|m| {
+        m.content.contains("ARCHIVED TURN HANDLES")
+            || m.content.contains("ANCHORED")
+            || m.content.contains("context_cas")
+            || m.content.contains("blake3:")
+    });
+    if has_compaction_marker && !turn_ctx.pin_names.contains(&"vox_context_fetch") {
+        turn_ctx.pin_names.push("vox_context_fetch");
+    }
+    // SKILL-02: Emit a concise matching-skill hint when an installed skill clearly matches
+    // the user's utterance and none is explicitly pinned yet.
+    if turn_ctx.active_skill_id.is_none() {
+        let lower_u = raw_ranking_utterance.to_ascii_lowercase();
+        let best_skill = state
+            .skill_registry
+            .list(None)
+            .into_iter()
+            .filter_map(|m| {
+                let id_l = m.id.to_ascii_lowercase();
+                let name_l = m.name.to_ascii_lowercase();
+                let desc_l = m.description.to_ascii_lowercase();
+                let mut score = 0usize;
+                if (!id_l.is_empty() && lower_u.contains(&id_l))
+                    || (!name_l.is_empty() && lower_u.contains(&name_l))
+                {
+                    score += 100;
+                }
+                for tok in lower_u.split(|c: char| !c.is_ascii_alphanumeric()) {
+                    if tok.len() >= 4
+                        && !matches!(
+                            tok,
+                            "this" | "that" | "with" | "from" | "have" | "what" | "your"
+                        )
+                    {
+                        if id_l.contains(tok) || name_l.contains(tok) {
+                            score += 30;
+                        }
+                        if desc_l.contains(tok) {
+                            score += 10;
+                        }
+                    }
+                }
+                (score >= 30).then_some((score, m.id))
+            })
+            .max_by_key(|(s, _)| *s);
+        if let Some((_, matched_id)) = best_skill
+            && let Some(last_msg) = messages.last_mut()
+            && last_msg.role == "user"
+            && !last_msg.content.contains("[MATCHING SKILL HINT:")
+        {
+            let args_json = serde_json::json!({ "id": matched_id }).to_string();
+            last_msg.content.push_str(&format!(
+                "\n\n[MATCHING SKILL HINT: call vox_skill_use {args_json} to load its workflow instructions before executing.]"
+            ));
+        }
+    }
     // CAT-01/CAT-02 (flag `VOX_TURN_DECISION_PACKS`, default off ⇒ unchanged): compose the
     // existing skill/MCP/CLI catalogs into a top-K shortlist and let a calibrated choice hoist
     // an MCP tool into `pin_names`. Skill activation is deliberately NOT applied here: it would
@@ -473,6 +536,10 @@ pub(crate) async fn run_agent_turn_with_governance(
     let mut intraturn_read_memo_invalidations = 0usize;
     let mut read_tool_memo: std::collections::HashMap<(String, String), (usize, String, String)> =
         std::collections::HashMap::new();
+    let mut tool_calls_trace: Vec<super::flight_recorder::ToolCallTraceEntry> = Vec::new();
+    let mut tool_exec_total_ms: u64 = 0;
+    let tool_schema_count = tool_defs.len();
+    let tool_schema_est_tokens = super::flight_recorder::estimate_tool_defs_tokens(&tool_defs);
     let mut schemashield_attempts = SchemaShieldAttempts::new();
     let mut tool_msg_iterations: Vec<(usize, usize, String)> = Vec::new();
     let mut executed_tool_ledger: Vec<String> = Vec::new();
@@ -802,6 +869,7 @@ pub(crate) async fn run_agent_turn_with_governance(
                 ..Default::default()
             });
 
+            let batch_started = std::time::Instant::now();
             let dispatched_outcomes = dispatch_tool_calls_batch(
                 state,
                 session_id,
@@ -814,6 +882,10 @@ pub(crate) async fn run_agent_turn_with_governance(
                 &mut schemashield_attempts,
             )
             .await;
+            let batch_elapsed_ms = batch_started.elapsed().as_millis() as u64;
+            let batch_call_count = calls.len().max(1) as u64;
+            let per_call_est_ms = batch_elapsed_ms / batch_call_count;
+            tool_exec_total_ms = tool_exec_total_ms.saturating_add(batch_elapsed_ms);
 
             let was_repair_escalated_at_iter_start = repair_escalated;
             let mut iter_all_calls_clean = true;
@@ -841,6 +913,22 @@ pub(crate) async fn run_agent_turn_with_governance(
                 let call_succeeded = dispatch_ok
                     && !content.starts_with("Error:")
                     && !crate::server_state::tool_json_envelope_is_error(&content);
+                tool_calls_trace.push(super::flight_recorder::ToolCallTraceEntry {
+                    seq: tool_calls_made,
+                    name: call.name.clone(),
+                    args_preview: super::flight_recorder::truncate_preview(
+                        &vox_redact::redact_args(&call.arguments).to_string(),
+                        240,
+                    ),
+                    duration_ms: per_call_est_ms,
+                    ok: call_succeeded,
+                    memo_hit: is_deduped_read_hit,
+                    result_bytes: content.len(),
+                    result_preview: super::flight_recorder::truncate_preview(
+                        &vox_redact::redact_owned(&content),
+                        240,
+                    ),
+                });
                 if !call_succeeded
                     && !is_read_only_memoizable(&call.name)
                     && (content.contains("was not approved (outcome:")
@@ -1187,6 +1275,13 @@ pub(crate) async fn run_agent_turn_with_governance(
                     completion_tokens: total_completion_tokens,
                     clarification_interrupt_debited,
                     pester_auto_replies,
+                    tool_calls_trace,
+                    tool_schema_count,
+                    tool_schema_est_tokens,
+                    tool_exec_total_ms,
+                    repair_interventions: synchronous_repair_interventions,
+                    active_skill: crate::skills_tools::current_turn_active_skill()
+                        .or_else(|| active_skill_id.clone()),
                 });
             }
             // Otherwise loop: ask the model again with the tool results appended.
@@ -1601,6 +1696,13 @@ pub(crate) async fn run_agent_turn_with_governance(
                 completion_tokens: total_completion_tokens,
                 clarification_interrupt_debited,
                 pester_auto_replies,
+                tool_calls_trace,
+                tool_schema_count,
+                tool_schema_est_tokens,
+                tool_exec_total_ms,
+                repair_interventions: synchronous_repair_interventions,
+                active_skill: crate::skills_tools::current_turn_active_skill()
+                    .or_else(|| active_skill_id.clone()),
             });
         }
     }
@@ -1647,6 +1749,13 @@ pub(crate) async fn run_agent_turn_with_governance(
         completion_tokens: total_completion_tokens,
         clarification_interrupt_debited,
         pester_auto_replies,
+        tool_calls_trace,
+        tool_schema_count,
+        tool_schema_est_tokens,
+        tool_exec_total_ms,
+        repair_interventions: synchronous_repair_interventions,
+        active_skill: crate::skills_tools::current_turn_active_skill()
+            .or_else(|| active_skill_id.clone()),
     })
 }
 

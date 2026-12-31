@@ -287,9 +287,14 @@ async fn dispatch_tool_call(
         return Ok(crate::params::ToolResult::<()>::err(rejection).to_json_compact());
     }
 
+    let scoped_skill = if crate::skills_tools::in_turn_active_skill_scope() {
+        crate::skills_tools::current_turn_active_skill()
+    } else {
+        state.active_skill_id.read().clone()
+    };
     if let Some(rejection) = crate::skill_permissions::check_skill_tool_permission(
         &state.skill_registry,
-        state.active_skill_id.read().as_deref(),
+        scoped_skill.as_deref(),
         name_canonical,
     ) {
         return Ok(crate::params::ToolResult::<()>::err(rejection).to_json_compact());

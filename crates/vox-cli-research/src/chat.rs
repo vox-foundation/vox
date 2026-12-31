@@ -39,6 +39,30 @@ pub struct ChatArgs {
     /// When set to `<= 0.0`, routing automatically shifts to `--model free` / local MENS.
     #[arg(long)]
     pub budget_usd: Option<f64>,
+    /// Session id for multi-turn harness history, compaction, and flight-recorder traces.
+    #[arg(long, default_value = "cli-default")]
+    pub session: String,
+    /// Workspace root for the in-process harness (`@mention` expansion, edits, skills, `.vox/cli-chat.db`).
+    #[arg(long)]
+    pub workspace: Option<std::path::PathBuf>,
+    /// Harness interaction mode (`plan`, `act`, or `verify`).
+    #[arg(long)]
+    pub mode: Option<String>,
+    /// Oversight level (`1`..`5`, `relaxed`, `trusted`, `standard`, `cautious`, `strict`, or `autonomous`).
+    #[arg(long)]
+    pub oversight: Option<String>,
+    /// Optional skill id or name to pin for this turn.
+    #[arg(long)]
+    pub skill: Option<String>,
+    /// Reject side-effecting tool writes during this turn.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Bypass the full orchestrator/agent harness and send a raw single-shot LLM call.
+    #[arg(long)]
+    pub raw_llm: bool,
+    /// Print the full `HarnessTurnReceiptV1` JSON receipt to stderr instead of the compact footer.
+    #[arg(long)]
+    pub json_receipt: bool,
 }
 
 /// Session and posture subcommands matching Vox Axis Loquela (`REV-04`).
@@ -84,6 +108,14 @@ pub enum ChatSubcmd {
     Posture {
         #[arg(long)]
         session_id: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect persisted flight-recorder receipts (`HarnessTurnReceiptV1`) for a session.
+    Trace {
+        session_id: String,
+        #[arg(long)]
+        workspace: Option<std::path::PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -265,6 +297,7 @@ pub fn verify_vox_snippet(source: &str) -> std::result::Result<(), String> {
 }
 
 // Every daemon tool `vox chat` calls; a test checks this file names no tool the registry lacks.
+const CHAT_MESSAGE_TOOL: &str = "vox_chat_message";
 const LIST_TOOL: &str = "vox_chat_session_list";
 const GET_TOOL: &str = "vox_chat_session_get";
 const CREATE_TOOL: &str = "vox_chat_session_create";
@@ -273,7 +306,201 @@ const REWIND_TOOL: &str = "vox_chat_session_rewind";
 const UNREWIND_TOOL: &str = "vox_chat_session_unrewind";
 const PREF_GET_TOOL: &str = "vox_gui_preference_get";
 
+async fn build_cli_harness_state(
+    workspace: Option<&std::path::Path>,
+) -> Result<vox_orchestrator_mcp::server_state::ServerState> {
+    let ws = match workspace {
+        Some(p) => p.to_path_buf(),
+        None => std::env::current_dir().context("resolve current dir for vox chat")?,
+    };
+    let cfg = vox_orchestrator::OrchestratorConfig::default();
+    let state = vox_orchestrator_mcp::server_state::ServerState::new_full_at(cfg, Some(&ws));
+    let db_dir = ws.join(".vox");
+    if let Err(e) = std::fs::create_dir_all(&db_dir) {
+        tracing::warn!(error = %e, path = %db_dir.display(), "cli-chat: could not create .vox dir");
+    }
+    let db_path = db_dir.join("cli-chat.db");
+    let state = match vox_db::VoxDb::connect(vox_db::DbConfig::local(
+        db_path.to_string_lossy().into_owned(),
+    ))
+    .await
+    {
+        Ok(db) => state.with_db_initialized(std::sync::Arc::new(db)).await,
+        Err(e) => {
+            tracing::warn!(error = %e, path = %db_path.display(), "cli-chat: db attach skipped");
+            state
+        }
+    };
+    state.hydrate_workspace_skills_now().await;
+    Ok(state)
+}
+
+async fn run_trace_subcmd(
+    session_id: String,
+    workspace: Option<std::path::PathBuf>,
+    json: bool,
+) -> Result<()> {
+    let state = build_cli_harness_state(workspace.as_deref()).await?;
+    let receipts =
+        vox_orchestrator_mcp::chat_tools::chat::flight_recorder::load_session_receipts_with_db(
+            &state,
+            &session_id,
+        )
+        .await;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&receipts)?);
+    } else if receipts.is_empty() {
+        println!("no flight-recorder receipts found for session `{session_id}`");
+    } else {
+        for r in &receipts {
+            println!("{}", r.format_cli_footer());
+            for tc in &r.tool_calls {
+                let status = if tc.ok { "ok" } else { "err" };
+                println!(
+                    "  #{seq} {name} [{status}, {ms}ms, {bytes}B] args={args} -> {prev}",
+                    seq = tc.seq,
+                    name = tc.name,
+                    ms = tc.duration_ms,
+                    bytes = tc.result_bytes,
+                    args = tc.args_preview,
+                    prev = tc.result_preview
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn run_harness_turn(args: &ChatArgs, message: &str) -> Result<()> {
+    let state = build_cli_harness_state(args.workspace.as_deref()).await?;
+    vox_orchestrator::runtime::spawn_agent_fleet_if_enabled_with_dispatcher(
+        state.orchestrator.clone(),
+        Some(
+            vox_orchestrator_mcp::autonomous_tool_dispatch::McpToolDispatcher::new_arc(
+                state.clone(),
+            ),
+        ),
+    );
+
+    let model_trimmed = args.model.trim();
+    let model_lower = model_trimmed.to_ascii_lowercase();
+    let needs_ollama_sync = model_lower == "auto"
+        || model_lower == "free"
+        || model_lower == "auto-local"
+        || model_lower == "efficient"
+        || model_lower == "balanced"
+        || model_lower == "genius"
+        || model_lower.starts_with("ollama/")
+        || model_lower == vox_config::bootstrap_inference::OPENROUTER_AUTO;
+    if needs_ollama_sync {
+        let mut reg = {
+            let handle = state.orchestrator.models_handle();
+            let guard = vox_orchestrator::sync_lock::rw_read(&*handle);
+            guard.clone()
+        };
+        let _ = vox_orchestrator::catalog::sync_installed_ollama(
+            &mut reg,
+            vox_config::local_ollama_populi_base_url(),
+        )
+        .await;
+        let handle = state.orchestrator.models_handle();
+        let mut guard = vox_orchestrator::sync_lock::rw_write(&*handle);
+        *guard = reg;
+    }
+
+    let mut payload = serde_json::json!({
+        "prompt": message,
+        "session_id": args.session,
+        "dry_run": args.dry_run,
+    });
+    if let Some(sys) = args.system.as_deref().filter(|s| !s.trim().is_empty()) {
+        payload["prompt"] = serde_json::json!(format!("[SYSTEM INSTRUCTIONS]\n{sys}\n\n{message}"));
+    }
+    if let Some(mode) = args.mode.as_deref().filter(|s| !s.trim().is_empty()) {
+        payload["mode"] = serde_json::json!(mode);
+    }
+    if let Some(ov) = args.oversight.as_deref().filter(|s| !s.trim().is_empty()) {
+        let normalized = if ov.trim().eq_ignore_ascii_case("autonomous") {
+            "relaxed"
+        } else {
+            ov.trim()
+        };
+        payload["oversight_level"] = serde_json::json!(normalized);
+    }
+    if let Some(skill) = args.skill.as_deref().filter(|s| !s.trim().is_empty()) {
+        payload["skill"] = serde_json::json!(skill);
+    }
+
+    let force_free = match args.budget_usd {
+        Some(cap) if !cap.is_finite() => bail!("--budget-usd must be a finite number (got {cap})"),
+        Some(cap) if cap <= 0.0 => true,
+        _ => false,
+    };
+    if force_free {
+        payload["clutch"] = serde_json::json!("free");
+    } else if model_lower == "auto-local" {
+        payload["tier"] = serde_json::json!("local");
+    } else if let Some(sota_mode) = SotaRoutingMode::parse(model_trimmed) {
+        match sota_mode {
+            SotaRoutingMode::Free => payload["clutch"] = serde_json::json!("free"),
+            SotaRoutingMode::Efficient => payload["clutch"] = serde_json::json!("efficiency"),
+            SotaRoutingMode::Balanced => payload["clutch"] = serde_json::json!("balanced"),
+            SotaRoutingMode::Genius => payload["clutch"] = serde_json::json!("genius"),
+            SotaRoutingMode::Auto => {}
+        }
+    } else if model_trimmed != vox_config::bootstrap_inference::OPENROUTER_AUTO
+        && !model_trimmed.is_empty()
+    {
+        payload["model_override"] = serde_json::json!(model_trimmed);
+    }
+
+    let raw = vox_orchestrator_mcp::caller_role::with_human_remote_operator(
+        vox_orchestrator_mcp::dispatch::handle_tool_call(&state, CHAT_MESSAGE_TOOL, payload),
+    )
+    .await
+    .context("vox chat: harness dispatch failed")?;
+
+    let env: serde_json::Value =
+        serde_json::from_str(&raw).context("vox chat: invalid JSON envelope from harness")?;
+    if env.get("success").and_then(|v| v.as_bool()) == Some(false) {
+        let err = env
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown harness error");
+        bail!("vox chat failed: {err}");
+    }
+    let data = env.get("data").unwrap_or(&env);
+    let reply = data
+        .pointer("/message/content")
+        .and_then(|v| v.as_str())
+        .or_else(|| data.get("message").and_then(|v| v.as_str()))
+        .unwrap_or("");
+    println!("{reply}");
+
+    if let Some(receipt_val) = data.get("flight_receipt") {
+        if args.json_receipt {
+            eprintln!("{}", serde_json::to_string(receipt_val)?);
+        } else if let Ok(receipt) = serde_json::from_value::<
+            vox_orchestrator_mcp::chat_tools::chat::flight_recorder::HarnessTurnReceiptV1,
+        >(receipt_val.clone())
+        {
+            eprintln!("{}", receipt.format_cli_footer());
+        } else {
+            eprintln!("{receipt_val}");
+        }
+    }
+    Ok(())
+}
+
 async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
+    if let ChatSubcmd::Trace {
+        session_id,
+        workspace,
+        json,
+    } = sub
+    {
+        return run_trace_subcmd(session_id, workspace, json).await;
+    }
     use crate::daemon_tool::{daemon_client, tool_call};
     let client = daemon_client().await?;
     let (data, compact) = match sub {
@@ -346,6 +573,7 @@ async fn run_subcmd(sub: ChatSubcmd) -> Result<()> {
             .await?,
             json,
         ),
+        ChatSubcmd::Trace { .. } => unreachable!("handled before daemon_client()"),
         ChatSubcmd::Posture { session_id, json } => {
             let mut posture = serde_json::json!({});
             // Session key first, then the default, as the GUI reads it.
@@ -395,15 +623,18 @@ fn forked_append(
     })
 }
 
-/// Run `vox chat`: send `args.message` (with optional `args.system` prompt) to
-/// `args.model` via the shared `llm_chat` facade and print the reply, or dispatch session subcommands.
+/// Run `vox chat`: send `args.message` through the full in-process orchestrator/agent
+/// harness (`vox_chat_message`) by default, or bypass with `--raw-llm`.
 pub async fn run(args: ChatArgs) -> Result<()> {
     if let Some(sub) = args.subcmd {
         return run_subcmd(sub).await;
     }
-    let message = args.message.unwrap_or_default();
+    let message = args.message.clone().unwrap_or_default();
     if message.trim().is_empty() {
         bail!("vox chat: message must not be empty");
+    }
+    if !args.raw_llm {
+        return run_harness_turn(&args, &message).await;
     }
     let args_message = message;
 
@@ -1228,6 +1459,35 @@ mod tests {
             rewind.subcmd,
             Some(ChatSubcmd::Rewind { message_id: 42, .. })
         ));
+        let trace = ChatArgs::try_parse_from(["chat", "trace", "s1", "--json"])
+            .expect("trace subcommand should parse");
+        assert!(matches!(
+            trace.subcmd,
+            Some(ChatSubcmd::Trace {
+                session_id,
+                json: true,
+                ..
+            }) if session_id == "s1"
+        ));
+        let harness = ChatArgs::try_parse_from([
+            "chat",
+            "fix it",
+            "--session",
+            "cli-1",
+            "--mode",
+            "plan",
+            "--dry-run",
+            "--skill",
+            "audit",
+            "--json-receipt",
+        ])
+        .expect("harness flags should parse");
+        assert_eq!(harness.session, "cli-1");
+        assert_eq!(harness.mode.as_deref(), Some("plan"));
+        assert!(harness.dry_run);
+        assert_eq!(harness.skill.as_deref(), Some("audit"));
+        assert!(harness.json_receipt);
+        assert!(!harness.raw_llm);
     }
 
     #[test]

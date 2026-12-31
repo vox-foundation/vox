@@ -206,7 +206,7 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                 std::time::Duration::from_millis(750),
                 run_retrieval_bundle(
                     state,
-                    &expanded_prompt,
+                    &params.prompt,
                     RetrievalTriggerMode::AutoChatPreamble,
                     3,
                     retrieval_trace,
@@ -294,6 +294,25 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     // Research (spec §4 + continuum CRAG escalation): intent was classified above
     // (before the preamble); execute Direct/LocalRag/QuickWeb/DeepMultiWave and
     // auto-escalate with warm seeding when `continuum_mode == Auto`.
+    // Only allow `run_deep` / `run_deep_with_warm_seed` (which replaces the agent
+    // loop and discards `model_override`) when the caller explicitly requested deep research.
+    let allow_deep_hijack = allow_deep_turn_hijack(
+        intent.explicit,
+        params.research_mode.as_deref(),
+        params.force_research,
+    );
+    let skip_implicit_web = params
+        .research_mode
+        .as_deref()
+        .is_some_and(|m| m.trim().eq_ignore_ascii_case("off"))
+        || params
+            .tier
+            .as_deref()
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("local"))
+        || params
+            .model_override
+            .as_deref()
+            .is_some_and(|m| m.trim().starts_with("ollama/") || m.trim().starts_with("mens/"));
     let mut deep_answer: Option<Result<String, String>> = None;
     let mut web_evidence_injected = false;
     if explicit_search_result.is_none() && vox_orchestrator::is_chat_research_enabled() {
@@ -309,7 +328,8 @@ pub(super) async fn prepare_turn_context_and_retrieval(
         };
         match intent.mode {
             super::super::research_intent::ResearchMode::None => {
-                if intent.continuum_mode == ResearchContinuumMode::Auto
+                if !skip_implicit_web
+                    && intent.continuum_mode == ResearchContinuumMode::Auto
                     && intent.initial_tier == ResearchContinuumTier::LocalRag
                     && retrieval_evidence.is_some()
                     && let Some((next_tier, reason)) =
@@ -343,14 +363,15 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                             if signals.source_count > 0 {
                                 web_evidence_injected = true;
                             }
-                            if let Some((ResearchContinuumTier::DeepMultiWave, deep_reason)) =
-                                should_escalate_quick_to_deep(
-                                    intent,
-                                    &policy,
-                                    local_conf,
-                                    contradiction_ratio,
-                                    &signals,
-                                )
+                            if allow_deep_hijack
+                                && let Some((ResearchContinuumTier::DeepMultiWave, deep_reason)) =
+                                    should_escalate_quick_to_deep(
+                                        intent,
+                                        &policy,
+                                        local_conf,
+                                        contradiction_ratio,
+                                        &signals,
+                                    )
                             {
                                 research_trace.record_escalation(
                                     ResearchContinuumTier::QuickWeb,
@@ -367,53 +388,73 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                                 );
                             }
                         }
-                        ResearchContinuumTier::DeepMultiWave => {
+                        ResearchContinuumTier::DeepMultiWave if allow_deep_hijack => {
                             deep_answer = Some(
                                 super::super::research_turn::run_deep(state, research_trace).await,
                             );
                         }
-                        ResearchContinuumTier::Direct | ResearchContinuumTier::LocalRag => {}
+                        ResearchContinuumTier::DeepMultiWave
+                        | ResearchContinuumTier::Direct
+                        | ResearchContinuumTier::LocalRag => {}
                     }
                 }
             }
             super::super::research_intent::ResearchMode::Quick => {
-                let (block, signals) = super::super::research_turn::run_quick_with_policy_signals(
-                    state,
-                    research_trace,
-                    search_policy,
-                )
-                .await;
-                context_parts.push(block);
-                if signals.source_count > 0 {
-                    web_evidence_injected = true;
-                }
-                if let Some((ResearchContinuumTier::DeepMultiWave, reason)) =
-                    should_escalate_quick_to_deep(
-                        intent,
-                        &policy,
-                        local_conf,
-                        contradiction_ratio,
-                        &signals,
-                    )
-                {
-                    research_trace.record_escalation(
-                        ResearchContinuumTier::QuickWeb,
-                        ResearchContinuumTier::DeepMultiWave,
-                        reason,
-                    );
-                    deep_answer = Some(
-                        super::super::research_turn::run_deep_with_warm_seed(
+                if !skip_implicit_web || intent.explicit {
+                    let (block, signals) =
+                        super::super::research_turn::run_quick_with_policy_signals(
                             state,
                             research_trace,
-                            signals.warm_seed_hits,
+                            search_policy,
                         )
-                        .await,
-                    );
+                        .await;
+                    context_parts.push(block);
+                    if signals.source_count > 0 {
+                        web_evidence_injected = true;
+                    }
+                    if allow_deep_hijack
+                        && let Some((ResearchContinuumTier::DeepMultiWave, reason)) =
+                            should_escalate_quick_to_deep(
+                                intent,
+                                &policy,
+                                local_conf,
+                                contradiction_ratio,
+                                &signals,
+                            )
+                    {
+                        research_trace.record_escalation(
+                            ResearchContinuumTier::QuickWeb,
+                            ResearchContinuumTier::DeepMultiWave,
+                            reason,
+                        );
+                        deep_answer = Some(
+                            super::super::research_turn::run_deep_with_warm_seed(
+                                state,
+                                research_trace,
+                                signals.warm_seed_hits,
+                            )
+                            .await,
+                        );
+                    }
                 }
             }
             super::super::research_intent::ResearchMode::Deep => {
-                deep_answer =
-                    Some(super::super::research_turn::run_deep(state, research_trace).await);
+                if allow_deep_hijack {
+                    deep_answer =
+                        Some(super::super::research_turn::run_deep(state, research_trace).await);
+                } else if !skip_implicit_web {
+                    let (block, signals) =
+                        super::super::research_turn::run_quick_with_policy_signals(
+                            state,
+                            research_trace,
+                            search_policy,
+                        )
+                        .await;
+                    context_parts.push(block);
+                    if signals.source_count > 0 {
+                        web_evidence_injected = true;
+                    }
+                }
             }
         }
     }
@@ -541,6 +582,18 @@ pub(super) async fn prepare_turn_context_and_retrieval(
         all_context_files,
         web_evidence_injected,
     }
+}
+
+/// Gate multi-wave `run_deep` / `run_deep_with_warm_seed` so implicit prompt cues
+/// (e.g. `"tradeoffs"`) never bypass the agent loop or discard `model_override`.
+pub(crate) fn allow_deep_turn_hijack(
+    intent_explicit: bool,
+    research_mode: Option<&str>,
+    force_research: Option<bool>,
+) -> bool {
+    intent_explicit
+        || research_mode.is_some_and(|m| m.trim().eq_ignore_ascii_case("deep"))
+        || force_research == Some(true)
 }
 
 fn should_escalate_quick_to_deep(
@@ -694,6 +747,20 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn implicit_deep_cue_never_hijacks_chat_turn() {
+        let intent = crate::chat_tools::chat::research_intent::classify_research_intent_from_params(
+            crate::chat_tools::chat::research_intent::ResearchIntentParams {
+                prompt: "discuss Rust iterator allocation tradeoffs across ~180 words",
+                ..Default::default()
+            },
+        );
+        assert!(!allow_deep_turn_hijack(intent.explicit, None, None));
+        assert!(allow_deep_turn_hijack(true, None, None));
+        assert!(allow_deep_turn_hijack(false, Some("deep"), None));
+        assert!(allow_deep_turn_hijack(false, None, Some(true)));
     }
 
     #[test]
