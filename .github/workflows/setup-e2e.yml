@@ -64,6 +64,10 @@ jobs:
           rustup default stable
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: workspace
+          cache-workspace-crates: true
+          save-if: false
 
       - name: Install system deps (libdbus/GTK)
         if: runner.os == 'Linux'

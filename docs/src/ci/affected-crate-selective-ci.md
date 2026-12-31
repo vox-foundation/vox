@@ -15,7 +15,7 @@ category: "CI & Quality"
 
 - **`pull_request`** (`compute_narrow`, option `--narrow`): clippy and tests for the changed crates, the crates that depend on them directly, and the crates that read a changed file.
 - **`merge_group`** (`compute_affected`): the same, plus everything that depends on those crates, directly or not (reverse-dependency closure). It diffs against the base of its merge group. Any run that is not a `pull_request` uses this rule.
-- **`vox-gui`** has its own job, `gui-rust`. The merge queue always runs it; a PR runs it when a path in its list changed.
+- **`vox-gui`** has its own job, `gui-rust`. A PR runs it when a path in its direct input list changed; `merge_group` computes `vox-gui`'s transitive dependency closure from `contracts/ci/crate-graph.v1.json` and `crates/vox-cli-ci/src/reader_map.rs` (failing closed to run on unknown paths or missing metadata).
 - **`nightly.yml`:** the full workspace.
 
 ### When only the merge queue fails

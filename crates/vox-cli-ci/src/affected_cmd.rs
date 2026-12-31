@@ -291,6 +291,17 @@ pub(crate) fn valid_crate_name(name: &str) -> bool {
             .all(|ch| ch.is_alphanumeric() || ch == '-' || ch == '_')
 }
 
+const MIN_WEIGHT_PER_SHARD: u64 = 150;
+
+pub(crate) fn effective_shard_cap(weights: &[(String, u64)], requested_shards: usize) -> usize {
+    let max_shards = requested_shards.max(1);
+    if weights.is_empty() {
+        return 1;
+    }
+    let total: u64 = weights.iter().map(|(_, w)| (*w).max(1)).sum();
+    (total.div_ceil(MIN_WEIGHT_PER_SHARD) as usize).clamp(1, max_shards)
+}
+
 /// Split crates into at most `n` groups of near-equal weight (longest-processing-time greedy:
 /// heaviest first, each into the currently lightest group). Each CI shard then compiles and
 /// runs only its own group's test binaries — compiling every test binary in every shard (hash
@@ -585,7 +596,8 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
                 (c, w)
             })
             .collect();
-        let groups = partition_crates(&weights, n);
+        let cap = effective_shard_cap(&weights, n);
+        let groups = partition_crates(&weights, cap);
         let ids: Vec<String> = (1..=groups.len()).map(|i| i.to_string()).collect();
         out_line.push_str(&format!("shard_list=[{}]\n", ids.join(",")));
         for i in 1..=n {
@@ -662,6 +674,78 @@ mod tests {
         let all: Vec<String> =
             partition_crates(&w(&[("a", 2), ("b", 2), ("c", 2), ("d", 2)]), 3).concat();
         assert_eq!(all.len(), 4);
+    }
+
+    #[test]
+    fn effective_shard_cap_scales_with_total_weight() {
+        let w = |pairs: &[(&str, u64)]| -> Vec<(String, u64)> {
+            pairs.iter().map(|(n, w)| (n.to_string(), *w)).collect()
+        };
+        assert_eq!(super::effective_shard_cap(&[], 5), 1);
+        assert_eq!(
+            super::effective_shard_cap(
+                &w(&[("a", 30), ("b", 30), ("c", 30), ("d", 30), ("e", 30)]),
+                5
+            ),
+            1
+        );
+        assert_eq!(super::effective_shard_cap(&w(&[("a", 151)]), 5), 2);
+        assert_eq!(super::effective_shard_cap(&w(&[("a", 300)]), 5), 2);
+        assert_eq!(super::effective_shard_cap(&w(&[("a", 301)]), 5), 3);
+        assert_eq!(super::effective_shard_cap(&w(&[("a", 650)]), 5), 5);
+    }
+
+    #[test]
+    fn affected_cmd_caps_shards_for_small_changes_and_fans_out_for_full() {
+        let (code_small, out_small) = select(Some("packaging/x\n"), Some(GRAPH));
+        assert_eq!(code_small, 0);
+        assert!(
+            out_small.iter().any(|l| l == "shard_list=[]"),
+            "{out_small:?}"
+        );
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let pr1025 = [
+            "contracts/reports/docs-freshness/external-links.v1.json",
+            "contracts/reports/docs-freshness/findings.v1.json",
+            "contracts/reports/docs-freshness/ledger.v1.json",
+            "contracts/reports/docs-freshness/metrics.v1.json",
+            "contracts/reports/test-inventory.v1.json",
+            "docs/src/.well-known/llms.txt",
+        ]
+        .join("\n");
+        std::fs::write(at("changed.txt"), pr1025).unwrap();
+        std::fs::write(at("graph.json"), GRAPH).unwrap();
+        let code_narrow = run_affected_cmd(
+            &[
+                "--changed",
+                &at("changed.txt"),
+                "--graph",
+                &at("graph.json"),
+                "--github-output",
+                &at("out"),
+                "--shards",
+                "5",
+                "--exclude",
+                "vox-gui",
+                "--narrow",
+            ]
+            .map(String::from),
+        );
+        assert_eq!(code_narrow, 0);
+        let narrow_out = std::fs::read_to_string(at("out")).unwrap();
+        assert!(
+            narrow_out.lines().any(|l| l == "shard_list=[1,2]"),
+            "{narrow_out}"
+        );
+
+        let (code_full, out_full) = select(Some("Cargo.lock\n"), Some(GRAPH));
+        assert_eq!(code_full, 0);
+        assert!(
+            out_full.iter().any(|l| l == "shard_list=[1,2,3,4,5]"),
+            "{out_full:?}"
+        );
     }
 
     #[test]
