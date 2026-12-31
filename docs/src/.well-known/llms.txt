@@ -21,7 +21,6 @@
 
 ## Architecture & System SSOTs
 - [Wire Format v1 SSOT](https://voxlang.org/architecture/wire-format-v1-ssot/): Network protocol wire format specification
-- [Frontend Surface Ownership](https://voxlang.org/reference/frontend-surface-ownership/): UI and GUI surface boundaries and ownership
 - [ADR 021: Generated Workflow Durability Parity](https://voxlang.org/adr/021-generated-workflow-durability-parity/): Durable workflow journal and replay parity
 - [ADR 025: Multi-Agent Lock Coherence](https://voxlang.org/adr/025-multi-agent-lock-coherence/): Lease propagation and concurrency semantics
 
@@ -63,3 +62,4 @@ Query it: `vox explain <thing>`, `vox features --domain <d>`, MCP `vox_capabilit
 - [MCP tool reference](https://voxlang.org/reference/mcp-tool-registry-contract/): every MCP tool, its schema and contract <!-- from: Surface References -->
 - [GUI navigation](https://voxlang.org/reference/gui-navigation/): desktop app surfaces and how to reach them <!-- from: Surface References -->
 - [CLI reference](https://voxlang.org/reference/cli/): all `vox` subcommands <!-- from: Surface References -->
+- [Frontend Surface Ownership](https://voxlang.org/reference/frontend-surface-ownership/): UI and GUI surface boundaries and ownership <!-- from: Architecture & System SSOTs -->

@@ -247,11 +247,6 @@
       "sources": ["docs/src/architecture/deep-research-trust-novelty-scoring-landscape-2026-08-01.md"]
     },
     {
-      "url": "https://forgefed.org/",
-      "status": "Network error: Network error: received fatal alert: InternalError (error sending request for url (https://forgefed.org/))",
-      "sources": ["docs/src/architecture/mesh-dashboard-and-distributed-compute-research-2026.md"]
-    },
-    {
       "url": "https://formulae.brew.sh/api/cask/cursor.json",
       "status": "Rejected status code: 404 Not Found (404)",
       "sources": ["docs/src/architecture/windows-macos-application-handoff-findings-2026-09.md"]
