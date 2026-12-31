@@ -38,7 +38,6 @@ Native Tauri GUI for Vox
 |---|---|
 | [`vox-account`](./vox-account.generated.md) | Normal |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
-| [`vox-cli`](./vox-cli.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-crypto`](./vox-crypto.generated.md) | Normal |
@@ -54,7 +53,6 @@ Native Tauri GUI for Vox
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Normal |
 | [`vox-package-types`](./vox-package-types.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
-| [`vox-publisher`](./vox-publisher.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Normal |
 | [`vox-scientia`](./vox-scientia.generated.md) | Normal |
@@ -79,8 +77,6 @@ graph {
     vox_gui -> vox_actor_runtime
     node vox_build_meta: "vox-build-meta"
     vox_gui -> vox_build_meta
-    node vox_cli: "vox-cli"
-    vox_gui -> vox_cli
     node vox_cli_core: "vox-cli-core"
     vox_gui -> vox_cli_core
     node vox_config: "vox-config"
@@ -97,6 +93,8 @@ graph {
     vox_gui -> vox_git
     node vox_http_client: "vox-http-client"
     vox_gui -> vox_http_client
+    node vox_identity: "vox-identity"
+    vox_gui -> vox_identity
 }
 ```
 
