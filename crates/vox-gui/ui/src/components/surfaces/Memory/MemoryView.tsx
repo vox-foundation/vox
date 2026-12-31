@@ -912,7 +912,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
                               <button
                                 type="button"
                                 onClick={() => { setQuery(r.q); recall(r.q); }}
-                                aria-label={`Re-run recall: ${r.q}`}
+                                title="Re-run this recall"
                                 className="flex w-full items-center justify-between rounded-md border border-border-subtle bg-bg-surface px-3 py-2 text-left hover:border-brass/50 hover:bg-bg-elevated transition-colors"
                               >
                                 <div className="min-w-0">

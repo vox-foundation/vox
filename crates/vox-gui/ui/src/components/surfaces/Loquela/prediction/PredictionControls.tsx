@@ -79,7 +79,7 @@ export function PredictionControls({
         data-testid="loquela-prediction-controls-trigger"
         data-cv-popover-trigger="loquela-prediction"
         aria-expanded={open}
-        aria-label="Prediction settings"
+        aria-label={`Predict ${activeCount}/3: Prediction settings`}
         onClick={() => setOpen((prev) => !prev)}
         className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] transition ${
           open || activeCount > 0
@@ -89,6 +89,7 @@ export function PredictionControls({
       >
         <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
         <span className="@max-[520px]:hidden">Predict</span>
+        {' '}
         <span className="font-mono text-[11px] text-text-muted">{activeCount}/3</span>
       </button>
 
