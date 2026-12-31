@@ -429,6 +429,7 @@ pub(crate) fn receipt_turn_event(
 }
 
 /// Scrubs common bearer/API-key/token patterns via `vox_redact` plus `sk-` / `Bearer ` and bounds preview text (`TURN-OBS-01`).
+#[allow(dead_code)]
 pub(crate) fn redact_and_truncate_preview(raw: &str, max_chars: usize) -> String {
     let pre = vox_redact::redact_owned(raw);
     let mut scrubbed = String::with_capacity(pre.len());
@@ -473,6 +474,7 @@ pub(crate) fn redact_and_truncate_preview(raw: &str, max_chars: usize) -> String
 
 /// Scope context attached to turn events for cross-project/repo observability (`TURN-OBS-01`).
 #[derive(Debug, Clone, Copy, Default)]
+#[allow(dead_code)]
 pub(crate) struct TurnEventScope<'a> {
     pub project_id: Option<&'a str>,
     pub repository_id: Option<&'a str>,
@@ -480,6 +482,7 @@ pub(crate) struct TurnEventScope<'a> {
 }
 
 /// Extracts bounded, redacted candidate file paths from standard tool-argument keys.
+#[allow(dead_code)]
 pub(crate) fn extract_tool_file_paths(args: &serde_json::Value) -> Vec<String> {
     const MAX_PATHS: usize = 16;
     const KEYS: &[&str] = &[
@@ -530,6 +533,7 @@ pub(crate) fn extract_tool_file_paths(args: &serde_json::Value) -> Vec<String> {
 
 /// Attaches `project_id`, `repository_id`, `repo_root`, and bounded `file_paths` onto turn events.
 /// Never echoes `file_paths` onto `receipt_claims` events (counts-only security contract).
+#[allow(dead_code)]
 pub(crate) fn attach_scope_and_paths_to_turn_event(
     mut event: serde_json::Value,
     scope: TurnEventScope<'_>,
@@ -590,6 +594,7 @@ pub(crate) fn enrich_receipt_turn_event(
 }
 
 /// Attaches full `EffectiveRepoContext` scope, bounded `file_paths`, and `error_text` onto a `tool_receipt`.
+#[allow(dead_code)]
 pub(crate) fn enrich_receipt_turn_event_with_scope(
     event: serde_json::Value,
     scope: TurnEventScope<'_>,

@@ -4,7 +4,6 @@
 
 use std::net::SocketAddr;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -59,13 +58,9 @@ impl Drop for EnvGuard {
 }
 
 fn init_temp_repo(dir: &Path) {
+    let exec = vox_orchestrator_mcp::git_exec::GitExec::new(dir);
     let git = |a: &[&str]| {
-        let o = Command::new("git")
-            .args(a)
-            .current_dir(dir)
-            .output()
-            .expect("git");
-        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        exec.run_blocking(a).expect("git");
     };
     git(&["init", "-b", "main"]);
     std::fs::create_dir_all(dir.join("src")).expect("mkdir src");
