@@ -15,7 +15,7 @@ export interface RunOutput {
 
 /**
  * Prefix of the refusal `execute_command` returns for a destructive verb that was not
- * confirmed. Rust twin: `CONFIRMATION_REQUIRED_PREFIX` in crates/vox-cli/src/command_catalog.rs;
+ * confirmed. Rust twin: `CONFIRMATION_REQUIRED_PREFIX` in crates/vox-cli-core/src/command_catalog/gate.rs;
  * the parity test in capabilityRun.test.ts reads that file and fails on drift.
  */
 export const CONFIRMATION_REQUIRED_PREFIX = 'confirmation_required: ';

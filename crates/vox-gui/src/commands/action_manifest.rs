@@ -45,7 +45,7 @@ pub struct GuiActionEntry {
     pub product_lane: Option<String>,
     pub platform: ActionPlatform,
     #[serde(default)]
-    pub arguments: Vec<vox_cli::command_catalog::CommandCatalogArgument>,
+    pub arguments: Vec<vox_cli_core::command_catalog::CommandCatalogArgument>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -188,7 +188,7 @@ fn confirmation_policy_from_safety(safety: &str) -> String {
 }
 
 pub fn build_action_manifest() -> Result<GuiActionManifest, String> {
-    let catalog = vox_cli::command_catalog::build_catalog();
+    let catalog = vox_cli_core::command_catalog::build_catalog();
     let operations = read_operation_catalog()?;
 
     let mut by_cli_path: HashMap<String, OperationMeta> = HashMap::new();
@@ -280,14 +280,14 @@ pub fn build_action_manifest() -> Result<GuiActionManifest, String> {
             },
             // Operations catalog currently lacks MCP JSON schemas, so keep a generic
             // payload slot for GUI form generation rather than dropping MCP input entirely.
-            arguments: vec![vox_cli::command_catalog::CommandCatalogArgument {
+            arguments: vec![vox_cli_core::command_catalog::CommandCatalogArgument {
                 name: "payload".to_string(),
                 short: None,
                 long: Some("payload".to_string()),
                 help: Some("JSON payload for MCP tool invocation".to_string()),
                 required: false,
                 takes_value: true,
-                value_kind: vox_cli::command_catalog::ArgValueKind::Value,
+                value_kind: vox_cli_core::command_catalog::ArgValueKind::Value,
                 possible_values: Vec::new(),
                 default_values: Vec::new(),
             }],

@@ -14,6 +14,9 @@ license.workspace = true
 default = ["db", "orchestrator"]
 db = ["dep:vox-db", "dep:vox-gamify", "dep:vox-repository"]
 orchestrator = ["dep:vox-orchestrator"]
+# Fast fuzzy ranking for command catalog, MCP tool picker, dashboard palette.
+# Uses nucleo-matcher (same scorer as Helix/Zed). Adds ~300KB to binary.
+fuzzy-search = ["dep:nucleo"]
 
 [dependencies]
 vox-config = { workspace = true }
@@ -36,6 +39,7 @@ tracing = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 which = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
+nucleo = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

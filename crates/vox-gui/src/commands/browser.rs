@@ -1,7 +1,7 @@
 //! Browser preview and agent live-view commands for the Vox GUI.
 //!
 //! - **Preview tab:** embed a localhost dev URL (direct URL or Vite via
-//!   [`vox_cli::frontend::OrchestratedViteGuard`]).
+//!   [`vox_cli_core::frontend_dev::OrchestratedViteGuard`]).
 //! - **Agent tab:** mirror CDP browser sessions via periodic PNG frames on
 //!   [`BROWSER_FRAME_EVENT`].
 
@@ -13,7 +13,7 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
-use vox_cli::frontend::OrchestratedViteGuard;
+use vox_cli_core::frontend_dev::OrchestratedViteGuard;
 use vox_foundation::protocol::orch_daemon_method;
 use vox_orchestrator::orch_daemon::OrchDaemonClient;
 
@@ -1537,7 +1537,7 @@ fn run_playwright_validate(
     ui_dir: &std::path::Path,
     preview_url: &str,
 ) -> Result<PlaywrightValidateResult, String> {
-    let pnpm = vox_cli::frontend::pnpm_executable();
+    let pnpm = vox_cli_core::frontend_dev::pnpm_executable();
 
     let install = quiet_command(pnpm)
         .args(["exec", "playwright", "install", "chromium"])

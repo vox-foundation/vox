@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::json;
 use tauri::State;
-use vox_cli::command_catalog::{CommandCatalogEntry, build_catalog};
+use vox_cli_core::command_catalog::{CommandCatalogEntry, build_catalog};
 
 use crate::remote::backend::BackendState;
 use crate::remote::calls::{BackendCalls, tool_data};
@@ -146,7 +146,7 @@ fn subsequence_match(needle: &str, haystack: &str) -> bool {
 }
 
 /// Filter and rank the catalog (plus `/slash`, `!nu`, and `--flag` candidates) using
-/// `vox_cli::fuzzy::FuzzyMatcher` (`nucleo`).
+/// `vox_cli_core::fuzzy::FuzzyMatcher` (`nucleo`).
 pub fn match_catalog(
     entries: &[CommandCatalogEntry],
     typed: &str,
@@ -161,7 +161,7 @@ pub fn match_catalog(
     if let Some(slash_query) = trimmed.strip_prefix('/') {
         let reg = vox_terminal_core::commands::CommandRegistry::default();
         let all_slash = reg.entries();
-        let mut matcher = vox_cli::fuzzy::FuzzyMatcher::new();
+        let mut matcher = vox_cli_core::fuzzy::FuzzyMatcher::new();
         let needle = slash_query.trim().to_ascii_lowercase();
         let mut scored: Vec<(u32, Suggestion)> = Vec::new();
         for cmd in all_slash {
@@ -221,7 +221,7 @@ pub fn match_catalog(
         } else {
             "!nu ".to_string()
         };
-        let mut matcher = vox_cli::fuzzy::FuzzyMatcher::new();
+        let mut matcher = vox_cli_core::fuzzy::FuzzyMatcher::new();
         let mut scored: Vec<(u32, Suggestion)> = Vec::new();
         for &(name, sig, about) in NU_PIPELINE_BUILTINS {
             let key = format!("{name} {sig} {about}");
@@ -326,7 +326,7 @@ pub fn match_catalog(
 
     // 5. Fuzzy + prefix matching across command paths, aliases, and about text
     let normalized_needle = tokens.join(" ").to_ascii_lowercase();
-    let mut matcher = vox_cli::fuzzy::FuzzyMatcher::new();
+    let mut matcher = vox_cli_core::fuzzy::FuzzyMatcher::new();
     let search_keys: Vec<String> = entries
         .iter()
         .map(|e| {

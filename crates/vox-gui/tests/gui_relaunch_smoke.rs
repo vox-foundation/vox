@@ -3,7 +3,7 @@
 //! Proves — with NO windowing/display runtime — the two display-free behaviors
 //! that actually carry GUI→backend wiring:
 //!   1. The command-catalog logic every GUI surface calls first
-//!      (`get_command_catalog` → `vox_cli::command_catalog::build_catalog`) links
+//!      (`get_command_catalog` → `vox_cli_core::command_catalog::build_catalog`) links
 //!      and returns a non-empty catalog.
 //!   2. The real `vox-orchestrator-d` binary relaunches exactly as the GUI's
 //!      `PersistentDaemon::ensure` does (same `resolve_managed_binary_path` +
@@ -58,7 +58,7 @@ async fn gui_relaunch_boots_daemon_and_core_surfaces_respond() {
     }
 
     // (1) The first call every GUI surface makes must link and return real data.
-    let catalog = vox_cli::command_catalog::build_catalog();
+    let catalog = vox_cli_core::command_catalog::build_catalog();
     assert!(
         !catalog.entries.is_empty(),
         "GUI command catalog (get_command_catalog) must be non-empty"

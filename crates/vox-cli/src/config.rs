@@ -1,15 +1,6 @@
 //! Centralized config and env overrides for Vox CLI.
 
-/// Default HTTP port for run/dev/bundle servers. Override with `VOX_PORT`.
-pub const DEFAULT_PORT: u16 = 3000;
-
-/// Resolve server port: `VOX_PORT` env, else [`DEFAULT_PORT`].
-pub fn default_port() -> u16 {
-    std::env::var("VOX_PORT")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(DEFAULT_PORT)
-}
+pub use vox_cli_core::frontend_dev::{DEFAULT_PORT, default_port};
 
 /// Sets `VOX_PORT` for the rest of this process (used by `vox-compilerd` before `run` / `dev`).
 ///

@@ -14,9 +14,9 @@ pub struct ExecuteOutput {
 /// Run a `vox` CLI command through the bundled sidecar.
 ///
 /// D-03 confirmation gate: an invocation whose effective argv walks to a destructive index row is
-/// refused with `vox_cli::command_catalog::CONFIRMATION_REQUIRED_PREFIX` + row id unless the
+/// refused with `vox_cli_core::command_catalog::CONFIRMATION_REQUIRED_PREFIX` + row id unless the
 /// caller passes `confirmed: true`. `confirmed` is optional, so existing callers that omit it keep
-/// working for every non-destructive op. All argv and gate logic lives in `vox-cli`.
+/// working for every non-destructive op. All argv and gate logic lives in `vox-cli-core`.
 ///
 /// Output is buffered whole (`.output()`), with no cap or timeout: a long or chatty verb returns
 /// only when it exits. The UI bounds what it renders (`RunOutputDialog`) and guards against
@@ -28,8 +28,8 @@ pub async fn execute_command(
     args: Value,
     confirmed: Option<bool>,
 ) -> Result<ExecuteOutput, String> {
-    // The only way to an argv: assembly and the D-03 gate are one vox-cli call (WR-02).
-    let shell_args = vox_cli::command_catalog::prepare_execution(path, &args, confirmed)?;
+    // The only way to an argv: assembly and the D-03 gate are one vox-cli-core call (WR-02).
+    let shell_args = vox_cli_core::command_catalog::prepare_execution(path, &args, confirmed)?;
 
     let output = app
         .shell()
@@ -49,7 +49,7 @@ pub async fn execute_command(
 
 #[cfg(test)]
 mod tests {
-    use vox_cli::command_catalog::{CONFIRMATION_REQUIRED_PREFIX, prepare_execution};
+    use vox_cli_core::command_catalog::{CONFIRMATION_REQUIRED_PREFIX, prepare_execution};
 
     /// Behaviour of the step `execute_command` performs before the sidecar spawn.
     #[test]
