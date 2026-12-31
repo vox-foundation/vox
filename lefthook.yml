@@ -78,7 +78,8 @@ pre-push:
       run: vox ci pre-push
       # Advisory locally: the installed vox is usually a few commits older than the tree, and
       # hosted CI (which builds vox fresh) is the authoritative gate, so skip the freshness refusal.
-      # git passes the pushed refs on stdin; local pre-push auto-heals and allows main pushes.
+      # A stale vox then runs only rustfmt and line-endings, rewrites nothing, and says what it
+      # skipped. git passes the pushed refs on stdin; a fresh vox auto-heals; main pushes are allowed.
       use_stdin: true
       env:
         VOX_PRE_PUSH_REFS: "1"

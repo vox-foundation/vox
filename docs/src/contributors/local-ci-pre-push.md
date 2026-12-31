@@ -76,6 +76,16 @@ failure would only fail again. `vox ci install-hooks` re-runs just the lefthook 
 To check a change before you push, run **`vox ci check-changed`**. It runs the same fast tier, then
 clippy and tests for the crates with changed files. `--dry-run` prints the commands.
 
+## Stale `vox`
+
+The hook runs whatever `vox` is installed. When that binary is older than the checkout (commits since its build touched its sources or embedded files), its embedded data and generators are out of date, so the hook:
+
+- runs only **`rustfmt --check`** on changed `.rs` files and **`vox ci line-endings`**;
+- **rewrites no files** (no auto-heal);
+- prints that every other check was **SKIPPED**, and leaves the verdict to hosted CI.
+
+A stale binary is not a reason to use `--no-verify`. To run the full tier locally, refresh `vox` (`vox upgrade`, or rebuild from your checkout). A change to this behaviour reaches an installed `vox` only after it is reinstalled. A `vox` built from another branch with a higher commit count is not detected as stale.
+
 ## Bypass (emergency only)
 
 **`git push --no-verify`** skips the hook. Use **only** for emergencies or when fixing the hook itself — **CI still runs**. After pushing with **`--no-verify`**, run **`vox ci pre-push --complete`** (or **`--full`**) locally as soon as possible and fix any failures before the next merge.
