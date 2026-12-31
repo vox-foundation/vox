@@ -310,7 +310,10 @@ fn current_unix_ms() -> u64 {
 }
 
 /// Copy `src` into `dest_dir` (preserving file name) when the destination is
-/// missing or older than `src`. Returns the staged path.
+/// missing or different from `src`. Returns the staged path.
+///
+/// By content, not by age: after an upgrade the right daemon can be older than the
+/// staged copy, because a release is built before users install it.
 ///
 /// This is the key daemon-lifecycle fix: long-lived managed daemons must run
 /// from `~/.vox/bin`, not from `target/debug/`. A running daemon exe holds an
@@ -322,17 +325,39 @@ pub fn stage_binary(src: &std::path::Path, dest_dir: &std::path::Path) -> std::i
     })?;
     let dest = dest_dir.join(name);
     std::fs::create_dir_all(dest_dir)?;
-    let needs_copy = match (std::fs::metadata(&dest), std::fs::metadata(src)) {
-        (Ok(d), Ok(s)) => match (d.modified(), s.modified()) {
-            (Ok(dm), Ok(sm)) => sm > dm,
-            _ => true,
-        },
-        _ => true, // dest missing
-    };
-    if needs_copy {
-        std::fs::copy(src, &dest)?;
+    if !same_content(src, &dest).unwrap_or(false) {
+        // Renamed into place: writing into a program that runs fails on Linux, and
+        // macOS may refuse to start a signed one that was written over.
+        let mut new = name.to_owned();
+        new.push(format!(".{}.new", std::process::id()));
+        let new = dest_dir.join(new);
+        let placed = std::fs::copy(src, &new).and_then(|_| std::fs::rename(&new, &dest));
+        if placed.is_err() {
+            let _ = std::fs::remove_file(&new);
+        }
+        placed?;
     }
     Ok(dest)
+}
+
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::{BufReader, Read};
+    let (a, b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
+    if a.metadata()?.len() != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut a, mut b) = (BufReader::new(a), BufReader::new(b));
+    let (mut left, mut right) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    loop {
+        let n = a.read(&mut left)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        b.read_exact(&mut right[..n])?;
+        if left[..n] != right[..n] {
+            return Ok(false);
+        }
+    }
 }
 
 /// Resolve the path to launch a long-lived managed daemon from, guaranteeing
