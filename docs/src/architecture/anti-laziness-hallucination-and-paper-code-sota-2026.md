@@ -57,7 +57,7 @@ Autoregressive LLMs minimize local token cross-entropy conditioned on their cont
   - Blocks or attaches a mandatory repair directive before the turn can complete.
 
 ### 2.3 Pillar 3: Dynamic Programming Enforcer — Magic-Value & Special-Case Branch Detector (`DYNAMIC-CODE` — Phase 185)
-- **Mechanism (`detect_magic_values_and_special_casing` in `ast_slice_and_preflight.rs`)**:
+- **Mechanism (`detect_magic_values_and_special_casing` in `zero_paper_and_ratchet.rs`)**:
   - Scans production code writes for:
     - Hardcoded network/filesystem/timeout literals (`127.0.0.1`, `localhost:`, `/tmp/`, `/Users/`, raw numeric comparison literals outside `const`/`static` declarations).
     - **Benchmark / Test-Case Special-Casing (Specification Gaming)**: Conditional branches in production code that match literal test-case identifiers or fixture strings (`if .* == "test_`, `if .* == "case_`, `if .* == "mock_`) and immediately return a constant literal.
