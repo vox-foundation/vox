@@ -262,16 +262,17 @@ mod tests {
         validate_release_target,
     };
 
-    /// Archive a text file under `member`, run the packaged smoke, and return
+    /// Archive a text file under each name, run the packaged smoke, and return
     /// its error. The archive must be gone and named in the error.
-    fn smoke_a_bad_archive(member: &str) -> String {
+    fn smoke_a_bad_archive(names: &[&str]) -> String {
         let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let dir = tempfile::tempdir().expect("tmp");
         let text = dir.path().join("text");
         std::fs::write(&text, "not a program\n").expect("write");
         let target = "x86_64-unknown-linux-gnu";
         let archive = dir.path().join("vox-bad.tar.gz");
-        package_tar_gz(&[(&text, member)], &archive).expect("pack");
+        let members: Vec<_> = names.iter().map(|name| (text.as_path(), *name)).collect();
+        package_tar_gz(&members, &archive).expect("pack");
 
         let err = smoke_packaged_vox(&archive, target, &repo_root).expect_err("bad archive");
         assert!(!archive.exists(), "a failed archive must be deleted");
@@ -285,13 +286,20 @@ mod tests {
 
     #[test]
     fn packaged_smoke_rejects_a_vox_that_does_not_run() {
-        let err = smoke_a_bad_archive("vox");
+        let err = smoke_a_bad_archive(&["vox", "vox-orchestrator-d"]);
         assert!(err.contains("could not run"), "{err}");
     }
 
     #[test]
+    fn packaged_smoke_rejects_an_archive_without_the_daemon() {
+        let err = smoke_a_bad_archive(&["vox"]);
+        assert!(err.contains("vox-orchestrator-d"), "{err}");
+        assert!(!err.contains("could not run"), "vox was started: {err}");
+    }
+
+    #[test]
     fn packaged_smoke_rejects_an_archive_without_vox() {
-        let err = smoke_a_bad_archive("other");
+        let err = smoke_a_bad_archive(&["other"]);
         assert!(
             !err.contains("could not run"),
             "nothing was unpacked: {err}"
@@ -315,6 +323,7 @@ mod tests {
                 .find(call)
                 .unwrap_or_else(|| panic!("{call} is not in the vox step"))
         };
+        assert!(at("DAEMON") < at("smoke_packaged_vox("));
         assert!(at("build_and_package_binary(") < at("smoke_packaged_vox("));
         assert!(at("smoke_packaged_vox(") < at("sha256_file("));
         assert!(at("smoke_packaged_vox(") < at("checksum_line("));
