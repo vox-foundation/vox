@@ -138,6 +138,6 @@ After writing the skill draft, come up with 2-3 realistic test prompts — the k
 
 3. **Explain the why.** Try hard to explain the **why** behind everything you're asking the model to do. If you find yourself writing ALWAYS or NEVER in all caps, or using super rigid structures, that's a yellow flag — if possible, reframe and explain the reasoning so that the model understands why the thing you're asking for is important.
 
-4. **Look for repeated work.** If every test prompt led to the same helper script, the skill should bundle that script. Write it once, put it in `scripts/`, and tell the skill to use it.
+4. **Look for repeated work.** If every test prompt led to the same helper script, the skill should bundle that script. Write it once, put it in the skill's folder, and tell the skill to use it.
 
 When you update an existing skill, keep its name and folder. Try the same prompts again after each change, until the user is happy or you're not making meaningful progress.
