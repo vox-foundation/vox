@@ -547,7 +547,7 @@ pub(crate) fn place_tier_binaries(
         let dest = bin_dir.join(&exe);
         if binary == "vox" {
             // First, so that a daemon that cannot be replaced leaves `vox` as it was.
-            placed.extend(place_daemon(tc_dir, bin_dir)?);
+            let daemon = place_daemon(tc_dir, bin_dir)?;
             let secondary = cargo_vox_path(home).expect("cargo path");
             place_binaries(
                 &extracted,
@@ -555,7 +555,16 @@ pub(crate) fn place_tier_binaries(
                 &secondary,
                 current_voxup,
                 voxup_canonical,
-            )?;
+            )
+            .with_context(|| match &daemon {
+                Some(daemon) => format!(
+                    "could not finish installing vox. {} is already the new version, so the two \
+                     may not match; run voxup again",
+                    daemon.display()
+                ),
+                None => "could not finish installing vox".to_string(),
+            })?;
+            placed.extend(daemon);
         } else {
             if let Some(parent) = dest.parent() {
                 fs::create_dir_all(parent)?;
@@ -679,27 +688,33 @@ fn replace_file(src: &Path, dst: &Path) -> Result<()> {
     {
         return Ok(());
     }
-    if dst.exists() {
-        #[cfg(windows)]
-        {
-            let old_path = dst.with_extension("exe.old");
-            if old_path.exists() {
-                let _ = fs::remove_file(&old_path);
+    let beside = |suffix: &str| {
+        let mut name = dst.file_name().unwrap_or_default().to_owned();
+        name.push(suffix);
+        dst.with_file_name(name)
+    };
+    // Copied beside `dst` first, so that a failed copy leaves the old file in place.
+    let (new, old) = (beside(".new"), beside(".old"));
+    let placed = fs::copy(src, &new).and_then(|_| {
+        set_executable(&new);
+        match fs::rename(&new, dst) {
+            // Windows refuses to replace a running program but lets it be renamed.
+            Err(_) if cfg!(windows) => {
+                let _ = fs::remove_file(&old);
+                fs::rename(dst, &old)?;
+                fs::rename(&new, dst).inspect_err(|_| {
+                    let _ = fs::rename(&old, dst);
+                })?;
+                let _ = fs::remove_file(&old); // fails while it runs; the next install retries
+                Ok(())
             }
-            if fs::rename(dst, &old_path).is_err() {
-                fs::remove_file(dst).with_context(|| format!("remove {}", dst.display()))?;
-            } else {
-                let _ = fs::remove_file(&old_path); // try deleting non-blocking/best-effort
-            }
+            renamed => renamed,
         }
-        #[cfg(not(windows))]
-        {
-            fs::remove_file(dst).with_context(|| format!("remove {}", dst.display()))?;
-        }
+    });
+    if placed.is_err() {
+        let _ = fs::remove_file(&new);
     }
-    fs::copy(src, dst).with_context(|| format!("copy {} -> {}", src.display(), dst.display()))?;
-    set_executable(dst);
-    Ok(())
+    placed.with_context(|| format!("copy {} -> {}", src.display(), dst.display()))
 }
 
 /// Hard-link `dst` to `src`; fall back to a copy (with a warning) if that fails.
