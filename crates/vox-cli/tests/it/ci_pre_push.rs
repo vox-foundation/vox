@@ -303,6 +303,7 @@ fn stale_pre_push(rs_source: &str) -> (std::process::Output, String) {
     let root = dir.path();
     let git = |args: &[&str], stdin: &str| {
         use std::io::Write as _;
+        // vox-arch-check: allow git-exec — isolated tempdir fixture repo setup.
         let mut cmd = Command::new("git");
         for (key, _) in std::env::vars() {
             if key.starts_with("GIT_") {
