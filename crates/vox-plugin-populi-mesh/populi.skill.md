@@ -26,9 +26,9 @@ Use this when tasks must land on **specific worker pools** (CPU vs GPU, region, 
 
 ## Label contract (SSOT)
 
-1. **Workers** set the same tokens on every node: **`VOX_MESH_LABELS`** (comma-separated) and/or **`Vox.toml` `[mens].labels`**.
+1. **Workers** set the same tokens on every node: **`VOX_MESH_LABELS`** (comma-separated) and/or **`Vox.toml` `[mesh].labels`**.
 2. **Tasks** pass the same strings under **`vox_submit_task` → `capabilities.labels`** (same shape as **`TaskCapabilityHints`** in `vox-orchestrator`).
-3. **Federation:** `vox_orchestrator_status` can include a cached mens snapshot when **`VOX_ORCHESTRATOR_MESH_CONTROL_URL`** (or `[mens].control_url`) is set — **read-only visibility**, not remote execution.
+3. **Federation:** `vox_orchestrator_status` can include a cached mens snapshot when **`VOX_ORCHESTRATOR_MESH_CONTROL_URL`** (or `[mesh].control_url`) is set — **read-only visibility**, not remote execution.
 4. **Experimental:** **`VOX_ORCHESTRATOR_MESH_ROUTING_EXPERIMENTAL`** may adjust **local** routing scores using remote label hints — still **no remote execute**; see ADR 008 addendum.
 
 ## Tools

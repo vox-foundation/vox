@@ -917,7 +917,7 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
             run: Box::new(step_drift_check),
         });
     } else {
-        let changed_crates = changed_dirs_under_crates_from_set(&changed_files);
+        let changed_crates = changed_dirs_under_crates_from_set(root, &changed_files);
         let n_crates = changed_crates.len();
         let label = if n_crates == 0 {
             "vox-drift-check (scoped — skip: no crates touched)".to_string()
@@ -1503,7 +1503,12 @@ fn changed_docs_md_rel_paths_from_set(
     seen.into_iter().collect()
 }
 
-fn changed_dirs_under_crates_from_set(changed_files: &BTreeSet<String>) -> Vec<PathBuf> {
+/// Folders directly below `crates/` with a changed file. A deleted one is left out: the drift check
+/// would create it again for its cache, and cargo fails on a crate folder without a manifest.
+fn changed_dirs_under_crates_from_set(
+    root: &Path,
+    changed_files: &BTreeSet<String>,
+) -> Vec<PathBuf> {
     let mut seen = BTreeSet::new();
     for file in changed_files {
         let parts: Vec<&str> = file.splitn(3, '/').collect();
@@ -1511,6 +1516,7 @@ fn changed_dirs_under_crates_from_set(changed_files: &BTreeSet<String>) -> Vec<P
             seen.insert(PathBuf::from("crates").join(parts[1]));
         }
     }
+    seen.retain(|dir| root.join(dir).is_dir());
     seen.into_iter().collect()
 }
 
@@ -2405,6 +2411,19 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    #[test]
+    fn a_deleted_crate_is_not_a_changed_crate() {
+        let root = tempdir().expect("tempdir");
+        std::fs::create_dir_all(root.path().join("crates/kept")).expect("mkdir");
+        let changed = BTreeSet::from([
+            "crates/deleted/Plugin.toml".to_string(),
+            "crates/kept/src/lib.rs".to_string(),
+        ]);
+        assert_eq!(
+            changed_dirs_under_crates_from_set(root.path(), &changed),
+            [PathBuf::from("crates/kept")]
+        );
+    }
     #[test]
     fn prepush_base_ref_defaults_to_origin_main() {
         assert_eq!(base_ref_or_default(None), "origin/main");

@@ -7,19 +7,19 @@ fn vox_base_resolves_to_zero_plugins() {
 }
 
 #[test]
-fn vox_fullstack_resolves_to_nine_plugins() {
-    // 8 skills + runtime-wasm = 9 total
+fn vox_fullstack_resolves_to_seven_plugins() {
+    // 6 skills + runtime-wasm = 7 total
     let plugins = bundle_resolved("vox-fullstack").expect("should resolve");
-    assert_eq!(plugins.len(), 9);
+    assert_eq!(plugins.len(), 7);
     assert!(plugins.iter().any(|p| p.id == "skill-compiler"));
     assert!(plugins.iter().any(|p| p.id == "runtime-wasm"));
 }
 
 #[test]
 fn vox_ml_resolves_through_extends_chain() {
-    // vox-ml extends vox-fullstack (9) + mens-candle-cuda + nvml-probe = 11.
+    // vox-ml extends vox-fullstack (7) + mens-candle-cuda + nvml-probe = 9.
     let plugins = bundle_resolved("vox-ml").expect("should resolve");
-    assert_eq!(plugins.len(), 11);
+    assert_eq!(plugins.len(), 9);
     assert!(plugins.iter().any(|p| p.id == "mens-candle-cuda"));
     assert!(plugins.iter().any(|p| p.id == "nvml-probe"));
     assert!(plugins.iter().any(|p| p.id == "skill-compiler"));

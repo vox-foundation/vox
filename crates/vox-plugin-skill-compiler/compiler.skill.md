@@ -1,6 +1,6 @@
 ---
 name: skill-compiler
-description: "Compiles Vox source files and runs cargo check/build for the workspace."
+description: "Checks Vox source files, and checks and tests a Rust project with cargo."
 metadata:
   vox-id: vox.compiler
   vox-version: "0.1.0"
@@ -22,16 +22,17 @@ metadata:
 
 # Vox Compiler Skill
 
-Provides compilation and build verification tools for the Vox workspace.
+Checks a Vox source file, and checks and tests a Rust project.
 
 ## Tools
 
-- `vox_validate_file` — parse-check a single Rust or Vox source file
-- `vox_run_tests` — run `cargo test` for a specific crate
+- `vox_validate_file` — check a single `.vox` source file; it does not understand other languages
+- `vox_run_tests` — run `cargo test` for one crate
 - `vox_check_workspace` — run `cargo check` across the entire workspace
+
+`vox_run_tests` and `vox_check_workspace` need a Rust project and `cargo` on the machine.
 
 ## Usage
 
-Use `vox_check_workspace` before submitting any PR to catch compilation errors early.
-Use `vox_validate_file` for quick syntax checks during editing.
-Run `vox_run_tests` to verify a specific crate after changes.
+Use `vox_validate_file` for quick checks while editing a `.vox` file.
+In a Rust project, use `vox_check_workspace` before submitting any PR to catch compilation errors early, and `vox_run_tests` to verify a specific crate after changes.

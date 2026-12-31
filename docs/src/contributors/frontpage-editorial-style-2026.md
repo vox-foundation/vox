@@ -36,7 +36,7 @@ Each flagship concept has one canonical home per surface:
 2. **Central desktop tour & live CV repair (`## Vox Axis, the desktop app`):**
    - `<VoxGuiTourCarousel />` (collapsed single `<= 190`-char architectural caption + metadata/CLI/`BLAKE3` pill bar) and `<VoxCvBeforeAfterLoupe />` (`#in-chat-visual-self-repair`) share one Roman frame directly beneath `<VoxPlayground />`.
 3. **Six-pillar deep subsystem breadth (`## What is inside`):**
-   - `<VoxInsideCodex />` replaces the retired 12-tab `<VoxSubsystemsCarousel />` with a 2×3 Classical Roman Domain Tablet Bento (`I`–`VI`) driving a shared Obsidian Basalt Scriptorium Proof Well across Vox's `134` Cargo crates and `8` runtime skill packages without re-pitching multi-target CRUD projection.
+   - `<VoxInsideCodex />` replaces the retired 12-tab `<VoxSubsystemsCarousel />` with a 2×3 Classical Roman Domain Tablet Bento (`I`–`VI`) driving a shared Obsidian Basalt Scriptorium Proof Well across Vox's `134` Cargo crates and `6` runtime skill packages without re-pitching multi-target CRUD projection.
 4. **Empirical benchmark (`82.0% vs. 68.0%`, `N = 100`, McNemar `p = 0.0031`):**
    - Stated **once** on `/` in `## Empirical benchmark, tradeoffs & documentation` (and at most twice in `README.md`) with its author-run single-suite caveat and methodology link (`/architecture/vox-vs-ts-empirical-benchmark-2026/`).
 

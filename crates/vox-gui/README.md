@@ -62,7 +62,7 @@ Terminal transcripts hide four failure modes when supervising parallel coding ag
 1. **Indirect prompt poisoning.** Plain logs blur compiler-checked docs (`SystemVerified`) with raw web scrapes (`Untrusted`)[^1].
 2. **File-lock collisions & unverified claims.** Parallel agents overwrite shared files or claim tests passed unless SQLite hopper TTL leases (`ADR-025`) and `BLAKE3/HMAC` execution receipts (`ADR-029`) are visible live[^2].
 3. **Visual regressions shipped blind.** Agents editing `.vox`/`.tsx`/`.svelte` introduce wrapped toolbars or contrast leaks unless an in-chat CV loop (`<ChatCvFlywheelReceipt>`) catches and repairs them before merge.
-4. **Spatial blindness across 6 crate layers.** A flat folder tree hides `L0`–`L5` dependency fan-in and blast radius across `134` Rust crates and `8` skill packages[^3].
+4. **Spatial blindness across 6 crate layers.** A flat folder tree hides `L0`–`L5` dependency fan-in and blast radius across `134` Rust crates and `6` skill packages[^3].
 
 ---
 
@@ -130,7 +130,7 @@ Terminal transcripts hide four failure modes when supervising parallel coding ag
 |:---|:---|:---|:---|:---|
 | **13** | `console` · **Roman Scriptorium PTY** | <img src="assets/screens/console.webp" alt="Console" width="310" /> | Persistent 5-shell (`zsh`/`bash`/`fish`/`pwsh`/`nu`) `OSC 633` WebGL2 PTY (`0.0061 ms` p50, `!nu` JSON pipelines, persistent `VoxReplSession`). | `vox term` · `vox-terminal-core` |
 | **14** | `catalog` · **Capability Catalog** *( `.vox` VUV )* | <img src="assets/screens/catalog.webp" alt="Catalog" width="310" /> | Schema-generated parameter forms for all `1,444` cataloged operations; compiled from `vox_src/CommandCatalogForm.vox`. | `vox commands` · `CommandCatalogVuvDeck` |
-| **15** | `skills` · **Agent Skills** *( `.vox` VUV )* | <img src="assets/screens/skills.webp" alt="Skills" width="310" /> | Searches [agentskills.io](https://agentskills.io/specification) `SKILL.md` roots + `8` runtime skill packages via `vox-search`; compiled from `vox_src/SkillsPluginsView.vox`. | `vox skill` · `SkillsPluginsVuvDeck` |
+| **15** | `skills` · **Agent Skills** *( `.vox` VUV )* | <img src="assets/screens/skills.webp" alt="Skills" width="310" /> | Searches [agentskills.io](https://agentskills.io/specification) `SKILL.md` roots + `6` runtime skill packages via `vox-search`; compiled from `vox_src/SkillsPluginsView.vox`. | `vox skill` · `SkillsPluginsVuvDeck` |
 | **16** | `harness` · **`AQVAEDUCTUS` Cascade** | <img src="assets/screens/harness.webp" alt="Harness" width="310" /> | 3-tier routing sluices flowing through `AST Parse` → `Typecheck/VUV` → `TOESTUB` → `Test Suite` + Parallel Braid. | `vox harness eval` |
 | **17** | `harness-health` · **Audit Health** *( `.vox` VUV )* | <img src="assets/screens/harness-health.webp" alt="Harness Health" width="310" /> | Aggregates `vox audit {code, arch, retirement, effort}` inside BentoCards (canonical Pass-1/Pass-2 CV repair surface); compiled from `vox_src/HarnessHealthView.vox`. | `vox audit` · `HarnessHealthVuvDeck` |
 | **18** | `repository` · **4-Repo Federation** | <img src="assets/screens/repository.webp" alt="Repository" width="310" /> | Verifies `.vox/repositories.yaml`, `56` shared `BLAKE3` contracts, and 7-language federated symbol-graph health (`404` nodes). | `vox repo` · `vox-repository` |

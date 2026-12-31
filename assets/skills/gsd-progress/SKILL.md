@@ -32,6 +32,5 @@ Check milestone/phase completion status, active documents, and route cleanly to 
 
 ## Verification & Exit Criteria
 
-- All referenced artifact paths exist and parse cleanly via `vox_orchestrator::planning::gsd`.
 - Any `VoxDb` mutations persist CAS hashes via `ops_gsd` without inventing synthetic metrics.
-- **Next GSD step:** `/gsd-next`
+- **Next GSD step:** the one recommended in step 3

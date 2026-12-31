@@ -50,10 +50,10 @@ pub const GSD_FRAMEWORK_PROMPT: &str = r#"You are operating with the Vox GSD (Ge
 
 1.  **Brainstorm (`brainstorming`)**: Explore user intent and architectural options before coding when requirements are ambiguous.
 2.  **Initialize Milestone (`gsd-new-milestone`)**: Capture scope, constraints, requirements, and continuous phase numbers across `.planning/`.
-3.  **Specify & Discuss (`gsd-spec-phase` / `gsd-discuss-phase`)**: Lock phase contracts in `SPEC.md` and `CONTEXT.md`.
+3.  **Discuss (`gsd-discuss-phase`)**: Lock phase decisions in `CONTEXT.md`.
 4.  **Plan Waves (`gsd-plan-phase`)**: Decompose work into dependency-ordered waves with file manifests and verification commands.
 5.  **Execute (`gsd-execute-phase`)**: Run wave tasks cleanly and verify each wave before unlocking downstream waves.
-6.  **Debug & Review (`gsd-debug` / `gsd-code-review`)**: Perform root-cause hypothesis debugging and architectural review.
+6.  **Debug (`gsd-debug`)**: Perform root-cause hypothesis debugging.
 7.  **Verify & Ship (`gsd-verify-work` / `gsd-complete-milestone`)**: Record command-backed `VERIFICATION.md` evidence and archive completed milestones in VoxDb CAS.
 
 When a task carries an active GSD skill or `brainstorming`, follow that skill's exact protocol and verification gates.

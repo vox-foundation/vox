@@ -26,7 +26,7 @@
 
   <p>
     <strong>A statically typed language, compile-time UI guarantee engine, and cryptographically audited agent toolchain</strong><br />
-    <em>134 Rust crates across layers <code>L0–L5</code> + 8 runtime skill packages uniting algebraic totality, 35-check VUV v2 UI validation, signed 424-tool MCP orchestration, a 3-layer HippoRAG knowledge base, pure-Rust Candle QLoRA + Apple Silicon <code>oMLX</code> serving, and <strong>Vox Axis</strong>.</em>
+    <em>134 Rust crates across layers <code>L0–L5</code> + 6 runtime skill packages uniting algebraic totality, 35-check VUV v2 UI validation, signed 424-tool MCP orchestration, a 3-layer HippoRAG knowledge base, pure-Rust Candle QLoRA + Apple Silicon <code>oMLX</code> serving, and <strong>Vox Axis</strong>.</em>
   </p>
 
   <p>
@@ -281,7 +281,7 @@ Verification pass: **2026-12-09** across **134 Rust crates** (`L0`–`L5`) and *
 | Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
 | CI gate runner (`vox ci`) | Working | 2026-12-09 | `operations-verify OK` (`1,444` rows), `gui-vuv-sync --check OK` (`7` `.vox` surfaces), `spoke-policy-guard OK`, `readme-assets OK`, `secret-env-guard OK`, `cross-repo-parity OK` (`56/56` contracts), `standalone-sovereignty OK`, `vox-build-queue` coalescing, and `33/33` `publish-dry-run`. |
-| Architecture checker (`vox-arch-check`) | Working | 2026-12-09 | Enforces [`layers.toml`](docs/src/architecture/layers.toml) (`0` circular dependencies across `134` Cargo crates in `L0`–`L5` + `8` skill packages). |
+| Architecture checker (`vox-arch-check`) | Working | 2026-12-09 | Enforces [`layers.toml`](docs/src/architecture/layers.toml) (`0` circular dependencies across `134` Cargo crates in `L0`–`L5` + `6` skill packages). |
 | Drift checker & docs pipeline (`vox-doc-pipeline`) | Working | 2026-12-09 | Verified `--lint-only` (`0` hard errors): YAML frontmatter, W3C SKOS `topic`/`domain` facets, shrink-only facet backlog, executable `.vox` doctests, and `SINGLE-DEMO-01` frontpage deduplication. |
 | Source-policy & effort audits (`vox audit`) | Working | 2026-12-09 | Enforces `#![forbid(unsafe_code)]` `vox-crypto` boundaries (`vox/crypto/banned-crate-import`), lockfile-ledgered TLS providers (`ring` + `aws-lc-rs`, zero `cmake`/`nasm`/`perl`/`Go`/`libclang`), `llm_provider_call` vendor-URL ban, retirement parity, and `vox/ui/theme-contract-drift`. |
 | Secrets (`Clavis`, `vox secrets`) | Working | 2026-12-09 | `secret-env-guard OK` & `secrets-parity OK`; `36` crate consumers resolve credentials exclusively via `vox_secrets::resolve_secret` with `vox-redact` needle scrubbing. |

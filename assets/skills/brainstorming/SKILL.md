@@ -29,7 +29,7 @@ You MUST create a task for each of these items and complete them in order:
 6. **Write design doc** — save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and commit
 7. **Spec self-review** — quick inline check for placeholders, contradictions, ambiguity, scope (see below)
 8. **User reviews written spec** — ask user to review the spec file before proceeding
-9. **Transition to implementation** — invoke `gsd-spec-phase` / `gsd-plan-phase` skill to create wave-ordered GSD implementation plan
+9. **Transition to implementation** — invoke the `gsd-plan-phase` skill to create wave-ordered GSD implementation plan
 
 ## Process Flow
 
@@ -63,7 +63,7 @@ digraph brainstorming {
 }
 ```
 
-**The terminal state is invoking `gsd-plan-phase` (or `gsd-spec-phase`).** Do NOT invoke frontend-design, mcp-builder, or any other implementation skill directly.
+**The terminal state is invoking `gsd-plan-phase`.** Do NOT invoke frontend-design, mcp-builder, or any other implementation skill directly.
 
 ## The Process
 
@@ -132,7 +132,7 @@ Wait for the user's response. If they request changes, make them and re-run the 
 
 **Implementation:**
 
-- Invoke `gsd-plan-phase` (or `gsd-spec-phase`) to create a wave-ordered implementation plan under `.planning/`.
+- Invoke `gsd-plan-phase` to create a wave-ordered implementation plan under `.planning/`.
 - Do NOT invoke ad-hoc implementation skills before GSD planning is recorded.
 
 ## Key Principles

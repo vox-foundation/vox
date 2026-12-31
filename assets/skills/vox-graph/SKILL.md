@@ -18,6 +18,8 @@ The Vox Graph engine indexes the codebase as a structural graph (fn, struct, sur
 
 **ALWAYS call `vox_search_structural` or `vox_search_neighbors` first for connection/discovery questions.** Fall back to grep only when the graph gives no result (e.g., the corpus is stale or the file is not yet indexed).
 
+In a project of your own, run `vox graph index <path> --id <id>` once first. Until then these searches return an error.
+
 ## Key MCP tools
 
 | Tool | Purpose |
