@@ -116,7 +116,7 @@ id = "skill-git"
 payload-kind = "skill"
 description = "Agent-facing skill describing Vox git integration tools."
 status = "stable"
-exposes-tools = ["vox_my_files", "vox_claim_file", "vox_transfer_file", "vox_check_file_owner"]
+exposes-tools = ["vox_git_status", "vox_git_diff", "vox_git_log", "vox_git_blame", "vox_my_files", "vox_claim_file", "vox_transfer_file", "vox_check_file_owner"]
 default-source = "local:crates/vox-plugin-skill-git"
 bundled-in = ["vox-fullstack", "vox-dev"]
 
@@ -143,7 +143,7 @@ id = "skill-testing"
 payload-kind = "skill"
 description = "Agent-facing skill for test-runner integration."
 status = "stable"
-exposes-tools = ["vox_run_tests", "vox_test_all"]
+exposes-tools = ["vox_run_tests", "vox_test_all", "vox_coverage_report"]
 default-source = "local:crates/vox-plugin-skill-testing"
 bundled-in = ["vox-fullstack", "vox-dev"]
 

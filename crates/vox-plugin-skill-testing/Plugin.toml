@@ -14,4 +14,4 @@ format-version = 1
 skill-md = "testing.skill.md"
 
 [plugin.payload.tools]
-exposes = ["vox_run_tests", "vox_test_all"]
+exposes = ["vox_run_tests", "vox_test_all", "vox_coverage_report"]

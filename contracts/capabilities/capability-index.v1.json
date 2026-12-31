@@ -58803,7 +58803,9 @@
           "origin": "default"
         }
       ],
-      "skills": [],
+      "skills": [
+        "skill.skill-testing"
+      ],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -60791,7 +60793,9 @@
           "origin": "default"
         }
       ],
-      "skills": [],
+      "skills": [
+        "skill.skill-git"
+      ],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -60829,7 +60833,9 @@
           "origin": "default"
         }
       ],
-      "skills": [],
+      "skills": [
+        "skill.skill-git"
+      ],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -60867,7 +60873,9 @@
           "origin": "default"
         }
       ],
-      "skills": [],
+      "skills": [
+        "skill.skill-git"
+      ],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -60905,7 +60913,9 @@
           "origin": "default"
         }
       ],
-      "skills": [],
+      "skills": [
+        "skill.skill-git"
+      ],
       "equivalents": [],
       "refs": [],
       "coverage": {
@@ -78451,6 +78461,10 @@
       "refs": [
         "mcp.vox_check_file_owner",
         "mcp.vox_claim_file",
+        "mcp.vox_git_blame",
+        "mcp.vox_git_diff",
+        "mcp.vox_git_log",
+        "mcp.vox_git_status",
         "mcp.vox_my_files",
         "mcp.vox_transfer_file"
       ],
@@ -78559,6 +78573,7 @@
       "skills": [],
       "equivalents": [],
       "refs": [
+        "mcp.vox_coverage_report",
         "mcp.vox_run_tests",
         "mcp.vox_test_all"
       ],

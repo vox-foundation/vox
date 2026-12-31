@@ -12,7 +12,7 @@ fn compiler_skill_manifest() {
     assert_eq!(bundle.manifest.name, "skill-compiler");
     assert_eq!(
         bundle.manifest.description,
-        "Compiles Vox source files and runs cargo check/build for the workspace."
+        "Checks Vox source files, and checks and tests a Rust project with cargo."
     );
     assert_eq!(bundle.manifest.id, "vox.compiler");
     assert_eq!(bundle.manifest.version, "0.1.0");
@@ -39,7 +39,7 @@ fn git_skill_manifest() {
     assert_eq!(bundle.manifest.name, "skill-git");
     assert_eq!(
         bundle.manifest.description,
-        "Git workflow assistance: status, diff, commit messaging, branch management, and file ownership."
+        "Look at a git repository (status, diff, log, blame) and reserve files among several agents."
     );
     assert_eq!(bundle.manifest.id, "vox.git");
     assert_eq!(bundle.manifest.version, "0.1.0");
@@ -48,6 +48,10 @@ fn git_skill_manifest() {
     assert_eq!(
         bundle.manifest.tools,
         vec![
+            "vox_git_status",
+            "vox_git_diff",
+            "vox_git_log",
+            "vox_git_blame",
             "vox_my_files",
             "vox_claim_file",
             "vox_transfer_file",
@@ -56,7 +60,7 @@ fn git_skill_manifest() {
     );
     assert_eq!(
         bundle.manifest.tags,
-        vec!["git", "version-control", "branch", "diff", "commit"]
+        vec!["git", "version-control", "diff", "file-ownership"]
     );
     assert_eq!(
         bundle.manifest.permissions,
@@ -153,13 +157,16 @@ fn testing_skill_manifest() {
     assert_eq!(bundle.manifest.name, "skill-testing");
     assert_eq!(
         bundle.manifest.description,
-        "Runs tests, displays coverage summaries, and validates test output for Vox crates."
+        "Runs the tests of a Rust project with cargo and shows their coverage."
     );
     assert_eq!(bundle.manifest.id, "vox.testing");
     assert_eq!(bundle.manifest.version, "0.1.0");
     assert_eq!(bundle.manifest.author, "vox-team");
     assert_eq!(bundle.manifest.category, SkillCategory::Testing);
-    assert_eq!(bundle.manifest.tools, vec!["vox_run_tests", "vox_test_all"]);
+    assert_eq!(
+        bundle.manifest.tools,
+        vec!["vox_run_tests", "vox_test_all", "vox_coverage_report"]
+    );
     assert_eq!(
         bundle.manifest.tags,
         vec!["test", "coverage", "ci", "validation"]
