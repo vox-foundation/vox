@@ -310,7 +310,10 @@ fn current_unix_ms() -> u64 {
 }
 
 /// Copy `src` into `dest_dir` (preserving file name) when the destination is
-/// missing or older than `src`. Returns the staged path.
+/// missing or different from `src`. Returns the staged path.
+///
+/// By content, not by age: after an upgrade the right daemon can be older than the
+/// staged copy, because a release is built before users install it.
 ///
 /// This is the key daemon-lifecycle fix: long-lived managed daemons must run
 /// from `~/.vox/bin`, not from `target/debug/`. A running daemon exe holds an
@@ -322,17 +325,39 @@ pub fn stage_binary(src: &std::path::Path, dest_dir: &std::path::Path) -> std::i
     })?;
     let dest = dest_dir.join(name);
     std::fs::create_dir_all(dest_dir)?;
-    let needs_copy = match (std::fs::metadata(&dest), std::fs::metadata(src)) {
-        (Ok(d), Ok(s)) => match (d.modified(), s.modified()) {
-            (Ok(dm), Ok(sm)) => sm > dm,
-            _ => true,
-        },
-        _ => true, // dest missing
-    };
-    if needs_copy {
-        std::fs::copy(src, &dest)?;
+    if !same_content(src, &dest).unwrap_or(false) {
+        // Renamed into place: writing into a program that runs fails on Linux, and
+        // macOS may refuse to start a signed one that was written over.
+        let mut new = name.to_owned();
+        new.push(format!(".{}.new", std::process::id()));
+        let new = dest_dir.join(new);
+        let placed = std::fs::copy(src, &new).and_then(|_| std::fs::rename(&new, &dest));
+        if placed.is_err() {
+            let _ = std::fs::remove_file(&new);
+        }
+        placed?;
     }
     Ok(dest)
+}
+
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::{BufReader, Read};
+    let (a, b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
+    if a.metadata()?.len() != b.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut a, mut b) = (BufReader::new(a), BufReader::new(b));
+    let (mut left, mut right) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    loop {
+        let n = a.read(&mut left)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        b.read_exact(&mut right[..n])?;
+        if left[..n] != right[..n] {
+            return Ok(false);
+        }
+    }
 }
 
 /// Resolve the path to launch a long-lived managed daemon from, guaranteeing
@@ -430,6 +455,39 @@ mod stage_tests {
         assert_eq!(staged2, staged);
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// A release is often built before the first use of the version it replaces, so
+    /// its daemon can be older than the staged copy, and still be the right one.
+    #[test]
+    fn stage_replaces_a_different_copy_even_when_the_source_is_older() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("vox-demo-d");
+        let bin = tmp.path().join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        std::fs::write(&src, b"release-2").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&src)
+            .unwrap()
+            .set_modified(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap();
+        // Same length, so only the content tells them apart.
+        std::fs::write(bin.join("vox-demo-d"), b"release-1").unwrap();
+        // As a running daemon holds it.
+        #[cfg(unix)]
+        let mut running = std::fs::File::open(bin.join("vox-demo-d")).unwrap();
+
+        let staged = stage_binary(&src, &bin).unwrap();
+
+        assert_eq!(std::fs::read(&staged).unwrap(), b"release-2");
+        assert_eq!(std::fs::read_dir(&bin).unwrap().count(), 1, "left a file");
+        #[cfg(unix)]
+        {
+            let mut held = Vec::new();
+            std::io::Read::read_to_end(&mut running, &mut held).unwrap();
+            assert_eq!(held, b"release-1", "a running program was written over");
+        }
     }
 
     #[test]

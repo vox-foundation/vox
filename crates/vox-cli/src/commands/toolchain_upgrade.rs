@@ -3,7 +3,7 @@
 
 use crate::cli_args::{UpgradeLane, UpgradeReleaseProvider, UpgradeToolchainArgs};
 use crate::utils::install_policy::{DEFAULT_RELEASE_GITHUB_OWNER, DEFAULT_RELEASE_GITHUB_REPO};
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use self_update::{
     ArchiveKind, Compression, Download, Extract, Move, TempDir,
     backends::{github, gitlab},
@@ -11,7 +11,7 @@ use self_update::{
 };
 use self_update::{get_target, version};
 use semver::Version;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Blocking entry (call from `spawn_blocking`).
 pub fn run_toolchain_upgrade(args: &UpgradeToolchainArgs, json_output: bool) -> Result<()> {
@@ -594,6 +594,15 @@ fn bin_inside_archive() -> &'static str {
     }
 }
 
+/// The daemon that `vox` sends MCP tool calls to. Archives of older releases lack it.
+fn daemon_inside_archive() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "vox-orchestrator-d.exe"
+    } else {
+        "vox-orchestrator-d"
+    }
+}
+
 fn archive_ext() -> &'static str {
     if cfg!(target_os = "windows") {
         "zip"
@@ -686,17 +695,18 @@ fn install_candidate(
     let checksum_txt = download_checksum_manifest(&candidate.checksums_url, auth)?;
     verify_checksum(&asset_bytes, &checksum_txt, &candidate.asset.name)?;
 
-    let tmp = TempDir::new().map_err(|e| anyhow!("temp dir: {e}"))?;
+    let dest_dir = install_bin_dir()?;
+    std::fs::create_dir_all(&dest_dir).map_err(|e| anyhow!(e))?;
+
+    // Inside the install directory: the last step is a rename, which does not work
+    // between file systems, and `/tmp` is often on another one.
+    let tmp = TempDir::new_in(&dest_dir).map_err(|e| anyhow!("temp dir: {e}"))?;
     let archive_path = tmp.path().join(&candidate.asset.name);
     std::fs::write(&archive_path, &asset_bytes).map_err(|e| anyhow!(e))?;
 
-    let bin_in = bin_inside_archive();
-    extract_binary(&archive_path, tmp.path(), bin_in)?;
-    let extracted = tmp.path().join(bin_in);
+    unpack_release(&archive_path, tmp.path())?;
 
-    let dest_dir = install_bin_dir()?;
-    std::fs::create_dir_all(&dest_dir).map_err(|e| anyhow!(e))?;
-    let dest = dest_dir.join(bin_in);
+    let dest = dest_dir.join(bin_inside_archive());
 
     if let Ok(cur) = std::env::current_exe() {
         if cur != dest && !json_output {
@@ -708,9 +718,12 @@ fn install_candidate(
         }
     }
 
-    Move::from_source(extracted.as_path())
-        .to_dest(dest.as_path())
-        .map_err(map_self_update)?;
+    if place_programs(tmp.path(), &dest_dir)? && !json_output {
+        eprintln!(
+            "note: a vox-orchestrator-d that is already running stays on the old version until it \
+             is stopped or the computer restarts."
+        );
+    }
 
     maybe_install_openclaw_sidecar(
         candidate,
@@ -722,6 +735,94 @@ fn install_candidate(
     )?;
 
     Ok(())
+}
+
+/// Unpack `vox`, and the daemon if the archive has it, into `into`.
+fn unpack_release(archive: &Path, into: &Path) -> Result<()> {
+    extract_binary(archive, into, bin_inside_archive())?;
+    // Asked first, so that a failed extraction is not taken for an older archive.
+    if has_member(archive, daemon_inside_archive())? {
+        extract_binary(archive, into, daemon_inside_archive())?;
+    }
+    Ok(())
+}
+
+fn has_member(archive: &Path, name: &str) -> Result<bool> {
+    let file = std::fs::File::open(archive)?;
+    if archive.extension().is_some_and(|e| e == "zip") {
+        return Ok(zip::ZipArchive::new(file)?.index_for_name(name).is_some());
+    }
+    for entry in tar::Archive::new(flate2::read::GzDecoder::new(file)).entries()? {
+        if entry?.path()? == Path::new(name) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Move the programs that `unpack_release` put in `unpacked` into `dest_dir`: the
+/// daemon first, so that a daemon that cannot be replaced leaves `vox` as it was.
+/// Returns whether an existing daemon was replaced.
+///
+/// Each existing file is renamed to `<name>.old` first. Windows refuses to overwrite
+/// a running program but lets it be renamed, and both may be running: the daemon
+/// outlives the `vox` that started it, and `vox` is the program doing the upgrade.
+fn place_programs(unpacked: &Path, dest_dir: &Path) -> Result<bool> {
+    let old = |name: &str| dest_dir.join(format!("{name}.old"));
+    let place = |name: &str| {
+        Move::from_source(&unpacked.join(name))
+            .replace_using_temp(&old(name))
+            .to_dest(&dest_dir.join(name))
+            .map_err(map_self_update)
+    };
+    let (vox, daemon) = (bin_inside_archive(), daemon_inside_archive());
+    // Fails for a program that still runs; the next upgrade tries again.
+    let delete_old = || {
+        for name in [vox, daemon] {
+            let _ = std::fs::remove_file(old(name));
+        }
+    };
+    delete_old();
+
+    let has_daemon = unpacked.join(daemon).exists();
+    let daemon_dest = dest_dir.join(daemon);
+    let replaces_daemon = has_daemon && daemon_dest.exists();
+    if has_daemon {
+        place(daemon).with_context(|| {
+            let mut hint = format!(
+                "could not replace {}; vox was not changed",
+                daemon_dest.display()
+            );
+            if cfg!(windows) {
+                hint.push_str(
+                    ". The background program vox-orchestrator-d may still be running. Stop it \
+                     in PowerShell with `Stop-Process -Name vox-orchestrator-d`, then run \
+                     `vox upgrade` again",
+                );
+            }
+            hint
+        })?;
+    }
+    if let Err(error) = place(vox) {
+        // Never leave the two at different versions.
+        let undone = if replaces_daemon {
+            std::fs::rename(old(daemon), &daemon_dest)
+        } else if has_daemon {
+            std::fs::remove_file(&daemon_dest)
+        } else {
+            Ok(())
+        };
+        let mut failure = format!("could not replace {}", dest_dir.join(vox).display());
+        if let Err(undo) = undone {
+            failure.push_str(&format!(
+                " (and {} is already the new version: {undo})",
+                daemon_dest.display()
+            ));
+        }
+        return Err(error.context(failure));
+    }
+    delete_old();
+    Ok(replaces_daemon)
 }
 
 fn maybe_install_openclaw_sidecar(
@@ -757,7 +858,7 @@ fn maybe_install_openclaw_sidecar(
     verify_checksum(&sidecar_bytes, checksum_txt, &sidecar_asset)
         .map_err(|e| anyhow!("OpenClaw sidecar checksum verification failed: {e}"))?;
 
-    let tmp = TempDir::new().map_err(|e| anyhow!("temp dir: {e}"))?;
+    let tmp = TempDir::new_in(dest_dir).map_err(|e| anyhow!("temp dir: {e}"))?;
     let archive_path = tmp.path().join(&sidecar_asset);
     std::fs::write(&archive_path, &sidecar_bytes).map_err(|e| anyhow!(e))?;
     let sidecar_bin = if cfg!(target_os = "windows") {
@@ -1008,6 +1109,112 @@ mod policy_tests {
             std::fs::read(tmp.path().join("vox.exe")).expect("read"),
             b"bin"
         );
+    }
+
+    /// Install a release archive holding `members` (all reading "new") over a folder
+    /// where `vox` reads "old", the way `install_candidate` does after the download.
+    fn upgrade_with(dir: &Path, members: &[&str]) -> Result<()> {
+        use crate::utils::release_artifacts::{package_tar_gz, package_zip};
+        std::fs::write(dir.join(bin_inside_archive()), "old").expect("old vox");
+        let program = dir.join("program");
+        std::fs::write(&program, "new").expect("write");
+        let members: Vec<_> = members.iter().map(|m| (program.as_path(), *m)).collect();
+        let archive = dir.join(format!("vox.{}", archive_ext()));
+        if cfg!(windows) {
+            package_zip(&members, &archive).expect("zip");
+        } else {
+            package_tar_gz(&members, &archive).expect("tar");
+        }
+        let unpacked = TempDir::new_in(dir).expect("tmp");
+        unpack_release(&archive, unpacked.path())?;
+        place_programs(unpacked.path(), dir)?;
+        Ok(())
+    }
+
+    fn read(dir: &Path, name: &str) -> String {
+        std::fs::read_to_string(dir.join(name)).expect(name)
+    }
+
+    fn no_old_files_in(dir: &Path) {
+        for name in [bin_inside_archive(), daemon_inside_archive()] {
+            assert!(!dir.join(format!("{name}.old")).exists(), "{name}.old");
+        }
+    }
+
+    #[test]
+    fn upgrade_installs_the_daemon_from_the_archive() {
+        let dir = TempDir::new().expect("tmp");
+        std::fs::write(dir.path().join(daemon_inside_archive()), "old").expect("old daemon");
+        upgrade_with(dir.path(), &[bin_inside_archive(), daemon_inside_archive()])
+            .expect("upgrade");
+        assert_eq!(read(dir.path(), bin_inside_archive()), "new");
+        assert_eq!(read(dir.path(), daemon_inside_archive()), "new");
+        no_old_files_in(dir.path());
+    }
+
+    #[test]
+    fn upgrade_finds_the_daemon_in_both_archive_kinds() {
+        use crate::utils::release_artifacts::{package_tar_gz, package_zip};
+        let dir = TempDir::new().expect("tmp");
+        let program = dir.path().join("program");
+        std::fs::write(&program, "new").expect("write");
+        for (file, pack) in [
+            (
+                "a.tar.gz",
+                package_tar_gz as fn(&[(&Path, &str)], &Path) -> Result<()>,
+            ),
+            ("a.zip", package_zip),
+        ] {
+            let archive = dir.path().join(file);
+            pack(&[(&program, "vox"), (&program, "daemon")], &archive).expect("pack");
+            assert!(has_member(&archive, "daemon").expect("read"), "{file}");
+            assert!(!has_member(&archive, "other").expect("read"), "{file}");
+        }
+    }
+
+    #[test]
+    fn upgrade_accepts_an_archive_without_the_daemon() {
+        let dir = TempDir::new().expect("tmp");
+        upgrade_with(dir.path(), &[bin_inside_archive()]).expect("upgrade");
+        assert_eq!(read(dir.path(), bin_inside_archive()), "new");
+        assert!(!dir.path().join(daemon_inside_archive()).exists());
+        no_old_files_in(dir.path());
+    }
+
+    #[test]
+    fn upgrade_leaves_vox_alone_when_the_daemon_is_stuck() {
+        let dir = TempDir::new().expect("tmp");
+        // No rename replaces a full directory, on any system.
+        for name in [
+            daemon_inside_archive().to_string(),
+            format!("{}.old", daemon_inside_archive()),
+        ] {
+            std::fs::create_dir(dir.path().join(&name)).expect("dir");
+            std::fs::write(dir.path().join(&name).join("file"), "").expect("file");
+        }
+        let err = upgrade_with(dir.path(), &[bin_inside_archive(), daemon_inside_archive()])
+            .expect_err("the daemon cannot be replaced");
+        let err = format!("{err:#}");
+        assert!(err.contains("vox-orchestrator-d"), "{err}");
+        assert_eq!(
+            err.contains("Stop-Process -Name vox-orchestrator-d"),
+            cfg!(windows),
+            "{err}"
+        );
+        assert_eq!(read(dir.path(), bin_inside_archive()), "old");
+    }
+
+    #[test]
+    fn upgrade_puts_the_old_daemon_back_when_vox_is_stuck() {
+        let dir = TempDir::new().expect("tmp");
+        std::fs::write(dir.path().join(daemon_inside_archive()), "old").expect("old daemon");
+        let vox_old = dir.path().join(format!("{}.old", bin_inside_archive()));
+        std::fs::create_dir(&vox_old).expect("dir");
+        std::fs::write(vox_old.join("file"), "").expect("file");
+        upgrade_with(dir.path(), &[bin_inside_archive(), daemon_inside_archive()])
+            .expect_err("vox cannot be replaced");
+        assert_eq!(read(dir.path(), bin_inside_archive()), "old");
+        assert_eq!(read(dir.path(), daemon_inside_archive()), "old");
     }
 
     #[test]
