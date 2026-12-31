@@ -249,6 +249,10 @@ impl crate::orchestrator::Orchestrator {
                 ),
             )),
             feedback: crate::feedback::FeedbackStore::new(),
+            oversight_registry: Arc::new(RwLock::new(
+                crate::oversight::OversightSessionRegistry::default(),
+            )),
+            attention_inbox: Arc::new(RwLock::new(crate::oversight::AttentionInbox::default())),
             interrupt_flags: Arc::new(RwLock::new(HashMap::new())),
             pity_dispatcher: Arc::new(parking_lot::RwLock::new(
                 crate::pity_dispatcher::PityDispatcher::new(

@@ -256,7 +256,9 @@ impl ExtraDispatch for McpExtraDispatch {
             }
             orch_daemon_method::LIST_PENDING_APPROVALS => Some(result(
                 &req.id,
-                serde_json::json!({ "approvals": self.state.pending_approvals.list() }),
+                serde_json::json!({
+                    "approvals": crate::floor_gate::list_pending_approvals_including_reviews(&self.state),
+                }),
             )),
             orch_daemon_method::RESOLVE_APPROVAL => {
                 let approval_id = req
@@ -283,6 +285,75 @@ impl ExtraDispatch for McpExtraDispatch {
                         ));
                     }
                 };
+                let agent_origin = req
+                    .params
+                    .get("agent_origin")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                let refusal = if agent_origin {
+                    crate::floor_gate::with_agent_origin(async {
+                        crate::floor_gate::refuse_agent_floor_resolution(
+                            &self.state,
+                            approval_id,
+                            outcome,
+                        )
+                    })
+                    .await
+                } else {
+                    crate::floor_gate::refuse_agent_floor_resolution(
+                        &self.state,
+                        approval_id,
+                        outcome,
+                    )
+                };
+                if let Some(refusal) = refusal {
+                    return Some(error(&req.id, refusal));
+                }
+                if let Some(tid_str) = approval_id.strip_prefix("REV-")
+                    && let Ok(tid) = tid_str.parse::<u64>()
+                {
+                    let approved = matches!(
+                        outcome,
+                        vox_orchestrator::ApprovalOutcome::Approved
+                            | vox_orchestrator::ApprovalOutcome::Modified
+                    );
+                    let resolved = self
+                        .state
+                        .orchestrator
+                        .resolve_task_review_approval(vox_orchestrator::TaskId(tid), approved);
+                    if resolved {
+                        let outcome_str = format!("{outcome:?}").to_lowercase();
+                        if let Some(db) = self.state.db.as_ref() {
+                            let resolved_ms = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis() as i64;
+                            let _ = db
+                                .hitl_approval_resolve(approval_id, &outcome_str, resolved_ms)
+                                .await;
+                        }
+                        self.state
+                            .orchestrator
+                            .record_operation(
+                                vox_orchestrator::AgentId(0),
+                                vox_orchestrator::oplog::OperationKind::ApprovalResolved {
+                                    approval_id: approval_id.to_string(),
+                                    outcome: outcome_str,
+                                    resolver: None,
+                                },
+                                format!("Approval resolved for task review {approval_id}"),
+                                None,
+                                None,
+                                None,
+                                None,
+                            )
+                            .await;
+                    }
+                    return Some(result(
+                        &req.id,
+                        serde_json::json!({ "resolved": resolved, "approval_id": approval_id }),
+                    ));
+                }
                 let resolution = match crate::pending_approvals::parse_resolution_from_params(
                     outcome,
                     &req.params,

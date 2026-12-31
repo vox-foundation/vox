@@ -96,10 +96,170 @@ pub(crate) fn build_volatile_turn_system_rider(
     let signal = normalize_budget_signal(format!("{attention_budget:?}"));
     let mut out = String::from("\n\n## Turn Runtime Context\n");
     if !signal.is_empty() && signal != "None" && signal != "()" {
-        out.push_str(&format!(
-            "Attention Budget Signal: {signal}\nIf the budget is 'HighLoad' or 'Critical', you MUST summarize and abort your workflow immediately to defer to the operator.\n"
-        ));
+        if signal.starts_with("AttentionHigh") || signal.starts_with("AttentionCritical") {
+            out.push_str(&format!(
+                "Attention Budget Signal: {signal}\nAttention budget is tight: DO NOT stop to ask routine permission or clarification questions for reversible workspace actions. Proceed autonomously and summarize assumptions at the end. Stop ONLY for hard safety floors (secrets, policy grants, external deploys/publishes, force-push/history rewrites), high-risk irreversible actions, or hard blockers.\n"
+            ));
+        } else {
+            out.push_str(&format!(
+                "Attention Budget Signal: {signal}\nIf the budget is 'HighLoad' or 'Critical', you MUST summarize and abort your workflow immediately to defer to the operator.\n"
+            ));
+        }
     }
+    append_runtime_vars_and_mode(&mut out, operating_mode, vars);
+    out
+}
+
+/// Build the unified per-turn governance rider matching all `BudgetSignal` variants,
+/// live `EffectivePolicy`, and `is_read_only_plan` with a single non-contradictory directive (`CONT-04`).
+#[must_use]
+pub(crate) fn build_volatile_turn_governance_rider(
+    attention_signal: &vox_orchestrator::budget::BudgetSignal,
+    token_budget_signal: Option<&vox_orchestrator::budget::BudgetSignal>,
+    oversight_policy: &vox_orchestrator::oversight::EffectivePolicy,
+    is_read_only_plan: bool,
+    operating_mode: Option<&OperatingMode>,
+    vars: &SystemPromptRuntimeVars,
+) -> String {
+    use vox_orchestrator::budget::BudgetSignal;
+    use vox_orchestrator::oversight::OversightLevel;
+
+    let mut out = String::from("\n\n## Turn Runtime Context\n");
+    out.push_str(&format!("Attention Budget Signal: {attention_signal:?}\n"));
+    let attention_directive = match attention_signal {
+        BudgetSignal::AttentionCritical {
+            spent_ratio,
+            attention_remaining_ms,
+        } => format!(
+            "Attention Directive: CRITICAL (spent={spent_ratio:.2}, remaining_ms={attention_remaining_ms}). Do NOT abort your task and do NOT pester the operator for reversible steps. Suppress routine questions, proceed autonomously with sensible defaults, and stop ONLY for hard safety floors, irreversible/high-risk confirmations, or true blockers."
+        ),
+        BudgetSignal::AttentionHigh {
+            spent_ratio,
+            attention_remaining_ms,
+        } => format!(
+            "Attention Directive: HIGH (spent={spent_ratio:.2}, remaining_ms={attention_remaining_ms}). Batch or defer low-gain clarifications and execute reversible work autonomously. Stop only for safety floors, high-risk actions, or hard blockers."
+        ),
+        BudgetSignal::Normal { usage_ratio } => format!(
+            "Attention Directive: NORMAL (usage={usage_ratio:.2}). Avoid unnecessary permission/clarification pauses on reversible edits; ask only when expected information gain justifies interrupting the operator."
+        ),
+        BudgetSignal::HighLoad {
+            usage_ratio,
+            tokens_remaining,
+        } => format!(
+            "Token Load Signal: HighLoad (usage={usage_ratio:.2}, tokens_remaining={tokens_remaining}). Keep output concise and avoid redundant tool loops."
+        ),
+        BudgetSignal::Critical {
+            usage_ratio,
+            tokens_remaining,
+        } => format!(
+            "Token Load Signal: Critical (usage={usage_ratio:.2}, tokens_remaining={tokens_remaining}). Wrap up cleanly and report exact remaining work."
+        ),
+        BudgetSignal::CostExceeded {
+            cost_usd,
+            limit_usd,
+        } => format!(
+            "Cost Signal: CostExceeded (cost_usd={cost_usd:.4}, limit_usd={limit_usd:.4}). Summarize progress and respect the explicit cost cap."
+        ),
+        BudgetSignal::ToolLatencyHigh {
+            tool_key,
+            recommended_budget_ms,
+            p90_ms,
+            timeout_rate,
+        } => format!(
+            "Tool Latency Signal: High for {tool_key} (p90_ms={p90_ms:.0}, timeout_rate={timeout_rate:.2}, budget_ms={recommended_budget_ms}). Prefer narrower calls."
+        ),
+        BudgetSignal::ToolLatencyUnknown {
+            tool_key,
+            default_budget_ms,
+        } => format!(
+            "Tool Latency Signal: Unknown for {tool_key} (default_budget_ms={default_budget_ms})."
+        ),
+        BudgetSignal::HaltAgent { reason } => format!(
+            "Loop Guard Signal: HaltAgent ({reason}). Stop retrying the failing loop and report the concrete blocker."
+        ),
+        BudgetSignal::DoomLoopSuspect { consecutive_calls } => format!(
+            "Loop Guard Signal: DoomLoopSuspect (consecutive_calls={consecutive_calls}). Re-evaluate strategy before making another identical tool call."
+        ),
+    };
+    out.push_str(&attention_directive);
+    out.push('\n');
+    if let Some(tok_sig) = token_budget_signal {
+        match tok_sig {
+            BudgetSignal::CostExceeded {
+                cost_usd,
+                limit_usd,
+            } => {
+                out.push_str(&format!(
+                    "Token Cost Guard: CostExceeded (${cost_usd:.4} / ${limit_usd:.4}).\n"
+                ));
+            }
+            BudgetSignal::Critical {
+                usage_ratio,
+                tokens_remaining,
+            } => {
+                out.push_str(&format!(
+                    "Token Budget Guard: Critical (ratio={usage_ratio:.2}, remaining={tokens_remaining}).\n"
+                ));
+            }
+            BudgetSignal::HighLoad {
+                usage_ratio,
+                tokens_remaining,
+            } => {
+                out.push_str(&format!(
+                    "Token Budget Guard: HighLoad (ratio={usage_ratio:.2}, remaining={tokens_remaining}).\n"
+                ));
+            }
+            BudgetSignal::HaltAgent { reason } => {
+                out.push_str(&format!("Token Loop Guard: HaltAgent ({reason}).\n"));
+            }
+            BudgetSignal::DoomLoopSuspect { consecutive_calls } => {
+                out.push_str(&format!(
+                    "Token Loop Guard: DoomLoopSuspect ({consecutive_calls}).\n"
+                ));
+            }
+            BudgetSignal::Normal { .. }
+            | BudgetSignal::AttentionHigh { .. }
+            | BudgetSignal::AttentionCritical { .. }
+            | BudgetSignal::ToolLatencyHigh { .. }
+            | BudgetSignal::ToolLatencyUnknown { .. } => {}
+        }
+    }
+    let oversight_line = if is_read_only_plan {
+        format!(
+            "Oversight Policy: {:?} (read-only plan mode; analyze and plan without mutating workspace files).",
+            oversight_policy.level
+        )
+    } else {
+        match oversight_policy.level {
+            OversightLevel::Relaxed | OversightLevel::Trusted => format!(
+                "Oversight Policy: {:?} (approval_floor={:?}, tool_auto_approve={:?}). Execute reversible edits directly without asking permission; hard safety floors remain enforced.",
+                oversight_policy.level,
+                oversight_policy.approval_floor,
+                oversight_policy.tool_auto_approve
+            ),
+            OversightLevel::Standard => format!(
+                "Oversight Policy: Standard (approval_floor={:?}, tool_auto_approve={:?}). Proceed autonomously on low-risk reversible work; stop only on material ambiguity, high-risk actions, or hard floors.",
+                oversight_policy.approval_floor, oversight_policy.tool_auto_approve
+            ),
+            OversightLevel::Cautious | OversightLevel::Strict => format!(
+                "Oversight Policy: {:?} (approval_floor={:?}, tool_auto_approve={:?}). Check with the operator before material mutations or irreversible actions; hard safety floors remain enforced.",
+                oversight_policy.level,
+                oversight_policy.approval_floor,
+                oversight_policy.tool_auto_approve
+            ),
+        }
+    };
+    out.push_str(&oversight_line);
+    out.push('\n');
+    append_runtime_vars_and_mode(&mut out, operating_mode, vars);
+    out
+}
+
+fn append_runtime_vars_and_mode(
+    out: &mut String,
+    operating_mode: Option<&OperatingMode>,
+    vars: &SystemPromptRuntimeVars,
+) {
     if !vars.session_id.is_empty() {
         out.push_str(&format!("Session ID: {}\n", vars.session_id));
     }
@@ -133,7 +293,6 @@ pub(crate) fn build_volatile_turn_system_rider(
     if let Some(mode) = operating_mode {
         out.push_str(&mode.system_rider());
     }
-    out
 }
 
 /// Resolve the active session's [`OperatingMode`] from `ServerState`'s context store, if present.

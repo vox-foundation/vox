@@ -136,6 +136,15 @@ pub fn evaluate_pre_tool_use_hook_for_mode(
             ),
         };
     }
+    if permission_mode.is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"))
+        && matches!(tool_name, "vox_run_shell" | "vox_execute_command")
+    {
+        return HookDecision::Block {
+            reason: format!(
+                "PreToolUse hook blocked `{tool_name}`: shell execution is disabled in read-only/plan mode."
+            ),
+        };
+    }
     evaluate_pre_tool_use_hook(tool_name, args)
 }
 

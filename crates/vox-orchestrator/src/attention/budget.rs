@@ -64,6 +64,8 @@ pub struct InterruptionCalibrationConfig {
     pub task_submit_gain_offset_bits: f64,
     pub a2a_escalation_gain_offset_bits: f64,
     pub inline_assist_gain_offset_bits: f64,
+    #[serde(default)]
+    pub chat_clarification_gain_offset_bits: f64,
     /// Additional expected-user-cost pressure per unresolved clarification backlog item.
     pub backlog_cost_penalty_per_item: f64,
     /// Multiplier for trust-adjusted thresholding pressure.
@@ -77,6 +79,7 @@ impl Default for InterruptionCalibrationConfig {
             task_submit_gain_offset_bits: 0.00,
             a2a_escalation_gain_offset_bits: 0.00,
             inline_assist_gain_offset_bits: 0.00,
+            chat_clarification_gain_offset_bits: 0.00,
             backlog_cost_penalty_per_item: 0.05,
             trust_adjustment_scale: 1.0,
         }

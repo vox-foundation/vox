@@ -227,6 +227,18 @@ impl ServerState {
         self.feedback.clone()
     }
 
+    /// Live attention configuration read from the orchestrator's `config_handle()`
+    /// rather than the stale boot-time `orchestrator_config` snapshot.
+    pub fn live_attention_config(&self) -> (bool, f64, u64) {
+        let cfg = self.orchestrator.config_handle();
+        let g = vox_orchestrator::sync_lock::rw_read(&*cfg);
+        (
+            g.attention_enabled,
+            g.attention_alert_threshold,
+            g.attention_interrupt_cost_ms,
+        )
+    }
+
     /// Check whether `raw_path` falls under any quarantined district prefix (`URBS-QUARANTINE-02`).
     pub fn is_path_quarantined(&self, raw_path: &str) -> Option<String> {
         let mut normalized = raw_path.trim().replace('\\', "/");
@@ -851,9 +863,11 @@ impl ServerState {
         scaled_cost: u64,
         evt: vox_orchestrator::AttentionEvent,
     ) {
-        let mut spent = self.questioning_attention_spent_ms.write();
-        let entry = spent.entry(session_key.to_string()).or_insert(0);
-        *entry += scaled_cost;
+        {
+            let mut spent = self.questioning_attention_spent_ms.write();
+            let entry = spent.entry(session_key.to_string()).or_insert(0);
+            *entry += scaled_cost;
+        }
         self.record_attention_event(evt);
     }
 

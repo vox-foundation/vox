@@ -618,6 +618,12 @@ pub struct AgentTask {
     /// Approval tier assigned by the attention gate (Phase 15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approval_tier: Option<crate::attention::ApprovalTier>,
+    /// Oversight stamp captured at enqueue time (`STATE-02`, `BG-02b`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oversight_stamp: Option<crate::oversight::BackgroundTaskOversightStamp>,
+    /// True only when an authenticated human resolved this task's review approval (`BG-02b`).
+    #[serde(default)]
+    pub human_inbox_resolved: bool,
     /// Optional planning session this task belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_session_id: Option<String>,
@@ -759,6 +765,8 @@ impl AgentTask {
             thread_id: None,
             attention_weight: 0.0,
             approval_tier: None,
+            oversight_stamp: None,
+            human_inbox_resolved: false,
             plan_session_id: None,
             plan_node_id: None,
             plan_version: None,

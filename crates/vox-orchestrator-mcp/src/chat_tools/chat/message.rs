@@ -38,7 +38,7 @@ use preamble_and_retrieval::prepare_turn_context_and_retrieval;
     reason = "used conditionally by feature-gated chat paths and test builds"
 )]
 use try_agent_turn::try_run_agent_turn;
-use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_cv};
+use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_governance};
 /// Handle a user chat message. Resolves @mentions, injects context from the editor,
 /// calls the best available LLM, persists to session history, and returns the updated history.
 ///
@@ -75,10 +75,63 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
 
     // Hydrate any omitted chat posture knobs from the persisted session posture so
     // real-time GUI/CLI knob adjustments govern all future turns in the session.
+    // FLOOR-04: only authenticated human origins may persist posture changes or
+    // lower the session's live `OversightLevel`; non-human callers are escalate-only.
+    let explicit_oversight_param = params.oversight_level.clone();
+    let explicit_risk_param = params.risk.clone();
+    let caller_is_human =
+        crate::caller_role::CallerOrigin::resolve(crate::floor_gate::in_agent_origin())
+            .is_authenticated_human();
     let mut active_posture =
         load_persisted_session_chat_posture(state, params.session_id.as_deref()).await;
+    // FLOOR-04: seed the live oversight registry from persisted posture before
+    // merging caller overrides so non-human callers cannot bypass a persisted
+    // strict/low posture after a restart or `plan_goal`.
+    let persisted_oversight_before_merge = active_posture.oversight_level.clone();
+    let persisted_risk_before_merge = active_posture.risk.clone();
+    if let Some(persisted_lvl) = persisted_oversight_before_merge
+        .as_deref()
+        .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+    {
+        let reg_arc = state.orchestrator.oversight_registry_handle();
+        let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+        let current = g.get_session_level(params.session_id.as_deref());
+        if persisted_lvl > current {
+            let _ = g.set_session_level(params.session_id.as_deref(), persisted_lvl, true, false);
+        }
+    }
     let posture_updated = merge_persisted_posture_into_params(&mut params, &mut active_posture);
-    if posture_updated {
+    if !caller_is_human
+        && persisted_risk_before_merge
+            .as_deref()
+            .is_some_and(|r| r.trim().eq_ignore_ascii_case("low"))
+    {
+        params.risk = Some("low".to_string());
+    }
+    if caller_is_human
+        && explicit_oversight_param.is_some()
+        && explicit_risk_param.is_none()
+        && let Some(parsed_lvl) = explicit_oversight_param
+            .as_deref()
+            .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+    {
+        let mapped_risk = parsed_risk_label(parsed_lvl);
+        params.risk = Some(mapped_risk.to_string());
+        active_posture.risk = Some(mapped_risk.to_string());
+    }
+    let has_explicit_or_persisted_oversight = params.oversight_level.is_some() || {
+        let reg_arc = state.orchestrator.oversight_registry_handle();
+        vox_orchestrator::sync_lock::rw_read(&*reg_arc)
+            .has_explicit_level(params.session_id.as_deref())
+    };
+    let resolved_oversight_level = resolve_effective_oversight_level(
+        state,
+        params.session_id.as_deref(),
+        params.oversight_level.as_deref(),
+        caller_is_human,
+    );
+    let effective_oversight_policy = vox_orchestrator::oversight::resolve(resolved_oversight_level);
+    if caller_is_human && posture_updated {
         persist_session_chat_posture(state, params.session_id.as_deref(), &active_posture).await;
     }
 
@@ -358,17 +411,24 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         if let Some(prof) = params.cognitive_profile.as_deref() {
             sys_vars.cognitive_profile = prof.to_string();
         }
-        let attention_signal = {
+        let (attention_signal, token_budget_signal) = {
+            let (_, live_alert_threshold, _) = state.live_attention_config();
             let bm = state.orchestrator.budget_manager_handle();
-            vox_orchestrator::sync_lock::rw_read(&*bm)
-                .attention_signal(state.orchestrator_config.attention_alert_threshold)
+            let g = vox_orchestrator::sync_lock::rw_read(&*bm);
+            let att = g.attention_signal(live_alert_threshold);
+            let tok = g.agent_budget_signal(vox_orchestrator::AgentId(0));
+            (att, tok)
         };
         let operating_mode = super::system_prompt_vars::resolve_session_operating_mode(
             state,
             params.session_id.as_deref(),
         );
-        super::system_prompt_vars::build_volatile_turn_system_rider(
-            attention_signal,
+        let is_read_only_plan = read_only_turn_permission_mode(state, &params) == Some("plan");
+        super::system_prompt_vars::build_volatile_turn_governance_rider(
+            &attention_signal,
+            Some(&token_budget_signal),
+            &effective_oversight_policy,
+            is_read_only_plan,
             operating_mode.as_ref(),
             &sys_vars,
         )
@@ -388,6 +448,8 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     let mut turn_tpot_ms: Option<f64> = None;
     let mut turn_classified_spoke: Option<String> = None;
     let mut turn_tool_ledger: Vec<String> = Vec::new();
+    let mut turn_clarification_debited = false;
+    let mut turn_pester_auto_replies = 0usize;
     let explicit_deep_requested = intent.explicit
         || params
             .research_mode
@@ -444,6 +506,12 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             vec![],
         )
     } else {
+        let turn_permission_mode = resolve_chat_turn_permission_mode(
+            state,
+            &params,
+            resolved_oversight_level,
+            has_explicit_or_persisted_oversight,
+        );
         let is_local_tier = params
             .tier
             .as_deref()
@@ -480,12 +548,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     params.cv_max_passes,
                 );
                 let agent_loop_attempt = if !params.json_mode {
-                    try_run_agent_turn_with_cv(
+                    try_run_agent_turn_with_governance(
                         state,
                         &system_prompt,
                         prior_conversation.clone(),
                         &turn_user_prompt,
                         &expanded_prompt,
+                        Some(raw_prompt_for_research.clone()),
                         session_id.as_str(),
                         params.skill.clone(),
                         params.attachment_manifest.is_some(),
@@ -498,6 +567,9 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         web_evidence_or_local,
                         Some(cv_policy),
                         Some(resolved_workspace_ctx.clone()),
+                        turn_permission_mode,
+                        Some(effective_oversight_policy.clone()),
+                        params.json_mode,
                     )
                     .await
                 } else {
@@ -513,6 +585,8 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     turn_tpot_ms = r.tpot_ms;
                     turn_classified_spoke = r.classified_spoke;
                     turn_tool_ledger = r.turn_tool_ledger;
+                    turn_clarification_debited = r.clarification_interrupt_debited;
+                    turn_pester_auto_replies = r.pester_auto_replies;
                     (
                         r.text,
                         r.model_used,
@@ -574,7 +648,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     params.cv_mode.as_deref(),
                     params.cv_max_passes,
                 );
-                match try_run_agent_turn_with_cv(
+                match try_run_agent_turn_with_governance(
                     state,
                     &system_prompt,
                     prior_conversation.clone(),
@@ -584,6 +658,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     // above (which carries `[CONVERSATION HISTORY]`/`[OPEN FILES]`/
                     // retrieved and web-research context).
                     &expanded_prompt,
+                    Some(raw_prompt_for_research.clone()),
                     session_id.as_str(),
                     params.skill.clone(),
                     params.attachment_manifest.is_some(),
@@ -601,6 +676,9 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     web_evidence_or_local,
                     Some(cv_policy),
                     Some(resolved_workspace_ctx.clone()),
+                    turn_permission_mode,
+                    Some(effective_oversight_policy.clone()),
+                    params.json_mode,
                 )
                 .await
                 {
@@ -614,6 +692,8 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         turn_tpot_ms = r.tpot_ms;
                         turn_classified_spoke = r.classified_spoke;
                         turn_tool_ledger = r.turn_tool_ledger;
+                        turn_clarification_debited = r.clarification_interrupt_debited;
+                        turn_pester_auto_replies = r.pester_auto_replies;
                         (r.text, r.model_used, r.tokens, r.selection_reason, r.events)
                     }
                     Some(Err(e)) => {
@@ -739,15 +819,18 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         vox_orchestrator::compaction::CompactionEngine::estimate_tokens(&user_prompt) as u32;
     let est_output_tokens =
         vox_orchestrator::compaction::CompactionEngine::estimate_tokens(&response_text) as u32;
-    state
-        .orchestrator
-        .record_chat_attention(est_input_tokens, est_output_tokens);
+    if !turn_clarification_debited {
+        state
+            .orchestrator
+            .record_chat_attention(est_input_tokens, est_output_tokens);
+    }
 
     tracing::info!(
         target: "vox_mcp::populi_kpi",
         tool = "vox_chat_message",
         model_id = %model_used,
         tokens,
+        pester_auto_replies = turn_pester_auto_replies,
         elapsed_ms = llm_started.elapsed().as_millis() as u64,
         cognitive_profile = params.cognitive_profile.as_deref().unwrap_or("standard"),
         "mcp chat LLM round-trip"
@@ -838,6 +921,74 @@ fn merge_persisted_posture_into_params(
     posture_updated
 }
 
+fn read_only_turn_permission_mode_for_repo(
+    params: &ChatMessageParams,
+    is_read_only_repo: bool,
+) -> Option<&'static str> {
+    let read_only_turn = params.dry_run == Some(true)
+        || params
+            .mode
+            .as_deref()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"))
+        || is_read_only_repo;
+    if read_only_turn { Some("plan") } else { None }
+}
+
+fn read_only_turn_permission_mode(
+    _state: &ServerState,
+    params: &ChatMessageParams,
+) -> Option<&'static str> {
+    read_only_turn_permission_mode_for_repo(params, false)
+}
+
+fn parsed_risk_label(level: vox_orchestrator::oversight::OversightLevel) -> &'static str {
+    level.to_legacy_risk_label()
+}
+
+fn resolve_effective_oversight_level(
+    state: &ServerState,
+    session_id: Option<&str>,
+    requested_wire: Option<&str>,
+    caller_is_human: bool,
+) -> vox_orchestrator::oversight::OversightLevel {
+    use vox_orchestrator::oversight::OversightLevel;
+    let norm_sid = session_id.map(str::trim).filter(|s| !s.is_empty());
+    let reg_arc = state.orchestrator.oversight_registry_handle();
+    let Some(requested) = requested_wire.and_then(OversightLevel::from_id) else {
+        return vox_orchestrator::sync_lock::rw_read(&*reg_arc).get_session_level(norm_sid);
+    };
+    let is_agent = crate::floor_gate::in_agent_origin();
+    let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+    match g.set_session_level(norm_sid, requested, caller_is_human, is_agent) {
+        Ok(pol) => pol.level,
+        Err(_) => g.get_session_level(norm_sid),
+    }
+}
+
+pub(crate) fn resolve_chat_turn_permission_mode(
+    state: &ServerState,
+    params: &ChatMessageParams,
+    level: vox_orchestrator::oversight::OversightLevel,
+    has_explicit_or_persisted_oversight: bool,
+) -> Option<&'static str> {
+    if read_only_turn_permission_mode(state, params) == Some("plan") {
+        return Some("plan");
+    }
+    use vox_orchestrator::oversight::OversightLevel;
+    if params
+        .risk
+        .as_deref()
+        .is_some_and(|r| r.trim().eq_ignore_ascii_case("low"))
+        || matches!(level, OversightLevel::Cautious | OversightLevel::Strict)
+    {
+        return Some("oversight_ask");
+    }
+    match level {
+        OversightLevel::Relaxed | OversightLevel::Trusted => Some("accept_edits"),
+        OversightLevel::Standard if has_explicit_or_persisted_oversight => Some("oversight_ask"),
+        _ => None,
+    }
+}
 fn append_volatile_rider(base_prompt: String, volatile_rider: &str) -> String {
     if volatile_rider.trim().is_empty() {
         base_prompt
@@ -1180,5 +1331,75 @@ mod continuum_posture_tests {
             Some("deep_multi_wave"),
             "implicit quick zero-hit turn must not escalate to deep_multi_wave: {trace_ev}"
         );
+    }
+}
+#[cfg(test)]
+mod read_only_turn_tests {
+    use super::*;
+    use crate::chat_tools::chat::agent_loop::lifecycle_hooks::{
+        HookDecision, evaluate_pre_tool_use_hook_for_mode,
+    };
+
+    #[test]
+    fn dry_run_and_plan_mode_resolve_to_plan_and_block_mutating_and_shell_tools() {
+        let dry_run_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "inspect code",
+            "dry_run": true
+        }))
+        .expect("dry_run params");
+        let plan_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "plan refactor",
+            "mode": "plan"
+        }))
+        .expect("plan params");
+        let act_params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "apply edit",
+            "mode": "act",
+            "dry_run": false
+        }))
+        .expect("act params");
+
+        assert_eq!(
+            read_only_turn_permission_mode_for_repo(&dry_run_params, false),
+            Some("plan")
+        );
+        assert_eq!(
+            read_only_turn_permission_mode_for_repo(&plan_params, false),
+            Some("plan")
+        );
+        assert_eq!(
+            read_only_turn_permission_mode_for_repo(&act_params, false),
+            None
+        );
+        assert_eq!(
+            read_only_turn_permission_mode_for_repo(&act_params, true),
+            Some("plan")
+        );
+
+        let args = serde_json::json!({"path": "src/lib.rs", "command": "echo hi"});
+        for params in [&dry_run_params, &plan_params] {
+            let mode = read_only_turn_permission_mode_for_repo(params, false);
+            for tool in [
+                "vox_apply_structured_edit",
+                "vox_write_file",
+                "vox_run_shell",
+            ] {
+                assert!(
+                    matches!(
+                        evaluate_pre_tool_use_hook_for_mode(tool, &args, mode),
+                        HookDecision::Block { .. }
+                    ),
+                    "expected {tool} to be blocked under mode {mode:?}"
+                );
+            }
+            assert!(matches!(
+                evaluate_pre_tool_use_hook_for_mode(
+                    "vox_read_file",
+                    &serde_json::json!({"path": "Cargo.toml"}),
+                    mode
+                ),
+                HookDecision::Allow { .. }
+            ));
+        }
     }
 }

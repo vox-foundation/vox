@@ -58,11 +58,20 @@ impl OversightLevel {
     pub fn from_id(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "relaxed" | "1" | "autonomous" | "light" => Some(Self::Relaxed),
-            "trusted" | "2" => Some(Self::Trusted),
+            "trusted" | "2" | "guided" => Some(Self::Trusted),
             "standard" | "3" | "balanced" => Some(Self::Standard),
             "cautious" | "4" | "close" => Some(Self::Cautious),
             "strict" | "5" | "supervised" => Some(Self::Strict),
             _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn to_legacy_risk_label(self) -> &'static str {
+        match self {
+            Self::Relaxed => "high",
+            Self::Trusted | Self::Standard => "moderate",
+            Self::Cautious | Self::Strict => "low",
         }
     }
 }
@@ -390,6 +399,15 @@ impl OversightSessionRegistry {
         resolve(self.get_session_level(session_id))
     }
 
+    #[must_use]
+    pub fn has_explicit_level(&self, session_id: Option<&str>) -> bool {
+        session_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_some_and(|id| self.sessions.contains_key(id))
+            || self.default_level != OversightLevel::Standard
+    }
+
     /// `orch.oversight_set` handler (`FLOOR-04`): lowering a level is permitted ONLY over the
     /// authenticated human transport (`authenticated_human_channel && !agent_origin`).
     /// Unauthenticated or agent-origin callers may only raise strictness.
@@ -583,24 +601,45 @@ pub struct AdmissionVerdict {
     pub why: WhyReachedYou,
 }
 
+const ATTENTION_INBOX_QUOTA_WINDOW_MS: u64 = 15 * 60 * 1000;
+const MAX_ATTENTION_INBOX_ITEMS: usize = 256;
+
 /// Unified cross-agent Attention Inbox with fair-share quotas, aging, digest batching,
 /// and anti-rubber-stamp trust protection (`ATTN-01..04`, `ATTN-06`).
 #[derive(Debug, Clone, Default)]
 pub struct AttentionInbox {
     pub needs_you: VecDeque<AdmissionVerdict>,
     pub withheld_digest: VecDeque<AdmissionVerdict>,
-    per_agent_counts_15m: BTreeMap<String, u32>,
+    per_agent_timestamps_15m: BTreeMap<String, VecDeque<u64>>,
 }
 
 impl AttentionInbox {
-    /// Admit a prompt candidate (`ATTN-01..04`):
-    /// 1. Hard floors always surface (`NeedsYou`), bypassing quota and thresholds.
-    /// 2. Blocking approvals (`ToolApproval`, `TaskReview`) are never deferred (`NeedsYou`).
-    /// 3. Non-blocking items check per-agent fair-share quota (`per_agent_quota_15m`) and level threshold.
+    fn push_bounded(deque: &mut VecDeque<AdmissionVerdict>, verdict: AdmissionVerdict) {
+        if deque.len() >= MAX_ATTENTION_INBOX_ITEMS {
+            deque.pop_front();
+        }
+        deque.push_back(verdict);
+    }
+
+    /// Admit a prompt candidate (`ATTN-01..04`) using the current wall-clock timestamp.
     pub fn admit(
         &mut self,
         candidate: AdmissionCandidate,
         policy: &EffectivePolicy,
+    ) -> AdmissionVerdict {
+        self.admit_at(candidate, policy, crate::types::now_unix_ms())
+    }
+
+    /// Admit a prompt candidate (`ATTN-01..04`) with a self-aging 15-minute sliding window:
+    /// 1. Hard floors always surface (`NeedsYou`), bypassing quota and thresholds.
+    /// 2. Blocking approvals (`ToolApproval`, `TaskReview`) are never deferred (`NeedsYou`).
+    /// 3. Non-blocking items evict expired timestamps (`< now_ms - 15m`), then check per-agent
+    ///    fair-share quota (`per_agent_quota_15m`) and level threshold.
+    pub fn admit_at(
+        &mut self,
+        candidate: AdmissionCandidate,
+        policy: &EffectivePolicy,
+        now_ms: u64,
     ) -> AdmissionVerdict {
         if candidate.is_hard_floor {
             let verdict = AdmissionVerdict {
@@ -615,7 +654,7 @@ impl AttentionInbox {
                     reason_code: "hard_floor_always_surfaces",
                 },
             };
-            self.needs_you.push_back(verdict.clone());
+            Self::push_bounded(&mut self.needs_you, verdict.clone());
             return verdict;
         }
 
@@ -632,17 +671,21 @@ impl AttentionInbox {
                     reason_code: "blocking_approval_never_deferred",
                 },
             };
-            self.needs_you.push_back(verdict.clone());
+            Self::push_bounded(&mut self.needs_you, verdict.clone());
             return verdict;
         }
 
-        let count = self
-            .per_agent_counts_15m
+        let cutoff = now_ms.saturating_sub(ATTENTION_INBOX_QUOTA_WINDOW_MS);
+        let timestamps = self
+            .per_agent_timestamps_15m
             .entry(candidate.agent_id.clone())
-            .or_insert(0);
+            .or_default();
+        timestamps.retain(|&ts| ts >= cutoff && ts <= now_ms);
         let threshold_bps = 5000 + policy.admission_offset_bps;
-        if *count < policy.per_agent_quota_15m && candidate.utility_score_bps >= threshold_bps {
-            *count += 1;
+        if (timestamps.len() as u32) < policy.per_agent_quota_15m
+            && candidate.utility_score_bps >= threshold_bps
+        {
+            timestamps.push_back(now_ms);
             let verdict = AdmissionVerdict {
                 item_id: candidate.item_id,
                 surface: InboxSurface::NeedsYou,
@@ -655,10 +698,15 @@ impl AttentionInbox {
                     reason_code: "admitted_within_agent_quota",
                 },
             };
-            self.needs_you.push_back(verdict.clone());
+            Self::push_bounded(&mut self.needs_you, verdict.clone());
             verdict
         } else {
-            let reason_code = if *count >= policy.per_agent_quota_15m {
+            let len = timestamps.len() as u32;
+            let is_empty = timestamps.is_empty();
+            if is_empty {
+                self.per_agent_timestamps_15m.remove(&candidate.agent_id);
+            }
+            let reason_code = if len >= policy.per_agent_quota_15m {
                 "withheld_agent_quota_exceeded"
             } else {
                 "withheld_below_level_threshold"
@@ -675,7 +723,7 @@ impl AttentionInbox {
                     reason_code,
                 },
             };
-            self.withheld_digest.push_back(verdict.clone());
+            Self::push_bounded(&mut self.withheld_digest, verdict.clone());
             verdict
         }
     }
@@ -687,9 +735,10 @@ impl AttentionInbox {
 
     /// Age per-agent interruption counters so a previously chatty agent recovers fair share over time (`ATTN-03`).
     pub fn age_quotas(&mut self) {
-        for count in self.per_agent_counts_15m.values_mut() {
-            *count = count.saturating_sub(1);
+        for timestamps in self.per_agent_timestamps_15m.values_mut() {
+            timestamps.pop_front();
         }
+        self.per_agent_timestamps_15m.retain(|_, q| !q.is_empty());
     }
 }
 
@@ -914,6 +963,85 @@ mod tests {
         // 5. Rubber-stamp approvals (<1500ms) do not credit trust
         assert!(!should_credit_trust_on_approval(400, 1));
         assert!(should_credit_trust_on_approval(2200, 0));
+    }
+
+    #[test]
+    fn oversight_guided_alias_and_attention_inbox_self_aging_and_cap() {
+        assert_eq!(
+            OversightLevel::from_id("guided"),
+            Some(OversightLevel::Trusted)
+        );
+        assert_eq!(OversightLevel::Relaxed.to_legacy_risk_label(), "high");
+        assert_eq!(OversightLevel::Standard.to_legacy_risk_label(), "moderate");
+        assert_eq!(OversightLevel::Strict.to_legacy_risk_label(), "low");
+
+        let mut inbox = AttentionInbox::default();
+        let policy = resolve(OversightLevel::Relaxed); // quota = 2 per 15m
+        let t0 = 1_000_000_u64;
+        for i in 0..2 {
+            let v = inbox.admit_at(
+                AdmissionCandidate {
+                    item_id: format!("a-{i}"),
+                    agent_id: "w1".into(),
+                    action_class: "clarification".into(),
+                    is_hard_floor: false,
+                    is_blocking: false,
+                    utility_score_bps: 8000,
+                    trust_score: 0.5,
+                },
+                &policy,
+                t0 + i,
+            );
+            assert_eq!(v.surface, InboxSurface::NeedsYou);
+        }
+        let v_blocked = inbox.admit_at(
+            AdmissionCandidate {
+                item_id: "a-2".into(),
+                agent_id: "w1".into(),
+                action_class: "clarification".into(),
+                is_hard_floor: false,
+                is_blocking: false,
+                utility_score_bps: 8000,
+                trust_score: 0.5,
+            },
+            &policy,
+            t0 + 1_000,
+        );
+        assert_eq!(v_blocked.surface, InboxSurface::WithheldDigest);
+
+        // After > 15m sliding window, old timestamps expire automatically.
+        let v_after = inbox.admit_at(
+            AdmissionCandidate {
+                item_id: "a-after".into(),
+                agent_id: "w1".into(),
+                action_class: "clarification".into(),
+                is_hard_floor: false,
+                is_blocking: false,
+                utility_score_bps: 8000,
+                trust_score: 0.5,
+            },
+            &policy,
+            t0 + ATTENTION_INBOX_QUOTA_WINDOW_MS + 10,
+        );
+        assert_eq!(v_after.surface, InboxSurface::NeedsYou);
+
+        // Bounded deque cap prevents unbounded memory growth.
+        for i in 0..(MAX_ATTENTION_INBOX_ITEMS + 20) {
+            inbox.admit_at(
+                AdmissionCandidate {
+                    item_id: format!("cap-{i}"),
+                    agent_id: "w-cap".into(),
+                    action_class: "deploy".into(),
+                    is_hard_floor: true,
+                    is_blocking: false,
+                    utility_score_bps: 0,
+                    trust_score: 0.5,
+                },
+                &policy,
+                t0 + i as u64,
+            );
+        }
+        assert!(inbox.needs_you.len() <= MAX_ATTENTION_INBOX_ITEMS);
     }
 
     #[test]

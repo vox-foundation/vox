@@ -305,6 +305,45 @@ impl<'a> BudgetGate<'a> {
             .await;
     }
 
+    /// Check token/cost caps and DB provider rate limits/daily quotas for passive LLM
+    /// inference without short-circuiting on pilot `AttentionBudget` exhaustion.
+    pub async fn allow_inference_without_attention_abort(
+        &self,
+        agent_id: AgentId,
+        usage: &LlmUsageKey,
+        _estimated_tokens: u64,
+    ) -> GateResult {
+        let result = BudgetGate::check(self.budget_manager, agent_id, self.orchestrator_config);
+        if result != GateResult::Allowed {
+            return result;
+        }
+
+        let budgets = match self.usage_tracker.remaining_all().await {
+            Ok(b) => b,
+            Err(_) => return GateResult::Allowed,
+        };
+
+        if let Some(b) = budgets.iter().find(|b| {
+            b.provider == usage.provider
+                && (b.model == usage.model
+                    || b.model == "*"
+                    || (b.model == ":free" && usage.model == ":free"))
+        }) {
+            if b.rate_limited {
+                return GateResult::RateLimited {
+                    retry_after_secs: Some(DEFAULT_RATE_LIMIT_RETRY_SECS),
+                };
+            }
+            if b.remaining == 0 {
+                return GateResult::BudgetExceeded {
+                    message: format!("Provider {}/{} daily limit reached", b.provider, b.model),
+                };
+            }
+        }
+
+        GateResult::Allowed
+    }
+
     /// Like [`Gate::allow`], but pilot attention is read from `pilot_attention` when provided
     /// (e.g. embedded orchestrator ledger in MCP). When `None`, falls back to [`BudgetManager::attention_snapshot`]
     /// on this gate's token/cost manager.
@@ -474,5 +513,42 @@ mod budget_gate_tests {
             BudgetGate::check_attention_snapshot(&snap, &cfg),
             GateResult::Allowed
         );
+    }
+
+    #[tokio::test]
+    async fn allow_inference_without_attention_abort_ignores_exhausted_attention_and_keeps_rate_limit()
+     {
+        let db = vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+            .await
+            .expect("memory db");
+        let tracker = UsageTracker::new_ref(&db);
+        let cfg = OrchestratorConfig {
+            attention_enabled: true,
+            ..OrchestratorConfig::default()
+        };
+        let mgr = BudgetManager::new(None);
+        mgr.init_attention(100);
+        mgr.add_questioning_attention_debit_ms(500);
+        let gate = BudgetGate::new(&mgr, &tracker, &cfg);
+        let usage = LlmUsageKey {
+            provider: "openrouter".into(),
+            model: ":free".into(),
+        };
+        // Passive inference must proceed despite exhausted attention budget.
+        assert_eq!(
+            gate.allow_inference_without_attention_abort(AgentId(0), &usage, 10)
+                .await,
+            GateResult::Allowed
+        );
+        // Provider rate limit must still fire even when attention budget is exhausted.
+        tracker
+            .mark_rate_limited("openrouter", ":free")
+            .await
+            .expect("mark rate limited");
+        assert!(matches!(
+            gate.allow_inference_without_attention_abort(AgentId(0), &usage, 10)
+                .await,
+            GateResult::RateLimited { .. }
+        ));
     }
 }
