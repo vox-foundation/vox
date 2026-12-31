@@ -215,14 +215,14 @@ fn stop(child: &mut Child) -> Result<()> {
 /// the daemon's address any more. By process id, never by name.
 fn stop_with_daemon(child: &mut Child, daemon: SocketAddr, timeout: Duration) -> Result<()> {
     // No early return: whatever goes wrong, everything below is still tried.
-    let signalled = signal_group(child.id(), "TERM");
+    let signalled = signal_group(child.id(), false);
     let ended = wait_with_deadline(child, timeout);
     // The port and not the group: in a container without an init process, a stopped
     // daemon stays in its group as a zombie.
     let deadline = Instant::now() + timeout;
     while TcpStream::connect_timeout(&daemon, Duration::from_millis(200)).is_ok() {
         if Instant::now() >= deadline {
-            let killed = signal_group(child.id(), "KILL");
+            let killed = signal_group(child.id(), true);
             bail!(
                 "vox-orchestrator-d still answered on {daemon} {} seconds after it was told to \
                  stop; forced stop: {killed:?}",
@@ -235,23 +235,24 @@ fn stop_with_daemon(child: &mut Child, daemon: SocketAddr, timeout: Duration) ->
     ended.map(|_| ())
 }
 
-/// Send a signal to the process group that `leader` was started in.
+/// Tell the process group that `leader` was started in to stop, or force it to.
+/// A system call: on Ubuntu, `kill -TERM -<group>` stops the group but still exits with 1.
 #[cfg(unix)]
-fn signal_group(leader: u32, signal: &str) -> Result<()> {
-    let status = Command::new("kill")
-        .args([format!("-{signal}"), format!("-{leader}")])
-        .stderr(Stdio::null())
-        .status()
-        .context("run kill")?;
-    if !status.success() {
-        bail!("kill -{signal} failed for process group {leader}");
+#[allow(unsafe_code)]
+fn signal_group(leader: u32, force: bool) -> Result<()> {
+    let group = i32::try_from(leader).context("process id")?;
+    let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
+    // SAFETY: takes two integers and touches no memory of this process.
+    if unsafe { libc::killpg(group, signal) } != 0 {
+        let error = std::io::Error::last_os_error();
+        bail!("could not signal process group {leader}: {error}");
     }
     Ok(())
 }
 
 /// Windows has no such signals: end the process tree while its root still runs.
 #[cfg(not(unix))]
-fn signal_group(leader: u32, _signal: &str) -> Result<()> {
+fn signal_group(leader: u32, _force: bool) -> Result<()> {
     vox_cli_core::daemon_ipc::process_supervision::terminate_process_tree(leader)
 }
 
