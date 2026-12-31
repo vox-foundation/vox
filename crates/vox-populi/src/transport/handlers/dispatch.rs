@@ -27,8 +27,26 @@ pub(crate) async fn dispatch_script(
     }
 
     let nodes = st.inner.read().await;
+    let now_ms = crate::now_ms();
     let target = if let Some(id) = &req.node_id {
-        nodes.nodes.iter().find(|n| n.id == *id).cloned()
+        let Some(found) = nodes.nodes.iter().find(|n| n.id == *id) else {
+            return Err(ResponseErr(
+                StatusCode::NOT_FOUND,
+                format!("populi: target node {id} not found"),
+            ));
+        };
+        if found.quarantined == Some(true)
+            || found.is_paused()
+            || node_maintenance_blocks_new_work(now_ms, found)
+        {
+            return Err(ResponseErr(
+                StatusCode::CONFLICT,
+                format!(
+                    "populi: target node {id} is unavailable (paused, draining, or quarantined)"
+                ),
+            ));
+        }
+        Some(found.clone())
     } else {
         select_best_node(&nodes.nodes, &req).cloned()
     };
@@ -159,10 +177,23 @@ pub(crate) async fn dispatch_results_poll(
 }
 
 fn select_best_node<'a>(nodes: &'a [NodeRecord], req: &DispatchRequest) -> Option<&'a NodeRecord> {
+    const HEARTBEAT_TTL_MS: u64 = 30_000;
+    let now_ms = crate::now_ms();
     let mut candidates: Vec<_> = nodes
         .iter()
         .filter(|n| {
-            n.quarantined != Some(true) && !node_maintenance_blocks_new_work(crate::now_ms(), n)
+            n.quarantined != Some(true)
+                && !n.is_paused()
+                && !node_maintenance_blocks_new_work(now_ms, n)
+        })
+        .filter(|n| {
+            // Stale telemetry decay: exclude nodes whose heartbeat exceeded TTL.
+            if n.last_seen_unix_ms > 0
+                && now_ms.saturating_sub(n.last_seen_unix_ms) > HEARTBEAT_TTL_MS
+            {
+                return false;
+            }
+            true
         })
         .filter(|n| {
             // Label matching
@@ -174,10 +205,13 @@ fn select_best_node<'a>(nodes: &'a [NodeRecord], req: &DispatchRequest) -> Optio
             {
                 return false;
             }
-            // VRAM matching
+            // VRAM matching: prefer live accelerator_free_mb, fall back to static min_vram_mb.
             if let Some(min_vram) = req.min_vram_mb {
-                let node_vram = n.capabilities.min_vram_mb.unwrap_or(0);
-                if node_vram < min_vram {
+                let node_vram = n
+                    .accelerator_free_mb
+                    .or_else(|| n.capabilities.min_vram_mb.map(u64::from))
+                    .unwrap_or(0);
+                if node_vram < u64::from(min_vram) {
                     return false;
                 }
             }
@@ -195,17 +229,22 @@ fn select_best_node<'a>(nodes: &'a [NodeRecord], req: &DispatchRequest) -> Optio
         .collect();
 
     // Multi-dimensional score (higher wins): idle CPU dominates; free memory,
-    // allocatable GPUs, and model locality break ties. Unreported metrics score
-    // pessimistically so silent nodes don't win by omission.
+    // allocatable GPUs, live free VRAM, and model locality break ties. Unreported
+    // metrics score pessimistically so silent nodes don't win by omission.
     fn score(n: &NodeRecord, req: &DispatchRequest) -> f64 {
         let cpu = f64::from(n.cpu_usage_pct.unwrap_or(100.0));
         let free_gib = n.memory_free_bytes.unwrap_or(0) as f64 / (1024.0 * 1024.0 * 1024.0);
+        let free_vram_gib = n.accelerator_free_mb.unwrap_or(0) as f64 / 1024.0;
         let gpus = f64::from(n.gpu_allocatable_count.unwrap_or(0));
         let locality = match (&req.model_id, &n.loaded_llm_models) {
             (Some(m), Some(loaded)) if loaded.iter().any(|l| l == m) => 1.0,
             _ => 0.0,
         };
-        (100.0 - cpu) + 20.0 * (1.0 + free_gib).log2() + 15.0 * gpus + 25.0 * locality
+        (100.0 - cpu)
+            + 20.0 * (1.0 + free_gib).log2()
+            + 10.0 * (1.0 + free_vram_gib).log2()
+            + 15.0 * gpus
+            + 25.0 * locality
     }
 
     candidates.sort_by(|a, b| {
@@ -297,11 +336,11 @@ pub(crate) async fn execute_on_worker(
             )
         })?;
 
-    // Phase 2: Integrity Verification
+    // Phase 2: Integrity Verification (via vox-crypto, constant-time compare)
     if let Some(expected_hex) = &req.source_blake3_hex {
-        let actual_hash = blake3::hash(&source_bytes);
-        let actual_hex = actual_hash.to_hex().to_string();
-        if &actual_hex != expected_hex {
+        let actual_hex = vox_crypto::hex_encode(&vox_crypto::secure_hash(&source_bytes));
+        let expected_norm = expected_hex.trim().to_ascii_lowercase();
+        if !super::super::auth::bearer_token_eq(&actual_hex, &expected_norm) {
             return Err(ResponseErr(
                 StatusCode::BAD_REQUEST,
                 format!(
@@ -497,5 +536,15 @@ mod select_best_node_tests {
         let nodes = [warm, cold];
         let best = select_best_node(&nodes, &req).unwrap();
         assert_eq!(best.id, "warm");
+    }
+
+    #[test]
+    fn skips_paused_nodes() {
+        let mut paused = node("paused-idle", Some(1.0), 64, 4);
+        paused.paused = Some(true);
+        let active = node("active-busy", Some(70.0), 8, 1);
+        let nodes = [paused, active];
+        let best = select_best_node(&nodes, &plain_req()).unwrap();
+        assert_eq!(best.id, "active-busy");
     }
 }

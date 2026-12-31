@@ -140,6 +140,11 @@ pub struct Orchestrator {
         std::sync::Arc<std::sync::RwLock<crate::budget_gate::OrchestratorBudgetGate>>,
     /// Soft HITL: feedback requests (clarifications, doubts).
     pub feedback: crate::feedback::FeedbackStore,
+    /// Per-session oversight level registry (`STATE-01`, `FLOOR-04`).
+    pub oversight_registry:
+        std::sync::Arc<std::sync::RwLock<crate::oversight::OversightSessionRegistry>>,
+    /// Cross-agent self-aging attention admission inbox (`ATTN-01..04`).
+    pub attention_inbox: std::sync::Arc<std::sync::RwLock<crate::oversight::AttentionInbox>>,
     /// Per-task interrupt flags: set to `true` to signal a running local task to abort.
     ///
     /// Populated when a task starts executing; cleared when it completes or is cancelled.
@@ -148,4 +153,7 @@ pub struct Orchestrator {
     pub interrupt_flags: std::sync::Arc<
         std::sync::RwLock<HashMap<TaskId, std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     >,
+    /// Multi-source pity-timer + VRAM model-affinity scheduler dispatcher.
+    pub pity_dispatcher:
+        std::sync::Arc<parking_lot::RwLock<crate::pity_dispatcher::PityDispatcher>>,
 }

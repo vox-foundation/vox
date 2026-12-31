@@ -9,6 +9,14 @@ import { TerminalApprovalCard } from '../Console/TerminalApprovalCard';
 import { ChatTerminalBlockCard, isTerminalBlockToolName } from './ChatTerminalBlockCard';
 import { ChatTurnEventRow } from './ChatTurnEventRow';
 
+export interface InFlightToolTrace {
+  callId: string;
+  tool: string;
+  startedAtMs: number;
+  repositoryId?: string | null;
+  targetPath?: string | null;
+}
+
 interface TurnTraceProps {
   events?: TurnEventDto[];
   verbosity: ChatVerbosity;
@@ -18,6 +26,8 @@ interface TurnTraceProps {
   /** "not this one" on a skill-activation chip - see `ChatTurnEventRow`. */
   onExcludeSkill?: (skillId: string) => void;
   onNavigate?: (viewKey: string) => void;
+  /** Live in-flight tool calls with elapsed timer and scope badges (`TURN-OBS-03`). */
+  inFlightTools?: readonly InFlightToolTrace[];
 }
 
 /**
@@ -25,6 +35,12 @@ interface TurnTraceProps {
  * then one summary row that expands into the ordered steps. Default expansion follows the
  * verbosity control (`buildTurnTrace`). Every row is built from server-derived event fields.
  */
+function formatElapsedMs(elapsedMs: number): string {
+  const safe = Math.max(0, Math.round(elapsedMs));
+  if (safe < 1000) return `${safe}ms`;
+  return `${(safe / 1000).toFixed(1)}s`;
+}
+
 export function TurnTrace({
   events,
   verbosity,
@@ -32,7 +48,16 @@ export function TurnTrace({
   modelId,
   onExcludeSkill,
   onNavigate,
+  inFlightTools,
 }: TurnTraceProps) {
+  const activeInFlight = useMemo(() => inFlightTools ?? [], [inFlightTools]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (activeInFlight.length === 0) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [activeInFlight.length]);
   const trace = useMemo(
     () => buildTurnTrace(events, verbosity, { latencyMs, modelId }),
     [events, verbosity, latencyMs, modelId],
@@ -76,6 +101,7 @@ export function TurnTrace({
   const summary = summaryText(trace.summary);
 
   if (
+    activeInFlight.length === 0 &&
     trace.steps.length === 0 &&
     trace.interrupts.length === 0 &&
     trace.inline.length === 0 &&
@@ -88,6 +114,32 @@ export function TurnTrace({
 
   return (
     <div data-testid="chat-trace" className="mt-1 flex flex-col items-start gap-1">
+      {activeInFlight.map((item) => {
+        const badgeParts = [item.repositoryId?.trim(), item.targetPath?.trim()].filter(
+          (part): part is string => Boolean(part),
+        );
+        return (
+          <div
+            key={item.callId}
+            data-testid="chat-trace-inflight-tool"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-brass/35 bg-brass/10 px-2 py-1 font-mono text-[11px] text-text-primary"
+          >
+            <span
+              aria-hidden="true"
+              className="size-3 shrink-0 animate-spin rounded-full border border-text-muted border-t-brass"
+            />
+            <span className="font-medium">{item.tool}</span>
+            <span className="tabular-nums text-text-secondary">
+              {formatElapsedMs(nowMs - item.startedAtMs)}
+            </span>
+            {badgeParts.length > 0 && (
+              <span className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 text-[11px] text-text-secondary">
+                {badgeParts.join(' · ')}
+              </span>
+            )}
+          </div>
+        );
+      })}
       {trace.inline.map((event, i) => (
         <ChatTurnEventRow key={`inline-${i}`} event={event} onExcludeSkill={onExcludeSkill} onNavigate={onNavigate} />
       ))}

@@ -281,6 +281,9 @@ pub struct TaskEnqueueHints {
     /// Optional target repository identifier within a capsule or workspace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repository_id: Option<String>,
+    /// Optional explicit repository or worktree root override path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_root: Option<PathBuf>,
 }
 
 /// Attribution record for which model was actually used to execute a task.
@@ -621,6 +624,9 @@ pub struct AgentTask {
     /// Optional target repository identifier within a capsule or workspace.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repository_id: Option<String>,
+    /// Optional explicit repository or worktree root override path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_root: Option<PathBuf>,
     /// Optional logical thread id preserving branch continuity for handoff or remote execution.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread_id: Option<String>,
@@ -630,6 +636,12 @@ pub struct AgentTask {
     /// Approval tier assigned by the attention gate (Phase 15).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approval_tier: Option<crate::attention::ApprovalTier>,
+    /// Oversight stamp captured at enqueue time (`STATE-02`, `BG-02b`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oversight_stamp: Option<crate::oversight::BackgroundTaskOversightStamp>,
+    /// True only when an authenticated human resolved this task's review approval (`BG-02b`).
+    #[serde(default)]
+    pub human_inbox_resolved: bool,
     /// Optional planning session this task belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan_session_id: Option<String>,
@@ -770,9 +782,12 @@ impl AgentTask {
             chat_session_id: None,
             project_id: None,
             repository_id: None,
+            repo_root: None,
             thread_id: None,
             attention_weight: 0.0,
             approval_tier: None,
+            oversight_stamp: None,
+            human_inbox_resolved: false,
             plan_session_id: None,
             plan_node_id: None,
             plan_version: None,
@@ -992,6 +1007,11 @@ impl AgentTask {
             let trimmed = rid.trim();
             if !trimmed.is_empty() {
                 self.repository_id = Some(trimmed.to_string());
+            }
+        }
+        if let Some(ref root) = h.repo_root {
+            if !root.as_os_str().is_empty() {
+                self.repo_root = Some(root.clone());
             }
         }
     }
@@ -1431,6 +1451,7 @@ mod tests {
             chat_session_id: None,
             project_id: None,
             repository_id: None,
+            repo_root: None,
         };
         let json = serde_json::to_string(&hints).expect("serialize hints");
         let back: TaskEnqueueHints = serde_json::from_str(&json).expect("deserialize hints");
@@ -1518,5 +1539,30 @@ mod semcov_pure_tests {
         assert_eq!(lo.estimated_complexity, 1);
         let hi = AgentTask::new(TaskId(2), "x", TaskPriority::Normal, vec![]).complexity(99);
         assert_eq!(hi.estimated_complexity, 10);
+    }
+
+    #[test]
+    fn apply_hints_merges_repo_root_and_ignores_empty_path() {
+        let mut task = AgentTask::new(TaskId(3), "scoped", TaskPriority::Normal, vec![]);
+        assert!(task.repo_root.is_none());
+        let empty = TaskEnqueueHints {
+            repo_root: Some(PathBuf::new()),
+            ..Default::default()
+        };
+        task.apply_hints(&empty);
+        assert!(task.repo_root.is_none());
+        let hints = TaskEnqueueHints {
+            project_id: Some("proj-a".into()),
+            repository_id: Some("repo-a".into()),
+            repo_root: Some(PathBuf::from("/tmp/repo-a")),
+            ..Default::default()
+        };
+        task.apply_hints(&hints);
+        assert_eq!(task.project_id.as_deref(), Some("proj-a"));
+        assert_eq!(task.repository_id.as_deref(), Some("repo-a"));
+        assert_eq!(
+            task.repo_root.as_deref(),
+            Some(std::path::Path::new("/tmp/repo-a"))
+        );
     }
 }

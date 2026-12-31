@@ -27,6 +27,7 @@ export interface PendingApprovalRow {
   requested_at_ms: number;
   floor_category?: string;
   session_id?: string;
+  task_id?: string;
   command?: string;
   control_mode?: string;
   credential_prompt?: boolean;
@@ -58,6 +59,11 @@ export function parsePendingApprovals(
       };
       if (typeof r.floor_category === 'string') row.floor_category = r.floor_category;
       if (typeof r.session_id === 'string') row.session_id = r.session_id;
+      if (typeof r.task_id === 'string' && r.task_id.trim().length > 0) {
+        row.task_id = r.task_id.trim();
+      } else if (typeof r.task_id === 'number' && Number.isFinite(r.task_id)) {
+        row.task_id = String(r.task_id);
+      }
       if (typeof r.command === 'string') row.command = r.command;
       if (typeof r.control_mode === 'string') row.control_mode = r.control_mode;
       if (typeof r.credential_prompt === 'boolean') row.credential_prompt = r.credential_prompt;

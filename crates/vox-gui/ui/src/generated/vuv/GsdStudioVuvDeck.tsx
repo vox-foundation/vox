@@ -9,28 +9,38 @@ export interface GsdStudioVuvDeckProps {
   title: string;
   subtitle: string;
   wax_seal: string;
+  milestone_label: string;
+  milestone_purpose: string;
+  milestone_hint: string;
   milestone_value: string;
+  completed_label: string;
+  completed_purpose: string;
+  completed_hint: string;
   phases_value: string;
   phases_ratio: number;
+  open_label: string;
+  open_purpose: string;
+  open_hint: string;
   open_value: string;
   open_ratio: number;
   pending_active: boolean;
   completed_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_filter_all: () => void;
   on_filter_completed: () => void;
   on_filter_pending: () => void;
 }
 
-export function GsdStudioVuvDeck({ domain_tag, title, subtitle, wax_seal, milestone_value, phases_value, phases_ratio, open_value, open_ratio, pending_active, completed_active, cli_command, on_filter_all, on_filter_completed, on_filter_pending }: GsdStudioVuvDeckProps): React.ReactElement {
+export function GsdStudioVuvDeck({ domain_tag, title, subtitle, wax_seal, milestone_label, milestone_purpose, milestone_hint, milestone_value, completed_label, completed_purpose, completed_hint, phases_value, phases_ratio, open_label, open_purpose, open_hint, open_value, open_ratio, pending_active, completed_active, cli_aria_label, cli_command, on_filter_all, on_filter_completed, on_filter_pending }: GsdStudioVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={"Show all phases in milestone"} active={!pending_active && !completed_active} label={"Milestone"} onClick={on_filter_all} purpose={"Active GSD planning milestone"} ratio={1} tone={"gold"} valueText={milestone_value} />
-        <RomanBrassGauge actionHint={"Toggle filter to completed phases"} active={completed_active} label={"Completed"} onClick={on_filter_completed} purpose={"Completed vs total milestone phases"} ratio={phases_ratio} tone={"emerald"} valueText={phases_value} />
-        <RomanBrassGauge actionHint={"Toggle filter to pending phases"} active={pending_active} label={"Open"} onClick={on_filter_pending} purpose={"Filter to planned, executing, or verifying phases"} ratio={open_ratio} tone={"gold"} valueText={open_value} />
-        <div aria-label={"GSD studio CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={milestone_hint} active={!pending_active && !completed_active} label={milestone_label} onClick={on_filter_all} purpose={milestone_purpose} ratio={1} tone={"gold"} valueText={milestone_value} />
+        <RomanBrassGauge actionHint={completed_hint} active={completed_active} label={completed_label} onClick={on_filter_completed} purpose={completed_purpose} ratio={phases_ratio} tone={"emerald"} valueText={phases_value} />
+        <RomanBrassGauge actionHint={open_hint} active={pending_active} label={open_label} onClick={on_filter_pending} purpose={open_purpose} ratio={open_ratio} tone={"gold"} valueText={open_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

@@ -100,7 +100,7 @@ export const onRequest = defineRouteMiddleware((context) => {
       const contract = loadMountContract();
       const mounts = discoverMounts({ repoRoot: DEFAULT_REPO_ROOT, contract });
       const mountPaths = mounts.map((m: any) => m.repoPath);
-      gitDatesMap = getGitDates(DEFAULT_REPO_ROOT, { paths: ['docs/src', ...mountPaths] });
+      gitDatesMap = getGitDates(DEFAULT_REPO_ROOT, { paths: ['docs/src', 'docs/i18n', ...mountPaths] });
     }
 
     const diskPath = resolveContentPath(route.entry.filePath);
@@ -141,7 +141,11 @@ export const onRequest = defineRouteMiddleware((context) => {
       }
 
       const cleanSource = sourcePath.replace(/^\/+/, '');
-      route.editUrl = new URL(`https://github.com/vox-foundation/vox/edit/main/${cleanSource}`);
+      if (cleanSource.startsWith('docs/i18n/')) {
+        route.editUrl = undefined;
+      } else {
+        route.editUrl = new URL(`https://github.com/vox-foundation/vox/edit/main/${cleanSource}`);
+      }
     }
   }
 });

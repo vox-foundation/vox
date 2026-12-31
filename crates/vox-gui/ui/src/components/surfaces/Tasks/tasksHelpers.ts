@@ -1,5 +1,6 @@
 import { formatTaskHandle } from '../../../lib/taskHandle';
 import { priorityLabel } from '../../../lib/taskPriority';
+import type { PlanNodeDto } from '../../../transport';
 
 export interface HopperTaskDto {
   item_id: string;
@@ -14,6 +15,7 @@ export interface HopperTaskDto {
   project_id?: string | null;
   repository_id?: string | null;
   orch_task_id?: number | null;
+  queue_reason?: string | null;
 }
 
 export interface TaskRow {
@@ -27,10 +29,16 @@ export interface TaskRow {
   estimated_complexity: number;
   depends_on: (number | string)[];
   write_files: string[];
+  read_files?: string[];
   remote_node: string | null;
-  origin: 'hopper' | 'orchestrator';
+  origin: 'hopper' | 'orchestrator' | 'plan';
   orch_task_id?: number | null;
+  project_id?: string | null;
   repository_id?: string | null;
+  queue_reason?: string | null;
+  plan_session_id?: string | null;
+  plan_version?: number | null;
+  plan_node_id?: string | null;
   handle?: string;
 }
 
@@ -129,7 +137,9 @@ export function mapHopperTasksToRows(tasks: HopperTaskDto[], gatedTaskIds: Set<n
     remote_node: dto.remote_node ?? null,
     origin: 'hopper' as const,
     orch_task_id: dto.orch_task_id ?? null,
+    project_id: dto.project_id ?? null,
     repository_id: dto.repository_id ?? null,
+    queue_reason: dto.queue_reason ?? null,
     handle: formatTaskHandle({ origin: 'hopper', itemId: dto.item_id }),
   }));
 }
@@ -147,6 +157,7 @@ export interface OrchestratorTaskDto {
   estimated_complexity: number;
   depends_on: number[];
   write_files: string[];
+  read_files?: string[];
   remote_node: string | null;
 }
 
@@ -167,10 +178,65 @@ export function mapOrchestratorTasksToRows(
     estimated_complexity: t.estimated_complexity,
     depends_on: t.depends_on,
     write_files: t.write_files,
+    ...(t.read_files !== undefined ? { read_files: t.read_files } : {}),
     remote_node: t.remote_node,
+    ...(t.project_id !== undefined ? { project_id: t.project_id } : {}),
     ...(t.repository_id !== undefined ? { repository_id: t.repository_id } : {}),
     origin: 'orchestrator' as const,
     handle: formatTaskHandle({ origin: 'orchestrator', taskId: t.id }),
+  }));
+}
+
+function mapPlanNodeLifecycle(status: PlanNodeDto['status']): string {
+  switch (status) {
+    case 'in_progress':
+      return 'in_progress';
+    case 'completed':
+      return 'completed';
+    case 'failed':
+      return 'failed';
+    case 'cancelled':
+    case 'superseded':
+      return 'cancelled';
+    case 'blocked_on_approval':
+      return 'blocked';
+    case 'pending':
+    default:
+      return 'queued';
+  }
+}
+
+/**
+ * Map plan nodes (`PlanNodeDto`) into unified `TaskRow` entries tagged with
+ * `origin: 'plan'` and canonical handle `"plan:<planSessionId>:<node_id>"`.
+ */
+export function mapPlanNodesToRows(
+  nodes: PlanNodeDto[],
+  planSessionId: string,
+  projectId?: string | null,
+  repositoryId?: string | null,
+  planVersion = 1,
+): TaskRow[] {
+  return nodes.map((node) => ({
+    id: node.node_id,
+    description: node.description,
+    priority: 'normal',
+    lifecycle: mapPlanNodeLifecycle(node.status),
+    agent_id: null,
+    session_id: planSessionId,
+    chat_session_id: planSessionId,
+    estimated_complexity: 1,
+    depends_on: [],
+    write_files: [],
+    remote_node: null,
+    origin: 'plan' as const,
+    project_id: projectId ?? null,
+    repository_id: repositoryId ?? null,
+    queue_reason: node.status === 'blocked_on_approval' ? 'waiting_on_approval' : null,
+    plan_session_id: planSessionId,
+    plan_version: planVersion,
+    plan_node_id: node.node_id,
+    handle: `plan:${planSessionId}:${node.node_id}`,
   }));
 }
 

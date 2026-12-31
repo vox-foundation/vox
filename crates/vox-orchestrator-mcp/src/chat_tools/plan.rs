@@ -9,7 +9,7 @@ use super::params::{
 use super::plan_gap;
 use super::plan_loop;
 use crate::attention_policy::{
-    evaluate_with_state, pending_backlog_for_session, plan_review_signals, trust_for_session,
+    evaluate_with_state, pending_backlog_for_session_async, plan_review_signals, trust_for_session,
 };
 use crate::chat_model_resolve::resolve_chat_llm_model;
 use crate::chat_socrates_meta::{
@@ -122,7 +122,7 @@ fn effective_loop_mode_label(params: &PlanParams) -> String {
     s
 }
 
-fn should_emit_plan_interrupt(
+async fn should_emit_plan_interrupt(
     state: &ServerState,
     surface: &'static str,
     session_key: &str,
@@ -130,12 +130,13 @@ fn should_emit_plan_interrupt(
     expected_user_cost: f64,
     high_risk: bool,
 ) -> bool {
-    if !state.orchestrator_config.attention_enabled {
+    let (live_attention_enabled, _, live_interrupt_cost_ms) = state.live_attention_config();
+    if !live_attention_enabled {
         return true;
     }
     let bm = state.orchestrator.budget_manager_handle();
     let att_snap = vox_orchestrator::sync_lock::rw_read(&*bm).attention_snapshot();
-    let backlog = pending_backlog_for_session(state, Some(session_key));
+    let backlog = pending_backlog_for_session_async(state, Some(session_key)).await;
     let trust = trust_for_session(state, Some(session_key));
     let signals = plan_review_signals(
         expected_gain_bits,
@@ -143,7 +144,7 @@ fn should_emit_plan_interrupt(
         backlog,
         trust,
         high_risk,
-        state.orchestrator_config.attention_interrupt_cost_ms,
+        live_interrupt_cost_ms,
     );
     match evaluate_with_state(state, &signals, &att_snap) {
         vox_orchestrator::InterruptionDecision::InterruptNow { .. }
@@ -216,6 +217,8 @@ pub async fn plan_goal(state: &ServerState, mut params: PlanParams) -> String {
         params.session_id.as_deref(),
     )
     .await;
+    let persisted_oversight_before_merge = active_posture.oversight_level.clone();
+    let persisted_risk_before_merge = active_posture.risk.clone();
     let mut posture_updated = false;
     macro_rules! merge_plan_posture {
         ($field:ident) => {
@@ -235,7 +238,48 @@ pub async fn plan_goal(state: &ServerState, mut params: PlanParams) -> String {
     merge_plan_posture!(oversight_level);
     merge_plan_posture!(kb_scope);
     merge_plan_posture!(grounding_check_enabled);
-    if posture_updated {
+    let caller_is_human =
+        crate::caller_role::CallerOrigin::resolve(crate::floor_gate::in_agent_origin())
+            .is_authenticated_human();
+    if let Some(persisted_lvl) = persisted_oversight_before_merge
+        .as_deref()
+        .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+    {
+        let reg_arc = state.orchestrator.oversight_registry_handle();
+        let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+        let current = g.get_session_level(params.session_id.as_deref());
+        if persisted_lvl > current {
+            let _ = g.set_session_level(params.session_id.as_deref(), persisted_lvl, true, false);
+        }
+    }
+    if let Some(requested_lvl) = params
+        .oversight_level
+        .as_deref()
+        .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+    {
+        let reg_arc = state.orchestrator.oversight_registry_handle();
+        let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+        match g.set_session_level(
+            params.session_id.as_deref(),
+            requested_lvl,
+            caller_is_human,
+            crate::floor_gate::in_agent_origin(),
+        ) {
+            Ok(pol) => params.oversight_level = Some(pol.level.id().to_string()),
+            Err(_) => {
+                let live = g.get_session_level(params.session_id.as_deref());
+                params.oversight_level = Some(live.id().to_string());
+            }
+        }
+    }
+    if !caller_is_human
+        && persisted_risk_before_merge
+            .as_deref()
+            .is_some_and(|r| r.trim().eq_ignore_ascii_case("low"))
+    {
+        params.risk = Some("low".to_string());
+    }
+    if caller_is_human && posture_updated {
         crate::chat_tools::chat::message::persist_session_chat_posture(
             state,
             params.session_id.as_deref(),
@@ -832,7 +876,8 @@ Invalid prior output (may be truncated):
     let plan_high_risk = loop_state.last_gap_report.as_ref().is_some_and(|g| {
         g.critical_count > 0 || g.adequacy.is_too_thin || g.aggregate_unresolved_risk > 0.35
     });
-    if should_emit_plan_interrupt(state, "vox_plan", &session_key, 0.16, 0.28, plan_high_risk) {
+    if should_emit_plan_interrupt(state, "vox_plan", &session_key, 0.16, 0.28, plan_high_risk).await
+    {
         spawn_questioning_trace_from_socrates(
             state,
             "vox_plan",
@@ -1020,7 +1065,7 @@ pub async fn plan_replan(state: &ServerState, params: PlanReplanParams) -> Strin
         None,
         Some(socrates_surface_tags("planning", &["planning", "replan"])),
     );
-    if should_emit_plan_interrupt(state, "vox_replan", &session_key, 0.14, 0.24, false) {
+    if should_emit_plan_interrupt(state, "vox_replan", &session_key, 0.14, 0.24, false).await {
         spawn_questioning_trace_from_socrates(
             state,
             "vox_replan",
@@ -1096,7 +1141,7 @@ pub async fn plan_status(state: &ServerState, params: PlanStatusParams) -> Strin
             &["planning", "status"],
         )),
     );
-    if should_emit_plan_interrupt(state, "vox_plan_status", &session_key, 0.10, 0.18, false) {
+    if should_emit_plan_interrupt(state, "vox_plan_status", &session_key, 0.10, 0.18, false).await {
         spawn_questioning_trace_from_socrates(
             state,
             "vox_plan_status",

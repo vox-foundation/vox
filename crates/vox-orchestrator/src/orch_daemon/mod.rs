@@ -1090,30 +1090,167 @@ pub async fn dispatch_request(
             let Some(task_id) = req.params.get("task_id").and_then(|x| x.as_u64()) else {
                 return response_err(&req.id, "params.task_id (u64) required");
             };
-            let description = req.params.get("description").and_then(|x| x.as_str());
+            let description = match req.params.get("description") {
+                None => None,
+                Some(serde_json::Value::String(s)) => {
+                    let trimmed = s.trim();
+                    if trimmed.is_empty() {
+                        return response_err(&req.id, "description must be non-empty");
+                    }
+                    Some(trimmed.to_string())
+                }
+                Some(_) => {
+                    return response_err(&req.id, "params.description must be a string");
+                }
+            };
             let repo_update = match req.params.get("repository_id") {
                 None => None,
                 Some(serde_json::Value::Null) => Some(None),
-                Some(serde_json::Value::String(s)) => Some(Some(s.clone())),
+                Some(serde_json::Value::String(s)) => {
+                    let trimmed = s.trim().to_string();
+                    Some(if trimmed.is_empty() {
+                        None
+                    } else {
+                        Some(trimmed)
+                    })
+                }
                 Some(_) => {
                     return response_err(&req.id, "params.repository_id must be a string or null");
                 }
             };
-            if description.is_none() && repo_update.is_none() {
+            let priority = match req.params.get("priority") {
+                None => None,
+                Some(v) => {
+                    let Some(raw) = v.as_u64() else {
+                        return response_err(
+                            &req.id,
+                            "params.priority must be an integer (0, 1, or 2)",
+                        );
+                    };
+                    if raw > 2 {
+                        return response_err(
+                            &req.id,
+                            format!("params.priority {raw} out of range (expected 0, 1, or 2)"),
+                        );
+                    }
+                    Some(TaskPriority::from_u8(raw as u8))
+                }
+            };
+            let parse_path_list = |field: &str| -> Result<Option<Vec<String>>, String> {
+                match req.params.get(field) {
+                    None => Ok(None),
+                    Some(serde_json::Value::Array(arr)) => {
+                        let mut out = Vec::with_capacity(arr.len());
+                        for item in arr {
+                            let Some(s) = item.as_str() else {
+                                return Err(format!("params.{field} entries must be strings"));
+                            };
+                            let trimmed = s.trim();
+                            if trimmed.is_empty() {
+                                return Err(format!(
+                                    "params.{field} entries must be non-empty strings"
+                                ));
+                            }
+                            out.push(trimmed.to_string());
+                        }
+                        Ok(Some(out))
+                    }
+                    Some(_) => Err(format!("params.{field} must be an array of strings")),
+                }
+            };
+            let write_files = match parse_path_list("write_files") {
+                Ok(v) => v,
+                Err(msg) => return response_err(&req.id, msg),
+            };
+            let read_files = match parse_path_list("read_files") {
+                Ok(v) => v,
+                Err(msg) => return response_err(&req.id, msg),
+            };
+            let depends_on = match req.params.get("depends_on") {
+                None => None,
+                Some(serde_json::Value::Array(arr)) => {
+                    let mut out = Vec::with_capacity(arr.len());
+                    for item in arr {
+                        let Some(dep) = item.as_u64() else {
+                            return response_err(
+                                &req.id,
+                                "params.depends_on entries must be unsigned integers",
+                            );
+                        };
+                        if dep == task_id {
+                            return response_err(
+                                &req.id,
+                                format!("task {task_id} cannot depend on itself"),
+                            );
+                        }
+                        out.push(TaskId(dep));
+                    }
+                    Some(out)
+                }
+                Some(_) => {
+                    return response_err(
+                        &req.id,
+                        "params.depends_on must be an array of unsigned integers",
+                    );
+                }
+            };
+            if description.is_none()
+                && repo_update.is_none()
+                && priority.is_none()
+                && write_files.is_none()
+                && read_files.is_none()
+                && depends_on.is_none()
+            {
                 return response_err(
                     &req.id,
-                    "params.description (string) or params.repository_id (string|null) required",
+                    "at least one editable field (description, repository_id, priority, write_files, read_files, depends_on) required",
                 );
             }
-            if let Some(desc) = description {
-                if let Err(e) = orch.edit_task_description(TaskId(task_id), desc.to_string()) {
-                    return response_err(&req.id, e);
+            let agents = crate::sync_lock::rw_read(&orch.agents);
+            let mut found = false;
+            for queue_lock in agents.values() {
+                let mut queue = crate::sync_lock::rw_write(queue_lock);
+                if let Some(task) = queue.all_tasks_mut().find(|t| t.id == TaskId(task_id)) {
+                    if !matches!(task.status, crate::TaskStatus::Queued) {
+                        return response_err(
+                            &req.id,
+                            format!("task {task_id} is {} and cannot be edited", task.status),
+                        );
+                    }
+                    if let Some(desc) = description.clone() {
+                        task.description = desc;
+                    }
+                    if let Some(repo) = repo_update.clone() {
+                        task.repository_id = repo;
+                    }
+                    if let Some(ws) = write_files.clone() {
+                        task.file_manifest
+                            .retain(|f| !matches!(f.access, crate::AccessKind::Write));
+                        for path in ws {
+                            task.file_manifest.push(FileAffinity::write(path));
+                        }
+                    }
+                    if let Some(rs) = read_files.clone() {
+                        task.file_manifest
+                            .retain(|f| !matches!(f.access, crate::AccessKind::Read));
+                        for path in rs {
+                            task.file_manifest.push(FileAffinity::read(path));
+                        }
+                    }
+                    if let Some(deps) = depends_on.clone() {
+                        task.depends_on = deps;
+                    }
+                    found = true;
+                }
+                if found {
+                    if let Some(prio) = priority {
+                        queue.reorder(TaskId(task_id), prio);
+                    }
+                    break;
                 }
             }
-            if let Some(repo) = repo_update {
-                if let Err(e) = orch.edit_task_repository(TaskId(task_id), repo) {
-                    return response_err(&req.id, e);
-                }
+            if !found {
+                return response_err(&req.id, format!("task {task_id} not found in any queue"));
             }
             response_result(&req.id, serde_json::json!({ "ok": true }))
         }

@@ -141,12 +141,25 @@ pub fn inbound_firewall_advice(_program: &std::path::Path) -> Option<String> {
     no_per_app_inbound_udp_filter
 }
 
-/// Bind a mesh endpoint.
+/// Default UDP port used by long-lived mesh listeners (`vox mesh join` with no
+/// ticket) so peers' stored ticket addresses survive restarts without port drift.
+pub const DEFAULT_LISTENER_PORT: u16 = 41920;
+
+/// Bind a mesh endpoint on an ephemeral UDP port.
 ///
 /// `presets::Minimal` is not a default to be revisited — it is the whole
 /// isolation guarantee. See the crate docs and ADR-047.
 pub async fn bind(sk: SecretKey) -> Result<Endpoint> {
-    let ep = Endpoint::builder(presets::Minimal)
+    bind_on_port(sk, None).await
+}
+
+/// Bind a mesh endpoint, optionally pinning its IPv4 listener to a fixed UDP port.
+///
+/// When `port` is `Some(p)`, pre-configured IP transports are cleared before
+/// binding `0.0.0.0:{p}` so the endpoint binds exactly one stable UDP port
+/// instead of an ephemeral companion socket.
+pub async fn bind_on_port(sk: SecretKey, port: Option<u16>) -> Result<Endpoint> {
+    let mut builder = Endpoint::builder(presets::Minimal)
         .secret_key(sk)
         // `Endpoint::bind(preset)` takes NO alpns; a server built that way
         // refuses every connection at ALPN negotiation, silently.
@@ -160,9 +173,15 @@ pub async fn bind(sk: SecretKey) -> Result<Endpoint> {
         // default HTTPS latency probes and captive-portal check have no target
         // — but that is a property of another struct's defaults, not of ours.
         .net_report_config(NetReportConfig::minimal())
-        .address_lookup(iroh_mdns_address_lookup::MdnsAddressLookup::builder())
-        .bind()
-        .await?;
+        .address_lookup(iroh_mdns_address_lookup::MdnsAddressLookup::builder());
+    if let Some(p) = port {
+        let addr = std::net::SocketAddr::V4(std::net::SocketAddrV4::new(
+            std::net::Ipv4Addr::UNSPECIFIED,
+            p,
+        ));
+        builder = builder.clear_ip_transports().bind_addr(addr)?;
+    }
+    let ep = builder.bind().await?;
     Ok(ep)
 }
 
@@ -438,5 +457,35 @@ mod firewall_advice_tests {
             a.contains("VPN"),
             "must warn that a VPN masks the fault: {a}"
         );
+    }
+
+    #[tokio::test]
+    async fn bind_on_port_reuses_fixed_udp_port_across_restarts() {
+        let probe_sock = std::net::UdpSocket::bind("0.0.0.0:0").expect("bind probe udp port");
+        let port = probe_sock.local_addr().expect("probe local addr").port();
+        drop(probe_sock);
+
+        let sk1 = SecretKey::from_bytes(&[7u8; 32]);
+        let ep1 = bind_on_port(sk1, Some(port))
+            .await
+            .expect("first bind_on_port");
+        let ports1: Vec<u16> = ep1.addr().ip_addrs().map(|a| a.port()).collect();
+        assert!(
+            ports1.contains(&port),
+            "expected bound port {port} in {ports1:?}"
+        );
+        ep1.close().await;
+        drop(ep1);
+
+        let sk2 = SecretKey::from_bytes(&[7u8; 32]);
+        let ep2 = bind_on_port(sk2, Some(port))
+            .await
+            .expect("second bind_on_port after close");
+        let ports2: Vec<u16> = ep2.addr().ip_addrs().map(|a| a.port()).collect();
+        assert!(
+            ports2.contains(&port),
+            "expected rebound port {port} in {ports2:?}"
+        );
+        ep2.close().await;
     }
 }

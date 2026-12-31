@@ -1,21 +1,38 @@
 use crate::orchestrator::Orchestrator;
 use crate::types::AgentId;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::time::MissedTickBehavior;
 
 /// Autonomous observer daemon that watches for workflow blockages
-/// and orchestrates MENS anomaly reporting.
+/// and orchestrates MENS anomaly reporting (delegates to [`run_observer_loop_with_shutdown`]).
 #[inline(never)]
 pub async fn run_observer_loop(orch: Arc<Orchestrator>) {
+    let (_tx, rx) = tokio::sync::watch::channel(false);
+    run_observer_loop_with_shutdown(orch, rx).await;
+}
+
+/// Shutdown-aware observer loop with `MissedTickBehavior::Skip` and edge-triggered
+/// transition notifications so idle or saturated agents never spam the message bus.
+#[inline(never)]
+pub async fn run_observer_loop_with_shutdown(
+    orch: Arc<Orchestrator>,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+) {
     let cfg = orch.config.read().unwrap().clone();
     if !cfg.observer_enabled {
         return;
     }
 
-    let interval = cfg.observer_poll_interval_ms;
+    let interval = cfg.observer_poll_interval_ms.max(50);
     let mut ticker = tokio::time::interval(Duration::from_millis(interval));
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut hardware_ticker = tokio::time::interval(vox_config::timeouts::D_60S);
-    let mut scoreboard_ticker = tokio::time::interval(vox_config::timeouts::D_300S); // Refresh every 5 minutes
+    hardware_ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut scoreboard_ticker = tokio::time::interval(vox_config::timeouts::D_300S);
+    scoreboard_ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut last_observed_state: HashMap<AgentId, &'static str> = HashMap::new();
     let _repository_id =
         vox_repository::discover_repository_or_fallback(std::path::Path::new(".")).repository_id;
 
@@ -25,6 +42,11 @@ pub async fn run_observer_loop(orch: Arc<Orchestrator>) {
 
     loop {
         tokio::select! {
+            changed = shutdown.changed() => {
+                if changed.is_err() || *shutdown.borrow() {
+                    break;
+                }
+            }
             _ = ticker.tick() => {
                 let assignments = {
                     let lock = orch.task_assignments.read().unwrap();
@@ -36,7 +58,20 @@ pub async fn run_observer_loop(orch: Arc<Orchestrator>) {
                         let q = queue.read().unwrap();
                         let queue_depth = q.tasks().len();
 
-                        if queue_depth > 10 {
+                        let next_state = if queue_depth > 10 {
+                            "QueueSaturation"
+                        } else if queue_depth == 0 && agent_id.0 > 0 {
+                            "IdleScaleDown"
+                        } else {
+                            "Healthy"
+                        };
+
+                        if last_observed_state.get(&agent_id).copied() == Some(next_state) {
+                            continue;
+                        }
+                        last_observed_state.insert(agent_id, next_state);
+
+                        if next_state == "QueueSaturation" {
                             tracing::warn!(
                                 "MENS Observer: Agent {} is saturated with {} tasks.",
                                 agent_id,
@@ -62,7 +97,7 @@ pub async fn run_observer_loop(orch: Arc<Orchestrator>) {
                                     observation_type: "QueueSaturation".to_string(),
                                     queue_depth,
                                 });
-                        } else if queue_depth == 0 && agent_id.0 > 0 {
+                        } else if next_state == "IdleScaleDown" {
                             tracing::info!(
                                 "MENS Observer: Agent {} is idle. Triggering scale-down evaluation.",
                                 agent_id
@@ -105,5 +140,25 @@ pub async fn run_observer_loop(orch: Arc<Orchestrator>) {
                 orch.refresh_model_scoreboard().await;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn observer_loop_exits_cleanly_on_shutdown_signal() {
+        let mut cfg = crate::config::OrchestratorConfig::default();
+        cfg.observer_enabled = true;
+        cfg.observer_poll_interval_ms = 50;
+        let orch = Arc::new(Orchestrator::new(cfg));
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        let handle = tokio::spawn(run_observer_loop_with_shutdown(orch, rx));
+        tx.send(true).expect("send shutdown");
+        tokio::time::timeout(Duration::from_secs(2), handle)
+            .await
+            .expect("observer shutdown within 2s")
+            .expect("observer join ok");
     }
 }

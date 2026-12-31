@@ -72,6 +72,7 @@ Shared validation helpers used by the LSP binary and MCP / orchestrator quality 
 | `word_at_position` | Word at LSP `(line, character)` using **0-based** lines and **character = column in Unicode scalars** (same convention as [`byte_index_to_line_col`]). |
 | `line_has_speech_transcribe` | True if `line` contains a `Speech.transcribe` / `Speech . transcribe` call (word boundaries). |
 | `builtin_hover_markdown_in_line` | Markdown hover using the **current line** so `transcribe` only hovers in `Speech.transcribe` context. |
+| `format_lsp_hover_heading` | Format the localized heading line for a builtin hover card via `vox_foundation::l10n`. |
 | `builtin_hover_markdown` | Short markdown hovers for selected builtins (Oratio, HTTP, stdlib). |
 
 ## Dependency Topology
@@ -119,7 +120,8 @@ graph {
 | `fn` | `word_at_position` | `pub fn word_at_position(text: &str, line: u32, character: u32) -> Option<String>` | [`crates/vox-lsp/src/lib.rs#L335-L354`](../../../crates/vox-lsp/src/lib.rs#L335-L354) | Word at LSP `(line, character)` using **0-based** lines and **character = column in Unicode scalars** (same convention as [`byte_index_to_line_col`]). |
 | `fn` | `line_has_speech_transcribe` | `pub fn line_has_speech_transcribe(line: &str) -> bool` | [`crates/vox-lsp/src/lib.rs#L358-L386`](../../../crates/vox-lsp/src/lib.rs#L358-L386) | True if `line` contains a `Speech.transcribe` / `Speech . transcribe` call (word boundaries). |
 | `fn` | `builtin_hover_markdown_in_line` | `pub fn builtin_hover_markdown_in_line(line: &str, word: &str) -> Option<String>` | [`crates/vox-lsp/src/lib.rs#L390-L401`](../../../crates/vox-lsp/src/lib.rs#L390-L401) | Markdown hover using the **current line** so `transcribe` only hovers in `Speech.transcribe` context. |
-| `fn` | `builtin_hover_markdown` | `pub fn builtin_hover_markdown(word: &str) -> Option<String>` | [`crates/vox-lsp/src/lib.rs#L405-L433`](../../../crates/vox-lsp/src/lib.rs#L405-L433) | Short markdown hovers for selected builtins (Oratio, HTTP, stdlib). |
+| `fn` | `format_lsp_hover_heading` | `pub fn format_lsp_hover_heading(word: &str) -> String` | [`crates/vox-lsp/src/lib.rs#L405-L413`](../../../crates/vox-lsp/src/lib.rs#L405-L413) | Format the localized heading line for a builtin hover card via `vox_foundation::l10n`. |
+| `fn` | `builtin_hover_markdown` | `pub fn builtin_hover_markdown(word: &str) -> Option<String>` | [`crates/vox-lsp/src/lib.rs#L417-L443`](../../../crates/vox-lsp/src/lib.rs#L417-L443) | Short markdown hovers for selected builtins (Oratio, HTTP, stdlib). |
 | `fn` | `capabilities::server_capabilities` | `pub fn server_capabilities() -> ServerCapabilities` | [`crates/vox-lsp/src/capabilities.rs#L7-L52`](../../../crates/vox-lsp/src/capabilities.rs#L7-L52) | Capabilities returned from `initialize` — keep in sync with [`crate`] request handlers. |
 | `fn` | `code_lens::code_lenses_for_module` | `pub fn code_lenses_for_module(module: &Module, text: &str) -> Vec<CodeLens>` | [`crates/vox-lsp/src/code_lens.rs#L14-L77`](../../../crates/vox-lsp/src/code_lens.rs#L14-L77) | Build all code lenses for a parsed Vox module.  Each `@test` declaration gets a `▶ Run test` lens. Each `@forall` declaration gets a `▶ Run property` lens. The command name is `vox.runTest` so VS Code extension can intercept it. |
 | `struct` | `completions::CompletionEngine` | `pub struct CompletionEngine` | [`crates/vox-lsp/src/completions.rs#L10`](../../../crates/vox-lsp/src/completions.rs#L10) | — |

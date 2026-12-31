@@ -5364,6 +5364,50 @@ operations:
     requires:
     - db
   cli: null
+- id: chat.compaction.get
+  title: Chat Compaction Get
+  description: Read active compaction summary from ContextStore and VoxDb for a chat session.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_compaction_get
+    http_read_role_eligible: true
+    exposure: public
+    requires:
+    - db
+  cli: null
+- id: chat.compaction.set
+  title: Chat Compaction Set
+  description: Update or reset the session compaction summary in ContextStore and VoxDb.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_compaction_set
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: chat.edit.message.in.place
   title: Chat Edit Message In Place
   description: Edit one chat transcript message in place without rewinding later turns; persists the edited transcript.
@@ -5429,6 +5473,28 @@ operations:
     exposure: public
     requires:
     - llm_facade
+    - db
+  cli: null
+- id: chat.preview.context.envelope
+  title: Chat Preview Context Envelope
+  description: Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_preview_context_envelope
+    http_read_role_eligible: true
+    exposure: public
+    requires:
     - db
   cli: null
 - id: chat.queue.steer
@@ -23932,6 +23998,28 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: gui.run.cancel
+  title: Gui Run Cancel
+  description: Cancel a running GUI-initiated run in the agent_runs journal.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_gui_run_cancel
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: gui.run.finish
   title: Gui Run Finish
   description: Mark a GUI run completed or failed, joining approval and telemetry totals when a task id is given.
@@ -23953,6 +24041,29 @@ operations:
     exposure: operator
     requires:
     - db
+  cli: null
+- id: gui.run.retry
+  title: Gui Run Retry
+  description: Retry a failed or cancelled GUI-initiated run and submit a linked task.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_gui_run_retry
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+    - agent_fleet
   cli: null
 - id: gui.run.start
   title: Gui Run Start
@@ -24331,6 +24442,28 @@ operations:
   - hopper
   mcp:
     name: vox_hopper_cancel
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: hopper.dispatch
+  title: Hopper Dispatch
+  description: Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_hopper_dispatch
     http_read_role_eligible: false
     exposure: operator
     requires:
@@ -31527,6 +31660,28 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: remove.approval.allowlist.entry
+  title: Remove Approval Allowlist Entry
+  description: Remove a scoped per-repository/project "always allow this tool" entry from the persisted approval allowlist.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_remove_approval_allowlist_entry
+    http_read_role_eligible: false
+    exposure: internal
+    requires:
+    - db
+  cli: null
 - id: reorder.task
   title: Reorder Task
   description: Change the priority of a queued task.
@@ -37507,6 +37662,50 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: subagent.batch.spawn
+  title: Subagent Batch Spawn
+  description: Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_subagent_batch_spawn
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - agent_fleet
+  cli: null
+- id: subagent.control
+  title: Subagent Control
+  description: Pause, resume, steer, cancel, or inspect git diff for a live subagent.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_subagent_control
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - agent_fleet
+  cli: null
 - id: submit.task
   title: Submit Task
   description: Submit a new task to the orchestrator. Routes to the best agent by file affinity.
@@ -37577,6 +37776,72 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: task.complete
+  title: Task Complete
+  description: Complete a live orchestrator task with attestation metadata.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_task_complete
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - agent_fleet
+  cli: null
+- id: task.edit.spec
+  title: Task Edit Spec
+  description: Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_task_edit_spec
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - agent_fleet
+  cli: null
+- id: task.retry
+  title: Task Retry
+  description: Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_task_retry
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - agent_fleet
+  cli: null
 - id: task.status
   title: Task Status
   description: Get the current status of a specific task by ID.
@@ -38813,7 +39078,7 @@ operations:
   description_human: null
   product_lane: workflow
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -38822,7 +39087,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_workflow_drain
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
   cli:
     path:
     - workflow
@@ -38834,6 +39104,50 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: workflow.inspect
+  title: Workflow Inspect
+  description: Inspect a single durable workflow run with steps and signals.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_workflow_inspect
+    http_read_role_eligible: true
+    exposure: public
+    requires:
+    - db
+  cli: null
+- id: workflow.list
+  title: Workflow List
+  description: List recent durable workflow runs.
+  description_human: null
+  product_lane: workflow
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_workflow_list
+    http_read_role_eligible: true
+    exposure: public
+    requires:
+    - db
+  cli: null
 - id: workflow.ls
   title: Workflow Ls
   description: CLI operation `vox workflow ls`
@@ -38903,7 +39217,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_workflow_signal
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
   cli:
     path:
     - workflow

@@ -6,7 +6,13 @@ import LinkPreviews from './LinkPreviews.astro';
 const route = Astro.locals.starlightRoute;
 const entry = route?.entry;
 const sourcePath = entry?.data?._sourcePath;
-const isSplash = entry?.data?.template === 'splash' || !route?.id || route?.id === '' || route?.id === 'index';
+const LOCALE_SLUGS = new Set(['zh-cn', 'ja', 'ko', 'es', 'pt-br', 'de', 'fr']);
+const isSplash =
+  entry?.data?.template === 'splash' ||
+  !route?.id ||
+  route?.id === '' ||
+  route?.id === 'index' ||
+  LOCALE_SLUGS.has(route?.id);
 const freshness = !isSplash ? getFreshnessForPath(sourcePath, entry?.filePath) : null;
 ---
 

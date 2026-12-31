@@ -1,7 +1,8 @@
 //! Orchestrator-group routes and ops for Axis (plan 07 Task 10): the persistent task hopper,
 //! the chat context budget, live plan-DAG edits, the GUI-run journal and the activity timeline.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
+use std::path::{Component, PathBuf};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, Path, Query, State};
@@ -13,8 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use vox_foundation::protocol::orch_daemon_method;
 use vox_orchestrator::hopper::{
-    HopperIntake, HopperItemId, InMemoryHopper, IntakeItem, IntakeSource, ItemState, PriorityHint,
-    SqliteHopper,
+    HopperIntake, HopperItemId, IntakeItem, IntakeSource, ItemState, PriorityHint,
 };
 
 use crate::gui_ops::dto::orchestrator::{
@@ -46,18 +46,20 @@ const ACTIVITY_MAX_LIMIT: u32 = 500;
 
 // ─── Hopper ──────────────────────────────────────────────────────────────────
 
-fn sqlite_hopper(state: &ServerState, db: &Arc<vox_db::VoxDb>) -> SqliteHopper {
-    SqliteHopper::with_bus(db.clone(), Arc::new(state.orchestrator.event_bus.clone()))
+/// The gateway's task hopper: the single shared instance owned by `state.orchestrator`,
+/// upgraded to `SqliteHopper` automatically by `attach_db` / `init_db`.
+pub(crate) fn hopper_for(state: &ServerState) -> Arc<dyn HopperIntake> {
+    state.orchestrator.hopper()
 }
 
-/// The gateway's task hopper: persistent when the server has a DB (so Axis and the dashboard
-/// see one queue), in-memory otherwise.
-pub(crate) fn hopper_for(state: &ServerState) -> Arc<dyn HopperIntake> {
-    match &state.db {
-        Some(db) => Arc::new(sqlite_hopper(state, db)),
-        None => Arc::new(InMemoryHopper::new(Arc::new(
-            state.orchestrator.event_bus.clone(),
-        ))),
+fn hopper_queue_reason(item: &IntakeItem) -> Option<String> {
+    match &item.state {
+        ItemState::Inbox if item.orch_task_id.is_none() => {
+            Some("backlog_not_dispatched".to_string())
+        }
+        ItemState::Inbox => Some("queued".to_string()),
+        ItemState::Assigned { .. } => Some("running".to_string()),
+        ItemState::Done | ItemState::Cancelled | ItemState::Overridden => None,
     }
 }
 
@@ -82,10 +84,11 @@ fn hopper_item_to_dto(item: &IntakeItem) -> HopperTaskDto {
         project_id: item.project_id.clone(),
         repository_id: item.repository_id.clone(),
         orch_task_id: item.orch_task_id,
+        queue_reason: hopper_queue_reason(item),
     }
 }
 
-async fn hopper_list_items(hopper: &SqliteHopper) -> Vec<HopperTaskDto> {
+async fn hopper_list_items(hopper: &dyn HopperIntake) -> Vec<HopperTaskDto> {
     let inbox = hopper.inbox().await;
     let assigned = hopper.assigned().await;
     // Already scoped to `done`/`cancelled` at the SQL layer; this filter is defense-in-depth.
@@ -117,6 +120,9 @@ pub struct HopperSubmitParams {
     pub project_id: Option<String>,
     #[serde(default)]
     pub repository_id: Option<String>,
+    /// Optional dispatch mode: `"backlog"` (default) or `"run_now"` to enqueue into `AgentFleet`.
+    #[serde(default)]
+    pub dispatch_mode: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -143,10 +149,39 @@ pub struct HopperItemParams {
 }
 
 pub async fn hopper_submit(state: &ServerState, p: HopperSubmitParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
-    };
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
+    let project_id = p
+        .project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let repository_id = p
+        .repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if p.dispatch_mode.as_deref() == Some("run_now") {
+        let eff = if project_id.is_some() || repository_id.is_some() {
+            match crate::effective_repo::resolve_effective_repo(
+                state,
+                project_id.as_deref(),
+                repository_id.as_deref(),
+                None,
+            ) {
+                Ok(ctx) => ctx,
+                Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
+            }
+        } else {
+            crate::effective_repo::active_effective_repo(state)
+        };
+        if eff.access_mode == vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly {
+            return ToolResult::<HopperTaskDto>::err(format!(
+                "READ_ONLY_REPO: repository '{}' (project: {:?}) is mounted read_only; hopper run_now dispatch is denied",
+                eff.repository_id, eff.project_id
+            ))
+            .to_json();
+        }
+    }
     let priority_hint = match p
         .priority
         .map(vox_orchestrator::types::TaskPriority::from_u8)
@@ -159,15 +194,7 @@ pub async fn hopper_submit(state: &ServerState, p: HopperSubmitParams) -> String
         .session_id
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-    let project_id = p
-        .project_id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    let repository_id = p
-        .repository_id
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    let item = sqlite_hopper(state, db)
+    let item = hopper_for(state)
         .submit_with_scope(
             p.intent,
             p.affinity,
@@ -179,14 +206,112 @@ pub async fn hopper_submit(state: &ServerState, p: HopperSubmitParams) -> String
             repository_id,
         )
         .await;
+    if p.dispatch_mode.as_deref() == Some("run_now") {
+        return dispatch_hopper_item(state, &item.item_id.0).await;
+    }
     ToolResult::ok(hopper_item_to_dto(&item)).to_json()
 }
 
-pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
+async fn dispatch_hopper_item(state: &ServerState, item_id: &str) -> String {
+    let hopper = hopper_for(state);
+    let hid = HopperItemId(item_id.to_string());
+    let existing = hopper
+        .inbox()
+        .await
+        .into_iter()
+        .chain(hopper.assigned().await)
+        .find(|i| i.item_id.0 == item_id);
+    let Some(item) = existing else {
+        return ToolResult::<HopperTaskDto>::err(format!("hopper item not found: {item_id}"))
+            .to_json();
     };
+    let eff = if item.project_id.is_some() || item.repository_id.is_some() {
+        match crate::effective_repo::resolve_effective_repo(
+            state,
+            item.project_id.as_deref(),
+            item.repository_id.as_deref(),
+            None,
+        ) {
+            Ok(ctx) => ctx,
+            Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
+        }
+    } else {
+        crate::effective_repo::active_effective_repo(state)
+    };
+    if eff.access_mode == vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly {
+        return ToolResult::<HopperTaskDto>::err(format!(
+            "READ_ONLY_REPO: repository '{}' (project: {:?}) is mounted read_only; hopper dispatch is denied",
+            eff.repository_id, eff.project_id
+        ))
+        .to_json();
+    }
+    if matches!(item.state, ItemState::Assigned { .. }) && item.orch_task_id.is_some() {
+        return ToolResult::ok(hopper_item_to_dto(&item)).to_json();
+    }
+    if matches!(
+        item.state,
+        ItemState::Done | ItemState::Cancelled | ItemState::Overridden
+    ) {
+        return ToolResult::<HopperTaskDto>::err(format!(
+            "cannot dispatch terminal hopper item: {item_id}"
+        ))
+        .to_json();
+    }
+    let hints = vox_orchestrator::types::TaskEnqueueHints {
+        chat_session_id: item.session_id.clone(),
+        project_id: item.project_id.clone().or_else(|| eff.project_id.clone()),
+        repository_id: item
+            .repository_id
+            .clone()
+            .or_else(|| Some(eff.repository_id.clone())),
+        ..Default::default()
+    };
+    let task_id = match state
+        .orchestrator
+        .submit_task_with_agent(
+            item.intent.clone(),
+            vec![],
+            Some(item.classified_priority),
+            None,
+            None,
+            Some(hints),
+            item.session_id.clone(),
+            None,
+        )
+        .await
+    {
+        Ok(tid) => tid,
+        Err(e) => {
+            return ToolResult::<HopperTaskDto>::err(format!("dispatch failed: {e}")).to_json();
+        }
+    };
+    let linked = match hopper.set_orch_task_id(&hid, Some(task_id.0)).await {
+        Ok(it) => it,
+        Err(e) => {
+            return ToolResult::<HopperTaskDto>::err(format!("failed to link orch_task_id: {e}"))
+                .to_json();
+        }
+    };
+    let assigned_label = format!("orch:{}", task_id.0);
+    let updated = match hopper.assign(&hid, assigned_label).await {
+        Ok(it) => it,
+        Err(_) => linked,
+    };
+    ToolResult::ok(hopper_item_to_dto(&updated)).to_json()
+}
+
+/// Promote a backlog hopper item into a live `Orchestrator` `AgentTask` (`TASK-EXEC-02`).
+pub async fn hopper_dispatch(state: &ServerState, p: HopperItemParams) -> String {
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
+    dispatch_hopper_item(state, p.item_id.trim()).await
+}
+
+pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String {
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
     let wants_repo = p.clear_repository_id == Some(true) || p.repository_id.is_some();
     if p.intent.is_none() && !wants_repo {
         return ToolResult::<HopperTaskDto>::err("intent or repository_id update required")
@@ -202,7 +327,7 @@ pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String
         }
         None => None,
     };
-    let hopper = sqlite_hopper(state, db);
+    let hopper = hopper_for(state);
     let mut last_item = None;
     let mut prev_intent = None;
     if let Some(trimmed) = trimmed_intent {
@@ -253,31 +378,26 @@ pub async fn hopper_rename(state: &ServerState, p: HopperRenameParams) -> String
 }
 
 pub async fn hopper_reopen(state: &ServerState, p: HopperItemParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
-    };
-    match sqlite_hopper(state, db)
-        .reopen(&HopperItemId(p.item_id))
-        .await
-    {
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
+    match hopper_for(state).reopen(&HopperItemId(p.item_id)).await {
         Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
         Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
     }
 }
 
 pub async fn hopper_reprioritize(state: &ServerState, p: HopperReprioritizeParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
-    };
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
     let cap = vox_orchestrator::hopper::capability::DeveloperOverrideMint::new().mint(
         "Axis",
         "GUI Reprioritization",
         "gui-override",
     );
     let priority = vox_orchestrator::types::TaskPriority::from_u8(p.priority);
-    match sqlite_hopper(state, db)
+    match hopper_for(state)
         .reprioritize(&HopperItemId(p.item_id), priority, cap)
         .await
     {
@@ -287,28 +407,20 @@ pub async fn hopper_reprioritize(state: &ServerState, p: HopperReprioritizeParam
 }
 
 pub async fn hopper_cancel(state: &ServerState, p: HopperItemParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
-    };
-    match sqlite_hopper(state, db)
-        .cancel(&HopperItemId(p.item_id))
-        .await
-    {
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
+    match hopper_for(state).cancel(&HopperItemId(p.item_id)).await {
         Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
         Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
     }
 }
 
 pub async fn hopper_mark_done(state: &ServerState, p: HopperItemParams) -> String {
-    let db = match require_db(state) {
-        Ok(db) => db,
-        Err(e) => return ToolResult::<HopperTaskDto>::err(e).to_json(),
-    };
-    match sqlite_hopper(state, db)
-        .complete(&HopperItemId(p.item_id))
-        .await
-    {
+    if let Err(e) = require_db(state) {
+        return ToolResult::<HopperTaskDto>::err(e).to_json();
+    }
+    match hopper_for(state).complete(&HopperItemId(p.item_id)).await {
         Ok(item) => ToolResult::ok(hopper_item_to_dto(&item)).to_json(),
         Err(e) => ToolResult::<HopperTaskDto>::err(e.to_string()).to_json(),
     }
@@ -323,11 +435,11 @@ pub async fn get_hopper_list(
     if let Err(e) = enforce_route(&gs, &connect.0, &headers, HOPPER_SURFACES) {
         return e;
     }
-    let db = match api_db(&gs) {
-        Ok(db) => db,
-        Err(e) => return e,
-    };
-    ok(hopper_list_items(&sqlite_hopper(gs.server_state(), &db)).await)
+    if let Err(e) = api_db(&gs) {
+        return e;
+    }
+    let hopper = hopper_for(gs.server_state());
+    ok(hopper_list_items(&*hopper).await)
 }
 
 // ─── Context budget ──────────────────────────────────────────────────────────
@@ -762,9 +874,132 @@ pub async fn gui_run_finish(state: &ServerState, input: FinishGuiRunInput) -> St
 #[derive(Debug, Deserialize)]
 pub struct LimitQuery {
     pub limit: Option<u32>,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
 }
 
-/// GET /api/v2/runs/gui?limit=
+fn norm_scope_path(raw: &str) -> std::path::PathBuf {
+    let normalized = raw.trim().replace('\\', "/");
+    let p = std::path::PathBuf::from(&normalized);
+    if let Ok(canon) = std::fs::canonicalize(&p) {
+        return canon;
+    }
+    let mut acc = std::path::PathBuf::new();
+    let mut canon_locked = false;
+    for comp in p.components() {
+        match comp {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                acc.pop();
+                if !canon_locked {
+                    if let Ok(c) = std::fs::canonicalize(&acc) {
+                        acc = c;
+                    }
+                }
+            }
+            other => {
+                acc.push(other.as_os_str());
+                if !canon_locked {
+                    match std::fs::canonicalize(&acc) {
+                        Ok(c) => acc = c,
+                        Err(_) => canon_locked = true,
+                    }
+                }
+            }
+        }
+    }
+    acc
+}
+
+fn path_within_any_root(candidate: &str, roots: &[std::path::PathBuf]) -> bool {
+    let cand = norm_scope_path(candidate);
+    roots
+        .iter()
+        .any(|root| cand == *root || cand.starts_with(root))
+}
+
+/// Filter `agent_runs` rows server-side by optional `(project_id, repository_id)` scope.
+pub(crate) fn filter_gui_run_rows_by_scope(
+    rows: Vec<vox_db::AgentRunRow>,
+    workspace_root: Option<&std::path::Path>,
+    project_id: Option<&str>,
+    repository_id: Option<&str>,
+) -> Vec<GuiRunRecord> {
+    let pid = project_id.map(str::trim).filter(|s| !s.is_empty());
+    let rid = repository_id.map(str::trim).filter(|s| !s.is_empty());
+    if pid.is_none() && rid.is_none() {
+        return rows.into_iter().map(GuiRunRecord::from).collect();
+    }
+    let mut allowed_tokens: HashSet<String> = HashSet::new();
+    let mut allowed_roots: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(p) = pid {
+        let user_store = vox_repository::ProjectCapsuleStore::for_user_projects_dir(
+            vox_config::paths::dot_vox_user_dir().join("projects"),
+        );
+        let capsules = match workspace_root {
+            Some(ws) => {
+                let legacy_store = vox_repository::ProjectCapsuleStore::for_workspace_root(ws);
+                crate::effective_repo::load_capsules_from_stores(&user_store, &legacy_store)
+                    .unwrap_or_default()
+            }
+            None => user_store
+                .list()
+                .ok()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|r| vox_orchestrator::project_coordinator::capsule_from_record(r).ok())
+                .collect(),
+        };
+        let capsule = capsules
+            .into_iter()
+            .find(|c| c.project_id.0 == p || c.slug == p);
+        let Some(cap) = capsule else {
+            return Vec::new();
+        };
+        if let Some(r) = rid {
+            let Some(binding) = cap.repo_bindings.iter().find(|b| b.repository_id == r) else {
+                return Vec::new();
+            };
+            allowed_tokens.insert(binding.repository_id.clone());
+            let root_s = binding.root_path.to_string_lossy().into_owned();
+            if !root_s.trim().is_empty() {
+                allowed_tokens.insert(root_s.clone());
+                allowed_roots.push(norm_scope_path(&root_s));
+            }
+        } else {
+            allowed_tokens.insert(p.to_string());
+            for b in &cap.repo_bindings {
+                allowed_tokens.insert(b.repository_id.clone());
+                let root_s = b.root_path.to_string_lossy().into_owned();
+                if !root_s.trim().is_empty() {
+                    allowed_tokens.insert(root_s.clone());
+                    allowed_roots.push(norm_scope_path(&root_s));
+                }
+            }
+        }
+    } else if let Some(r) = rid {
+        allowed_tokens.insert(r.to_string());
+    }
+
+    rows.into_iter()
+        .filter(|row| {
+            let repo_match = row.repo.as_deref().map(str::trim).is_some_and(|r| {
+                allowed_tokens.contains(r) || path_within_any_root(r, &allowed_roots)
+            });
+            let wt_match = row
+                .worktree
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|wt| path_within_any_root(wt, &allowed_roots));
+            repo_match || wt_match
+        })
+        .map(GuiRunRecord::from)
+        .collect()
+}
+
+/// GET /api/v2/runs/gui?limit=&project_id=&repository_id=
 pub async fn get_gui_runs(
     State(gs): State<GatewayState>,
     connect: ConnectInfo<SocketAddr>,
@@ -778,9 +1013,27 @@ pub async fn get_gui_runs(
         Ok(db) => db,
         Err(e) => return e,
     };
-    let limit = i64::from(q.limit.unwrap_or(RUNS_DEFAULT_LIMIT));
-    match db.agent_runs_recent(limit).await {
-        Ok(rows) => ok(rows.into_iter().map(GuiRunRecord::from).collect::<Vec<_>>()),
+    const RUNS_MAX_LIMIT: i64 = 500;
+    let limit = i64::from(q.limit.unwrap_or(RUNS_DEFAULT_LIMIT)).clamp(0, RUNS_MAX_LIMIT);
+    let scoped = q
+        .project_id
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+        || q.repository_id
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+    let fetch_limit = if scoped { RUNS_MAX_LIMIT } else { limit };
+    match db.agent_runs_recent(fetch_limit).await {
+        Ok(rows) => {
+            let mut out = filter_gui_run_rows_by_scope(
+                rows,
+                gs.server_state().workspace_root.as_deref(),
+                q.project_id.as_deref(),
+                q.repository_id.as_deref(),
+            );
+            out.truncate(limit as usize);
+            ok(out)
+        }
         Err(e) => err("db_error", &e.to_string()),
     }
 }
@@ -812,11 +1065,14 @@ pub struct ActivityQuery {
     pub agent_id: Option<String>,
     pub kind: Option<String>,
     pub session_id: Option<String>,
+    pub project_id: Option<String>,
+    pub repository_id: Option<String>,
+    pub task_id: Option<String>,
     pub limit: Option<u32>,
     pub before_id: Option<i64>,
 }
 
-/// GET /api/v2/activity?agent_id=&kind=&session_id=&limit=&before_id= — newest first.
+/// GET /api/v2/activity?agent_id=&kind=&session_id=&project_id=&repository_id=&task_id=&limit=&before_id= — newest first.
 pub async fn get_activity(
     State(gs): State<GatewayState>,
     connect: ConnectInfo<SocketAddr>,
@@ -830,21 +1086,46 @@ pub async fn get_activity(
         Ok(db) => db,
         Err(e) => return e,
     };
+    let target_limit = q
+        .limit
+        .unwrap_or(ACTIVITY_DEFAULT_LIMIT)
+        .min(ACTIVITY_MAX_LIMIT);
+    let project_filter = norm_non_empty(q.project_id);
+    let repo_filter = norm_non_empty(q.repository_id);
+    let task_filter = norm_non_empty(q.task_id);
+    let has_detail_filter =
+        project_filter.is_some() || repo_filter.is_some() || task_filter.is_some();
     let filter = vox_db::ActivityLogFilter {
         agent_id: q.agent_id,
         kind: q.kind,
         session_id: q.session_id,
-        limit: q
-            .limit
-            .unwrap_or(ACTIVITY_DEFAULT_LIMIT)
-            .min(ACTIVITY_MAX_LIMIT),
+        limit: if has_detail_filter {
+            ACTIVITY_MAX_LIMIT
+        } else {
+            target_limit
+        },
         before_id: q.before_id,
     };
     match db.query_activity_log(&filter).await {
-        Ok(rows) => ok(rows
-            .into_iter()
-            .map(ActivityRowDto::from)
-            .collect::<Vec<_>>()),
+        Ok(rows) => {
+            let mut items: Vec<ActivityRowDto> = rows
+                .into_iter()
+                .map(ActivityRowDto::from)
+                .filter(|row| {
+                    project_filter
+                        .as_deref()
+                        .is_none_or(|p| row.project_id.as_deref() == Some(p))
+                        && repo_filter
+                            .as_deref()
+                            .is_none_or(|r| row.repository_id.as_deref() == Some(r))
+                        && task_filter
+                            .as_deref()
+                            .is_none_or(|t| row.task_id.as_deref() == Some(t))
+                })
+                .collect();
+            items.truncate(target_limit as usize);
+            ok(items)
+        }
         Err(e) => err("db_error", &e.to_string()),
     }
 }
@@ -1090,6 +1371,722 @@ pub async fn post_mesh_policy(
     dispatch_orch_rpc(&gs, orch_daemon_method::SET_MESH_POLICY, body).await
 }
 
+// ─── Task Execution & Subagent Batch Spawn (TASK-EXEC-04, SUBAGENT-02) ───────
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskCompleteRpcParams {
+    pub task_id: u64,
+    #[serde(default)]
+    pub completion_summary: Option<String>,
+    #[serde(default)]
+    pub checks_passed: Vec<String>,
+    #[serde(default)]
+    pub evidence_citations: Vec<String>,
+    #[serde(default)]
+    pub artifact_paths: Vec<String>,
+    #[serde(default)]
+    pub declared_non_placeholder: bool,
+    #[serde(default)]
+    pub force_risky: bool,
+    #[serde(default)]
+    pub force_risky_reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskRetryRpcParams {
+    pub task_id: u64,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskEditSpecRpcParams {
+    pub task_id: u64,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    #[serde(default)]
+    pub clear_repository_id: Option<bool>,
+    #[serde(default)]
+    pub priority: Option<u8>,
+    #[serde(default)]
+    pub write_files: Option<Vec<String>>,
+    #[serde(default)]
+    pub read_files: Option<Vec<String>>,
+    #[serde(default)]
+    pub depends_on: Option<Vec<u64>>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SubagentBatchChildInput {
+    pub name: String,
+    pub prompt: String,
+    pub worktree_path: String,
+    pub branch: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct SubagentBatchSpawnParams {
+    pub children: Vec<SubagentBatchChildInput>,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+}
+
+fn norm_non_empty(raw: Option<String>) -> Option<String> {
+    raw.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// Complete a live task via `complete_task_with_attestation` (`TASK-EXEC-04`).
+pub async fn task_complete(state: &ServerState, p: TaskCompleteRpcParams) -> String {
+    let has_attestation = p.completion_summary.is_some()
+        || !p.checks_passed.is_empty()
+        || !p.evidence_citations.is_empty()
+        || !p.artifact_paths.is_empty()
+        || p.declared_non_placeholder
+        || p.force_risky
+        || p.force_risky_reason.is_some();
+    let attestation = has_attestation.then(|| vox_orchestrator::types::CompletionAttestation {
+        completion_summary: p.completion_summary,
+        checks_passed: p.checks_passed,
+        evidence_citations: p.evidence_citations,
+        artifact_paths: p.artifact_paths.into_iter().map(PathBuf::from).collect(),
+        declared_non_placeholder: p.declared_non_placeholder,
+        force_risky: p.force_risky,
+        force_risky_reason: p.force_risky_reason,
+        ..Default::default()
+    });
+    match state
+        .orchestrator
+        .complete_task_with_attestation(vox_orchestrator::types::TaskId(p.task_id), attestation)
+        .await
+    {
+        Ok(()) => ToolResult::ok(serde_json::json!({
+            "ok": true,
+            "task_id": p.task_id,
+        }))
+        .to_json(),
+        Err(e) => ToolResult::<Value>::err(e.to_string()).to_json(),
+    }
+}
+
+/// Re-submit a task (preserving description, priority, file manifest, and scope hints)
+/// and re-link any hopper item pointing at the old `task_id` (`TASK-EXEC-04`).
+pub async fn task_retry(state: &ServerState, p: TaskRetryRpcParams) -> String {
+    let hopper = state.orchestrator.hopper();
+    let live_task = state
+        .orchestrator
+        .all_tasks()
+        .into_iter()
+        .find(|t| t.id.0 == p.task_id);
+    let linked_item = hopper
+        .inbox()
+        .await
+        .into_iter()
+        .chain(hopper.assigned().await)
+        .chain(hopper.history().await)
+        .find(|item| {
+            item.orch_task_id == Some(p.task_id)
+                || vox_orchestrator::orchestrator::dispatch::stable_hash(&item.item_id.0)
+                    == p.task_id
+        });
+
+    let (description, priority, file_manifest, task_proj, task_repo, task_session) =
+        if let Some(t) = live_task {
+            (
+                t.description,
+                t.priority,
+                t.file_manifest,
+                t.project_id,
+                t.repository_id,
+                t.chat_session_id.or(t.session_id),
+            )
+        } else if let Some(ref item) = linked_item {
+            (
+                item.intent.clone(),
+                item.classified_priority,
+                vec![],
+                item.project_id.clone(),
+                item.repository_id.clone(),
+                item.session_id.clone(),
+            )
+        } else {
+            return ToolResult::<Value>::err(format!("task not found: {}", p.task_id)).to_json();
+        };
+
+    let project_id = norm_non_empty(p.project_id)
+        .or(task_proj)
+        .or_else(|| linked_item.as_ref().and_then(|i| i.project_id.clone()));
+    let repository_id = norm_non_empty(p.repository_id)
+        .or(task_repo)
+        .or_else(|| linked_item.as_ref().and_then(|i| i.repository_id.clone()));
+    let session_id = norm_non_empty(p.session_id)
+        .or(task_session)
+        .or_else(|| linked_item.as_ref().and_then(|i| i.session_id.clone()));
+
+    let hints = vox_orchestrator::types::TaskEnqueueHints {
+        chat_session_id: session_id.clone(),
+        project_id: project_id.clone(),
+        repository_id: repository_id.clone(),
+        ..Default::default()
+    };
+    let new_task_id = match state
+        .orchestrator
+        .submit_task_with_agent(
+            description,
+            file_manifest,
+            Some(priority),
+            None,
+            None,
+            Some(hints),
+            session_id.clone(),
+            None,
+        )
+        .await
+    {
+        Ok(tid) => tid,
+        Err(e) => return ToolResult::<Value>::err(format!("retry submit failed: {e}")).to_json(),
+    };
+
+    let hopper_item_id = if let Some(item) = linked_item {
+        if let Err(e) = hopper
+            .set_orch_task_id(&item.item_id, Some(new_task_id.0))
+            .await
+        {
+            return ToolResult::<Value>::err(format!(
+                "task retried as {} but failed to relink hopper item {}: {e}",
+                new_task_id.0, item.item_id.0
+            ))
+            .to_json();
+        }
+        Some(item.item_id.0)
+    } else {
+        None
+    };
+
+    ToolResult::ok(serde_json::json!({
+        "ok": true,
+        "old_task_id": p.task_id,
+        "task_id": new_task_id.0,
+        "hopper_item_id": hopper_item_id,
+        "project_id": project_id,
+        "repository_id": repository_id,
+        "session_id": session_id,
+    }))
+    .to_json()
+}
+
+/// Edit a queued task's spec fields via `orch.edit_task` (`TASK-EXEC-04`).
+pub async fn task_edit_spec(state: &ServerState, p: TaskEditSpecRpcParams) -> String {
+    let mut params = serde_json::Map::new();
+    params.insert("task_id".to_string(), Value::from(p.task_id));
+
+    if let Some(desc) = p.description {
+        let trimmed = desc.trim();
+        if trimmed.is_empty() {
+            return ToolResult::<Value>::err("description must be non-empty").to_json();
+        }
+        params.insert(
+            "description".to_string(),
+            Value::String(trimmed.to_string()),
+        );
+    }
+    if p.clear_repository_id == Some(true) {
+        params.insert("repository_id".to_string(), Value::Null);
+    } else if let Some(repo) = p.repository_id {
+        let trimmed = repo.trim();
+        if trimmed.is_empty() {
+            params.insert("repository_id".to_string(), Value::Null);
+        } else {
+            params.insert(
+                "repository_id".to_string(),
+                Value::String(trimmed.to_string()),
+            );
+        }
+    }
+    if let Some(prio) = p.priority {
+        params.insert("priority".to_string(), Value::from(prio));
+    }
+    if let Some(ws) = p.write_files {
+        params.insert(
+            "write_files".to_string(),
+            Value::Array(ws.into_iter().map(Value::String).collect()),
+        );
+    }
+    if let Some(rs) = p.read_files {
+        params.insert(
+            "read_files".to_string(),
+            Value::Array(rs.into_iter().map(Value::String).collect()),
+        );
+    }
+    if let Some(deps) = p.depends_on {
+        params.insert(
+            "depends_on".to_string(),
+            Value::Array(deps.into_iter().map(Value::from).collect()),
+        );
+    }
+
+    let req = vox_foundation::protocol::DispatchRequest {
+        id: "mcp".to_string(),
+        method: orch_daemon_method::EDIT_TASK.to_string(),
+        params: Value::Object(params),
+        auth_token: None,
+        permission_mode: None,
+    };
+    let resp = vox_orchestrator::orch_daemon::dispatch_request(
+        &state.repository.repository_id,
+        Arc::clone(&state.orchestrator),
+        &req,
+    )
+    .await;
+    match resp.payload {
+        vox_foundation::protocol::DispatchPayload::Result { value } => {
+            ToolResult::ok(value).to_json()
+        }
+        vox_foundation::protocol::DispatchPayload::Error { message, .. } => {
+            ToolResult::<Value>::err(message).to_json()
+        }
+        other => {
+            ToolResult::<Value>::err(format!("unexpected dispatch payload: {other:?}")).to_json()
+        }
+    }
+}
+
+fn validate_worktree_rel_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("worktree_path must not be empty".to_string());
+    }
+    if trimmed.contains('\0') {
+        return Err("worktree_path must not contain null bytes".to_string());
+    }
+    let path = PathBuf::from(trimmed);
+    if path.is_absolute() {
+        return Err(format!(
+            "worktree_path '{trimmed}' must be relative to .vox/worktrees"
+        ));
+    }
+    let mut normalized = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::Normal(seg) => normalized.push(seg),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(format!(
+                    "worktree_path '{trimmed}' must not escape .vox/worktrees"
+                ));
+            }
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        return Err(format!(
+            "worktree_path '{trimmed}' must name a subdirectory"
+        ));
+    }
+    Ok(normalized)
+}
+
+fn validate_branch_name(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("branch must not be empty".to_string());
+    }
+    if trimmed == "@"
+        || trimmed.starts_with('-')
+        || trimmed.starts_with('.')
+        || trimmed.starts_with('/')
+        || trimmed.ends_with('.')
+        || trimmed.ends_with('/')
+        || trimmed.ends_with(".lock")
+        || trimmed.contains("..")
+        || trimmed.contains("//")
+        || trimmed.contains("@{")
+    {
+        return Err(format!("invalid branch name: '{trimmed}'"));
+    }
+    if trimmed.chars().any(|c| {
+        c.is_whitespace() || c.is_control() || matches!(c, '\\' | '~' | '^' | ':' | '?' | '*' | '[')
+    }) {
+        return Err(format!("invalid branch name: '{trimmed}'"));
+    }
+    for seg in trimmed.split('/') {
+        if seg.is_empty() || seg == "@" || seg.starts_with('.') || seg.ends_with(".lock") {
+            return Err(format!(
+                "invalid branch name segment '{seg}' in '{trimmed}'"
+            ));
+        }
+    }
+    Ok(trimmed.to_string())
+}
+
+struct ValidatedBatchChild {
+    name: String,
+    prompt: String,
+    rel_worktree: PathBuf,
+    branch: String,
+}
+
+fn validate_batch_children(
+    children: Vec<SubagentBatchChildInput>,
+) -> Result<Vec<ValidatedBatchChild>, String> {
+    if children.is_empty() {
+        return Err("children must not be empty".to_string());
+    }
+    let mut names = HashSet::new();
+    let mut worktrees = HashSet::new();
+    let mut branches = HashSet::new();
+    let mut out: Vec<ValidatedBatchChild> = Vec::with_capacity(children.len());
+    for child in children {
+        let name = child.name.trim().to_string();
+        if name.is_empty() {
+            return Err("child name must not be empty".to_string());
+        }
+        let prompt = child.prompt.trim().to_string();
+        if prompt.is_empty() {
+            return Err(format!("child '{name}' prompt must not be empty"));
+        }
+        let rel_worktree = validate_worktree_rel_path(&child.worktree_path)?;
+        let branch = validate_branch_name(&child.branch)?;
+        if !names.insert(name.clone()) {
+            return Err(format!("duplicate child name: '{name}'"));
+        }
+        if !worktrees.insert(rel_worktree.clone()) {
+            return Err(format!(
+                "duplicate child worktree_path: '{}'",
+                rel_worktree.display()
+            ));
+        }
+        for prev in &out {
+            if prev.rel_worktree.starts_with(&rel_worktree)
+                || rel_worktree.starts_with(&prev.rel_worktree)
+            {
+                return Err(format!(
+                    "overlapping nested worktree_path: '{}' overlaps '{}'",
+                    rel_worktree.display(),
+                    prev.rel_worktree.display()
+                ));
+            }
+        }
+        if !branches.insert(branch.clone()) {
+            return Err(format!("duplicate child branch: '{branch}'"));
+        }
+        out.push(ValidatedBatchChild {
+            name,
+            prompt,
+            rel_worktree,
+            branch,
+        });
+    }
+    Ok(out)
+}
+
+struct CreatedWorktree {
+    path: PathBuf,
+    branch: String,
+}
+
+fn ensure_no_symlink_escape(
+    base: &std::path::Path,
+    canon_base: &std::path::Path,
+    rel: &std::path::Path,
+) -> Result<(), String> {
+    let mut cur = base.to_path_buf();
+    for comp in rel.components() {
+        cur.push(comp);
+        match std::fs::symlink_metadata(&cur) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    return Err(format!(
+                        "worktree path component '{}' must not be a symlink",
+                        cur.display()
+                    ));
+                }
+                let canon = cur
+                    .canonicalize()
+                    .map_err(|e| format!("failed to canonicalize '{}': {e}", cur.display()))?;
+                if !canon.starts_with(canon_base) {
+                    return Err(format!(
+                        "worktree path '{}' escapes '{}'",
+                        cur.display(),
+                        canon_base.display()
+                    ));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+            Err(e) => {
+                return Err(format!(
+                    "failed to inspect worktree path '{}': {e}",
+                    cur.display()
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn rollback_worktrees(
+    state: &ServerState,
+    repo_root: &std::path::Path,
+    created: &[CreatedWorktree],
+    spawned_agents: &[vox_orchestrator::AgentId],
+) {
+    for &agent_id in spawned_agents.iter().rev() {
+        let _ = state.orchestrator.retire_agent(agent_id).await;
+    }
+    for prev in created.iter().rev() {
+        let _ = tokio::process::Command::new("git")
+            .arg("-C")
+            .arg(repo_root)
+            .args(["worktree", "remove", "--force", "--"])
+            .arg(&prev.path)
+            .output()
+            .await;
+        let _ = tokio::process::Command::new("git")
+            .arg("-C")
+            .arg(repo_root)
+            .args(["branch", "-D", "--", &prev.branch])
+            .output()
+            .await;
+    }
+}
+
+/// Spawn a batch of subagents, each with an isolated git worktree under `.vox/worktrees`
+/// (`SUBAGENT-02`). Fails closed on ReadOnly repos, invalid/duplicate specs, or non-git repos.
+pub async fn subagent_batch_spawn(state: &ServerState, p: SubagentBatchSpawnParams) -> String {
+    let eff = crate::effective_repo::active_effective_repo(state);
+    if eff.access_mode == vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly {
+        return ToolResult::<Value>::err(format!(
+            "READ_ONLY_REPO: repository '{}' (project: {:?}) is mounted read_only; subagent batch spawn denied",
+            eff.repository_id, eff.project_id
+        ))
+        .to_json();
+    }
+    let children = match validate_batch_children(p.children) {
+        Ok(c) => c,
+        Err(e) => return ToolResult::<Value>::err(e).to_json(),
+    };
+    if !eff.repo_root.join(".git").exists() {
+        return ToolResult::<Value>::err(format!(
+            "git repository required for isolated subagent worktrees (missing .git at '{}')",
+            eff.repo_root.display()
+        ))
+        .to_json();
+    }
+
+    let canon_root = match eff.repo_root.canonicalize() {
+        Ok(r) => r,
+        Err(e) => {
+            return ToolResult::<Value>::err(format!(
+                "failed to canonicalize repository root '{}': {e}",
+                eff.repo_root.display()
+            ))
+            .to_json();
+        }
+    };
+    if let Err(e) = ensure_no_symlink_escape(
+        &eff.repo_root,
+        &canon_root,
+        std::path::Path::new(".vox/worktrees"),
+    ) {
+        return ToolResult::<Value>::err(e).to_json();
+    }
+
+    let project_id = norm_non_empty(p.project_id).or(eff.project_id);
+    let repository_id = norm_non_empty(p.repository_id).unwrap_or(eff.repository_id);
+    let session_id = norm_non_empty(p.session_id);
+    let wt_base = eff.repo_root.join(".vox").join("worktrees");
+    if let Err(e) = std::fs::create_dir_all(&wt_base) {
+        return ToolResult::<Value>::err(format!(
+            "failed to create worktree base '{}': {e}",
+            wt_base.display()
+        ))
+        .to_json();
+    }
+    let canon_wt_base = match wt_base.canonicalize() {
+        Ok(b) if b.starts_with(&canon_root) => b,
+        Ok(b) => {
+            return ToolResult::<Value>::err(format!(
+                "worktree base '{}' escapes repository root '{}'",
+                b.display(),
+                canon_root.display()
+            ))
+            .to_json();
+        }
+        Err(e) => {
+            return ToolResult::<Value>::err(format!(
+                "failed to canonicalize worktree base '{}': {e}",
+                wt_base.display()
+            ))
+            .to_json();
+        }
+    };
+
+    let mut created_worktrees: Vec<CreatedWorktree> = Vec::new();
+    let mut spawned_agents: Vec<vox_orchestrator::AgentId> = Vec::new();
+    let mut results: Vec<Value> = Vec::with_capacity(children.len());
+
+    for child in children {
+        let wt_path = canon_wt_base.join(&child.rel_worktree);
+        if !wt_path.starts_with(&canon_wt_base) {
+            rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents).await;
+            return ToolResult::<Value>::err(format!(
+                "worktree_path '{}' escapes '{}'",
+                child.rel_worktree.display(),
+                canon_wt_base.display()
+            ))
+            .to_json();
+        }
+        if let Err(e) =
+            ensure_no_symlink_escape(&canon_wt_base, &canon_wt_base, &child.rel_worktree)
+        {
+            rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents).await;
+            return ToolResult::<Value>::err(e).to_json();
+        }
+        if wt_path.exists() {
+            rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents).await;
+            return ToolResult::<Value>::err(format!(
+                "worktree path already exists: '{}'",
+                wt_path.display()
+            ))
+            .to_json();
+        }
+        if let Some(parent) = wt_path.parent()
+            && let Err(e) = std::fs::create_dir_all(parent)
+        {
+            rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents).await;
+            return ToolResult::<Value>::err(format!(
+                "failed to create parent dir for worktree '{}': {e}",
+                wt_path.display()
+            ))
+            .to_json();
+        }
+
+        let output = match tokio::process::Command::new("git")
+            .arg("-C")
+            .arg(&eff.repo_root)
+            .args(["worktree", "add", "-b", &child.branch, "--"])
+            .arg(&wt_path)
+            .output()
+            .await
+        {
+            Ok(out) => out,
+            Err(e) => {
+                rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents)
+                    .await;
+                return ToolResult::<Value>::err(format!(
+                    "failed to invoke git worktree add for '{}': {e}",
+                    child.name
+                ))
+                .to_json();
+            }
+        };
+        if !output.status.success() {
+            rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents).await;
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            return ToolResult::<Value>::err(format!(
+                "git worktree add failed for '{}' (branch '{}'): {stderr}",
+                child.name, child.branch
+            ))
+            .to_json();
+        }
+        created_worktrees.push(CreatedWorktree {
+            path: wt_path.clone(),
+            branch: child.branch.clone(),
+        });
+
+        let agent_id = match state.orchestrator.spawn_agent(&child.name) {
+            Ok(id) => id,
+            Err(e) => {
+                rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents)
+                    .await;
+                return ToolResult::<Value>::err(format!(
+                    "failed to spawn agent '{}': {e}",
+                    child.name
+                ))
+                .to_json();
+            }
+        };
+        spawned_agents.push(agent_id);
+
+        let hints = vox_orchestrator::types::TaskEnqueueHints {
+            project_id: project_id.clone(),
+            repository_id: Some(repository_id.clone()),
+            chat_session_id: session_id.clone(),
+            ..Default::default()
+        };
+        let scoped_prompt = format!(
+            "[WORKTREE: {}] [BRANCH: {}]\n{}",
+            wt_path.display(),
+            child.branch,
+            child.prompt
+        );
+        let task_id = match state
+            .orchestrator
+            .submit_task_with_agent(
+                scoped_prompt,
+                vec![],
+                None,
+                Some(child.name.clone()),
+                None,
+                Some(hints),
+                session_id.clone(),
+                None,
+            )
+            .await
+        {
+            Ok(tid) => tid,
+            Err(e) => {
+                rollback_worktrees(state, &eff.repo_root, &created_worktrees, &spawned_agents)
+                    .await;
+                return ToolResult::<Value>::err(format!(
+                    "failed to submit task for child '{}': {e}",
+                    child.name
+                ))
+                .to_json();
+            }
+        };
+        let ctx_handle = state.orchestrator.context_handle();
+        if let Ok(ctx) = crate::sync_poison::poison_rw_write(ctx_handle.write(), "ctx") {
+            let meta = serde_json::json!({
+                "agent_id": agent_id.0,
+                "task_id": task_id.0,
+                "worktree_path": wt_path.to_string_lossy(),
+                "branch": child.branch,
+                "repository_id": repository_id,
+                "project_id": project_id,
+            })
+            .to_string();
+            ctx.set(
+                agent_id,
+                format!("subagent_worktree:{}", agent_id.0),
+                &meta,
+                0,
+            );
+        }
+
+        results.push(serde_json::json!({
+            "name": child.name,
+            "agent_id": agent_id.0,
+            "task_id": task_id.0,
+            "worktree_path": wt_path.to_string_lossy(),
+            "branch": child.branch,
+            "repository_id": repository_id,
+            "project_id": project_id,
+            "lifecycle": "running",
+        }));
+    }
+
+    ToolResult::ok(serde_json::json!({ "children": results })).to_json()
+}
+
 pub fn api_v2_router() -> Router<GatewayState> {
     Router::new()
         .route("/hopper/list", get(get_hopper_list))
@@ -1200,6 +2197,7 @@ mod tests {
                     priority: Some(2),
                     project_id: Some("proj-a".into()),
                     repository_id: Some("repo-b".into()),
+                    dispatch_mode: None,
                 },
             )
             .await,
@@ -1272,6 +2270,7 @@ mod tests {
                     priority: None,
                     project_id: None,
                     repository_id: None,
+                    dispatch_mode: None,
                 },
             )
             .await,
@@ -1341,6 +2340,7 @@ mod tests {
                     priority: None,
                     project_id: None,
                     repository_id: None,
+                    dispatch_mode: None,
                 },
             )
             .await,
@@ -1631,7 +2631,11 @@ mod tests {
                 State(gs.clone()),
                 peer(),
                 HeaderMap::new(),
-                Query(LimitQuery { limit: Some(10) }),
+                Query(LimitQuery {
+                    limit: Some(10),
+                    project_id: None,
+                    repository_id: None,
+                }),
             )
             .await,
         )
@@ -1682,6 +2686,9 @@ mod tests {
                     agent_id: Some("A1".into()),
                     kind: None,
                     session_id: None,
+                    project_id: None,
+                    repository_id: None,
+                    task_id: None,
                     limit: Some(10),
                     before_id: None,
                 }),
@@ -1696,6 +2703,54 @@ mod tests {
             .map(|r| r["ts_ms"].as_i64().unwrap())
             .collect();
         assert_eq!(ts, vec![3, 1]);
+    }
+
+    #[tokio::test]
+    async fn activity_route_filters_project_repo_task_and_exposes_cost() {
+        let (gs, db) = gateway_with_memory_db().await;
+        db.insert_activity_log_row(
+            10,
+            Some("A1"),
+            None,
+            "CostIncurred",
+            "hit",
+            r#"{"CostIncurred":{"cost_usd":0.15,"project_id":"p1","repository_id":"r1","task_id":42}}"#,
+        )
+        .await
+        .unwrap();
+        db.insert_activity_log_row(
+            20,
+            Some("A1"),
+            None,
+            "CostIncurred",
+            "miss",
+            r#"{"CostIncurred":{"cost_usd":0.99,"project_id":"p2","repository_id":"r1","task_id":42}}"#,
+        )
+        .await
+        .unwrap();
+        let out = body(
+            get_activity(
+                State(gs),
+                peer(),
+                HeaderMap::new(),
+                Query(ActivityQuery {
+                    agent_id: None,
+                    kind: None,
+                    session_id: None,
+                    project_id: Some("p1".into()),
+                    repository_id: Some("r1".into()),
+                    task_id: Some("42".into()),
+                    limit: Some(10),
+                    before_id: None,
+                }),
+            )
+            .await,
+        )
+        .await;
+        let rows = out["data"].as_array().unwrap_or_else(|| panic!("{out}"));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["ts_ms"], 10);
+        assert_eq!(rows[0]["cost_usd"], 0.15);
     }
 
     #[tokio::test]
@@ -1795,5 +2850,663 @@ mod tests {
             approvals_resp["data"]["approvals"].is_array(),
             "{approvals_resp}"
         );
+    }
+
+    #[tokio::test]
+    async fn hopper_submit_backlog_run_now_and_dispatch_link_orch_task() {
+        let (gs, _db) = gateway_with_memory_db().await;
+        let state = gs.server_state();
+
+        // 1. Backlog default stays in inbox with backlog_not_dispatched.
+        let backlog_raw = hopper_submit(
+            state,
+            HopperSubmitParams {
+                intent: "Backlog task".into(),
+                affinity: vec![],
+                session_id: Some("sess-758".into()),
+                priority: Some(1),
+                project_id: None,
+                repository_id: None,
+                dispatch_mode: None,
+            },
+        )
+        .await;
+        let backlog: Value = serde_json::from_str(&backlog_raw).expect("json");
+        assert_eq!(backlog["success"], true, "{backlog}");
+        assert_eq!(backlog["data"]["state"], "inbox");
+        assert_eq!(backlog["data"]["queue_reason"], "backlog_not_dispatched");
+        assert!(backlog["data"]["orch_task_id"].is_null());
+        let backlog_id = backlog["data"]["item_id"].as_str().unwrap().to_string();
+
+        // 2. Explicit hopper_dispatch promotes backlog item into Orchestrator.
+        let dispatched_raw = hopper_dispatch(
+            state,
+            HopperItemParams {
+                item_id: backlog_id.clone(),
+            },
+        )
+        .await;
+        let dispatched: Value = serde_json::from_str(&dispatched_raw).expect("json");
+        assert_eq!(dispatched["success"], true, "{dispatched}");
+        assert_eq!(dispatched["data"]["state"], "assigned");
+        assert_eq!(dispatched["data"]["queue_reason"], "running");
+        assert!(dispatched["data"]["orch_task_id"].as_u64().is_some());
+
+        // 3. run_now dispatches immediately on submit.
+        let now_raw = hopper_submit(
+            state,
+            HopperSubmitParams {
+                intent: "Immediate task".into(),
+                affinity: vec![],
+                session_id: Some("sess-758".into()),
+                priority: Some(2),
+                project_id: None,
+                repository_id: None,
+                dispatch_mode: Some("run_now".into()),
+            },
+        )
+        .await;
+        let now: Value = serde_json::from_str(&now_raw).expect("json");
+        assert_eq!(now["success"], true, "{now}");
+        assert_eq!(now["data"]["state"], "assigned");
+        assert_eq!(now["data"]["queue_reason"], "running");
+        assert!(now["data"]["orch_task_id"].as_u64().is_some());
+    }
+
+    #[tokio::test]
+    async fn subagent_batch_spawn_rejects_readonly_repo() {
+        let state = ServerState::new_test().await;
+        let ro_ctx = crate::effective_repo::EffectiveRepoContext {
+            project_id: Some("proj-ro".into()),
+            repository_id: "repo-ro".into(),
+            repo_root: state.repository.root.clone(),
+            access_mode: vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        let out = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .scope(
+                ro_ctx,
+                subagent_batch_spawn(
+                    &state,
+                    SubagentBatchSpawnParams {
+                        children: vec![SubagentBatchChildInput {
+                            name: "child-a".into(),
+                            prompt: "do work".into(),
+                            worktree_path: "wt-a".into(),
+                            branch: "feat/a".into(),
+                        }],
+                        project_id: None,
+                        repository_id: None,
+                        session_id: None,
+                    },
+                ),
+            )
+            .await;
+        let json = tool_json(&out);
+        assert_eq!(json["success"], false, "{json}");
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("READ_ONLY_REPO"),
+            "{json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn subagent_batch_spawn_rejects_duplicates_traversal_and_bad_branch() {
+        let err_empty = validate_batch_children(vec![])
+            .err()
+            .expect("empty rejected");
+        assert!(err_empty.contains("empty"), "{err_empty}");
+
+        let err_dup = validate_batch_children(vec![
+            SubagentBatchChildInput {
+                name: "dup".into(),
+                prompt: "p1".into(),
+                worktree_path: "wt-1".into(),
+                branch: "b-1".into(),
+            },
+            SubagentBatchChildInput {
+                name: "dup".into(),
+                prompt: "p2".into(),
+                worktree_path: "wt-2".into(),
+                branch: "b-2".into(),
+            },
+        ])
+        .err()
+        .expect("dup name rejected");
+        assert!(err_dup.contains("duplicate"), "{err_dup}");
+
+        let err_trav = validate_batch_children(vec![SubagentBatchChildInput {
+            name: "a".into(),
+            prompt: "p".into(),
+            worktree_path: "../escape".into(),
+            branch: "b-1".into(),
+        }])
+        .err()
+        .expect("traversal rejected");
+        assert!(err_trav.contains("escape"), "{err_trav}");
+
+        let err_abs = validate_batch_children(vec![SubagentBatchChildInput {
+            name: "a".into(),
+            prompt: "p".into(),
+            worktree_path: "/tmp/escape".into(),
+            branch: "b-1".into(),
+        }])
+        .err()
+        .expect("absolute path rejected");
+        assert!(err_abs.contains("relative"), "{err_abs}");
+
+        for bad_branch in [
+            "-flag",
+            "a..b",
+            "bad branch",
+            "foo.lock",
+            "a/.hidden",
+            "a/foo.lock",
+            "@",
+            "a/@",
+            "a//b",
+            "a/",
+            "/a",
+        ] {
+            assert!(
+                validate_branch_name(bad_branch).is_err(),
+                "expected branch '{bad_branch}' to be rejected"
+            );
+        }
+
+        let err_nested = validate_batch_children(vec![
+            SubagentBatchChildInput {
+                name: "parent".into(),
+                prompt: "p1".into(),
+                worktree_path: "wt-a".into(),
+                branch: "feat/parent".into(),
+            },
+            SubagentBatchChildInput {
+                name: "child".into(),
+                prompt: "p2".into(),
+                worktree_path: "wt-a/sub".into(),
+                branch: "feat/child".into(),
+            },
+        ])
+        .err()
+        .expect("nested worktree rejected");
+        assert!(err_nested.contains("overlapping nested"), "{err_nested}");
+    }
+
+    #[tokio::test]
+    async fn hopper_submit_run_now_rejected_on_readonly_repo() {
+        let (gs, _db) = gateway_with_memory_db().await;
+        let state = gs.server_state();
+        let ro_ctx = crate::effective_repo::EffectiveRepoContext {
+            project_id: Some("proj-ro".into()),
+            repository_id: "repo-ro".into(),
+            repo_root: state.repository.root.clone(),
+            access_mode: vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        let out = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .scope(
+                ro_ctx,
+                hopper_submit(
+                    state,
+                    HopperSubmitParams {
+                        intent: "should be denied".into(),
+                        affinity: vec![],
+                        session_id: None,
+                        priority: None,
+                        project_id: None,
+                        repository_id: None,
+                        dispatch_mode: Some("run_now".into()),
+                    },
+                ),
+            )
+            .await;
+        let json = tool_json(&out);
+        assert_eq!(json["success"], false, "{json}");
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("READ_ONLY_REPO"),
+            "{json}"
+        );
+        assert!(
+            hopper_for(state).inbox().await.is_empty(),
+            "rejected run_now must not persist a hopper item"
+        );
+        let ro_check = crate::effective_repo::EffectiveRepoContext {
+            project_id: Some("proj-ro".into()),
+            repository_id: "repo-ro".into(),
+            repo_root: state.repository.root.clone(),
+            access_mode: vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        assert!(
+            crate::effective_repo::check_readonly_denial(
+                "vox_hopper_dispatch",
+                &serde_json::json!({}),
+                &ro_check,
+            )
+            .is_some(),
+            "vox_hopper_dispatch must be denied on ReadOnly binding"
+        );
+        assert!(
+            crate::effective_repo::check_readonly_denial(
+                "vox_hopper_submit",
+                &serde_json::json!({ "dispatch_mode": "run_now" }),
+                &ro_check,
+            )
+            .is_some(),
+            "vox_hopper_submit(run_now) must be denied on ReadOnly binding"
+        );
+        assert!(
+            crate::effective_repo::check_readonly_denial(
+                "vox_hopper_submit",
+                &serde_json::json!({ "dispatch_mode": "backlog" }),
+                &ro_check,
+            )
+            .is_none(),
+            "vox_hopper_submit(backlog) must stay allowed on ReadOnly binding"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn subagent_batch_spawn_rejects_symlink_escape() {
+        let repo = tempfile::tempdir().expect("repo");
+        let outside = tempfile::tempdir().expect("outside");
+        let init = std::process::Command::new("git")
+            .arg("init")
+            .arg(repo.path())
+            .output()
+            .expect("git init");
+        assert!(init.status.success());
+        let vox_dir = repo.path().join(".vox");
+        std::fs::create_dir_all(&vox_dir).expect("mkdir .vox");
+        std::os::unix::fs::symlink(outside.path(), vox_dir.join("worktrees"))
+            .expect("symlink worktrees");
+
+        let state = ServerState::new_test().await;
+        let ctx = crate::effective_repo::EffectiveRepoContext {
+            project_id: None,
+            repository_id: "repo-sym".into(),
+            repo_root: repo.path().to_path_buf(),
+            access_mode:
+                vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        let out = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .scope(
+                ctx,
+                subagent_batch_spawn(
+                    &state,
+                    SubagentBatchSpawnParams {
+                        children: vec![SubagentBatchChildInput {
+                            name: "escape".into(),
+                            prompt: "do work".into(),
+                            worktree_path: "wt-a".into(),
+                            branch: "feat/a".into(),
+                        }],
+                        project_id: None,
+                        repository_id: None,
+                        session_id: None,
+                    },
+                ),
+            )
+            .await;
+        let json = tool_json(&out);
+        assert_eq!(json["success"], false, "{json}");
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("symlink"),
+            "{json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn subagent_batch_spawn_rolls_back_branch_and_agent_on_failure() {
+        let repo = tempfile::tempdir().expect("repo");
+        assert!(
+            std::process::Command::new("git")
+                .args(["init"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git init")
+                .status
+                .success()
+        );
+        std::fs::write(repo.path().join("README.md"), "init\n").expect("write");
+        assert!(
+            std::process::Command::new("git")
+                .args(["config", "user.email", "test@example.com"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git email")
+                .status
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["config", "user.name", "Test"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git name")
+                .status
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["add", "README.md"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git add")
+                .status
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["commit", "-m", "init"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git commit")
+                .status
+                .success()
+        );
+        // Pre-create branch for child 2 so its `git worktree add -b feat/b` fails.
+        assert!(
+            std::process::Command::new("git")
+                .args(["branch", "feat/b"])
+                .current_dir(repo.path())
+                .output()
+                .expect("git branch")
+                .status
+                .success()
+        );
+
+        let state = ServerState::new_test().await;
+        let agents_before = state.orchestrator.agent_ids().len();
+        let ctx = crate::effective_repo::EffectiveRepoContext {
+            project_id: Some("p-rb".into()),
+            repository_id: "repo-rb".into(),
+            repo_root: repo.path().to_path_buf(),
+            access_mode:
+                vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        let out = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .scope(
+                ctx,
+                subagent_batch_spawn(
+                    &state,
+                    SubagentBatchSpawnParams {
+                        children: vec![
+                            SubagentBatchChildInput {
+                                name: "child-ok".into(),
+                                prompt: "first".into(),
+                                worktree_path: "wt-ok".into(),
+                                branch: "feat/ok".into(),
+                            },
+                            SubagentBatchChildInput {
+                                name: "child-fail".into(),
+                                prompt: "second".into(),
+                                worktree_path: "wt-fail".into(),
+                                branch: "feat/b".into(),
+                            },
+                        ],
+                        project_id: None,
+                        repository_id: None,
+                        session_id: None,
+                    },
+                ),
+            )
+            .await;
+        let json = tool_json(&out);
+        assert_eq!(json["success"], false, "{json}");
+        assert!(!repo.path().join(".vox/worktrees/wt-ok").exists());
+        let branch_check = std::process::Command::new("git")
+            .args(["show-ref", "--verify", "refs/heads/feat/ok"])
+            .current_dir(repo.path())
+            .output()
+            .expect("show-ref");
+        assert!(
+            !branch_check.status.success(),
+            "rollback must delete branch feat/ok"
+        );
+        assert_eq!(
+            state.orchestrator.agent_ids().len(),
+            agents_before,
+            "rollback must retire spawned agents"
+        );
+    }
+
+    #[tokio::test]
+    async fn subagent_batch_spawn_rejects_non_git_repo() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = ServerState::new_test().await;
+        let ctx = crate::effective_repo::EffectiveRepoContext {
+            project_id: None,
+            repository_id: "repo-nogit".into(),
+            repo_root: dir.path().to_path_buf(),
+            access_mode:
+                vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+            scoped_instructions: String::new(),
+            pinned_kb_shards: vec![],
+        };
+        let out = crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .scope(
+                ctx,
+                subagent_batch_spawn(
+                    &state,
+                    SubagentBatchSpawnParams {
+                        children: vec![SubagentBatchChildInput {
+                            name: "child-a".into(),
+                            prompt: "do work".into(),
+                            worktree_path: "wt-a".into(),
+                            branch: "feat/a".into(),
+                        }],
+                        project_id: None,
+                        repository_id: None,
+                        session_id: None,
+                    },
+                ),
+            )
+            .await;
+        let json = tool_json(&out);
+        assert_eq!(json["success"], false, "{json}");
+        assert!(
+            json["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("git repository required"),
+            "{json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn shared_hopper_roundtrip_and_task_edit_retry() {
+        let (gs, _db) = gateway_with_memory_db().await;
+        let state = gs.server_state();
+        let orch_hopper = state.orchestrator.hopper();
+        let submitted = tool_json(
+            &hopper_submit(
+                state,
+                HopperSubmitParams {
+                    intent: "Shared hopper task".into(),
+                    affinity: vec![],
+                    session_id: Some("sess-shared".into()),
+                    priority: Some(1),
+                    project_id: None,
+                    repository_id: None,
+                    dispatch_mode: Some("run_now".into()),
+                },
+            )
+            .await,
+        );
+        assert_eq!(submitted["success"], true, "{submitted}");
+        let item_id = submitted["data"]["item_id"].as_str().unwrap().to_string();
+        let orig_task_id = submitted["data"]["orch_task_id"]
+            .as_u64()
+            .expect("orch_task_id");
+
+        // Same runtime hopper instance sees the submitted item directly.
+        assert!(
+            orch_hopper
+                .assigned()
+                .await
+                .iter()
+                .any(|i| i.item_id.0 == item_id && i.orch_task_id == Some(orig_task_id))
+        );
+
+        let edited = tool_json(
+            &task_edit_spec(
+                state,
+                TaskEditSpecRpcParams {
+                    task_id: orig_task_id,
+                    description: Some("Updated spec".into()),
+                    repository_id: Some("repo-s2".into()),
+                    clear_repository_id: None,
+                    priority: Some(2),
+                    write_files: Some(vec!["src/a.rs".into()]),
+                    read_files: Some(vec!["src/b.rs".into()]),
+                    depends_on: Some(vec![]),
+                },
+            )
+            .await,
+        );
+        assert_eq!(edited["success"], true, "{edited}");
+
+        let task_after = state
+            .orchestrator
+            .all_tasks()
+            .into_iter()
+            .find(|t| t.id.0 == orig_task_id)
+            .expect("task present");
+        assert_eq!(task_after.description, "Updated spec");
+        assert_eq!(task_after.repository_id.as_deref(), Some("repo-s2"));
+        assert_eq!(
+            task_after.priority,
+            vox_orchestrator::types::TaskPriority::Urgent
+        );
+        assert_eq!(task_after.file_manifest.len(), 2);
+
+        let retried = tool_json(
+            &task_retry(
+                state,
+                TaskRetryRpcParams {
+                    task_id: orig_task_id,
+                    project_id: None,
+                    repository_id: None,
+                    session_id: None,
+                },
+            )
+            .await,
+        );
+        assert_eq!(retried["success"], true, "{retried}");
+        let new_task_id = retried["data"]["task_id"].as_u64().expect("new task_id");
+        assert_ne!(new_task_id, orig_task_id);
+        assert_eq!(retried["data"]["hopper_item_id"], item_id);
+        assert!(
+            orch_hopper
+                .assigned()
+                .await
+                .iter()
+                .any(|i| i.item_id.0 == item_id && i.orch_task_id == Some(new_task_id))
+        );
+    }
+
+    #[test]
+    fn filter_gui_run_rows_by_scope_isolates_project_and_repo() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let alpha_root = tmp.path().join("alpha");
+        let beta_root = tmp.path().join("beta");
+        std::fs::create_dir_all(alpha_root.join(".git")).expect("alpha git");
+        std::fs::create_dir_all(beta_root.join(".git")).expect("beta git");
+        let store = vox_repository::ProjectCapsuleStore::for_workspace_root(tmp.path());
+        store
+            .save(&vox_repository::CapsuleManifestRecord {
+                project_id: "proj-alpha".into(),
+                slug: "alpha".into(),
+                display_name: "Alpha".into(),
+                priority_tier: "foreground_interactive".into(),
+                repo_bindings: vec![vox_repository::RepoBindingRecord {
+                    repository_id: "repo-alpha".into(),
+                    root_path: alpha_root.clone(),
+                    access_mode: "workspace_isolated".into(),
+                    integration_bookmark: "main".into(),
+                    verification_cmd: None,
+                }],
+                scoped_instructions: String::new(),
+                pinned_kb_shards: Vec::new(),
+                protected_bookmarks: vec!["main".into()],
+                created_at_ms: 1,
+                archived: false,
+            })
+            .expect("save alpha");
+        let mk_row = |id: &str, repo: Option<&str>, wt: Option<&str>| vox_db::AgentRunRow {
+            run_id: id.into(),
+            workflow_name: "build".into(),
+            command: None,
+            repo: repo.map(str::to_string),
+            worktree: wt.map(str::to_string),
+            model: None,
+            status: "completed".into(),
+            planned_steps: 1,
+            completed_steps: 1,
+            cost_usd: 0.0,
+            tokens_in: 0,
+            tokens_out: 0,
+            logs_ref: None,
+            artifacts_json: "[]".into(),
+            approval_ref: None,
+            started_at_ms: 0,
+            updated_at_ms: 0,
+            completed_at_ms: None,
+            last_error: None,
+        };
+        let rows = vec![
+            mk_row("r-alpha-id", Some("repo-alpha"), None),
+            mk_row(
+                "r-alpha-wt",
+                None,
+                Some(&alpha_root.join(".vox/worktrees/w1").to_string_lossy()),
+            ),
+            mk_row(
+                "r-alpha-prefix-collision",
+                None,
+                Some(&tmp.path().join("alpha2/worktree").to_string_lossy()),
+            ),
+            mk_row(
+                "r-alpha-traversal",
+                None,
+                Some(&alpha_root.join(".vox/../../alpha2/wt").to_string_lossy()),
+            ),
+            mk_row("r-beta", Some("repo-beta"), None),
+        ];
+        let unscoped = filter_gui_run_rows_by_scope(rows.clone(), Some(tmp.path()), None, None);
+        assert_eq!(unscoped.len(), 5);
+        let alpha_only =
+            filter_gui_run_rows_by_scope(rows.clone(), Some(tmp.path()), Some("proj-alpha"), None);
+        let ids: Vec<&str> = alpha_only.iter().map(|r| r.run_id.as_str()).collect();
+        assert_eq!(ids, vec!["r-alpha-id", "r-alpha-wt"]);
+        let missing_proj =
+            filter_gui_run_rows_by_scope(rows.clone(), Some(tmp.path()), Some("no-such"), None);
+        assert!(missing_proj.is_empty());
+        let unbound = filter_gui_run_rows_by_scope(
+            rows,
+            Some(tmp.path()),
+            Some("proj-alpha"),
+            Some("repo-beta"),
+        );
+        assert!(unbound.is_empty());
     }
 }

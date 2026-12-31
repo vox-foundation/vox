@@ -286,7 +286,10 @@ fn gather_doc_candidates(dir: &Path, repo_root: &Path, out: &mut Vec<String>) {
             .unwrap_or(p)
             .to_string_lossy()
             .replace('\\', "/");
-        if rel.contains("/archive/") || rel.ends_with(".generated.md") {
+        if rel.contains("/archive/")
+            || rel.starts_with("docs/i18n/")
+            || rel.ends_with(".generated.md")
+        {
             continue;
         }
         out.push(rel);

@@ -158,6 +158,23 @@ impl AgentQueue {
         self.tasks.iter_mut().find(|t| t.id == task_id)
     }
 
+    /// If no task is currently `in_progress` and `task_id` is in `self.tasks`,
+    /// promote `task_id` to `in_progress` so `complete_task_with_attestation` can finalize it.
+    pub fn promote_queued_if_idle(&mut self, task_id: TaskId) -> bool {
+        if self.in_progress.is_some() {
+            return false;
+        }
+        if let Some(mut task) = self.take_queued(task_id) {
+            task.status = TaskStatus::InProgress;
+            task.start();
+            self.in_progress = Some(task);
+            self.last_active = std::time::Instant::now();
+            true
+        } else {
+            false
+        }
+    }
+
     /// Hold a task as in-progress for Populi remote execution without dequeuing from [`Self::tasks`].
     ///
     /// Fails when another task is already in progress for this agent.

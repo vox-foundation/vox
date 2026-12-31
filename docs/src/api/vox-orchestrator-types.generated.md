@@ -43,12 +43,15 @@ here instead of pulling in the full orchestrator.
 | `concilium` | — |
 | `gsd` | — |
 | `merge_outcome` | — |
+| `pity_types` | — |
 | `pricing` | — |
+| `project_capsule` | — |
 | `routing_values` | — |
 | `socrates_policy` | — |
 | `task_priority` | — |
 | `trust` | — |
 | `vcs_capability` | — |
+| `workspace_context` | — |
 
 ### Structs
 
@@ -110,12 +113,12 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `HuggingFaceDedicatedEndpoint` | `pub struct HuggingFaceDedicatedEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L54-L58`](../../../crates/vox-orchestrator-types/src/lib.rs#L54-L58) | Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL. |
-| `struct` | `HuggingFaceRouterEndpoint` | `pub struct HuggingFaceRouterEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L62-L66`](../../../crates/vox-orchestrator-types/src/lib.rs#L62-L66) | Resolved router endpoint for chat; bearer token is optional for some public models but usually required. |
-| `enum` | `ChatRouteBackend` | `pub enum ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L71-L85`](../../../crates/vox-orchestrator-types/src/lib.rs#L71-L85) | Normalized HTTP/backend lane for chat route telemetry. |
-| `enum` | `ChatProviderRouteKind` | `pub enum ChatProviderRouteKind` | [`crates/vox-orchestrator-types/src/lib.rs#L90-L107`](../../../crates/vox-orchestrator-types/src/lib.rs#L90-L107) | Resolved high-level route before HTTP client configuration. |
-| `fn` | `route_backend_for_chat_route` | `pub fn route_backend_for_chat_route(route: &ChatProviderRouteKind) -> ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L110-L128`](../../../crates/vox-orchestrator-types/src/lib.rs#L110-L128) | — |
-| `fn` | `backend_telemetry_labels` | `pub fn backend_telemetry_labels(backend: ChatRouteBackend) -> (&'static str, &'static str)` | [`crates/vox-orchestrator-types/src/lib.rs#L131-L141`](../../../crates/vox-orchestrator-types/src/lib.rs#L131-L141) | — |
+| `struct` | `HuggingFaceDedicatedEndpoint` | `pub struct HuggingFaceDedicatedEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L66-L70`](../../../crates/vox-orchestrator-types/src/lib.rs#L66-L70) | Pinned **Inference Endpoint** (dedicated deployment) with an explicit OpenAI-compatible chat URL. |
+| `struct` | `HuggingFaceRouterEndpoint` | `pub struct HuggingFaceRouterEndpoint` | [`crates/vox-orchestrator-types/src/lib.rs#L74-L78`](../../../crates/vox-orchestrator-types/src/lib.rs#L74-L78) | Resolved router endpoint for chat; bearer token is optional for some public models but usually required. |
+| `enum` | `ChatRouteBackend` | `pub enum ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L83-L97`](../../../crates/vox-orchestrator-types/src/lib.rs#L83-L97) | Normalized HTTP/backend lane for chat route telemetry. |
+| `enum` | `ChatProviderRouteKind` | `pub enum ChatProviderRouteKind` | [`crates/vox-orchestrator-types/src/lib.rs#L102-L119`](../../../crates/vox-orchestrator-types/src/lib.rs#L102-L119) | Resolved high-level route before HTTP client configuration. |
+| `fn` | `route_backend_for_chat_route` | `pub fn route_backend_for_chat_route(route: &ChatProviderRouteKind) -> ChatRouteBackend` | [`crates/vox-orchestrator-types/src/lib.rs#L122-L140`](../../../crates/vox-orchestrator-types/src/lib.rs#L122-L140) | — |
+| `fn` | `backend_telemetry_labels` | `pub fn backend_telemetry_labels(backend: ChatRouteBackend) -> (&'static str, &'static str)` | [`crates/vox-orchestrator-types/src/lib.rs#L143-L153`](../../../crates/vox-orchestrator-types/src/lib.rs#L143-L153) | — |
 | `enum` | `clutch::QualityLevel` | `pub enum QualityLevel` | [`crates/vox-orchestrator-types/src/clutch.rs#L6-L11`](../../../crates/vox-orchestrator-types/src/clutch.rs#L6-L11) | — |
 | `fn` | `clutch::to_cost_preference` | `pub fn to_cost_preference(self) -> CostPreference` | [`crates/vox-orchestrator-types/src/clutch.rs#L20-L26`](../../../crates/vox-orchestrator-types/src/clutch.rs#L20-L26) | Map quality level to a cost preference for model selection.  - `Flash` resolves to [`CostPreference::Economy`]. - `Balanced` resolves to [`CostPreference::Balanced`] (`MODE-02`). - `Premium` resolves to [`CostPreference::Performance`]. |
 | `enum` | `clutch::BudgetAggressiveness` | `pub enum BudgetAggressiveness` | [`crates/vox-orchestrator-types/src/clutch.rs#L31-L35`](../../../crates/vox-orchestrator-types/src/clutch.rs#L31-L35) | Budget-gate aggressiveness selected by the clutch. |
@@ -124,6 +127,10 @@ graph {
 | `enum` | `clutch::ClutchProfile` | `pub enum ClutchProfile` | [`crates/vox-orchestrator-types/src/clutch.rs#L64-L70`](../../../crates/vox-orchestrator-types/src/clutch.rs#L64-L70) | User-facing "how much gas" control. Single SSOT for the four detents. |
 | `fn` | `clutch::from_label` | `pub fn from_label(label: &str) -> Option<Self>` | [`crates/vox-orchestrator-types/src/clutch.rs#L77-L85`](../../../crates/vox-orchestrator-types/src/clutch.rs#L77-L85) | Parse a GUI-supplied label into a profile. Case-insensitive; matches `lib/driveConsole.ts` `ClutchId` exactly (`free`\|`efficiency`\|`balanced`\|`genius`). Unknown labels return `None`. |
 | `fn` | `clutch::resolve` | `pub fn resolve(self) -> ResolvedClutch` | [`crates/vox-orchestrator-types/src/clutch.rs#L88-L127`](../../../crates/vox-orchestrator-types/src/clutch.rs#L88-L127) | — |
+| `enum` | `clutch::HybridClutchMode` | `pub enum HybridClutchMode` | [`crates/vox-orchestrator-types/src/clutch.rs#L134-L140`](../../../crates/vox-orchestrator-types/src/clutch.rs#L134-L140) | Unified hybrid local-LAN / cloud routing mode reconciling user Clutch knobs with [`ClutchProfile`] and privacy/fallback policies. |
+| `struct` | `clutch::ClutchRoutingPolicy` | `pub struct ClutchRoutingPolicy` | [`crates/vox-orchestrator-types/src/clutch.rs#L145-L151`](../../../crates/vox-orchestrator-types/src/clutch.rs#L145-L151) | Queue/wait thresholds controlling when a reachable-but-busy LAN GPU peer holds work locally versus bursting to cloud APIs (e.g. OpenRouter). |
+| `fn` | `clutch::from_clutch_profile` | `pub fn from_clutch_profile(profile: ClutchProfile, local_only: bool) -> Self` | [`crates/vox-orchestrator-types/src/clutch.rs#L156-L196`](../../../crates/vox-orchestrator-types/src/clutch.rs#L156-L196) | Derive the hybrid routing policy from a [`ClutchProfile`] and privacy flag. |
+| `fn` | `clutch::should_burst_to_cloud` | `pub fn should_burst_to_cloud(` | [`crates/vox-orchestrator-types/src/clutch.rs#L201`](../../../crates/vox-orchestrator-types/src/clutch.rs#L201) | Return `true` when the request should burst to cloud APIs given live local reachability, queue depth, and time already waited for local capacity. |
 | `enum` | `concilium::ComputeTier` | `pub enum ComputeTier` | [`crates/vox-orchestrator-types/src/concilium.rs#L12-L22`](../../../crates/vox-orchestrator-types/src/concilium.rs#L12-L22) | Hybrid compute execution tier where a swarm worker is placed (`CONC-01`). |
 | `fn` | `concilium::as_str` | `pub const fn as_str(self) -> &'static str` | [`crates/vox-orchestrator-types/src/concilium.rs#L26-L33`](../../../crates/vox-orchestrator-types/src/concilium.rs#L26-L33) | — |
 | `enum` | `concilium::SwarmWorkspaceMode` | `pub enum SwarmWorkspaceMode` | [`crates/vox-orchestrator-types/src/concilium.rs#L39-L47`](../../../crates/vox-orchestrator-types/src/concilium.rs#L39-L47) | Workspace isolation mode for a swarm worker (`CONC-01`, `CONC-03`). |
@@ -151,8 +158,4 @@ graph {
 | `enum` | `gsd::GsdPhaseStatus` | `pub enum GsdPhaseStatus` | [`crates/vox-orchestrator-types/src/gsd.rs#L39-L48`](../../../crates/vox-orchestrator-types/src/gsd.rs#L39-L48) | Lifecycle state of a single GSD roadmap phase. |
 | `fn` | `gsd::as_str` | `pub const fn as_str(self) -> &'static str` | [`crates/vox-orchestrator-types/src/gsd.rs#L52-L62`](../../../crates/vox-orchestrator-types/src/gsd.rs#L52-L62) | — |
 | `fn` | `gsd::from_db_str` | `pub fn from_db_str(s: &str) -> Self` | [`crates/vox-orchestrator-types/src/gsd.rs#L65-L75`](../../../crates/vox-orchestrator-types/src/gsd.rs#L65-L75) | — |
-| `enum` | `gsd::GsdDocumentKind` | `pub enum GsdDocumentKind` | [`crates/vox-orchestrator-types/src/gsd.rs#L81-L95`](../../../crates/vox-orchestrator-types/src/gsd.rs#L81-L95) | Kind of markdown or state artifact stored under `.planning/` and indexed in VoxDb CAS. |
-| `fn` | `gsd::as_str` | `pub const fn as_str(self) -> &'static str` | [`crates/vox-orchestrator-types/src/gsd.rs#L99-L114`](../../../crates/vox-orchestrator-types/src/gsd.rs#L99-L114) | — |
-| `fn` | `gsd::from_db_str` | `pub fn from_db_str(s: &str) -> Self` | [`crates/vox-orchestrator-types/src/gsd.rs#L117-L132`](../../../crates/vox-orchestrator-types/src/gsd.rs#L117-L132) | — |
-| `struct` | `gsd::GsdMilestone` | `pub struct GsdMilestone` | [`crates/vox-orchestrator-types/src/gsd.rs#L137-L147`](../../../crates/vox-orchestrator-types/src/gsd.rs#L137-L147) | Milestone metadata persisted across `.planning/` and `gsd_milestones`. |
 

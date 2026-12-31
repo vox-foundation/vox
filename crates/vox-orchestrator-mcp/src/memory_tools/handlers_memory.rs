@@ -24,9 +24,25 @@ const REM_MEMORY_KG_QUERY: &str =
     "Check Turso connectivity, vox-db migrations, and that the knowledge graph tables exist.";
 const REM_RESEARCH_RUN: &str = "Configure web backends (`VOX_SEARCH_SEARXNG_URL`, DuckDuckGo fallback, optional Tavily per Tavily SSOT). For synthesis/judge, set LLM endpoint env used by orchestrator.";
 
-/// Persist a key-value fact to long-term memory (MEMORY.md + VoxDb).
+fn scoped_memory_key(state: &ServerState, raw_key: &str) -> Option<String> {
+    let eff = crate::effective_repo::active_effective_repo(state);
+    let pid = eff
+        .project_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?;
+    let prefix = format!("{pid}:");
+    Some(if raw_key.starts_with(&prefix) {
+        raw_key.to_string()
+    } else {
+        format!("{prefix}{raw_key}")
+    })
+}
+
+/// Persist a key-value fact to long-term memory (MEMORY.md + VoxDb), namespaced by active project when scoped.
 pub async fn memory_store(state: &ServerState, params: MemoryStoreParams) -> String {
     let config = memory_config_for_state(state);
+    let effective_key = scoped_memory_key(state, &params.key).unwrap_or_else(|| params.key.clone());
     match vox_orchestrator::MemoryManager::new(config) {
         Ok(mut mgr) => {
             if let Some(ref db) = state.db {
@@ -36,14 +52,16 @@ pub async fn memory_store(state: &ServerState, params: MemoryStoreParams) -> Str
             let rel_strs: Vec<&str> = rels.iter().map(|s| s.as_str()).collect();
             match mgr.persist_fact(
                 vox_orchestrator::AgentId(params.agent_id),
-                &params.key,
+                &effective_key,
                 &params.value,
                 &rel_strs,
                 params.media_url.as_deref(),
                 params.media_type.as_deref(),
             ) {
-                Ok(()) => ToolResult::ok(format!("Stored '{}' = '{}'", params.key, params.value))
-                    .to_json(),
+                Ok(()) => {
+                    ToolResult::ok(format!("Stored '{}' = '{}'", effective_key, params.value))
+                        .to_json()
+                }
                 Err(e) => {
                     ToolResult::<String>::err_with_remediation(format!("{e}"), REM_MEMORY_PERSIST)
                         .to_json()
@@ -64,12 +82,17 @@ pub async fn memory_store(state: &ServerState, params: MemoryStoreParams) -> Str
 /// When `state.db` is set, recall includes Codex `memories` after file miss (`MemoryManager::lookup_fact_by_key`).
 pub async fn memory_recall(state: &ServerState, params: MemoryRecallParams) -> String {
     let config = memory_config_for_state(state);
+    let scoped_key = scoped_memory_key(state, &params.key);
     match vox_orchestrator::MemoryManager::new(config) {
         Ok(mut mgr) => {
             if let Some(ref db) = state.db {
                 mgr.set_db(db.clone());
             }
-            match mgr.lookup_fact_by_key(&params.key).await {
+            let lookup = match scoped_key.as_deref() {
+                Some(sk) => mgr.lookup_fact_by_key(sk).await,
+                None => mgr.lookup_fact_by_key(&params.key).await,
+            };
+            match lookup {
                 Ok(Some(val)) => ToolResult::ok(val).to_json(),
                 Ok(None) => ToolResult::<String>::err_with_remediation(
                     format!("Key '{}' not found", params.key),

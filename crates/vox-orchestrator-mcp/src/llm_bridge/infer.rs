@@ -411,11 +411,6 @@ pub async fn mcp_infer_tool_completion(
         }
 
         if let Some(db) = state.db.as_ref() {
-            let orch_arc = state.orchestrator.budget_manager_handle();
-            let orch_attention = {
-                let g = vox_orchestrator::sync_lock::rw_read(&*orch_arc);
-                g.attention_snapshot()
-            };
             let tracker = if let Some(user_id) = routing.user_id {
                 UsageTracker::with_user(db.as_ref(), user_id)
             } else {
@@ -427,10 +422,9 @@ pub async fn mcp_infer_tool_completion(
                 &state.orchestrator_config,
             );
             match gate
-                .allow_with_pilot_attention(
+                .allow_inference_without_attention_abort(
                     MCP_GLOBAL_LLM_AGENT,
                     &usage,
-                    Some(orch_attention),
                     estimated_vision_tokens,
                 )
                 .await

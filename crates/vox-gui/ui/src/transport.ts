@@ -2061,6 +2061,7 @@ export interface HopperTaskDto {
   project_id?: string | null;
   repository_id?: string | null;
   orch_task_id?: number | null;
+  queue_reason?: string | null;
 }
 
 /** List hopper task items (see `TasksView` / attention-inbox consumers). */
@@ -2078,7 +2079,7 @@ export function hopperReopen(itemId: string): Promise<HopperTaskDto> {
   return safeInvoke<HopperTaskDto>('hopper_reopen', { itemId });
 }
 
-/** Submit a new hopper task with optional file/scope affinity, session, priority, and project/repo scope. */
+/** Submit a new hopper task with optional file/scope affinity, session, priority, project/repo scope, and dispatch mode. */
 export function hopperSubmit(
   intent: string,
   affinity: string[] = [],
@@ -2086,6 +2087,7 @@ export function hopperSubmit(
   priority?: number | null,
   projectId?: string | null,
   repositoryId?: string | null,
+  dispatchMode?: 'backlog' | 'run_now',
 ): Promise<HopperTaskDto> {
   const payload: Record<string, unknown> = { intent, affinity };
   if (sessionId !== undefined && sessionId !== null) {
@@ -2100,7 +2102,22 @@ export function hopperSubmit(
   if (repositoryId !== undefined && repositoryId !== null && repositoryId.trim()) {
     payload.repositoryId = repositoryId.trim();
   }
+  if (dispatchMode) {
+    payload.dispatchMode = dispatchMode;
+  }
   return safeInvoke<HopperTaskDto>('hopper_submit', payload);
+}
+
+/** Promote a backlog hopper task item into a live Orchestrator AgentTask. */
+export async function hopperDispatch(itemId: string): Promise<HopperTaskDto> {
+  const res = await voxTransport.invokeMcpTool('vox_hopper_dispatch', { item_id: itemId });
+  if (!res || res.is_error) {
+    throw new Error(String(res?.result ?? `Failed to dispatch hopper item ${itemId}`));
+  }
+  const outer = res.result as { data?: HopperTaskDto } | HopperTaskDto;
+  return (outer && typeof outer === 'object' && 'data' in outer && outer.data
+    ? outer.data
+    : outer) as HopperTaskDto;
 }
 
 /** Rename an existing hopper task item. */

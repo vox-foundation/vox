@@ -1,0 +1,24 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "workstream": "axis-deep-observability-reality-v133",
+  "milestone": "v13.3 — Vox Axis Deep Observability, Real Task/Sub-Agent Execution & Zero-Paper Full-Stack Proof",
+  "status": "completed",
+  "created_at": "2026-12-30T14:37:00Z",
+  "updated_at": "2026-12-30T23:55:00Z",
+  "phases": [
+    { "number": 757, "name": "Residual Seam Closure, Transcript Edit/Branch & Terminal Isolation", "status": "completed" },
+    { "number": 758, "name": "Live Hopper-to-AgentFleet Execution & Task Lifecycle", "status": "completed" },
+    { "number": 759, "name": "Deep Unified Task Workbench & Per-Task Live Inspector", "status": "completed" },
+    { "number": 760, "name": "Zero-Paper Sub-Agents, Worktree/JJ Isolation & Concilium Control", "status": "completed" },
+    { "number": 761, "name": "Deep Turn Trace, Tool I/O Inspector & Execution Receipts", "status": "completed" },
+    { "number": 762, "name": "Transparent & Editable Prompt Envelope & Compaction Inspector", "status": "completed" },
+    { "number": 763, "name": "Scoped & Actionable Orchestration Surfaces & Cross-Entity Deep Links", "status": "completed" },
+    { "number": 764, "name": "Zero-Mock Live-Daemon Playwright E2E, 2-Repo Agent-Loop Chaos & Adversarial Close-Out", "status": "completed" }
+  ],
+  "next": {
+    "command": "ship",
+    "label": "Milestone v13.3 Follow-Ups & Code Review Closed",
+    "reason": "48/48 requirements, 6/6 follow-ups closed, 764-REVIEW.md 0 Critical / 0 Warning open, unit/chaos/Playwright E2E green; selective PR bundle ready in v13.3-SHIP-PR.md (awaiting sibling v13.4 OversightLevel compile fix for vox-cli rebuild)"
+  }
+}

@@ -105,6 +105,7 @@ pub fn capsule_to_record(capsule: &ProjectCapsuleV1) -> CapsuleManifestRecord {
         pinned_kb_shards: capsule.pinned_kb_shards.clone(),
         protected_bookmarks: capsule.protected_bookmarks.clone(),
         created_at_ms: capsule.created_at_ms,
+        archived: capsule.archived,
     }
 }
 
@@ -163,7 +164,25 @@ pub fn capsule_from_record(
         pinned_kb_shards: record.pinned_kb_shards,
         protected_bookmarks,
         created_at_ms: record.created_at_ms,
+        archived: record.archived,
     })
+}
+
+/// Validate live filesystem repo bindings for a capsule before activation or execution.
+///
+/// Rejects capsules with empty `repo_bindings` and validates every binding root via
+/// [`vox_repository::validate_capsule_repo_root`].
+pub fn validate_live_capsule_bindings(capsule: &ProjectCapsuleV1) -> Result<Vec<PathBuf>, String> {
+    if capsule.repo_bindings.is_empty() {
+        return Err("capsule requires at least one repo binding".to_owned());
+    }
+    let mut canonical_roots = Vec::with_capacity(capsule.repo_bindings.len());
+    for b in &capsule.repo_bindings {
+        let canon = vox_repository::validate_capsule_repo_root(&b.root_path)
+            .map_err(|e| format!("invalid repo binding '{}': {e}", b.repository_id))?;
+        canonical_roots.push(canon);
+    }
+    Ok(canonical_roots)
 }
 
 /// Scoped KB shard descriptor derived from a repo's read-only `jj` revision view.
@@ -441,6 +460,7 @@ mod tests {
             pinned_kb_shards: vec!["kb:alpha".into()],
             protected_bookmarks: vec!["main".into()],
             created_at_ms: 1234,
+            archived: false,
         }
     }
 
@@ -524,5 +544,34 @@ mod tests {
         assert_eq!(shards.len(), 2);
         assert!(shards[0].shard_id.starts_with("kb:proj-alpha:backend:"));
         assert!(shards[0].context_assets.is_some());
+    }
+
+    #[test]
+    fn validate_live_capsule_bindings_enforces_non_empty_and_repo_markers() {
+        let dir = tempfile::tempdir().unwrap();
+        let git_repo = dir.path().join("git-repo");
+        let jj_repo = dir.path().join("jj-repo");
+        let plain_dir = dir.path().join("plain-dir");
+        std::fs::create_dir_all(git_repo.join(".git")).unwrap();
+        std::fs::create_dir_all(jj_repo.join(".jj")).unwrap();
+        std::fs::create_dir_all(&plain_dir).unwrap();
+
+        let mut empty = sample_capsule(git_repo.clone(), jj_repo.clone());
+        empty.repo_bindings.clear();
+        assert!(validate_live_capsule_bindings(&empty).is_err());
+
+        let bad = sample_capsule(git_repo.clone(), plain_dir);
+        assert!(validate_live_capsule_bindings(&bad).is_err());
+
+        let mut valid = sample_capsule(git_repo.clone(), jj_repo.clone());
+        valid.archived = true;
+        let rec = capsule_to_record(&valid);
+        assert!(rec.archived);
+        assert!(capsule_from_record(rec).unwrap().archived);
+
+        let roots = validate_live_capsule_bindings(&valid).unwrap();
+        assert_eq!(roots.len(), 2);
+        assert_eq!(roots[0], std::fs::canonicalize(&git_repo).unwrap());
+        assert_eq!(roots[1], std::fs::canonicalize(&jj_repo).unwrap());
     }
 }

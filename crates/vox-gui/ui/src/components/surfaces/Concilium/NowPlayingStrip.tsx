@@ -58,7 +58,7 @@ export function NowPlayingStrip({
             className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1"
           >
             <span className="size-2 rounded-full bg-brass" aria-hidden="true" />
-            <span className="text-[10px] uppercase tracking-wider text-text-muted">Active Workers</span>
+            <span className="text-[11px] uppercase tracking-wider text-text-muted">Active Workers</span>
             <span className="font-bold text-text-primary" data-testid="concilium-active-workers">
               {activeWorkers}
             </span>
@@ -69,7 +69,7 @@ export function NowPlayingStrip({
             className="flex items-center gap-1.5 rounded-lg border border-[var(--color-status-pass)]/35 bg-[var(--color-status-pass)]/10 px-2.5 py-1"
           >
             <span className="size-2 rounded-full bg-[var(--color-status-pass)]" aria-hidden="true" />
-            <span className="text-[10px] uppercase tracking-wider text-text-primary">
+            <span className="text-[11px] uppercase tracking-wider text-text-primary">
               Parked (0 tok/s)
             </span>
             <span className="font-bold text-text-primary" data-testid="concilium-parked-workers">
@@ -81,7 +81,7 @@ export function NowPlayingStrip({
             data-slot="concilium-stat-seq"
             className="flex items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1"
           >
-            <span className="text-[10px] uppercase tracking-wider text-text-muted">Head #seq</span>
+            <span className="text-[11px] uppercase tracking-wider text-text-muted">Head #seq</span>
             <span className="font-bold text-text-primary" data-testid="concilium-head-seq">
               #{headSeq}
             </span>
@@ -92,7 +92,7 @@ export function NowPlayingStrip({
             className="flex items-center gap-1.5 rounded-lg border border-[var(--color-status-fail)]/35 bg-[var(--color-status-fail)]/10 px-2.5 py-1"
           >
             <Icon.lockKeyhole className="size-3 text-[var(--color-status-fail)]" aria-hidden="true" />
-            <span className="text-[10px] uppercase tracking-wider text-text-primary">
+            <span className="text-[11px] uppercase tracking-wider text-text-primary">
               Active File Locks
             </span>
             <span className="font-bold text-text-primary" data-testid="concilium-active-locks">
@@ -110,7 +110,7 @@ export function NowPlayingStrip({
             }`}
             aria-hidden="true"
           />
-          <span className="shrink-0 font-display text-[9px] font-bold uppercase tracking-widest text-text-primary">
+          <span className="shrink-0 font-display text-[11px] font-bold uppercase tracking-widest text-text-primary">
             NOW PLAYING
           </span>
           <span

@@ -37,6 +37,7 @@ fn envelope_round_trips_with_bundle_ref() {
         populi_scope_id: None,
         submitted_unix_ms: None,
         exec_lease_id: None,
+        fencing_epoch: None,
         campaign_id: None,
         artifact_refs_json: None,
         session_id: None,

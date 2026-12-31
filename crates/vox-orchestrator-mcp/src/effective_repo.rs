@@ -363,6 +363,10 @@ const READONLY_ALLOWED_STATE_TOOLS: &[&str] = &[
     "vox_chat_session_append",
     "vox_chat_session_rename",
     "vox_chat_session_archive",
+    "vox_chat_preview_context_envelope",
+    "vox_chat_compaction_get",
+    "vox_chat_compaction_set",
+    "vox_chat_edit_message_in_place",
     "vox_project_capsule_upsert",
     "vox_resolve_approval",
     "vox_hopper_submit",
@@ -374,6 +378,8 @@ const READONLY_ALLOWED_STATE_TOOLS: &[&str] = &[
     "vox_plan_node_upsert",
     "vox_plan_node_status",
     "vox_plan_node_delete",
+    "vox_workflow_list",
+    "vox_workflow_inspect",
     "vox_memory_save",
     "vox_memory_store",
     "vox_preference_set",
@@ -385,6 +391,12 @@ fn is_readonly_allowed(canonical_tool: &str, args: &serde_json::Value) -> bool {
             .get("write_to_disk")
             .and_then(serde_json::Value::as_bool)
             != Some(true);
+    }
+    if canonical_tool == "vox_hopper_submit" {
+        return args
+            .get("dispatch_mode")
+            .and_then(serde_json::Value::as_str)
+            != Some("run_now");
     }
     if READONLY_ALLOWED_STATE_TOOLS.contains(&canonical_tool) {
         return true;

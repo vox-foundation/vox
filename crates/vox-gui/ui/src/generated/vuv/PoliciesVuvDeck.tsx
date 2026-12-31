@@ -10,29 +10,33 @@ export interface PoliciesVuvDeckProps {
   subtitle: string;
   wax_seal: string;
   attention_label: string;
+  attention_purpose: string;
   attention_value: string;
   attention_ratio: number;
   attention_tone: string;
   attention_hint: string;
   attention_active: boolean;
+  status_label: string;
+  status_purpose: string;
   status_value: string;
   status_ratio: number;
   status_tone: string;
   status_hint: string;
   blocking_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_toggle_attention: () => void;
   on_toggle_blocking: () => void;
 }
 
-export function PoliciesVuvDeck({ domain_tag, title, subtitle, wax_seal, attention_label, attention_value, attention_ratio, attention_tone, attention_hint, attention_active, status_value, status_ratio, status_tone, status_hint, blocking_active, cli_command, on_toggle_attention, on_toggle_blocking }: PoliciesVuvDeckProps): React.ReactElement {
+export function PoliciesVuvDeck({ domain_tag, title, subtitle, wax_seal, attention_label, attention_purpose, attention_value, attention_ratio, attention_tone, attention_hint, attention_active, status_label, status_purpose, status_value, status_ratio, status_tone, status_hint, blocking_active, cli_aria_label, cli_command, on_toggle_attention, on_toggle_blocking }: PoliciesVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={attention_hint} active={attention_active} label={attention_label} onClick={on_toggle_attention} purpose={"Governance rules currently failing or unverified"} ratio={attention_ratio} tone={attention_tone} valueText={attention_value} />
-        <RomanBrassGauge actionHint={status_hint} active={blocking_active} label={"STATUS"} onClick={on_toggle_blocking} purpose={"Overall governance policy evaluation status and CI-blocking share"} ratio={status_ratio} tone={status_tone} valueText={status_value} />
-        <div aria-label={"Policy audit CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={attention_hint} active={attention_active} label={attention_label} onClick={on_toggle_attention} purpose={attention_purpose} ratio={attention_ratio} tone={attention_tone} valueText={attention_value} />
+        <RomanBrassGauge actionHint={status_hint} active={blocking_active} label={status_label} onClick={on_toggle_blocking} purpose={status_purpose} ratio={status_ratio} tone={status_tone} valueText={status_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

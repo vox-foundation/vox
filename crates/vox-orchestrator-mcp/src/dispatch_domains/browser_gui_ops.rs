@@ -115,17 +115,29 @@ pub fn handles(name: &str) -> bool {
         "vox_scientia_publication_autofill" => true,
         "vox_scientia_discovery_ack" => true,
         "vox_hopper_submit" => true,
+        "vox_hopper_dispatch" => true,
         "vox_hopper_reprioritize" => true,
         "vox_hopper_rename" => true,
         "vox_hopper_reopen" => true,
         "vox_hopper_cancel" => true,
         "vox_hopper_mark_done" => true,
+        "vox_task_complete" => true,
+        "vox_task_retry" => true,
+        "vox_task_edit_spec" => true,
+        "vox_subagent_batch_spawn" => true,
         "vox_plan_node_upsert" => true,
         "vox_plan_node_status" => true,
         "vox_plan_node_delete" => true,
         "vox_plan_nodes_approve" => true,
         "vox_gui_run_start" => true,
         "vox_gui_run_finish" => true,
+        "vox_gui_run_cancel" => true,
+        "vox_gui_run_retry" => true,
+        "vox_workflow_list" => true,
+        "vox_workflow_inspect" => true,
+        "vox_workflow_signal" => true,
+        "vox_workflow_drain" => true,
+        "vox_subagent_control" => true,
         "vox_harness_corpus_scan" => true,
         "vox_harness_fix_propose" => true,
         "vox_harness_fix_resolve" => true,
@@ -392,6 +404,11 @@ pub async fn dispatch(
             serde_json::from_value(args)?,
         )
         .await),
+        "vox_hopper_dispatch" => Ok(crate::gui_ops::orchestrator::hopper_dispatch(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
         "vox_hopper_reprioritize" => Ok(crate::gui_ops::orchestrator::hopper_reprioritize(
             state,
             serde_json::from_value(args)?,
@@ -413,6 +430,26 @@ pub async fn dispatch(
         )
         .await),
         "vox_hopper_mark_done" => Ok(crate::gui_ops::orchestrator::hopper_mark_done(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_task_complete" => Ok(crate::gui_ops::orchestrator::task_complete(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_task_retry" => Ok(crate::gui_ops::orchestrator::task_retry(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_task_edit_spec" => Ok(crate::gui_ops::orchestrator::task_edit_spec(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_subagent_batch_spawn" => Ok(crate::gui_ops::orchestrator::subagent_batch_spawn(
             state,
             serde_json::from_value(args)?,
         )
@@ -443,6 +480,41 @@ pub async fn dispatch(
         )
         .await),
         "vox_gui_run_finish" => Ok(crate::gui_ops::orchestrator::gui_run_finish(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_gui_run_cancel" => Ok(crate::gui_ops::workflow_and_runs::gui_run_cancel(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_gui_run_retry" => Ok(crate::gui_ops::workflow_and_runs::gui_run_retry(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_workflow_list" => Ok(crate::gui_ops::workflow_and_runs::workflow_list(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_workflow_inspect" => Ok(crate::gui_ops::workflow_and_runs::workflow_inspect(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_workflow_signal" => Ok(crate::gui_ops::workflow_and_runs::workflow_signal(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_workflow_drain" => Ok(crate::gui_ops::workflow_and_runs::workflow_drain(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_subagent_control" => Ok(crate::gui_ops::workflow_and_runs::subagent_control(
             state,
             serde_json::from_value(args)?,
         )

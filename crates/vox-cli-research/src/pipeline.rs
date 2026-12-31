@@ -590,13 +590,18 @@ pub fn print_diagnostics_with_mode(result: &FrontendResult, file: &Path, json: b
         print_diagnostics_human(result, file);
         return;
     }
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
     for (i, d) in result.diagnostics.iter().enumerate() {
         let code = format!("E{:04}", i + 1);
         let (line, col) = line_col_for_byte_offset(&result.source, d.span.start);
-        let sev = match d.severity {
-            TypeckSeverity::Error => "error",
-            TypeckSeverity::Warning => "warning",
+        let sev_key = match d.severity {
+            TypeckSeverity::Error => "cli.diag.error_prefix",
+            TypeckSeverity::Warning => "cli.diag.warning_prefix",
         };
+        let sev =
+            vox_foundation::l10n::t(vox_foundation::l10n::Namespace::Cli, locale, sev_key, &[])
+                .trim_end_matches(':')
+                .to_string();
         eprintln!(
             "{sev}[{code}]: {} at {}:{}:{}",
             d.message,

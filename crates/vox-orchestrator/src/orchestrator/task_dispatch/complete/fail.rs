@@ -482,6 +482,8 @@ impl Orchestrator {
         }
 
         tracing::warn!("Task {} failed: {}", task_id, reason);
+        self.sync_hopper_state_for_task(task_id, agent_id, "cancelled", Some(&reason))
+            .await;
         self.record_task_loop_metric(task_id, "unknown", "failed", 0);
         Ok(())
     }

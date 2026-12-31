@@ -129,10 +129,10 @@ export function SharedSequenceBoard({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded border border-brass/50 bg-brass/15 px-1.5 py-0.5 text-[10px] font-bold text-text-primary">
+                    <span className="rounded border border-brass/50 bg-brass/15 px-1.5 py-0.5 text-[11px] font-bold text-text-primary">
                       #seq-{entry.seq}
                     </span>
-                    <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 text-[9px] text-text-secondary">
+                    <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 text-[11px] text-text-secondary">
                       {chNorm}
                     </span>
                     <span className="font-bold text-text-primary">
@@ -141,7 +141,7 @@ export function SharedSequenceBoard({
                     {entry.is_watchdog_alert && (
                       <span
                         data-slot="concilium-watchdog-badge"
-                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-text-primary"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 px-1.5 py-0.5 text-[11px] font-bold uppercase text-text-primary"
                       >
                         <Icon.alert className="size-2.5 text-[var(--color-status-fail)]" aria-hidden="true" />
                         <span>WATCHDOG ALERT</span>
@@ -150,7 +150,7 @@ export function SharedSequenceBoard({
                     {entry.receipt_badge && (
                       <span
                         data-slot="concilium-receipt-badge"
-                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 text-[9px] font-bold text-text-primary"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 text-[11px] font-bold text-text-primary"
                       >
                         <Icon.check className="size-2.5 text-[var(--color-status-pass)]" aria-hidden="true" />
                         <span>{entry.receipt_badge}</span>
@@ -158,7 +158,7 @@ export function SharedSequenceBoard({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[9px] text-text-muted">
+                  <div className="flex items-center gap-1.5 text-[11px] text-text-muted">
                     <span>jj:{entry.workspace_mode}</span>
                     <span title={entry.traceparent}>tp:{entry.traceparent.slice(0, 16)}</span>
                   </div>
@@ -172,13 +172,13 @@ export function SharedSequenceBoard({
                       <span
                         key={`${entry.seq}-${m}-${mIdx}`}
                         data-slot="concilium-mention-chip"
-                        className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 text-[9px] font-bold text-text-primary"
+                        className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 text-[11px] font-bold text-text-primary"
                       >
                         @{m.replace(/^@/, '')}
                       </span>
                     ))}
                     {entry.file_lock_prefix && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/40 bg-[var(--color-status-fail)]/10 px-1.5 py-0.5 text-[9px] text-text-primary">
+                      <span className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/40 bg-[var(--color-status-fail)]/10 px-1.5 py-0.5 text-[11px] text-text-primary">
                         <Icon.lockKeyhole className="size-2.5 text-[var(--color-status-fail)]" aria-hidden="true" />
                         <span>[FileLock] {entry.file_lock_prefix}</span>
                       </span>

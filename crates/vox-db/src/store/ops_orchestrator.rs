@@ -595,6 +595,38 @@ impl crate::VoxDb {
             .await
     }
 
+    /// Link (or clear) the real orchestrator `orch_task_id` on a hopper item.
+    pub async fn hopper_set_orch_task_id(
+        &self,
+        item_id: &str,
+        orch_task_id: Option<u64>,
+    ) -> Result<(), StoreError> {
+        let orch_task_id_i64 = match orch_task_id {
+            Some(v) => Some(i64::try_from(v).map_err(|_| {
+                StoreError::Serialization(format!(
+                    "hopper_inbox.orch_task_id {v} exceeds SQLite i64::MAX"
+                ))
+            })?),
+            None => None,
+        };
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        let item_id = item_id.to_string();
+        breaker
+            .call(move || {
+                let item_id = item_id.clone();
+                async move {
+                    conn.execute(
+                        "UPDATE hopper_inbox SET orch_task_id = ?2 WHERE item_id = ?1",
+                        params![item_id, orch_task_id_i64],
+                    )
+                    .await?;
+                    Ok(())
+                }
+            })
+            .await
+    }
+
     // ── Activity log (activity_log) ──────────────────────────────────────────
 
     /// Insert one row into `activity_log`. Best-effort persistence for the

@@ -74,6 +74,10 @@ pub fn handles(name: &str) -> bool {
         "vox_mesh_nodes" => true,
         "vox_mesh_queue_stats" => true,
         "vox_mesh_dispatch" => true,
+        "vox_mesh_mint_token" => true,
+        "vox_mesh_revoke_token" => true,
+        "vox_mesh_discover_peers" => true,
+        "vox_mesh_node_lifecycle" => true,
         "vox_benchmark_list" => true,
         "vox_benchmark_record" => true,
         _ => false,
@@ -260,6 +264,10 @@ pub async fn dispatch(
         "vox_mesh_nodes" => Ok(populi_tools::mesh_nodes(state, args).await?),
         "vox_mesh_queue_stats" => Ok(populi_tools::mesh_queue_stats(state, args).await?),
         "vox_mesh_dispatch" => Ok(populi_tools::mesh_dispatch(state, args).await?),
+        "vox_mesh_mint_token" => Ok(populi_tools::mesh_mint_token(state, args).await?),
+        "vox_mesh_revoke_token" => Ok(populi_tools::mesh_revoke_token(state, args).await?),
+        "vox_mesh_discover_peers" => Ok(populi_tools::mesh_discover_peers(state, args).await?),
+        "vox_mesh_node_lifecycle" => Ok(populi_tools::mesh_node_lifecycle(state, args).await?),
 
         "vox_benchmark_list" => {
             Ok(benchmark_tools::benchmark_list(state, serde_json::from_value(args)?).await)

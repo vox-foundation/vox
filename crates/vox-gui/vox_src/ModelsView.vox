@@ -1,7 +1,7 @@
 extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
 extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
 
-component ModelsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, hosted_value: str, hosted_ratio: float, hosted_hint: str, hosted_active: bool, local_value: str, local_ratio: float, local_tone: str, local_hint: str, local_active: bool, free_value: str, free_ratio: float, free_tone: str, free_active: bool, cli_command: str, on_toggle_hosted: fn() to Unit, on_toggle_local: fn() to Unit, on_toggle_free: fn() to Unit) {
+component ModelsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, hosted_label: str, hosted_purpose: str, hosted_value: str, hosted_ratio: float, hosted_hint: str, hosted_active: bool, local_label: str, local_purpose: str, local_value: str, local_ratio: float, local_tone: str, local_hint: str, local_active: bool, free_label: str, free_purpose: str, free_hint: str, free_value: str, free_ratio: float, free_tone: str, free_active: bool, cli_aria_label: str, cli_command: str, on_toggle_hosted: fn() to Unit, on_toggle_local: fn() to Unit, on_toggle_free: fn() to Unit) {
     view: column(gap="2") {
         RomanSurfaceHeader(
             domainTag=domain_tag,
@@ -11,36 +11,36 @@ component ModelsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: st
         )
         row(gap="2", wrap=true, align="center") {
             RomanBrassGauge(
-                label="Hosted",
+                label=hosted_label,
                 valueText=hosted_value,
                 ratio=hosted_ratio,
                 tone="gold",
-                purpose="Hosted frontier models in catalog",
+                purpose=hosted_purpose,
                 actionHint=hosted_hint,
                 active=hosted_active,
                 onClick=on_toggle_hosted
             )
             RomanBrassGauge(
-                label="Local MENS",
+                label=local_label,
                 valueText=local_value,
                 ratio=local_ratio,
                 tone=local_tone,
-                purpose="Local Ollama, Mesh, and MENS models",
+                purpose=local_purpose,
                 actionHint=local_hint,
                 active=local_active,
                 onClick=on_toggle_local
             )
             RomanBrassGauge(
-                label="Free Tier",
+                label=free_label,
                 valueText=free_value,
                 ratio=free_ratio,
                 tone=free_tone,
-                purpose="Zero-cost catalog models eligible for free routing",
-                actionHint="Toggle free-only model filter",
+                purpose=free_purpose,
+                actionHint=free_hint,
                 active=free_active,
                 onClick=on_toggle_free
             )
-            terminal_well(aria_label="Active model dispatch CLI command") {
+            terminal_well(aria_label=cli_aria_label) {
                 text(size="xs") { cli_command }
             }
         }

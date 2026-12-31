@@ -42,9 +42,11 @@ import {
   type VcsCheckpointRecordDto,
 } from '../../../transport';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
+import { navigateToOrchestrationEntity } from '../../../lib/orchestrationDeepLink';
 import { formatTaskHandle } from '../../../lib/taskHandle';
 import { priorityLabel, TASK_PRIORITY_WIRE } from '../../../lib/taskPriority';
 import { SessionInteropModal } from './SessionInteropModal';
+import { PromptEnvelopeInspectorModal } from './PromptEnvelopeInspectorModal';
 import type { ChatMessage } from '../../../lib/chatCorrelation';
 import { modelStateHint, type RailRouting } from '../../../lib/routingSummary';
 import {
@@ -79,17 +81,14 @@ function inferContextPinMeta(label: string): { kind: 'kb' | 'rule' | 'file'; val
   return { kind: 'file', value: label };
 }
 
-export const DEFAULT_SESSION_CONTEXT_PINS: SessionContextPin[] = [
-  { id: 'ctx-1', label: '@kb:where-things-live.md', scope: 'RRF 0.98' },
-  { id: 'ctx-2', label: '@kb:agentos-ssot-2026.md', scope: 'RRF 0.94' },
-];
+export const DEFAULT_SESSION_CONTEXT_PINS: SessionContextPin[] = [];
 
 export interface ChatExecutionTask {
   id: string;
   title: string;
   status?: string;
   priority?: number;
-  origin?: 'hopper' | 'orchestrator';
+  origin?: 'hopper' | 'orchestrator' | 'plan';
   handle?: string;
   orchTaskId?: number | null;
   /** Target repository id scoped to this task, when assigned. */
@@ -451,6 +450,7 @@ export function ChatExecutionRail({
   const [gitCheckpoints, setGitCheckpoints] = useState<VcsCheckpointRecordDto[]>([]);
   const [restoredRefBanner, setRestoredRefBanner] = useState<string | null>(null);
   const [sessionInteropOpen, setSessionInteropOpen] = useState(false);
+  const [envelopeModalOpen, setEnvelopeModalOpen] = useState(false);
   const [capSkills, setCapSkills] = useState<CapabilitySkillItem[]>([]);
   const [capMcpServers, setCapMcpServers] = useState<CapabilityMcpItem[]>([]);
   const [capSpokes, setCapSpokes] = useState<CapabilitySpokeItem[]>([]);
@@ -470,7 +470,10 @@ export function ChatExecutionRail({
           }
           return inner ?? null;
         })
-        .catch(() => null);
+        .catch((err) => {
+          console.warn(`ChatExecutionRail capability fetch failed for ${tool}:`, err);
+          return null;
+        });
     };
 
     const classifyPrecedence = (id: string): CapabilityPrecedence => {
@@ -568,7 +571,12 @@ export function ChatExecutionRail({
       .then((rows) => {
         if (!cancelled && scopeGenRef.current === capturedGen) setGitCheckpoints(rows);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled && scopeGenRef.current === capturedGen) {
+          console.warn('ChatExecutionRail checkpoint list failed:', err);
+          setRestoredRefBanner(`Checkpoint load error: ${sanitizeErrorForToast(err)}`);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -621,7 +629,11 @@ export function ChatExecutionRail({
           setSessionPosture(dto);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled && scopeGenRef.current === capturedGen) {
+          console.warn('ChatExecutionRail session posture load failed:', err);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -810,7 +822,12 @@ export function ChatExecutionRail({
           setContextPins(pins);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled && scopeGenRef.current === capturedGen) {
+          console.warn('ChatExecutionRail context pins load failed:', err);
+          setPinError(sanitizeErrorForToast(err) || 'Failed to load context pins');
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -1415,7 +1432,8 @@ export function ChatExecutionRail({
       .then((next) => {
         if (!cancelled) setBudget(next);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.warn('ChatExecutionRail context budget load failed:', err);
         if (!cancelled) setBudget(null);
       });
     return () => {
@@ -1834,6 +1852,7 @@ export function ChatExecutionRail({
                         type="button"
                         data-testid={`execution-rail-task-toggle-${task.id}`}
                         aria-label={`Toggle task ${task.title}`}
+                        aria-pressed={isDone}
                         onClick={() => handleToggleTaskStatus(task)}
                         className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition ${
                           isDone
@@ -1977,6 +1996,25 @@ export function ChatExecutionRail({
                         {task.lock.state === 'holding' ? `holding ${task.lock.resourceId}` : `waiting on ${task.lock.resourceId}`}
                       </span>
                     )}
+                    <div className="mt-1 flex items-center justify-end">
+                      <button
+                        type="button"
+                        data-testid={`execution-rail-task-open-${task.id}`}
+                        aria-label={`Open ${task.title} in Tasks`}
+                        onClick={() =>
+                          navigateToOrchestrationEntity({
+                            kind: 'task',
+                            entityId: taskKey(task),
+                            projectId,
+                            repositoryId: task.repositoryId ?? activeRepoId,
+                            sessionId,
+                          })
+                        }
+                        className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
+                      >
+                        Open in Tasks
+                      </button>
+                    </div>
                   </li>
                 );
               })}
@@ -2141,6 +2179,7 @@ export function ChatExecutionRail({
               strategy={budget.strategy}
               activeSpoke={readStringField(postureAudit, 'spoke_policy') ?? sessionPosture?.spoke_policy ?? null}
               reclaimedToolTokens={reclaimedToolTokens || compactionAudit?.reclaimed_tool_tokens}
+              onInspectEnvelope={validSessionId ? () => setEnvelopeModalOpen(true) : undefined}
               onClearToolOutputs={
                 validSessionId
                   ? () => {
@@ -2562,6 +2601,25 @@ export function ChatExecutionRail({
               Route: {activeRouteStatus.activeTier}
             </span>
           </div>
+          {validSessionId && (
+            <button
+              type="button"
+              data-testid="turn-audit-inspect-envelope-btn"
+              onClick={() => setEnvelopeModalOpen(true)}
+              className="self-start rounded-lg border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-medium text-text-secondary transition hover:bg-brass/15 hover:text-text-primary"
+            >
+              Inspect Envelope
+            </button>
+          )}
+          {validSessionId && (
+            <PromptEnvelopeInspectorModal
+              open={envelopeModalOpen}
+              onClose={() => setEnvelopeModalOpen(false)}
+              sessionId={validSessionId}
+              projectId={projectId}
+              repositoryId={activeRepoId}
+            />
+          )}
 
           <div className="flex flex-col gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1.5">
             <div

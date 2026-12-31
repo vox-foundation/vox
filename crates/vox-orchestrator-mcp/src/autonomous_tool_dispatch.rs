@@ -75,6 +75,18 @@ impl ToolDispatcher for McpToolDispatcher {
             });
         }
 
+        if vox_orchestrator::runtime::current_task_repo_mode()
+            == Some(vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly)
+        {
+            let mut eff = crate::effective_repo::active_effective_repo(&self.state);
+            eff.access_mode = vox_orchestrator_types::project_capsule::CapsuleRepoMode::ReadOnly;
+            if let Some(denial) =
+                crate::effective_repo::check_readonly_denial(tool_name, &args, &eff)
+            {
+                anyhow::bail!("{denial}");
+            }
+        }
+
         crate::floor_gate::with_agent_origin(crate::dispatch::handle_tool_call_with_mode(
             &self.state,
             tool_name,
@@ -82,5 +94,31 @@ impl ToolDispatcher for McpToolDispatcher {
             permission_mode,
         ))
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vox_orchestrator_types::project_capsule::CapsuleRepoMode;
+
+    #[tokio::test]
+    async fn readonly_task_repo_mode_rejects_mutating_tool_at_dispatch() {
+        let state = ServerState::new_test().await;
+        let dispatcher = McpToolDispatcher::new(state);
+        let err = vox_orchestrator::runtime::CURRENT_TASK_REPO_MODE
+            .scope(
+                CapsuleRepoMode::ReadOnly,
+                dispatcher.dispatch(
+                    TaskId(7),
+                    AgentId(1),
+                    "vox_write_file",
+                    serde_json::json!({ "path": "a.rs", "content": "fn main() {}" }),
+                    None,
+                ),
+            )
+            .await
+            .expect_err("mutating tool must be rejected in ReadOnly task mode");
+        assert!(err.to_string().contains("READ_ONLY_REPO"), "{err}");
     }
 }

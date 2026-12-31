@@ -10,7 +10,7 @@ use vox_actor_runtime::supervisor::spawn_supervised_infallible;
 
 use crate::attention_policy::{
     a2a_escalation_signals, channel_label, decision_label, evaluate_with_state,
-    pending_backlog_for_session, trust_for_session,
+    pending_backlog_for_session_async, trust_for_session,
 };
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
@@ -319,50 +319,94 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
             Ok(o) => o,
             Err(msg) => return ToolResult::<String>::err(msg).to_json(),
         };
-    if !orch.status().agents.iter().any(|a| a.id == receiver) {
+    if params.receiver_id != CONSOLE_OPERATOR_SENDER_ID
+        && !orch.status().agents.iter().any(|a| a.id == receiver)
+    {
         return ToolResult::<String>::err(format!(
             "Receiver agent {} is not registered",
             params.receiver_id
         ))
         .to_json();
     }
-    if state.orchestrator_config.attention_enabled && a2a_message_may_surface_to_pilot(&msg_type) {
+    let (live_attention_enabled, _, live_interrupt_cost_ms) = state.live_attention_config();
+    if live_attention_enabled
+        && params.receiver_id == CONSOLE_OPERATOR_SENDER_ID
+        && a2a_message_may_surface_to_pilot(&msg_type)
+    {
         let bm = state.orchestrator.budget_manager_handle();
         let snap = vox_orchestrator::sync_lock::rw_read(&*bm).attention_snapshot();
-        if let vox_orchestrator::GateResult::AttentionExhausted { message, .. } =
-            vox_orchestrator::BudgetGate::check_attention_snapshot(
-                &snap,
-                &state.orchestrator_config,
-            )
-        {
-            return ToolResult::<String>::err_with_remediation(
-                message,
-                "Pilot attention budget is exhausted; resolve MCP clarifications or raise VOX_ORCHESTRATOR_ATTENTION_BUDGET_MS / disable VOX_ORCHESTRATOR_ATTENTION_ENABLED.",
-            )
-            .to_json();
-        }
-        let backlog = pending_backlog_for_session(state, params.sender_session_id.as_deref());
+        let backlog =
+            pending_backlog_for_session_async(state, params.sender_session_id.as_deref()).await;
         let trust = trust_for_session(state, params.sender_session_id.as_deref());
         let signals = a2a_escalation_signals(
             &msg_type,
             &params.payload,
             backlog,
             trust,
-            state.orchestrator_config.attention_interrupt_cost_ms,
+            live_interrupt_cost_ms,
         );
         let decision = evaluate_with_state(state, &signals, &snap);
         match decision {
             vox_orchestrator::InterruptionDecision::RequireHumanBeforeContinue {
-                reason, ..
-            } => {
-                return ToolResult::<String>::err_with_remediation(
-                    format!("A2A escalation blocked pending human review: {reason}"),
-                    "Reduce blast radius or include explicit human-approved context before resubmitting this escalation.",
-                )
-                .to_json();
+                ref reason,
+                ..
+            }
+            | vox_orchestrator::InterruptionDecision::InterruptNow { ref reason, .. } => {
+                let cost_ms = decision.scaled_cost_ms().max(1);
+                let ts = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                let q_key = format!("a2a:{}", params.sender_id);
+                state.record_clarification_interrupt(
+                    &q_key,
+                    cost_ms,
+                    vox_orchestrator::AttentionEvent {
+                        agent_id: sender,
+                        task_id: None,
+                        event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                        tier: if matches!(
+                            decision,
+                            vox_orchestrator::InterruptionDecision::RequireHumanBeforeContinue { .. }
+                        ) {
+                            vox_orchestrator::ApprovalTier::Review
+                        } else {
+                            vox_orchestrator::ApprovalTier::Confirm
+                        },
+                        cost_ms,
+                        outcome: vox_orchestrator::ApprovalOutcome::Approved,
+                        trust_score_at_time: trust,
+                        effective_complexity: (params.payload.len() as f64 / 120.0)
+                            .clamp(0.0, 10.0),
+                        decision_entropy_bits: signals.expected_information_gain_bits,
+                        timestamp_ms: ts,
+                        channel: Some("a2a_send".to_string()),
+                        policy_reason: Some(reason.clone()),
+                    },
+                );
+                state.feedback().register(
+                    vox_orchestrator::feedback::FeedbackKind::Clarification,
+                    params.payload.clone(),
+                    vec![],
+                    vec![],
+                    None,
+                    signals.expected_information_gain_bits,
+                    cost_ms,
+                    vox_orchestrator::feedback::Surface::NeedsYou,
+                    params.sender_session_id.clone(),
+                    Some(sender),
+                    ts,
+                    None,
+                );
+                // Do not drop ErrorReport / ConflictDetected / admitted escalations.
             }
             vox_orchestrator::InterruptionDecision::DeferUntilCheckpoint { ref reason }
-            | vox_orchestrator::InterruptionDecision::BatchWithExistingPrompt { ref reason } => {
+            | vox_orchestrator::InterruptionDecision::BatchWithExistingPrompt { ref reason }
+            | vox_orchestrator::InterruptionDecision::ProceedAutonomously { ref reason } => {
+                let is_deferred = !matches!(
+                    decision,
+                    vox_orchestrator::InterruptionDecision::ProceedAutonomously { .. }
+                );
                 let ts = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_millis() as u64)
@@ -370,8 +414,16 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
                 state.record_attention_event(vox_orchestrator::AttentionEvent {
                     agent_id: sender,
                     task_id: None,
-                    event_type: vox_orchestrator::AttentionEventType::PolicyDeferred,
-                    tier: vox_orchestrator::ApprovalTier::Confirm,
+                    event_type: if is_deferred {
+                        vox_orchestrator::AttentionEventType::PolicyDeferred
+                    } else {
+                        vox_orchestrator::AttentionEventType::PolicyProceedAuto
+                    },
+                    tier: if is_deferred {
+                        vox_orchestrator::ApprovalTier::Confirm
+                    } else {
+                        vox_orchestrator::ApprovalTier::AutoApprove
+                    },
                     cost_ms: 0,
                     outcome: vox_orchestrator::ApprovalOutcome::AutoApproved,
                     trust_score_at_time: trust,
@@ -381,8 +433,35 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
                     channel: Some("a2a_send".to_string()),
                     policy_reason: Some(reason.clone()),
                 });
+                let auto_reply = format!(
+                    "[AUTONOMOUS CONTINUATION: operator attention is gated ({reason}). Proceed autonomously on reversible workspace actions, apply sensible defaults, and stop only for safety floors or irreversible/high-risk actions.]"
+                );
+                state.feedback().register(
+                    vox_orchestrator::feedback::FeedbackKind::Clarification,
+                    params.payload.clone(),
+                    vec![],
+                    vec![],
+                    None,
+                    signals.expected_information_gain_bits,
+                    0,
+                    vox_orchestrator::feedback::Surface::Withheld,
+                    params.sender_session_id.clone(),
+                    Some(sender),
+                    ts,
+                    None,
+                );
+                if params.sender_id != CONSOLE_OPERATOR_SENDER_ID {
+                    let _ = orch.send_a2a(
+                        AgentId(CONSOLE_OPERATOR_SENDER_ID),
+                        sender,
+                        A2AMessageType::ProgressUpdate,
+                        auto_reply.clone(),
+                    );
+                }
                 let mut data = serde_json::json!({
-                    "deferred": true,
+                    "deferred": is_deferred,
+                    "auto_replied": true,
+                    "auto_reply": auto_reply,
                     "decision": decision_label(&decision),
                     "decision_legacy_debug": format!("{decision:?}"),
                     "surface": "a2a_send",
@@ -398,42 +477,6 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
                 }
                 return ToolResult::ok(data).to_json();
             }
-            vox_orchestrator::InterruptionDecision::ProceedAutonomously { ref reason } => {
-                let ts = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0);
-                state.record_attention_event(vox_orchestrator::AttentionEvent {
-                    agent_id: sender,
-                    task_id: None,
-                    event_type: vox_orchestrator::AttentionEventType::PolicyProceedAuto,
-                    tier: vox_orchestrator::ApprovalTier::AutoApprove,
-                    cost_ms: 0,
-                    outcome: vox_orchestrator::ApprovalOutcome::AutoApproved,
-                    trust_score_at_time: trust,
-                    effective_complexity: (params.payload.len() as f64 / 120.0).clamp(0.0, 10.0),
-                    decision_entropy_bits: signals.expected_information_gain_bits,
-                    timestamp_ms: ts,
-                    channel: Some("a2a_send".to_string()),
-                    policy_reason: Some(reason.clone()),
-                });
-                let mut data = serde_json::json!({
-                    "deferred": false,
-                    "decision": "ProceedAutonomously",
-                    "surface": "a2a_send",
-                    "channel": channel_label(vox_orchestrator::InterruptionChannel::A2AEscalation),
-                    "reason": reason,
-                    "timestamp_ms": ts,
-                    "sender": params.sender_id,
-                    "receiver": params.receiver_id,
-                    "delivery_plane": route.as_str(),
-                });
-                if let Some(obj) = data.as_object_mut() {
-                    extend_binding_fields(obj, binding_outcome);
-                }
-                return ToolResult::ok(data).to_json();
-            }
-            vox_orchestrator::InterruptionDecision::InterruptNow { .. } => {}
         }
     }
     let idem = params
@@ -661,7 +704,8 @@ pub async fn a2a_inbox(state: &ServerState, params: A2AInboxParams) -> String {
     }
     messages.sort_by_key(|m| m.timestamp_ms);
 
-    let focus_depth = if state.orchestrator_config.attention_enabled {
+    let (live_attn_enabled, _, _) = state.live_attention_config();
+    let focus_depth = if live_attn_enabled {
         let bm = state.orchestrator.budget_manager_handle();
         let snap = vox_orchestrator::sync_lock::rw_read(&*bm).attention_snapshot();
         snap.focus_depth()
@@ -782,23 +826,13 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
     let msg_type = parse_msg_type(&params.msg_type);
     let agent_count = orch.agent_ids().len().saturating_sub(1);
 
-    if state.orchestrator_config.attention_enabled && a2a_message_may_surface_to_pilot(&msg_type) {
+    let (live_attention_enabled, _, live_interrupt_cost_ms) = state.live_attention_config();
+    if live_attention_enabled && a2a_message_may_surface_to_pilot(&msg_type) {
         let bm = state.orchestrator.budget_manager_handle();
         let snap = vox_orchestrator::sync_lock::rw_read(&*bm).attention_snapshot();
-        if let vox_orchestrator::GateResult::AttentionExhausted { message, .. } =
-            vox_orchestrator::BudgetGate::check_attention_snapshot(
-                &snap,
-                &state.orchestrator_config,
-            )
-        {
-            return ToolResult::<String>::err_with_remediation(
-                message,
-                "Pilot attention budget is exhausted; resolve MCP clarifications or block broadcasts.",
-            )
-            .to_json();
-        }
 
-        let mut backlog = pending_backlog_for_session(state, params.sender_session_id.as_deref());
+        let mut backlog =
+            pending_backlog_for_session_async(state, params.sender_session_id.as_deref()).await;
         backlog = backlog.saturating_add(agent_count as u32);
 
         let trust = trust_for_session(state, params.sender_session_id.as_deref());
@@ -807,18 +841,51 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
             &params.payload,
             backlog,
             trust,
-            state.orchestrator_config.attention_interrupt_cost_ms,
+            live_interrupt_cost_ms,
         );
         let decision = evaluate_with_state(state, &signals, &snap);
+        let cost_ms = decision.scaled_cost_ms().max(1);
         match decision {
             vox_orchestrator::InterruptionDecision::RequireHumanBeforeContinue {
                 reason, ..
             } => {
-                return ToolResult::<String>::err_with_remediation(
-                    format!("A2A broadcast blocked pending human review: {reason}"),
-                    "Reduce blast radius or include explicit human-approved context before resubmitting.",
-                )
-                .to_json();
+                let ts = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                state.feedback().register(
+                    vox_orchestrator::feedback::FeedbackKind::Clarification,
+                    params.payload.clone(),
+                    vec![],
+                    vec![],
+                    None,
+                    signals.expected_information_gain_bits,
+                    cost_ms,
+                    vox_orchestrator::feedback::Surface::NeedsYou,
+                    params.sender_session_id.clone(),
+                    Some(sender),
+                    ts,
+                    None,
+                );
+                state.record_clarification_interrupt(
+                    &format!("a2a_broadcast:{}", params.sender_id),
+                    cost_ms,
+                    vox_orchestrator::AttentionEvent {
+                        agent_id: sender,
+                        task_id: None,
+                        event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                        tier: vox_orchestrator::ApprovalTier::Review,
+                        cost_ms,
+                        outcome: vox_orchestrator::ApprovalOutcome::Approved,
+                        trust_score_at_time: trust,
+                        effective_complexity: (params.payload.len() as f64 / 120.0)
+                            .clamp(0.0, 10.0),
+                        decision_entropy_bits: signals.expected_information_gain_bits,
+                        timestamp_ms: ts,
+                        channel: Some("a2a_broadcast".to_string()),
+                        policy_reason: Some(reason),
+                    },
+                );
             }
             vox_orchestrator::InterruptionDecision::DeferUntilCheckpoint { ref reason }
             | vox_orchestrator::InterruptionDecision::BatchWithExistingPrompt { ref reason } => {
@@ -829,7 +896,7 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
                 state.record_attention_event(vox_orchestrator::AttentionEvent {
                     agent_id: sender,
                     task_id: None,
-                    event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                    event_type: vox_orchestrator::AttentionEventType::PolicyDeferred,
                     tier: vox_orchestrator::ApprovalTier::Confirm,
                     cost_ms: 0,
                     outcome: vox_orchestrator::ApprovalOutcome::AutoApproved,
@@ -862,7 +929,7 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
                 state.record_attention_event(vox_orchestrator::AttentionEvent {
                     agent_id: sender,
                     task_id: None,
-                    event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                    event_type: vox_orchestrator::AttentionEventType::PolicyProceedAuto,
                     tier: vox_orchestrator::ApprovalTier::AutoApprove,
                     cost_ms: 0,
                     outcome: vox_orchestrator::ApprovalOutcome::AutoApproved,
@@ -879,25 +946,44 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
                 ref reason,
                 ..
             } => {
-                let cost_ms = scaled_cost_ms.saturating_mul(agent_count as u64);
+                let cost_ms = scaled_cost_ms.saturating_mul(agent_count.max(1) as u64);
                 let ts = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|d| d.as_millis() as u64)
                     .unwrap_or(0);
-                state.record_attention_event(vox_orchestrator::AttentionEvent {
-                    agent_id: sender,
-                    task_id: None,
-                    event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
-                    tier: vox_orchestrator::ApprovalTier::Review,
+                state.feedback().register(
+                    vox_orchestrator::feedback::FeedbackKind::Clarification,
+                    params.payload.clone(),
+                    vec![],
+                    vec![],
+                    None,
+                    signals.expected_information_gain_bits,
                     cost_ms,
-                    outcome: vox_orchestrator::ApprovalOutcome::Approved,
-                    trust_score_at_time: trust,
-                    effective_complexity: (params.payload.len() as f64 / 120.0).clamp(0.0, 10.0),
-                    decision_entropy_bits: signals.expected_information_gain_bits,
-                    timestamp_ms: ts,
-                    channel: Some("a2a_broadcast".to_string()),
-                    policy_reason: Some(reason.clone()),
-                });
+                    vox_orchestrator::feedback::Surface::NeedsYou,
+                    params.sender_session_id.clone(),
+                    Some(sender),
+                    ts,
+                    None,
+                );
+                state.record_clarification_interrupt(
+                    &format!("a2a_broadcast:{}", params.sender_id),
+                    cost_ms,
+                    vox_orchestrator::AttentionEvent {
+                        agent_id: sender,
+                        task_id: None,
+                        event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                        tier: vox_orchestrator::ApprovalTier::Confirm,
+                        cost_ms,
+                        outcome: vox_orchestrator::ApprovalOutcome::Approved,
+                        trust_score_at_time: trust,
+                        effective_complexity: (params.payload.len() as f64 / 120.0)
+                            .clamp(0.0, 10.0),
+                        decision_entropy_bits: signals.expected_information_gain_bits,
+                        timestamp_ms: ts,
+                        channel: Some("a2a_broadcast".to_string()),
+                        policy_reason: Some(reason.clone()),
+                    },
+                );
             }
         }
     }

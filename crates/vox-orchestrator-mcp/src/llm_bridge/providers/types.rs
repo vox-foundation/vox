@@ -5,11 +5,21 @@ pub(crate) struct GeminiResponse {
     pub candidates: Option<Vec<GeminiCandidate>>,
     #[serde(rename = "usageMetadata")]
     pub usage_metadata: Option<GeminiUsageMeta>,
+    #[serde(rename = "promptFeedback", default)]
+    pub prompt_feedback: Option<GeminiPromptFeedback>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GeminiPromptFeedback {
+    #[serde(rename = "blockReason", default)]
+    pub block_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct GeminiCandidate {
     pub content: Option<GeminiContent>,
+    #[serde(rename = "finishReason", default)]
+    pub finish_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

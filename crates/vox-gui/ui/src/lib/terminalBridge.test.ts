@@ -102,4 +102,28 @@ describe('terminalBridge per-project isolation', () => {
     expect(consumePendingConsoleBlockFocus()).toBeNull();
     expect(consumePendingOpenRunbook()).toBeNull();
   });
+
+  it('routes late project-scoped publishTerminalSnapshot to its own slot without notifying active tab', () => {
+    const listener = vi.fn();
+    const unsub = subscribeTerminalBridge(listener);
+
+    setActiveTerminalBridgeProject('proj-a');
+    publishTerminalSnapshot({ activeSessionId: 'term-a' }, 'proj-a');
+
+    setActiveTerminalBridgeProject('proj-b');
+    publishTerminalSnapshot({ activeSessionId: 'term-b' }, 'proj-b');
+    const callsBeforeLate = listener.mock.calls.length;
+
+    // Late async poll from proj-a arrives while proj-b is active.
+    publishTerminalSnapshot({ activeSessionId: 'term-a-late' }, 'proj-a');
+    expect(listener.mock.calls.length).toBe(callsBeforeLate);
+    expect(getTerminalBridgeState().activeSessionId).toBe('term-b');
+    expect(getTerminalBridgeState('proj-b').activeSessionId).toBe('term-b');
+    expect(getTerminalBridgeState('proj-a').activeSessionId).toBe('term-a-late');
+
+    setActiveTerminalBridgeProject('proj-a');
+    expect(getTerminalBridgeState().activeSessionId).toBe('term-a-late');
+
+    unsub();
+  });
 });

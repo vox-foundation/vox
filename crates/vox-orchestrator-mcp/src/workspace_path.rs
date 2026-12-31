@@ -55,6 +55,7 @@ impl ResolveRepoPathError {
 
 /// Join `path_str` to [`ServerState::repository`] root when relative; absolute paths are used as-is.
 #[cfg(test)]
+#[allow(dead_code)]
 #[must_use]
 pub(crate) fn resolve_under_repository_root(state: &ServerState, path_str: &str) -> PathBuf {
     let p = Path::new(path_str);

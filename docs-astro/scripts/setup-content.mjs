@@ -158,6 +158,32 @@ export function prepareMirrorDir(mirrorPath, sourceDir = null, customRepoRoot = 
     console.log(
       `[setup-content] Mounted ${mountedCount} repo docs in ${repoMirrorDir} (${symlinkedMounts} symlinked, ${wrappedMounts} wrapped)`
     );
+
+    // Mount sibling docs/i18n/<slug>/ localized Tier-A pages (keeps docs/src/ 100% English).
+    const i18nRoot = join(activeRepoRoot, 'docs', 'i18n');
+    const LOCALE_SLUGS = ['zh-cn', 'ja', 'ko', 'es', 'pt-br', 'de', 'fr'];
+    if (existsSync(i18nRoot)) {
+      let mountedLocales = 0;
+      for (const slug of LOCALE_SLUGS) {
+        const srcLocaleDir = join(i18nRoot, slug);
+        if (!existsSync(srcLocaleDir)) continue;
+        const destLocaleDir = join(mirrorPath, slug);
+        const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+        try {
+          symlinkSync(srcLocaleDir, destLocaleDir, linkType);
+        } catch (err) {
+          if (err.code === 'EPERM' || err.code === 'EACCES') {
+            cpSync(srcLocaleDir, destLocaleDir, { recursive: true });
+          } else {
+            throw err;
+          }
+        }
+        mountedLocales++;
+      }
+      if (mountedLocales > 0) {
+        console.log(`[setup-content] Mounted ${mountedLocales} localized docs/i18n/ locale(s)`);
+      }
+    }
   }
 }
 

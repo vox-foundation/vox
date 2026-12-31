@@ -44,10 +44,12 @@ vi.mock('../../../transport', async (importOriginal) => ({
   voxTransport: {
     listOrchestratorTasks: vi.fn().mockResolvedValue([]),
     chatListSessions: vi.fn().mockResolvedValue([]),
+    invokeMcpTool: vi.fn().mockResolvedValue({ is_error: false, result: { success: true, data: {} } }),
   },
 }));
 
 import { feedbackList, hopperList, hopperReopen, hopperSubmit, listenFeedbackChanged, voxTransport } from '../../../transport';
+import { navigateToOrchestrationEntity } from '../../../lib/orchestrationDeepLink';
 import { TasksView } from './TasksView';
 import { TaskComposer } from './TaskComposer';
 import type { AttentionInbox } from '../../../hooks/useAttentionInbox';
@@ -55,7 +57,13 @@ import type { AttentionInbox } from '../../../hooks/useAttentionInbox';
 describe('TasksView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(invoke).mockResolvedValue([]);
     vi.mocked(hopperList).mockResolvedValue(MOCK_TASKS as any);
+    vi.mocked(voxTransport.listOrchestratorTasks).mockResolvedValue([]);
+    vi.mocked(voxTransport.invokeMcpTool).mockResolvedValue({
+      is_error: false,
+      result: { success: true, data: {} },
+    } as any);
   });
 
   it('renders the Tasks heading', async () => {
@@ -329,7 +337,7 @@ describe('TasksView', () => {
     expect(screen.queryByText(/chat submissions land here/i)).toBeNull();
     expect(screen.queryByText(/are not listed here yet/i)).toBeNull();
     expect(screen.getByText(/tagged by origin/i)).toBeInTheDocument();
-    expect(screen.getByText(/hopper/i)).toBeInTheDocument();
+    expect(screen.getByText(/hopper to-dos/i)).toBeInTheDocument();
     expect(screen.getByText(/orchestrator task graph/i)).toBeInTheDocument();
   });
 
@@ -444,5 +452,222 @@ describe('TasksView', () => {
     });
     expect(screen.queryByText('Stale Local')).toBeNull();
     localStorage.removeItem('vox_chat_sessions');
+  });
+
+  it('merges plan nodes from list_plan_nodes and filters by origin', async () => {
+    vi.mocked(voxTransport.chatListSessions).mockResolvedValueOnce([
+      { session_id: 's-plan', title: 'Plan Session' },
+    ]);
+    vi.mocked(voxTransport.listOrchestratorTasks).mockResolvedValueOnce([
+      {
+        id: 12,
+        description: 'Orch task item',
+        priority: 'normal',
+        lifecycle: 'in_progress',
+        agent_id: 4,
+        session_id: 's-plan',
+        estimated_complexity: 2,
+        depends_on: [],
+        write_files: ['src/lib.rs'],
+        remote_node: null,
+      },
+    ] as any);
+    vi.mocked(hopperList).mockResolvedValueOnce([
+      { item_id: 'h-1', intent: 'Hopper item', priority: 1, state: 'inbox', task_id: 1, session_id: 's-plan' },
+    ] as any);
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_plan_nodes') {
+        return [{ node_id: 'n-1', description: 'Plan node step', status: 'pending' }];
+      }
+      return [];
+    });
+
+    render(<TasksView />);
+    await waitFor(() => {
+      expect(screen.getByText('Plan node step')).toBeInTheDocument();
+      expect(screen.getByText('Orch task item')).toBeInTheDocument();
+      expect(screen.getByText('Hopper item')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('tasks-origin-filter-plan'));
+    await waitFor(() => {
+      expect(screen.getByText('Plan node step')).toBeInTheDocument();
+      expect(screen.queryByText('Orch task item')).toBeNull();
+      expect(screen.queryByText('Hopper item')).toBeNull();
+    });
+
+    fireEvent.click(screen.getByTestId('tasks-origin-filter-orchestrator'));
+    await waitFor(() => {
+      expect(screen.getByText('Orch task item')).toBeInTheDocument();
+      expect(screen.queryByText('Plan node step')).toBeNull();
+    });
+  });
+
+  it('opens TaskInspectorDrawer to edit orchestrator spec and trigger repo-scoped diff', async () => {
+    vi.mocked(voxTransport.listOrchestratorTasks).mockResolvedValue([
+      {
+        id: 42,
+        description: 'Original spec',
+        priority: 'normal',
+        lifecycle: 'in_progress',
+        agent_id: 9,
+        session_id: 's-edit',
+        project_id: 'proj-1',
+        repository_id: 'repo-1',
+        estimated_complexity: 2,
+        depends_on: [10],
+        write_files: ['src/a.rs'],
+        read_files: ['docs/spec.md'],
+        remote_node: null,
+      },
+    ] as any);
+    vi.mocked(hopperList).mockResolvedValueOnce([]);
+    vi.mocked(invoke).mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_task_diff') {
+        return 'diff --git a/src/a.rs b/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n';
+      }
+      return [];
+    });
+
+    render(<TasksView />);
+    await waitFor(() => expect(screen.getByText('Original spec')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('tasks-inspect-42'));
+
+    await waitFor(() => expect(screen.getByTestId('task-inspector-drawer')).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Task description'), { target: { value: 'Updated spec' } });
+    fireEvent.click(screen.getByTestId('task-inspector-save-spec'));
+
+    await waitFor(() => {
+      expect(voxTransport.invokeMcpTool).toHaveBeenCalledWith(
+        'vox_task_edit_spec',
+        expect.objectContaining({
+          task_id: 42,
+          description: 'Updated spec',
+          write_files: ['src/a.rs'],
+          read_files: ['docs/spec.md'],
+          depends_on: [10],
+        }),
+      );
+    });
+
+    fireEvent.click(screen.getByTestId('task-inspector-view-diff'));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith('get_task_diff', {
+        path: null,
+        projectId: 'proj-1',
+        repositoryId: 'repo-1',
+        taskId: '42',
+      });
+      expect(screen.getByTestId('task-diff-text')).toBeInTheDocument();
+    });
+  });
+
+  it('renders inline blocking HITL approval card and resolves via vox_resolve_approval', async () => {
+    vi.mocked(voxTransport.listOrchestratorTasks).mockResolvedValueOnce([
+      {
+        id: 55,
+        description: 'Blocked deployment task',
+        priority: 'urgent',
+        lifecycle: 'blocked',
+        agent_id: 3,
+        session_id: 's-apr',
+        estimated_complexity: 2,
+        depends_on: [],
+        write_files: [],
+        remote_node: null,
+      },
+    ] as any);
+    vi.mocked(hopperList).mockResolvedValueOnce([]);
+    vi.mocked(voxTransport.invokeMcpTool).mockImplementation(async (tool: string) => {
+      if (tool === 'vox_pending_approvals') {
+        return {
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              approvals: [
+                {
+                  approval_id: 'AP-55',
+                  tool: 'vox_terminal_exec',
+                  summary: 'Approve deploy for task 55',
+                  requested_at_ms: 1700000000000,
+                  session_id: 's-apr',
+                  command: 'cargo check -p vox-gui',
+                },
+              ],
+            },
+          },
+        } as any;
+      }
+      return { is_error: false, result: { success: true, data: { resolved: true } } } as any;
+    });
+
+    navigateToOrchestrationEntity({ kind: 'task', entityId: 'orch:55', sessionId: 's-apr' });
+    render(<TasksView />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('task-inspector-approval-card')).toBeInTheDocument();
+      expect(screen.getByText('Approve deploy for task 55')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('task-approval-approve-AP-55'));
+    await waitFor(() => {
+      expect(voxTransport.invokeMcpTool).toHaveBeenCalledWith('vox_resolve_approval', {
+        approval_id: 'AP-55',
+        outcome: 'approved',
+      });
+    });
+  });
+
+  it('does not show another task approval that only shares session_id', async () => {
+    vi.mocked(voxTransport.listOrchestratorTasks).mockResolvedValueOnce([
+      {
+        id: 56,
+        description: 'Different blocked task',
+        priority: 'urgent',
+        lifecycle: 'blocked',
+        agent_id: 3,
+        session_id: 's-shared',
+        estimated_complexity: 2,
+        depends_on: [],
+        write_files: [],
+        remote_node: null,
+      },
+    ] as any);
+    vi.mocked(hopperList).mockResolvedValueOnce([]);
+    vi.mocked(voxTransport.invokeMcpTool).mockImplementation(async (tool: string) => {
+      if (tool === 'vox_pending_approvals') {
+        return {
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              approvals: [
+                {
+                  approval_id: 'AP-99',
+                  tool: 'vox_terminal_exec',
+                  summary: 'Approve deploy for task 99',
+                  requested_at_ms: 1700000000000,
+                  session_id: 's-shared',
+                  task_id: '99',
+                },
+              ],
+            },
+          },
+        } as any;
+      }
+      return { is_error: false, result: { success: true, data: { resolved: true } } } as any;
+    });
+
+    navigateToOrchestrationEntity({ kind: 'task', entityId: 'orch:56', sessionId: 's-shared' });
+    render(<TasksView />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('task-inspector-approval-section')).toBeInTheDocument();
+      expect(
+        screen.getByText('No matching pending approval found for this task.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId('task-inspector-approval-card')).toBeNull();
+    });
   });
 });

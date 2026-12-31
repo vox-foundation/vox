@@ -1920,3 +1920,31 @@ html[data-theme="high-contrast"] .vox-chat-sanctuary-stage {
 .loquela-bar button.rounded-full {
   border-radius: 9999px;
 }
+
+/* v12.2 Multi-script typography & anti-Han-Unification fallback stacks */
+html:lang(ja) {
+  --font-sans: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  --font-display: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Hiragino Sans", "Yu Gothic", monospace;
+}
+
+html:lang(zh-Hans) {
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-display: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "PingFang SC", "Microsoft YaHei", monospace;
+}
+
+html:lang(ko) {
+  --font-sans: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-display: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Apple SD Gothic Neo", "Malgun Gothic", monospace;
+}
+
+:is(html:lang(ja), html:lang(zh-Hans), html:lang(ko)) :is(thead th, [role="columnheader"], .vox-brass-plaque-btn, .vox-invariant-plaque) {
+  letter-spacing: 0 !important;
+}
+
+.vox-pill-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}

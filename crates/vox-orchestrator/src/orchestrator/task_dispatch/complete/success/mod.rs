@@ -66,6 +66,95 @@ pub(crate) fn bandit_credit_model_id(
 }
 
 impl Orchestrator {
+    /// Sync a linked hopper item's lifecycle state and emit corresponding `agent-events`
+    /// notifications (`TASK-EXEC-03`). Shared across completion, requeue, block, cancel,
+    /// and failure transitions so `hopper_inbox.state` never drifts from `AgentTask`.
+    pub(crate) async fn sync_hopper_state_for_task(
+        &self,
+        task_id: TaskId,
+        agent_id: AgentId,
+        target_state: &str,
+        reason: Option<&str>,
+    ) {
+        let hopper = self.hopper();
+        let matching_item = hopper
+            .assigned()
+            .await
+            .into_iter()
+            .chain(hopper.inbox().await)
+            .find(|item| {
+                item.orch_task_id == Some(task_id.0)
+                    || crate::orchestrator::dispatch::stable_hash(&item.item_id.0) == task_id.0
+            });
+        let Some(item) = matching_item else {
+            return;
+        };
+        let detail_reason = reason.unwrap_or(target_state);
+        match target_state {
+            "done" => {
+                if hopper.complete(&item.item_id).await.is_ok() {
+                    self.record_operation(
+                        agent_id,
+                        crate::oplog::OperationKind::HopperComplete {
+                            item_id: item.item_id.0.clone(),
+                        },
+                        format!(
+                            "Hopper item {} completed (task {})",
+                            item.item_id.0, task_id
+                        ),
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                    .await;
+                }
+            }
+            "cancelled" => {
+                if hopper.cancel(&item.item_id).await.is_ok() {
+                    self.event_bus
+                        .emit(crate::events::AgentEventKind::HopperItemCancelled {
+                            item_id: crate::events::HopperItemId(item.item_id.0.clone()),
+                        });
+                }
+            }
+            "failed" => {
+                let _ = hopper.reopen(&item.item_id).await;
+                self.event_bus
+                    .emit(crate::events::AgentEventKind::TaskFailed {
+                        task_id,
+                        agent_id,
+                        error: detail_reason.to_string(),
+                        session_id: item.session_id.clone(),
+                        audit_report: None,
+                    });
+            }
+            "blocked" => {
+                let _ = hopper
+                    .assign(&item.item_id, format!("blocked:{}", task_id.0))
+                    .await;
+                self.event_bus
+                    .emit(crate::events::AgentEventKind::TaskStarted {
+                        task_id,
+                        agent_id,
+                        session_id: item.session_id.clone(),
+                    });
+            }
+            "in_progress" => {
+                let _ = hopper
+                    .assign(&item.item_id, format!("orch:{}", task_id.0))
+                    .await;
+                self.event_bus
+                    .emit(crate::events::AgentEventKind::TaskStarted {
+                        task_id,
+                        agent_id,
+                        session_id: item.session_id.clone(),
+                    });
+            }
+            _ => {}
+        }
+    }
+
     #[inline(never)]
     pub async fn complete_task(&self, task_id: TaskId) -> Result<(), OrchestratorError> {
         self.complete_task_with_attestation(task_id, None).await
@@ -131,7 +220,10 @@ impl Orchestrator {
         let (task_clone_opt, phase_label, write_files) = {
             let agents = crate::sync_lock::rw_read(&*self.agents);
             if let Some(queue_lock) = agents.get(&agent_id) {
-                let queue = crate::sync_lock::rw_read(&**queue_lock);
+                let mut queue = crate::sync_lock::rw_write(&**queue_lock);
+                if queue.current_task().map(|t| t.id) != Some(task_id) {
+                    let _ = queue.promote_queued_if_idle(task_id);
+                }
                 if let Some(t) = queue.current_task() {
                     (
                         Some(t.clone()),
@@ -227,7 +319,7 @@ impl Orchestrator {
         // let file writes/actions from a Chat-tagged task bypass approval,
         // trust, harness, and Socrates validation that every other category
         // enforces. Gates now run unconditionally for every category.
-        {
+        let validation_requeued = {
             let queue_lock = {
                 let agents = crate::sync_lock::rw_read(&*self.agents);
                 agents
@@ -401,8 +493,20 @@ impl Orchestrator {
                     requeue_task.debug_iterations,
                 );
                 queue.enqueue(requeue_task);
-                return Ok(());
+                true
+            } else {
+                false
             }
+        };
+        if validation_requeued {
+            self.sync_hopper_state_for_task(
+                task_id,
+                agent_id,
+                "in_progress",
+                Some("auto-debug validation requeue"),
+            )
+            .await;
+            return Ok(());
         }
 
         // Write the HitlApprovalRow for any Review-tier task that was parked above.
@@ -458,27 +562,36 @@ impl Orchestrator {
         };
 
         if let Some((requeue_task, err_report, _err_n, _warn_n)) = socrates_outcome.requeue {
-            let agents = crate::sync_lock::rw_read(&*self.agents);
-            let queue_lock = agents
-                .get(&agent_id)
-                .ok_or(OrchestratorError::AgentNotFound(agent_id))?;
-            let mut queue = crate::sync_lock::rw_write(&**queue_lock);
-            tracing::warn!(
-                "Task {} failed Socrates validation. Auto-debugging (iteration {})",
+            {
+                let agents = crate::sync_lock::rw_read(&*self.agents);
+                let queue_lock = agents
+                    .get(&agent_id)
+                    .ok_or(OrchestratorError::AgentNotFound(agent_id))?;
+                let mut queue = crate::sync_lock::rw_write(&**queue_lock);
+                tracing::warn!(
+                    "Task {} failed Socrates validation. Auto-debugging (iteration {})",
+                    task_id,
+                    requeue_task.debug_iterations
+                );
+                queue.mark_failed(
+                    task_id,
+                    format!("Auto-debug Socrates validation failure:\n{}", err_report),
+                );
+                self.record_task_loop_metric(
+                    task_id,
+                    &phase_label,
+                    "toestub_requeue",
+                    requeue_task.debug_iterations,
+                );
+                queue.enqueue(requeue_task);
+            }
+            self.sync_hopper_state_for_task(
                 task_id,
-                requeue_task.debug_iterations
-            );
-            queue.mark_failed(
-                task_id,
-                format!("Auto-debug Socrates validation failure:\n{}", err_report),
-            );
-            self.record_task_loop_metric(
-                task_id,
-                &phase_label,
-                "toestub_requeue",
-                requeue_task.debug_iterations,
-            );
-            queue.enqueue(requeue_task);
+                agent_id,
+                "in_progress",
+                Some("auto-debug Socrates requeue"),
+            )
+            .await;
             return Ok(());
         }
 
@@ -573,31 +686,8 @@ impl Orchestrator {
         // it done on the real `HopperIntake::complete` and durably record
         // `HopperComplete`. Best-effort: tasks submitted directly (not via the
         // hopper) simply have no matching assigned item, which is expected.
-        {
-            let hopper = self.hopper();
-            let matching_item = hopper.assigned().await.into_iter().find(|item| {
-                crate::orchestrator::dispatch::stable_hash(&item.item_id.0) == task_id.0
-            });
-            if let Some(item) = matching_item {
-                if hopper.complete(&item.item_id).await.is_ok() {
-                    self.record_operation(
-                        agent_id,
-                        crate::oplog::OperationKind::HopperComplete {
-                            item_id: item.item_id.0.clone(),
-                        },
-                        format!(
-                            "Hopper item {} completed (task {})",
-                            item.item_id.0, task_id
-                        ),
-                        None,
-                        None,
-                        None,
-                        None,
-                    )
-                    .await;
-                }
-            }
-        }
+        self.sync_hopper_state_for_task(task_id, agent_id, "done", None)
+            .await;
 
         self.record_success_persistence(
             task_id,

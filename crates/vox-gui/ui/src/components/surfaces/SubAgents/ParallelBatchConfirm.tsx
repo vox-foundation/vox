@@ -6,7 +6,9 @@ import {
   validateWorktreeIsolation,
 } from '../../../lib/parallelAgents';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
-import { hopperSubmit } from '../../../transport';
+import { voxTransport } from '../../../transport';
+import { unwrapMcpData } from '../../../transport/t3Wave3Shared';
+import { useProjectTabs } from '../../project-tabs/ProjectTabContext';
 
 export interface ParallelBatchConfirmProps {
   initialChildren: ParallelChildSpec[];
@@ -22,6 +24,7 @@ export function ParallelBatchConfirm({
   onLaunch,
   onCancel,
 }: ParallelBatchConfirmProps) {
+  const { activeProjectId, activeRepoBinding } = useProjectTabs();
   const [drafts, setDrafts] = useState(initialChildren);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<ParallelChildState[] | null>(null);
@@ -29,45 +32,61 @@ export function ParallelBatchConfirm({
   const isolation = useMemo(() => validateWorktreeIsolation(drafts), [drafts]);
 
   const launch = () => {
+    if (drafts.length === 0) {
+      setError('Add at least one child spec before launching.');
+      return;
+    }
     if (!isolation.ok) {
       setError('reason' in isolation ? isolation.reason : 'Worktree isolation check failed');
       return;
     }
     setError(null);
-    onLaunch?.(drafts);
     setLive(
       drafts.map((c) => ({
         ...c,
-        lifecycle: advanceLifecycle('pending', 'start'),
+        lifecycle: 'pending',
       })),
     );
-    // PAR-01: submit each child through hopper with worktree affinity tags.
-    void Promise.all(
-      drafts.map(async (c) => {
-        try {
-          await hopperSubmit(`[parallel:${c.name}] ${c.prompt}`, [
-            `worktree:${c.worktreePath}`,
-            `branch:${c.branch}`,
-          ]);
-          setLive((prev) =>
-            (prev ?? []).map((x) =>
-              x.name === c.name
-                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'succeed') }
-                : x,
-            ),
-          );
-        } catch (err) {
-          setLive((prev) =>
-            (prev ?? []).map((x) =>
-              x.name === c.name
-                ? { ...x, lifecycle: advanceLifecycle(x.lifecycle, 'fail') }
-                : x,
-            ),
-          );
-          setError(sanitizeErrorForToast(err));
+    void voxTransport
+      .invokeMcpTool('vox_subagent_batch_spawn', {
+        children: drafts.map((c) => ({
+          name: c.name,
+          prompt: c.prompt,
+          worktree_path: c.worktreePath,
+          branch: c.branch,
+        })),
+        project_id: activeProjectId ?? undefined,
+        repository_id: activeRepoBinding?.repository_id ?? undefined,
+      })
+      .then((res) => {
+        if (!res) {
+          throw new Error('Parallel subagent batch spawn failed');
         }
-      }),
-    );
+        unwrapMcpData<unknown>(res);
+        if (res.is_error) {
+          throw new Error(
+            typeof res.result === 'string' && res.result.trim()
+              ? res.result
+              : JSON.stringify(res.result ?? 'Parallel subagent batch spawn failed'),
+          );
+        }
+        setLive((prev) =>
+          (prev ?? []).map((x) => ({
+            ...x,
+            lifecycle: advanceLifecycle(x.lifecycle, 'start'),
+          })),
+        );
+        onLaunch?.(drafts);
+      })
+      .catch((err) => {
+        setLive((prev) =>
+          (prev ?? []).map((x) => ({
+            ...x,
+            lifecycle: advanceLifecycle(x.lifecycle, 'fail'),
+          })),
+        );
+        setError(sanitizeErrorForToast(err));
+      });
   };
 
   return (
@@ -83,8 +102,8 @@ export function ParallelBatchConfirm({
       <ul className="flex flex-col gap-2">
         {drafts.map((c, i) => (
           <li key={c.name} className="flex flex-col gap-1 rounded border border-border-subtle p-2">
-            <span className="font-mono text-[10px] text-text-muted">{c.name}</span>
-            <span className="text-[10px] text-text-muted">
+            <span className="font-mono text-[11px] text-text-muted">{c.name}</span>
+            <span className="text-[11px] text-text-muted">
               {c.worktreePath} · {c.branch}
             </span>
             <textarea
@@ -114,9 +133,9 @@ export function ParallelBatchConfirm({
         <button
           type="button"
           data-testid="parallel-batch-launch"
-          className="rounded bg-brass/20 px-3 py-1 text-[12px] text-brass"
+          className="rounded bg-brass/20 px-3 py-1 text-[12px] text-brass disabled:opacity-50"
           onClick={launch}
-          disabled={!isolation.ok}
+          disabled={!isolation.ok || drafts.length === 0}
         >
           Launch
         </button>

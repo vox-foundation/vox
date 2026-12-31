@@ -39,7 +39,17 @@
     "review-bundle/**",
     "playwright-report/**",
     "test-results/**",
-    "tokens/**"
+    "tokens/**",
+    "src/paraglide/**",
+    "src/paraglide-input/**",
+    "scripts/merge-l10n.mjs"
   ],
-  "ignoreDependencies": ["@tauri-apps/api", "postcss", "tw-animate-css"]
+  "ignoreDependencies": [
+    "@tauri-apps/api",
+    "postcss",
+    "tw-animate-css",
+    "@inlang/paraglide-js",
+    "@inlang/plugin-message-format",
+    "@lingo.dev/cli"
+  ]
 }

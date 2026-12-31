@@ -22,19 +22,31 @@ pub use vox_cli_core::diagnostics::{
 ///
 /// Used by hidden root-level aliases that delegate to subcommand groups.
 pub fn warn_deprecated(old: &str, new: &str) {
-    if should_color_stderr() {
-        eprintln!(
-            "{} `vox {}` is deprecated — use `vox {}` instead.",
-            "⚠".yellow().bold(),
-            old,
-            new.cyan().bold()
-        );
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
+    let new_rendered = if should_color_stderr() {
+        new.cyan().bold().to_string()
     } else {
-        eprintln!("⚠ `vox {}` is deprecated — use `vox {}` instead.", old, new);
+        new.to_string()
+    };
+    let msg = vox_foundation::l10n::t(
+        vox_foundation::l10n::Namespace::Cli,
+        locale,
+        "cli.diag.deprecated_notice",
+        &[("old", old), ("new", new_rendered.as_str())],
+    );
+    if should_color_stderr() {
+        eprintln!("{} {msg}", "⚠".yellow().bold());
+    } else {
+        eprintln!("⚠ {msg}");
     }
 }
 
 // ── Structured diagnostics ────────────────────────────────────────────────────
+
+fn cli_diag_label(key: &str) -> String {
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
+    vox_foundation::l10n::t(vox_foundation::l10n::Namespace::Cli, locale, key, &[])
+}
 
 /// Print a formatted error to stderr.
 ///
@@ -43,60 +55,67 @@ pub fn warn_deprecated(old: &str, new: &str) {
 ///   hint: check the path with `ls -la foo.vox`
 /// ```
 pub fn print_error(message: &str) {
+    let err_label = format!("❌ {}", cli_diag_label("cli.diag.error_prefix"));
     if should_color_stderr() {
         let prefix = if std::env::var("VOX_CVD_SAFE").is_ok() {
-            "❌ error:".magenta().bold().to_string()
+            err_label.magenta().bold().to_string()
         } else {
-            "❌ error:".red().bold().to_string()
+            err_label.red().bold().to_string()
         };
         eprintln!("{} {message}", prefix);
     } else {
-        eprintln!("❌ error: {message}");
+        eprintln!("{err_label} {message}");
     }
 }
 
 /// Print a formatted error with an actionable hint.
 pub fn print_error_with_hint(message: &str, hint: &str) {
+    let err_label = format!("❌ {}", cli_diag_label("cli.diag.error_prefix"));
+    let hint_label = format!("💡 {}", cli_diag_label("cli.diag.hint_prefix"));
     if should_color_stderr() {
         let prefix = if std::env::var("VOX_CVD_SAFE").is_ok() {
-            "❌ error:".magenta().bold().to_string()
+            err_label.magenta().bold().to_string()
         } else {
-            "❌ error:".red().bold().to_string()
+            err_label.red().bold().to_string()
         };
         eprintln!("{} {message}", prefix);
-        eprintln!("  {} {hint}", "💡 hint:".cyan().bold());
+        eprintln!("  {} {hint}", hint_label.cyan().bold());
     } else {
-        eprintln!("❌ error: {message}");
-        eprintln!("  💡 hint: {hint}");
+        eprintln!("{err_label} {message}");
+        eprintln!("  {hint_label} {hint}");
     }
 }
 
 /// Print a warning to stderr.
 pub fn print_warning(message: &str) {
+    let warn_label = format!("⚠️ {}", cli_diag_label("cli.diag.warning_prefix"));
     if should_color_stderr() {
-        eprintln!("{} {message}", "⚠️ warning:".yellow().bold());
+        eprintln!("{} {message}", warn_label.yellow().bold());
     } else {
-        eprintln!("⚠️ warning: {message}");
+        eprintln!("{warn_label} {message}");
     }
 }
 
 /// Print a warning with an actionable hint.
 pub fn print_warning_with_hint(message: &str, hint: &str) {
+    let warn_label = format!("⚠️ {}", cli_diag_label("cli.diag.warning_prefix"));
+    let hint_label = format!("💡 {}", cli_diag_label("cli.diag.hint_prefix"));
     if should_color_stderr() {
-        eprintln!("{} {message}", "⚠️ warning:".yellow().bold());
-        eprintln!("  {} {hint}", "💡 hint:".cyan().bold());
+        eprintln!("{} {message}", warn_label.yellow().bold());
+        eprintln!("  {} {hint}", hint_label.cyan().bold());
     } else {
-        eprintln!("⚠️ warning: {message}");
-        eprintln!("  💡 hint: {hint}");
+        eprintln!("{warn_label} {message}");
+        eprintln!("  {hint_label} {hint}");
     }
 }
 
 /// Print a hint/info line to stderr (non-error context).
 pub fn print_hint(message: &str) {
+    let hint_label = format!("💡 {}", cli_diag_label("cli.diag.hint_prefix"));
     if should_color_stderr() {
-        eprintln!("  {} {message}", "💡 hint:".cyan().bold());
+        eprintln!("  {} {message}", hint_label.cyan().bold());
     } else {
-        eprintln!("  💡 hint: {message}");
+        eprintln!("  {hint_label} {message}");
     }
 }
 

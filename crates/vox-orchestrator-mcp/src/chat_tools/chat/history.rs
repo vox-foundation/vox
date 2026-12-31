@@ -57,7 +57,7 @@ pub async fn chat_history(state: &ServerState, params: ChatHistoryParams) -> Str
     if let Some(tid) = params.trace_id.as_deref().filter(|s| !s.trim().is_empty()) {
         tracing::debug!(target: "vox_mcp::chat_history", trace_id = %tid, session = %session_id, "chat_history request");
     }
-    let scope_id = transcript_scope_id(state, None);
+    let scope_id = transcript_scope_id(state, params.project_id.as_deref());
     let history_key = scoped_chat_history_key(&scope_id, &session_id);
     let history: Vec<ChatTranscriptEntry> = context_history_or_hydrate_scoped(
         state,
@@ -66,7 +66,22 @@ pub async fn chat_history(state: &ServerState, params: ChatHistoryParams) -> Str
         scope_id.as_str(),
     )
     .await;
-    ToolResult::ok(history).to_json()
+    let mut turn_meta_map = serde_json::Map::new();
+    for entry in &history {
+        if let Some(meta) =
+            super::hydrate::load_turn_meta_for_message(state, &scope_id, &session_id, &entry.id)
+                .await
+        {
+            turn_meta_map.insert(entry.id.clone(), super::envelope_scrub::scrub_value(meta));
+        }
+    }
+    ToolResult::ok(serde_json::json!({
+        "session_id": session_id,
+        "scope_id": scope_id,
+        "history": history,
+        "turn_meta": turn_meta_map,
+    }))
+    .to_json()
 }
 
 /// Partial directional session compaction (`T3-HIST-BATTERY-02` — `up_to` / `from` with `thoughtSignature` preservation).
@@ -346,6 +361,45 @@ pub async fn chat_edit_message_in_place(state: &ServerState, args: serde_json::V
     entry.edited_at = Some(edit_ts);
     let updated_entry = entry.clone();
 
+    if let Some(ref db) = state.db {
+        match db
+            .chat_update_workspace_transcript_turn_content(
+                &scope_id,
+                &session_id,
+                updated_entry.id.as_str(),
+                new_content,
+            )
+            .await
+        {
+            Ok(0) => {
+                tracing::warn!(
+                    target: "vox_mcp::chat_history",
+                    scope_id = %scope_id,
+                    session_id = %session_id,
+                    message_id = %message_id,
+                    resolved_turn_id = %updated_entry.id,
+                    "edited transcript turn matched 0 rows in VoxDb"
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!(
+                    target: "vox_mcp::chat_history",
+                    error = %e,
+                    scope_id = %scope_id,
+                    session_id = %session_id,
+                    message_id = %message_id,
+                    resolved_turn_id = %updated_entry.id,
+                    "failed to persist edited transcript turn to VoxDb"
+                );
+                return ToolResult::<serde_json::Value>::err(format!(
+                    "Failed to persist edited transcript to VoxDb: {e}"
+                ))
+                .to_json();
+            }
+        }
+    }
+
     if let Err(e) = persist_history_to_context(state, &history_key, &history) {
         return ToolResult::<serde_json::Value>::err(format!(
             "Failed to persist edited transcript: {e}"
@@ -427,10 +481,38 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
         .and_then(|v| v.as_str())
         .map(str::to_string)
         .unwrap_or_else(|| history[user_turn_idx].content.clone());
-    let removed_count = history.len().saturating_sub(user_turn_idx);
+    let removed_turn_ids: Vec<String> = history[user_turn_idx..]
+        .iter()
+        .map(|entry| entry.id.clone())
+        .collect();
+    let removed_count = removed_turn_ids.len();
     history.truncate(user_turn_idx);
 
-    let restored_checkpoint_turn = if let Some(ref root) = state.workspace_root {
+    if let Some(ref db) = state.db
+        && let Err(e) = db
+            .chat_delete_workspace_transcript_turns(&scope_id, &session_id, &removed_turn_ids)
+            .await
+    {
+        tracing::error!(
+            target: "vox_mcp::chat_history",
+            error = %e,
+            scope_id = %scope_id,
+            session_id = %session_id,
+            "failed to delete truncated transcript turns from VoxDb"
+        );
+        return ToolResult::<serde_json::Value>::err(format!(
+            "Failed to truncate transcript in VoxDb: {e}"
+        ))
+        .to_json();
+    }
+
+    let eff_repo = crate::effective_repo::active_effective_repo(state);
+    let checkpoint_root = if !eff_repo.repo_root.as_os_str().is_empty() {
+        Some(eff_repo.repo_root.clone())
+    } else {
+        state.workspace_root.clone()
+    };
+    let restored_checkpoint_turn = if let Some(ref root) = checkpoint_root {
         let target_turn_number = (user_turn_idx / 2).max(1) as u32;
         if let Ok(ckpts) = vox_orchestrator::agentos::checkpoint_engine::GitPlumbingCheckpointStore::list_checkpoints(root, &session_id) {
             let max_known = ckpts.iter().map(|c| c.turn_count).max().unwrap_or(0);
@@ -940,5 +1022,252 @@ mod tests {
             assert_eq!(turn_json["digest"], full);
             assert_eq!(turn_json["content"], entry.content);
         }
+    }
+
+    #[tokio::test]
+    async fn chat_edit_and_regenerate_respect_project_id_scope() {
+        let mut state = ServerState::new_test().await;
+        let db = std::sync::Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("in-memory db"),
+        );
+        state.db = Some(db.clone());
+        let session_id = "scoped-hist-session";
+        let key_alpha = scoped_chat_history_key("proj-alpha", session_id);
+        let key_beta = scoped_chat_history_key("proj-beta", session_id);
+        let entry = |id: &str, role: &str, content: &str| ChatTranscriptEntry {
+            id: id.into(),
+            role: role.into(),
+            content: content.into(),
+            timestamp: 1,
+            context_files: vec![],
+            model_used: None,
+            tokens: None,
+            thought_signature: None,
+            edited_at: None,
+        };
+        persist_history_to_context(
+            &state,
+            &key_alpha,
+            &[
+                entry("u1", "user", "Alpha prompt"),
+                entry("a1", "assistant", "Alpha reply"),
+            ],
+        )
+        .expect("persist alpha");
+        persist_history_to_context(
+            &state,
+            &key_beta,
+            &[
+                entry("u1", "user", "Beta prompt"),
+                entry("a1", "assistant", "Beta reply"),
+            ],
+        )
+        .expect("persist beta");
+
+        let conv_alpha = db
+            .chat_ensure_workspace_conversation("proj-alpha", session_id, None, "mcp")
+            .await
+            .expect("conv alpha");
+        db.chat_append_workspace_message(
+            conv_alpha,
+            "u1",
+            "user",
+            "Alpha prompt",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("alpha u1");
+        db.chat_append_workspace_message(
+            conv_alpha,
+            "a1",
+            "assistant",
+            "Alpha reply",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("alpha a1");
+
+        let conv_beta = db
+            .chat_ensure_workspace_conversation("proj-beta", session_id, None, "mcp")
+            .await
+            .expect("conv beta");
+        db.chat_append_workspace_message(
+            conv_beta,
+            "u1",
+            "user",
+            "Beta prompt",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("beta u1");
+        db.chat_append_workspace_message(
+            conv_beta,
+            "a1",
+            "assistant",
+            "Beta reply",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("beta a1");
+
+        let edit_raw = chat_edit_message_in_place(
+            &state,
+            serde_json::json!({
+                "session_id": session_id,
+                "project_id": "proj-alpha",
+                "repository_id": "repo-a",
+                "message_id": "u1",
+                "new_content": "Alpha prompt edited"
+            }),
+        )
+        .await;
+        let edit_v: serde_json::Value = serde_json::from_str(&edit_raw).expect("json");
+        assert_eq!(edit_v["success"], true);
+        assert_eq!(
+            edit_v["data"]["edited_message"]["content"],
+            "Alpha prompt edited"
+        );
+
+        let alpha_db = db
+            .chat_load_workspace_transcript_turns("proj-alpha", session_id, 50)
+            .await
+            .expect("load alpha from db");
+        assert_eq!(alpha_db.len(), 2);
+        assert_eq!(alpha_db[0].external_turn_id, "u1");
+        assert_eq!(alpha_db[0].content_text, "Alpha prompt edited");
+        assert_eq!(alpha_db[1].content_text, "Alpha reply");
+
+        let beta_db = db
+            .chat_load_workspace_transcript_turns("proj-beta", session_id, 50)
+            .await
+            .expect("load beta from db");
+        assert_eq!(beta_db.len(), 2);
+        assert_eq!(beta_db[0].external_turn_id, "u1");
+        assert_eq!(beta_db[0].content_text, "Beta prompt");
+        assert_eq!(beta_db[1].content_text, "Beta reply");
+
+        let regen_raw = chat_regenerate(
+            &state,
+            serde_json::json!({
+                "session_id": session_id,
+                "project_id": "proj-alpha",
+                "repository_id": "repo-a",
+                "from_message_id": "u1",
+                "prompt_override": "Alpha prompt regen",
+                "execute": false
+            }),
+        )
+        .await;
+        let regen_v: serde_json::Value = serde_json::from_str(&regen_raw).expect("json");
+        assert_eq!(regen_v["success"], true);
+        assert_eq!(regen_v["data"]["replay_prompt"], "Alpha prompt regen");
+        assert_eq!(regen_v["data"]["removed_turns"], 2);
+
+        // Beta project transcript must remain completely untouched.
+        let ctx_handle = state.orchestrator.context_handle();
+        let guard = ctx_handle.read().expect("context read");
+        let beta_after: Vec<ChatTranscriptEntry> =
+            serde_json::from_str(&guard.get(&key_beta).expect("beta history")).expect("parse beta");
+        assert_eq!(beta_after.len(), 2);
+        assert_eq!(beta_after[0].content, "Beta prompt");
+    }
+
+    #[tokio::test]
+    async fn chat_history_hydrates_turn_meta_map_for_returned_window() {
+        let state = ServerState::new_test().await;
+        let session_id = "hist-meta-session";
+        let scope_id = transcript_scope_id(&state, None);
+        let history_key = scoped_chat_history_key(&scope_id, session_id);
+        let entries = vec![
+            ChatTranscriptEntry {
+                id: "u-meta".into(),
+                role: "user".into(),
+                content: "hello".into(),
+                timestamp: 1,
+                context_files: vec![],
+                model_used: None,
+                tokens: None,
+                thought_signature: None,
+                edited_at: None,
+            },
+            ChatTranscriptEntry {
+                id: "a-meta".into(),
+                role: "assistant".into(),
+                content: "world".into(),
+                timestamp: 2,
+                context_files: vec![],
+                model_used: Some("test".into()),
+                tokens: Some(4),
+                thought_signature: None,
+                edited_at: None,
+            },
+        ];
+        persist_history_to_context(&state, &history_key, &entries).expect("persist entries");
+        {
+            let ctx_handle = state.orchestrator.context_handle();
+            let ctx = ctx_handle.write().expect("context write");
+            ctx.set(
+                vox_orchestrator::AgentId(0),
+                &format!("context_envelope_receipt:{scope_id}:{session_id}:a-meta"),
+                &serde_json::json!({
+                    "total_estimated_tokens": 99,
+                    "note": "Bearer secret_hist_tok",
+                })
+                .to_string(),
+                3600,
+            );
+        }
+        let raw = chat_history(
+            &state,
+            ChatHistoryParams {
+                session_id: session_id.into(),
+                trace_id: None,
+                project_id: None,
+            },
+        )
+        .await;
+        let parsed: serde_json::Value = serde_json::from_str(&raw).expect("json");
+        assert_eq!(parsed["success"], true);
+        assert_eq!(parsed["data"]["history"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            parsed["data"]["turn_meta"]["a-meta"]["total_estimated_tokens"],
+            99
+        );
+        assert_eq!(
+            parsed["data"]["turn_meta"]["a-meta"]["note"],
+            "Bearer [REDACTED]"
+        );
+        assert!(parsed["data"]["turn_meta"].get("u-meta").is_none());
+        let scoped_raw = chat_history(
+            &state,
+            ChatHistoryParams {
+                session_id: session_id.into(),
+                trace_id: None,
+                project_id: Some("other-project".into()),
+            },
+        )
+        .await;
+        let scoped_parsed: serde_json::Value = serde_json::from_str(&scoped_raw).expect("json");
+        assert_eq!(scoped_parsed["data"]["scope_id"], "other-project");
+        assert!(
+            scoped_parsed["data"]["history"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
 }

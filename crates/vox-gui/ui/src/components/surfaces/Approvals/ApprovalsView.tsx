@@ -17,7 +17,13 @@ import {
   unwrapMcpEnvelope,
 } from '../../../lib/mcpToolResult';
 import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
+import {
+  consumeOrchestrationDeepLink,
+  ORCHESTRATION_DEEP_LINK_EVENT,
+  type OrchestrationDeepLinkTarget,
+} from '../../../lib/orchestrationDeepLink';
 import { voxTransport, getPermissionMode, setPermissionMode as setTransportPermissionMode } from '../../../transport';
+import { useProjectTabs } from '../../project-tabs/ProjectTabContext';
 import type { Toast } from '../../../types/tauri';
 import {
   ApprovalsInspectorPane,
@@ -27,65 +33,236 @@ import {
   formatRequestedAt,
 } from './ApprovalsInspectorPane';
 
+interface AllowlistEntry {
+  tool: string;
+  project_id?: string | null;
+  repo_id?: string | null;
+}
+
+function asOptionalString(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim().length > 0) return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+function parseExtendedPendingApprovals(res: { is_error?: boolean; result?: unknown } | null | undefined): PendingApproval[] {
+  const baseRows = parsePendingApprovals({
+    tool: 'vox_pending_approvals',
+    is_error: !res || !!res.is_error,
+    result: res ? res.result : undefined,
+  });
+  const data = res ? (unwrapMcpEnvelope(res.result) as { approvals?: unknown[] } | null) : null;
+  const rawList = Array.isArray(data?.approvals) ? data.approvals : [];
+  return baseRows.map((row, idx) => {
+    const raw = (rawList[idx] && typeof rawList[idx] === 'object'
+      ? rawList[idx]
+      : null) as Record<string, unknown> | null;
+    if (!raw) return row;
+    const extended: PendingApproval = { ...row };
+    const projectId = asOptionalString(raw.project_id);
+    const repoId = asOptionalString(raw.repository_id);
+    const sessionId = asOptionalString(raw.session_id) ?? row.session_id;
+    const taskId = asOptionalString(raw.task_id);
+    const agentId = asOptionalString(raw.agent_id);
+    const argsJson = typeof raw.args_json === 'string' && raw.args_json.trim().length > 0 ? raw.args_json : undefined;
+    const diffPreview = typeof raw.diff_preview === 'string' && raw.diff_preview.trim().length > 0 ? raw.diff_preview : undefined;
+    if (projectId !== undefined) extended.project_id = projectId;
+    if (repoId !== undefined) extended.repository_id = repoId;
+    if (sessionId !== undefined) extended.session_id = sessionId;
+    if (taskId !== undefined) extended.task_id = taskId;
+    if (agentId !== undefined) extended.agent_id = agentId;
+    if (argsJson !== undefined) extended.args_json = argsJson;
+    if (diffPreview !== undefined) extended.diff_preview = diffPreview;
+    return extended;
+  });
+}
+
+function parseAllowlistEntries(result: unknown): AllowlistEntry[] {
+  const data = unwrapMcpEnvelope(result) as {
+    repo_id?: unknown;
+    project_id?: unknown;
+    entries?: unknown[];
+    tools?: unknown[];
+  } | null;
+  if (!data || typeof data !== 'object') return [];
+  const defaultRepoId = asOptionalString(data.repo_id) ?? null;
+  const defaultProjectId = asOptionalString(data.project_id) ?? null;
+  if (Array.isArray(data.entries)) {
+    return data.entries
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .map((item) => {
+        const tool = typeof item.tool === 'string' ? item.tool.trim() : '';
+        return {
+          tool,
+          project_id: asOptionalString(item.project_id) ?? defaultProjectId,
+          repo_id: asOptionalString(item.repo_id) ?? asOptionalString(item.repository_id) ?? defaultRepoId,
+        };
+      })
+      .filter((entry) => entry.tool.length > 0);
+  }
+  if (Array.isArray(data.tools)) {
+    return data.tools
+      .map((item) => {
+        if (typeof item === 'string') {
+          return { tool: item.trim(), project_id: defaultProjectId, repo_id: defaultRepoId };
+        }
+        if (item && typeof item === 'object') {
+          const rec = item as Record<string, unknown>;
+          return {
+            tool: typeof rec.tool === 'string' ? rec.tool.trim() : '',
+            project_id: asOptionalString(rec.project_id) ?? defaultProjectId,
+            repo_id: asOptionalString(rec.repo_id) ?? asOptionalString(rec.repository_id) ?? defaultRepoId,
+          };
+        }
+        return { tool: '', project_id: defaultProjectId, repo_id: defaultRepoId };
+      })
+      .filter((entry) => entry.tool.length > 0);
+  }
+  return [];
+}
+
 interface ApprovalsViewProps {
   pushToast: (t: Toast) => void;
   gamifyEnabled?: boolean;
 }
 
-const PERMISSION_MODE_STORAGE_KEY = 'vox.approvals.permission_mode';
+const PERMISSION_MODE_STORAGE_PREFIX = 'vox.approvals.permission_mode';
+const PERMISSION_MODE_PREF_PREFIX = 'gui.approvals.permission_mode';
+
+function permissionStorageKey(projectId?: string | null): string {
+  const scope = projectId?.trim();
+  return scope ? `${PERMISSION_MODE_STORAGE_PREFIX}.${scope}` : PERMISSION_MODE_STORAGE_PREFIX;
+}
+
+function permissionPrefKey(projectId?: string | null): string {
+  const scope = projectId?.trim() || 'default';
+  return `${PERMISSION_MODE_PREF_PREFIX}.${scope}`;
+}
 
 function isKnownMode(value: unknown): value is PermissionMode {
   return value === 'ask' || value === 'accept_edits' || value === 'accept_all' || value === 'plan';
 }
 
-function resolveAndApplyInitialPermissionMode(): PermissionMode {
-  const live = getPermissionMode();
-  if (isKnownMode(live)) return live;
-
+function resolveAndApplyInitialPermissionMode(projectId?: string | null): PermissionMode {
   let stored: unknown = null;
   try {
-    stored = window.localStorage?.getItem(PERMISSION_MODE_STORAGE_KEY);
+    stored = window.localStorage?.getItem(permissionStorageKey(projectId));
   } catch {
-    // localStorage unavailable (e.g. embedded surface) — fall back to the safe default.
+    // localStorage unavailable (e.g. embedded surface) — fall back to the default mode.
   }
-  const resolved = isKnownMode(stored) ? stored : 'ask';
+  const hasProjectScope = Boolean(projectId?.trim());
+  const live = hasProjectScope ? null : getPermissionMode();
+  const resolved = isKnownMode(stored) ? stored : isKnownMode(live) ? live : 'ask';
   setTransportPermissionMode(resolved);
   return resolved;
 }
 
 export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsViewProps) {
   const embedded = useIsEmbeddedSurface();
+  const { activeProjectId, activeRepoBinding } = useProjectTabs();
+  const activeRepoId = activeRepoBinding?.repository_id;
   const [approvals, setApprovals] = useState<PendingApproval[]>([]);
+  const [allowlistEntries, setAllowlistEntries] = useState<AllowlistEntry[]>([]);
+  const [allowlistLoading, setAllowlistLoading] = useState(false);
+  const [allowlistError, setAllowlistError] = useState<string | null>(null);
+  const [revokingTool, setRevokingTool] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState<string | null>(null);
-  const [permissionMode, setPermissionModeState] = useState<PermissionMode>(
-    resolveAndApplyInitialPermissionMode
+  const [permissionMode, setPermissionModeState] = useState<PermissionMode>(() =>
+    resolveAndApplyInitialPermissionMode(activeProjectId),
   );
   const [alwaysAllow, setAlwaysAllow] = useState<Record<string, boolean>>({});
   const [queueFilter, setQueueFilter] = useState<'all' | 'shell'>('all');
   const [selectedApprovalId, setSelectedApprovalId] = useState<string | null>(null);
   const queueRegionRef = React.useRef<HTMLDivElement | null>(null);
 
-  const setMode = useCallback((mode: PermissionMode) => {
-    setPermissionModeState(mode);
-    setTransportPermissionMode(mode);
-    try {
-      window.localStorage?.setItem(PERMISSION_MODE_STORAGE_KEY, mode);
-    } catch {
-      // best-effort only — an in-memory mode for this session is still correct.
-    }
+  useEffect(() => {
+    const applyDeepLink = (target: OrchestrationDeepLinkTarget | null) => {
+      if (!target || target.kind !== 'approval') return;
+      setQueueFilter('all');
+      setSelectedApprovalId(target.entityId);
+    };
+    applyDeepLink(consumeOrchestrationDeepLink('approval'));
+    const onDeepLink = (ev: Event) => {
+      const detail = (ev as CustomEvent<OrchestrationDeepLinkTarget>).detail;
+      if (detail?.kind === 'approval') {
+        applyDeepLink(consumeOrchestrationDeepLink('approval') ?? detail);
+      }
+    };
+    window.addEventListener(ORCHESTRATION_DEEP_LINK_EVENT, onDeepLink);
+    return () => window.removeEventListener(ORCHESTRATION_DEEP_LINK_EVENT, onDeepLink);
   }, []);
+
+  useEffect(() => {
+    const localResolved = resolveAndApplyInitialPermissionMode(activeProjectId);
+    setPermissionModeState(localResolved);
+    let cancelled = false;
+    void voxTransport
+      .invokeMcpTool('vox_gui_preference_get', { key: permissionPrefKey(activeProjectId) })
+      .then((res) => {
+        if (cancelled || !res || res.is_error) return;
+        const val = unwrapMcpEnvelope(res.result);
+        if (isKnownMode(val)) {
+          setPermissionModeState(val);
+          setTransportPermissionMode(val);
+        }
+      })
+      .catch((err) => {
+        // Offline / mock fallback retains project-keyed localStorage value.
+        console.warn('ApprovalsView preference get failed:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId]);
+
+  const setMode = useCallback(
+    (mode: PermissionMode) => {
+      setPermissionModeState(mode);
+      setTransportPermissionMode(mode);
+      try {
+        window.localStorage?.setItem(permissionStorageKey(activeProjectId), mode);
+      } catch {
+        // best-effort only — backend preference + in-memory mode still apply.
+      }
+      void voxTransport
+        .invokeMcpTool('vox_gui_preference_set', {
+          key: permissionPrefKey(activeProjectId),
+          value: mode,
+        })
+        .catch((err) => {
+          console.warn('ApprovalsView preference set failed:', err);
+        });
+    },
+    [activeProjectId],
+  );
+
+  const refreshAllowlist = useCallback(async () => {
+    setAllowlistLoading(true);
+    try {
+      const res = await voxTransport.invokeMcpTool('vox_list_approval_allowlist', {
+        project_id: activeProjectId,
+        repo_id: activeRepoId,
+      });
+      if (!res || res.is_error) {
+        setAllowlistError(res?.is_error ? 'Allowlist lookup returned an error.' : null);
+        setAllowlistEntries([]);
+      } else {
+        setAllowlistError(null);
+        setAllowlistEntries(parseAllowlistEntries(res.result));
+      }
+    } catch (err) {
+      setAllowlistError(sanitizeErrorForToast(err));
+      setAllowlistEntries([]);
+    } finally {
+      setAllowlistLoading(false);
+    }
+  }, [activeProjectId, activeRepoId]);
 
   const refresh = useCallback(async () => {
     try {
       const res = await voxTransport.invokeMcpTool('vox_pending_approvals', {});
-      setApprovals(
-        parsePendingApprovals({
-          tool: 'vox_pending_approvals',
-          is_error: !res || !!res.is_error,
-          result: res ? res.result : undefined,
-        })
-      );
+      setApprovals(parseExtendedPendingApprovals(res));
     } catch (err) {
       pushToast({ tone: 'warn', title: 'Approvals load failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
     } finally {
@@ -94,21 +271,71 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
   }, [pushToast]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
+    void refreshAllowlist();
     if (embedded) return;
-    const id = setInterval(refresh, APPROVALS_POLL_MS);
+    const id = setInterval(() => {
+      void refresh();
+    }, APPROVALS_POLL_MS);
     return () => clearInterval(id);
-  }, [refresh, embedded]);
+  }, [refresh, refreshAllowlist, embedded]);
+
+  const revokeAllowlist = useCallback(
+    async (entry: AllowlistEntry) => {
+      setRevokingTool(entry.tool);
+      try {
+        const res = await voxTransport.invokeMcpTool('vox_remove_approval_allowlist_entry', {
+          project_id: entry.project_id ?? activeProjectId,
+          repo_id: entry.repo_id ?? activeRepoId,
+          tool: entry.tool,
+        });
+        if (!res || res.is_error) {
+          pushToast({
+            tone: 'warn',
+            title: 'Allowlist revoke failed',
+            body: `Could not revoke ${entry.tool}`,
+            cause: 'backend-error',
+          });
+        } else {
+          pushToast({
+            tone: 'ok',
+            title: 'Allowlist revoked',
+            body: entry.tool,
+            cause: 'backend-ok',
+          });
+          setAllowlistEntries((prev) => prev.filter((item) => item.tool !== entry.tool));
+          await refreshAllowlist();
+        }
+      } catch (err) {
+        pushToast({
+          tone: 'warn',
+          title: 'Allowlist revoke failed',
+          body: sanitizeErrorForToast(err),
+          cause: 'backend-error',
+        });
+      } finally {
+        setRevokingTool(null);
+      }
+    },
+    [activeProjectId, activeRepoId, pushToast, refreshAllowlist],
+  );
 
   const resolve = useCallback(
     async (approvalId: string, outcome: 'approved' | 'rejected', tool: string) => {
       setResolving(approvalId);
       try {
         if (outcome === 'approved' && alwaysAllow[approvalId]) {
+          const targetApproval = approvals.find((a) => a.approval_id === approvalId);
           try {
-            const allowRes = await voxTransport.invokeMcpTool('vox_add_approval_allowlist_entry', { tool });
+            const allowRes = await voxTransport.invokeMcpTool('vox_add_approval_allowlist_entry', {
+              project_id: targetApproval?.project_id ?? activeProjectId,
+              repo_id: targetApproval?.repository_id ?? activeRepoId,
+              tool,
+            });
             if (!allowRes || allowRes.is_error) {
               pushToast({ tone: 'warn', title: 'Allowlist not saved', body: tool, cause: 'backend-error' });
+            } else {
+              await refreshAllowlist();
             }
           } catch (err) {
             pushToast({ tone: 'warn', title: 'Allowlist not saved', body: sanitizeErrorForToast(err), cause: 'backend-error' });
@@ -146,7 +373,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
         setResolving(null);
       }
     },
-    [pushToast, refresh, gamifyEnabled, alwaysAllow]
+    [pushToast, refresh, refreshAllowlist, gamifyEnabled, alwaysAllow, approvals, activeProjectId, activeRepoId]
   );
 
   const shellApprovalsCount = approvals.filter((a) => /shell|exec|bash|cmd/i.test(a.tool)).length;
@@ -206,6 +433,15 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
       width: 260,
       render: (r: PendingApproval) => {
         const busy = resolving === r.approval_id;
+        const targetScope = [
+          r.project_id ?? activeProjectId,
+          r.repository_id ?? activeRepoId,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const scopeDiffers =
+          Boolean(r.project_id && activeProjectId && r.project_id !== activeProjectId) ||
+          Boolean(r.repository_id && activeRepoId && r.repository_id !== activeRepoId);
         return (
           <div
             role="group"
@@ -219,9 +455,13 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
                 onChange={(e) =>
                   setAlwaysAllow((prev) => ({ ...prev, [r.approval_id]: e.target.checked }))
                 }
-                aria-label={`Always allow ${r.tool} in this repository`}
+                aria-label={
+                  scopeDiffers && targetScope
+                    ? `Always allow ${r.tool} in ${targetScope}`
+                    : `Always allow ${r.tool} in this repository`
+                }
               />
-              Always allow
+              {scopeDiffers && targetScope ? `Always allow (${targetScope})` : 'Always allow'}
             </label>
             <Button
               onClick={() => resolve(r.approval_id, 'approved', r.tool)}
@@ -306,6 +546,67 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
           />
         </div>
       </BentoScrollRegion>
+
+      <section
+        data-testid="approvals-allowlist-panel"
+        aria-label="Scoped Allowlist Rules"
+        className="rounded-xl border border-brass/35 bg-bg-surface p-3"
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className="font-display text-[11px] tracking-widest text-brass uppercase">
+            Scoped Allowlist Rules
+          </span>
+          <span className="font-mono text-[11px] text-text-muted">
+            {[activeProjectId, activeRepoId].filter(Boolean).join(' · ') || 'workspace scope'}
+          </span>
+        </div>
+        {allowlistError && (
+          <div
+            role="alert"
+            className="mb-2 rounded-lg border border-(--color-status-fail)/35 bg-(--color-status-fail)/10 px-2.5 py-1.5 text-[11px] text-(--color-status-fail)"
+          >
+            {allowlistError}
+          </div>
+        )}
+        {allowlistLoading && allowlistEntries.length === 0 ? (
+          <p className="text-[11px] text-text-muted">Loading allowlist rules...</p>
+        ) : allowlistEntries.length === 0 ? (
+          <p className="text-[11px] text-text-muted">
+            No persisted auto-approval rules for this scope.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {allowlistEntries.map((entry) => (
+              <li
+                key={`${entry.project_id ?? ''}:${entry.repo_id ?? ''}:${entry.tool}`}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-mono text-[11px] text-text-primary">
+                    {entry.tool}
+                  </div>
+                  {(entry.project_id || entry.repo_id) && (
+                    <div className="truncate font-mono text-[11px] text-text-muted">
+                      {[entry.project_id, entry.repo_id].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={revokingTool === entry.tool}
+                  aria-label={`Revoke allowlist rule for ${entry.tool}`}
+                  onClick={() => void revokeAllowlist(entry)}
+                  className="shrink-0 border-(--color-status-fail)/30 text-(--color-status-fail) hover:bg-(--color-status-fail)/10"
+                >
+                  Revoke
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 
@@ -372,7 +673,15 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
             size="xs"
           />
         </div>
-        <Button variant="ghost" size="xs" onClick={refresh} aria-label="Refresh approvals">
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={() => {
+            void refresh();
+            void refreshAllowlist();
+          }}
+          aria-label="Refresh approvals"
+        >
           <Icon.refresh className="size-4 text-text-secondary" />
         </Button>
       </div>

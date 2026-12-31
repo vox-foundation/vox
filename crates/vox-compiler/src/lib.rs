@@ -66,3 +66,30 @@ pub use serialization::canonicalize_vox;
 /// Re-export placement types for downstream sub-specs (speed tiers, parity panel).
 pub use typeck::placement::{Placement, PlacementMap};
 pub use vox_ast::decl::fundecl::PlacementHint;
+
+/// Format a localized compiler diagnostic summary via `vox_foundation::l10n`.
+///
+/// Honors machine-readable English locks (`VOX_CLI_GLOBAL_JSON`, `VOX_MCP`, `CI`).
+#[must_use]
+pub fn format_diagnostic_summary(errors: usize, warnings: usize) -> String {
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
+    let e_str = errors.to_string();
+    let w_str = warnings.to_string();
+    vox_foundation::l10n::t(
+        vox_foundation::l10n::Namespace::Compiler,
+        locale,
+        "compiler.diag.summary",
+        &[("errors", e_str.as_str()), ("warnings", w_str.as_str())],
+    )
+}
+
+#[cfg(test)]
+mod l10n_summary_tests {
+    use super::format_diagnostic_summary;
+
+    #[test]
+    fn format_diagnostic_summary_renders_counts() {
+        let out = format_diagnostic_summary(2, 1);
+        assert_eq!(out, "2 error(s), 1 warning(s)");
+    }
+}

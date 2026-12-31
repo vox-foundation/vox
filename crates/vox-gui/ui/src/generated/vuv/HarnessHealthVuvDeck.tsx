@@ -9,26 +9,33 @@ export interface HarnessHealthVuvDeckProps {
   title: string;
   subtitle: string;
   wax_seal: string;
+  runs_label: string;
+  runs_purpose: string;
+  runs_hint: string;
   runs_value: string;
   runs_ratio: number;
   runs_active: boolean;
+  reg_label: string;
+  reg_purpose: string;
+  reg_hint: string;
   reg_value: string;
   reg_ratio: number;
   reg_tone: string;
   reg_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_toggle_runs: () => void;
   on_toggle_regressions: () => void;
 }
 
-export function HarnessHealthVuvDeck({ domain_tag, title, subtitle, wax_seal, runs_value, runs_ratio, runs_active, reg_value, reg_ratio, reg_tone, reg_active, cli_command, on_toggle_runs, on_toggle_regressions }: HarnessHealthVuvDeckProps): React.ReactElement {
+export function HarnessHealthVuvDeck({ domain_tag, title, subtitle, wax_seal, runs_label, runs_purpose, runs_hint, runs_value, runs_ratio, runs_active, reg_label, reg_purpose, reg_hint, reg_value, reg_ratio, reg_tone, reg_active, cli_aria_label, cli_command, on_toggle_runs, on_toggle_regressions }: HarnessHealthVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={"Toggle harness evaluation filter"} active={runs_active} label={"Runs"} onClick={on_toggle_runs} purpose={"Recorded evaluation runs"} ratio={runs_ratio} tone={"gold"} valueText={runs_value} />
-        <RomanBrassGauge actionHint={"Inspect regression flags and static audit probes"} active={reg_active} label={"Regressions"} onClick={on_toggle_regressions} purpose={"Active commit-range regression flags"} ratio={reg_ratio} tone={reg_tone} valueText={reg_value} />
-        <div aria-label={"Harness evaluation CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={runs_hint} active={runs_active} label={runs_label} onClick={on_toggle_runs} purpose={runs_purpose} ratio={runs_ratio} tone={"gold"} valueText={runs_value} />
+        <RomanBrassGauge actionHint={reg_hint} active={reg_active} label={reg_label} onClick={on_toggle_regressions} purpose={reg_purpose} ratio={reg_ratio} tone={reg_tone} valueText={reg_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

@@ -303,6 +303,9 @@ export async function editChatMessageInPlace(args: {
   sessionId: string;
   messageId: string;
   newContent: string;
+  projectId?: string | null;
+  repositoryId?: string | null;
+  repoRoot?: string | null;
 }): Promise<{ session_id: string; edited_message: EditedChatMessageDto; preview_reason?: string }> {
   if (!backendAvailable()) {
     return {
@@ -311,12 +314,20 @@ export async function editChatMessageInPlace(args: {
       preview_reason: BROWSER_PREVIEW_REASON,
     };
   }
+  const payload: Record<string, unknown> = {
+    session_id: args.sessionId,
+    message_id: args.messageId,
+    new_content: args.newContent,
+  };
+  if (args.projectId?.trim()) payload.project_id = args.projectId.trim();
+  if (args.repositoryId?.trim()) payload.repository_id = args.repositoryId.trim();
+  if (args.repoRoot?.trim()) payload.repo_root = args.repoRoot.trim();
   return callHonestMcpTool<
     { session_id: string; edited_message: EditedChatMessageDto },
     { session_id: string; edited_message: EditedChatMessageDto }
   >(
     'vox_chat_edit_message_in_place',
-    { session_id: args.sessionId, message_id: args.messageId, new_content: args.newContent },
+    payload,
     (data) => (data?.edited_message ? data : null),
   );
 }
@@ -326,16 +337,28 @@ export async function regenerateChatTurn(args: {
   fromMessageId?: string;
   promptOverride?: string;
   execute?: boolean;
+  projectId?: string | null;
+  repositoryId?: string | null;
+  repoRoot?: string | null;
 }): Promise<{ session_id: string; replay_prompt: string; removed_turns: number; preview_reason?: string }> {
   if (!backendAvailable()) {
     return { session_id: args.sessionId, replay_prompt: args.promptOverride ?? '', removed_turns: 1, preview_reason: BROWSER_PREVIEW_REASON };
   }
+  const payload: Record<string, unknown> = {
+    session_id: args.sessionId,
+    from_message_id: args.fromMessageId,
+    prompt_override: args.promptOverride,
+    execute: args.execute ?? false,
+  };
+  if (args.projectId?.trim()) payload.project_id = args.projectId.trim();
+  if (args.repositoryId?.trim()) payload.repository_id = args.repositoryId.trim();
+  if (args.repoRoot?.trim()) payload.repo_root = args.repoRoot.trim();
   return callHonestMcpTool<
     { session_id: string; replay_prompt: string; removed_turns: number },
     { session_id: string; replay_prompt: string; removed_turns: number }
   >(
     'vox_chat_regenerate',
-    { session_id: args.sessionId, from_message_id: args.fromMessageId, prompt_override: args.promptOverride, execute: args.execute ?? false },
+    payload,
     (data) => (data?.session_id ? data : null),
   );
 }
@@ -346,16 +369,29 @@ export async function compactChatUpTo(args: {
   index?: number;
   direction?: 'up_to' | 'from';
   summary?: string;
+  projectId?: string | null;
+  repositoryId?: string | null;
+  repoRoot?: string | null;
 }): Promise<{ session_id: string; compact_message_index: number; preserved_thought_signatures: string[]; preview_reason?: string }> {
   if (!backendAvailable()) {
     return { session_id: args.sessionId, compact_message_index: 0, preserved_thought_signatures: [], preview_reason: BROWSER_PREVIEW_REASON };
   }
+  const payload: Record<string, unknown> = {
+    session_id: args.sessionId,
+    message_id: args.messageId,
+    index: args.index,
+    direction: args.direction ?? 'up_to',
+    summary: args.summary,
+  };
+  if (args.projectId?.trim()) payload.project_id = args.projectId.trim();
+  if (args.repositoryId?.trim()) payload.repository_id = args.repositoryId.trim();
+  if (args.repoRoot?.trim()) payload.repo_root = args.repoRoot.trim();
   return callHonestMcpTool<
     { session_id: string; compact_message_index: number; preserved_thought_signatures: string[] },
     { session_id: string; compact_message_index: number; preserved_thought_signatures: string[] }
   >(
     'vox_chat_compact_up_to',
-    { session_id: args.sessionId, message_id: args.messageId, index: args.index, direction: args.direction ?? 'up_to', summary: args.summary },
+    payload,
     (data) => (data?.session_id ? data : null),
   );
 }

@@ -60,6 +60,10 @@ interface ChatTranscriptProps {
   messages: ChatMessage[];
   agentStreamItems?: StreamItem[];
   sessionId?: string;
+  /** Active project/repo scope forwarded to edit/regenerate/compact RPCs and terminalBridge. */
+  projectId?: string | null;
+  repositoryId?: string | null;
+  repoRoot?: string | null;
   /** "not this one" on a skill-activation chip — see `ChatTurnEventRow`. */
   onExcludeSkill?: (skillId: string) => void;
   /** Optional activeArenaComparison injected for testing or parent control. */
@@ -77,22 +81,26 @@ interface ChatTranscriptProps {
 
 export function MessageBubble({
   message,
+  projectId,
   onExcludeSkill,
   onNavigate,
   verbosity = 'normal',
   onForkTurn,
   onRewindTurn,
   onEditInPlace,
+  onEditAndRegenerate,
   onRegenerateTurn,
   onCompactUpTo,
 }: {
   message: ChatMessage;
+  projectId?: string | null;
   onExcludeSkill?: (skillId: string) => void;
   onNavigate?: (viewKey: string) => void;
   verbosity?: ChatVerbosity;
   onForkTurn?: (message: ChatMessage) => void;
   onRewindTurn?: (message: ChatMessage) => void;
-  onEditInPlace?: (message: ChatMessage, newContent: string) => void;
+  onEditInPlace?: (message: ChatMessage, newContent: string) => Promise<boolean> | boolean | void;
+  onEditAndRegenerate?: (message: ChatMessage, newContent: string) => Promise<boolean> | boolean | void;
   onRegenerateTurn?: (message: ChatMessage) => void;
   onCompactUpTo?: (message: ChatMessage) => void;
 }) {
@@ -102,18 +110,18 @@ export function MessageBubble({
   const failed = message.status === 'failed';
   const shouldWatchLiveTerm = !isSystem && !isUser && streaming;
   const [activeAgentBlock, setActiveAgentBlock] = useState<TermBlockDto | null>(() =>
-    shouldWatchLiveTerm ? findActiveAgentBlock(getTerminalBridgeState().blocks) : null,
+    shouldWatchLiveTerm ? findActiveAgentBlock(getTerminalBridgeState(projectId).blocks) : null,
   );
   useEffect(() => {
     if (!shouldWatchLiveTerm) {
       setActiveAgentBlock(null);
       return;
     }
-    setActiveAgentBlock(findActiveAgentBlock(getTerminalBridgeState().blocks));
+    setActiveAgentBlock(findActiveAgentBlock(getTerminalBridgeState(projectId).blocks));
     return subscribeTerminalBridge((state) => {
       setActiveAgentBlock(findActiveAgentBlock(state.blocks));
     });
-  }, [shouldWatchLiveTerm]);
+  }, [shouldWatchLiveTerm, projectId]);
   const [editing, setEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.text ?? '');
   const [editedText, setEditedText] = useState<string | null>(null);
@@ -193,14 +201,39 @@ export function MessageBubble({
               type="button"
               data-testid={`chat-turn-edit-save-btn-${message.id}`}
               onClick={() => {
-                setEditedText(draftText);
+                const prevText = editedText;
+                const nextText = draftText;
+                setEditedText(nextText);
                 setEditing(false);
-                onEditInPlace?.(message, draftText);
+                if (!onEditInPlace) return;
+                void Promise.resolve(onEditInPlace(message, nextText))
+                  .then((ok) => {
+                    if (ok === false) {
+                      setEditedText(prevText);
+                    }
+                  })
+                  .catch(() => {
+                    setEditedText(prevText);
+                  });
               }}
               className="rounded-lg border border-brass/50 bg-brass/20 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/30"
             >
               Save edit
             </button>
+            {isUser && onEditAndRegenerate && (
+              <button
+                type="button"
+                data-testid={`chat-turn-edit-regen-btn-${message.id}`}
+                onClick={() => {
+                  const nextText = draftText;
+                  setEditing(false);
+                  void onEditAndRegenerate(message, nextText);
+                }}
+                className="rounded-lg border border-brass/60 bg-brass/25 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/35"
+              >
+                Edit &amp; Regenerate
+              </button>
+            )}
           </div>
         </div>
       ) : displayContent.startsWith('LLM error:') ? (
@@ -456,6 +489,9 @@ export function ChatTranscript({
   messages,
   agentStreamItems,
   sessionId,
+  projectId = null,
+  repositoryId = null,
+  repoRoot = null,
   onExcludeSkill,
   initialArenaComparison = null,
   parentSessionId = null,
@@ -520,15 +556,20 @@ export function ChatTranscript({
   };
 
   const handleAdoptConsensusVariant = (modelId: string) => {
-    const runId = sessionId ?? 'default';
+    if (!sessionId) {
+      setBranchBanner('Cannot adopt consensus variant: no active session');
+      return;
+    }
     if (typeof vcsMusePoolAdopt === 'function') {
-      void vcsMusePoolAdopt(runId, modelId)
+      void vcsMusePoolAdopt(sessionId, modelId)
         .then((res) => {
           setBranchBanner(
             `Adopted variant ${res.adopted_variant_id} (${res.adopted_branch_name})`,
           );
         })
-        .catch(() => {});
+        .catch((err: unknown) => {
+          setBranchBanner(`Failed to adopt variant: ${sanitizeErrorForToast(err)}`);
+        });
     }
   };
 
@@ -565,7 +606,9 @@ export function ChatTranscript({
       .then((cmp) => {
         setArenaComparison(cmp);
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        setBranchBanner(`Arena comparison failed: ${sanitizeErrorForToast(err)}`);
+      })
       .finally(() => setArenaBusy(false));
   };
 
@@ -586,7 +629,9 @@ export function ChatTranscript({
       .then((outcome) => {
         setArenaVoteOutcome(outcome);
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        setBranchBanner(`Arena vote failed: ${sanitizeErrorForToast(err)}`);
+      })
       .finally(() => setArenaBusy(false));
   };
 
@@ -596,18 +641,26 @@ export function ChatTranscript({
   };
 
   const handleForkTurn = (msg: ChatMessage) => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setBranchBanner('Cannot branch session: no active session');
+      return;
+    }
     const msgNum = parseNumericTurnId(msg.id);
     void chatForkSession(sessionId, msgNum, `Branch @${msgNum}`)
       .then((forked) => {
         setBranchBanner(`Branched new session ${forked.session_id} from turn #${msgNum}`);
         onSessionBranched?.(forked.session_id, msgNum);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        setBranchBanner(`Fork failed: ${sanitizeErrorForToast(err)}`);
+      });
   };
 
   const handleRewindTurn = (msg: ChatMessage) => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setBranchBanner('Cannot rewind session: no active session');
+      return;
+    }
     const msgNum = parseNumericTurnId(msg.id);
     void chatRewindToTurn(sessionId, msgNum, true)
       .then((rewound) => {
@@ -616,48 +669,103 @@ export function ChatTranscript({
         );
         onSessionRewound?.(rewound.rewound_to_message_id, rewound.vcs_checkpoint_op_id);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        setBranchBanner(`Rewind failed: ${sanitizeErrorForToast(err)}`);
+      });
   };
 
-  const handleEditInPlace = (msg: ChatMessage, newContent: string) => {
-    void editChatMessageInPlace({
-      sessionId: sessionId ?? 'default',
-      messageId: msg.id,
-      newContent,
-    })
-      .then(() => {
-        setBranchBanner(`Edited message #${msg.id} in-place`);
-      })
-      .catch(() => {});
+  const handleEditInPlace = async (msg: ChatMessage, newContent: string): Promise<boolean> => {
+    if (!sessionId) {
+      setBranchBanner('Cannot edit message: no active session');
+      return false;
+    }
+    try {
+      await editChatMessageInPlace({
+        sessionId,
+        messageId: msg.id,
+        newContent,
+        projectId,
+        repositoryId,
+        repoRoot,
+      });
+      setBranchBanner(`Edited message #${msg.id} in-place`);
+      return true;
+    } catch (err: unknown) {
+      setBranchBanner(`Edit failed: ${sanitizeErrorForToast(err)}`);
+      return false;
+    }
+  };
+
+  const handleEditAndRegenerate = async (msg: ChatMessage, newContent: string): Promise<boolean> => {
+    if (!sessionId) {
+      setBranchBanner('Cannot regenerate turn: no active session');
+      return false;
+    }
+    try {
+      const res = await regenerateChatTurn({
+        sessionId,
+        fromMessageId: msg.id,
+        promptOverride: newContent,
+        execute: true,
+        projectId,
+        repositoryId,
+        repoRoot,
+      });
+      setBranchBanner(
+        `Regenerating from #${msg.id} (${res.removed_turns ?? 1} turn(s) truncated)`,
+      );
+      return true;
+    } catch (err: unknown) {
+      setBranchBanner(`Edit & regenerate failed: ${sanitizeErrorForToast(err)}`);
+      return false;
+    }
   };
 
   const handleRegenerateTurn = (msg: ChatMessage) => {
+    if (!sessionId) {
+      setBranchBanner('Cannot regenerate turn: no active session');
+      return;
+    }
     void regenerateChatTurn({
-      sessionId: sessionId ?? 'default',
+      sessionId,
       fromMessageId: msg.id,
       execute: true,
+      projectId,
+      repositoryId,
+      repoRoot,
     })
       .then((res) => {
         setBranchBanner(
           `Regenerating from #${msg.id} (${res.removed_turns ?? 1} turn(s) truncated)`,
         );
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        setBranchBanner(`Regenerate failed: ${sanitizeErrorForToast(err)}`);
+      });
   };
 
   const handleCompactUpTo = (msg: ChatMessage) => {
     if (typeof compactChatUpTo !== 'function') return;
+    if (!sessionId) {
+      setBranchBanner('Cannot compact thread: no active session');
+      return;
+    }
     void compactChatUpTo({
-      sessionId: sessionId ?? 'default',
+      sessionId,
       messageId: msg.id,
       direction: 'up_to',
+      projectId,
+      repositoryId,
+      repoRoot,
     })
       .then((res) => {
         setBranchBanner(
           `Compacted up to #${msg.id} (${res.preserved_thought_signatures?.length ?? 0} signature(s) preserved)`,
         );
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        setBranchBanner(`Compaction failed: ${sanitizeErrorForToast(err)}`);
+      });
   };
 
   useEffect(() => {
@@ -821,12 +929,14 @@ export function ChatTranscript({
               <MessageBubble
                 key={row.id}
                 message={row.message}
+                projectId={projectId}
                 onExcludeSkill={onExcludeSkill}
                 onNavigate={onNavigate}
                 verbosity={verbosity}
                 onForkTurn={sessionId ? handleForkTurn : undefined}
                 onRewindTurn={sessionId ? handleRewindTurn : undefined}
                 onEditInPlace={handleEditInPlace}
+                onEditAndRegenerate={handleEditAndRegenerate}
                 onRegenerateTurn={handleRegenerateTurn}
                 onCompactUpTo={handleCompactUpTo}
               />

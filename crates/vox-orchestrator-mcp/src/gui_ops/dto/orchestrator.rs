@@ -44,6 +44,9 @@ pub struct HopperTaskDto {
     /// Real orchestrator task id when linked (never populated from `stable_hash`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orch_task_id: Option<u64>,
+    /// Structured queue/non-dispatch reason (`backlog_not_dispatched`, `running`, etc.).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_reason: Option<String>,
 }
 
 /// The most recently updated `plan_sessions` row linked to a chat session.
@@ -127,6 +130,10 @@ pub struct GuiRunRecord {
     pub command: Option<String>,
     pub model: Option<String>,
     pub cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<String>,
 }
 
 impl From<vox_db::AgentRunRow> for GuiRunRecord {
@@ -144,6 +151,8 @@ impl From<vox_db::AgentRunRow> for GuiRunRecord {
             command: row.command,
             model: row.model,
             cost_usd: Some(row.cost_usd),
+            repository_id: row.repo,
+            worktree: row.worktree,
         }
     }
 }
@@ -174,7 +183,7 @@ pub struct FinishGuiRunInput {
     pub task_id: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ActivityRowDto {
     pub id: i64,
     pub ts_ms: i64,
@@ -183,10 +192,59 @@ pub struct ActivityRowDto {
     pub kind: String,
     pub summary: String,
     pub detail_json: String,
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub repository_id: Option<String>,
+    #[serde(default)]
+    pub task_id: Option<String>,
+    #[serde(default)]
+    pub cost_usd: Option<f64>,
+}
+
+fn detail_string_field(
+    root: &serde_json::Value,
+    inner: Option<&serde_json::Value>,
+    key: &str,
+) -> Option<String> {
+    let val = root
+        .get(key)
+        .or_else(|| inner.and_then(|obj| obj.get(key)))?;
+    if let Some(s) = val.as_str() {
+        let trimmed = s.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_string())
+    } else if let Some(n) = val.as_u64() {
+        Some(n.to_string())
+    } else {
+        val.as_i64().map(|n| n.to_string())
+    }
 }
 
 impl From<vox_db::ActivityLogEntry> for ActivityRowDto {
     fn from(e: vox_db::ActivityLogEntry) -> Self {
+        let parsed = serde_json::from_str::<serde_json::Value>(&e.detail_json).ok();
+        let (project_id, repository_id, task_id, cost_usd) = match parsed.as_ref() {
+            Some(v) => {
+                let single_inner = v
+                    .as_object()
+                    .filter(|m| m.len() == 1)
+                    .and_then(|m| m.values().next())
+                    .filter(|inner| inner.is_object());
+                let cost = v
+                    .get("CostIncurred")
+                    .and_then(|c| c.get("cost_usd"))
+                    .or_else(|| v.get("cost_usd"))
+                    .or_else(|| single_inner.and_then(|inner| inner.get("cost_usd")))
+                    .and_then(serde_json::Value::as_f64);
+                (
+                    detail_string_field(v, single_inner, "project_id"),
+                    detail_string_field(v, single_inner, "repository_id"),
+                    detail_string_field(v, single_inner, "task_id"),
+                    cost,
+                )
+            }
+            None => (None, None, None, None),
+        };
         Self {
             id: e.id,
             ts_ms: e.ts_ms,
@@ -195,6 +253,10 @@ impl From<vox_db::ActivityLogEntry> for ActivityRowDto {
             kind: e.kind,
             summary: e.summary,
             detail_json: e.detail_json,
+            project_id,
+            repository_id,
+            task_id,
+            cost_usd,
         }
     }
 }
@@ -230,6 +292,42 @@ mod tests {
             (7, 9, Some("A1"))
         );
         assert_eq!(dto.detail_json, "{}");
+        assert_eq!(dto.project_id, None);
+        assert_eq!(dto.repository_id, None);
+        assert_eq!(dto.task_id, None);
+        assert_eq!(dto.cost_usd, None);
+    }
+
+    #[test]
+    fn activity_dto_parses_scope_and_cost_from_detail_json() {
+        let dto_cost = ActivityRowDto::from(vox_db::ActivityLogEntry {
+            id: 1,
+            ts_ms: 2,
+            agent_id: None,
+            session_id: None,
+            kind: "CostIncurred".into(),
+            summary: "cost".into(),
+            detail_json: r#"{"CostIncurred":{"cost_usd":0.42,"project_id":"proj-1","repository_id":"repo-a","task_id":99}}"#.into(),
+        });
+        assert_eq!(dto_cost.cost_usd, Some(0.42));
+        assert_eq!(dto_cost.project_id.as_deref(), Some("proj-1"));
+        assert_eq!(dto_cost.repository_id.as_deref(), Some("repo-a"));
+        assert_eq!(dto_cost.task_id.as_deref(), Some("99"));
+
+        let dto_flat = ActivityRowDto::from(vox_db::ActivityLogEntry {
+            id: 2,
+            ts_ms: 3,
+            agent_id: None,
+            session_id: None,
+            kind: "Task".into(),
+            summary: "flat".into(),
+            detail_json:
+                r#"{"cost_usd":1.25,"project_id":"p2","repository_id":"r2","task_id":"t-7"}"#.into(),
+        });
+        assert_eq!(dto_flat.cost_usd, Some(1.25));
+        assert_eq!(dto_flat.project_id.as_deref(), Some("p2"));
+        assert_eq!(dto_flat.repository_id.as_deref(), Some("r2"));
+        assert_eq!(dto_flat.task_id.as_deref(), Some("t-7"));
     }
 
     #[test]

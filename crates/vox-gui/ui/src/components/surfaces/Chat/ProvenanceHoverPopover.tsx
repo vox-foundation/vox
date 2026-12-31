@@ -30,6 +30,12 @@ export interface ResolvedTurnProvenance {
   tokensIn: number | null;
   tokensOut: number | null;
   costUsd: number | null;
+  cacheReadTokens?: number | null;
+  retrievalMs?: number | null;
+  inferenceMs?: number | null;
+  toolsMs?: number | null;
+  projectId?: string | null;
+  repositoryId?: string | null;
 }
 
 const nonEmpty = (v: unknown): string | null =>
@@ -104,6 +110,12 @@ export function resolveTurnProvenance(input: {
     tokensIn: finiteNonNeg(prov?.tokens_in) ?? finiteNonNeg(routing?.tokens_in),
     tokensOut: finiteNonNeg(prov?.tokens_out) ?? finiteNonNeg(routing?.tokens_out),
     costUsd: finiteNonNeg(prov?.cost_usd) ?? finiteNonNeg(routing?.cost_usd),
+    cacheReadTokens: finiteNonNeg(provRec?.cache_read_tokens) ?? finiteNonNeg(routing?.cache_read_tokens),
+    retrievalMs: finiteNonNeg(provRec?.retrieval_ms) ?? finiteNonNeg(routing?.retrieval_ms),
+    inferenceMs: finiteNonNeg(provRec?.inference_ms) ?? finiteNonNeg(routing?.inference_ms),
+    toolsMs: finiteNonNeg(provRec?.tools_ms) ?? finiteNonNeg(routing?.tools_ms),
+    projectId: nonEmpty(provRec?.project_id) ?? nonEmpty(routing?.project_id),
+    repositoryId: nonEmpty(provRec?.repository_id) ?? nonEmpty(routing?.repository_id),
   };
 }
 
@@ -147,6 +159,19 @@ export function ProvenanceHoverPopover({
   if (provenance.costUsd !== null) {
     metrics.push({ label: 'Cost', value: provenance.costUsd === 0 ? '$0.00' : `$${provenance.costUsd.toFixed(4)}` });
   }
+  if (typeof provenance.cacheReadTokens === 'number' && Number.isFinite(provenance.cacheReadTokens) && provenance.cacheReadTokens >= 0) {
+    metrics.push({ label: 'Cache Read', value: `${Math.round(provenance.cacheReadTokens).toLocaleString()} tok` });
+  }
+  const hasPhaseLatency =
+    (typeof provenance.retrievalMs === 'number' && Number.isFinite(provenance.retrievalMs)) ||
+    (typeof provenance.inferenceMs === 'number' && Number.isFinite(provenance.inferenceMs)) ||
+    (typeof provenance.toolsMs === 'number' && Number.isFinite(provenance.toolsMs));
+  const fmtPhase = (ms: number | null | undefined) =>
+    typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 ? `${Math.round(ms)}ms` : '--';
+  const scopeParts = [
+    provenance.projectId ? `project:${provenance.projectId}` : null,
+    provenance.repositoryId ? `repo:${provenance.repositoryId}` : null,
+  ].filter((part): part is string => Boolean(part));
 
   return (
     <PopoverPrimitive.Portal>
@@ -193,6 +218,18 @@ export function ProvenanceHoverPopover({
             </span>
           )}
         </div>
+
+        {scopeParts.length > 0 && (
+          <div
+            data-slot="provenance-repo-scope"
+            data-testid="provenance-repo-scope"
+            className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[11px] text-text-secondary"
+            title="EffectiveRepoContext scope recorded for this turn"
+          >
+            <span className="text-text-muted">Scope</span>
+            <span className="truncate text-text-primary">{scopeParts.join(' · ')}</span>
+          </div>
+        )}
 
         <div data-slot="provenance-rationale" data-testid="provenance-why-chosen" className="mt-2 space-y-0.5">
           <div className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted">Why Chosen</div>
@@ -263,6 +300,19 @@ export function ProvenanceHoverPopover({
                 Repaired by {provenance.repairedByModel}
               </div>
             )}
+          </div>
+        )}
+
+        {hasPhaseLatency && (
+          <div
+            data-slot="provenance-phase-latency"
+            data-testid="provenance-phase-latency"
+            className="mt-2.5 flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px]"
+          >
+            <span className="text-text-muted">Phases</span>
+            <span className="tabular-nums text-text-primary">
+              Retrieval {fmtPhase(provenance.retrievalMs)} / Inference {fmtPhase(provenance.inferenceMs)} / Tools {fmtPhase(provenance.toolsMs)}
+            </span>
           </div>
         )}
 

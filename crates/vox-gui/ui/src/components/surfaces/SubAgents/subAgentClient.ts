@@ -1,4 +1,5 @@
-import { invokeCmd, listenEvent, type UnlistenFn } from '../../../transport';
+import { invokeCmd, listenEvent, voxTransport, type UnlistenFn } from '../../../transport';
+import { unwrapMcpEnvelope } from '../../../lib/mcpToolResult';
 import type { SubAgentNode } from './types';
 
 export interface SubagentTreeEdge {
@@ -79,4 +80,40 @@ export async function fetchTree(): Promise<SubAgentNode[]> {
 export const SUBAGENT_ACTIVITY_EVENT = 'vox://agent-events';
 export function listenActivity(onEvent: (e: { id: number; timestamp_ms: number; kind: { type: string; [k: string]: unknown } }) => void): Promise<UnlistenFn> {
   return listenEvent(SUBAGENT_ACTIVITY_EVENT, (e) => onEvent(e.payload as { id: number; timestamp_ms: number; kind: { type: string; [k: string]: unknown } }));
+}
+
+export interface SubAgentControlParams {
+  agent_id: string | number;
+  action: 'pause' | 'resume' | 'steer' | 'cancel' | 'diff';
+  directive?: string;
+  project_id?: string | null;
+  repository_id?: string | null;
+  worktree_path?: string | null;
+}
+
+/** Execute a live sub-agent lifecycle control or diff request via MCP (`vox_subagent_control`). */
+export async function controlSubAgent(params: SubAgentControlParams): Promise<unknown> {
+  const args: Record<string, unknown> = {
+    agent_id: String(params.agent_id),
+    action: params.action,
+    ...(params.directive !== undefined ? { directive: params.directive } : {}),
+    ...(params.project_id !== undefined ? { project_id: params.project_id } : {}),
+    ...(params.repository_id !== undefined ? { repository_id: params.repository_id } : {}),
+    ...(params.worktree_path !== undefined ? { worktree_path: params.worktree_path } : {}),
+  };
+  const res = await voxTransport.invokeMcpTool('vox_subagent_control', args);
+  if (!res) {
+    throw new Error(`vox_subagent_control (${params.action}) returned no response`);
+  }
+  if (res.is_error) {
+    const raw = res.result;
+    const message =
+      typeof raw === 'string' && raw.trim().length > 0
+        ? raw
+        : raw && typeof raw === 'object' && 'error' in raw && typeof (raw as { error?: unknown }).error === 'string'
+          ? String((raw as { error: string }).error)
+          : `vox_subagent_control (${params.action}) failed`;
+    throw new Error(message);
+  }
+  return unwrapMcpEnvelope(res.result);
 }

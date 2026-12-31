@@ -317,6 +317,7 @@ pub fn cli_catalog_json() -> String {
             if existing.contains(&path) {
                 continue;
             }
+            let execution_profile = crate::command_catalog::classify_execution_profile(&path);
             catalog.entries.push(CommandCatalogEntry {
                 command: format!("vox {group} {sub}"),
                 about: "(feature-gated; recovered for structural ingest)".to_string(),
@@ -327,6 +328,7 @@ pub fn cli_catalog_json() -> String {
                 feature_gate: Some((*group).to_string()),
                 path,
                 tier: CatalogTier::FeatureGated,
+                execution_profile,
                 capability_id: None,
                 arguments: Vec::new(),
             });

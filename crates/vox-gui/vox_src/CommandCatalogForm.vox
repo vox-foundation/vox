@@ -1,38 +1,38 @@
 extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
 extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
 
-component CommandCatalogVuvDeck(show_header: bool, visible_value: str, visible_ratio: float, catalog_active: bool, aliases_value: str, aliases_active: bool, cli_preview: str, on_clear_filter: fn() to Unit, on_toggle_aliases: fn() to Unit) {
+component CommandCatalogVuvDeck(show_header: bool, domain_tag: str, title: str, subtitle: str, wax_seal: str, catalog_label: str, catalog_purpose: str, catalog_hint: str, visible_value: str, visible_ratio: float, catalog_active: bool, aliases_label: str, aliases_purpose: str, aliases_hint: str, aliases_value: str, aliases_active: bool, cli_aria_label: str, cli_preview: str, on_clear_filter: fn() to Unit, on_toggle_aliases: fn() to Unit) {
     view: column(gap="2") {
         if show_header {
             RomanSurfaceHeader(
-                domainTag="COMMANDS · CATALOG FORM",
-                title="Command Catalog",
-                subtitle="Filter compiled CLI subcommands, arguments, and live command previews.",
-                waxSealBadge="TYPED CLI"
+                domainTag=domain_tag,
+                title=title,
+                subtitle=subtitle,
+                waxSealBadge=wax_seal
             )
         }
         row(gap="2", wrap=true, align="center") {
             RomanBrassGauge(
-                label="Catalog",
+                label=catalog_label,
                 valueText=visible_value,
                 ratio=visible_ratio,
                 tone="gold",
-                purpose="Filtered vs total clap subcommands",
-                actionHint="Reset domain filter to show all commands",
+                purpose=catalog_purpose,
+                actionHint=catalog_hint,
                 active=catalog_active,
                 onClick=on_clear_filter
             )
             RomanBrassGauge(
-                label="Aliases",
+                label=aliases_label,
                 valueText=aliases_value,
                 ratio=1.0,
                 tone="emerald",
-                purpose="Legacy Latin alias mirror visibility",
-                actionHint="Toggle legacy alias mirrors",
+                purpose=aliases_purpose,
+                actionHint=aliases_hint,
                 active=aliases_active,
                 onClick=on_toggle_aliases
             )
-            terminal_well(aria_label="Command Studio live CLI preview") {
+            terminal_well(aria_label=cli_aria_label) {
                 text(size="xs") { cli_preview }
             }
         }

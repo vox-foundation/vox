@@ -30,6 +30,7 @@
 // commands::fmt
 // commands::init
 // commands::learner
+// commands::l10n
 // commands::live
 // commands::lock
 // commands::login_shared::run_login

@@ -200,6 +200,102 @@ impl VoxDb {
         Ok(out)
     }
 
+    /// Update `content_text` for a repository-scoped transcript turn matching
+    /// `(repository_id, session_id, external_turn_id)`. Returns affected row count.
+    pub async fn chat_update_workspace_transcript_turn_content(
+        &self,
+        repository_id: &str,
+        session_id: &str,
+        external_turn_id: &str,
+        new_content: &str,
+    ) -> Result<u64, StoreError> {
+        let trimmed_turn_id = external_turn_id.trim();
+        if trimmed_turn_id.is_empty() {
+            return Ok(0);
+        }
+        let Some(conversation_id) = self
+            .chat_find_workspace_conversation_id(repository_id, session_id)
+            .await?
+        else {
+            return Ok(0);
+        };
+        let turn_id = trimmed_turn_id.to_string();
+        let content = new_content.to_string();
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        breaker
+            .call(|| async move {
+                let affected = conn
+                    .execute(
+                        "UPDATE conversation_messages
+                         SET content_text = ?1
+                         WHERE conversation_id = ?2 AND external_turn_id = ?3",
+                        params![content.as_str(), conversation_id, turn_id.as_str()],
+                    )
+                    .await?;
+                if affected > 0 {
+                    conn.execute(
+                        "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?1",
+                        params![conversation_id],
+                    )
+                    .await?;
+                }
+                Ok::<u64, StoreError>(affected)
+            })
+            .await
+    }
+
+    /// Delete repository-scoped transcript turns matching `external_turn_ids`.
+    /// Returns total deleted row count.
+    pub async fn chat_delete_workspace_transcript_turns(
+        &self,
+        repository_id: &str,
+        session_id: &str,
+        external_turn_ids: &[String],
+    ) -> Result<u64, StoreError> {
+        let clean_ids: Vec<String> = external_turn_ids
+            .iter()
+            .map(|id| id.trim().to_string())
+            .filter(|id| !id.is_empty())
+            .collect();
+        if clean_ids.is_empty() {
+            return Ok(0);
+        }
+        let Some(conversation_id) = self
+            .chat_find_workspace_conversation_id(repository_id, session_id)
+            .await?
+        else {
+            return Ok(0);
+        };
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        breaker
+            .call(|| {
+                let clean_ids = clean_ids.clone();
+                async move {
+                    let mut total_deleted = 0u64;
+                    for turn_id in &clean_ids {
+                        total_deleted += conn
+                            .execute(
+                                "DELETE FROM conversation_messages
+                                 WHERE conversation_id = ?1 AND external_turn_id = ?2",
+                                params![conversation_id, turn_id.as_str()],
+                            )
+                            .await?;
+                    }
+                    if total_deleted > 0 {
+                        conn.execute(
+                            "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?1",
+                            params![conversation_id],
+                        )
+                        .await?;
+                    }
+                    Ok::<u64, StoreError>(total_deleted)
+                }
+            })
+            .await
+    }
+
     /// Insert a `conversations` row (V11+). Returns SQLite `rowid` / `id`.
     pub async fn chat_create_conversation(
         &self,
@@ -1143,6 +1239,70 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].role, "user");
         assert_eq!(rows[0].content_text, "hello");
+    }
+
+    #[tokio::test]
+    async fn chat_update_workspace_transcript_turn_content_updates_only_matching_turn() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("db");
+        let conv_a = db
+            .chat_ensure_workspace_conversation("repo-a", "sess-1", None, "mcp")
+            .await
+            .expect("ensure repo-a");
+        let conv_b = db
+            .chat_ensure_workspace_conversation("repo-b", "sess-1", None, "mcp")
+            .await
+            .expect("ensure repo-b");
+        db.chat_append_workspace_message(conv_a, "t1", "user", "alpha one", None, None, None, None)
+            .await
+            .expect("append a t1");
+        db.chat_append_workspace_message(
+            conv_a,
+            "t2",
+            "assistant",
+            "alpha two",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("append a t2");
+        db.chat_append_workspace_message(conv_b, "t1", "user", "beta one", None, None, None, None)
+            .await
+            .expect("append b t1");
+
+        let affected = db
+            .chat_update_workspace_transcript_turn_content("repo-a", "sess-1", "t1", "alpha edited")
+            .await
+            .expect("update");
+        assert_eq!(affected, 1);
+
+        let missing_conv = db
+            .chat_update_workspace_transcript_turn_content("repo-missing", "sess-1", "t1", "noop")
+            .await
+            .expect("update missing conv");
+        assert_eq!(missing_conv, 0);
+
+        let missing_turn = db
+            .chat_update_workspace_transcript_turn_content("repo-a", "sess-1", "nope", "noop")
+            .await
+            .expect("update missing turn");
+        assert_eq!(missing_turn, 0);
+
+        let rows_a = db
+            .chat_load_workspace_transcript_turns("repo-a", "sess-1", 50)
+            .await
+            .expect("load a");
+        assert_eq!(rows_a.len(), 2);
+        assert_eq!(rows_a[0].content_text, "alpha edited");
+        assert_eq!(rows_a[1].content_text, "alpha two");
+
+        let rows_b = db
+            .chat_load_workspace_transcript_turns("repo-b", "sess-1", 50)
+            .await
+            .expect("load b");
+        assert_eq!(rows_b.len(), 1);
+        assert_eq!(rows_b[0].content_text, "beta one");
     }
 
     #[tokio::test]

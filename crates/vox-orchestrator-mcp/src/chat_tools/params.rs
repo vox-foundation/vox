@@ -194,6 +194,9 @@ pub struct ChatHistoryParams {
     /// Optional correlation for retrieval / logging parity with `vox_chat_message`.
     #[serde(default)]
     pub trace_id: Option<String>,
+    /// Optional project scope for transcript isolation parity with `vox_chat_message`.
+    #[serde(default)]
+    pub project_id: Option<String>,
 }
 
 /// Arguments for `vox_inline_edit` (range replacement inside one file).

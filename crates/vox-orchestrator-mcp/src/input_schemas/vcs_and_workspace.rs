@@ -64,7 +64,7 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             r#"{"type":"object","properties":{"max_commits":{"type":"integer"}},"additionalProperties":false}"#,
         ),
         "vox_git_diff" => parse_obj(
-            r#"{"type":"object","properties":{"path":{"type":"string"}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"path":{"type":"string"},"task_id":{"type":["integer","string"]}},"additionalProperties":false}"#,
         ),
         "vox_git_status" => parse_obj(r#"{"type":"object","additionalProperties":false}"#),
         "vox_git_blame" => parse_obj(

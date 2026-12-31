@@ -77,7 +77,29 @@ pub async fn dispatch(
         )
         .await),
         "vox_git_diff" => {
-            Ok(git_tools::git_diff(state, args.get("path").and_then(|v| v.as_str())).await)
+            let task_id = match args.get("task_id") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(v) => {
+                    let parsed = v
+                        .as_u64()
+                        .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()));
+                    match parsed {
+                        Some(id) => Some(id),
+                        None => {
+                            return Ok(crate::params::ToolResult::<String>::err(
+                                "invalid task_id: expected positive integer",
+                            )
+                            .to_json());
+                        }
+                    }
+                }
+            };
+            Ok(git_tools::git_diff_for_task(
+                state,
+                args.get("path").and_then(|v| v.as_str()),
+                task_id,
+            )
+            .await)
         }
         "vox_git_status" => Ok(git_tools::git_status(state).await),
         "vox_git_blame" => Ok(git_tools::git_blame(

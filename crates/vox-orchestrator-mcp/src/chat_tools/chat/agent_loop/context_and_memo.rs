@@ -301,6 +301,7 @@ pub(crate) fn read_memo_key_for_repo(
 /// Phase 160 (`SOTA-PATH-MEMO-02..03`): Path-scoped invalidation of `read_tool_memo` when a write tool executes.
 /// Evicts only memo entries referencing the written path(s) (or non-path-scoped workspace tools like `vox_repo_status`),
 /// preserving memoized reads of unrelated files. Falls back to full clear when the write tool has no extractable path.
+#[cfg(test)]
 pub(crate) fn invalidate_read_memo_for_write(
     memo: &mut std::collections::HashMap<(String, String), (usize, String, String)>,
     write_args: &serde_json::Value,

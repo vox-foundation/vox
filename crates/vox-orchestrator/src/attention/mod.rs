@@ -20,8 +20,9 @@ pub use budget::{
     decision_entropy_bits, info_gain_per_attention_cost_bits_ms,
 };
 pub use interruption_policy::{
-    InterruptionChannel, InterruptionDecision, InterruptionSignals, evaluate_interruption,
-    scaled_interrupt_cost_ms,
+    InterruptionChannel, InterruptionDecision, InterruptionSignals, PesterEvaluationInput,
+    PesterGateDecision, PesterKind, classify_pester_reply, evaluate_interruption,
+    evaluate_pester_gate, scaled_interrupt_cost_ms,
 };
 pub use routing::{
     AgentTrustScore, DEFAULT_TRUST_WINDOW_MS, TRUST_DECAY_GRACE_MS, TRUST_DECAY_HALF_LIFE_MS,

@@ -82,7 +82,7 @@ describe('OratioStudioView (Slice 435-A · AXIS-BENTO-01)', () => {
     fireEvent.click(screen.getByTestId('oratio-ptt-capture-btn'));
 
     await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith('oratio_transcribe', { seconds: 5 });
+      expect(invokeMock).toHaveBeenCalledWith('oratio_transcribe', { seconds: 5, domainMode: 'auto' });
       expect(screen.getByTestId('oratio-utterance-row')).toHaveTextContent('vox check --workspace');
       expect(screen.getByTestId('oratio-utterance-row')).toHaveTextContent('raw: vox check workspace');
       expect(screen.getByText('1 LOG')).toBeInTheDocument();

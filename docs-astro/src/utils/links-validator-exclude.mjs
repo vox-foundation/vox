@@ -13,8 +13,15 @@
  * @param {{ relPath: string, id: string }[]} docPages result of listDocPages()
  * @returns {({ file, link }: { file: string, link: string }) => boolean}
  */
-export function linksValidatorExclude(docPages) {
+export function linksValidatorExclude(docPages, localeSlugs = ['zh-cn', 'ja', 'ko', 'es', 'pt-br', 'de', 'fr']) {
   const mdxRoutes = new Set(docPages.filter((p) => p.relPath.endsWith('.mdx')).map((p) => p.id));
+  for (const slug of localeSlugs) {
+    for (const p of docPages) {
+      if (p.relPath.endsWith('.mdx')) {
+        mdxRoutes.add(p.id ? `${slug}/${p.id}` : slug);
+      }
+    }
+  }
   return ({ file, link }) => {
     const inMdx = file.endsWith('.mdx');
     // Same-page hash: only unverifiable when the page itself is .mdx.

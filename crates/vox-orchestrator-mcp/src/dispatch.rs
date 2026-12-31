@@ -229,14 +229,30 @@ async fn dispatch_tool_call(
     let session_id = args.get("session_id").and_then(|v| v.as_str());
     let (req_project_id, req_repository_id, req_repo_root) =
         crate::effective_repo::extract_repo_selectors(name_canonical, &args);
-    let effective_repo = match crate::effective_repo::resolve_effective_repo(
-        state,
-        req_project_id,
-        req_repository_id,
-        req_repo_root,
-    ) {
-        Ok(ctx) => ctx,
-        Err(e) => return Ok(crate::params::ToolResult::<()>::err(e).to_json_compact()),
+    let effective_repo = if req_project_id.is_none()
+        && req_repository_id.is_none()
+        && req_repo_root.is_none()
+    {
+        match crate::effective_repo::CURRENT_EFFECTIVE_REPO
+            .try_with(Clone::clone)
+            .ok()
+        {
+            Some(inherited) => inherited,
+            None => match crate::effective_repo::resolve_effective_repo(state, None, None, None) {
+                Ok(ctx) => ctx,
+                Err(e) => return Ok(crate::params::ToolResult::<()>::err(e).to_json_compact()),
+            },
+        }
+    } else {
+        match crate::effective_repo::resolve_effective_repo(
+            state,
+            req_project_id,
+            req_repository_id,
+            req_repo_root,
+        ) {
+            Ok(ctx) => ctx,
+            Err(e) => return Ok(crate::params::ToolResult::<()>::err(e).to_json_compact()),
+        }
     };
     if let Some(denial) =
         crate::effective_repo::check_readonly_denial(name_canonical, &args, &effective_repo)
@@ -311,6 +327,7 @@ async fn dispatch_tool_call(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
+    let effective_project_id = effective_repo.project_id.clone();
     let effective_repo_id = effective_repo.repository_id.clone();
     let effective_repo_root = effective_repo.repo_root.clone();
     let run_with_repo = crate::effective_repo::CURRENT_EFFECTIVE_REPO
@@ -352,12 +369,13 @@ async fn dispatch_tool_call(
 
     // Trust-Tier RBAC for dangerous operations. Gate membership is
     // `crate::permission_modes::RISK_CLASSES` OR the action-only safety floor
-    // (`crate::floor_gate::plan_gate`).
-    let gate = crate::floor_gate::plan_gate(
+    // (`crate::floor_gate::plan_gate_for_dispatch`).
+    let gate = crate::floor_gate::plan_gate_for_dispatch(
         name_canonical,
         &args,
         &effective_repo_root,
-        crate::permission_modes::PermissionMode::from_wire(permission_mode),
+        permission_mode,
+        crate::floor_gate::in_agent_origin(),
     );
     let mut outer_hitl_approved = false;
     let human_capsule_bypass = crate::floor_gate::human_gui_bypasses_capsule_park(
@@ -373,7 +391,9 @@ async fn dispatch_tool_call(
             // floored tool — it must always park regardless of what's persisted.
             false
         } else {
-            crate::approval_allowlist::is_allowlisted(
+            crate::approval_allowlist::is_allowlisted_in_db(
+                state.db.as_deref(),
+                effective_project_id.as_deref(),
                 effective_repo_id.as_str(),
                 name_canonical,
             )

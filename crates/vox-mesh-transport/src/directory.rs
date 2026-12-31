@@ -34,6 +34,12 @@ pub struct PeerEntry {
     /// Addresses this probe was dialled on. Needed so a later `Run` can
     /// reach the same peer without going back to the trust file.
     pub addrs: Vec<std::net::SocketAddr>,
+    /// Measured round-trip time for the `Probe` exchange in milliseconds.
+    pub rtt_ms: Option<u64>,
+    /// Execution engines advertised by this peer.
+    pub engines: Vec<String>,
+    /// Dynamic inference inventory advertised by this peer, if any.
+    pub inference: Option<crate::protocol::MeshInferenceInventory>,
 }
 
 /// Probe every trusted peer; return those that answered.
@@ -48,13 +54,13 @@ pub async fn directory(ep: &Endpoint, trust: &Arc<MeshTrust>) -> Vec<PeerEntry> 
     let mut out: Vec<PeerEntry> = fan_out(ep, trust, JobRequest::Probe)
         .await
         .into_iter()
-        .filter_map(|(endpoint_id, label, addrs, resp)| match resp {
+        .filter_map(|(endpoint_id, label, addrs, rtt_ms, resp)| match resp {
             JobResponse::Probed {
                 host_triple,
                 vox,
                 task_kinds,
-                engines: _,
-                inference: _,
+                engines,
+                inference,
             } => Some(PeerEntry {
                 endpoint_id,
                 label,
@@ -62,6 +68,9 @@ pub async fn directory(ep: &Endpoint, trust: &Arc<MeshTrust>) -> Vec<PeerEntry> 
                 vox,
                 task_kinds,
                 addrs,
+                rtt_ms: Some(rtt_ms),
+                engines,
+                inference,
             }),
             // Answered something other than a probe result. Same conclusion as
             // silence: do not route work here.
@@ -96,7 +105,7 @@ pub async fn queue_stats(ep: &Endpoint, trust: &Arc<MeshTrust>) -> MeshQueueTota
     let answers = fan_out(ep, trust, JobRequest::QueueStats)
         .await
         .into_iter()
-        .filter_map(|(_, _, _, resp)| match resp {
+        .filter_map(|(_, _, _, _, resp)| match resp {
             JobResponse::QueueStats(s) => Some(s),
             _ => None,
         });
@@ -147,6 +156,7 @@ async fn fan_out(
     EndpointId,
     Option<String>,
     Vec<std::net::SocketAddr>,
+    u64,
     JobResponse,
 )> {
     let mut set = JoinSet::new();
@@ -173,8 +183,12 @@ async fn fan_out(
             for a in addrs {
                 addr = addr.with_ip_addr(a);
             }
+            let started = std::time::Instant::now();
             match timeout(PROBE_TIMEOUT, ask_one(&ep, addr, request)).await {
-                Ok(Ok(resp)) => Some((id, label, addrs_ret, resp)),
+                Ok(Ok(resp)) => {
+                    let rtt_ms = started.elapsed().as_millis() as u64;
+                    Some((id, label, addrs_ret, rtt_ms, resp))
+                }
                 // Unreachable or refused. Both mean "this peer told us nothing".
                 _ => None,
             }
@@ -257,5 +271,102 @@ mod tests {
         let totals = fold_stats([liar.clone(), liar]);
         assert_eq!(totals.pending_count, u64::MAX);
         assert_eq!(totals.pending_by_kind, vec![(TaskKind::Embed, u64::MAX)]);
+    }
+
+    #[tokio::test]
+    async fn directory_records_rtt_and_inference_fields() {
+        use crate::endpoint::{JobExecutor, ReceivedJob, bind, serve};
+        use crate::protocol::{MeshInferenceInventory, ModelAdvertisement};
+        use iroh::SecretKey;
+
+        struct ProbeFixtureExec;
+        impl JobExecutor for ProbeFixtureExec {
+            fn execute<'a>(
+                &'a self,
+                job: ReceivedJob,
+            ) -> std::pin::Pin<
+                Box<dyn std::future::Future<Output = anyhow::Result<JobResponse>> + Send + 'a>,
+            > {
+                Box::pin(async move {
+                    Ok(match job.request {
+                        JobRequest::Probe => JobResponse::Probed {
+                            host_triple: "aarch64-apple-darwin".to_string(),
+                            vox: "0.9.0-test".to_string(),
+                            task_kinds: vec![TaskKind::VoxScript],
+                            engines: vec!["ollama".to_string(), "vox-local".to_string()],
+                            inference: Some(MeshInferenceInventory {
+                                models: vec![ModelAdvertisement {
+                                    model_id: "qwen3.5:9b".to_string(),
+                                    param_count_b: Some(9.0),
+                                    quantization: Some("Q4_K_M".to_string()),
+                                    max_context: 32_768,
+                                    warm_resident: true,
+                                }],
+                                accelerator_free_mb: Some(12_288),
+                                active_queue_depth: 1,
+                            }),
+                        },
+                        _ => JobResponse::Failed("unexpected".to_string()),
+                    })
+                })
+            }
+        }
+
+        let server_dir = tempfile::tempdir().expect("server tempdir");
+        let server_trust = Arc::new(MeshTrust::at(&server_dir.path().join("mesh_trust.json")));
+        let server_ep = bind(SecretKey::generate()).await.expect("bind server");
+        let server_id = server_ep.id();
+        let server_addrs: Vec<std::net::SocketAddr> = server_ep
+            .addr()
+            .ip_addrs()
+            .map(|a| {
+                std::net::SocketAddr::new(
+                    std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+                    a.port(),
+                )
+            })
+            .collect();
+        assert!(!server_addrs.is_empty(), "server bound at least one port");
+
+        let client_ep = Endpoint::builder(iroh::endpoint::presets::Minimal)
+            .secret_key(SecretKey::generate())
+            .bind()
+            .await
+            .expect("bind client");
+        let client_id = client_ep.id();
+
+        server_trust
+            .trust(&client_id, Some("probe-client"))
+            .expect("server trusts client");
+
+        let client_dir = tempfile::tempdir().expect("client tempdir");
+        let client_trust = Arc::new(MeshTrust::at(&client_dir.path().join("mesh_trust.json")));
+        client_trust
+            .trust_with_addrs(&server_id, Some("probe-server"), &server_addrs)
+            .expect("client trusts server");
+
+        let server_handle = tokio::spawn(serve(
+            server_ep,
+            Arc::clone(&server_trust),
+            Arc::new(ProbeFixtureExec),
+            None,
+        ));
+
+        let peers = directory(&client_ep, &client_trust).await;
+        server_handle.abort();
+
+        assert_eq!(peers.len(), 1);
+        let peer = &peers[0];
+        assert_eq!(peer.endpoint_id, server_id);
+        assert!(peer.rtt_ms.is_some(), "probe RTT should be recorded");
+        assert_eq!(peer.engines, vec!["ollama", "vox-local"]);
+        let inv = peer
+            .inference
+            .as_ref()
+            .expect("inference inventory should be populated");
+        assert_eq!(inv.accelerator_free_mb, Some(12_288));
+        assert_eq!(inv.active_queue_depth, 1);
+        assert_eq!(inv.models.len(), 1);
+        assert_eq!(inv.models[0].model_id, "qwen3.5:9b");
     }
 }

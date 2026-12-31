@@ -44,7 +44,11 @@ pub(super) async fn persist_and_build_chat_envelope(
         super::super::hydrate::transcript_scope_id(state, params.project_id.as_deref());
     let history_key =
         super::super::hydrate::scoped_chat_history_key(&transcript_scope_id, &session_id);
-    let context_key = session_context_envelope_key(session_id.as_str());
+    let scoped_context_key = super::super::envelope_scrub::scoped_envelope_ctx_key(
+        &transcript_scope_id,
+        session_id.as_str(),
+    );
+    let legacy_context_key = session_context_envelope_key(session_id.as_str());
 
     let turn_ts = now_ts();
     let (user_msg_id, asst_msg_id) = {
@@ -148,10 +152,18 @@ pub(super) async fn persist_and_build_chat_envelope(
                         if let Ok(context_json) = serde_json::to_string(&context_envelope) {
                             ctx.set(
                                 vox_orchestrator::AgentId(0),
-                                &context_key,
+                                &scoped_context_key,
                                 &context_json,
                                 3600,
                             );
+                            if allow_legacy_raw_fallback {
+                                ctx.set(
+                                    vox_orchestrator::AgentId(0),
+                                    &legacy_context_key,
+                                    &context_json,
+                                    3600,
+                                );
+                            }
                         }
                     }
                 }
@@ -535,6 +547,172 @@ pub(super) async fn persist_and_build_chat_envelope(
     }
     events.insert(0, research_trace.to_event());
 
+    let turn_latency_ms = llm_started.elapsed().as_millis() as u64;
+    let active_skill_id = crate::dispatch::CURRENT_ACTIVE_SKILL_ID
+        .try_with(Clone::clone)
+        .ok()
+        .flatten()
+        .or_else(|| state.active_skill_id.read().clone())
+        .or_else(|| {
+            params
+                .skill
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        });
+    let scoped_summary_key = super::super::envelope_scrub::scoped_anchored_summary_key(
+        &transcript_scope_id,
+        session_id.as_str(),
+    );
+    let scoped_prior_summary = {
+        let ctx_handle = state.orchestrator.context_handle();
+        crate::sync_poison::poison_rw_read(ctx_handle.read(), "orchestrator context")
+            .ok()
+            .and_then(|g| g.get(&scoped_summary_key))
+            .and_then(|raw| serde_json::from_str::<vox_orchestrator::AnchoredSummary>(&raw).ok())
+            .filter(|s| !s.is_empty())
+    };
+    let prior_summary = scoped_prior_summary.or_else(|| {
+        allow_legacy_raw_fallback
+            .then(|| {
+                super::super::compaction_condense::load_prior_anchored_summary(
+                    state,
+                    session_id.as_str(),
+                )
+                .filter(|s| !s.is_empty())
+            })
+            .flatten()
+    });
+    let has_compaction_summary = prior_summary.is_some();
+    let compaction_summary_tokens = prior_summary
+        .as_ref()
+        .and_then(|s| s.to_pinned_system_turn())
+        .map_or(0, |t| t.token_estimate);
+    let scoped_instructions_preview =
+        super::super::envelope_scrub::scrub_preview(&eff_repo.scoped_instructions, 240);
+    let scoped_instructions_tokens =
+        vox_orchestrator::ContextCompactor::estimate_tokens(&eff_repo.scoped_instructions);
+    let pinned_context_tokens = user_msg
+        .context_files
+        .iter()
+        .map(|f| vox_orchestrator::ContextCompactor::estimate_tokens(f))
+        .sum::<usize>();
+    let task_ledger_tokens = params
+        .task_ledger_delta
+        .as_deref()
+        .map(vox_orchestrator::ContextCompactor::estimate_tokens)
+        .unwrap_or(0);
+    let system_rider_tokens = vox_orchestrator::ContextCompactor::estimate_tokens(
+        super::super::super::params::ANTI_LAZINESS_RIDER,
+    ) + vox_orchestrator::ContextCompactor::estimate_tokens(
+        &crate::chat_socrates_meta::socrates_system_rider(&pol),
+    );
+    let retrieval_tokens = retrieval_evidence
+        .as_ref()
+        .and_then(|ev| serde_json::to_string(ev).ok())
+        .map(|s| vox_orchestrator::ContextCompactor::estimate_tokens(&s))
+        .unwrap_or(0);
+    let user_prompt_tokens = vox_orchestrator::ContextCompactor::estimate_tokens(&user_prompt);
+    let total_estimated_tokens = (turn_prompt_tokens as usize).max(est_input_tokens as usize);
+    let context_envelope_receipt = serde_json::json!({
+        "session_id": session_id,
+        "message_id": asst_msg.id,
+        "project_id": eff_repo.project_id,
+        "repository_id": eff_repo.repository_id,
+        "scope_id": transcript_scope_id,
+        "total_estimated_tokens": total_estimated_tokens,
+        "has_compaction_summary": has_compaction_summary,
+        "pinned_context_count": user_msg.context_files.len(),
+        "active_skill_id": active_skill_id,
+        "scoped_instructions_preview": scoped_instructions_preview,
+        "sections": {
+            "system_rider": system_rider_tokens,
+            "scoped_instructions": scoped_instructions_tokens,
+            "pinned_context": pinned_context_tokens,
+            "task_ledger_delta": task_ledger_tokens,
+            "memory_and_kb_facts": retrieval_tokens,
+            "compaction_summary": compaction_summary_tokens,
+            "message_window": compaction_audit.bpe_tokens_after,
+            "user_prompt": user_prompt_tokens,
+        },
+        "compaction_strategy": compaction_audit.strategy,
+        "compaction_compacted": compaction_audit.compacted,
+    });
+    if let Ok(receipt_json) = serde_json::to_string(&context_envelope_receipt) {
+        let receipt_key = format!(
+            "context_envelope_receipt:{transcript_scope_id}:{session_id}:{}",
+            asst_msg.id
+        );
+        let ctx_handle = state.orchestrator.context_handle();
+        if let Ok(ctx) =
+            crate::sync_poison::poison_rw_write(ctx_handle.write(), "orchestrator context")
+        {
+            ctx.set(
+                vox_orchestrator::AgentId(0),
+                &receipt_key,
+                &receipt_json,
+                86_400,
+            );
+        } else {
+            tracing::warn!("chat_message: context poisoned persisting context_envelope_receipt");
+        }
+    }
+    if privacy_posture.should_persist_to_db()
+        && let Some(db) = &state.db
+    {
+        let scrubbed_events: Vec<Value> = events
+            .iter()
+            .cloned()
+            .map(super::super::envelope_scrub::scrub_value)
+            .collect();
+        let scrubbed_receipt =
+            super::super::envelope_scrub::scrub_value(context_envelope_receipt.clone());
+        let mut turn_meta = serde_json::json!({
+            "message_id": asst_msg.id,
+            "session_id": session_id,
+            "scope_id": transcript_scope_id,
+            "repository_id": eff_repo.repository_id,
+            "events": scrubbed_events,
+            "context_envelope_receipt": scrubbed_receipt,
+            "model_used": model_used,
+            "tokens": tokens,
+            "cost_usd": turn_cost_usd,
+            "latency_ms": turn_latency_ms,
+        });
+        const MAX_TURN_META_BYTES: usize = 65_536;
+        let mut meta_json = turn_meta.to_string();
+        if meta_json.len() > MAX_TURN_META_BYTES {
+            let trimmed_events: Vec<Value> = scrubbed_events
+                .iter()
+                .map(|ev| {
+                    serde_json::json!({
+                        "kind": ev.get("kind").cloned().unwrap_or(Value::Null),
+                        "tool": ev.get("tool").cloned().unwrap_or(Value::Null),
+                        "receipt_id": ev.get("receipt_id").cloned().unwrap_or(Value::Null),
+                        "fulfilled": ev.get("fulfilled").cloned().unwrap_or(Value::Null),
+                    })
+                })
+                .collect();
+            turn_meta["events"] = serde_json::Value::Array(trimmed_events);
+            meta_json = turn_meta.to_string();
+        }
+        let meta_key = format!(
+            "chat.turn_meta.{transcript_scope_id}.{session_id}.{}",
+            asst_msg.id
+        );
+        if let Err(e) = db
+            .set_user_preference("local_user", &meta_key, &meta_json)
+            .await
+        {
+            tracing::warn!(
+                error = %e,
+                key = %meta_key,
+                "chat_message: failed to persist turn_meta to db"
+            );
+        }
+    }
+
     let kb_scope_mask = KbScopeMask::from_kb_scope(params.kb_scope.as_deref());
     let posture_audit = serde_json::json!({
         "tier": params.tier.as_deref().unwrap_or("auto"),
@@ -571,6 +749,7 @@ pub(super) async fn persist_and_build_chat_envelope(
         "compaction_summarizer_model": compaction_audit.summarizer_model,
         "compaction_summarizer_fallback": compaction_audit.summarizer_fallback,
         "compaction_prefix_stable": compaction_audit.prefix_stable,
+        "context_envelope_receipt": context_envelope_receipt,
     });
     let next_queued_follow_up = {
         let mut q = state.thread_run_queue.lock();
@@ -587,13 +766,14 @@ pub(super) async fn persist_and_build_chat_envelope(
         "tokens": tokens,
         "cache_read_tokens": turn_cache_read_tokens,
         "cost_usd": turn_cost_usd,
-        "latency_ms": llm_started.elapsed().as_millis() as u64,
+        "latency_ms": turn_latency_ms,
         "selection_reason": selection_reason,
         "selection": selection,
         "session_id": session_id,
         "socrates": soc,
         "retrieval": retrieval_evidence,
         "compaction_audit": compaction_audit,
+        "context_envelope_receipt": context_envelope_receipt,
         "posture_audit": posture_audit,
         "next_queued_follow_up": next_queued_follow_up,
         "events": events,

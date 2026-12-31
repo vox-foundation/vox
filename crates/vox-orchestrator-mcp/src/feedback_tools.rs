@@ -17,6 +17,7 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
         .map(|t| t.trust_score)
         .unwrap_or(0.3);
 
+    let (_, _, live_interrupt_cost_ms) = state.live_attention_config();
     let signals = vox_orchestrator::InterruptionSignals {
         channel: vox_orchestrator::InterruptionChannel::ChatClarification,
         expected_information_gain_bits: 0.8,
@@ -27,7 +28,7 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
         clarification_turn_index: 0,
         max_clarification_turns: 5,
         irreversible_or_high_risk: false,
-        base_interrupt_cost_ms: state.orchestrator_config.attention_interrupt_cost_ms,
+        base_interrupt_cost_ms: live_interrupt_cost_ms,
         trust_score: trust,
         open_question_session: false,
         spec_uncertainty: 0.0,
@@ -73,7 +74,7 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
         effective_complexity: 30.0,
         decision_entropy_bits: 0.8,
         timestamp_ms: ts,
-        channel: Some(format!("{:?}", surface).to_lowercase()),
+        channel: Some("vox_ask_clarification".to_string()),
         policy_reason,
     };
     state.record_attention_event(evt);
@@ -167,18 +168,25 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
         .map(|t| t.trust_score)
         .unwrap_or(0.3);
 
+    let resolved_outcome = match action {
+        vox_orchestrator::feedback::FeedbackAction::Skip
+        | vox_orchestrator::feedback::FeedbackAction::Overrule => {
+            vox_orchestrator::ApprovalOutcome::Rejected
+        }
+        _ => vox_orchestrator::ApprovalOutcome::Approved,
+    };
     let evt = vox_orchestrator::AttentionEvent {
         agent_id,
         task_id: None,
         event_type: vox_orchestrator::AttentionEventType::ClarificationAnswered,
         tier: vox_orchestrator::ApprovalTier::Confirm,
-        cost_ms: req.scaled_cost_ms,
-        outcome: vox_orchestrator::ApprovalOutcome::Approved,
+        cost_ms: 0,
+        outcome: resolved_outcome,
         trust_score_at_time: trust,
         effective_complexity: 30.0,
         decision_entropy_bits: req.info_gain_bits,
         timestamp_ms: now_ms,
-        channel: Some(format!("{:?}", req.kind).to_lowercase()),
+        channel: Some("vox_ask_clarification".to_string()),
         policy_reason: Some("resolved".to_string()),
     };
     state.record_attention_event(evt);

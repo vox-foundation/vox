@@ -17,8 +17,9 @@ use super::super::result_attestation;
 use super::super::store::persist_a2a_store;
 use super::super::{
     A2AAckRequest, A2ADeliverRequest, A2ADeliverResponse, A2AInboxRequest, A2AInboxResponse,
-    A2ALeaseRenewRequest, A2AStoredMessage, AdminMaintenanceRequest, AdminQuarantineRequest,
-    PopuliTransportState, a2a_in_memory_cap, a2a_lease_duration_ms, a2a_sweep_expired_leases,
+    A2ALeaseRenewRequest, A2AStoredMessage, AdminMaintenanceRequest, AdminPauseRequest,
+    AdminQuarantineRequest, PopuliTransportState, a2a_in_memory_cap, a2a_lease_duration_ms,
+    a2a_sweep_expired_leases,
 };
 use super::nodes::{
     ResponseErr, a2a_inbox_limit, parse_a2a_mesh_agent_id, registry_sweep_maintenance,
@@ -313,6 +314,7 @@ pub(crate) async fn admin_quarantine(
     let mut g = st.inner.write().await;
     if let Some(i) = g.nodes.iter().position(|n| n.id == id) {
         g.nodes[i].quarantined = Some(req.quarantined);
+        st.node_overrides.set_quarantined(id, req.quarantined);
         Ok(StatusCode::NO_CONTENT)
     } else {
         Ok(StatusCode::NOT_FOUND)
@@ -345,6 +347,7 @@ pub(crate) async fn admin_maintenance(
         if !req.maintenance {
             g.nodes[i].maintenance = Some(false);
             g.nodes[i].maintenance_until_unix_ms = None;
+            st.node_overrides.set_maintenance(id, false);
             Ok(StatusCode::NO_CONTENT)
         } else {
             let abs = req.maintenance_until_unix_ms.filter(|&u| u > now);
@@ -358,8 +361,38 @@ pub(crate) async fn admin_maintenance(
             };
             g.nodes[i].maintenance = Some(true);
             g.nodes[i].maintenance_until_unix_ms = until;
+            st.node_overrides.set_maintenance(id, true);
             Ok(StatusCode::NO_CONTENT)
         }
+    } else {
+        Ok(StatusCode::NOT_FOUND)
+    }
+}
+
+#[inline(never)]
+pub(crate) async fn admin_pause(
+    State(st): State<PopuliTransportState>,
+    Extension(ctx): Extension<PopuliAuthContext>,
+    Json(req): Json<AdminPauseRequest>,
+) -> Result<StatusCode, ResponseErr> {
+    if !auth_allows_admin_route(&ctx) {
+        return Err(ResponseErr(
+            StatusCode::FORBIDDEN,
+            "populi: mesh/admin bearer required for pause".into(),
+        ));
+    }
+    let id = req.node_id.trim();
+    if id.is_empty() {
+        return Err(ResponseErr(
+            StatusCode::BAD_REQUEST,
+            "populi: node_id required".into(),
+        ));
+    }
+    let mut g = st.inner.write().await;
+    if let Some(i) = g.nodes.iter().position(|n| n.id == id) {
+        g.nodes[i].paused = Some(req.paused);
+        st.node_overrides.set_paused(id, req.paused);
+        Ok(StatusCode::NO_CONTENT)
     } else {
         Ok(StatusCode::NOT_FOUND)
     }
@@ -401,6 +434,12 @@ pub(crate) async fn a2a_lease_renew(
         return Err(ResponseErr(
             StatusCode::FORBIDDEN,
             "populi: claimer node is quarantined".into(),
+        ));
+    }
+    if worker.is_paused() {
+        return Err(ResponseErr(
+            StatusCode::FORBIDDEN,
+            "populi: claimer node is paused".into(),
         ));
     }
     if node_maintenance_blocks_new_work(now, &worker) {
@@ -493,6 +532,10 @@ pub(crate) async fn a2a_inbox(
     };
     if worker.quarantined == Some(true) {
         tracing::debug!(claimer, "populi policy: quarantined worker cannot claim");
+        return Ok(Json(A2AInboxResponse { messages: vec![] }));
+    }
+    if worker.is_paused() {
+        tracing::debug!(claimer, "populi policy: paused worker cannot claim");
         return Ok(Json(A2AInboxResponse { messages: vec![] }));
     }
     if node_maintenance_blocks_new_work(now, &worker) {

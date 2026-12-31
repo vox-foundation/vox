@@ -9,32 +9,41 @@ export interface ApprovalsVuvDeckProps {
   title: string;
   subtitle: string;
   wax_seal: string;
+  parked_label: string;
+  parked_purpose: string;
+  parked_hint: string;
   parked_value: string;
   parked_ratio: number;
   parked_tone: string;
+  shell_label: string;
+  shell_purpose: string;
   shell_value: string;
   shell_ratio: number;
   shell_tone: string;
   shell_hint: string;
   shell_active: boolean;
+  mode_label: string;
+  mode_purpose: string;
+  mode_hint: string;
   mode_value: string;
   mode_ratio: number;
   mode_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_show_all: () => void;
   on_toggle_shell: () => void;
   on_cycle_mode: () => void;
 }
 
-export function ApprovalsVuvDeck({ domain_tag, title, subtitle, wax_seal, parked_value, parked_ratio, parked_tone, shell_value, shell_ratio, shell_tone, shell_hint, shell_active, mode_value, mode_ratio, mode_active, cli_command, on_show_all, on_toggle_shell, on_cycle_mode }: ApprovalsVuvDeckProps): React.ReactElement {
+export function ApprovalsVuvDeck({ domain_tag, title, subtitle, wax_seal, parked_label, parked_purpose, parked_hint, parked_value, parked_ratio, parked_tone, shell_label, shell_purpose, shell_value, shell_ratio, shell_tone, shell_hint, shell_active, mode_label, mode_purpose, mode_hint, mode_value, mode_ratio, mode_active, cli_aria_label, cli_command, on_show_all, on_toggle_shell, on_cycle_mode }: ApprovalsVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={"Click to show all parked approvals"} active={!shell_active} label={"Parked"} onClick={on_show_all} purpose={"Pending HITL tool calls awaiting approval decision"} ratio={parked_ratio} tone={parked_tone} valueText={parked_value} />
-        <RomanBrassGauge actionHint={shell_hint} active={shell_active} label={"Shell"} onClick={on_toggle_shell} purpose={"Pending terminal/shell invocations"} ratio={shell_ratio} tone={shell_tone} valueText={shell_value} />
-        <RomanBrassGauge actionHint={"Click to cycle active permission gate mode"} active={mode_active} label={"MODE"} onClick={on_cycle_mode} purpose={"Active permission gate security posture"} ratio={mode_ratio} tone={"gold"} valueText={mode_value} />
-        <div aria-label={"Approvals gate CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={parked_hint} active={!shell_active} label={parked_label} onClick={on_show_all} purpose={parked_purpose} ratio={parked_ratio} tone={parked_tone} valueText={parked_value} />
+        <RomanBrassGauge actionHint={shell_hint} active={shell_active} label={shell_label} onClick={on_toggle_shell} purpose={shell_purpose} ratio={shell_ratio} tone={shell_tone} valueText={shell_value} />
+        <RomanBrassGauge actionHint={mode_hint} active={mode_active} label={mode_label} onClick={on_cycle_mode} purpose={mode_purpose} ratio={mode_ratio} tone={"gold"} valueText={mode_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

@@ -97,6 +97,12 @@ or extend CI to scan `target/` / app output dirs; see `contracts/operations/comp
 | `typeck` | — |
 | `web_prefixes` | — |
 
+### Functions
+
+| Function | Description |
+|---|---|
+| `format_diagnostic_summary` | Format a localized compiler diagnostic summary via `vox_foundation::l10n`.  Honors machine-readable English locks (`VOX_CLI_GLOBAL_JSON`, `VOX_MCP`, `CI`). |
+
 ## Dependency Topology
 
 ```vox-diagram
@@ -179,6 +185,7 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
+| `fn` | `format_diagnostic_summary` | `pub fn format_diagnostic_summary(errors: usize, warnings: usize) -> String` | [`crates/vox-compiler/src/lib.rs#L74-L84`](../../../crates/vox-compiler/src/lib.rs#L74-L84) | Format a localized compiler diagnostic summary via `vox_foundation::l10n`.  Honors machine-readable English locks (`VOX_CLI_GLOBAL_JSON`, `VOX_MCP`, `CI`). |
 | `struct` | `app_contract::AppContractModule` | `pub struct AppContractModule` | [`crates/vox-compiler/src/app_contract.rs#L24-L37`](../../../crates/vox-compiler/src/app_contract.rs#L24-L37) | — |
 | `struct` | `app_contract::AppMcpToolContract` | `pub struct AppMcpToolContract` | [`crates/vox-compiler/src/app_contract.rs#L41-L45`](../../../crates/vox-compiler/src/app_contract.rs#L41-L45) | MCP tool surface derived from HIR (`@mcp.tool`). |
 | `struct` | `app_contract::AppMcpResourceContract` | `pub struct AppMcpResourceContract` | [`crates/vox-compiler/src/app_contract.rs#L49-L53`](../../../crates/vox-compiler/src/app_contract.rs#L49-L53) | MCP resource surface derived from HIR (`@mcp.resource`). |
@@ -223,5 +230,4 @@ graph {
 | `enum` | `contract_ir::HttpMethod` | `pub enum HttpMethod` | [`crates/vox-compiler/src/contract_ir/mod.rs#L157-L162`](../../../crates/vox-compiler/src/contract_ir/mod.rs#L157-L162) | HTTP method bound to an endpoint. |
 | `fn` | `contract_ir::as_str` | `pub fn as_str(&self) -> &'static str` | [`crates/vox-compiler/src/contract_ir/mod.rs#L165-L172`](../../../crates/vox-compiler/src/contract_ir/mod.rs#L165-L172) | — |
 | `fn` | `contract_ir::project` | `pub fn project(hir: &HirModule) -> ContractIr` | [`crates/vox-compiler/src/contract_ir/mod.rs#L179-L184`](../../../crates/vox-compiler/src/contract_ir/mod.rs#L179-L184) | Project a HIR module into Contract IR.  This is the single wire-format-aware traversal of HIR. All wire-format emitters should consume the result rather than walking HIR themselves. |
-| `fn` | `contract_ir::project_type` | `pub fn project_type(ty: &HirType) -> WireType` | [`crates/vox-compiler/src/contract_ir/mod.rs#L190-L192`](../../../crates/vox-compiler/src/contract_ir/mod.rs#L190-L192) | Map a [`HirType`] to its wire representation.  Public so emitters can lift function-parameter and return types into the same wire alphabet without re-implementing the rules. |
 

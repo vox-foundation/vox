@@ -1,8 +1,10 @@
 ---
 import type { Props } from '@astrojs/starlight/props';
+
+const localePrefix = Astro.currentLocale && Astro.currentLocale !== 'root' ? `/${Astro.currentLocale}/` : '/';
 ---
 
-<a href="/" class="vox-site-title" aria-label="voxlang.org Home">
+<a href={localePrefix} class="vox-site-title" aria-label="voxlang.org Home">
   <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="vox-brand-logo">
     <defs>
       <linearGradient id="voxBrandLeft" x1="0" y1="0" x2="1" y2="1">

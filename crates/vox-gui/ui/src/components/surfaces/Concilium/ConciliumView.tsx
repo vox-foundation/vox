@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import {
   conciliumBoard,
   conciliumPilotAction,
@@ -80,7 +81,9 @@ export function ConciliumView({
           }));
         }
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        console.warn('ConciliumView: conciliumSnapshot failed', err);
+      });
 
     conciliumBoard({ limit: 50 })
       .then((entries) => {
@@ -93,7 +96,9 @@ export function ConciliumView({
           });
         }
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        console.warn('ConciliumView: conciliumBoard failed', err);
+      });
   }, []);
 
   useEffect(() => {
@@ -116,7 +121,9 @@ export function ConciliumView({
         if (disposed) u();
         else unlisten = u;
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        console.warn('ConciliumView: listenAgentEvents unavailable', err);
+      });
     return () => {
       disposed = true;
       unlisten?.();
@@ -167,8 +174,13 @@ export function ConciliumView({
           return;
         }
       }
-    } catch {
-      // Offline / mock fallback continues with local optimistic lane update.
+    } catch (err) {
+      if (mountedRef.current) {
+        const msg = sanitizeErrorForToast(err);
+        setLastReceipt(`Pilot action failed: ${msg}`);
+        pushToastRef.current?.(`Pilot action failed: ${msg}`, 'error');
+      }
+      return;
     }
 
     if (!mountedRef.current) return;

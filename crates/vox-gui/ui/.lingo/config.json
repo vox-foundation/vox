@@ -1,0 +1,10 @@
+{
+  "$schema": "https://lingo.dev/schema/i18n.json",
+  "sourceLocale": "en",
+  "targetLocales": ["zh-Hans", "ja", "ko", "es", "pt-BR", "de", "fr"],
+  "files": [
+    { "pattern": "../../../contracts/l10n/messages/axis/en.json" },
+    { "pattern": "../../../contracts/l10n/messages/vuv/en.json" },
+    { "pattern": "../../../contracts/l10n/messages/docs_ui/en.json" }
+  ]
+}

@@ -105,6 +105,8 @@ pub struct ProjectCapsuleV1 {
     pub pinned_kb_shards: Vec<String>,
     pub protected_bookmarks: Vec<String>,
     pub created_at_ms: u64,
+    #[serde(default)]
+    pub archived: bool,
 }
 
 /// Granularity of a cross-tab intent lease.
@@ -174,6 +176,7 @@ mod tests {
             pinned_kb_shards: vec!["kb:alpha".into()],
             protected_bookmarks: vec!["main".into()],
             created_at_ms: 10,
+            archived: false,
         };
         let json = serde_json::to_string(&capsule).unwrap();
         let back: ProjectCapsuleV1 = serde_json::from_str(&json).unwrap();

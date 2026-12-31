@@ -33,7 +33,29 @@ pub(crate) async fn list_impl<B: BackendCalls>(
     b: &B,
     limit: Option<u32>,
 ) -> Result<Vec<GuiRunRecord>, String> {
-    let path = path_with_query("/runs/gui", &[("limit", limit.map(|l| l.to_string()))]);
+    list_scoped_impl(b, limit, None, None).await
+}
+
+pub(crate) async fn list_scoped_impl<B: BackendCalls>(
+    b: &B,
+    limit: Option<u32>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
+) -> Result<Vec<GuiRunRecord>, String> {
+    let pid = project_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let rid = repository_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let path = path_with_query(
+        "/runs/gui",
+        &[
+            ("limit", limit.map(|l| l.to_string())),
+            ("project_id", pid),
+            ("repository_id", rid),
+        ],
+    );
     api_data(b.api_v2_get(&path).await?)
 }
 
@@ -88,8 +110,10 @@ pub async fn finish_gui_run(
 pub async fn list_gui_runs(
     backend: State<'_, Arc<BackendState>>,
     limit: Option<u32>,
+    project_id: Option<String>,
+    repository_id: Option<String>,
 ) -> Result<Vec<GuiRunRecord>, String> {
-    list_impl(&backend.current().await, limit).await
+    list_scoped_impl(&backend.current().await, limit, project_id, repository_id).await
 }
 
 #[tauri::command]
@@ -114,6 +138,25 @@ mod tests {
         assert!(list_impl(&b, Some(5)).await.unwrap().is_empty());
         assert!(list_impl(&b, None).await.unwrap().is_empty());
         assert_eq!(get_impl(&b, "gui-1").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn scoped_list_forwards_project_and_repository_query() {
+        let b = FakeBackend::new().on_get(
+            "/runs/gui?limit=5&project_id=proj-alpha&repository_id=repo-alpha",
+            Ok(json!({ "v": 1, "data": [] })),
+        );
+        assert!(
+            list_scoped_impl(
+                &b,
+                Some(5),
+                Some("proj-alpha".into()),
+                Some("repo-alpha".into()),
+            )
+            .await
+            .unwrap()
+            .is_empty()
+        );
     }
 
     #[tokio::test]

@@ -27,11 +27,21 @@ pub(crate) fn refuse_agent_floor_resolution(
     approval_id: &str,
     outcome: ApprovalOutcome,
 ) -> Option<String> {
-    if !in_agent_origin() {
-        return None;
-    }
     if outcome == ApprovalOutcome::Rejected {
         return None;
+    }
+    if !in_agent_origin() && !crate::caller_role::in_untrusted_external_mcp() {
+        return None;
+    }
+    if let Some(tid_str) = approval_id.strip_prefix("REV-")
+        && let Ok(tid) = tid_str.parse::<u64>()
+    {
+        return Some(
+            crate::params::ToolResult::<()>::err(format!(
+                "{FLOOR_SELF_APPROVAL_REFUSED}: REV-{tid} task review approval must be resolved by a human in the GUI Approvals view"
+            ))
+            .to_json(),
+        );
     }
     let list = state.pending_approvals.list();
     let info = list.iter().find(|e| e.approval_id == approval_id)?;
@@ -49,6 +59,61 @@ pub(crate) fn refuse_agent_floor_resolution(
     } else {
         None
     }
+}
+
+/// Merge in-memory tool approvals with `BlockedOnApproval` orchestrator review tasks (`REV-<task_id>`).
+#[must_use]
+pub(crate) fn list_pending_approvals_including_reviews(
+    state: &crate::server_state::ServerState,
+) -> Vec<crate::pending_approvals::PendingApprovalInfo> {
+    let mut approvals = state.pending_approvals.list();
+    for task in state.orchestrator.all_tasks() {
+        if !matches!(task.status, vox_orchestrator::TaskStatus::BlockedOnApproval) {
+            continue;
+        }
+        let approval_id = format!("REV-{}", task.id.0);
+        if approvals.iter().any(|a| a.approval_id == approval_id) {
+            continue;
+        }
+        let is_floor_lifted = task
+            .oversight_stamp
+            .map(|s| s.is_floor_lifted)
+            .unwrap_or(false);
+        let floor_category = is_floor_lifted.then(|| "task_review".to_string());
+        let summary = if is_floor_lifted {
+            format!(
+                "[floor:task_review] Review required for task {}: {}",
+                task.id.0,
+                task.description.chars().take(120).collect::<String>()
+            )
+        } else {
+            format!(
+                "Review required for task {}: {}",
+                task.id.0,
+                task.description.chars().take(120).collect::<String>()
+            )
+        };
+        approvals.push(crate::pending_approvals::PendingApprovalInfo {
+            approval_id,
+            tool: "orchestrator.task_review".to_string(),
+            summary,
+            requested_at_ms: task.created_at_ms,
+            floor_category,
+            session_id: task.chat_session_id.clone().or(task.session_id.clone()),
+            command: None,
+            control_mode: None,
+            credential_prompt: None,
+        });
+    }
+    approvals
+}
+
+#[must_use]
+pub(crate) fn human_gui_bypasses_capsule_park(
+    tool_name: &str,
+    origin: crate::caller_role::CallerOrigin,
+) -> bool {
+    tool_name == "vox_project_capsule_upsert" && origin.is_authenticated_human()
 }
 
 /// These names are gated or floored before they are registered in the MCP tool registry,
@@ -88,6 +153,39 @@ pub(crate) fn plan_gate(
         mode_auto_approved,
         allowlist_eligible,
     }
+}
+
+/// Dispatch-time gate planner that preserves `RISK_CLASSES` / `plan_gate` parity while
+/// honoring live oversight posture (`"oversight_ask"` vs `"accept_edits"` / `"accept_all"`)
+/// for agent-originated `FILE_WRITE_TOOLS` when no safety floor applies.
+pub(crate) fn plan_gate_for_dispatch(
+    name: &str,
+    args: &serde_json::Value,
+    repo_root: &Path,
+    raw_permission_mode: Option<&str>,
+    is_agent_origin: bool,
+) -> GatePlan {
+    let mode = PermissionMode::from_wire(raw_permission_mode);
+    let mut plan = plan_gate(name, args, repo_root, mode);
+    if plan.floor.is_none()
+        && is_agent_origin
+        && vox_orchestrator::oversight::floor::FILE_WRITE_TOOLS.contains(&name)
+    {
+        match raw_permission_mode.map(|s| s.trim().to_ascii_lowercase()) {
+            Some(ref w) if w == "oversight_ask" => {
+                plan.gated = true;
+                plan.mode_auto_approved = false;
+                plan.allowlist_eligible = true;
+            }
+            Some(ref w) if w == "accept_edits" || w == "accept_all" => {
+                plan.gated = true;
+                plan.mode_auto_approved = true;
+                plan.allowlist_eligible = true;
+            }
+            _ => {}
+        }
+    }
+    plan
 }
 
 fn summary_args(name: &str, args: &serde_json::Value, floor: Option<FloorCategory>) -> String {
@@ -454,5 +552,65 @@ mod tests {
         assert!(refuse_agent_floor_resolution(&state, &id2, ApprovalOutcome::Approved).is_none());
         assert!(refuse_agent_floor_resolution(&state, &id3, ApprovalOutcome::Approved).is_none());
         assert!(refuse_agent_floor_resolution(&state, &id4, ApprovalOutcome::Approved).is_none());
+
+        // Inside untrusted external MCP scope, floored approvals/modifications are also refused.
+        crate::caller_role::with_untrusted_external_mcp(async {
+            let res = refuse_agent_floor_resolution(&state, &id1, ApprovalOutcome::Approved);
+            assert!(res.is_some());
+            assert!(res.unwrap().contains(FLOOR_SELF_APPROVAL_REFUSED));
+
+            let res_mod = refuse_agent_floor_resolution(&state, &id1, ApprovalOutcome::Modified);
+            assert!(res_mod.is_some());
+            assert!(res_mod.unwrap().contains(FLOOR_SELF_APPROVAL_REFUSED));
+
+            assert!(
+                refuse_agent_floor_resolution(&state, &id1, ApprovalOutcome::Rejected).is_none()
+            );
+            assert!(
+                refuse_agent_floor_resolution(&state, &id4, ApprovalOutcome::Approved).is_none()
+            );
+        })
+        .await;
+    }
+
+    #[test]
+    fn human_gui_bypasses_capsule_park_matrix() {
+        use crate::caller_role::CallerOrigin;
+
+        assert!(human_gui_bypasses_capsule_park(
+            "vox_project_capsule_upsert",
+            CallerOrigin::HumanLocalTauri
+        ));
+        assert!(human_gui_bypasses_capsule_park(
+            "vox_project_capsule_upsert",
+            CallerOrigin::HumanRemoteOperator
+        ));
+        assert!(!human_gui_bypasses_capsule_park(
+            "vox_project_capsule_upsert",
+            CallerOrigin::AgentToolLoop
+        ));
+        assert!(!human_gui_bypasses_capsule_park(
+            "vox_project_capsule_upsert",
+            CallerOrigin::ExternalMcp
+        ));
+
+        for other in [
+            "vox_config_set",
+            "vox_add_approval_allowlist_entry",
+            "vox_trust_override",
+            "vox_write_file",
+        ] {
+            for origin in [
+                CallerOrigin::HumanLocalTauri,
+                CallerOrigin::HumanRemoteOperator,
+                CallerOrigin::AgentToolLoop,
+                CallerOrigin::ExternalMcp,
+            ] {
+                assert!(
+                    !human_gui_bypasses_capsule_park(other, origin),
+                    "tool {other} must never bypass capsule park for {origin:?}"
+                );
+            }
+        }
     }
 }

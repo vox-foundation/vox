@@ -2,7 +2,14 @@
 ///
 /// Used by hidden root-level aliases that delegate to subcommand groups.
 pub fn warn_deprecated(old: &str, new: &str) {
-    eprintln!("⚠  `vox {old}` is deprecated — use `vox {new}` instead.");
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
+    let msg = vox_foundation::l10n::t(
+        vox_foundation::l10n::Namespace::Cli,
+        locale,
+        "cli.diag.deprecated_notice",
+        &[("old", old), ("new", new)],
+    );
+    eprintln!("⚠  {msg}");
 }
 
 /// Emit a deprecation warning using a stable capability id (reserved for future registry wiring).

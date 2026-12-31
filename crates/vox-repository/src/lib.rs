@@ -42,7 +42,7 @@ pub use populi_toml::{
 };
 pub use project_capsule_store::{
     CapsuleManifestRecord, ProjectCapsuleStore, RepoBindingRecord, RepoContextAssets,
-    discover_repo_context_files,
+    discover_repo_context_files, validate_capsule_repo_root,
 };
 pub use repo_catalog::{
     ActiveRepoContext, ContractDrift, ContractFileDigest, CrossRepoParityReport,

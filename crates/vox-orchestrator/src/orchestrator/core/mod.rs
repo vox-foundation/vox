@@ -249,8 +249,94 @@ impl crate::orchestrator::Orchestrator {
                 ),
             )),
             feedback: crate::feedback::FeedbackStore::new(),
+            oversight_registry: Arc::new(RwLock::new(
+                crate::oversight::OversightSessionRegistry::default(),
+            )),
+            attention_inbox: Arc::new(RwLock::new(crate::oversight::AttentionInbox::default())),
             interrupt_flags: Arc::new(RwLock::new(HashMap::new())),
+            pity_dispatcher: Arc::new(parking_lot::RwLock::new(
+                crate::pity_dispatcher::PityDispatcher::new(
+                    vox_orchestrator_queue::pity_queue::QueuePityPolicy::default(),
+                ),
+            )),
         }
+    }
+
+    /// Read-only snapshot of the pity-timer scheduler queue at `now_ms`.
+    ///
+    /// If the explicit [`crate::pity_dispatcher::PityDispatcher`] queue is empty,
+    /// inspects live queued [`crate::types::AgentTask`]s across `self.agents` under
+    /// read locks only (zero side effects) and projects them through the active
+    /// [`vox_orchestrator_types::pity_types::PitySchedulePolicy`].
+    #[must_use]
+    pub fn pity_scheduler_snapshot(
+        &self,
+        now_ms: u64,
+    ) -> crate::pity_dispatcher::PityQueueSnapshot {
+        let snap = self.pity_dispatcher.read().snapshot_queue_status(now_ms);
+        if snap.pending_count > 0 {
+            return snap;
+        }
+
+        let policy = vox_orchestrator_queue::pity_queue::QueuePityPolicy {
+            grace_window_ms: snap.policy.grace_window_ms,
+            aging_alpha: snap.policy.aging_alpha,
+            aging_gamma: snap.policy.aging_gamma,
+            starvation_ceiling_ms: snap.policy.starvation_ceiling_ms,
+            foreground_monopoly_cap: snap.policy.foreground_monopoly_cap,
+            model_affinity_bonus: snap.policy.model_affinity_bonus,
+            vram_swap_penalty: snap.policy.vram_swap_penalty,
+            ..vox_orchestrator_queue::pity_queue::QueuePityPolicy::default()
+        };
+        let mut projected = crate::pity_dispatcher::PityDispatcher::new(policy);
+
+        if let Ok(agents) = self.agents.read() {
+            for queue_arc in agents.values() {
+                if let Ok(queue) = queue_arc.read() {
+                    for task in &queue.tasks {
+                        let tier = match task.priority {
+                            crate::types::TaskPriority::Urgent => {
+                                vox_orchestrator_types::project_capsule::ProjectPriorityTier::ForegroundInteractive
+                            }
+                            crate::types::TaskPriority::Normal => {
+                                vox_orchestrator_types::project_capsule::ProjectPriorityTier::ActiveBackground
+                            }
+                            crate::types::TaskPriority::Background => {
+                                vox_orchestrator_types::project_capsule::ProjectPriorityTier::ScheduledBatch
+                            }
+                        };
+                        let agent_source = if task.chat_session_id.is_some() {
+                            vox_orchestrator_types::project_capsule::AgentSourceKind::UiTab
+                        } else {
+                            vox_orchestrator_types::project_capsule::AgentSourceKind::SubAgent
+                        };
+                        projected.enqueue(crate::pity_dispatcher::DispatchSubmitRequest {
+                            task_id: task.id.to_string(),
+                            project_id: task
+                                .session_id
+                                .clone()
+                                .unwrap_or_else(|| queue.name.clone()),
+                            agent_source,
+                            tier,
+                            requested_model: task
+                                .model_override
+                                .clone()
+                                .or_else(|| task.model_preference.clone()),
+                            privacy: crate::pity_dispatcher::TaskPrivacyPolicy::LocalOnly,
+                            enqueued_at_ms: task.created_at_ms,
+                        });
+                    }
+                }
+            }
+        }
+
+        if projected.pending_len() == 0 {
+            return snap;
+        }
+        let mut projected_snap = projected.snapshot_queue_status(now_ms);
+        projected_snap.foreground_share_pct = snap.foreground_share_pct;
+        projected_snap.active_local_model = snap.active_local_model;
+        projected_snap
     }
 
     pub fn with_groups(config: OrchestratorConfig, groups: AffinityGroupRegistry) -> Self {
@@ -389,5 +475,66 @@ mod isolation_policy_tests {
     #[test]
     fn chat_research_enabled_defaults_to_true() {
         assert!(crate::is_chat_research_enabled());
+    }
+
+    #[test]
+    fn orchestrator_pity_scheduler_snapshot_reflects_enqueued_task_aging() {
+        let orch = Orchestrator::new(crate::config::OrchestratorConfig::default());
+
+        // 1. Live queued AgentTask projection when explicit pity_dispatcher is empty.
+        let agent_id = crate::types::AgentId(1);
+        let mut q = crate::queue::AgentQueue::new(agent_id, "worker-a");
+        let mut task = crate::types::AgentTask::new(
+            crate::types::TaskId(42),
+            "background indexing",
+            crate::types::TaskPriority::Background,
+            vec![],
+        );
+        task.created_at_ms = 1_000;
+        q.enqueue(task);
+        orch.agents
+            .write()
+            .unwrap()
+            .insert(agent_id, std::sync::Arc::new(std::sync::RwLock::new(q)));
+
+        let live_t0 = orch.pity_scheduler_snapshot(1_000);
+        assert_eq!(live_t0.pending_count, 1);
+        assert_eq!(live_t0.items.len(), 1);
+        assert_eq!(live_t0.items[0].breakdown.wait_ms, 0);
+        assert_eq!(live_t0.items[0].breakdown.pity_bonus, 0.0);
+
+        let live_t15 = orch.pity_scheduler_snapshot(16_000);
+        assert_eq!(live_t15.pending_count, 1);
+        assert_eq!(live_t15.items[0].breakdown.wait_ms, 15_000);
+        assert!(live_t15.items[0].breakdown.pity_bonus > 0.0);
+        assert!(live_t15.items[0].breakdown.ceiling_override);
+        // Zero side effects: task remains queued on the agent.
+        assert_eq!(
+            orch.agents.read().unwrap()[&agent_id].read().unwrap().len(),
+            1
+        );
+
+        // 2. Explicit pity_dispatcher entries take precedence and age monotonically without popping.
+        orch.pity_dispatcher
+            .write()
+            .enqueue(crate::pity_dispatcher::DispatchSubmitRequest {
+                task_id: "pity-explicit-1".into(),
+                project_id: "proj-x".into(),
+                agent_source: vox_orchestrator_types::project_capsule::AgentSourceKind::Mcp,
+                tier:
+                    vox_orchestrator_types::project_capsule::ProjectPriorityTier::ActiveBackground,
+                requested_model: Some("qwen3-coder".into()),
+                privacy: crate::pity_dispatcher::TaskPrivacyPolicy::LocalOnly,
+                enqueued_at_ms: 0,
+            });
+
+        let disp_t0 = orch.pity_scheduler_snapshot(0);
+        let disp_t15 = orch.pity_scheduler_snapshot(15_000);
+        assert_eq!(disp_t0.pending_count, 1);
+        assert_eq!(disp_t0.items[0].task_id, "pity-explicit-1");
+        assert_eq!(disp_t0.items[0].breakdown.wait_ms, 0);
+        assert_eq!(disp_t15.items[0].breakdown.wait_ms, 15_000);
+        assert!(disp_t15.items[0].breakdown.pity_bonus > disp_t0.items[0].breakdown.pity_bonus);
+        assert_eq!(orch.pity_dispatcher.read().pending_len(), 1);
     }
 }

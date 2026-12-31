@@ -240,7 +240,7 @@ fn check_stale_doc_and_workflow_refs(root: &Path) -> Result<()> {
     // quote retired paths verbatim (before/after diff text, historical audit findings).
     // They are not living guidance, so they're exempt from this scan (Task 14's final
     // sweep applies the same exemption for the same reason).
-    const EXEMPT_DOC_DIRS: &[&str] = &["docs/superpowers", "docs/src/archive"];
+    const EXEMPT_DOC_DIRS: &[&str] = &["docs/superpowers", "docs/src/archive", "docs/i18n"];
 
     let wf_dir = root.join(".github/workflows");
     if wf_dir.is_dir() {

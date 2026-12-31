@@ -38,6 +38,8 @@ export interface ContextWindowMeterProps {
   activeSliceFilter?: ContextSliceKey | null;
   /** Callback invoked when the operator clicks a context slice pill. */
   onSliceSelect?: (slice: ContextSliceKey | null) => void;
+  /** Optional callback to open the Prompt Envelope Inspector modal (`PROMPT-OBS-02`). */
+  onInspectEnvelope?: () => void;
 }
 
 type Zone = 'safe' | 'warn' | 'danger';
@@ -75,6 +77,7 @@ export function ContextWindowMeter({
   activeSpoke,
   activeSliceFilter,
   onSliceSelect,
+  onInspectEnvelope,
 }: ContextWindowMeterProps) {
   const [internalSlice, setInternalSlice] = React.useState<ContextSliceKey | null>(null);
   const selectedSlice = activeSliceFilter !== undefined ? activeSliceFilter : internalSlice;
@@ -172,6 +175,38 @@ export function ContextWindowMeter({
 
   return (
     <div className="flex flex-col gap-1.5 px-2 py-1">
+      {/* Label row (sibling of role="meter" so axe nested-interactive stays 0 when Inspect Envelope renders) */}
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] uppercase tracking-[0.08em] text-text-muted">Context</span>
+          <span
+            data-testid="context-meter-kv-cache"
+            title="Empirical prompt cache / reclaimed token rate"
+            className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.2 font-mono text-[11px] font-semibold text-accent-default"
+          >
+            {kvCacheHitPct}% cached
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[11px] tabular-nums text-text-muted">
+            {usedTokens.toLocaleString()} / {maxTokens.toLocaleString()}
+          </span>
+          <span className={`font-mono text-[11px] tabular-nums ${ZONE_TEXT[zone]}`}>
+            {pct}%
+          </span>
+          {onInspectEnvelope && (
+            <button
+              type="button"
+              data-testid="context-window-inspect-envelope-btn"
+              onClick={onInspectEnvelope}
+              className="rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-secondary transition hover:border-brass/50 hover:text-text-primary"
+            >
+              Inspect Envelope
+            </button>
+          )}
+        </div>
+      </div>
+
       <div
         className="flex flex-col gap-1"
         role="meter"
@@ -180,28 +215,6 @@ export function ContextWindowMeter({
         aria-valuemax={safeMax}
         aria-label={`Context window: ${pct}% full`}
       >
-        {/* Label row */}
-        <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] uppercase tracking-[0.08em] text-text-muted">Context</span>
-            <span
-              data-testid="context-meter-kv-cache"
-              title="Empirical prompt cache / reclaimed token rate"
-              className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.2 font-mono text-[11px] font-semibold text-accent-default"
-            >
-              {kvCacheHitPct}% cached
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] tabular-nums text-text-muted">
-              {usedTokens.toLocaleString()} / {maxTokens.toLocaleString()}
-            </span>
-            <span className={`font-mono text-[11px] tabular-nums ${ZONE_TEXT[zone]}`}>
-              {pct}%
-            </span>
-          </div>
-        </div>
-
         {/* Progress bar track */}
         <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-overlay-subtle">
           {/* Fill */}

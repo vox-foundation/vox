@@ -126,10 +126,13 @@ pub(crate) async fn http_gemini_with_metadata(
         .map(ToString::to_string);
 
     if !status.is_success() {
-        let t = res.text().await.unwrap_or_default();
+        let message = match res.text().await {
+            Ok(t) => t,
+            Err(e) => format!("Gemini HTTP {code}: <failed to read error body: {e}>"),
+        };
         return Err(HttpInferError {
             status: code,
-            message: t,
+            message,
             is_capability_gap: false,
         });
     }
@@ -140,30 +143,11 @@ pub(crate) async fn http_gemini_with_metadata(
         is_capability_gap: false,
     })?;
 
-    let parts_slice = parsed
-        .candidates
-        .as_ref()
-        .and_then(|cands| cands.first())
-        .and_then(|cand| cand.content.as_ref())
-        .and_then(|content| content.parts.as_deref());
-
-    let text = if let Some(parts) = parts_slice {
-        let non_thought: Vec<&str> = parts
-            .iter()
-            .filter(|part| part.thought != Some(true))
-            .filter_map(|part| part.text.as_deref())
-            .collect();
-        if !non_thought.is_empty() {
-            non_thought.join("")
-        } else {
-            parts
-                .first()
-                .and_then(|part| part.text.clone())
-                .unwrap_or_default()
-        }
-    } else {
-        String::new()
-    };
+    let text = extract_gemini_text(&parsed).map_err(|message| HttpInferError {
+        status: code,
+        message,
+        is_capability_gap: false,
+    })?;
 
     let prompt_t = parsed
         .usage_metadata
@@ -187,6 +171,42 @@ pub(crate) async fn http_gemini_with_metadata(
             cache_creation_input_tokens: None,
         },
     ))
+}
+
+/// Answer text from a parsed response, or why there is none
+/// (blocked prompt, SAFETY / MAX_TOKENS finish with no parts, ...).
+fn extract_gemini_text(parsed: &GeminiResponse) -> Result<String, String> {
+    let cand = parsed.candidates.as_ref().and_then(|c| c.first());
+    let parts = cand
+        .and_then(|c| c.content.as_ref())
+        .and_then(|c| c.parts.as_deref())
+        .unwrap_or(&[]);
+    let non_thought: Vec<&str> = parts
+        .iter()
+        .filter(|p| p.thought != Some(true))
+        .filter_map(|p| p.text.as_deref())
+        .collect();
+    let text = if non_thought.is_empty() {
+        parts
+            .first()
+            .and_then(|p| p.text.clone())
+            .unwrap_or_default()
+    } else {
+        non_thought.join("")
+    };
+    if !text.is_empty() {
+        return Ok(text);
+    }
+    let block = parsed
+        .prompt_feedback
+        .as_ref()
+        .and_then(|f| f.block_reason.as_deref());
+    let finish = cand.and_then(|c| c.finish_reason.as_deref());
+    Err(match (block, finish) {
+        (Some(b), _) => format!("Gemini returned no text: prompt blocked (blockReason={b})"),
+        (None, Some(f)) => format!("Gemini returned no text (finishReason={f})"),
+        (None, None) => "Gemini returned no text (no candidates or parts)".to_string(),
+    })
 }
 
 pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
@@ -216,6 +236,34 @@ pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse(j: &str) -> GeminiResponse {
+        serde_json::from_str(j).unwrap()
+    }
+
+    #[test]
+    fn gemini_blocked_prompt_is_error() {
+        let e = extract_gemini_text(&parse(r#"{"promptFeedback":{"blockReason":"SAFETY"}}"#))
+            .unwrap_err();
+        assert!(e.contains("blockReason=SAFETY"), "{e}");
+    }
+
+    #[test]
+    fn gemini_max_tokens_without_parts_is_error() {
+        let e = extract_gemini_text(&parse(
+            r#"{"candidates":[{"content":{"role":"model"},"finishReason":"MAX_TOKENS"}]}"#,
+        ))
+        .unwrap_err();
+        assert!(e.contains("finishReason=MAX_TOKENS"), "{e}");
+    }
+
+    #[test]
+    fn gemini_normal_response_still_works() {
+        let r = parse(
+            r#"{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"hi"}]},"finishReason":"STOP"}]}"#,
+        );
+        assert_eq!(extract_gemini_text(&r).unwrap(), "hi");
+    }
 
     #[test]
     fn test_gemini_url_strips_google_prefix() {

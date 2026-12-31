@@ -83,15 +83,21 @@ export function setActiveTerminalBridgeProject(projectId?: string | null): void 
   }
 }
 
-export function getTerminalBridgeState(): TerminalBridgeState {
-  return getOrCreateState(activeProjectKey);
+export function getTerminalBridgeState(projectId?: string | null): TerminalBridgeState {
+  return getOrCreateState(normalizeProjectKey(projectId ?? activeProjectKey));
 }
 
-export function publishTerminalSnapshot(patch: Partial<TerminalBridgeState>): void {
-  const nextState = { ...getOrCreateState(activeProjectKey), ...patch };
-  stateByProject.set(activeProjectKey, nextState);
-  for (const listener of stateListeners) {
-    listener(nextState);
+export function publishTerminalSnapshot(
+  patch: Partial<TerminalBridgeState>,
+  projectId?: string | null,
+): void {
+  const targetKey = normalizeProjectKey(projectId ?? activeProjectKey);
+  const nextState = { ...getOrCreateState(targetKey), ...patch };
+  stateByProject.set(targetKey, nextState);
+  if (targetKey === activeProjectKey) {
+    for (const listener of stateListeners) {
+      listener(nextState);
+    }
   }
 }
 
@@ -182,11 +188,18 @@ export function onOpenRunbook(
   };
 }
 
-export function triggerManualTakeover(sessionId?: string | null): void {
-  const sid = sessionId ?? getOrCreateState(activeProjectKey).activeSessionId;
-  publishTerminalSnapshot({ controlMode: 'manual' });
+export function triggerManualTakeover(
+  sessionId?: string | null,
+  projectId?: string | null,
+): void {
+  const targetProjectId = projectId ?? activeProjectKey;
+  const targetKey = normalizeProjectKey(targetProjectId);
+  const sid = sessionId ?? getOrCreateState(targetKey).activeSessionId;
+  publishTerminalSnapshot({ controlMode: 'manual' }, targetProjectId);
   if (sid && typeof termSessionSetControl === 'function') {
-    void Promise.resolve(termSessionSetControl(sid, 'manual')).catch(() => {});
+    void Promise.resolve(termSessionSetControl(sid, 'manual')).catch((err: unknown) => {
+      console.warn('terminalBridge: termSessionSetControl failed', err);
+    });
   }
 }
 

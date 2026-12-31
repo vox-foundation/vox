@@ -1,0 +1,58 @@
+# Doubt-Driven Development (DDD) Reconciliation Ledger — Milestone `v13.0`
+
+**Workstream:** `reality-and-ddd-closure-v130` (`Phases 735–744`)  
+**Date:** 2026-12-29  
+**Protocol:** Two independent adversarial fresh-context cycles given `ARTIFACT + CONTRACT` only (`CLAIM` and prior reasoning strictly withheld). Every finding verified against live repository files before classification (`1. Contract misread` → `2. Valid + actionable` → `3. Valid trade-off` → `4. Noise`).
+
+---
+
+## Cycle 1 — Single-Model Fresh-Context Adversarial Review
+
+**Reviewer:** `research` subagent (`DDD Plan Stress Tester`, conversation `47122ad3-089f-40f6-8864-cc11da3bbb2e`)  
+**Result:** 9 concrete architectural/build findings — all reconciled into the Cycle-2 artifact before invoking Codex.
+
+| ID | Classification | Live Evidence & Trap Caught | Plan Fix Applied |
+|---|---|---|---|
+| `DDD-01` | Valid + actionable | `vox-db-types` is `L0`; `vox-crypto` is `L1`. Adding `vox-db-types -> vox-crypto` causes an upward `L0 -> L1` inversion. Also 11+ crates lack `-> vox-crypto` in `crate-edges.allow.v1.json`. | Keep `vox-db-types` pure-data newtypes; hash in callers that depend on `vox-crypto` (never invent unauthorized edges; escalate unavoidable edges for owner approval). |
+| `DDD-02` | Valid + actionable | `vox-secrets` sits at `max_dependents = 36` (`layers.toml:128`, `fan-in-snapshot.v1.json:16`). Adding new consumers breaks `vox ci fan-in-budget`. | Inject resolved secrets from L3/L5 callers already holding `vox-secrets` instead of adding new leaf deps to `vox-secrets`. |
+| `DDD-03` | Valid + actionable | `vox-populi (L3) -> vox-plugin-nvml-probe (L4)` and `vox-cli (L5) -> vox-plugin-runtime-wasm (L4)` violate `strict_cdylib_dep = true` (`no-plugin-cdylib-as-compile-dep`). Also `vox-cli` is at `49/50` `max_workspace_deps` (cannot take `vox-speech`). | Load `nvml-probe` and `runtime-wasm` dynamically through `vox-plugin-host` ABI; enable `vox-speech/stt-sherpa` on `vox-ml-cli` (subprocess-delegated from `vox-cli`). |
+| `DDD-04` | Valid + actionable | Adding `candle-core`/`candle-nn` to `vox-search` (L3) violates `layers.toml:253` (`D-09`), and adding ONNX/`ort` violates `transport-providers.v1.json` (`forbidden_tools: ["cmake", ...]`). | Serve real neural embeddings out-of-core via `vox_actor_runtime::llm::llm_embed` (`oMLX`/`VoxLocal`/`Ollama`/OpenRouter `openai/text-embedding-3-small`) with honest `lexical_bm25_only` offline fallback. |
+| `DDD-05` | Valid + actionable | Flipping `ToestubRunMode::EnforceWarn` + new detector rules + expiring suppression checks in Phase 735 immediately bricks PR/Nightly CI before Phases 736–743 fix existing deficits. | Deploy scanners under a shrink-only ratchet in Phase 735 (blocking new deficits immediately); flip global `EnforceStrict` in Phase 744 after deficits burn to `0`. |
+| `DDD-06` | Valid + actionable | `vox-gui` requires `libasound2-dev`, `ui/dist`, `.github/actions/stage-tauri-sidecars`, and `VOX_GUI_SKIP_SIDECAR_AUTOBUILD=1` (`cargo gui-check` on Windows); `vox-cargo-shim` is workspace-excluded; `real-backend-journeys.spec.ts` cannot compile Rust inside `ci.yml` `ui`. | Use standalone `--manifest-path crates/vox-cargo-shim/Cargo.toml`, stage sidecar placeholders + `VOX_GUI_SKIP_SIDECAR_AUTOBUILD=1` for `vox-gui` Rust checks, and consume prebuilt `linux` binaries in Playwright real-backend CI. |
+| `DDD-07` | Valid + actionable | `vox-compiler` links `tokio`/`reqwest`/`gix`/`keyring` (cannot compile to `wasm32-unknown-unknown`), and `/` enforces `10 Mbps LCP <= 350 ms`. | Wire `<VoxPlayground />` to stateless `POST https://eval.voxlang.org/v1/eval` (`vox run --interp --caps deterministic`) and fix `Astro.props.initialCode` across all 24 tutorial pages. |
+| `DDD-08` | Valid + actionable | Static `.cargo/config.toml` `[env]` breaks `cargo run` and races parallel nextest workers; unversioned X25519 KDF breaks old sealed payloads; Turso `0.6.1` `:memory:` corrupts in `VoxDbPool`; existing Ludus DBs hold `schema_version 1000..=1020 > 100`; `metal` feature breaks Linux/Windows builds in `vox-plugin-speech`; `no-axum-in-generated-app-emit` confines Axum routes to `http.rs`. | Use per-process `#[ctor]`/`#[dtor]` tempdirs + `VOX_SECRETS_KEYRING=off`; version-prefix `v2` X25519 KDF envelopes (`v1` decrypt kept); restrict `VoxDbPool` to file-WAL; delete `1000..=1020` *before* `MAX(version) > BASELINE_VERSION` + `PRAGMA table_info` `ALTER TABLE`s; target-gate `metal` on `cfg(target_os = "macos")`; keep Axum emission strictly in `http.rs`. |
+| `DDD-09` | Valid + actionable | Coupled retirement hazards (`tools/hardcoded-values-audit.mjs` in `nightly.yml:1310`, `scripts/test_*.vox` in `scripts-pass-baseline.txt`, `apps/experimental/visualizer` in `nightly.yml:1568`, `docs-reality-audit/` in `ssot-drift`, active `patches/*`, `ArsRuntime` before `vox ars run`). Plus `130+` dirty files in the shared working tree. | Preserve active `patches/*` (remove only 2 unused dirs), coordinate every deletion with its CI/baseline/catalog consumer in the same PR, preserve `vox ars run`, and isolate work into a clean dedicated worktree. |
+
+---
+
+## Cycle 2 — Cross-Model Second Opinion (OpenAI Codex CLI)
+
+**Reviewer:** OpenAI Codex CLI (`codex-cli 0.175.0`, model `gpt-6-luna`, `--sandbox read-only --ephemeral`)  
+**Session ID:** `01a2c54c-bd0b-7da2-ba17-518d5259a6cd` (`49,846` tokens, `2m8s`, exit `0`)  
+**Result:** **10 concrete findings** (`CDX-01..10`) — **10/10 Valid + actionable**, verified against live repo files and folded into `REQUIREMENTS.md`, `ROADMAP.md`, and `docs/src/architecture/repo-wide-reality-and-ai-laziness-audit-2026.md`.
+
+| ID | Classification | Live Evidence (Verified) | Plan Fix Applied |
+|---|---|---|---|
+| `CDX-01` | Valid + actionable | `.github/workflows/ci.yml:341-388` shows the `ui` job has no `pnpm build`, no sidecar staging, no Rust toolchain, and no `libasound2-dev`. Adding Rust builds into `ui` threatens the 30-min cap. | Created a dedicated **`gui-rust` PR job** design in Phase 735 (`SCAN-05`) with `libasound2-dev`, Node+pnpm `ui/dist` build, `.github/actions/stage-tauri-sidecars`, and `VOX_GUI_SKIP_SIDECAR_AUTOBUILD=1` — leaving `ui` dedicated to typecheck/Vitest/Knip/Playwright. |
+| `CDX-02` | Valid + actionable | `docs/src/architecture/layers.toml:90-99` records a `2026-06-19` clean sweep, whereas `contracts/reports/v122-unified-l10n-verification.v1.json:133` lists 1 inversion (`vox-ml-cli -> vox-plugin-mens-candle-core`) + 6 `raw-git-exec` errors in `vox-corpus`/`vox-ml-cli`. | Stopped hardcoding `"7 errors"`; Phase 735 (`SCAN-05`) runs live `vox-arch-check` in the isolated worktree first and triages its exact current output (including checking whether `v122`'s 7 findings are still live or stale). |
+| `CDX-03` | Valid + actionable | `docs/src/architecture/layers.toml:291-306` marks `vox-langtool` and `vox-cargo-shim` as `kind = "binary"` too (not just the 8 originally listed), and static Rust roots miss plugin ABI exports, Tauri `#[tauri::command]`, MCP `dispatch.rs`, and generated codegen calls. | Updated `SCAN-02` to include all `kind = "binary"` roots from `layers.toml` (auto-discovered from `layers.toml` + `Cargo.toml`, including `vox-langtool` and `vox-cargo-shim`) plus explicit allowlists for dynamic plugin ABI, Tauri IPC, MCP dispatch, and codegen-referenced entrypoints. |
+| `CDX-04` | Valid + actionable | `crates/vox-cli-review/Cargo.toml` has **zero** `vox-actor-runtime` dependency; only `crates/vox-cli/Cargo.toml:217` depends on `vox-actor-runtime`. (`vox-cli-review` also imports `blake3` directly at line 14.) | Removed `vox-cli-review` as an LLM routing target; Phase 735 (`SCAN-08`) routes LLM code-review execution exclusively through `vox-cli`, and adds `vox-cli-review/Cargo.toml:14` (`blake3`) to the `vox-crypto` migration tracker. |
+| `CDX-05` | Valid + actionable | `AGENTS.md:31` requires **all** application hashing to go through `vox-crypto`; allowing `"or vox-foundation"` created a prohibited workaround path. | Removed `"or vox-foundation"` from Phase 736 (`SEC-03`). Hashing calls `vox-crypto` strictly; any crate needing `-> vox-crypto` without an existing edge is escalated as an explicit `USER-AUTHORIZED-ONLY` proposal. |
+| `CDX-06` | Valid + actionable | `(file, symbol_name, rule_id)` collides for duplicate names in nested scopes, trait impl overloads, repeated generated/anonymous blocks, and churns on file moves. | Specified collision-resistant ratchet identity: `(canonical_path, scope_path, symbol_name, rule_id, content_fingerprint_blake3)` with ordinal disambiguation only when identical scopes repeat and rename tracking via `content_fingerprint_blake3` + git rename heuristics (`SCAN-01`, `SCAN-03`). |
+| `CDX-07` | Valid + actionable | Unspecified ratchet baseline semantics let dead entries linger (masking later regressions) or cause giant churn when detectors expand. | Defined exact ratchet state machine (`SCAN-01`): CI fails on (1) any new key not in baseline, (2) any stale baseline entry whose finding no longer reproduces (must prune immediately in the fixing PR), and (3) any net entry-count increase without an explicit owner-authorized `--epoch-note` bump. |
+| `CDX-08` | Valid + actionable | `VOX_WORKSTREAM=reality-v130` mismatched `--ws reality-and-ddd-closure-v130`, and assuming dirty WIP from 3 sibling workstreams would "land first" is an ungrounded external dependency. | Unified slug everywhere to `reality-and-ddd-closure-v130`. Worktree precondition (Phase 735.0) branches cleanly off a pinned committed ref (`git rev-parse main` or explicit base SHA) without waiting on or touching dirty WIP files. |
+| `CDX-09` | Valid + actionable | Bundling 10 cross-cutting domains without per-phase exit gates, dependency DAG, or `BLOCKED_EXTERNAL` stop conditions lets incomplete external-service features masquerade as done. | Added explicit phase dependency DAG, measurable per-phase exit gates, and `BLOCKED_EXTERNAL` stop/attestation rules in `ROADMAP.md` (no phase may fake green when an external GPU, cloud account, Zenodo/OpenReview token, or `eval.voxlang.org` endpoint is unavailable). |
+| `CDX-10` | Valid + actionable | "Mutation-test every scanner/gate" in Phase 744 lacked required input classes, language coverage, false-positive tests, and baseline-bypass checks. | Expanded `DDD-01` in `REQUIREMENTS.md` and Phase 744 in `ROADMAP.md` with an explicit mutation matrix covering all languages (Rust, TS, TSX, Svelte, Vox), duplicate scoped symbols, unsupported syntax, renamed files, missing graph roots, expired/unreasoned suppressions, stale-baseline reintroduction, multi-line hollow bodies, and zero-fixture rules. |
+
+---
+
+## Owner Authorization Gates Preserved (Never Auto-Edit)
+
+Executors across Phases `735–744` must **STOP and propose** rather than editing any of the following `USER-AUTHORIZED-ONLY` files:
+1. `contracts/ci/crate-edges.allow.v1.json` (e.g., if any crate strictly requires a new `-> vox-crypto` edge that cannot be hoisted to an existing dependent caller).
+2. `contracts/ci/fan-in-snapshot.v1.json` (e.g., `vox-secrets` currently at `36/36`).
+3. `docs/src/architecture/layers.toml` (layer inversions, `exempt_files`, or new crates/rules).
+4. `contracts/crypto/transport-providers.v1.json` (TLS/QUIC provider ledger).
+5. `contracts/documentation/kb-facet-backlog.v1.yaml` (shrink-only; growth forbidden).
+6. `human_attested_by` frontmatter / `golden-drift-eval-set.v2.json` human attestations (strictly human-only via `vox audit docs --review-golden`).
+7. `FULL=1` local test suites (remote CI owns full-suite gates unless explicitly authorized).

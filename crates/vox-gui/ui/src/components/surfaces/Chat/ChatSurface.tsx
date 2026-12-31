@@ -518,7 +518,7 @@ export function ChatSurface({
   onPauseAgent,
   onResumeAgent,
 }: ChatSurfaceProps) {
-  const { activeProjectId } = useProjectTabs();
+  const { activeProjectId, activeProject, activeRepoBinding } = useProjectTabs();
   const effectiveProjectId = projectId ?? activeProjectId ?? null;
   // Task 9: session switching lives in the global Sidebar
   // (SessionSidebarSection) now, backed by App.tsx's single owning call to
@@ -867,7 +867,13 @@ export function ChatSurface({
     })
       .then((fn) => {
         if (cancelled) {
-          try { void Promise.resolve(fn()).catch(() => {}); } catch { /* ignore */ }
+          try {
+            void Promise.resolve(fn()).catch((err: unknown) => {
+              console.warn('ChatSurface: secretary unlisten failed', err);
+            });
+          } catch (err) {
+            console.warn('ChatSurface: secretary unlisten threw', err);
+          }
           return;
         }
         unlisten = fn;
@@ -876,7 +882,13 @@ export function ChatSurface({
     return () => {
       cancelled = true;
       if (unlisten) {
-        try { void Promise.resolve(unlisten()).catch(() => {}); } catch { /* ignore */ }
+        try {
+          void Promise.resolve(unlisten()).catch((err: unknown) => {
+            console.warn('ChatSurface: secretary cleanup unlisten failed', err);
+          });
+        } catch (err) {
+          console.warn('ChatSurface: secretary cleanup unlisten threw', err);
+        }
       }
     };
   }, []);
@@ -909,7 +921,9 @@ export function ChatSurface({
           }, 3000);
         }
       }
-    }).catch(() => {});
+    }).catch((err: unknown) => {
+      console.warn('ChatSurface: feedbackList failed for focused feedback scroll', err);
+    });
   }, [focusedFeedbackId, messages]);
 
 
@@ -1174,7 +1188,9 @@ export function ChatSurface({
           });
         }
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        console.warn('ChatSurface: ludus profile unavailable', err);
+      });
     return () => {
       cancelled = true;
     };
@@ -1259,6 +1275,13 @@ export function ChatSurface({
           messages={messages}
           agentStreamItems={agentStreamItems}
           sessionId={activeId}
+          projectId={effectiveProjectId}
+          repositoryId={resolvedRepoValue || null}
+          repoRoot={
+            activeProject?.repo_bindings?.find((r) => r.repository_id === resolvedRepoValue)?.root_path ??
+            activeRepoBinding?.root_path ??
+            null
+          }
           onExcludeSkill={onExcludeSkill}
           onNavigate={onNavigate}
         />

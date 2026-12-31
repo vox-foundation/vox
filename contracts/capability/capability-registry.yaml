@@ -19939,10 +19939,10 @@ curated:
   parameters: null
 - id: cli.workflow.drain
   title: Workflow Drain
-  description_human: null
-  description_model: CLI operation `vox workflow drain`
+  description_human: CLI operation `vox workflow drain`
+  description_model: null
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: writes_files
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -19993,8 +19993,8 @@ curated:
   parameters: null
 - id: cli.workflow.signal
   title: Workflow Signal
-  description_human: null
-  description_model: CLI operation `vox workflow signal`
+  description_human: CLI operation `vox workflow signal`
+  description_model: null
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -21293,6 +21293,38 @@ curated:
   mcp_tool: vox_chat_compact_up_to
   cli_path: null
   parameters: null
+- id: mcp.vox_chat_compaction_get
+  title: Chat Compaction Get
+  description_human: null
+  description_model: Read active compaction summary from ContextStore and VoxDb for a chat session.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_compaction_get
+  cli_path: null
+  parameters: null
+- id: mcp.vox_chat_compaction_set
+  title: Chat Compaction Set
+  description_human: null
+  description_model: Update or reset the session compaction summary in ContextStore and VoxDb.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_compaction_set
+  cli_path: null
+  parameters: null
 - id: mcp.vox_chat_edit_message_in_place
   title: Chat Edit Message In Place
   description_human: null
@@ -21339,6 +21371,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_chat_message
+  cli_path: null
+  parameters: null
+- id: mcp.vox_chat_preview_context_envelope
+  title: Chat Preview Context Envelope
+  description_human: null
+  description_model: Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_chat_preview_context_envelope
   cli_path: null
   parameters: null
 - id: mcp.vox_chat_queue_steer
@@ -22960,6 +23008,22 @@ curated:
   mcp_tool: vox_gui_rules
   cli_path: null
   parameters: null
+- id: mcp.vox_gui_run_cancel
+  title: Gui Run Cancel
+  description_human: null
+  description_model: Cancel a running GUI-initiated run in the agent_runs journal.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_gui_run_cancel
+  cli_path: null
+  parameters: null
 - id: mcp.vox_gui_run_finish
   title: Gui Run Finish
   description_human: null
@@ -22974,6 +23038,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_gui_run_finish
+  cli_path: null
+  parameters: null
+- id: mcp.vox_gui_run_retry
+  title: Gui Run Retry
+  description_human: null
+  description_model: Retry a failed or cancelled GUI-initiated run and submit a linked task.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_gui_run_retry
   cli_path: null
   parameters: null
 - id: mcp.vox_gui_run_start
@@ -23134,6 +23214,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_hopper_cancel
+  cli_path: null
+  parameters: null
+- id: mcp.vox_hopper_dispatch
+  title: Hopper Dispatch
+  description_human: null
+  description_model: Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_hopper_dispatch
   cli_path: null
   parameters: null
 - id: mcp.vox_hopper_mark_done
@@ -25014,6 +25110,22 @@ curated:
   mcp_tool: vox_redo
   cli_path: null
   parameters: null
+- id: mcp.vox_remove_approval_allowlist_entry
+  title: Remove Approval Allowlist Entry
+  description_human: null
+  description_model: Remove a scoped per-repository/project "always allow this tool" entry from the persisted approval allowlist.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_remove_approval_allowlist_entry
+  cli_path: null
+  parameters: null
 - id: mcp.vox_reorder_task
   title: Reorder Task
   description_human: null
@@ -26719,6 +26831,38 @@ curated:
   mcp_tool: vox_stage_file
   cli_path: null
   parameters: null
+- id: mcp.vox_subagent_batch_spawn
+  title: Subagent Batch Spawn
+  description_human: null
+  description_model: Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_subagent_batch_spawn
+  cli_path: null
+  parameters: null
+- id: mcp.vox_subagent_control
+  title: Subagent Control
+  description_human: null
+  description_model: Pause, resume, steer, cancel, or inspect git diff for a live subagent.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_subagent_control
+  cli_path: null
+  parameters: null
 - id: mcp.vox_submit_task
   title: Submit Task
   description_human: null
@@ -26749,6 +26893,54 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_suggest_model
+  cli_path: null
+  parameters: null
+- id: mcp.vox_task_complete
+  title: Task Complete
+  description_human: null
+  description_model: Complete a live orchestrator task with attestation metadata.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_task_complete
+  cli_path: null
+  parameters: null
+- id: mcp.vox_task_edit_spec
+  title: Task Edit Spec
+  description_human: null
+  description_model: Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_task_edit_spec
+  cli_path: null
+  parameters: null
+- id: mcp.vox_task_retry
+  title: Task Retry
+  description_human: null
+  description_model: Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_task_retry
   cli_path: null
   parameters: null
 - id: mcp.vox_task_status
@@ -27108,6 +27300,70 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: true
   mcp_tool: vox_visus_baseline
+  cli_path: null
+  parameters: null
+- id: mcp.vox_workflow_drain
+  title: Workflow Drain
+  description_human: null
+  description_model: CLI operation `vox workflow drain`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_workflow_drain
+  cli_path: null
+  parameters: null
+- id: mcp.vox_workflow_inspect
+  title: Workflow Inspect
+  description_human: null
+  description_model: Inspect a single durable workflow run with steps and signals.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_workflow_inspect
+  cli_path: null
+  parameters: null
+- id: mcp.vox_workflow_list
+  title: Workflow List
+  description_human: null
+  description_model: List recent durable workflow runs.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_workflow_list
+  cli_path: null
+  parameters: null
+- id: mcp.vox_workflow_signal
+  title: Workflow Signal
+  description_human: null
+  description_model: CLI operation `vox workflow signal`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_workflow_signal
   cli_path: null
   parameters: null
 - id: mcp.vox_workspace_create

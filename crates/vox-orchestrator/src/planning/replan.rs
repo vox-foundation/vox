@@ -61,9 +61,20 @@ pub async fn enqueue_recovery_first_node(
 ) -> Result<(), crate::orchestrator::OrchestratorError> {
     let mut nodes = synthesize_recovery_nodes(reason, failed_desc).await;
     if let Some(first) = nodes.first_mut() {
+        let prev_hints = meta
+            .execution_policy_json
+            .as_deref()
+            .and_then(|j| serde_json::from_str::<crate::planning::ExecutionPolicy>(j).ok())
+            .and_then(|p| p.enqueue_hints);
+        let prev_project_id = prev_hints.as_ref().and_then(|h| h.project_id.clone());
+        let prev_repo_id = prev_hints.as_ref().and_then(|h| h.repository_id.clone());
+        let prev_repo_root = prev_hints.as_ref().and_then(|h| h.repo_root.clone());
         if meta.campaign_id.is_some()
             || meta.benchmark_tier.is_some()
             || meta.execution_role.is_some()
+            || prev_project_id.is_some()
+            || prev_repo_id.is_some()
+            || prev_repo_root.is_some()
         {
             first.execution_policy.enqueue_hints = Some(crate::types::TaskEnqueueHints {
                 task_category: None,
@@ -93,8 +104,9 @@ pub async fn enqueue_recovery_first_node(
                 grounding_check_enabled: None,
                 trigger_source: None,
                 chat_session_id: None,
-                project_id: None,
-                repository_id: None,
+                project_id: prev_project_id,
+                repository_id: prev_repo_id,
+                repo_root: prev_repo_root,
             });
         }
         let next_version = meta.plan_version.saturating_add(1);

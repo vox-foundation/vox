@@ -211,11 +211,11 @@ export function CausalSwimlanePanel({
                       <span aria-hidden="true">@</span>
                       <span>{lane.roster_name.replace(/^@/, '')}</span>
                     </span>
-                    <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[9px] uppercase text-text-secondary">
+                    <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] uppercase text-text-secondary">
                       {lane.role}
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                     <span className={`rounded border px-1.5 py-0.5 font-bold ${tierBadge.className}`}>
                       {tierBadge.label}
                     </span>
@@ -234,7 +234,7 @@ export function CausalSwimlanePanel({
                   </div>
                 </div>
 
-                <div className="text-right font-mono text-[10px]">
+                <div className="text-right font-mono text-[11px]">
                   {isParked ? (
                     <span className="inline-block rounded border border-dashed border-border-strong bg-bg-surface px-1.5 py-0.5 text-text-secondary">
                       0 tok/s · #seq-{lane.parked_since_seq ?? 0}
@@ -264,13 +264,13 @@ export function CausalSwimlanePanel({
                       data-span-kind={span.kind}
                       title={`${span.label} · traceparent: ${span.traceparent}`}
                       style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className={`absolute top-1 bottom-1 flex items-center justify-between gap-1 overflow-hidden rounded border px-2 font-mono text-[10px] ${spanToneClasses(
+                      className={`absolute top-1 bottom-1 flex items-center justify-between gap-1 overflow-hidden rounded border px-2 font-mono text-[11px] ${spanToneClasses(
                         span.kind,
                       )}`}
                     >
                       <span className="truncate font-medium">{renderSpanLabel(span, lane)}</span>
                       {span.file_lock_prefix && (
-                        <span className="shrink-0 rounded bg-bg-surface/90 px-1 text-[8px] text-text-primary">
+                        <span className="shrink-0 rounded bg-bg-surface/90 px-1 text-[11px] text-text-primary">
                           [FileLock] {span.file_lock_prefix}
                         </span>
                       )}

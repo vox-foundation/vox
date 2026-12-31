@@ -158,10 +158,13 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         ),
         // T0.3: persisted per-repo "always allow this tool" allowlist.
         "vox_add_approval_allowlist_entry" => parse_obj(
-            r#"{"type":"object","properties":{"tool":{"type":"string","minLength":1,"description":"Canonical MCP tool name to always allow"},"repo_id":{"type":"string","description":"Repository id to scope the allowlist entry to; defaults to the current server's repository"}},"required":["tool"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"tool":{"type":"string","minLength":1,"description":"Canonical MCP tool name to always allow"},"repo_id":{"type":"string","description":"Repository id to scope the allowlist entry to; defaults to the current server's repository"},"project_id":{"type":"string","description":"Optional project capsule id to scope the allowlist entry to"}},"required":["tool"],"additionalProperties":false}"#,
+        ),
+        "vox_remove_approval_allowlist_entry" => parse_obj(
+            r#"{"type":"object","properties":{"tool":{"type":"string","minLength":1,"description":"Canonical MCP tool name to remove from allowlist"},"repo_id":{"type":"string","description":"Repository id to scope the allowlist entry to; defaults to the current server's repository"},"project_id":{"type":"string","description":"Optional project capsule id to scope the allowlist entry to"}},"required":["tool"],"additionalProperties":false}"#,
         ),
         "vox_list_approval_allowlist" => parse_obj(
-            r#"{"type":"object","properties":{"repo_id":{"type":"string","description":"Repository id to list allowlisted tools for; defaults to the current server's repository"}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"repo_id":{"type":"string","description":"Repository id to list allowlisted tools for; defaults to the current server's repository"},"project_id":{"type":"string","description":"Optional project capsule id to filter allowlisted tools by"}},"additionalProperties":false}"#,
         ),
 
         // ── GSD (Get Shit Done) workflow suite ───────────────────────────────

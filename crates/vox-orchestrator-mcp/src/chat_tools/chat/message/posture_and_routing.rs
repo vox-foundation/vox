@@ -98,6 +98,10 @@ pub(super) struct AgentTurnResult {
     /// ([`super::agent_loop::run_agent_turn`]), which is the only path that
     /// dispatches tool calls at all.
     pub(super) events: Vec<Value>,
+    /// `true` when the anti-pester stop gate already debited a clarification interrupt.
+    pub(super) clarification_interrupt_debited: bool,
+    /// Number of autonomous anti-pester continuation replies injected during this turn.
+    pub(super) pester_auto_replies: usize,
 }
 
 /// Phase 153 (`SOTA-TELEM-CLOSE-02`): Deterministic fallback cost calculation from

@@ -1,0 +1,12 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v12.9",
+  "phases": [730, 731, 732, 733, 734],
+  "next": {
+    "command": "/gsd-plan-phase 730 --ws vox-mesh-gui-live-cv-v129",
+    "label": "Plan Phase 730 (Ground-Truth Audit, Baseline Captures & Core Mesh GUI Contracts)",
+    "reason": "Milestone v12.9 initialized — begin with Phase 730 Reality Audit and Baseline CV Captures"
+  },
+  "updated_at": "2026-12-27T15:00:00.000Z"
+}

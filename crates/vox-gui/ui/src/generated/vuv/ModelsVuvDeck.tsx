@@ -9,34 +9,42 @@ export interface ModelsVuvDeckProps {
   title: string;
   subtitle: string;
   wax_seal: string;
+  hosted_label: string;
+  hosted_purpose: string;
   hosted_value: string;
   hosted_ratio: number;
   hosted_hint: string;
   hosted_active: boolean;
+  local_label: string;
+  local_purpose: string;
   local_value: string;
   local_ratio: number;
   local_tone: string;
   local_hint: string;
   local_active: boolean;
+  free_label: string;
+  free_purpose: string;
+  free_hint: string;
   free_value: string;
   free_ratio: number;
   free_tone: string;
   free_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_toggle_hosted: () => void;
   on_toggle_local: () => void;
   on_toggle_free: () => void;
 }
 
-export function ModelsVuvDeck({ domain_tag, title, subtitle, wax_seal, hosted_value, hosted_ratio, hosted_hint, hosted_active, local_value, local_ratio, local_tone, local_hint, local_active, free_value, free_ratio, free_tone, free_active, cli_command, on_toggle_hosted, on_toggle_local, on_toggle_free }: ModelsVuvDeckProps): React.ReactElement {
+export function ModelsVuvDeck({ domain_tag, title, subtitle, wax_seal, hosted_label, hosted_purpose, hosted_value, hosted_ratio, hosted_hint, hosted_active, local_label, local_purpose, local_value, local_ratio, local_tone, local_hint, local_active, free_label, free_purpose, free_hint, free_value, free_ratio, free_tone, free_active, cli_aria_label, cli_command, on_toggle_hosted, on_toggle_local, on_toggle_free }: ModelsVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={hosted_hint} active={hosted_active} label={"Hosted"} onClick={on_toggle_hosted} purpose={"Hosted frontier models in catalog"} ratio={hosted_ratio} tone={"gold"} valueText={hosted_value} />
-        <RomanBrassGauge actionHint={local_hint} active={local_active} label={"Local MENS"} onClick={on_toggle_local} purpose={"Local Ollama, Mesh, and MENS models"} ratio={local_ratio} tone={local_tone} valueText={local_value} />
-        <RomanBrassGauge actionHint={"Toggle free-only model filter"} active={free_active} label={"Free Tier"} onClick={on_toggle_free} purpose={"Zero-cost catalog models eligible for free routing"} ratio={free_ratio} tone={free_tone} valueText={free_value} />
-        <div aria-label={"Active model dispatch CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={hosted_hint} active={hosted_active} label={hosted_label} onClick={on_toggle_hosted} purpose={hosted_purpose} ratio={hosted_ratio} tone={"gold"} valueText={hosted_value} />
+        <RomanBrassGauge actionHint={local_hint} active={local_active} label={local_label} onClick={on_toggle_local} purpose={local_purpose} ratio={local_ratio} tone={local_tone} valueText={local_value} />
+        <RomanBrassGauge actionHint={free_hint} active={free_active} label={free_label} onClick={on_toggle_free} purpose={free_purpose} ratio={free_ratio} tone={free_tone} valueText={free_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

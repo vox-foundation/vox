@@ -145,6 +145,50 @@ pub(crate) async fn context_history_or_hydrate(
     context_history_or_hydrate_scoped(state, history_key, session_id, scope_id.as_str()).await
 }
 
+/// Load persisted per-turn metadata (`context_envelope_receipt`, events, cost/tokens/latency)
+/// from `ContextStore`, falling back to `VoxDb` `user_preferences` across restarts.
+pub(crate) async fn load_turn_meta_for_message(
+    state: &ServerState,
+    scope_id: &str,
+    session_id: &str,
+    message_id: &str,
+) -> Option<serde_json::Value> {
+    let scope = scope_id.trim();
+    let sid = session_id.trim();
+    let mid = message_id.trim();
+    if scope.is_empty() || sid.is_empty() || mid.is_empty() {
+        return None;
+    }
+    let ctx_key = format!("context_envelope_receipt:{scope}:{sid}:{mid}");
+    let ctx_handle = state.orchestrator.context_handle();
+    if let Ok(guard) = crate::sync_poison::poison_rw_read(ctx_handle.read(), "orchestrator context")
+        && let Some(raw) = guard.get(&ctx_key)
+        && !raw.trim().is_empty()
+        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        return Some(val);
+    }
+    if let Some(db) = &state.db {
+        let pref_key = format!("chat.turn_meta.{scope}.{sid}.{mid}");
+        match db.get_user_preference("local_user", &pref_key).await {
+            Ok(Some(raw)) if !raw.trim().is_empty() => {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                    return Some(val);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    key = %pref_key,
+                    "load_turn_meta_for_message: failed to read turn_meta from db"
+                );
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

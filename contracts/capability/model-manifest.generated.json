@@ -747,6 +747,24 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_chat_compaction_get",
+      "mcp_tool": "vox_chat_compaction_get",
+      "implicit": false,
+      "title": "Chat Compaction Get",
+      "description_model": "Read active compaction summary from ContextStore and VoxDb for a chat session.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_chat_compaction_set",
+      "mcp_tool": "vox_chat_compaction_set",
+      "implicit": false,
+      "title": "Chat Compaction Set",
+      "description_model": "Update or reset the session compaction summary in ContextStore and VoxDb.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_chat_edit_message_in_place",
       "mcp_tool": "vox_chat_edit_message_in_place",
       "implicit": false,
@@ -771,6 +789,15 @@
       "title": "Chat Message",
       "description_model": "Send a chat message to the Vox AI. Resolves @mentions, injects editor context, queries LLM, persists history.",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_chat_preview_context_envelope",
+      "mcp_tool": "vox_chat_preview_context_envelope",
+      "implicit": false,
+      "title": "Chat Preview Context Envelope",
+      "description_model": "Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing.",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -1708,12 +1735,30 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_gui_run_cancel",
+      "mcp_tool": "vox_gui_run_cancel",
+      "implicit": false,
+      "title": "Gui Run Cancel",
+      "description_model": "Cancel a running GUI-initiated run in the agent_runs journal.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_gui_run_finish",
       "mcp_tool": "vox_gui_run_finish",
       "implicit": false,
       "title": "Gui Run Finish",
       "description_model": "Mark a GUI run completed or failed, joining approval and telemetry totals when a task id is given.",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_gui_run_retry",
+      "mcp_tool": "vox_gui_run_retry",
+      "implicit": false,
+      "title": "Gui Run Retry",
+      "description_model": "Retry a failed or cancelled GUI-initiated run and submit a linked task.",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {
@@ -1806,6 +1851,15 @@
       "title": "Hopper Cancel",
       "description_model": "Cancel a hopper item, removing it from the open queue.",
       "side_effect_class": "destructive",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_hopper_dispatch",
+      "mcp_tool": "vox_hopper_dispatch",
+      "implicit": false,
+      "title": "Hopper Dispatch",
+      "description_model": "Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id.",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -2968,6 +3022,15 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_remove_approval_allowlist_entry",
+      "mcp_tool": "vox_remove_approval_allowlist_entry",
+      "implicit": false,
+      "title": "Remove Approval Allowlist Entry",
+      "description_model": "Remove a scoped per-repository/project \"always allow this tool\" entry from the persisted approval allowlist.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_reorder_task",
       "mcp_tool": "vox_reorder_task",
       "implicit": false,
@@ -3961,6 +4024,24 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_subagent_batch_spawn",
+      "mcp_tool": "vox_subagent_batch_spawn",
+      "implicit": false,
+      "title": "Subagent Batch Spawn",
+      "description_model": "Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints.",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_subagent_control",
+      "mcp_tool": "vox_subagent_control",
+      "implicit": false,
+      "title": "Subagent Control",
+      "description_model": "Pause, resume, steer, cancel, or inspect git diff for a live subagent.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_submit_task",
       "mcp_tool": "vox_submit_task",
       "implicit": false,
@@ -3976,6 +4057,33 @@
       "title": "Suggest Model",
       "description_model": "Suggest the best model for a task category string (codegen, review, etc.).",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_task_complete",
+      "mcp_tool": "vox_task_complete",
+      "implicit": false,
+      "title": "Task Complete",
+      "description_model": "Complete a live orchestrator task with attestation metadata.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_task_edit_spec",
+      "mcp_tool": "vox_task_edit_spec",
+      "implicit": false,
+      "title": "Task Edit Spec",
+      "description_model": "Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_task_retry",
+      "mcp_tool": "vox_task_retry",
+      "implicit": false,
+      "title": "Task Retry",
+      "description_model": "Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id.",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {
@@ -4203,6 +4311,42 @@
       ],
       "side_effect_class": "spawns_process",
       "mens_planner_visible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_workflow_drain",
+      "mcp_tool": "vox_workflow_drain",
+      "implicit": false,
+      "title": "Workflow Drain",
+      "description_model": "CLI operation `vox workflow drain`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_workflow_inspect",
+      "mcp_tool": "vox_workflow_inspect",
+      "implicit": false,
+      "title": "Workflow Inspect",
+      "description_model": "Inspect a single durable workflow run with steps and signals.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_workflow_list",
+      "mcp_tool": "vox_workflow_list",
+      "implicit": false,
+      "title": "Workflow List",
+      "description_model": "List recent durable workflow runs.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_workflow_signal",
+      "mcp_tool": "vox_workflow_signal",
+      "implicit": false,
+      "title": "Workflow Signal",
+      "description_model": "CLI operation `vox workflow signal`",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -17176,6 +17320,7 @@
       "implicit": false,
       "title": "Workflow Drain",
       "description_model": "CLI operation `vox workflow drain`",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {

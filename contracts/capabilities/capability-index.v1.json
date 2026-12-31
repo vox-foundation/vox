@@ -52747,7 +52747,7 @@
       "status": "active",
       "domain": "runtime",
       "product_lane": "workflow",
-      "side_effect_class": null,
+      "side_effect_class": "writes_files",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -52777,7 +52777,9 @@
         }
       ],
       "skills": [],
-      "equivalents": [],
+      "equivalents": [
+        "mcp.vox_workflow_drain"
+      ],
       "refs": [],
       "coverage": {
         "kind": "cli_only",
@@ -52921,7 +52923,9 @@
         }
       ],
       "skills": [],
-      "equivalents": [],
+      "equivalents": [
+        "mcp.vox_workflow_signal"
+      ],
       "refs": [],
       "coverage": {
         "kind": "cli_only",
@@ -56167,6 +56171,92 @@
       }
     },
     {
+      "id": "mcp.vox_chat_compaction_get",
+      "kind": "mcp_tool",
+      "title": "Chat Compaction Get",
+      "summary": "Read active compaction summary from ContextStore and VoxDb for a chat session.",
+      "op_id": "chat.compaction.get",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_compaction_get"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_chat_compaction_set",
+      "kind": "mcp_tool",
+      "title": "Chat Compaction Set",
+      "summary": "Update or reset the session compaction summary in ContextStore and VoxDb.",
+      "op_id": "chat.compaction.set",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_compaction_set"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_chat_edit_message_in_place",
       "kind": "mcp_tool",
       "title": "Chat Edit Message In Place",
@@ -56266,6 +56356,49 @@
       "cli": null,
       "mcp": {
         "name": "vox_chat_message"
+      },
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_chat_preview_context_envelope",
+      "kind": "mcp_tool",
+      "title": "Chat Preview Context Envelope",
+      "summary": "Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing.",
+      "op_id": "chat.preview.context.envelope",
+      "status": null,
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_chat_preview_context_envelope"
       },
       "gui": {
         "view_key": "chat",
@@ -60459,6 +60592,49 @@
       }
     },
     {
+      "id": "mcp.vox_gui_run_cancel",
+      "kind": "mcp_tool",
+      "title": "Gui Run Cancel",
+      "summary": "Cancel a running GUI-initiated run in the agent_runs journal.",
+      "op_id": "gui.run.cancel",
+      "status": null,
+      "domain": "gui",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_gui_run_cancel"
+      },
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "none",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_gui_run_finish",
       "kind": "mcp_tool",
       "title": "Gui Run Finish",
@@ -60472,6 +60648,49 @@
       "cli": null,
       "mcp": {
         "name": "vox_gui_run_finish"
+      },
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "none",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_gui_run_retry",
+      "kind": "mcp_tool",
+      "title": "Gui Run Retry",
+      "summary": "Retry a failed or cancelled GUI-initiated run and submit a linked task.",
+      "op_id": "gui.run.retry",
+      "status": null,
+      "domain": "gui",
+      "product_lane": "workflow",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_gui_run_retry"
       },
       "gui": {
         "view_key": null,
@@ -60887,6 +61106,44 @@
       "cli": null,
       "mcp": {
         "name": "vox_hopper_cancel"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_hopper_dispatch",
+      "kind": "mcp_tool",
+      "title": "Hopper Dispatch",
+      "summary": "Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id.",
+      "op_id": "hopper.dispatch",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_hopper_dispatch"
       },
       "gui": null,
       "owner": {
@@ -65633,6 +65890,49 @@
       }
     },
     {
+      "id": "mcp.vox_remove_approval_allowlist_entry",
+      "kind": "mcp_tool",
+      "title": "Remove Approval Allowlist Entry",
+      "summary": "Remove a scoped per-repository/project \"always allow this tool\" entry from the persisted approval allowlist.",
+      "op_id": "remove.approval.allowlist.entry",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_remove_approval_allowlist_entry"
+      },
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_reorder_task",
       "kind": "mcp_tool",
       "title": "Reorder Task",
@@ -70048,6 +70348,82 @@
       }
     },
     {
+      "id": "mcp.vox_subagent_batch_spawn",
+      "kind": "mcp_tool",
+      "title": "Subagent Batch Spawn",
+      "summary": "Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints.",
+      "op_id": "subagent.batch.spawn",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_subagent_batch_spawn"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_subagent_control",
+      "kind": "mcp_tool",
+      "title": "Subagent Control",
+      "summary": "Pause, resume, steer, cancel, or inspect git diff for a live subagent.",
+      "op_id": "subagent.control",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_subagent_control"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_submit_task",
       "kind": "mcp_tool",
       "title": "Submit Task",
@@ -70101,6 +70477,120 @@
       "cli": null,
       "mcp": {
         "name": "vox_suggest_model"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_task_complete",
+      "kind": "mcp_tool",
+      "title": "Task Complete",
+      "summary": "Complete a live orchestrator task with attestation metadata.",
+      "op_id": "task.complete",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_task_complete"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_task_edit_spec",
+      "kind": "mcp_tool",
+      "title": "Task Edit Spec",
+      "summary": "Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies.",
+      "op_id": "task.edit.spec",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_task_edit_spec"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_task_retry",
+      "kind": "mcp_tool",
+      "title": "Task Retry",
+      "summary": "Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id.",
+      "op_id": "task.retry",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_task_retry"
       },
       "gui": null,
       "owner": {
@@ -70999,6 +71489,182 @@
       }
     },
     {
+      "id": "mcp.vox_workflow_drain",
+      "kind": "mcp_tool",
+      "title": "Workflow Drain",
+      "summary": "CLI operation `vox workflow drain`",
+      "op_id": "workflow.drain",
+      "status": null,
+      "domain": "runtime",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_workflow_drain"
+      },
+      "gui": {
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.workflow.drain"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_workflow_inspect",
+      "kind": "mcp_tool",
+      "title": "Workflow Inspect",
+      "summary": "Inspect a single durable workflow run with steps and signals.",
+      "op_id": "workflow.inspect",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_workflow_inspect"
+      },
+      "gui": {
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_workflow_list",
+      "kind": "mcp_tool",
+      "title": "Workflow List",
+      "summary": "List recent durable workflow runs.",
+      "op_id": "workflow.list",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "workflow",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_workflow_list"
+      },
+      "gui": {
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_workflow_signal",
+      "kind": "mcp_tool",
+      "title": "Workflow Signal",
+      "summary": "CLI operation `vox workflow signal`",
+      "op_id": "workflow.signal",
+      "status": null,
+      "domain": "runtime",
+      "product_lane": "workflow",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_workflow_signal"
+      },
+      "gui": {
+        "view_key": "flow",
+        "nav_label": "Flow",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.workflow.signal"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_workspace_create",
       "kind": "mcp_tool",
       "title": "Workspace Create",
@@ -71434,9 +72100,12 @@
       "refs": [
         "cli.chat",
         "mcp.vox_chat_compact_up_to",
+        "mcp.vox_chat_compaction_get",
+        "mcp.vox_chat_compaction_set",
         "mcp.vox_chat_edit_message_in_place",
         "mcp.vox_chat_history",
         "mcp.vox_chat_message",
+        "mcp.vox_chat_preview_context_envelope",
         "mcp.vox_chat_queue_steer",
         "mcp.vox_chat_regenerate",
         "mcp.vox_chat_session_append",
@@ -71618,7 +72287,11 @@
         "cli.workflow.drain",
         "cli.workflow.ls",
         "cli.workflow.preview",
-        "cli.workflow.signal"
+        "cli.workflow.signal",
+        "mcp.vox_workflow_drain",
+        "mcp.vox_workflow_inspect",
+        "mcp.vox_workflow_list",
+        "mcp.vox_workflow_signal"
       ],
       "coverage": {
         "kind": null,

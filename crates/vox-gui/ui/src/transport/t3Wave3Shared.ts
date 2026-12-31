@@ -172,10 +172,11 @@ export async function callHonestMcpTool<TRaw, TOut>(
   }
 }
 
-export async function batteryStatus(sessionId = 'default'): Promise<BatteryStatusDto> {
+export async function batteryStatus(sessionId = ''): Promise<BatteryStatusDto> {
+  const sid = sessionId.trim();
   if (!backendAvailable()) {
     return {
-      session_id: sessionId,
+      session_id: sid,
       remaining_bu: 0,
       four_hour_spent_bu: 0,
       four_hour_limit_bu: 500,
@@ -188,13 +189,16 @@ export async function batteryStatus(sessionId = 'default'): Promise<BatteryStatu
       preview_reason: BROWSER_PREVIEW_REASON,
     };
   }
+  if (!sid) {
+    throw new Error('batteryStatus requires a non-empty sessionId');
+  }
   return callHonestMcpTool<Partial<BatteryStatusDto>, BatteryStatusDto>(
     'vox_battery_status',
-    { session_id: sessionId },
+    { session_id: sid },
     (data) => {
       if (!data || typeof data.remaining_bu !== 'number') return null;
       return {
-        session_id: data.session_id ?? sessionId,
+        session_id: data.session_id ?? sid,
         remaining_bu: data.remaining_bu,
         four_hour_spent_bu: data.four_hour_spent_bu ?? 0,
         four_hour_limit_bu: data.four_hour_limit_bu ?? 500,
@@ -239,7 +243,7 @@ export async function guestShareList(sessionId?: string): Promise<{
         return {
           token: inv.token ?? (inv.signature_hex ? `${id}:${inv.signature_hex}` : id),
           invite_id: id,
-          session_id: inv.session_id ?? inv.thread_id ?? sessionId ?? 'default',
+          session_id: inv.session_id ?? inv.thread_id ?? sessionId ?? '',
           permission: inv.permission ?? (typeof inv.scope === 'string' ? inv.scope.toLowerCase() : 'suggest_prompt'),
           expires_at_ms: inv.expires_at_ms ?? 0,
           ...(inv.revoked !== undefined ? { revoked: inv.revoked } : {}),
@@ -247,7 +251,7 @@ export async function guestShareList(sessionId?: string): Promise<{
       }),
       submissions: data.submissions.map((sub) => ({
         submission_id: sub.submission_id ?? sub.message_id ?? 'sub',
-        session_id: sub.session_id ?? sub.thread_id ?? sessionId ?? 'default',
+        session_id: sub.session_id ?? sub.thread_id ?? sessionId ?? '',
         guest_name: sub.guest_name ?? sub.guest_display_name ?? 'Guest',
         prompt: sub.prompt ?? '',
         status: sub.status ?? 'pending',

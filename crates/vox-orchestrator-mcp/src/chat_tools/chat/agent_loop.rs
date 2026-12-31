@@ -163,6 +163,64 @@ pub(crate) async fn run_agent_turn_with_cv(
     cv_policy: Option<super::cv_flywheel::CvFlywheelPolicy>,
     workspace_context: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
 ) -> Result<AgentTurnOutcome, String> {
+    run_agent_turn_with_governance(
+        state,
+        session_id,
+        prior_conversation,
+        system_prompt,
+        user_message,
+        None,
+        permission_mode,
+        active_skill_id,
+        llm_config_template,
+        max_iterations,
+        stream_tokens,
+        cv_policy,
+        workspace_context,
+        None,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_agent_turn_with_governance(
+    state: &ServerState,
+    session_id: Option<&str>,
+    prior_conversation: Vec<LlmChatMessage>,
+    system_prompt: String,
+    user_message: String,
+    raw_user_prompt: Option<String>,
+    permission_mode: Option<&str>,
+    active_skill_id: Option<String>,
+    llm_config_template: LlmConfig,
+    max_iterations: usize,
+    stream_tokens: bool,
+    cv_policy: Option<super::cv_flywheel::CvFlywheelPolicy>,
+    workspace_context: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
+    effective_oversight_policy: Option<vox_orchestrator::oversight::EffectivePolicy>,
+    json_mode: bool,
+) -> Result<AgentTurnOutcome, String> {
+    let mut stream_finalizer = stream_tokens.then(|| StreamTurnFinalizer::new(state, session_id));
+    let raw_prompt_for_pester = raw_user_prompt.unwrap_or_else(|| {
+        let base = extract_raw_utterance_for_tool_ranking(&user_message);
+        base.split("\n\n## Turn Runtime Context")
+            .next()
+            .unwrap_or(base)
+            .to_string()
+    });
+    let oversight_policy = effective_oversight_policy.unwrap_or_else(|| {
+        let level = {
+            let reg_arc = state.orchestrator.oversight_registry_handle();
+            vox_orchestrator::sync_lock::rw_read(&*reg_arc).get_session_level(session_id)
+        };
+        vox_orchestrator::oversight::resolve(level)
+    });
+    let is_read_only_plan = permission_mode.is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"));
+    let mut had_terminal_guard_or_rejection_in_turn = false;
+    let mut pester_auto_replies = 0usize;
+    let mut clarification_interrupt_debited = false;
+    const MAX_AUTO_PESTER_REPLIES: usize = 2;
     let mut harness_scorer = super::harness_issue_scorer::HarnessIssueScorer::new();
     // Read once per turn, not per tool call — the flag cannot change mid-turn
     // (no code path mutates it during a single `run_agent_turn` invocation).
@@ -783,6 +841,21 @@ pub(crate) async fn run_agent_turn_with_cv(
                 let call_succeeded = dispatch_ok
                     && !content.starts_with("Error:")
                     && !crate::server_state::tool_json_envelope_is_error(&content);
+                if !call_succeeded
+                    && !is_read_only_memoizable(&call.name)
+                    && (content.contains("was not approved (outcome:")
+                        || content.contains(crate::floor_gate::FLOOR_SELF_APPROVAL_REFUSED)
+                        || content.contains("READ_ONLY_REPO")
+                        || content.contains("QUARANTINE GUARDRAIL")
+                        || content.contains("TAINTED_FLOW_DENIED")
+                        || content.contains("SYSTEM_INTERVENTION")
+                        || content.contains("SCOPE_VIOLATION")
+                        || content.contains("Rule of Two")
+                        || content.contains("tool_not_in_profile")
+                        || content.contains("PreToolUse hook blocked"))
+                {
+                    had_terminal_guard_or_rejection_in_turn = true;
+                }
                 if crate::scope_guard::WRITE_TOOLS.contains(&call.name.as_str()) {
                     if let Ok(call_eff_repo) = batch_and_eval_gate::resolve_call_effective_repo(
                         state,
@@ -977,15 +1050,38 @@ pub(crate) async fn run_agent_turn_with_cv(
                 // what dispatch actually did), never from `call.arguments` alone
                 // — see `turn_event_for_result`'s doc comment for why that
                 // distinction is security-load-bearing.
+                let eff_repo_for_events = batch_and_eval_gate::resolve_call_effective_repo(
+                    state,
+                    &call.name,
+                    &call.arguments,
+                )
+                .unwrap_or_else(|_| crate::effective_repo::active_effective_repo(state));
+                let ev_scope = turn_events::TurnEventScope {
+                    project_id: eff_repo_for_events.project_id.as_deref(),
+                    repository_id: Some(eff_repo_for_events.repository_id.as_str()),
+                    repo_root: Some(eff_repo_for_events.repo_root.as_path()),
+                };
                 if let Some(ev) =
                     turn_event_for_result(&call.name, &call.arguments, &content, call_succeeded)
                 {
-                    events.push(ev);
+                    events.push(turn_events::attach_scope_and_paths_to_turn_event(
+                        ev,
+                        ev_scope,
+                        &call.arguments,
+                    ));
                 }
                 if let Some(r) = receipt {
-                    events.push(receipt_turn_event(
+                    let base = receipt_turn_event(
                         &r,
                         state.orchestrator.verify_tool_receipt(&r.receipt_id),
+                    );
+                    events.push(turn_events::enrich_receipt_turn_event_with_scope(
+                        base,
+                        ev_scope,
+                        &call.arguments,
+                        &content,
+                        call_succeeded,
+                        None,
                     ));
                 }
 
@@ -1107,6 +1203,9 @@ pub(crate) async fn run_agent_turn_with_cv(
                     )
                     .await;
                 }
+                if let Some(fin) = stream_finalizer.take() {
+                    fin.finish("length");
+                }
                 return Ok(AgentTurnOutcome {
                     final_text: String::new(),
                     model_used,
@@ -1124,6 +1223,8 @@ pub(crate) async fn run_agent_turn_with_cv(
                     cost_usd: total_cost_usd,
                     prompt_tokens: total_prompt_tokens,
                     completion_tokens: total_completion_tokens,
+                    clarification_interrupt_debited,
+                    pester_auto_replies,
                 });
             }
             // Otherwise loop: ask the model again with the tool results appended.
@@ -1167,6 +1268,9 @@ pub(crate) async fn run_agent_turn_with_cv(
                 let active_names: Vec<&str> = tool_defs.iter().map(|t| t.name.as_str()).collect();
                 let reminder =
                     tool_refusal_detector::build_tool_refusal_recovery_reminder(&active_names);
+                if stream_tokens {
+                    reset_resumable_stream_for_continuation(state, session_id);
+                }
                 messages.push(LlmChatMessage {
                     role: "assistant".into(),
                     content: resp.content,
@@ -1214,6 +1318,9 @@ pub(crate) async fn run_agent_turn_with_cv(
                         trace_seq += 1;
                     }
                 }
+                if stream_tokens {
+                    reset_resumable_stream_for_continuation(state, session_id);
+                }
                 messages.push(LlmChatMessage {
                     role: "assistant".into(),
                     content: resp.content,
@@ -1225,6 +1332,217 @@ pub(crate) async fn run_agent_turn_with_cv(
                     ..Default::default()
                 });
                 continue;
+            }
+            // Anti-pester attention/oversight stop gate (`PESTER-AUTO-01..05`).
+            {
+                let att_snap = {
+                    let bm = state.orchestrator.budget_manager_handle();
+                    vox_orchestrator::sync_lock::rw_read(&*bm).attention_snapshot()
+                };
+                let (attention_enabled, attention_alert_threshold, base_interrupt_cost_ms) =
+                    state.live_attention_config();
+                let trust_score = crate::attention_policy::trust_for_session(state, session_id);
+                let pending_backlog =
+                    crate::attention_policy::pending_backlog_for_session_async(state, session_id)
+                        .await;
+                let agent_id = session_id
+                    .and_then(|sid| state.orchestrator.agent_for_session_id(sid))
+                    .unwrap_or(AgentId(0));
+                let agent_id_label = agent_id.0.to_string();
+                let cal_offset = state
+                    .orchestrator
+                    .interruption_calibration()
+                    .chat_clarification_gain_offset_bits;
+                let now_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                let pester_decision = {
+                    let inbox_arc = state.orchestrator.attention_inbox_handle();
+                    let mut inbox = vox_orchestrator::sync_lock::rw_write(&*inbox_arc);
+                    vox_orchestrator::attention::evaluate_pester_gate(
+                        &vox_orchestrator::attention::PesterEvaluationInput {
+                            raw_user_prompt: &raw_prompt_for_pester,
+                            candidate_reply: &resp.content,
+                            agent_id_label: &agent_id_label,
+                            is_read_only_or_plan: is_read_only_plan,
+                            json_mode,
+                            had_terminal_guard_or_rejection:
+                                had_terminal_guard_or_rejection_in_turn,
+                            auto_replies_used: pester_auto_replies,
+                            max_auto_replies: MAX_AUTO_PESTER_REPLIES,
+                            iteration_can_continue: iteration + 1 < max_iterations,
+                            tool_calls_made,
+                            attention: &att_snap,
+                            attention_enabled,
+                            attention_alert_threshold,
+                            base_interrupt_cost_ms,
+                            oversight_policy: &oversight_policy,
+                            trust_score,
+                            pending_backlog,
+                            channel: vox_orchestrator::InterruptionChannel::ChatClarification,
+                            calibration_gain_offset_bits: cal_offset,
+                            now_ms,
+                        },
+                        Some(&mut inbox),
+                    )
+                };
+                match pester_decision {
+                    vox_orchestrator::attention::PesterGateDecision::AutoReplyAndContinue {
+                        pester_kind,
+                        auto_reply_message,
+                        policy_reason,
+                        deferred,
+                        expected_gain_bits,
+                    } => {
+                        pester_auto_replies += 1;
+                        telemetry.insert(
+                            "pester_auto_replies".to_string(),
+                            serde_json::json!(pester_auto_replies),
+                        );
+                        telemetry.insert(
+                            "pester_gate_last_decision".to_string(),
+                            serde_json::json!("auto_reply_and_continue"),
+                        );
+                        telemetry.insert(
+                            "pester_gate_last_kind".to_string(),
+                            serde_json::json!(format!("{pester_kind:?}")),
+                        );
+                        telemetry.insert(
+                            "pester_gate_last_reason".to_string(),
+                            serde_json::json!(policy_reason),
+                        );
+                        state.record_attention_event(vox_orchestrator::AttentionEvent {
+                            agent_id,
+                            task_id: None,
+                            event_type: if deferred {
+                                vox_orchestrator::AttentionEventType::PolicyDeferred
+                            } else {
+                                vox_orchestrator::AttentionEventType::PolicyProceedAuto
+                            },
+                            tier: vox_orchestrator::ApprovalTier::AutoApprove,
+                            cost_ms: 0,
+                            outcome: vox_orchestrator::ApprovalOutcome::AutoApproved,
+                            trust_score_at_time: trust_score,
+                            effective_complexity: 2.0,
+                            decision_entropy_bits: expected_gain_bits,
+                            timestamp_ms: now_ms,
+                            channel: Some("vox_chat_message".to_string()),
+                            policy_reason: Some(policy_reason.clone()),
+                        });
+                        state.feedback().register(
+                            vox_orchestrator::feedback::FeedbackKind::Clarification,
+                            resp.content.clone(),
+                            vec![],
+                            vec![],
+                            None,
+                            expected_gain_bits,
+                            0,
+                            vox_orchestrator::feedback::Surface::Withheld,
+                            session_id.map(str::to_string),
+                            Some(agent_id),
+                            now_ms,
+                            None,
+                        );
+                        if trace_capture {
+                            let eid = crate::trace_log::emit_trace_event(
+                                state,
+                                trace_session_id,
+                                Some(&turn_id),
+                                Some(&trace_id),
+                                Some(trace_seq),
+                                llm_resp_event_id,
+                                "harness",
+                                "harness_intervention",
+                                serde_json::json!({
+                                    "kind": "anti_pester_auto_reply",
+                                    "attempt": pester_auto_replies,
+                                    "reason": policy_reason,
+                                }),
+                            )
+                            .await;
+                            if eid.is_some() {
+                                trace_seq += 1;
+                            }
+                        }
+                        if stream_tokens {
+                            reset_resumable_stream_for_continuation(state, session_id);
+                        }
+                        messages.push(LlmChatMessage {
+                            role: "assistant".into(),
+                            content: resp.content,
+                            ..Default::default()
+                        });
+                        messages.push(LlmChatMessage {
+                            role: "user".into(),
+                            content: auto_reply_message,
+                            ..Default::default()
+                        });
+                        continue;
+                    }
+                    vox_orchestrator::attention::PesterGateDecision::AllowStop {
+                        pester_kind,
+                        debit_interrupt_ms,
+                        policy_reason,
+                    } => {
+                        if debit_interrupt_ms > 0 {
+                            let q_key = crate::chat_socrates_meta::mcp_questioning_session_key(
+                                state,
+                                "vox_chat_message",
+                                session_id,
+                            );
+                            let entropy_bits = match pester_kind {
+                                vox_orchestrator::attention::PesterKind::ClarificationPester {
+                                    gain_bits,
+                                    ..
+                                } => gain_bits,
+                                vox_orchestrator::attention::PesterKind::HighRiskConfirmation => {
+                                    0.40
+                                }
+                                vox_orchestrator::attention::PesterKind::PermissionPester => 0.08,
+                                vox_orchestrator::attention::PesterKind::NotPestering => 0.0,
+                            };
+                            let evt = vox_orchestrator::AttentionEvent {
+                                agent_id,
+                                task_id: None,
+                                event_type: vox_orchestrator::AttentionEventType::A2AInterrupt,
+                                tier: vox_orchestrator::ApprovalTier::Confirm,
+                                cost_ms: debit_interrupt_ms,
+                                outcome: vox_orchestrator::ApprovalOutcome::Approved,
+                                trust_score_at_time: trust_score,
+                                effective_complexity: 5.0,
+                                decision_entropy_bits: entropy_bits,
+                                timestamp_ms: now_ms,
+                                channel: Some("vox_chat_message".to_string()),
+                                policy_reason: Some(policy_reason.clone()),
+                            };
+                            state.record_clarification_interrupt(&q_key, debit_interrupt_ms, evt);
+                            state.feedback().register(
+                                vox_orchestrator::feedback::FeedbackKind::Clarification,
+                                resp.content.clone(),
+                                vec![],
+                                vec![],
+                                None,
+                                entropy_bits,
+                                debit_interrupt_ms,
+                                vox_orchestrator::feedback::Surface::NeedsYou,
+                                session_id.map(str::to_string),
+                                Some(agent_id),
+                                now_ms,
+                                None,
+                            );
+                            clarification_interrupt_debited = true;
+                            telemetry.insert(
+                                "pester_gate_last_decision".to_string(),
+                                serde_json::json!("allow_stop_debited"),
+                            );
+                            telemetry.insert(
+                                "pester_gate_last_kind".to_string(),
+                                serde_json::json!(format!("{pester_kind:?}")),
+                            );
+                        }
+                    }
+                }
             }
             let final_text = Box::pin(super::mermaid_repair::observe_and_repair_turn_mermaid(
                 state,
@@ -1279,6 +1597,9 @@ pub(crate) async fn run_agent_turn_with_cv(
                 )
                 .await;
             }
+            if let Some(fin) = stream_finalizer.take() {
+                fin.finish("stop");
+            }
             return Ok(AgentTurnOutcome {
                 final_text: final_text.clone(),
                 model_used,
@@ -1296,6 +1617,8 @@ pub(crate) async fn run_agent_turn_with_cv(
                 cost_usd: total_cost_usd,
                 prompt_tokens: total_prompt_tokens,
                 completion_tokens: total_completion_tokens,
+                clarification_interrupt_debited,
+                pester_auto_replies,
             });
         }
     }
@@ -1320,6 +1643,9 @@ pub(crate) async fn run_agent_turn_with_cv(
         )
         .await;
     }
+    if let Some(fin) = stream_finalizer.take() {
+        fin.finish("length");
+    }
     Ok(AgentTurnOutcome {
         final_text: String::new(),
         model_used,
@@ -1337,6 +1663,8 @@ pub(crate) async fn run_agent_turn_with_cv(
         cost_usd: total_cost_usd,
         prompt_tokens: total_prompt_tokens,
         completion_tokens: total_completion_tokens,
+        clarification_interrupt_debited,
+        pester_auto_replies,
     })
 }
 

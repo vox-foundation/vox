@@ -124,12 +124,15 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `approval_allowlist` | T0.3: persisted per-repo "always allow this tool" allowlist (tier 3 of the dangerous-tool gate's precedence order). |
 | `mcp_tool_access` | MCP tool access matrix, 16 KiB model context, 20 KiB DOM shedding, and stateless DPoP auth (`T3-HANDOFF-MCP-02..04`). |
 | `permission_modes` | T0.3: registry-driven risk classification + `PermissionMode` auto-approve matrix (tier 2 of the dangerous-tool gate's precedence order). |
+| `project_jj_scheduler_tools` | Typed MCP tools for multi-repo Project Capsules, jj workspace status/op restore, and pity telemetry. |
 | `t3_wave3_tools` | Live MCP tool handlers for T3 Wave 2/3 subsystems (`T3-MCP-RPC-WIRE-01..03`). |
 | `aci` | — |
 | `agent_tools` | Agent native gateway and skill tools. |
 | `benchmark_tools` | Benchmark telemetry query tools (`research_metrics`). |
 | `browser_tools` | Chromium CDP browser automation (`vox_browser_*`). |
+| `brprompts_sync` | Bidirectional `brPrompts` <-> `agentskills.io` `SKILL.md` sync and overlay adapter (`v12.6`). |
 | `caller_role` | Trusted caller role for browser control-lock authorization. |
+| `capability_lifecycle` | 3-tier context-width governance, GSD-primary precedence, `BrainstormHandoff`, and leased lifecycle (`v12.6`). |
 | `capability_tools` | `vox_capability_explain` / `vox_capability_features`: answers from the embedded capability index. |
 | `capture_exempt` | — |
 | `chat_hop` | — |
@@ -144,6 +147,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `dispatch` | — |
 | `dispatch_domains` | — |
 | `dispatch_timeout` | T4.3: per-tool-call execution timeout table (outer `tokio::time::timeout` wrapping actual tool dispatch — independent of the HITL approval-wait). |
+| `effective_repo` | Per-call effective repository context for multi-repo Project Capsules (`CDX-02`). |
 | `exec_time_tools` | Execution time tracking tools. |
 | `git_exec` | Central `git` executor with banned-command denylist and `vox.vcs.exec` telemetry. |
 | `git_tools` | Thin `git` CLI wrappers scoped to the discovered git root. |
@@ -176,6 +180,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `secrets_tools` | Secrets credential tools. |
 | `session_identity` | — |
 | `speech_pipeline_tools` | Speech → codegen orchestration (`vox_speech_to_code`). |
+| `spoke_telemetry_coordinator` | `VoxMens` spoke hot-swap coordinator, skill telemetry, A/B eval, and tweak proposals (`v12.6`). |
 | `sync_poison` | — |
 | `task_tools` | Orchestrator task submit/status/cancel/drain tools. |
 | `toestub_tools` | TOESTUB (Todo/Stubs/Empty) finding ingestion and queue management. |
@@ -295,10 +300,10 @@ graph {
 | `struct` | `a2a_tools::A2AHistoryParams` | `pub struct A2AHistoryParams` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L106-L111`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L106-L111) | MCP tool arguments: audit trail query (`since_ms` filters by wall-clock ms; `limit` caps rows). |
 | `struct` | `a2a_tools::A2AMessageInfo` | `pub struct A2AMessageInfo` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L119-L134`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L119-L134) | JSON row returned in inbox/history tool responses (mirrors orchestrator message bus records). |
 | `fn` | `a2a_tools::a2a_send` | `pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L307`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L307) | Send a targeted A2A message from one agent to another (async). |
-| `fn` | `a2a_tools::a2a_inbox` | `pub async fn a2a_inbox(state: &ServerState, params: A2AInboxParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L589`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L589) | Read unacknowledged messages in an agent's inbox (async). |
-| `fn` | `a2a_tools::a2a_ack` | `pub async fn a2a_ack(state: &ServerState, params: A2AAckParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L715-L770`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L715-L770) | Acknowledge a message in an agent's inbox (async). |
-| `fn` | `a2a_tools::a2a_broadcast` | `pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L773`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L773) | Broadcast an A2A message to all agents except sender (async). |
-| `fn` | `a2a_tools::a2a_history` | `pub async fn a2a_history(state: &ServerState, params: A2AHistoryParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L947-L993`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L947-L993) | Query the A2A audit trail (async). |
+| `fn` | `a2a_tools::a2a_inbox` | `pub async fn a2a_inbox(state: &ServerState, params: A2AInboxParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L637`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L637) | Read unacknowledged messages in an agent's inbox (async). |
+| `fn` | `a2a_tools::a2a_ack` | `pub async fn a2a_ack(state: &ServerState, params: A2AAckParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L763-L818`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L763-L818) | Acknowledge a message in an agent's inbox (async). |
+| `fn` | `a2a_tools::a2a_broadcast` | `pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L821`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L821) | Broadcast an A2A message to all agents except sender (async). |
+| `fn` | `a2a_tools::a2a_history` | `pub async fn a2a_history(state: &ServerState, params: A2AHistoryParams) -> String` | [`crates/vox-orchestrator-mcp/src/a2a_tools.rs#L1036-L1082`](../../../crates/vox-orchestrator-mcp/src/a2a_tools.rs#L1036-L1082) | Query the A2A audit trail (async). |
 | `struct` | `affinity_tools::FileOwnerParams` | `pub struct FileOwnerParams` | [`crates/vox-orchestrator-mcp/src/affinity_tools.rs#L19-L22`](../../../crates/vox-orchestrator-mcp/src/affinity_tools.rs#L19-L22) | MCP arguments: workspace-relative or absolute path to inspect for an owning agent. |
 | `struct` | `affinity_tools::MyFilesParams` | `pub struct MyFilesParams` | [`crates/vox-orchestrator-mcp/src/affinity_tools.rs#L26-L29`](../../../crates/vox-orchestrator-mcp/src/affinity_tools.rs#L26-L29) | MCP arguments: list paths currently assigned to one agent. |
 | `struct` | `affinity_tools::ClaimFileParams` | `pub struct ClaimFileParams` | [`crates/vox-orchestrator-mcp/src/affinity_tools.rs#L33-L38`](../../../crates/vox-orchestrator-mcp/src/affinity_tools.rs#L33-L38) | MCP arguments: agent takes exclusive affinity for `path` if unowned or already owned by them. |

@@ -22,6 +22,17 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     research_trace: &mut super::super::research_turn::ResearchTrace,
 ) -> PreparedTurnContext {
     let mut context_parts = Vec::new();
+    let scope_id = super::super::hydrate::transcript_scope_id(state, params.project_id.as_deref());
+    let allow_legacy_scope = scope_id == state.repository.repository_id;
+    let excluded_fact_ids: Vec<String> = read_scoped_session_pref(
+        state,
+        &super::super::envelope_scrub::scoped_excluded_facts_key(&scope_id, session_id),
+        &format!("gui.session_excluded_facts.{session_id}"),
+        allow_legacy_scope,
+    )
+    .await
+    .map(|raw| parse_excluded_fact_ids(&raw))
+    .unwrap_or_default();
 
     if let Some(active_file) = &params.active_file {
         let line_info = params
@@ -215,7 +226,10 @@ pub(super) async fn prepare_turn_context_and_retrieval(
             )
             .await
             {
-                Ok(Ok(bundle)) => {
+                Ok(Ok(mut bundle)) => {
+                    if !excluded_fact_ids.is_empty() {
+                        apply_excluded_facts_to_bundle(&mut bundle, &excluded_fact_ids);
+                    }
                     if kb_mask.rrf && !bundle.rrf_fused_lines.is_empty() {
                         let snippets = bundle
                             .rrf_fused_lines
@@ -425,17 +439,21 @@ pub(super) async fn prepare_turn_context_and_retrieval(
             expanded_prompt
         };
 
-    // Hydrate persisted session context pins (`gui.session_context_pins.<session_id>`)
-    // and combine with explicit `params.context_files` so pinned context reaches the LLM.
+    // Hydrate persisted session context pins from scoped key first, falling back to legacy
+    // `gui.session_context_pins.<session_id>` only when scope matches the active repository.
     let mut persisted_file_pins: Vec<String> = Vec::new();
     let mut persisted_other_pins: Vec<String> = Vec::new();
-    if let Some(ref db) = state.db {
-        let pref_key = format!("gui.session_context_pins.{session_id}");
-        if let Ok(Some(raw)) = db.get_user_preference("local_user", &pref_key).await {
-            let (files, others) = parse_session_context_pins(&raw);
-            persisted_file_pins.extend(files);
-            persisted_other_pins.extend(others);
-        }
+    if let Some(raw) = read_scoped_session_pref(
+        state,
+        &super::super::envelope_scrub::scoped_context_pins_key(&scope_id, session_id),
+        &format!("gui.session_context_pins.{session_id}"),
+        allow_legacy_scope,
+    )
+    .await
+    {
+        let (files, others) = parse_session_context_pins(&raw);
+        persisted_file_pins.extend(files);
+        persisted_other_pins.extend(others);
     }
 
     let all_context_files: Vec<String> = {
@@ -464,7 +482,6 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     // calendar day by moving the per-second `session_ts` hint out of `system_prompt`
     // into turn-local `context_parts`, and removing the duplicate second copy of
     // `ANTI_LAZINESS_RIDER` (`build_system_prompt_with_skill` already embeds it once).
-    let scope_id = super::super::hydrate::transcript_scope_id(state, params.project_id.as_deref());
     let history_key = super::super::hydrate::scoped_chat_history_key(&scope_id, session_id);
     let ctx_handle = state.orchestrator.context_handle();
     let session_ts =
@@ -533,6 +550,108 @@ pub(super) async fn prepare_turn_context_and_retrieval(
         all_context_files,
         web_evidence_injected,
     }
+}
+
+async fn read_scoped_session_pref(
+    state: &ServerState,
+    scoped_key: &str,
+    legacy_key: &str,
+    allow_legacy: bool,
+) -> Option<String> {
+    let db = state.db.as_ref()?;
+    match db.get_user_preference("local_user", scoped_key).await {
+        Ok(Some(v)) => return Some(v),
+        Ok(None) => {}
+        Err(e) => {
+            tracing::warn!(error = %e, key = scoped_key, "pref read failed");
+        }
+    }
+    if allow_legacy {
+        match db.get_user_preference("local_user", legacy_key).await {
+            Ok(v) => return v,
+            Err(e) => {
+                tracing::warn!(error = %e, key = legacy_key, "legacy pref read failed");
+            }
+        }
+    }
+    None
+}
+
+fn parse_excluded_fact_ids(raw: &str) -> Vec<String> {
+    serde_json::from_str::<Vec<String>>(raw)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn is_id_boundary(c: char) -> bool {
+    !(c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn line_matches_token(line: &str, token: &str) -> bool {
+    if token.is_empty() {
+        return false;
+    }
+    let mut start = 0;
+    while let Some(rel) = line[start..].find(token) {
+        let abs = start + rel;
+        let end = abs + token.len();
+        let before_ok = line[..abs].chars().next_back().is_none_or(is_id_boundary);
+        let after_ok = line[end..].chars().next().is_none_or(is_id_boundary);
+        if before_ok && after_ok {
+            return true;
+        }
+        start = abs + token.chars().next().map_or(1, char::len_utf8);
+    }
+    false
+}
+
+fn line_matches_any_excluded(line: &str, excluded: &[String]) -> bool {
+    excluded.iter().any(|raw_id| {
+        let id = raw_id.trim();
+        if line_matches_token(line, id) {
+            return true;
+        }
+        for prefix in ["fact:", "node:", "memory:", "chunk:", "repo:", "qdrant:"] {
+            if let Some(bare) = id.strip_prefix(prefix).map(str::trim)
+                && !bare.is_empty()
+                && line_matches_token(line, bare)
+            {
+                return true;
+            }
+        }
+        false
+    })
+}
+
+fn filter_excluded_lines(lines: Vec<String>, excluded: &[String]) -> Vec<String> {
+    if excluded.is_empty() {
+        return lines;
+    }
+    lines
+        .into_iter()
+        .filter(|line| !line_matches_any_excluded(line, excluded))
+        .collect()
+}
+
+fn apply_excluded_facts_to_bundle(
+    bundle: &mut crate::memory::RetrievalBundle,
+    excluded: &[String],
+) {
+    bundle.rrf_fused_lines =
+        filter_excluded_lines(std::mem::take(&mut bundle.rrf_fused_lines), excluded);
+    bundle.memory_lines = filter_excluded_lines(std::mem::take(&mut bundle.memory_lines), excluded);
+    bundle.knowledge_lines =
+        filter_excluded_lines(std::mem::take(&mut bundle.knowledge_lines), excluded);
+    bundle.chunk_lines = filter_excluded_lines(std::mem::take(&mut bundle.chunk_lines), excluded);
+    bundle.repo_lines = filter_excluded_lines(std::mem::take(&mut bundle.repo_lines), excluded);
+    bundle.evidence.rrf_fused_hit_count = bundle.rrf_fused_lines.len();
+    bundle.evidence.memory_hit_count = bundle.memory_lines.len();
+    bundle.evidence.knowledge_hit_count = bundle.knowledge_lines.len();
+    bundle.evidence.chunk_hit_count = bundle.chunk_lines.len();
+    bundle.evidence.repo_hit_count = bundle.repo_lines.len();
 }
 
 fn parse_session_context_pins(raw: &str) -> (Vec<String>, Vec<String>) {
@@ -926,5 +1045,38 @@ mod tests {
                 "kb:repaired.md"
             ]
         );
+    }
+
+    #[test]
+    fn apply_excluded_facts_filters_matching_ids_without_prefix_false_positives() {
+        let mut bundle = crate::memory::RetrievalBundle {
+            memory_lines: vec![
+                "[memory:f-1] excluded fact".to_string(),
+                "[memory:f-10] keep longer id".to_string(),
+            ],
+            knowledge_lines: vec!["[node:n-42] excluded node".to_string()],
+            chunk_lines: vec!["[chunk:c-9] keep chunk".to_string()],
+            repo_lines: vec![],
+            rrf_fused_lines: vec![
+                "[memory:f-1] excluded fact".to_string(),
+                "[chunk:c-9] keep chunk".to_string(),
+            ],
+            evidence: crate::memory::RetrievalEvidenceEnvelope {
+                memory_hit_count: 2,
+                knowledge_hit_count: 1,
+                chunk_hit_count: 1,
+                rrf_fused_hit_count: 2,
+                ..Default::default()
+            },
+        };
+        apply_excluded_facts_to_bundle(&mut bundle, &["f-1".to_string(), "node:n-42".to_string()]);
+        assert_eq!(bundle.memory_lines, vec!["[memory:f-10] keep longer id"]);
+        assert!(bundle.knowledge_lines.is_empty());
+        assert_eq!(bundle.chunk_lines, vec!["[chunk:c-9] keep chunk"]);
+        assert_eq!(bundle.rrf_fused_lines, vec!["[chunk:c-9] keep chunk"]);
+        assert_eq!(bundle.evidence.memory_hit_count, 1);
+        assert_eq!(bundle.evidence.knowledge_hit_count, 0);
+        assert_eq!(bundle.evidence.chunk_hit_count, 1);
+        assert_eq!(bundle.evidence.rrf_fused_hit_count, 1);
     }
 }

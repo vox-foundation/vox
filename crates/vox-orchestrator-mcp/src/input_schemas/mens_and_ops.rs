@@ -192,6 +192,9 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         "vox_hopper_submit" => {
             derived_tool_schema!(crate::gui_ops::orchestrator::HopperSubmitParams)
         }
+        "vox_hopper_dispatch" => {
+            derived_tool_schema!(crate::gui_ops::orchestrator::HopperItemParams)
+        }
         "vox_hopper_reprioritize" => {
             derived_tool_schema!(crate::gui_ops::orchestrator::HopperReprioritizeParams)
         }
@@ -206,6 +209,18 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         }
         "vox_hopper_mark_done" => {
             derived_tool_schema!(crate::gui_ops::orchestrator::HopperItemParams)
+        }
+        "vox_task_complete" => {
+            derived_tool_schema!(crate::gui_ops::orchestrator::TaskCompleteRpcParams)
+        }
+        "vox_task_retry" => {
+            derived_tool_schema!(crate::gui_ops::orchestrator::TaskRetryRpcParams)
+        }
+        "vox_task_edit_spec" => {
+            derived_tool_schema!(crate::gui_ops::orchestrator::TaskEditSpecRpcParams)
+        }
+        "vox_subagent_batch_spawn" => {
+            derived_tool_schema!(crate::gui_ops::orchestrator::SubagentBatchSpawnParams)
         }
         "vox_plan_node_upsert" => {
             derived_tool_schema!(crate::gui_ops::orchestrator::PlanNodeUpsertParams)
@@ -224,6 +239,27 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         }
         "vox_gui_run_finish" => {
             derived_tool_schema!(crate::gui_ops::dto::orchestrator::FinishGuiRunInput)
+        }
+        "vox_gui_run_cancel" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::GuiRunCancelParams)
+        }
+        "vox_gui_run_retry" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::GuiRunRetryParams)
+        }
+        "vox_workflow_list" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::WorkflowListParams)
+        }
+        "vox_workflow_inspect" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::WorkflowInspectParams)
+        }
+        "vox_workflow_signal" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::WorkflowSignalParams)
+        }
+        "vox_workflow_drain" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::WorkflowDrainParams)
+        }
+        "vox_subagent_control" => {
+            derived_tool_schema!(crate::gui_ops::workflow_and_runs::SubagentControlParams)
         }
         // ── gui_ops: harness (plan 07) ──
         "vox_harness_corpus_scan" => {

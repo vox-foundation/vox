@@ -73,6 +73,7 @@ pub const HISTORY_REWRITE_TOOLS: &[&str] = &[
 pub const POLICY_GRANT_TOOLS: &[&str] = &[
     "vox_add_approval_allowlist_entry",
     "vox_config_set",
+    "vox_project_capsule_upsert",
     "vox_trust_override",
 ];
 
@@ -694,6 +695,14 @@ pub mod safety_floor_tests {
         let config_args = json!({"max_agents": 2});
         assert_eq!(
             classify_floor(&FloorInput::tool("vox_config_set", &config_args, root)),
+            Some(FloorCategory::PolicyGrant)
+        );
+        assert_eq!(
+            classify_floor(&FloorInput::tool(
+                "vox_project_capsule_upsert",
+                &empty_args,
+                root
+            )),
             Some(FloorCategory::PolicyGrant)
         );
         assert_eq!(

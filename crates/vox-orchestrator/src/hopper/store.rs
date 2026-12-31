@@ -133,6 +133,51 @@ pub trait HopperIntake: Send + Sync {
     /// Return all items in terminal states (Done | Overridden).
     async fn history(&self) -> Vec<IntakeItem>;
 
+    /// Most-recent `limit` terminal (`Done` | `Cancelled`) items, newest first.
+    async fn history_recent_terminal(&self, _limit: u32) -> Vec<IntakeItem> {
+        vec![]
+    }
+
+    /// Rename a non-terminal hopper item's intent text.
+    async fn rename(
+        &self,
+        _item_id: &HopperItemId,
+        _new_intent: String,
+    ) -> Result<IntakeItem, HopperError> {
+        Err(HopperError::Storage(
+            "rename unsupported by this hopper backend".to_string(),
+        ))
+    }
+
+    /// Update the target `repository_id` of a non-terminal hopper item.
+    async fn set_repository(
+        &self,
+        _item_id: &HopperItemId,
+        _repository_id: Option<String>,
+    ) -> Result<IntakeItem, HopperError> {
+        Err(HopperError::Storage(
+            "set_repository unsupported by this hopper backend".to_string(),
+        ))
+    }
+
+    /// Link (or clear) the real orchestrator `orch_task_id` on a hopper item.
+    async fn set_orch_task_id(
+        &self,
+        _item_id: &HopperItemId,
+        _orch_task_id: Option<u64>,
+    ) -> Result<IntakeItem, HopperError> {
+        Err(HopperError::Storage(
+            "set_orch_task_id unsupported by this hopper backend".to_string(),
+        ))
+    }
+
+    /// Reopen a `Done` or `Cancelled` item back to `Inbox` in place.
+    async fn reopen(&self, _item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        Err(HopperError::Storage(
+            "reopen unsupported by this hopper backend".to_string(),
+        ))
+    }
+
     /// Override the classified priority.
     ///
     /// Requires a `DeveloperOverride` capability token — the caller must have
@@ -283,6 +328,58 @@ impl HopperIntake for SwappableHopper {
             guard.clone()
         };
         inner.history().await
+    }
+
+    async fn history_recent_terminal(&self, limit: u32) -> Vec<IntakeItem> {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner.history_recent_terminal(limit).await
+    }
+
+    async fn rename(
+        &self,
+        item_id: &HopperItemId,
+        new_intent: String,
+    ) -> Result<IntakeItem, HopperError> {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner.rename(item_id, new_intent).await
+    }
+
+    async fn set_repository(
+        &self,
+        item_id: &HopperItemId,
+        repository_id: Option<String>,
+    ) -> Result<IntakeItem, HopperError> {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner.set_repository(item_id, repository_id).await
+    }
+
+    async fn set_orch_task_id(
+        &self,
+        item_id: &HopperItemId,
+        orch_task_id: Option<u64>,
+    ) -> Result<IntakeItem, HopperError> {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner.set_orch_task_id(item_id, orch_task_id).await
+    }
+
+    async fn reopen(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        let inner = {
+            let guard = self.inner.read().await;
+            guard.clone()
+        };
+        inner.reopen(item_id).await
     }
 
     async fn reprioritize(
@@ -485,6 +582,98 @@ impl HopperIntake for InMemoryHopper {
             })
             .cloned()
             .collect()
+    }
+
+    async fn history_recent_terminal(&self, limit: u32) -> Vec<IntakeItem> {
+        let mut items: Vec<IntakeItem> = self
+            .items
+            .read()
+            .await
+            .iter()
+            .filter(|i| matches!(i.state, ItemState::Done | ItemState::Cancelled))
+            .cloned()
+            .collect();
+        items.sort_by(|a, b| b.submitted_at.cmp(&a.submitted_at));
+        items.truncate(limit as usize);
+        items
+    }
+
+    async fn rename(
+        &self,
+        item_id: &HopperItemId,
+        new_intent: String,
+    ) -> Result<IntakeItem, HopperError> {
+        let trimmed = new_intent.trim().to_string();
+        if trimmed.is_empty() {
+            return Err(HopperError::NotFound(
+                "intent must not be empty".to_string(),
+            ));
+        }
+        let mut items = self.items.write().await;
+        let item = items
+            .iter_mut()
+            .find(|i| &i.item_id == item_id)
+            .ok_or_else(|| HopperError::NotFound(item_id.0.clone()))?;
+        if matches!(
+            item.state,
+            ItemState::Done | ItemState::Overridden | ItemState::Cancelled
+        ) {
+            return Err(HopperError::Terminal);
+        }
+        item.intent = trimmed;
+        Ok(item.clone())
+    }
+
+    async fn set_repository(
+        &self,
+        item_id: &HopperItemId,
+        repository_id: Option<String>,
+    ) -> Result<IntakeItem, HopperError> {
+        let mut items = self.items.write().await;
+        let item = items
+            .iter_mut()
+            .find(|i| &i.item_id == item_id)
+            .ok_or_else(|| HopperError::NotFound(item_id.0.clone()))?;
+        if matches!(
+            item.state,
+            ItemState::Done | ItemState::Overridden | ItemState::Cancelled
+        ) {
+            return Err(HopperError::Terminal);
+        }
+        item.repository_id = repository_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        Ok(item.clone())
+    }
+
+    async fn set_orch_task_id(
+        &self,
+        item_id: &HopperItemId,
+        orch_task_id: Option<u64>,
+    ) -> Result<IntakeItem, HopperError> {
+        let mut items = self.items.write().await;
+        let item = items
+            .iter_mut()
+            .find(|i| &i.item_id == item_id)
+            .ok_or_else(|| HopperError::NotFound(item_id.0.clone()))?;
+        item.orch_task_id = orch_task_id;
+        Ok(item.clone())
+    }
+
+    async fn reopen(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        let mut items = self.items.write().await;
+        let item = items
+            .iter_mut()
+            .find(|i| &i.item_id == item_id)
+            .ok_or_else(|| HopperError::NotFound(item_id.0.clone()))?;
+        match item.state {
+            ItemState::Inbox | ItemState::Assigned { .. } => Ok(item.clone()),
+            ItemState::Overridden => Err(HopperError::Terminal),
+            ItemState::Done | ItemState::Cancelled => {
+                item.state = ItemState::Inbox;
+                Ok(item.clone())
+            }
+        }
     }
 
     async fn reprioritize(

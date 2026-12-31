@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 446
+**Total tools:** 462
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -108,9 +108,12 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_change_create` | ai |  | No | Start tracking a new logical change. |
 | `vox_change_log` | ai |  | No | Show the history of a change. |
 | `vox_chat_compact_up_to` | ai |  | No | Compact a chat session transcript up to or from a message, replacing those turns with a summary and preserving thought signatures; persists the result. |
+| `vox_chat_compaction_get` | ai |  | Yes | Read active compaction summary from ContextStore and VoxDb for a chat session. |
+| `vox_chat_compaction_set` | ai |  | No | Update or reset the session compaction summary in ContextStore and VoxDb. |
 | `vox_chat_edit_message_in_place` | ai |  | No | Edit one chat transcript message in place without rewinding later turns; persists the edited transcript. |
 | `vox_chat_history` | ai |  | No | Retrieve the full chat history for the current session. |
 | `vox_chat_message` | ai |  | No | Send a chat message to the Vox AI. Resolves @mentions, injects editor context, queries LLM, persists history. |
+| `vox_chat_preview_context_envelope` | ai |  | Yes | Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing. |
 | `vox_chat_queue_steer` | ai |  | No | Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn. |
 | `vox_chat_regenerate` | ai |  | No | Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt. |
 | `vox_chat_session_append` | ai |  | No | Append one message to a GUI chat session's display transcript, creating the session on first use. |
@@ -212,7 +215,9 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_gui_preference_get` | data |  | No | Read one Axis `gui.*` preference from the local workspace database (loopback-only). |
 | `vox_gui_preference_set` | data |  | No | Write one Axis `gui.*` preference to the local workspace database (loopback-only). |
 | `vox_gui_rules` | ai |  | Yes | List the registered GUI design rules (gui-design-rule/*) so a generator can read the constraint set before emitting. |
+| `vox_gui_run_cancel` | workflow |  | No | Cancel a running GUI-initiated run in the agent_runs journal. |
 | `vox_gui_run_finish` | workflow |  | No | Mark a GUI run completed or failed, joining approval and telemetry totals when a task id is given. |
+| `vox_gui_run_retry` | workflow |  | No | Retry a failed or cancelled GUI-initiated run and submit a linked task. |
 | `vox_gui_run_start` | workflow |  | No | Record a running GUI-initiated run in the agent_runs journal. |
 | `vox_gui_tokens` | ai |  | Yes | Retrieve design tokens in W3C DTCG format. |
 | `vox_handoff_context` | ai |  | No | Handoff summarized context from one agent to another. |
@@ -223,6 +228,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_harness_issue_decide` | data |  | No | Record a human confirm/dismiss decision for a harness issue. |
 | `vox_heartbeat` | ai |  | No | Send an active heartbeat from a Vox agent session. |
 | `vox_hopper_cancel` | workflow |  | No | Cancel a hopper item, removing it from the open queue. |
+| `vox_hopper_dispatch` | workflow |  | No | Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id. |
 | `vox_hopper_mark_done` | workflow |  | No | Mark a hopper item completed. |
 | `vox_hopper_rename` | workflow |  | No | Rename a non-terminal hopper item's intent text. |
 | `vox_hopper_reopen` | workflow |  | No | Reopen a done or cancelled hopper item back to the inbox queue. |
@@ -339,6 +345,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_rebalance` | ai |  | No | Rebalances tasks dynamically across agents. |
 | `vox_record_cost` | ai |  | No | Record a cost event from a Vox agent session token usage. |
 | `vox_redo` | ai |  | No | Redo a previously undone operation. |
+| `vox_remove_approval_allowlist_entry` | workflow |  | No | Remove a scoped per-repository/project "always allow this tool" entry from the persisted approval allowlist. |
 | `vox_reorder_task` | ai |  | No | Change the priority of a queued task. |
 | `vox_replan` | ai |  | No | Replan via vox-orchestrator-d (ai.plan.replan): session_id + delta_hint; optional write_to_disk and mode. |
 | `vox_repo_catalog_list` | platform |  | Yes | Resolve the explicit `.vox/repositories.yaml` catalog and return local plus remote repository descriptors. |
@@ -445,8 +452,13 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_spawn_agent` | ai |  | No | Spawn a new orchestrator agent queue (optional dynamic/transient agent for auto-retire). |
 | `vox_speech_to_code` | ai |  | No | Orchestrated speech-to-code: transcribe workspace audio (Oratio) or accept prompt text, then vox_generate_code with shared session_id; optional route_mode, emit_trace_path JSONL for MENS. |
 | `vox_stage_file` | ai |  | No | Stage one repository-relative file in the Git index (git add -- file). |
+| `vox_subagent_batch_spawn` | ai |  | No | Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints. |
+| `vox_subagent_control` | ai |  | No | Pause, resume, steer, cancel, or inspect git diff for a live subagent. |
 | `vox_submit_task` | ai |  | No | Submit a new task to the orchestrator. Routes to the best agent by file affinity. |
 | `vox_suggest_model` | ai |  | No | Suggest the best model for a task category string (codegen, review, etc.). |
+| `vox_task_complete` | ai |  | No | Complete a live orchestrator task with attestation metadata. |
+| `vox_task_edit_spec` | ai |  | No | Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies. |
+| `vox_task_retry` | ai |  | No | Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id. |
 | `vox_task_status` | ai |  | Yes | Get the current status of a specific task by ID. |
 | `vox_terminal_exec` | ai |  | No | Execute a shell command inside a stateful Axis PTY terminal session with AST/tier governance and bounded stall detection. |
 | `vox_terminal_read` | ai |  | Yes | Read scrubbed terminal blocks, incremental output, or line slices from a stateful Axis PTY terminal session. |
@@ -469,6 +481,10 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_visual_rag_query` | ai |  | No | NOT IMPLEMENTED: multimodal RAG is planned but not wired up; this tool always returns an error. Use vox_search or memory retrieval tools instead. |
 | `vox_visus_audit` | ai |  | No | Performs an automated GUI visual audit (screenshot, AXTree, overlaps). |
 | `vox_visus_baseline` | ai |  | No | Manages golden visual baselines for regression testing. |
+| `vox_workflow_drain` | workflow |  | No | CLI operation `vox workflow drain` |
+| `vox_workflow_inspect` | workflow |  | Yes | Inspect a single durable workflow run with steps and signals. |
+| `vox_workflow_list` | workflow |  | Yes | List recent durable workflow runs. |
+| `vox_workflow_signal` | workflow |  | No | CLI operation `vox workflow signal` |
 | `vox_workspace_create` | ai |  | No | Create an isolated workspace for an agent. |
 | `vox_workspace_mcp_refresh` | interop |  | No | Reloads/refreshes the workspace MCP registry and scan config. |
 | `vox_workspace_merge` | ai |  | No | Merge an agent's workspace changes back to main. |

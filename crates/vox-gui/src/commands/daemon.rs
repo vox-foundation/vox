@@ -37,11 +37,30 @@ pub const SUPERVISION_INTERVAL: std::time::Duration = D_5S;
 /// `VOX_ORCHESTRATOR_DAEMON_SOCKET` is not set to a TCP address.
 const DEFAULT_DAEMON_ADDR: &str = "127.0.0.1:9745";
 
+/// Environment variables forwarded from the GUI process to a spawned
+/// `vox-orchestrator-d` child when present and non-blank.
+pub(crate) const FORWARDED_DAEMON_ENV_KEYS: &[&str] = &[
+    "VOX_SECRETS_VAULT_PATH",
+    "OPENROUTER_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "RUST_LOG",
+    // ChatHop dogfood trail (Tier D); GUI may set VOX_DOGFOOD_TRACE_PATH.
+    "VOX_DOGFOOD_TRACE_PATH",
+    "RUST_MIN_STACK",
+    // VoxLocal (`vox mens serve`) base URL — Metal e2e uses :11435.
+    "VOX_LOCAL_ENDPOINT",
+    // Active account & data-dir scoping (Phase 599).
+    "VOX_ACCOUNT",
+    "VOX_DATA_DIR",
+    "VOX_HOME",
+];
+
 /// Well-known file the daemon writes its auth token to at startup (T0.2).
 /// Mirrors `vox-orchestrator-d`'s `token_file_path()`.
 fn token_file_path() -> std::path::PathBuf {
-    vox_config::paths::user_home_dir()
-        .join(".vox")
+    vox_config::paths::dot_vox_user_dir()
         .join("run")
         .join("orchestrator-daemon.token")
 }
@@ -379,22 +398,7 @@ impl PersistentDaemon {
         }
         // Axis Drive injects cloud keys + vault path into the GUI process;
         // forward them so the orch child can resolve OpenRouter for sync chat.
-        for key in [
-            "VOX_SECRETS_VAULT_PATH",
-            "OPENROUTER_API_KEY",
-            "ANTHROPIC_API_KEY",
-            "OPENAI_API_KEY",
-            "GEMINI_API_KEY",
-            "RUST_LOG",
-            // ChatHop dogfood trail (Tier D); GUI may set VOX_DOGFOOD_TRACE_PATH.
-            "VOX_DOGFOOD_TRACE_PATH",
-            "RUST_MIN_STACK",
-            // VoxLocal (`vox mens serve`) base URL — Metal e2e uses :11435.
-            "VOX_LOCAL_ENDPOINT",
-            // Active account & data-dir scoping (Phase 599).
-            "VOX_ACCOUNT",
-            "VOX_DATA_DIR",
-        ] {
+        for key in FORWARDED_DAEMON_ENV_KEYS {
             if let Ok(v) = std::env::var(key)
                 && !v.trim().is_empty()
             {
@@ -861,6 +865,11 @@ mod version_mismatch_tests {
             json,
             serde_json::json!({"daemonVersion": "0.5.9", "guiVersion": "0.6.0"})
         );
+    }
+
+    #[test]
+    fn forwarded_daemon_env_keys_includes_vox_home() {
+        assert!(FORWARDED_DAEMON_ENV_KEYS.contains(&"VOX_HOME"));
     }
 }
 

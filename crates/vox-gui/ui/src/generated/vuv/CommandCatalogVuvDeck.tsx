@@ -6,28 +6,39 @@ import { RomanSurfaceHeader } from "../../components/ui/RomanSurfaceHeader";
 
 export interface CommandCatalogVuvDeckProps {
   show_header: boolean;
+  domain_tag: string;
+  title: string;
+  subtitle: string;
+  wax_seal: string;
+  catalog_label: string;
+  catalog_purpose: string;
+  catalog_hint: string;
   visible_value: string;
   visible_ratio: number;
   catalog_active: boolean;
+  aliases_label: string;
+  aliases_purpose: string;
+  aliases_hint: string;
   aliases_value: string;
   aliases_active: boolean;
+  cli_aria_label: string;
   cli_preview: string;
   on_clear_filter: () => void;
   on_toggle_aliases: () => void;
 }
 
-export function CommandCatalogVuvDeck({ show_header, visible_value, visible_ratio, catalog_active, aliases_value, aliases_active, cli_preview, on_clear_filter, on_toggle_aliases }: CommandCatalogVuvDeckProps): React.ReactElement {
+export function CommandCatalogVuvDeck({ show_header, domain_tag, title, subtitle, wax_seal, catalog_label, catalog_purpose, catalog_hint, visible_value, visible_ratio, catalog_active, aliases_label, aliases_purpose, aliases_hint, aliases_value, aliases_active, cli_aria_label, cli_preview, on_clear_filter, on_toggle_aliases }: CommandCatalogVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       {(show_header) ? (
         <>
-          <RomanSurfaceHeader domainTag={"COMMANDS · CATALOG FORM"} subtitle={"Filter compiled CLI subcommands, arguments, and live command previews."} title={"Command Catalog"} waxSealBadge={"TYPED CLI"} />
+          <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
         </>
       ) : null}
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
-        <RomanBrassGauge actionHint={"Reset domain filter to show all commands"} active={catalog_active} label={"Catalog"} onClick={on_clear_filter} purpose={"Filtered vs total clap subcommands"} ratio={visible_ratio} tone={"gold"} valueText={visible_value} />
-        <RomanBrassGauge actionHint={"Toggle legacy alias mirrors"} active={aliases_active} label={"Aliases"} onClick={on_toggle_aliases} purpose={"Legacy Latin alias mirror visibility"} ratio={1} tone={"emerald"} valueText={aliases_value} />
-        <div aria-label={"Command Studio live CLI preview"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={catalog_hint} active={catalog_active} label={catalog_label} onClick={on_clear_filter} purpose={catalog_purpose} ratio={visible_ratio} tone={"gold"} valueText={visible_value} />
+        <RomanBrassGauge actionHint={aliases_hint} active={aliases_active} label={aliases_label} onClick={on_toggle_aliases} purpose={aliases_purpose} ratio={1} tone={"emerald"} valueText={aliases_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_preview}
           </p>

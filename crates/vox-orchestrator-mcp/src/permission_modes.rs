@@ -119,7 +119,10 @@ pub const RISK_CLASSES: &[RiskClass] = &[
         tool: "vox_project_capsule_upsert",
         class: SafetyClass::Mutating,
         reversible: true,
-        always_requires_approval: false,
+        // PolicyGrant floor prevents agent self-authorization to arbitrary repo
+        // paths; authenticated human GUI CRUD bypasses self-parking via
+        // `floor_gate::human_gui_bypasses_capsule_park`.
+        always_requires_approval: true,
     },
     RiskClass {
         tool: "vox_jj_op_restore",

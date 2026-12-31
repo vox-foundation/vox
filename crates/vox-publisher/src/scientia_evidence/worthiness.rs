@@ -5,6 +5,12 @@ fn clamp01(x: f64) -> f64 {
     x.clamp(0.0, 1.0)
 }
 
+/// Missing or empty Socrates evidence is not "clean": discount epistemic and reliability.
+fn penalize_missing_socrates(inputs: &mut WorthinessInputs) {
+    inputs.epistemic = clamp01(inputs.epistemic * 0.68);
+    inputs.reliability = clamp01(inputs.reliability * 0.68);
+}
+
 fn merge_socrates_aggregate(
     inputs: &mut WorthinessInputs,
     agg: &SocratesAggregateSnapshot,

@@ -155,15 +155,7 @@ pub fn enqueue_hints_from_submit_params(params: &SubmitTaskParams) -> Option<Tas
     {
         return None;
     }
-    let requires_approval = params
-        .oversight_level
-        .as_deref()
-        .map(str::trim)
-        .and_then(|o| match o.to_ascii_lowercase().as_str() {
-            "strict" | "5" | "cautious" | "4" => Some(true),
-            "relaxed" | "1" | "guided" | "2" | "balanced" | "3" => Some(false),
-            _ => None,
-        });
+    let requires_approval = None;
     let mut required_labels = params.required_labels.clone();
     if let Some(t) = params.tier.as_deref().map(str::trim)
         && !t.is_empty()
@@ -208,6 +200,7 @@ pub fn enqueue_hints_from_submit_params(params: &SubmitTaskParams) -> Option<Tas
         chat_session_id: params.chat_session_id.clone(),
         project_id: None,
         repository_id: None,
+        repo_root: None,
     })
 }
 
@@ -258,11 +251,17 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
     let posture_session = normalized_session_id
         .as_deref()
         .or(params.chat_session_id.as_deref());
+    let caller_is_human =
+        crate::caller_role::CallerOrigin::resolve(crate::floor_gate::in_agent_origin())
+            .is_authenticated_human();
+    let explicit_oversight = params.oversight_level.clone();
     let mut active_posture = crate::chat_tools::chat::message::load_persisted_session_chat_posture(
         state,
         posture_session,
     )
     .await;
+    let persisted_oversight_before_merge = active_posture.oversight_level.clone();
+    let persisted_risk_before_merge = active_posture.risk.clone();
     let mut posture_updated = false;
     macro_rules! merge_submit_posture {
         ($field:ident) => {
@@ -283,7 +282,46 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
     merge_submit_posture!(oversight_level);
     merge_submit_posture!(kb_scope);
     merge_submit_posture!(grounding_check_enabled);
-    if posture_updated {
+    if let Some(sid) = posture_session.map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(persisted_lvl) = persisted_oversight_before_merge
+            .as_deref()
+            .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+        {
+            let reg_arc = state.orchestrator.oversight_registry_handle();
+            let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+            let current = g.get_session_level(Some(sid));
+            if persisted_lvl > current {
+                let _ = g.set_session_level(Some(sid), persisted_lvl, true, false);
+            }
+        }
+        if let Some(lvl) = explicit_oversight
+            .as_deref()
+            .and_then(vox_orchestrator::oversight::OversightLevel::from_id)
+        {
+            let reg_arc = state.orchestrator.oversight_registry_handle();
+            let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+            match g.set_session_level(
+                Some(sid),
+                lvl,
+                caller_is_human,
+                crate::floor_gate::in_agent_origin(),
+            ) {
+                Ok(pol) => params.oversight_level = Some(pol.level.id().to_string()),
+                Err(_) => {
+                    let live = g.get_session_level(Some(sid));
+                    params.oversight_level = Some(live.id().to_string());
+                }
+            }
+        }
+    }
+    if !caller_is_human
+        && persisted_risk_before_merge
+            .as_deref()
+            .is_some_and(|r| r.trim().eq_ignore_ascii_case("low"))
+    {
+        params.risk = Some("low".to_string());
+    }
+    if caller_is_human && posture_updated {
         crate::chat_tools::chat::message::persist_session_chat_posture(
             state,
             posture_session,
@@ -461,25 +499,13 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
         }
     }
 
-    if state.orchestrator_config.attention_enabled {
+    let (live_attention_enabled, _, live_interrupt_cost_ms) = state.live_attention_config();
+    if live_attention_enabled {
         let bm = state.orchestrator.budget_manager_handle();
         let att_snap = {
             let g = vox_orchestrator::sync_lock::rw_read(&*bm);
             g.attention_snapshot()
         };
-        if let vox_orchestrator::GateResult::AttentionExhausted { message, .. } =
-            vox_orchestrator::BudgetGate::check_attention_snapshot(
-                &att_snap,
-                &state.orchestrator_config,
-            )
-        {
-            return ToolResult::<SubmitTaskResponse>::err_with_remediation(
-                message,
-                "Resolve open clarifications or raise VOX_ORCHESTRATOR_ATTENTION_BUDGET_MS / disable VOX_ORCHESTRATOR_ATTENTION_ENABLED for shadow mode.",
-            )
-            .to_json();
-        }
-
         let write_file_count = params
             .files
             .iter()
@@ -490,10 +516,11 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             Some("background") => TaskPriority::Background,
             _ => TaskPriority::Normal,
         };
-        let backlog = crate::attention_policy::pending_backlog_for_session(
+        let backlog = crate::attention_policy::pending_backlog_for_session_async(
             state,
             normalized_session_id.as_deref(),
-        );
+        )
+        .await;
         let trust =
             crate::attention_policy::trust_for_session(state, normalized_session_id.as_deref());
         let signals = crate::attention_policy::task_submit_signals(
@@ -502,7 +529,7 @@ pub async fn submit_task(state: &ServerState, params: SubmitTaskParams) -> Strin
             submit_priority,
             backlog,
             trust,
-            state.orchestrator_config.attention_interrupt_cost_ms,
+            live_interrupt_cost_ms,
         );
         let decision = crate::attention_policy::evaluate_with_state(state, &signals, &att_snap);
         match decision {

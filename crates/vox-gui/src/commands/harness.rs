@@ -28,6 +28,8 @@ fn build_git_diff_args(
     path: Option<String>,
     project_id: Option<String>,
     repository_id: Option<String>,
+    repo_root: Option<String>,
+    task_id: Option<String>,
 ) -> serde_json::Map<String, Value> {
     let mut args = serde_json::Map::new();
     if let Some(p) = path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
@@ -44,6 +46,18 @@ fn build_git_diff_args(
         .filter(|s| !s.is_empty())
     {
         args.insert("repository_id".to_string(), Value::String(rid));
+    }
+    if let Some(rr) = repo_root
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        args.insert("repo_root".to_string(), Value::String(rr));
+    }
+    if let Some(tid) = task_id
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    {
+        args.insert("task_id".to_string(), Value::String(tid));
     }
     args
 }
@@ -74,11 +88,11 @@ pub async fn get_task_diff(
     project_id: Option<String>,
     repository_id: Option<String>,
     repo_root: Option<String>,
+    task_id: Option<String>,
     daemon: tauri::State<'_, Arc<crate::commands::daemon::PersistentDaemon>>,
 ) -> Result<String, String> {
-    let _ = repo_root;
     let addr = daemon.ensure().await?;
-    let args = build_git_diff_args(path, project_id, repository_id);
+    let args = build_git_diff_args(path, project_id, repository_id, repo_root, task_id);
     let client = match daemon.token().await {
         Some(token) => OrchDaemonClient::with_token(addr, token),
         None => OrchDaemonClient::new(addr),
@@ -200,12 +214,15 @@ mod tests {
             Some("  src/lib.rs  ".into()),
             Some("  proj-1  ".into()),
             Some("  repo-2  ".into()),
+            Some("  /tmp/repo-2  ".into()),
+            None,
         );
         assert_eq!(args["path"], "src/lib.rs");
         assert_eq!(args["project_id"], "proj-1");
         assert_eq!(args["repository_id"], "repo-2");
+        assert_eq!(args["repo_root"], "/tmp/repo-2");
 
-        let empty = build_git_diff_args(Some(" ".into()), Some("".into()), None);
+        let empty = build_git_diff_args(Some(" ".into()), Some("".into()), None, None, None);
         assert!(empty.is_empty());
     }
 
@@ -279,5 +296,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn build_git_diff_args_includes_trimmed_task_id() {
+        let args = build_git_diff_args(
+            None,
+            Some("proj-a".into()),
+            Some("repo-a".into()),
+            None,
+            Some(" 42 ".into()),
+        );
+        assert_eq!(args.get("task_id"), Some(&Value::String("42".into())));
+        assert_eq!(
+            args.get("project_id"),
+            Some(&Value::String("proj-a".into()))
+        );
+        let blank = build_git_diff_args(None, None, None, None, Some("   ".into()));
+        assert!(!blank.contains_key("task_id"));
     }
 }

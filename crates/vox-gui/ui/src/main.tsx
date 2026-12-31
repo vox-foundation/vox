@@ -7,6 +7,7 @@ import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { installConsoleBridge } from './lib/consoleBridge'
 import { LanguageProvider } from './hooks/useLanguage'
+import { LocaleProvider, initLocaleOnBoot } from './lib/i18n/localeController'
 import { applyTheme } from './lib/theme'
 import { voxTransport } from './transport'
 import { backendAvailable, installBackendUnavailableRejectionFilter } from './lib/backendGuard'
@@ -47,18 +48,22 @@ voxTransport
   .then((theme) => applyTheme(theme))
   .catch(() => applyTheme('arcane'))
 
+initLocaleOnBoot()
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <LanguageProvider>
-        <QueryClientProvider client={queryClient}>
-          <BackendStatusProvider>
-            <AccountsProvider>
-              <App />
-            </AccountsProvider>
-          </BackendStatusProvider>
-        </QueryClientProvider>
-      </LanguageProvider>
+      <LocaleProvider>
+        <LanguageProvider>
+          <QueryClientProvider client={queryClient}>
+            <BackendStatusProvider>
+              <AccountsProvider>
+                <App />
+              </AccountsProvider>
+            </BackendStatusProvider>
+          </QueryClientProvider>
+        </LanguageProvider>
+      </LocaleProvider>
     </ErrorBoundary>
   </React.StrictMode>,
 )

@@ -137,3 +137,74 @@ fn semantic_fs_discover_ranks_paths_by_intent_tokens() {
         "{hits:?}"
     );
 }
+
+#[tokio::test]
+async fn memory_store_and_recall_isolate_by_effective_project_scope() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let repo_a = tmp.path().join("repo-a");
+    let repo_b = tmp.path().join("repo-b");
+    fs::create_dir_all(repo_a.join(".git")).expect("repo-a git");
+    fs::create_dir_all(repo_b.join(".git")).expect("repo-b git");
+    let state = ServerState::new_test().await;
+    let eff_a = crate::effective_repo::EffectiveRepoContext {
+        project_id: Some("proj-a".into()),
+        repository_id: "repo-a".into(),
+        repo_root: repo_a.clone(),
+        access_mode: vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+        scoped_instructions: String::new(),
+        pinned_kb_shards: Vec::new(),
+    };
+    let eff_b = crate::effective_repo::EffectiveRepoContext {
+        project_id: Some("proj-b".into()),
+        repository_id: "repo-b".into(),
+        repo_root: repo_b.clone(),
+        access_mode: vox_orchestrator_types::project_capsule::CapsuleRepoMode::WorkspaceIsolated,
+        scoped_instructions: String::new(),
+        pinned_kb_shards: Vec::new(),
+    };
+    crate::effective_repo::CURRENT_EFFECTIVE_REPO
+        .scope(eff_a, async {
+            let stored = super::memory_store(
+                &state,
+                super::MemoryStoreParams {
+                    agent_id: 0,
+                    key: "build_rule".into(),
+                    value: "alpha-nextest".into(),
+                    relations: None,
+                    media_url: None,
+                    media_type: None,
+                },
+            )
+            .await;
+            let v: serde_json::Value = serde_json::from_str(&stored).expect("json");
+            assert_eq!(v["success"], true, "{stored}");
+            assert!(repo_a.join(".vox/memory/MEMORY.md").is_file());
+            let recalled = super::memory_recall(
+                &state,
+                super::MemoryRecallParams {
+                    key: "build_rule".into(),
+                },
+            )
+            .await;
+            let rv: serde_json::Value = serde_json::from_str(&recalled).expect("json");
+            assert_eq!(rv["success"], true, "{recalled}");
+            assert_eq!(rv["data"], "alpha-nextest");
+        })
+        .await;
+    crate::effective_repo::CURRENT_EFFECTIVE_REPO
+        .scope(eff_b, async {
+            let recalled = super::memory_recall(
+                &state,
+                super::MemoryRecallParams {
+                    key: "build_rule".into(),
+                },
+            )
+            .await;
+            let rv: serde_json::Value = serde_json::from_str(&recalled).expect("json");
+            assert_eq!(
+                rv["success"], false,
+                "proj-b must not read proj-a fact: {recalled}"
+            );
+        })
+        .await;
+}

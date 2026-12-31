@@ -1,5 +1,87 @@
 use super::*;
 
+/// RAII guard that marks a streaming turn complete (`resumable_streams` + `TurnStreamEventKind::Finish`)
+/// only when `run_agent_turn` actually exits, preventing premature `Finish` events before
+/// intra-turn continuations (refusal retries, stop hooks, anti-pester auto-replies).
+pub(super) struct StreamTurnFinalizer<'a> {
+    state: &'a ServerState,
+    session_key: String,
+    finished: bool,
+}
+
+impl<'a> StreamTurnFinalizer<'a> {
+    pub(super) fn new(state: &'a ServerState, session_id: Option<&str>) -> Self {
+        let session_key = session_id
+            .filter(|s| !s.is_empty())
+            .unwrap_or("default")
+            .to_string();
+        Self {
+            state,
+            session_key,
+            finished: false,
+        }
+    }
+
+    pub(super) fn finish(mut self, reason: &str) {
+        self.finalize_inner(reason);
+    }
+
+    fn finalize_inner(&mut self, reason: &str) {
+        if self.finished {
+            return;
+        }
+        self.finished = true;
+        if let Some((_, completed)) = self
+            .state
+            .resumable_streams
+            .lock()
+            .get_mut(&self.session_key)
+        {
+            *completed = true;
+        }
+        let mut reg = self.state.resumable_stream_registry.lock();
+        if reg.is_generating(&self.session_key) {
+            reg.append_chunk(
+                &self.session_key,
+                vox_orchestrator::models::spec::TurnStreamEventKind::Finish {
+                    reason: reason.to_string(),
+                },
+                String::new(),
+            );
+        }
+    }
+}
+
+impl Drop for StreamTurnFinalizer<'_> {
+    fn drop(&mut self) {
+        self.finalize_inner("error");
+    }
+}
+
+/// Clear any intermediate streamed assistant buffer before re-entering the LLM loop
+/// on an intra-turn continuation so `resumable_streams` matches the final answer.
+pub(super) fn reset_resumable_stream_for_continuation(
+    state: &ServerState,
+    session_id: Option<&str>,
+) {
+    let session_key = session_id
+        .filter(|s| !s.is_empty())
+        .unwrap_or("default")
+        .to_string();
+    {
+        let mut streams = state.resumable_streams.lock();
+        let entry = streams
+            .entry(session_key.clone())
+            .or_insert_with(|| (String::new(), false));
+        entry.0.clear();
+        entry.1 = false;
+    }
+    state
+        .resumable_stream_registry
+        .lock()
+        .clear_text_for_continuation(&session_key);
+}
+
 /// Stream one iteration's model call via [`llm_stream_events_activity`],
 /// parsing both `delta.content` and `delta.tool_calls` in a single HTTP pass,
 /// enforcing `vox_llm_egress::RepetitionGuard` (`vox_crypto::fast_hash`) to abort
@@ -30,21 +112,25 @@ pub(super) async fn stream_final_answer(
         .filter(|s| !s.is_empty())
         .unwrap_or("default")
         .to_string();
+    let is_new_turn = !state
+        .resumable_stream_registry
+        .lock()
+        .is_generating(&stream_session_key);
     {
         let mut streams = state.resumable_streams.lock();
         let entry = streams
             .entry(stream_session_key.clone())
             .or_insert_with(|| (String::new(), false));
+        if is_new_turn {
+            entry.0.clear();
+        }
         entry.1 = false;
     }
-    {
-        let mut reg = state.resumable_stream_registry.lock();
-        if !reg.is_generating(&stream_session_key) {
-            reg.start_turn(
-                stream_session_key.clone(),
-                format!("run-{}", crate::chat_tools::now_ts()),
-            );
-        }
+    if is_new_turn {
+        state.resumable_stream_registry.lock().start_turn(
+            stream_session_key.clone(),
+            format!("run-{}", crate::chat_tools::now_ts()),
+        );
     }
     let mut repetition_guard = vox_actor_runtime::llm::RepetitionGuard::new();
     #[derive(Default)]
@@ -182,18 +268,6 @@ pub(super) async fn stream_final_answer(
 
     if content.trim().is_empty() && assembled_tool_calls.is_empty() {
         return None;
-    }
-    if let Some((_, completed)) = state.resumable_streams.lock().get_mut(&stream_session_key) {
-        *completed = assembled_tool_calls.is_empty();
-    }
-    if assembled_tool_calls.is_empty() {
-        state.resumable_stream_registry.lock().append_chunk(
-            &stream_session_key,
-            vox_orchestrator::models::spec::TurnStreamEventKind::Finish {
-                reason: "stop".to_string(),
-            },
-            String::new(),
-        );
     }
 
     let latency_ms = start.elapsed().as_millis() as u64;

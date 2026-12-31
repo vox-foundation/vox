@@ -207,6 +207,9 @@ async fn lease_gated_submit_holds_then_completes_via_populi_result_poll() {
         result: None,
         error: Some("remote execution failed (test)".to_string()),
         task_id: Some(tid.0),
+        fencing_epoch: None,
+        lease_id: None,
+        worker_node_id: None,
     })
     .expect("serialize remote result");
     http.relay_a2a(&vox_populi::transport::A2ADeliverRequest {
@@ -486,6 +489,7 @@ async fn remote_worker_tick_once_seeds_context_and_attaches_socrates_when_task_a
         populi_scope_id: None,
         submitted_unix_ms: Some(crate::types::now_unix_ms()),
         exec_lease_id: Some("orchestrator-lease".to_string()),
+        fencing_epoch: None,
         campaign_id: None,
         artifact_refs_json: None,
         session_id: Some(sid.to_string()),
@@ -617,6 +621,7 @@ async fn remote_worker_tick_once_accepts_object_context_envelope_payload() {
         populi_scope_id: None,
         submitted_unix_ms: Some(crate::types::now_unix_ms()),
         exec_lease_id: Some("orchestrator-lease".to_string()),
+        fencing_epoch: None,
         campaign_id: None,
         artifact_refs_json: None,
         session_id: Some(sid.to_string()),
@@ -1145,6 +1150,9 @@ async fn remote_result_poll_respects_max_messages_per_poll() {
             result: None,
             error: Some("fail".to_string()),
             task_id: Some(tid.0),
+            fencing_epoch: None,
+            lease_id: None,
+            worker_node_id: None,
         })
         .expect("serialize");
         http.relay_a2a(&vox_populi::transport::A2ADeliverRequest {
@@ -1507,6 +1515,7 @@ async fn vram_admission_rejects_oversized_task_and_falls_back_to_local_queue() {
         privacy_class: None,
         loaded_llm_models: None,
         maintenance: None,
+        paused: None,
         maintenance_until_unix_ms: None,
         provider: None,
         gpu_vram_total_mb: None,
@@ -1526,6 +1535,8 @@ async fn vram_admission_rejects_oversized_task_and_falls_back_to_local_queue() {
         host_triple: None,
         cpu_usage_pct: None,
         memory_free_bytes: None,
+        disk_free_mb: None,
+        packet_loss_pct: None,
         owner_vox_user_id: None,
         advertised_models: None,
         donation_policy: None,
@@ -1645,6 +1656,7 @@ async fn vram_admission_allows_task_when_node_meets_requirement() {
         privacy_class: None,
         loaded_llm_models: None,
         maintenance: None,
+        paused: None,
         maintenance_until_unix_ms: None,
         provider: None,
         gpu_vram_total_mb: None,
@@ -1664,6 +1676,8 @@ async fn vram_admission_allows_task_when_node_meets_requirement() {
         host_triple: None,
         cpu_usage_pct: None,
         memory_free_bytes: None,
+        disk_free_mb: None,
+        packet_loss_pct: None,
         owner_vox_user_id: None,
         advertised_models: None,
         donation_policy: None,

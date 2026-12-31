@@ -230,6 +230,27 @@ paths:
         "404":
           description: Unknown node id
 
+  /v1/populi/admin/pause:
+    post:
+      summary: Pause or resume scheduling for a node (mesh/admin bearer only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPauseRequest"
+      responses:
+        "204":
+          description: Updated
+        "401":
+          description: Unauthorized
+        "403":
+          description: Insufficient role
+        "404":
+          description: Unknown node id
+
   /v1/populi/admin/exec-lease/revoke:
     post:
       summary: Remove a remote execution lease by lease_id (operator; mesh/admin bearer only)
@@ -618,6 +639,15 @@ components:
         quarantined:
           type: boolean
 
+    AdminPauseRequest:
+      type: object
+      required: [node_id, paused]
+      properties:
+        node_id:
+          type: string
+        paused:
+          type: boolean
+
     AdminMaintenanceRequest:
       type: object
       required: [node_id, maintenance]
@@ -749,6 +779,20 @@ components:
           type: boolean
           nullable: true
           description: When true, server rejects new A2A claims for this node
+        paused:
+          type: boolean
+          nullable: true
+          description: When true, scheduler skips this node for new dispatches and A2A claims
+        disk_free_mb:
+          type: integer
+          format: int64
+          nullable: true
+          description: Free disk space reported by host telemetry (MB)
+        packet_loss_pct:
+          type: number
+          format: float
+          nullable: true
+          description: Estimated packet loss percentage reported by peer probe
 
     PopuliRegistryFile:
       type: object

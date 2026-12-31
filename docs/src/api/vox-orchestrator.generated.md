@@ -235,10 +235,15 @@ Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/men
 | `secretary` | — |
 | `command_output_hub` | Dedicated `CommandOutputHub` & `\r` terminal progress-bar normalization. |
 | `concilium_watchdog` | Deterministic zero-token Rust watchdog for Vox Concilium (`CONC-04`). |
+| `conflict_workflow` | Sibling workspace auto-rebase, stale recovery, and two-tab conflict tasks (`COORD-04..05`). |
 | `context_sanitizer` | Reasoning tag parser (`<think>`, `<thinking>`, `<reason>`, `<reasoning>`), `<WebSearch>` compactor & prompt-token sanitizer. |
+| `cross_repo_stack` | Atomic multi-repo Bookmark Firewall promotion & coordinated `op restore` (`CAPSULE-04`, `DDD-P9`). |
 | `guest_share` | Host-moderated Live Guest Share (`GuestShareService` & `GuestShareDecider`). |
 | `id_allocator` | Deterministic Entity ID Allocator (`VoxIdAllocatorV2` — `{ allocate, derive }`). |
+| `pity_dispatcher` | Unified multi-source Pity-Timer + VRAM model-affinity scheduler dispatcher (`SCHED-01..06`). |
+| `project_coordinator` | Multi-repo Project Capsule coordinator & manifest conversion boundary (`CAPSULE-03`, `CDX-04`). |
 | `thread_run_queue` | Per-thread run queue, mid-turn `promote_to_steer`, `LimitRecoveryState` & `awaited: bool` settlement. |
+| `vcs_bridge` | Thin VCS facade wrapping `vox_vcs` without leaking a direct crate edge into `vox-cli`. |
 | `wire_compat` | Forward-compatible discriminated union envelope (`ForwardCompatibleEnvelope<T>`). |
 | `wire_compression` | Wire Snapshot & Event Stream Compression (`WireIdTableInterner`, `LiveBodyDeduper`, and `omit_idle_subagents`). |
 

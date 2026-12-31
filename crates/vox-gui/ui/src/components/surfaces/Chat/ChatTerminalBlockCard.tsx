@@ -173,7 +173,9 @@ export function ChatTerminalBlockCard({
 
   const handlePromoteBg = () => {
     if (sessionId && blockId !== null && typeof transport.termSessionPromoteBg === 'function') {
-      void transport.termSessionPromoteBg(sessionId, blockId).catch(() => {});
+      void transport.termSessionPromoteBg(sessionId, blockId).catch((err: unknown) => {
+        console.warn('ChatTerminalBlockCard: termSessionPromoteBg failed', err);
+      });
     }
   };
   const handleOpenConsole = () => openTerminalInConsole({ sessionId, blockId, onNavigate, onOpenConsole });

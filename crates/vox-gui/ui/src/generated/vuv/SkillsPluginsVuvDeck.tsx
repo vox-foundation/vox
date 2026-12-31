@@ -10,34 +10,41 @@ export interface SkillsPluginsVuvDeckProps {
   title: string;
   subtitle: string;
   wax_seal: string;
+  skills_label: string;
+  skills_purpose: string;
   skills_value: string;
   skills_ratio: number;
   skills_hint: string;
   skills_active: boolean;
+  plugins_label: string;
+  plugins_purpose: string;
   plugins_value: string;
   plugins_ratio: number;
   plugins_hint: string;
   plugins_active: boolean;
+  discovered_label: string;
+  discovered_purpose: string;
   discovered_value: string;
   discovered_ratio: number;
   discovered_hint: string;
   discovered_active: boolean;
+  cli_aria_label: string;
   cli_command: string;
   on_filter_skills: () => void;
   on_filter_plugins: () => void;
   on_toggle_discovered: () => void;
 }
 
-export function SkillsPluginsVuvDeck({ domain_tag, title, subtitle, wax_seal, skills_value, skills_ratio, skills_hint, skills_active, plugins_value, plugins_ratio, plugins_hint, plugins_active, discovered_value, discovered_ratio, discovered_hint, discovered_active, cli_command, on_filter_skills, on_filter_plugins, on_toggle_discovered }: SkillsPluginsVuvDeckProps): React.ReactElement {
+export function SkillsPluginsVuvDeck({ domain_tag, title, subtitle, wax_seal, skills_label, skills_purpose, skills_value, skills_ratio, skills_hint, skills_active, plugins_label, plugins_purpose, plugins_value, plugins_ratio, plugins_hint, plugins_active, discovered_label, discovered_purpose, discovered_value, discovered_ratio, discovered_hint, discovered_active, cli_aria_label, cli_command, on_filter_skills, on_filter_plugins, on_toggle_discovered }: SkillsPluginsVuvDeckProps): React.ReactElement {
   return (
     <div className={["flex", "flex-col", "gap-2"].filter(Boolean).join(" ")}>
       <RomanSurfaceHeader domainTag={domain_tag} subtitle={subtitle} title={title} waxSealBadge={wax_seal} />
       <div className={["flex", "flex-row", "items-center", "justify-center", "flex-wrap", "gap-2"].filter(Boolean).join(" ")}>
         <CommandWorkspaceNav activeView={"skills"} />
-        <RomanBrassGauge actionHint={skills_hint} active={skills_active} label={"Skills"} onClick={on_filter_skills} purpose={"Installed SKILL.md agent tool bundles"} ratio={skills_ratio} tone={"gold"} valueText={skills_value} />
-        <RomanBrassGauge actionHint={plugins_hint} active={plugins_active} label={"Plugins"} onClick={on_filter_plugins} purpose={"Active compiled and script plugin extensions"} ratio={plugins_ratio} tone={"emerald"} valueText={plugins_value} />
-        <RomanBrassGauge actionHint={discovered_hint} active={discovered_active} label={"Discovered"} onClick={on_toggle_discovered} purpose={"Active SKILL.md roots out of discovered workspace and user directories"} ratio={discovered_ratio} tone={"gold"} valueText={discovered_value} />
-        <div aria-label={"Skills registry CLI command"} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
+        <RomanBrassGauge actionHint={skills_hint} active={skills_active} label={skills_label} onClick={on_filter_skills} purpose={skills_purpose} ratio={skills_ratio} tone={"gold"} valueText={skills_value} />
+        <RomanBrassGauge actionHint={plugins_hint} active={plugins_active} label={plugins_label} onClick={on_filter_plugins} purpose={plugins_purpose} ratio={plugins_ratio} tone={"emerald"} valueText={plugins_value} />
+        <RomanBrassGauge actionHint={discovered_hint} active={discovered_active} label={discovered_label} onClick={on_toggle_discovered} purpose={discovered_purpose} ratio={discovered_ratio} tone={"gold"} valueText={discovered_value} />
+        <div aria-label={cli_aria_label} className={["vox-terminal-well", "rounded-lg", "border", "bg-zinc-950", "text-zinc-100", "font-mono", "text-xs", "px-3", "py-1.5"].filter(Boolean).join(" ")} data-terminal-mono={"true"} data-terminal-well={"true"} role={"region"}>
           <p className={"text-xs"}>
             {cli_command}
           </p>

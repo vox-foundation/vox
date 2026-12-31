@@ -88,7 +88,7 @@
         "id": "orchestrator",
         "label": "Orchestrator & agents",
         "cli": 40,
-        "mcp": 84,
+        "mcp": 87,
         "surfaces": 4
       },
       {
@@ -123,7 +123,7 @@
         "id": "gui",
         "label": "GUI",
         "cli": 16,
-        "mcp": 9,
+        "mcp": 11,
         "surfaces": 7
       },
       {
@@ -158,7 +158,7 @@
         "id": "runtime",
         "label": "Runtime & scripts",
         "cli": 15,
-        "mcp": 2,
+        "mcp": 4,
         "surfaces": 2
       },
       {
@@ -193,7 +193,7 @@
         "id": "platform",
         "label": "Platform (other)",
         "cli": 62,
-        "mcp": 151,
+        "mcp": 160,
         "surfaces": 3
       }
     ]

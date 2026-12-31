@@ -1,0 +1,26 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "workstream": "reality-and-ddd-closure-v130",
+  "milestone": "v13.0 — Full-Repository Reality Audit, Anti-Laziness Gate Closure & End-to-End Feature Build-Out",
+  "status": "planning",
+  "created_at": "2026-12-29T21:58:00Z",
+  "updated_at": "2026-12-29T21:58:00Z",
+  "phases": [
+    { "number": 735, "name": "Deep Anti-Laziness Scanners & Shrink-Only CI Ratchet", "status": "pending" },
+    { "number": 736, "name": "Security, Hermetic Vaults, Crypto & HITL Integrity", "status": "pending" },
+    { "number": 737, "name": "Compiler, Codegen, Runtime & Constrained Decoding", "status": "pending" },
+    { "number": 738, "name": "Orchestrator, Single-Funnel LLM Egress & Live jj/Pity/MCP", "status": "pending" },
+    { "number": 739, "name": "MENS ML, Real Eval, Serving, Oratio STT & Plugins", "status": "pending" },
+    { "number": 740, "name": "DB Sync, Out-of-Core Neural Embeddings, Honest Scientia & Gamify", "status": "pending" },
+    { "number": 741, "name": "Vox Axis Desktop/Remote GUI, Stateful VUV & Real-Backend Playwright E2E", "status": "pending" },
+    { "number": 742, "name": "Scriptorium Terminal, CLI Surfaces & voxup Distribution", "status": "pending" },
+    { "number": 743, "name": "Docs Pipeline Truth, Live VoxPlayground & 7-Locale L10n", "status": "pending" },
+    { "number": 744, "name": "DDD Full-Repo Re-Audit, Mutation Proofs & Zero-Ratchet Closure", "status": "pending" }
+  ],
+  "next": {
+    "command": "/gsd-plan-phase 735 --ws reality-and-ddd-closure-v130",
+    "label": "Plan Phase 735 (Stage 1)",
+    "reason": "Two-cycle DDD audit and milestone initialization complete"
+  }
+}

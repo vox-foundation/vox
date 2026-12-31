@@ -400,36 +400,46 @@ pub fn builtin_hover_markdown_in_line(line: &str, word: &str) -> Option<String> 
     }
 }
 
+/// Format the localized heading line for a builtin hover card via `vox_foundation::l10n`.
+#[must_use]
+pub fn format_lsp_hover_heading(word: &str) -> String {
+    let locale = vox_foundation::l10n::current_locale_from_env(false, false, false);
+    vox_foundation::l10n::t(
+        vox_foundation::l10n::Namespace::Lsp,
+        locale,
+        "lsp.hover.vox_symbol",
+        &[("symbol", word)],
+    )
+}
+
 /// Short markdown hovers for selected builtins (Oratio, HTTP, stdlib).
 #[must_use]
 pub fn builtin_hover_markdown(word: &str) -> Option<String> {
-    match word {
-        "Speech" => Some(
+    let body = match word {
+        "Speech" => {
             "**Speech** — Oratio (Candle Whisper, pure Rust). \
              `Speech.transcribe(path: str) → Result[str]` returns **refined** transcript text. \
              Rust codegen uses `vox-speech`; TS/browser cannot call it directly."
-                .to_string(),
-        ),
-        "transcribe" => Some(
+        }
+        "transcribe" => {
             "**transcribe** — On `Speech`, runs STT via **Vox Oratio** (HF Candle). \
              Server/Rust only; in TS use `@server` or `POST /api/audio/transcribe` — see repo **`examples/oratio/codexAudioTranscribe.ts`**."
-                .to_string(),
-        ),
-        "HTTP" => Some(
+        }
+        "HTTP" => {
             "**HTTP** — builtin client module: `get` / `post` / `put` / `delete` (paths return `Result[Response]`)."
-                .to_string(),
-        ),
-        "OpenClaw" => Some(
+        }
+        "OpenClaw" => {
             "**OpenClaw** — builtin gateway module (WS-first): \
              `list_skills()`, `call(method, params_json)`, `subscribe(domain)`, \
              `unsubscribe(domain)`, `notify(domain, message)`."
-                .to_string(),
-        ),
-        "print" => Some("**print** — `print(value: str) → Unit`.".to_string()),
-        "len" => Some("**len** — length of a collection.".to_string()),
-        "ret" => Some("**DEPRECATED**: use `return` instead. `ret` will be removed in a future version.".to_string()),
-        _ => None,
-    }
+        }
+        "print" => "**print** — `print(value: str) → Unit`.",
+        "len" => "**len** — length of a collection.",
+        "ret" => "**DEPRECATED**: use `return` instead. `ret` will be removed in a future version.",
+        _ => return None,
+    };
+    let heading = format_lsp_hover_heading(word);
+    Some(format!("{heading}\n\n{body}"))
 }
 
 #[cfg(test)]
@@ -441,6 +451,11 @@ mod tests {
     fn word_at_position_finds_ident() {
         let t = "fn demo():\n    Speech.transcribe(p)\n";
         assert_eq!(word_at_position(t, 1, 4).as_deref(), Some("Speech"));
+    }
+
+    #[test]
+    fn format_lsp_hover_heading_preserves_symbol() {
+        assert_eq!(format_lsp_hover_heading("Speech"), "Vox symbol `Speech`");
     }
 
     #[test]

@@ -20,6 +20,7 @@ pub mod research_stream;
 pub mod scientia;
 pub mod scientia_studio;
 pub mod search;
+pub mod workflow_and_runs;
 
 use std::sync::Arc;
 

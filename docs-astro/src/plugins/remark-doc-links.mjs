@@ -39,6 +39,15 @@ export function rewriteImageUrl(url, fromFile, ctx) {
 
   const fromDir = dirname(fromFile);
   let absTarget = resolve(fromDir, decodedPath);
+  const relFromI18nImg = relative(resolve(ctx.repoRoot, 'docs/i18n'), fromFile).replace(/\\/g, '/');
+  const i18nImgParts = !relFromI18nImg.startsWith('..') && !isAbsolute(relFromI18nImg) ? relFromI18nImg.split('/') : null;
+  if (i18nImgParts && i18nImgParts.length > 1 && !existsSync(absTarget)) {
+    const englishFromFile = resolve(ctx.docsSrc, i18nImgParts.slice(1).join('/'));
+    const fallbackTarget = resolve(dirname(englishFromFile), decodedPath);
+    if (existsSync(fallbackTarget)) {
+      absTarget = fallbackTarget;
+    }
+  }
   if (!existsSync(absTarget)) {
     const ext = extname(absTarget).toLowerCase();
     if (ext === '.md') {
@@ -119,6 +128,19 @@ export function resolveDocLink(url, fromFile, ctx) {
   const fromDir = dirname(fromFile);
   let absTarget = resolve(fromDir, decodedPath);
 
+  // For localized pages under docs/i18n/<slug>/, resolve relative links inside that
+  // locale first, then fall back to docs/src/ English targets rather than 404 GitHub URLs.
+  const relFromI18n = relative(resolve(ctx.repoRoot, 'docs/i18n'), fromFile).replace(/\\/g, '/');
+  const i18nParts = !relFromI18n.startsWith('..') && !isAbsolute(relFromI18n) ? relFromI18n.split('/') : null;
+  const activeLocaleSlug = i18nParts && i18nParts.length > 1 ? i18nParts[0] : null;
+  if (activeLocaleSlug && !existsSync(absTarget)) {
+    const englishFromFile = resolve(ctx.docsSrc, i18nParts.slice(1).join('/'));
+    const fallbackTarget = resolve(dirname(englishFromFile), decodedPath);
+    if (existsSync(fallbackTarget)) {
+      absTarget = fallbackTarget;
+    }
+  }
+
   // Check if target escapes repository root before any filesystem probing
   let relToRepo = relative(ctx.repoRoot, absTarget).replace(/\\/g, '/');
   if (relToRepo.startsWith('..') || isAbsolute(relToRepo)) {
@@ -141,6 +163,8 @@ export function resolveDocLink(url, fromFile, ctx) {
 
   const relToDocs = relative(ctx.docsSrc, absTarget).replace(/\\/g, '/');
   const isInsideDocs = !relToDocs.startsWith('..') && !isAbsolute(relToDocs);
+  const relTargetI18n = relative(resolve(ctx.repoRoot, 'docs/i18n'), absTarget).replace(/\\/g, '/');
+  const isInsideI18n = !relTargetI18n.startsWith('..') && !isAbsolute(relTargetI18n);
   const isArchive = relToDocs === 'archive' || relToDocs.startsWith('archive/');
   const isSuperpowers = relToRepo === 'docs/superpowers' || relToRepo.startsWith('docs/superpowers/');
 
@@ -166,6 +190,20 @@ export function resolveDocLink(url, fromFile, ctx) {
 
   const stat = statSync(absTarget);
   const isDir = stat.isDirectory();
+
+  // Localized docs/i18n/<slug>/ Markdown pages -> /<slug>/<docSlug>/
+  if (isInsideI18n && !isDir) {
+    const ext = extname(absTarget).toLowerCase();
+    if (ext === '.md' || ext === '.mdx') {
+      const parts = relTargetI18n.split('/');
+      const targetSlug = parts[0];
+      const innerSlug = docSlug(parts.slice(1).join('/'));
+      let href = innerSlug ? `/${targetSlug}/${innerSlug}/` : `/${targetSlug}/`;
+      if (queryString) href += queryString;
+      if (fragment) href += `#${fragment}`;
+      return { href };
+    }
+  }
 
   // In-docs Markdown pages (excluding archive/)
   if (isInsideDocs && !isArchive && !isSuperpowers) {

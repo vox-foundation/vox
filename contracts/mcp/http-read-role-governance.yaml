@@ -3,6 +3,8 @@ read_role_tools:
   - vox_agy_doctor
   - vox_agy_ledger_digest
   - vox_attention_summary
+  - vox_chat_compaction_get
+  - vox_chat_preview_context_envelope
   - vox_credentials_status
   - vox_exec_time_query
   - vox_feedback_list
@@ -21,6 +23,7 @@ read_role_tools:
   - vox_kb_cite
   - vox_kb_get
   - vox_kb_search
+  - vox_mesh_discover_peers
   - vox_mesh_nodes
   - vox_mesh_queue_stats
   - vox_orchestrator_persistence_outbox_lifecycle
@@ -49,4 +52,6 @@ read_role_tools:
   - vox_validate_diagram
   - vox_validate_mermaid
   - vox_validate_vuv
+  - vox_workflow_inspect
+  - vox_workflow_list
   - vox_workspace_modules

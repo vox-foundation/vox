@@ -64,6 +64,7 @@ pub const SKIP_DIR_NAMES: &[&str] = &[
     "dist",
     "build",
     "__pycache__",
+    "i18n",
 ];
 
 pub const INVENTORY_DESCRIPTION: &str = "Per-file comment/doc counts for LLM batch targeting. Rust: lines_triple_slash=///, lines_inner_doc=//!, lines_plain_comment=// excluding doc. Markdown: lines_total=all lines; lines_other_doc_signal=# heading count. hotspot_tier: 1=plan-listed path, 2=high-density heuristic, 0=other. symbol_hints (schema v3): plan-hotspot Rust only; /// or //! linked to next item; containing_symbol, doc_preview, comment_type, quality_tag (mechanical|operational|section_divider|user_help|narrative|ssot_sensitive).";

@@ -2,7 +2,7 @@ extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, w
 extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
 extern component CommandWorkspaceNav(activeView: str) = "../../components/layout/CommandWorkspaceNav"
 
-component SkillsPluginsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, skills_value: str, skills_ratio: float, skills_hint: str, skills_active: bool, plugins_value: str, plugins_ratio: float, plugins_hint: str, plugins_active: bool, discovered_value: str, discovered_ratio: float, discovered_hint: str, discovered_active: bool, cli_command: str, on_filter_skills: fn() to Unit, on_filter_plugins: fn() to Unit, on_toggle_discovered: fn() to Unit) {
+component SkillsPluginsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, skills_label: str, skills_purpose: str, skills_value: str, skills_ratio: float, skills_hint: str, skills_active: bool, plugins_label: str, plugins_purpose: str, plugins_value: str, plugins_ratio: float, plugins_hint: str, plugins_active: bool, discovered_label: str, discovered_purpose: str, discovered_value: str, discovered_ratio: float, discovered_hint: str, discovered_active: bool, cli_aria_label: str, cli_command: str, on_filter_skills: fn() to Unit, on_filter_plugins: fn() to Unit, on_toggle_discovered: fn() to Unit) {
     view: column(gap="2") {
         RomanSurfaceHeader(
             domainTag=domain_tag,
@@ -13,36 +13,36 @@ component SkillsPluginsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_s
         row(gap="2", wrap=true, align="center") {
             CommandWorkspaceNav(activeView="skills")
             RomanBrassGauge(
-                label="Skills",
+                label=skills_label,
                 valueText=skills_value,
                 ratio=skills_ratio,
                 tone="gold",
-                purpose="Installed SKILL.md agent tool bundles",
+                purpose=skills_purpose,
                 actionHint=skills_hint,
                 active=skills_active,
                 onClick=on_filter_skills
             )
             RomanBrassGauge(
-                label="Plugins",
+                label=plugins_label,
                 valueText=plugins_value,
                 ratio=plugins_ratio,
                 tone="emerald",
-                purpose="Active compiled and script plugin extensions",
+                purpose=plugins_purpose,
                 actionHint=plugins_hint,
                 active=plugins_active,
                 onClick=on_filter_plugins
             )
             RomanBrassGauge(
-                label="Discovered",
+                label=discovered_label,
                 valueText=discovered_value,
                 ratio=discovered_ratio,
                 tone="gold",
-                purpose="Active SKILL.md roots out of discovered workspace and user directories",
+                purpose=discovered_purpose,
                 actionHint=discovered_hint,
                 active=discovered_active,
                 onClick=on_toggle_discovered
             )
-            terminal_well(aria_label="Skills registry CLI command") {
+            terminal_well(aria_label=cli_aria_label) {
                 text(size="xs") { cli_command }
             }
         }

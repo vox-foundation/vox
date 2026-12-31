@@ -322,21 +322,32 @@ pub async fn drain_populi_remote_task_results(
                         .filter(|t| t.id == task_id)
                         .and_then(|t| t.populi_remote_delegate.clone())
                 });
-            if let Some(delegate) = delegate.as_ref() {
-                if delegate.idempotency_key != result.idempotency_key {
-                    tracing::debug!(
-                        task_id = tid,
-                        message_id = msg.id,
-                        expected_idempotency = %delegate.idempotency_key,
-                        received_idempotency = %result.idempotency_key,
-                        "populi remote result: stale idempotency for task; acking row"
-                    );
-                    let _ = client
-                        .relay_a2a_ack(&parent_inbox_agent_id.to_string(), msg.id)
-                        .await;
-                    budget = budget.saturating_sub(1);
-                    continue;
-                }
+            let Some(delegate) = delegate.as_ref() else {
+                tracing::debug!(
+                    task_id = tid,
+                    message_id = msg.id,
+                    received_idempotency = %result.idempotency_key,
+                    "populi remote result: task has no active remote delegate (likely fell back locally); fencing stale result and acking row"
+                );
+                let _ = client
+                    .relay_a2a_ack(&parent_inbox_agent_id.to_string(), msg.id)
+                    .await;
+                budget = budget.saturating_sub(1);
+                continue;
+            };
+            if delegate.idempotency_key != result.idempotency_key {
+                tracing::debug!(
+                    task_id = tid,
+                    message_id = msg.id,
+                    expected_idempotency = %delegate.idempotency_key,
+                    received_idempotency = %result.idempotency_key,
+                    "populi remote result: stale idempotency for task; acking row"
+                );
+                let _ = client
+                    .relay_a2a_ack(&parent_inbox_agent_id.to_string(), msg.id)
+                    .await;
+                budget = budget.saturating_sub(1);
+                continue;
             }
             let terminal_res = if result.success {
                 orchestrator

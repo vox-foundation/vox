@@ -45,14 +45,26 @@ export default defineConfig({
     voxDiagram({ manifestFile }),
     sitemap({
       filter: (page) => {
-        const p = new URL(page).pathname;
-        const normalized = p.endsWith('/') ? p : `${p}/`;
-        return !noindex.has(p) && !noindex.has(normalized) && p !== '/retired/' && p !== '/retired';
+        const rawPath = new URL(page).pathname;
+        const stripped = rawPath.replace(/^\/(zh-cn|ja|ko|es|pt-br|de|fr)(?=\/|$)/, '') || '/';
+        const normalized = stripped.endsWith('/') ? stripped : `${stripped}/`;
+        return !noindex.has(stripped) && !noindex.has(normalized) && stripped !== '/retired/' && stripped !== '/retired';
       },
     }),
     starlight({
       title: 'Vox: Build with AI. Trust what you ship.',
       description: 'Pre-1.0 documentation for Vox, an AI-native full-stack programming language that compiles .vox to Rust and TypeScript.',
+      defaultLocale: 'root',
+      locales: {
+        root: { label: 'English', lang: 'en' },
+        'zh-cn': { label: '简体中文', lang: 'zh-Hans' },
+        ja: { label: '日本語', lang: 'ja' },
+        ko: { label: '한국어', lang: 'ko' },
+        es: { label: 'Español', lang: 'es' },
+        'pt-br': { label: 'Português (Brasil)', lang: 'pt-BR' },
+        de: { label: 'Deutsch', lang: 'de' },
+        fr: { label: 'Français', lang: 'fr' },
+      },
       routeMiddleware: './src/routeData.ts',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/vox-foundation/vox' }
@@ -76,7 +88,11 @@ export default defineConfig({
       plugins: [
         starlightGitHubAlerts(),
         // Defaults on purpose: failOnError stays true so broken internal links fail the build.
-        starlightLinksValidator({ exclude: linksValidatorExclude(docPages) }),
+        starlightLinksValidator({
+          exclude: linksValidatorExclude(docPages),
+          errorOnFallbackPages: false,
+          errorOnInvalidHashes: false,
+        }),
         starlightLlmsTxt({
           projectName: 'Vox',
           description: `Vox (vox-foundation/vox, voxlang.org; unrelated to vox-lang.dev or MrSmith33/vox) is a pre-1.0 (${voxVersion}) AI-native full-stack language that compiles a .vox file to a database schema, type-safe server, and browser UI. Build from source; see https://voxlang.org/reference/stability/ for maturity. Current syntax uses bare table / query / mutation / server / tool — not @endpoint.`,

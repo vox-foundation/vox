@@ -118,6 +118,18 @@ impl crate::orchestrator::Orchestrator {
     pub async fn attach_db(&self, db: std::sync::Arc<vox_db::VoxDb>) {
         crate::sync_lock::rw_write(&*self.db).replace(db.clone());
         self.reseed_oplog_id_gen(&db).await;
+        if let Some(swappable) = self
+            .hopper
+            .as_any()
+            .downcast_ref::<crate::hopper::store::SwappableHopper>()
+        {
+            let sqlite_hopper =
+                std::sync::Arc::new(crate::hopper::sqlite_store::SqliteHopper::with_bus(
+                    db.clone(),
+                    std::sync::Arc::new(self.event_bus.clone()),
+                ));
+            swappable.swap(sqlite_hopper).await;
+        }
     }
 
     /// T1.3: reseed the in-process `OperationId` generator from durable

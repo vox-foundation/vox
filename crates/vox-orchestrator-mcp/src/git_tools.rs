@@ -70,6 +70,15 @@ pub(crate) fn validate_git_path_arg(root: &Path, raw: &str) -> Result<String, St
 
 /// Run `git diff` for a file or the whole working tree.
 pub async fn git_diff(state: &ServerState, path: Option<&str>) -> String {
+    git_diff_for_task(state, path, None).await
+}
+
+/// Run `git diff`, optionally narrowed to `path` or to the `write_files` / hopper affinities of `task_id`.
+pub async fn git_diff_for_task(
+    state: &ServerState,
+    path: Option<&str>,
+    task_id: Option<u64>,
+) -> String {
     let cwd = git_cwd(state);
     let mut cmd = tokio::process::// vox-arch-check: allow git-exec
         Command::new("git");
@@ -83,6 +92,87 @@ pub async fn git_diff(state: &ServerState, path: Option<&str>) -> String {
             }
         };
         cmd.arg("--").arg(validated);
+    } else if let Some(tid) = task_id {
+        let eff = crate::effective_repo::active_effective_repo(state);
+        let eff_pid = eff
+            .project_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let eff_rid = eff.repository_id.trim();
+        let scope_matches = |pid: Option<&str>, rid: Option<&str>| -> bool {
+            let p_ok = match (eff_pid, pid.map(str::trim).filter(|s| !s.is_empty())) {
+                (Some(ep), Some(tp)) => ep == tp,
+                (Some(_), None) => false,
+                (None, Some(_)) => false,
+                (None, None) => true,
+            };
+            let r_ok = match rid.map(str::trim).filter(|s| !s.is_empty()) {
+                Some(tr) => eff_rid.is_empty() || tr == eff_rid,
+                None => true,
+            };
+            p_ok && r_ok
+        };
+        let task_opt = state
+            .orchestrator
+            .all_tasks()
+            .into_iter()
+            .find(|t| t.id.0 == tid);
+        let mut candidates: Vec<String> = Vec::new();
+        if let Some(t) = task_opt {
+            if !scope_matches(t.project_id.as_deref(), t.repository_id.as_deref()) {
+                return ToolResult::<String>::err(format!(
+                    "SCOPE_VIOLATION: task {tid} does not belong to active project/repository"
+                ))
+                .to_json();
+            }
+            candidates = t
+                .write_files()
+                .into_iter()
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .collect();
+        }
+        if candidates.is_empty() {
+            let hopper = state.orchestrator.hopper();
+            let linked = hopper
+                .inbox()
+                .await
+                .into_iter()
+                .chain(hopper.assigned().await)
+                .chain(hopper.history().await)
+                .find(|item| item.orch_task_id == Some(tid));
+            if let Some(item) = linked {
+                if !scope_matches(item.project_id.as_deref(), item.repository_id.as_deref()) {
+                    return ToolResult::<String>::err(format!(
+                        "SCOPE_VIOLATION: hopper task {tid} does not belong to active project/repository"
+                    ))
+                    .to_json();
+                }
+                candidates = item
+                    .affinity_hints
+                    .into_iter()
+                    .map(|p| p.replace('\\', "/"))
+                    .collect();
+            }
+        }
+        if candidates.is_empty() {
+            return ToolResult::ok(String::new()).to_json();
+        }
+        let mut valid_paths = Vec::new();
+        for c in candidates {
+            if let Ok(vp) = validate_git_path_arg(&cwd, &c) {
+                if !valid_paths.contains(&vp) {
+                    valid_paths.push(vp);
+                }
+            }
+        }
+        if valid_paths.is_empty() {
+            return ToolResult::ok(String::new()).to_json();
+        }
+        cmd.arg("--");
+        for vp in valid_paths {
+            cmd.arg(vp);
+        }
     }
 
     match cmd.output().await {
@@ -243,5 +333,92 @@ mod tests {
                 "git_blame({bad}): {blame_out}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn git_diff_for_task_scopes_output_to_task_write_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .expect("git");
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        };
+        git(&["init", "-b", "main"]);
+        std::fs::write(dir.path().join("a.txt"), "old-a\n").expect("write a");
+        std::fs::write(dir.path().join("b.txt"), "old-b\n").expect("write b");
+        git(&["add", "a.txt", "b.txt"]);
+        git(&[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@vox.local",
+            "commit",
+            "-m",
+            "init",
+        ]);
+        std::fs::write(dir.path().join("a.txt"), "new-a\n").expect("mod a");
+        std::fs::write(dir.path().join("b.txt"), "new-b\n").expect("mod b");
+
+        let state = test_state_with_root(dir.path().to_path_buf());
+        let tid = state
+            .orchestrator
+            .submit_task(
+                "edit a only",
+                vec![vox_orchestrator::types::FileAffinity::write("a.txt")],
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("submit task");
+        let raw = git_diff_for_task(&state, None, Some(tid.0)).await;
+        let json: serde_json::Value = serde_json::from_str(&raw).expect("json");
+        assert_eq!(json["success"], true, "{raw}");
+        let diff = json["data"].as_str().expect("diff string");
+        assert!(diff.contains("new-a"), "{diff}");
+        assert!(!diff.contains("new-b"), "{diff}");
+
+        // Unknown task_id must return empty string rather than dumping the full repo diff.
+        let missing_raw = git_diff_for_task(&state, None, Some(999_999)).await;
+        let missing_json: serde_json::Value = serde_json::from_str(&missing_raw).expect("json");
+        assert_eq!(missing_json["success"], true, "{missing_raw}");
+        assert_eq!(missing_json["data"], "");
+
+        // Cross-project task_id must fail closed with SCOPE_VIOLATION.
+        let foreign_tid = state
+            .orchestrator
+            .submit_task_with_agent(
+                "foreign repo edit",
+                vec![vox_orchestrator::types::FileAffinity::write("b.txt")],
+                None,
+                None,
+                None,
+                Some(vox_orchestrator::types::TaskEnqueueHints {
+                    project_id: Some("other-proj".into()),
+                    repository_id: Some("other-repo".into()),
+                    ..Default::default()
+                }),
+                None,
+                None,
+            )
+            .await
+            .expect("submit foreign task");
+        let foreign_raw = git_diff_for_task(&state, None, Some(foreign_tid.0)).await;
+        let foreign_json: serde_json::Value = serde_json::from_str(&foreign_raw).expect("json");
+        assert_eq!(foreign_json["success"], false, "{foreign_raw}");
+        assert!(
+            foreign_json["error"]
+                .as_str()
+                .unwrap_or("")
+                .contains("SCOPE_VIOLATION"),
+            "{foreign_raw}"
+        );
     }
 }

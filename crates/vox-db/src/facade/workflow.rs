@@ -8,6 +8,46 @@ fn workflow_now_ms() -> i64 {
         .as_millis() as i64
 }
 
+fn workflow_run_row_to_json(row: &turso::Row) -> Result<Value, StoreError> {
+    let col_err = |e: turso::Error| StoreError::Db(e.to_string());
+    let run_id: String = row.get(0).map_err(col_err)?;
+    let workflow_name: String = row.get(1).map_err(col_err)?;
+    let status: String = row.get(2).map_err(col_err)?;
+    let planned_steps: i64 = row.get(3).map_err(col_err)?;
+    let completed_steps: i64 = row.get(4).map_err(col_err)?;
+    let plan_session_id: Option<String> = row.get(5).map_err(col_err)?;
+    let plan_node_id: Option<String> = row.get(6).map_err(col_err)?;
+    let plan_version: Option<i64> = row.get(7).map_err(col_err)?;
+    let lease_owner: Option<String> = row.get(8).map_err(col_err)?;
+    let lease_until_ms: Option<i64> = row.get(9).map_err(col_err)?;
+    let started_at_ms: i64 = row.get(10).map_err(col_err)?;
+    let updated_at_ms: i64 = row.get(11).map_err(col_err)?;
+    let completed_at_ms: Option<i64> = row.get(12).map_err(col_err)?;
+    let last_error: Option<String> = row.get(13).map_err(col_err)?;
+    let args_json: Option<String> = row.get(14).map_err(col_err)?;
+    let wake_at_ms: Option<i64> = row.get(15).map_err(col_err)?;
+    let parked_reason: Option<String> = row.get(16).map_err(col_err)?;
+    Ok(serde_json::json!({
+        "run_id": run_id,
+        "workflow_name": workflow_name,
+        "status": status,
+        "planned_steps": planned_steps,
+        "completed_steps": completed_steps,
+        "plan_session_id": plan_session_id,
+        "plan_node_id": plan_node_id,
+        "plan_version": plan_version,
+        "lease_owner": lease_owner,
+        "lease_until_ms": lease_until_ms,
+        "started_at_ms": started_at_ms,
+        "updated_at_ms": updated_at_ms,
+        "completed_at_ms": completed_at_ms,
+        "last_error": last_error,
+        "args_json": args_json,
+        "wake_at_ms": wake_at_ms,
+        "parked_reason": parked_reason,
+    }))
+}
+
 impl crate::VoxDb {
     /// Register the current machine directory as a known Vox project (`components` + path key).
     ///
@@ -898,6 +938,118 @@ impl crate::VoxDb {
             .await
     }
 
+    /// List the most recently updated `workflow_run_log` rows as JSON objects.
+    pub async fn list_workflow_runs_recent(&self, limit: i64) -> Result<Vec<Value>, StoreError> {
+        let limit = limit.clamp(1, 500);
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT run_id, workflow_name, status, planned_steps, completed_steps,
+                        plan_session_id, plan_node_id, plan_version, lease_owner,
+                        lease_until_ms, started_at_ms, updated_at_ms, completed_at_ms,
+                        last_error, args_json, wake_at_ms, parked_reason
+                 FROM workflow_run_log
+                 ORDER BY updated_at_ms DESC
+                 LIMIT ?1",
+                (limit,),
+            )
+            .await?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await? {
+            out.push(workflow_run_row_to_json(&row)?);
+        }
+        Ok(out)
+    }
+
+    /// Inspect a single workflow run together with its activity steps and signal history.
+    pub async fn inspect_workflow_run(&self, run_id: &str) -> Result<Option<Value>, StoreError> {
+        let mut run_rows = self
+            .conn
+            .query(
+                "SELECT run_id, workflow_name, status, planned_steps, completed_steps,
+                        plan_session_id, plan_node_id, plan_version, lease_owner,
+                        lease_until_ms, started_at_ms, updated_at_ms, completed_at_ms,
+                        last_error, args_json, wake_at_ms, parked_reason
+                 FROM workflow_run_log
+                 WHERE run_id = ?1",
+                (run_id.to_string(),),
+            )
+            .await?;
+        let Some(run_row) = run_rows.next().await? else {
+            return Ok(None);
+        };
+        let run = workflow_run_row_to_json(&run_row)?;
+        drop(run_rows);
+
+        let mut step_rows = self
+            .conn
+            .query(
+                "SELECT run_id, workflow_name, activity_name, activity_id, status, result_json, recorded_at_ms
+                 FROM workflow_activity_log
+                 WHERE run_id = ?1
+                 ORDER BY recorded_at_ms ASC, activity_id ASC",
+                (run_id.to_string(),),
+            )
+            .await?;
+        let mut steps = Vec::new();
+        while let Some(row) = step_rows.next().await? {
+            let run_id: String = row.get(0).map_err(|e| StoreError::Db(e.to_string()))?;
+            let workflow_name: String = row.get(1).map_err(|e| StoreError::Db(e.to_string()))?;
+            let activity_name: String = row.get(2).map_err(|e| StoreError::Db(e.to_string()))?;
+            let activity_id: String = row.get(3).map_err(|e| StoreError::Db(e.to_string()))?;
+            let status: String = row.get(4).map_err(|e| StoreError::Db(e.to_string()))?;
+            let result_json: Option<String> =
+                row.get(5).map_err(|e| StoreError::Db(e.to_string()))?;
+            let recorded_at_ms: i64 = row.get(6).map_err(|e| StoreError::Db(e.to_string()))?;
+            steps.push(serde_json::json!({
+                "run_id": run_id,
+                "workflow_name": workflow_name,
+                "activity_name": activity_name,
+                "activity_id": activity_id,
+                "status": status,
+                "result_json": result_json,
+                "recorded_at_ms": recorded_at_ms,
+            }));
+        }
+        drop(step_rows);
+
+        let mut signal_rows = self
+            .conn
+            .query(
+                "SELECT id, run_id, signal_key, payload_json, recorded_at_ms, consumed_at_ms
+                 FROM workflow_signal_log
+                 WHERE run_id = ?1
+                 ORDER BY recorded_at_ms ASC, id ASC",
+                (run_id.to_string(),),
+            )
+            .await?;
+        let mut signals = Vec::new();
+        while let Some(row) = signal_rows.next().await? {
+            let id: i64 = row.get(0).map_err(|e| StoreError::Db(e.to_string()))?;
+            let run_id: String = row.get(1).map_err(|e| StoreError::Db(e.to_string()))?;
+            let signal_key: String = row.get(2).map_err(|e| StoreError::Db(e.to_string()))?;
+            let payload_json: Option<String> =
+                row.get(3).map_err(|e| StoreError::Db(e.to_string()))?;
+            let recorded_at_ms: i64 = row.get(4).map_err(|e| StoreError::Db(e.to_string()))?;
+            let consumed_at_ms: Option<i64> =
+                row.get(5).map_err(|e| StoreError::Db(e.to_string()))?;
+            signals.push(serde_json::json!({
+                "id": id,
+                "run_id": run_id,
+                "signal_key": signal_key,
+                "payload_json": payload_json,
+                "recorded_at_ms": recorded_at_ms,
+                "consumed_at_ms": consumed_at_ms,
+            }));
+        }
+
+        Ok(Some(serde_json::json!({
+            "run": run,
+            "steps": steps,
+            "signals": signals,
+        })))
+    }
+
     /// Load the previously recorded version for a `workflow.version()` patch
     /// marker, keyed by `(workflow_name, change_id)` — not `run_id`: every
     /// run of `workflow_name` that reaches `change_id` must see the same
@@ -1385,5 +1537,48 @@ mod tests {
             Some(a),
             "the stored row must match what both callers observed"
         );
+    }
+
+    #[tokio::test]
+    async fn list_and_inspect_workflow_run_returns_steps_and_signals() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("db");
+        assert!(
+            db.inspect_workflow_run("nope")
+                .await
+                .expect("inspect missing")
+                .is_none()
+        );
+        db.record_workflow_run_started("wf-run-1", "deploy", 2)
+            .await
+            .expect("start");
+        db.record_workflow_activity_completed(
+            "wf-run-1",
+            "deploy",
+            "build",
+            "step-1",
+            &json!({"ok": true}),
+        )
+        .await
+        .expect("complete step");
+        db.record_workflow_signal("wf-run-1", "approve", r#"{"by":"op"}"#)
+            .await
+            .expect("signal");
+
+        let recent = db.list_workflow_runs_recent(10).await.expect("list");
+        assert_eq!(recent.len(), 1);
+        assert_eq!(recent[0]["run_id"], "wf-run-1");
+        assert_eq!(recent[0]["workflow_name"], "deploy");
+        assert_eq!(recent[0]["completed_steps"], 1);
+
+        let inspected = db
+            .inspect_workflow_run("wf-run-1")
+            .await
+            .expect("inspect")
+            .expect("present");
+        assert_eq!(inspected["run"]["run_id"], "wf-run-1");
+        assert_eq!(inspected["steps"].as_array().unwrap().len(), 1);
+        assert_eq!(inspected["steps"][0]["activity_id"], "step-1");
+        assert_eq!(inspected["signals"].as_array().unwrap().len(), 1);
+        assert_eq!(inspected["signals"][0]["signal_key"], "approve");
     }
 }

@@ -4,6 +4,7 @@ import { invokeCmd } from '../../../transport';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
 import { SkillsPluginsVuvDeck } from '../../../generated/vuv/SkillsPluginsVuvDeck';
+import { vuvText } from '../../../lib/i18n/vuvLabels';
 import { mapDiscoveredSkills, type DiscoveredSkill } from './discovery';
 import { SkillDetailPanel, type SkillDetail } from './SkillDetailPanel';
 import type { Toast } from '../../../types/tauri';
@@ -264,10 +265,12 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
   return (
     <div className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       <SkillsPluginsVuvDeck
-        domain_tag="COMMANDS · SKILLS & PLUGINS"
-        title="Skills & Plugins"
-        subtitle="Browse, install, and manage agent skills and extensions."
-        wax_seal="LIVE"
+        domain_tag={vuvText('vuv_skills_plugins_domain_tag', 'COMMANDS · SKILLS & PLUGINS')}
+        title={vuvText('vuv_skills_plugins_title', 'Skills & Plugins')}
+        subtitle={vuvText('vuv_skills_plugins_subtitle', 'Browse, install, and manage agent skills and extensions.')}
+        wax_seal={vuvText('vuv_skills_plugins_wax_seal', 'LIVE')}
+        skills_label={vuvText('vuv_skills_plugins_skills_label', 'Skills')}
+        skills_purpose={vuvText('vuv_skills_plugins_skills_purpose', 'Installed SKILL.md agent tool bundles')}
         skills_value={`${skills.length} Active`}
         skills_ratio={installedTotal > 0 ? skills.length / installedTotal : 0}
         skills_hint={
@@ -276,6 +279,8 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
             : 'Click to filter Installed tab to skills'
         }
         skills_active={tab === 'installed' && installedFilter === 'skills'}
+        plugins_label={vuvText('vuv_skills_plugins_plugins_label', 'Plugins')}
+        plugins_purpose={vuvText('vuv_skills_plugins_plugins_purpose', 'Active compiled and script plugin extensions')}
         plugins_value={`${plugins.length} Active`}
         plugins_ratio={installedTotal > 0 ? plugins.length / installedTotal : 0}
         plugins_hint={
@@ -284,6 +289,8 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
             : 'Click to filter Installed tab to plugins'
         }
         plugins_active={tab === 'installed' && installedFilter === 'plugins'}
+        discovered_label={vuvText('vuv_skills_plugins_discovered_label', 'Discovered')}
+        discovered_purpose={vuvText('vuv_skills_plugins_discovered_purpose', 'Active SKILL.md roots out of discovered workspace and user directories')}
         discovered_value={`${discovered.length} Roots`}
         discovered_ratio={discovered.length > 0 ? activeDiscovered / discovered.length : 0}
         discovered_hint={
@@ -292,6 +299,7 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
             : 'Click to open Discovered skills tab'
         }
         discovered_active={tab === 'discovered'}
+        cli_aria_label={vuvText('vuv_skills_plugins_cli_aria_label', 'Skills registry CLI command')}
         cli_command={`$ vox skill ${tab === 'discovered' ? 'discover' : 'list'}`}
         on_filter_skills={() => {
           setTab('installed');

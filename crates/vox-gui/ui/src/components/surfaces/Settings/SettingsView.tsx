@@ -22,6 +22,7 @@ import { ACTION_REGISTRY, DEFAULT_BINDINGS, chordFromEvent } from '../../../lib/
 import { setBindings } from '../../../lib/keybindStore';
 import { useKeybindings } from '../../../hooks/useKeybinds';
 import { useOnboardingGate } from '../Onboarding/useOnboardingGate';
+import { useMeshConnectBannerGate } from '../Onboarding/useMeshConnectBannerGate';
 import { useBackendStatus } from '../../../hooks/useBackendStatus';
 import { SurfaceUnavailable } from '../../layout/SurfaceUnavailable';
 import { ServerConnectionSection } from './ServerConnectionSection';
@@ -201,6 +202,7 @@ interface SigningKeyDto {
 }
 
 function MeshPeersSection({ pushToast }: { pushToast: (t: Toast) => void }) {
+  const meshBannerGate = useMeshConnectBannerGate();
   const [nodes, setNodes] = useState<MeshNode[]>([]);
   const [meta, setMeta] = useState<MeshNodesResult>({});
   const [trusted, setTrusted] = useState<Record<string, TrustedNodeDto>>({});
@@ -236,10 +238,24 @@ function MeshPeersSection({ pushToast }: { pushToast: (t: Toast) => void }) {
         await invokeCmd<boolean>('untrust_mesh_node', { nodeId: n.id });
         pushToast({ tone: 'ok', title: 'Peer untrusted', body: n.id, cause: 'backend-ok' });
       } else {
+        const pubkey = n.ed25519_pub_key_b64?.trim();
+        if (!pubkey) {
+          pushToast({
+            tone: 'warn',
+            title: 'Cannot trust peer',
+            body: sanitizeErrorForToast(new Error('Peer did not advertise an Ed25519 public key')),
+            cause: 'backend-error',
+          });
+          return;
+        }
+        const addrs = (n as MeshNode & { listen_addr?: string | null }).listen_addr
+          ? [(n as MeshNode & { listen_addr?: string | null }).listen_addr!]
+          : undefined;
         await invokeCmd<boolean>('trust_mesh_node', {
           nodeId: n.id,
-          pubkeyHex: n.ed25519_pub_key_b64 ?? '',
+          pubkeyHex: pubkey,
           label: n.host_triple ?? null,
+          addrs,
         });
         pushToast({ tone: 'ok', title: 'Peer trusted', body: n.id, cause: 'backend-ok' });
       }
@@ -254,9 +270,20 @@ function MeshPeersSection({ pushToast }: { pushToast: (t: Toast) => void }) {
   return (
     <>
       <h2 className="font-display text-[18px] font-semibold tracking-tight text-text-primary">{useLabel('set-mesh-peers')}</h2>
-      <p className="mt-0.5 text-[11px] text-text-muted">Discover and authorise peer compute on the local mesh (source: {meta.source ?? '—'})</p>
+      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-text-muted">Discover and authorise peer compute on the local mesh (source: {meta.source ?? '—'})</p>
+        {meshBannerGate.persistedDismissed && (
+          <button
+            type="button"
+            onClick={meshBannerGate.restoreBanner}
+            className="rounded-md border border-border-subtle px-2.5 py-1 text-[11px] text-text-secondary hover:bg-overlay-subtle"
+          >
+            Show connect prompt on Mesh
+          </button>
+        )}
+      </div>
       {meta.control_plane_error && (
-        <div className="mt-3 rounded-md border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] text-amber-300">
+        <div className="mt-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] text-warning">
           Control plane unreachable — showing local registry. <span className="font-mono">{meta.control_plane_error}</span>
         </div>
       )}
@@ -289,15 +316,17 @@ function MeshPeersSection({ pushToast }: { pushToast: (t: Toast) => void }) {
                 return (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-subtle bg-overlay-subtle p-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className={`size-2 shrink-0 rounded-full ${online ? 'bg-[#7B8C32]' : 'bg-text-muted'}`} />
+                      <span className={`size-2 shrink-0 rounded-full ${online ? 'bg-success' : 'bg-text-muted'}`} />
                       <div className="min-w-0 leading-tight">
                         <div className="font-mono text-[12px] text-text-primary break-all">{p.id}</div>
                         <div className="font-mono text-[10px] text-text-muted">{(p.host_triple ?? '—')} · {(p.gpu_summary ?? '—')}</div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className={`rounded-full px-2 py-0.5 font-display text-[9px] uppercase tracking-widest ${
-                        isTrusted ? 'bg-[#5B6B24]/25 text-[#DCE7B6]' : 'bg-bg-elevated/40 text-text-muted'
+                      <span className={`rounded-full border px-2 py-0.5 font-display text-[9px] uppercase tracking-widest ${
+                        isTrusted
+                          ? 'border-success/40 bg-success/10 text-success'
+                          : 'border-border-subtle bg-bg-elevated/40 text-text-muted'
                       }`}>{isTrusted ? 'trusted' : (p.trust_tier ?? 'untrusted')}</span>
                       <button
                         type="button"
@@ -1050,6 +1079,7 @@ function OnboardingSection() {
   // This section only ever calls `.replay()`, a pure `setDismissed(false)` — the
   // dummy input values deliberately produce `shouldShow: false` from this call site.
   const gate = useOnboardingGate({ secretCount: 1, localModelCount: 0 });
+  const meshBannerGate = useMeshConnectBannerGate();
   return (
     <>
       <h2 className="font-display text-[18px] font-semibold tracking-tight text-text-primary">Onboarding</h2>
@@ -1061,6 +1091,29 @@ function OnboardingSection() {
       >
         Replay setup wizard
       </button>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-2.5">
+        <div>
+          <div className="text-[12px] font-medium text-text-primary">Mesh computer connection banner</div>
+          <div className="mt-0.5 text-[11px] text-text-muted">
+            {meshBannerGate.persistedDismissed ? 'Hidden persistently' : 'Shown on Mesh view'}
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="settings-restore-mesh-connect-btn"
+          onClick={
+            meshBannerGate.persistedDismissed
+              ? meshBannerGate.restoreBanner
+              : meshBannerGate.dismissPersistently
+          }
+          className="rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 text-[11px] text-text-primary hover:bg-overlay-subtle"
+        >
+          {meshBannerGate.persistedDismissed
+            ? 'Restore Mesh connect prompt'
+            : 'Hide Mesh connect prompt by default'}
+        </button>
+      </div>
     </>
   );
 }

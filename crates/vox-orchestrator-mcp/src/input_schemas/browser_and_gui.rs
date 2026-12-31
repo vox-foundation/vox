@@ -146,13 +146,13 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             r#"{"type":"object","properties":{"file_path":{"type":"string","minLength":1}},"required":["file_path"],"additionalProperties":false}"#,
         ),
         "vox_chat_compact_up_to" => parse_obj(
-            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"index":{"type":"integer","minimum":0},"direction":{"type":"string","enum":["up_to","from"]},"summary":{"type":"string"}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"index":{"type":"integer","minimum":0},"direction":{"type":"string","enum":["up_to","from"]},"summary":{"type":"string"},"project_id":{"type":"string"},"repository_id":{"type":"string"},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_chat_edit_message_in_place" => parse_obj(
-            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"new_content":{"type":"string"}},"required":["message_id","new_content"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"new_content":{"type":"string"},"project_id":{"type":"string"},"repository_id":{"type":"string"},"repo_root":{"type":"string"}},"required":["message_id","new_content"],"additionalProperties":false}"#,
         ),
         "vox_chat_regenerate" => parse_obj(
-            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"from_message_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"prompt_override":{"type":"string"},"model_override":{"type":"string"},"execute":{"type":"boolean"}},"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"from_message_id":{"type":"string","minLength":1},"message_id":{"type":"string","minLength":1},"prompt_override":{"type":"string"},"model_override":{"type":"string"},"execute":{"type":"boolean"},"project_id":{"type":"string"},"repository_id":{"type":"string"},"repo_root":{"type":"string"}},"additionalProperties":false}"#,
         ),
         "vox_chat_stream_resume" => parse_obj(
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"char_offset":{"type":"integer","minimum":0},"after_seq":{"type":"integer","minimum":0}},"additionalProperties":false}"#,
@@ -162,6 +162,15 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         ),
         "vox_chat_queue_steer" => parse_obj(
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"thread_id":{"type":"string","minLength":1},"entry_id":{"type":"string","minLength":1},"prompt":{"type":"string"},"promote_to_steer":{"type":"boolean"}},"additionalProperties":false}"#,
+        ),
+        "vox_chat_preview_context_envelope" => parse_obj(
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"project_id":{"type":"string"},"repository_id":{"type":"string"},"repo_root":{"type":"string"},"draft_prompt":{"type":"string"},"active_file":{"type":"string"},"context_files":{"type":"array","items":{"type":"string"}},"task_ledger_delta":{"type":"string"},"turn_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}"#,
+        ),
+        "vox_chat_compaction_get" => parse_obj(
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"project_id":{"type":"string"}},"required":["session_id"],"additionalProperties":false}"#,
+        ),
+        "vox_chat_compaction_set" => parse_obj(
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1},"project_id":{"type":"string"},"summary_text":{"type":"string"},"reset":{"type":"boolean"}},"required":["session_id"],"additionalProperties":false}"#,
         ),
         "vox_list_mcp_servers" => parse_obj(
             r#"{"type":"object","properties":{"prefixed_tools":{"type":"array","items":{"type":"object"}},"refresh":{"type":"boolean"}},"additionalProperties":false}"#,

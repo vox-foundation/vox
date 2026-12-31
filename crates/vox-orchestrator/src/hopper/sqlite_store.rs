@@ -12,6 +12,7 @@ use vox_db::HopperInboxRow;
 pub struct SqliteHopper {
     db: Arc<vox_db::VoxDb>,
     bus: Arc<EventBus>,
+    last_storage_error: std::sync::RwLock<Option<String>>,
 }
 
 /// Canonical alias for VoxDB-backed task hopper.
@@ -22,38 +23,168 @@ impl SqliteHopper {
         Self {
             db,
             bus: Arc::new(EventBus::new(16)),
+            last_storage_error: std::sync::RwLock::new(None),
         }
     }
 
     pub fn with_bus(db: Arc<vox_db::VoxDb>, bus: Arc<EventBus>) -> Self {
-        Self { db, bus }
+        Self {
+            db,
+            bus,
+            last_storage_error: std::sync::RwLock::new(None),
+        }
+    }
+
+    fn record_storage_error(&self, op: &str, err: impl std::fmt::Display) -> HopperError {
+        let msg = format!("{op}: {err}");
+        tracing::error!(op, error = %err, "sqlite hopper storage error");
+        if let Ok(mut guard) = self.last_storage_error.write() {
+            *guard = Some(msg.clone());
+        }
+        HopperError::Storage(msg)
+    }
+
+    fn clear_storage_error(&self) {
+        if let Ok(mut guard) = self.last_storage_error.write() {
+            *guard = None;
+        }
+    }
+
+    /// Last storage error recorded by a read or write operation, if currently degraded.
+    #[must_use]
+    pub fn last_storage_error(&self) -> Option<String> {
+        self.last_storage_error
+            .read()
+            .ok()
+            .and_then(|guard| guard.clone())
+    }
+
+    /// True when the most recent storage operation encountered a DB error.
+    #[must_use]
+    pub fn is_degraded(&self) -> bool {
+        self.last_storage_error().is_some()
+    }
+
+    /// Fallible inbox read propagating DB errors as [`HopperError::Storage`].
+    pub async fn try_inbox(&self) -> Result<Vec<IntakeItem>, HopperError> {
+        match self.db.hopper_inbox_list().await {
+            Ok(rows) => {
+                self.clear_storage_error();
+                Ok(rows.into_iter().map(row_to_item).collect())
+            }
+            Err(e) => Err(self.record_storage_error("hopper_inbox_list", e)),
+        }
+    }
+
+    /// Fallible assigned read propagating DB errors as [`HopperError::Storage`].
+    pub async fn try_assigned(&self) -> Result<Vec<IntakeItem>, HopperError> {
+        match self.db.hopper_assigned_list().await {
+            Ok(rows) => {
+                self.clear_storage_error();
+                Ok(rows.into_iter().map(row_to_item).collect())
+            }
+            Err(e) => Err(self.record_storage_error("hopper_assigned_list", e)),
+        }
+    }
+
+    /// Fallible history read propagating DB errors as [`HopperError::Storage`].
+    pub async fn try_history(&self) -> Result<Vec<IntakeItem>, HopperError> {
+        match self.db.hopper_history_list().await {
+            Ok(rows) => {
+                self.clear_storage_error();
+                Ok(rows.into_iter().map(row_to_item).collect())
+            }
+            Err(e) => Err(self.record_storage_error("hopper_history_list", e)),
+        }
+    }
+
+    /// Fallible bounded history read propagating DB errors as [`HopperError::Storage`].
+    #[inline(never)]
+    pub async fn try_history_recent(&self, limit: u32) -> Result<Vec<IntakeItem>, HopperError> {
+        match self.db.hopper_history_list_recent(limit).await {
+            Ok(rows) => {
+                self.clear_storage_error();
+                Ok(rows.into_iter().map(row_to_item).collect())
+            }
+            Err(e) => Err(self.record_storage_error("hopper_history_list_recent", e)),
+        }
     }
 
     /// Most-recent `limit` terminal items, newest first (bounded history read).
     #[inline(never)]
     pub async fn history_recent(&self, limit: u32) -> Vec<IntakeItem> {
-        match self.db.hopper_history_list_recent(limit).await {
-            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
-            Err(e) => {
-                tracing::error!("Failed to list recent history from sqlite hopper: {:?}", e);
-                vec![]
+        self.try_history_recent(limit).await.unwrap_or_default()
+    }
+
+    /// Fallible bounded terminal read propagating DB errors as [`HopperError::Storage`].
+    #[inline(never)]
+    pub async fn try_history_recent_terminal(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<IntakeItem>, HopperError> {
+        match self.db.hopper_history_list_recent_terminal(limit).await {
+            Ok(rows) => {
+                self.clear_storage_error();
+                Ok(rows.into_iter().map(row_to_item).collect())
             }
+            Err(e) => Err(self.record_storage_error("hopper_history_list_recent_terminal", e)),
         }
     }
 
     /// Most-recent `limit` `"done"` or `"cancelled"` items, newest first.
     #[inline(never)]
     pub async fn history_recent_terminal(&self, limit: u32) -> Vec<IntakeItem> {
-        match self.db.hopper_history_list_recent_terminal(limit).await {
-            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
-            Err(e) => {
-                tracing::error!(
-                    "Failed to list recent terminal history from sqlite hopper: {:?}",
-                    e
-                );
-                vec![]
-            }
+        self.try_history_recent_terminal(limit)
+            .await
+            .unwrap_or_default()
+    }
+
+    /// Fallible mesh-replication admission that propagates DB errors via [`HopperError::Storage`].
+    pub async fn try_replay_admitted(&self, op: AdmittedReplay) -> Result<IntakeItem, HopperError> {
+        if let Some(item) = self
+            .try_inbox()
+            .await?
+            .into_iter()
+            .chain(self.try_assigned().await?)
+            .chain(self.try_history().await?)
+            .find(|i| i.item_id == op.item_id)
+        {
+            return Ok(item);
         }
+
+        let item = IntakeItem::from_replay(
+            op.item_id,
+            op.classified_priority,
+            op.submitted_at_micros,
+            op.task_kind,
+            op.origin_node_id,
+        );
+
+        let affinity_json = serde_json::to_string(&item.affinity_hints).unwrap();
+        let source_json = serde_json::to_string(&item.source).unwrap();
+        let state_json = serde_json::to_string(&item.state).unwrap();
+        let priority_int = item.classified_priority as i64;
+        let submitted_at_int = i64::try_from(item.submitted_at).unwrap_or(i64::MAX);
+
+        if let Err(e) = self
+            .db
+            .hopper_submit(
+                &item.item_id.0,
+                &item.intent,
+                &affinity_json,
+                priority_int,
+                &source_json,
+                item.session_id.as_deref(),
+                item.resource_id.as_deref(),
+                &state_json,
+                submitted_at_int,
+            )
+            .await
+        {
+            return Err(self.record_storage_error("replay_admitted", e));
+        }
+        self.clear_storage_error();
+        Ok(item)
     }
 
     async fn load_item(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
@@ -119,6 +250,25 @@ impl SqliteHopper {
             return Err(HopperError::Storage(e.to_string()));
         }
         item.repository_id = normalized;
+        Ok(item)
+    }
+
+    /// Link (or clear) the real orchestrator `orch_task_id` on a hopper item.
+    pub async fn set_orch_task_id(
+        &self,
+        item_id: &HopperItemId,
+        orch_task_id: Option<u64>,
+    ) -> Result<IntakeItem, HopperError> {
+        let mut item = self.load_item(item_id).await?;
+        if let Err(e) = self
+            .db
+            .hopper_set_orch_task_id(&item_id.0, orch_task_id)
+            .await
+        {
+            tracing::error!("Failed to update orch_task_id in sqlite hopper: {:?}", e);
+            return Err(HopperError::Storage(e.to_string()));
+        }
+        item.orch_task_id = orch_task_id;
         Ok(item)
     }
 
@@ -249,6 +399,7 @@ impl HopperIntake for SqliteHopper {
             .await
         {
             Ok(()) => {
+                self.clear_storage_error();
                 self.bus.emit(AgentEventKind::HopperItemAdmitted {
                     item_id: item.item_id.clone(),
                     classified_priority: item.classified_priority,
@@ -262,10 +413,10 @@ impl HopperIntake for SqliteHopper {
                 });
             }
             Err(e) => {
+                let _ = self.record_storage_error("submit_with_scope", e);
                 tracing::error!(
                     item_id = %item.item_id.0,
-                    "Failed to submit item to sqlite hopper; suppressing HopperItemAdmitted: {:?}",
-                    e
+                    "Failed to submit item to sqlite hopper; suppressing HopperItemAdmitted"
                 );
             }
         }
@@ -274,33 +425,47 @@ impl HopperIntake for SqliteHopper {
     }
 
     async fn inbox(&self) -> Vec<IntakeItem> {
-        match self.db.hopper_inbox_list().await {
-            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
-            Err(e) => {
-                tracing::error!("Failed to list inbox from sqlite hopper: {:?}", e);
-                vec![]
-            }
-        }
+        self.try_inbox().await.unwrap_or_default()
     }
 
     async fn assigned(&self) -> Vec<IntakeItem> {
-        match self.db.hopper_assigned_list().await {
-            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
-            Err(e) => {
-                tracing::error!("Failed to list assigned from sqlite hopper: {:?}", e);
-                vec![]
-            }
-        }
+        self.try_assigned().await.unwrap_or_default()
     }
 
     async fn history(&self) -> Vec<IntakeItem> {
-        match self.db.hopper_history_list().await {
-            Ok(rows) => rows.into_iter().map(row_to_item).collect(),
-            Err(e) => {
-                tracing::error!("Failed to list history from sqlite hopper: {:?}", e);
-                vec![]
-            }
-        }
+        self.try_history().await.unwrap_or_default()
+    }
+
+    async fn history_recent_terminal(&self, limit: u32) -> Vec<IntakeItem> {
+        SqliteHopper::history_recent_terminal(self, limit).await
+    }
+
+    async fn rename(
+        &self,
+        item_id: &HopperItemId,
+        new_intent: String,
+    ) -> Result<IntakeItem, HopperError> {
+        SqliteHopper::rename(self, item_id, new_intent).await
+    }
+
+    async fn set_repository(
+        &self,
+        item_id: &HopperItemId,
+        repository_id: Option<String>,
+    ) -> Result<IntakeItem, HopperError> {
+        SqliteHopper::set_repository(self, item_id, repository_id).await
+    }
+
+    async fn set_orch_task_id(
+        &self,
+        item_id: &HopperItemId,
+        orch_task_id: Option<u64>,
+    ) -> Result<IntakeItem, HopperError> {
+        SqliteHopper::set_orch_task_id(self, item_id, orch_task_id).await
+    }
+
+    async fn reopen(&self, item_id: &HopperItemId) -> Result<IntakeItem, HopperError> {
+        SqliteHopper::reopen(self, item_id).await
     }
 
     async fn reprioritize(
@@ -420,52 +585,24 @@ impl HopperIntake for SqliteHopper {
     }
 
     async fn replay_admitted(&self, op: AdmittedReplay) -> IntakeItem {
-        // Idempotent: check if exists
-        let existing = self
-            .inbox()
-            .await
-            .into_iter()
-            .chain(self.assigned().await)
-            .chain(self.history().await)
-            .find(|i| i.item_id == op.item_id);
-
-        if let Some(item) = existing {
-            return item;
-        }
-
-        let item = IntakeItem::from_replay(
-            op.item_id,
+        let fallback = IntakeItem::from_replay(
+            op.item_id.clone(),
             op.classified_priority,
             op.submitted_at_micros,
-            op.task_kind,
-            op.origin_node_id,
+            op.task_kind.clone(),
+            op.origin_node_id.clone(),
         );
-
-        let affinity_json = serde_json::to_string(&item.affinity_hints).unwrap();
-        let source_json = serde_json::to_string(&item.source).unwrap();
-        let state_json = serde_json::to_string(&item.state).unwrap();
-        let priority_int = item.classified_priority as i64;
-        let submitted_at_int = i64::try_from(item.submitted_at).unwrap_or(i64::MAX);
-
-        if let Err(e) = self
-            .db
-            .hopper_submit(
-                &item.item_id.0,
-                &item.intent,
-                &affinity_json,
-                priority_int,
-                &source_json,
-                item.session_id.as_deref(),
-                item.resource_id.as_deref(),
-                &state_json,
-                submitted_at_int,
-            )
-            .await
-        {
-            tracing::error!("Failed to replay item to sqlite hopper: {:?}", e);
+        match self.try_replay_admitted(op).await {
+            Ok(item) => item,
+            Err(e) => {
+                tracing::error!(
+                    item_id = %fallback.item_id.0,
+                    error = %e,
+                    "replay_admitted failed; hopper marked degraded"
+                );
+                fallback
+            }
         }
-
-        item
     }
 
     async fn replay_overridden(
@@ -476,10 +613,10 @@ impl HopperIntake for SqliteHopper {
         override_by_node_id: String,
     ) -> Result<IntakeItem, HopperError> {
         let item = self
-            .inbox()
-            .await
+            .try_inbox()
+            .await?
             .into_iter()
-            .chain(self.assigned().await)
+            .chain(self.try_assigned().await?)
             .find(|i| &i.item_id == item_id);
 
         let mut item = match item {
@@ -506,15 +643,15 @@ impl HopperIntake for SqliteHopper {
             audit_id: "mesh-sync".to_string(),
         });
 
-        // Save new priority
+        // Save new priority and fail closed on DB write errors.
         if let Err(e) = self
             .db
             .hopper_update_priority(&item_id.0, new_priority as i64)
             .await
         {
-            tracing::error!("Failed to update priority in sqlite hopper: {:?}", e);
+            return Err(self.record_storage_error("replay_overridden", e));
         }
-
+        self.clear_storage_error();
         Ok(item)
     }
 
@@ -524,11 +661,11 @@ impl HopperIntake for SqliteHopper {
         new_state: ItemState,
     ) -> Result<IntakeItem, HopperError> {
         let item = self
-            .inbox()
-            .await
+            .try_inbox()
+            .await?
             .into_iter()
-            .chain(self.assigned().await)
-            .chain(self.history().await)
+            .chain(self.try_assigned().await?)
+            .chain(self.try_history().await?)
             .find(|i| &i.item_id == item_id);
 
         let mut item = match item {
@@ -540,9 +677,9 @@ impl HopperIntake for SqliteHopper {
         let state_json = serde_json::to_string(&item.state).unwrap();
 
         if let Err(e) = self.db.hopper_update_state(&item_id.0, &state_json).await {
-            tracing::error!("Failed to update state in sqlite hopper: {:?}", e);
+            return Err(self.record_storage_error("replay_transitioned", e));
         }
-
+        self.clear_storage_error();
         Ok(item)
     }
 }
@@ -1098,5 +1235,72 @@ mod tests {
             .find(|i| i.item_id == item_id)
             .expect("reloaded cleared item");
         assert_eq!(reloaded_cleared.repository_id, None);
+    }
+
+    #[tokio::test]
+    async fn read_and_replay_methods_propagate_storage_errors_and_mark_degraded() {
+        let db = Arc::new(
+            vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                .await
+                .expect("db"),
+        );
+        let hopper = SqliteHopper::new(db.clone());
+        assert!(!hopper.is_degraded());
+        assert!(hopper.last_storage_error().is_none());
+
+        db.connection()
+            .execute_batch("DROP TABLE hopper_inbox")
+            .await
+            .expect("drop hopper_inbox");
+
+        assert!(matches!(
+            hopper.try_inbox().await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(hopper.is_degraded());
+        assert!(hopper.last_storage_error().is_some());
+
+        assert!(matches!(
+            hopper.try_assigned().await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.try_history().await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.try_history_recent(5).await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.try_history_recent_terminal(5).await,
+            Err(HopperError::Storage(_))
+        ));
+
+        let id = HopperItemId("rep-1".into());
+        assert!(matches!(
+            hopper
+                .replay_overridden(&id, TaskPriority::Urgent, 1000, "node-b".into())
+                .await,
+            Err(HopperError::Storage(_))
+        ));
+        assert!(matches!(
+            hopper.replay_transitioned(&id, ItemState::Done).await,
+            Err(HopperError::Storage(_))
+        ));
+
+        let replay = AdmittedReplay {
+            item_id: id,
+            classified_priority: TaskPriority::Normal,
+            submitted_at_micros: 1000,
+            task_kind: "sync".into(),
+            origin_node_id: "node-b".into(),
+        };
+        assert!(matches!(
+            hopper.try_replay_admitted(replay.clone()).await,
+            Err(HopperError::Storage(_))
+        ));
+        let _ = hopper.replay_admitted(replay).await;
+        assert!(hopper.is_degraded());
     }
 }

@@ -566,6 +566,24 @@ impl ResumableTurnStreamRegistry {
         );
     }
 
+    /// Clear buffered `TextDelta` payloads prior to an intra-turn continuation while keeping
+    /// the same `Arc<Mutex<ActiveTurnStream>>`, live `subscribers`, monotonic `sequence`, and
+    /// `cancelled` state intact.
+    pub fn clear_text_for_continuation(&mut self, thread_id: &str) {
+        let Some(slot) = self.streams.get(thread_id) else {
+            return;
+        };
+        let mut s = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if s.cancelled {
+            return;
+        }
+        for c in &mut s.chunks {
+            if matches!(c.kind, TurnStreamEventKind::TextDelta) {
+                c.payload.clear();
+            }
+        }
+    }
+
     /// Append a chunk to `thread_id`'s active stream, broadcast to all live subscribers under the per-turn lock,
     /// and return its 1-based sequence number.
     pub fn append_chunk(

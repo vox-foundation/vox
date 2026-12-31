@@ -138,11 +138,12 @@ risk_classes:
   - tool: vox_project_capsule_upsert
     class: mutating
     reversible: true
-    always_requires_approval: false
-    floor: null
+    always_requires_approval: true
+    floor: policy_grant
     rationale: >
-      Bounded metadata write strictly confined to `.vox/projects/<slug>.json`
-      under `[a-z0-9_-]` slug validation (v12.4 CDX-03). Reversible via VCS.
+      PolicyGrant floor protects against agent self-authorization to arbitrary
+      repo paths, while authenticated human GUI CRUD bypasses self-parking
+      (v12.4 CDX-03). Reversible via VCS.
 
   - tool: vox_jj_op_restore
     class: destructive
@@ -239,6 +240,7 @@ floor_categories:
     tools:
       - vox_add_approval_allowlist_entry
       - vox_config_set
+      - vox_project_capsule_upsert
       - vox_trust_override
     arg_rules:
       - policy_file_write

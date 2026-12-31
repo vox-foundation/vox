@@ -9,6 +9,21 @@ export interface PendingApproval {
   tool: string;
   summary: string;
   requested_at_ms: number;
+  project_id?: string | null;
+  repository_id?: string | null;
+  session_id?: string | null;
+  task_id?: string | null;
+  agent_id?: string | null;
+  args_json?: string | null;
+  diff_preview?: string | null;
+}
+
+function formatArgsJson(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
 }
 
 export type PermissionMode = 'ask' | 'accept_edits' | 'accept_all' | 'plan';
@@ -120,11 +135,54 @@ export function ApprovalsInspectorPane({
             <div className="mt-2.5 space-y-1.5 font-mono text-[11px] text-text-secondary">
               <div>{`Tool: ${selected.tool}`}</div>
               <div>{`Queued: ${formatRequestedAt(selected.requested_at_ms)}`}</div>
+              {selected.project_id && (
+                <div data-testid="approval-meta-project">{`Project: ${selected.project_id}`}</div>
+              )}
+              {selected.repository_id && (
+                <div data-testid="approval-meta-repo">{`Repository: ${selected.repository_id}`}</div>
+              )}
+              {selected.session_id && (
+                <div data-testid="approval-meta-session">{`Session: ${selected.session_id}`}</div>
+              )}
+              {selected.task_id && (
+                <div data-testid="approval-meta-task">{`Task: ${selected.task_id}`}</div>
+              )}
+              {selected.agent_id && (
+                <div data-testid="approval-meta-agent">{`Agent: ${selected.agent_id}`}</div>
+              )}
             </div>
 
             <div className="mt-2.5 rounded-lg border border-border-subtle bg-bg-base/80 p-2.5 font-mono text-[11px] text-text-primary break-all">
               {`Payload: ${selected.summary}`}
             </div>
+
+            {selected.args_json && (
+              <div className="mt-2.5 space-y-1">
+                <div className="font-display text-[11px] uppercase tracking-widest text-text-muted">
+                  Arguments JSON
+                </div>
+                <pre
+                  data-testid="approval-args-json"
+                  className="max-h-48 overflow-auto rounded-lg border border-border-subtle bg-bg-base/80 p-2.5 font-mono text-[11px] text-text-secondary whitespace-pre-wrap break-all"
+                >
+                  {formatArgsJson(selected.args_json)}
+                </pre>
+              </div>
+            )}
+
+            {selected.diff_preview && (
+              <div className="mt-2.5 space-y-1">
+                <div className="font-display text-[11px] uppercase tracking-widest text-text-muted">
+                  Diff Preview
+                </div>
+                <pre
+                  data-testid="approval-diff-preview"
+                  className="max-h-56 overflow-auto rounded-lg border border-border-subtle bg-bg-base/80 p-2.5 font-mono text-[11px] text-text-secondary whitespace-pre-wrap break-all"
+                >
+                  {selected.diff_preview}
+                </pre>
+              </div>
+            )}
 
             <div className="mt-3 flex flex-col gap-2.5 border-t border-border-subtle pt-3">
               <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer select-none">

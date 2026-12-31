@@ -15,7 +15,7 @@ interface SegmentProps {
 }
 
 export function Segment({ value, onChange, options, size = 'sm' }: SegmentProps) {
-  const pad = size === 'xs' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]';
+  const pad = size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[11px]';
   return (
     <div className="inline-flex items-center rounded-md border border-white/10 bg-black/30 p-0.5">
       {options.map((o) => {

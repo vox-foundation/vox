@@ -619,6 +619,22 @@ tools:
   side_effect_class: writes_files
   requires:
   - db
+- name: vox_chat_compaction_get
+  description: Read active compaction summary from ContextStore and VoxDb for a chat session.
+  product_lane: ai
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - db
+- name: vox_chat_compaction_set
+  description: Update or reset the session compaction summary in ContextStore and VoxDb.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - db
 - name: vox_chat_edit_message_in_place
   description: Edit one chat transcript message in place without rewinding later turns; persists the edited transcript.
   product_lane: ai
@@ -643,6 +659,14 @@ tools:
   side_effect_class: writes_files
   requires:
   - llm_facade
+  - db
+- name: vox_chat_preview_context_envelope
+  description: Inspect live pre-send context envelope sections or a historical turn receipt with secret scrubbing.
+  product_lane: ai
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires:
   - db
 - name: vox_chat_queue_steer
   description: Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn.
@@ -1413,6 +1437,14 @@ tools:
   exposure: public
   side_effect_class: read_only
   requires: []
+- name: vox_gui_run_cancel
+  description: Cancel a running GUI-initiated run in the agent_runs journal.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - db
 - name: vox_gui_run_finish
   description: Mark a GUI run completed or failed, joining approval and telemetry totals when a task id is given.
   product_lane: workflow
@@ -1421,6 +1453,15 @@ tools:
   side_effect_class: writes_files
   requires:
   - db
+- name: vox_gui_run_retry
+  description: Retry a failed or cancelled GUI-initiated run and submit a linked task.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - db
+  - agent_fleet
 - name: vox_gui_run_start
   description: Record a running GUI-initiated run in the agent_runs journal.
   product_lane: workflow
@@ -1498,6 +1539,14 @@ tools:
   http_read_role_eligible: false
   exposure: operator
   side_effect_class: destructive
+  requires:
+  - db
+- name: vox_hopper_dispatch
+  description: Promote a backlog hopper item into a live Orchestrator task linked by orch_task_id.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
   requires:
   - db
 - name: vox_hopper_mark_done
@@ -2386,6 +2435,14 @@ tools:
   side_effect_class: destructive
   requires:
   - db
+- name: vox_remove_approval_allowlist_entry
+  description: Remove a scoped per-repository/project "always allow this tool" entry from the persisted approval allowlist.
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: internal
+  side_effect_class: writes_files
+  requires:
+  - db
 - name: vox_reorder_task
   description: Change the priority of a queued task.
   product_lane: ai
@@ -3194,6 +3251,22 @@ tools:
   exposure: operator
   side_effect_class: writes_files
   requires: []
+- name: vox_subagent_batch_spawn
+  description: Create isolated git worktrees and spawn a batch of parallel subagents scoped to project and repository hints.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - agent_fleet
+- name: vox_subagent_control
+  description: Pause, resume, steer, cancel, or inspect git diff for a live subagent.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - agent_fleet
 - name: vox_submit_task
   description: Submit a new task to the orchestrator. Routes to the best agent by file affinity.
   product_lane: ai
@@ -3210,6 +3283,30 @@ tools:
   side_effect_class: read_only
   requires:
   - model_registry
+- name: vox_task_complete
+  description: Complete a live orchestrator task with attestation metadata.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - agent_fleet
+- name: vox_task_edit_spec
+  description: Edit a queued orchestrator task's description, repository scope, priority, file manifest, or dependencies.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - agent_fleet
+- name: vox_task_retry
+  description: Re-submit a live task or linked hopper item with preserved spec and relinked hopper task id.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - agent_fleet
 - name: vox_task_status
   description: Get the current status of a specific task by ID.
   product_lane: ai
@@ -3373,6 +3470,38 @@ tools:
   side_effect_class: spawns_process
   requires:
   - browser
+  - db
+- name: vox_workflow_drain
+  description: CLI operation `vox workflow drain`
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
+  - db
+- name: vox_workflow_inspect
+  description: Inspect a single durable workflow run with steps and signals.
+  product_lane: workflow
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - db
+- name: vox_workflow_list
+  description: List recent durable workflow runs.
+  product_lane: workflow
+  http_read_role_eligible: true
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - db
+- name: vox_workflow_signal
+  description: CLI operation `vox workflow signal`
+  product_lane: workflow
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires:
   - db
 - name: vox_workspace_create
   description: Create an isolated workspace for an agent.
