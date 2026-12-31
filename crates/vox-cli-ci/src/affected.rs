@@ -1,6 +1,4 @@
-use crate::affected_cmd::valid_crate_name;
 use crate::reader_map::row_for;
-use crate::test_runtime_report::{CaseStatus, scan_testcases};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub const CRATE_GRAPH_SENTINEL: &str = "contracts/ci/crate-graph.v1.json";
@@ -196,54 +194,6 @@ pub fn compute_narrow(changed_files: &[String], graph: &BTreeMap<String, Vec<Str
         set.insert(krate);
     }
     some_or_none(set)
-}
-
-/// What one nextest JUnit file says about failures.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct JunitFailures {
-    /// Tests that belong to a crate (setup scripts are not tests).
-    pub tests_run: usize,
-    /// Crate name to the names of its failed tests.
-    pub failed: BTreeMap<String, Vec<String>>,
-    /// Something failed that belongs to no crate, such as a nextest setup script.
-    pub unattributed_failure: bool,
-}
-
-/// Read failures from nextest JUnit. An incomplete file is an error, never "no failures".
-pub fn junit_failures(junit_xml: &str) -> anyhow::Result<JunitFailures> {
-    let doc = junit_xml.trim_end();
-    // `scan_testcases` accepts any text without a `<testcase`, so check the document's frame.
-    let complete = doc.contains("<testsuites") && doc.ends_with("</testsuites>");
-    anyhow::ensure!(complete, "JUnit file is incomplete");
-
-    let mut out = JunitFailures::default();
-    for case in scan_testcases(doc)? {
-        let failed = matches!(case.status, CaseStatus::Failure | CaseStatus::Error);
-        // nextest: classname is the binary id, `crate` or `crate::binary`.
-        let krate = case
-            .classname
-            .as_deref()
-            .and_then(|c| c.split("::").next())
-            .filter(|c| valid_crate_name(c));
-        match krate {
-            Some(krate) => {
-                out.tests_run += 1;
-                if failed {
-                    out.failed
-                        .entry(krate.to_string())
-                        .or_default()
-                        .push(case.name);
-                }
-            }
-            None => out.unattributed_failure |= failed,
-        }
-    }
-    Ok(out)
-}
-
-/// Failed crates that a selection would not have run. An empty selection misses all of them.
-pub fn shadow_misses(failed: &BTreeSet<String>, selected: &BTreeSet<String>) -> Vec<String> {
-    failed.difference(selected).cloned().collect()
 }
 
 #[cfg(test)]
@@ -526,40 +476,5 @@ mod tests {
         );
         // Almost every crate depends on it, so one reader there would select them all.
         assert!(!crates.contains("vox-config"));
-    }
-
-    #[test]
-    fn junit_attributes_failures_to_the_crate_not_the_test_name() {
-        let got = junit_failures(include_str!("../tests/fixtures/shadow/one-failure.xml")).unwrap();
-        assert_eq!(got.tests_run, 2);
-        assert_eq!(got.failed.keys().collect::<Vec<_>>(), vec!["vox-compiler"]);
-        assert!(!got.unattributed_failure);
-    }
-
-    #[test]
-    fn junit_setup_script_failure_is_not_a_crate() {
-        let got =
-            junit_failures(include_str!("../tests/fixtures/shadow/setup-failure.xml")).unwrap();
-        assert!(got.failed.is_empty());
-        assert!(got.unattributed_failure);
-    }
-
-    #[test]
-    fn junit_incomplete_file_is_an_error() {
-        let whole = include_str!("../tests/fixtures/shadow/one-failure.xml");
-        // Cut after a complete testcase: every testcase still parses, but later ones are gone.
-        let cut = whole.find("</testcase>").unwrap() + "</testcase>".len();
-        for bad in ["", "not xml", &whole[..cut]] {
-            assert!(junit_failures(bad).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn shadow_misses_are_failed_crates_outside_the_selection() {
-        let failed = set(&["vox-compiler"]);
-        assert_eq!(shadow_misses(&failed, &set(&["vox-db"])), ["vox-compiler"]);
-        assert!(shadow_misses(&failed, &set(&["vox-compiler", "vox-db"])).is_empty());
-        // An empty selection runs nothing, so it misses everything.
-        assert_eq!(shadow_misses(&failed, &set(&[])), ["vox-compiler"]);
     }
 }
