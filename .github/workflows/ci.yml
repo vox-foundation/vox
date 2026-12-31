@@ -134,9 +134,13 @@ jobs:
           # outside the crates. An unknown path and an empty list are `full` there.
           # --shards: crate-level groups balanced by size; each test shard compiles and runs only
           # its own group (hash-partition shards each compiled every test binary, 17-19 min).
+          # --narrow: a PR leaves out crates that depend on the change only indirectly. The merge
+          # queue tests them too, and so does any event that is not exactly pull_request.
+          narrow=
+          if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then narrow=--narrow; fi
           ./target/debug/vox ci affected-crates --changed /tmp/changed.txt \
             --graph contracts/ci/crate-graph.v1.json --github-output /tmp/affected.out \
-            --shards 5 --exclude vox-gui
+            --shards 5 --exclude vox-gui ${narrow:+"$narrow"}
           full=$(grep -E '^full=' /tmp/affected.out | tail -1 | cut -d= -f2 || true)
           args=$(grep -E '^affected_p_args=' /tmp/affected.out | tail -1 | cut -d= -f2- || true)
           # Fail closed: without an explicit `full=false` and an args line → whole workspace.
@@ -162,8 +166,8 @@ jobs:
             echo "metal=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Shadow recording: what a narrower selection (changed crates + direct dependents) would
-      # have run. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
+      # Shadow recording: a PR now runs exactly the recorded narrow selection, so a new record
+      # shows no miss. It never picks tests and cannot fail a PR (ci_workflow_contract pins both).
       # First attempt only, so a re-run cannot replace the result of a shard that failed.
       - name: Shadow plan (recording only)
         if: github.event_name == 'pull_request' && github.run_attempt == 1 && steps.scope.outputs.compile != 'false'
@@ -760,10 +764,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          # Fail closed: an empty base or a git error runs the tests.
+          # Fail closed: an empty base or a git error runs the tests. So does the merge queue: the
+          # list below names few of the crates that vox-gui depends on.
           list=false
           if [ -n "$BASE_SHA" ] && git -c core.quotepath=off diff --no-renames --name-only "$BASE_SHA...HEAD" > /tmp/changed.txt \
              && list=true \
+             && [ "${GITHUB_EVENT_NAME:-}" = pull_request ] \
              && ! grep -qE '^(crates/(vox-gui|vox-orchestrator|vox-orchestrator-mcp)/|crates/vox-populi/src/mens/|(mens|apps|patches/aegis-0\.9\.8)/|contracts/(gui|mens|operations)/|contracts/reports/mens|Vox\.toml$|Cargo\.lock$|\.github/(workflows/ci\.yml$|actions/))' /tmp/changed.txt; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else

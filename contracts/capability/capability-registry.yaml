@@ -23983,7 +23983,7 @@ curated:
   description_human: null
   description_model: List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools.
   intent_tags: []
-  side_effect_class: writes_files
+  side_effect_class: network
   scope_kind: null
   reversible: null
   requires_repo: null

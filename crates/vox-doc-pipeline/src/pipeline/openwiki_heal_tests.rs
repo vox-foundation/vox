@@ -226,6 +226,8 @@ fn auto_fix_only_trusts_exact_crate_renames_not_prefix_or_command_matches() {
 #[test]
 fn autofix_never_targets_point_in_time_records() {
     for blocked in [
+        "docs/src/architecture/adr-042-vox-populi-types.md",
+        "docs/src/architecture/ADR-NNN-scope.md",
         "docs/src/adr/022-orchestrator-bootstrap-and-daemon-boundaries.md",
         "docs/src/reference/changelog.md",
         "docs/src/architecture/history/2026-04-core-ten-charter.md",
