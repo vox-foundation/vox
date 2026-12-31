@@ -1059,9 +1059,6 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             narrow,
             shadow_plan_out,
             shadow_ran,
-            shadow_junit,
-            shadow_plan,
-            shadow_job_status,
         } => {
             let mut args: Vec<String> = vec![];
             if let Some(n) = shards {
@@ -1100,9 +1097,6 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             for (flag, value) in [
                 ("--shadow-plan-out", shadow_plan_out),
                 ("--shadow-ran", shadow_ran),
-                ("--shadow-junit", shadow_junit),
-                ("--shadow-plan", shadow_plan),
-                ("--shadow-job-status", shadow_job_status),
             ] {
                 if let Some(v) = value {
                     args.push(flag.into());

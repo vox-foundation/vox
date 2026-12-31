@@ -82,26 +82,17 @@ The "Affected crates" step writes the final cargo arguments to the GitHub job st
 
 Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
-## Shadow records (how the narrow rule was measured)
+## How the narrow rule was measured
 
-PR runs recorded what the narrow rule would have run while they still ran the full closure. Records made since PRs use the narrow rule show no miss, because a run then tests exactly the narrow set. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
+Until PR 992, PR runs recorded what the narrow rule would have run; 48 PRs with test results showed no miss. The recorder is gone. Its records stay in `shadow/` on the `ci-metrics` branch.
 
-- **Narrow rule** (`compute_narrow`): the same rule for each path as above. It adds the direct dependents of a changed crate, and readers without their dependents. All paths stay in `changed_paths`.
-- **Where:** the `build` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
-- **Miss:** a failed crate outside the narrow set (`misses`). `misses_beyond_closure` lists failed crates that even today's closure does not contain.
-- **Unscored is not clean:** a missing result, a failed setup script or a job that broke without a failed test puts the shard in `unscored_shards`. Count such a run as unknown.
+To score a failed merge queue run, list its changed files, one per line, and compare the failed crates with both selections:
 
 ```bash
-git fetch origin ci-metrics
-# Fully scored runs, and the runs with a miss:
-git show origin/ci-metrics:shadow/2026-12-29.jsonl | jq -s '
-  {scored: map(select(.plan and .unscored_shards == [])) | length,
-   missed: map(select(any(.parts[]; .misses != [])) | {run_id, misses: [.parts[].misses[]]})}'
+vox ci affected-crates --changed changed.txt --shadow-plan-out plan.json
 ```
 
-A run without test jobs (no crate reads the change, or a failed `build` job) has no parts and says nothing about the rule; check `jobs`.
-
-**Agents:** after CI edits run `cargo nextest run -p vox-cli-ci affected reader_map shadow narrow junit` and `cargo nextest run -p vox-cli --test ci_workflow_contract`.
+**Agents:** after CI edits run `cargo nextest run -p vox-cli-ci affected reader_map shadow narrow` and `cargo nextest run -p vox-cli --test ci_workflow_contract`.
 
 ## Future work
 

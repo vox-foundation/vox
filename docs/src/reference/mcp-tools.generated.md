@@ -201,7 +201,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_gsd_execute_phase` | ai |  | No | Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler. |
 | `vox_gsd_get_document` | ai |  | Yes | Fetch a stored GSD document and its CAS-backed UTF-8 content from VoxDb or `.planning/`. |
 | `vox_gsd_list_documents` | ai |  | Yes | List GSD documents stored under `.planning/` and indexed in VoxDb CAS. |
-| `vox_gsd_new_milestone` | ai |  | No | Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb. |
+| `vox_gsd_new_milestone` | ai |  | No | Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb. Existing plan files are first moved to a new folder under `.planning/milestones/`, which the new `STATE.md` names. |
 | `vox_gsd_plan_phase` | ai |  | No | Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks. |
 | `vox_gsd_progress` | ai |  | Yes | Compute GSD milestone progress, phase states, requirements completion, and recommended next skill. |
 | `vox_gsd_status` | ai |  | Yes | Return workspace `.planning/` health diagnostics and live GSD snapshot. |

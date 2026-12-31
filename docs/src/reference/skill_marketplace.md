@@ -47,6 +47,7 @@ Shipped with the repo; provenance in `assets/skills/SOURCES.toml`; catalog SSOT 
 |----------|---------|
 | [anthropics/skills](https://github.com/anthropics/skills) | Apache-2.0 |
 | [obra/superpowers](https://github.com/obra/superpowers) | MIT |
+| [open-gsd/gsd-core](https://github.com/open-gsd/gsd-core) | MIT |
 
 `assets/skills/SOURCES.toml` lists the skills taken from each.
 

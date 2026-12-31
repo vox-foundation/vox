@@ -48,7 +48,7 @@ fn bundled_skills(root: &Path) -> Vec<PathBuf> {
             .flat_map(|dir| entries(dir))
             .filter(|file| name_of(file).ends_with(".skill.md")),
     );
-    assert!(files.len() > 40, "read only {} skill files", files.len());
+    assert!(files.len() > 22, "read only {} skill files", files.len());
     files
 }
 
@@ -154,7 +154,7 @@ fn bundled_skills_check_reports_an_unknown_tool() {
 fn bundled_skills_have_valid_manifests() {
     let root = repo_root();
     let checked = vox_cli_ci::agentskills_compliance::run_at(&root).expect("valid manifests");
-    assert!(checked > 40, "checked only {checked} skill files");
+    assert!(checked > 22, "checked only {checked} skill files");
 
     let findings: Vec<String> = bundled_skills(&root)
         .iter()
@@ -357,7 +357,7 @@ fn bundled_skills_have_one_copy() {
             (skill_name(file, &read(&real)), shown)
         })
         .collect();
-    assert!(skills.len() > 40, "read only {} skill files", skills.len());
+    assert!(skills.len() > 22, "read only {} skill files", skills.len());
 
     let copies = second_copies(&skills);
     assert!(

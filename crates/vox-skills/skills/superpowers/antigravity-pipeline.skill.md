@@ -10,7 +10,7 @@ description: Use to run a full hardened Claude-Code->Gemini delegation loop - re
 You are the **architect + adversarial reviewer**; Gemini (via agy) is the **hands**. Merge is
 Always human-gated — the pipeline never merges to main. In-repo sub-skills:
 `crates/vox-skills/skills/superpowers/{brainstorming,delegate-gemini}.skill.md` and
-`assets/skills/{gsd-spec-phase,gsd-plan-phase,gsd-execute-phase,gsd-verify-work,gsd-code-review}/SKILL.md`.
+`assets/skills/{gsd-plan-phase,gsd-execute-phase,gsd-verify-work}/SKILL.md`.
 
 ## Stage 1 — Author
 0. **Flywheel.** Call `vox_agy_ledger_digest`. Inject the top recurring failure categories as
@@ -41,7 +41,7 @@ The tool returns `outcome` (green/partial/failed), `gates`, a `spend_proxy`, the
 `ledger_id` (a provisional entry is already written).
 
 ## Stage 3-4 — Adversarial review, correct-and-fix, learn + merge
-- **Adversarial review (automated).** Dispatch `code-reviewer` (`gsd-code-review`) against the
+- **Adversarial review (automated).** Dispatch `code-reviewer` against the
   jailed diff with a template that hunts the known Gemini failures: hallucinated-api,
   hollow-green (tests assert shape not behavior), unplanned-shared-change, scope-creep,
   gate-weakening, effect-vs-shape. Prove the EFFECT (ledger B-9).

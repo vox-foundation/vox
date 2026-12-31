@@ -184,7 +184,7 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
             r#"{"type":"object","properties":{"phase":{"type":"integer","minimum":1},"milestone_id":{"type":"string"}},"required":["phase"],"additionalProperties":false}"#,
         ),
         "vox_gsd_verify_work" => parse_obj(
-            r#"{"type":"object","properties":{"phase":{"type":"integer","minimum":1},"passed":{"type":"boolean"},"evidence":{"type":"string"},"milestone_id":{"type":"string"}},"required":["phase"],"additionalProperties":false}"#,
+            r#"{"type":"object","properties":{"phase":{"type":"integer","minimum":1},"passed":{"type":"boolean"},"evidence":{"type":"string"},"milestone_id":{"type":"string"}},"required":["phase","passed"],"additionalProperties":false}"#,
         ),
         "vox_gsd_complete_milestone" => parse_obj(
             r#"{"type":"object","properties":{"version":{"type":"string","minLength":1}},"required":["version"],"additionalProperties":false}"#,

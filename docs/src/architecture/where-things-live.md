@@ -430,10 +430,8 @@ host, not compiled as Rust library crates.
 | `crates/vox-plugin-skill-git/` | Git skill — wraps common git operations as Vox skills. |
 | `crates/vox-plugin-skill-memory/` | Memory skill — CLAUDE.md / MEMORY.md management as a Vox skill. |
 | `crates/vox-plugin-skill-orchestrator/` | Orchestrator skill — agent lifecycle management via Vox skill API. |
-| `crates/vox-plugin-skill-rag/` | RAG skill — retrieval-augmented generation pipeline as a Vox skill. |
 | `crates/vox-plugin-skill-testing/` | Testing skill — test-run orchestration as a Vox skill. |
 | `crates/vox-plugin-skill-testing-validate/` | Test-validate skill — validates test outputs against expected results. |
-| `crates/vox-plugin-skill-v0/` | Legacy v0 skill format shim — compatibility bridge. |
 
 ## Planned but not yet landed
 

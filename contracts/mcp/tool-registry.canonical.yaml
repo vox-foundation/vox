@@ -1338,7 +1338,7 @@ tools:
   side_effect_class: read_only
   requires: []
 - name: vox_gsd_new_milestone
-  description: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.
+  description: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb. Existing plan files are first moved to a new folder under `.planning/milestones/`, which the new `STATE.md` names.
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator

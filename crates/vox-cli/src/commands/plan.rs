@@ -35,6 +35,9 @@ pub enum PlanCmd {
         json: bool,
     },
     /// Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`).
+    ///
+    /// Existing plan files are first moved to a new folder under `.planning/milestones/`, which
+    /// the new `STATE.md` names.
     NewMilestone {
         version: String,
         title: String,

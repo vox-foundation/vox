@@ -121,6 +121,6 @@ export const CAPABILITY_FIXTURE: CapabilityIndexEntry[] = [
   row({ id: 'crate.vox-populi', kind: 'crate', title: 'vox-populi', crate: 'vox-populi', layer: 2 }),
   row({ id: 'crate.vox-compiler', kind: 'crate', title: 'vox-compiler', crate: 'vox-compiler', layer: 1 }),
   row({ id: 'crate.vox-ast', kind: 'crate', title: 'vox-ast', crate: 'vox-ast', layer: 0 }),
-  row({ id: 'skill.algorithmic-art', kind: 'skill', title: 'algorithmic-art', summary: 'Generative art with p5.js' }),
+  row({ id: 'skill.frontend-design', kind: 'skill', title: 'frontend-design', summary: 'Distinctive frontend interfaces' }),
   row({ id: 'doc.docs/src/architecture/where-things-live.md', kind: 'doc', title: 'Where Things Live', docs: 'docs/src/architecture/where-things-live.md' }),
 ];

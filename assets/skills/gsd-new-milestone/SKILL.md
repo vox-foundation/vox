@@ -1,6 +1,6 @@
 ---
 name: gsd-new-milestone
-description: "Start a new milestone cycle — update PROJECT.md, scope REQUIREMENTS.md, append phases to ROADMAP.md, and reset STATE.md."
+description: "Start a project's first or next milestone — create the planning files, then fill in PROJECT.md, REQUIREMENTS.md and ROADMAP.md."
 license: MIT
 metadata:
   author: open-gsd
@@ -17,7 +17,7 @@ metadata:
 
 ## Objective
 
-Start a new milestone cycle — update PROJECT.md, scope REQUIREMENTS.md, append phases to ROADMAP.md, and reset STATE.md.
+Start a project's first or next milestone — create the planning files, then fill in PROJECT.md, REQUIREMENTS.md and ROADMAP.md.
 
 ## Artifacts Managed
 
@@ -29,14 +29,17 @@ Start a new milestone cycle — update PROJECT.md, scope REQUIREMENTS.md, append
 
 ## Execution Protocol
 
-1. Inspect existing `.planning/PROJECT.md`, `.planning/STATE.md`, and completed milestones.
-2. Use `brainstorming` if the milestone introduces unfamiliar subsystem boundaries.
-3. Prepend the active milestone summary, constraints, and continuous phase numbers across `PROJECT.md`, `REQUIREMENTS.md`, and `ROADMAP.md`.
-4. Sync milestone, phase, requirement, and document rows into VoxDb (`vox_gsd_new_milestone`).
-5. Set `.planning/state.json` active phase to the first phase of the new milestone.
+1. Read `.planning/PROJECT.md`, `ROADMAP.md` and `STATE.md` if they exist. If the current milestone still has open phases, ask the user before you replace it.
+2. Settle with the user what the milestone delivers, what it leaves out and its limits. Use `brainstorming` if it introduces unfamiliar subsystem boundaries.
+3. Call `vox_gsd_new_milestone` before you write any of the files. Pass `version`, `title`, `start_phase` and `phases` (the number of phases). Give `start_phase` the number after the last used one: `.planning/phases/` keeps the old folders, and a used number would load the old plan.
+   The tool moves an existing `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md` and `state.json` to a new folder `.planning/milestones/replaced-plan-*/`, names that folder in the new `STATE.md`, and writes new files with placeholder text.
+4. Fill in the new files:
+   - `PROJECT.md`: vision, non-goals, constraints and the active milestone. The tool only creates this file when it is missing.
+   - `REQUIREMENTS.md`: under each `### Phase N` heading, testable requirements as `- [ ] **<ID>**: <text>`.
+   - `ROADMAP.md`: one line `- [ ] **Phase N: <title>**` per phase. Keep the first line, and put nothing about this milestone below a `---` line: Vox stops reading there.
+5. Call `vox_gsd_progress` and check that it shows your phases and requirements.
 
 ## Verification & Exit Criteria
 
-- All referenced artifact paths exist and parse cleanly via `vox_orchestrator::planning::gsd`.
 - Any `VoxDb` mutations persist CAS hashes via `ops_gsd` without inventing synthetic metrics.
-- **Next GSD step:** `/gsd-spec-phase <N>` or `/gsd-plan-phase <N>`
+- **Next GSD step:** `/gsd-discuss-phase <N>` or `/gsd-plan-phase <N>`

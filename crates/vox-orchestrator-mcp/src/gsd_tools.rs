@@ -90,7 +90,7 @@ pub struct GsdExecutePhaseParams {
 #[derive(Debug, Deserialize)]
 pub struct GsdVerifyWorkParams {
     pub phase: u32,
-    #[serde(default = "vox_config::serde_defaults::default_true")]
+    /// Required: a missing result must not count as passed.
     pub passed: bool,
     #[serde(default)]
     pub evidence: String,

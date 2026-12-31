@@ -19,10 +19,8 @@ exclude = [
     "crates/vox-plugin-skill-git",
     "crates/vox-plugin-skill-memory",
     "crates/vox-plugin-skill-orchestrator",
-    "crates/vox-plugin-skill-rag",
     "crates/vox-plugin-skill-testing",
     "crates/vox-plugin-skill-testing-validate",
-    "crates/vox-plugin-skill-v0",
 ]
 default-members = ["crates/vox-cli"]
 

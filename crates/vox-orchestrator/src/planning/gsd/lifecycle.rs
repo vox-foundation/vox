@@ -1,5 +1,6 @@
 //! End-to-end GSD workspace + `VoxDb` CAS lifecycle transitions.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -186,7 +187,61 @@ pub async fn load_workspace_status(
     })
 }
 
+/// Move the existing `files` of `.planning/` into a new folder below `.planning/milestones/`.
+///
+/// Returns the folder, or `None` if there was nothing to move. If a file cannot be moved, the
+/// ones before it are put back.
+fn set_aside_plan(
+    pdir: &Path,
+    files: &[&str],
+    now_ms: i64,
+) -> Result<Option<PathBuf>, OrchestratorError> {
+    let mut existing = Vec::new();
+    for name in files {
+        match pdir.join(name).symlink_metadata() {
+            Ok(_) => existing.push(*name),
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(e)),
+        }
+    }
+    if existing.is_empty() {
+        return Ok(None);
+    }
+
+    let parent = pdir.join("milestones");
+    std::fs::create_dir_all(&parent).map_err(io_err)?;
+    let mut stamp = now_ms;
+    let folder = loop {
+        let folder = parent.join(format!("replaced-plan-{stamp}"));
+        match std::fs::create_dir(&folder) {
+            Ok(()) => break folder,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => stamp += 1,
+            Err(e) => return Err(io_err(e)),
+        }
+    };
+
+    for (i, name) in existing.iter().enumerate() {
+        if let Err(e) = std::fs::rename(pdir.join(name), folder.join(name)) {
+            for moved in &existing[..i] {
+                let _ = std::fs::rename(folder.join(moved), pdir.join(moved));
+            }
+            // The folder can only be removed when every file is back.
+            let left = match std::fs::remove_dir(&folder) {
+                Ok(()) => String::new(),
+                Err(_) => format!("; part of the plan is in {}", folder.display()),
+            };
+            return Err(OrchestratorError::DatabaseError(format!(
+                "cannot move the existing plan file {name}: {e}{left}"
+            )));
+        }
+    }
+    Ok(Some(folder))
+}
+
 /// Initialize a new GSD milestone cleanly under `.planning/` and persist to `VoxDb`.
+///
+/// An existing `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md` and `state.json` are moved to a new
+/// folder below `.planning/milestones/` first, and the new `STATE.md` names that folder.
 pub async fn init_new_milestone(
     workspace_root: &Path,
     db: Option<&VoxDb>,
@@ -196,7 +251,6 @@ pub async fn init_new_milestone(
     phase_count: u32,
 ) -> Result<GsdProgressSnapshot, OrchestratorError> {
     let pdir = workspace_root.join(".planning");
-    std::fs::create_dir_all(pdir.join("phases")).map_err(io_err)?;
     let count = phase_count.max(1);
     let end_phase = start_phase + count - 1;
     let now = now_unix_ms();
@@ -217,7 +271,7 @@ pub async fn init_new_milestone(
             idx + 1
         ));
     }
-    let state_md = format!(
+    let mut state_md = format!(
         "---\nmilestone: \"{milestone_id}\"\nmilestone_name: \"{title}\"\n---\n\n# State\n\nActive milestone `{milestone_id}`, phase `{start_phase}` ready.\n"
     );
     let state_json = render_state_json(
@@ -228,6 +282,14 @@ pub async fn init_new_milestone(
         &format!("/gsd-plan-phase {start_phase}"),
     );
 
+    let plan_files = ["ROADMAP.md", "REQUIREMENTS.md", "STATE.md", "state.json"];
+    if let Some(folder) = set_aside_plan(&pdir, &plan_files, now)? {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        state_md.push_str(&format!(
+            "\nThe plan it replaced is in `.planning/milestones/{name}`.\n"
+        ));
+    }
+    std::fs::create_dir_all(pdir.join("phases")).map_err(io_err)?;
     if !pdir.join("PROJECT.md").is_file() {
         std::fs::write(pdir.join("PROJECT.md"), project_md).map_err(io_err)?;
     }
@@ -550,4 +612,138 @@ pub async fn complete_milestone(
             .map_err(db_err);
     }
     load_workspace_status(workspace_root, None).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    const PLAN_FILES: [&str; 4] = ["ROADMAP.md", "REQUIREMENTS.md", "STATE.md", "state.json"];
+
+    /// A workspace whose `.planning/` holds the four files, each with its own name and `mark`.
+    fn workspace_with_plan(mark: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_plan(dir.path(), mark);
+        dir
+    }
+
+    fn write_plan(root: &Path, mark: &str) {
+        std::fs::create_dir_all(root.join(".planning")).expect("mkdir");
+        for name in PLAN_FILES {
+            std::fs::write(root.join(".planning").join(name), format!("{name} {mark}"))
+                .expect("write");
+        }
+    }
+
+    /// Every file below `.planning/` with its text.
+    fn planning_files(root: &Path) -> BTreeMap<String, String> {
+        let base = root.join(".planning");
+        let (mut files, mut stack) = (BTreeMap::new(), vec![base.clone()]);
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("read_dir") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let rel = path.strip_prefix(&base).expect("below .planning");
+                    let text = std::fs::read_to_string(&path).expect("read");
+                    files.insert(rel.to_string_lossy().replace('\\', "/"), text);
+                }
+            }
+        }
+        files
+    }
+
+    /// The folders that hold a full copy of the plan written with `mark`.
+    fn folders_with_plan(root: &Path, mark: &str) -> Vec<String> {
+        let files = planning_files(root);
+        files
+            .keys()
+            .filter_map(|path| path.strip_suffix("/ROADMAP.md"))
+            .filter(|dir| {
+                PLAN_FILES.iter().all(|name| {
+                    files.get(&format!("{dir}/{name}")) == Some(&format!("{name} {mark}"))
+                })
+            })
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn new_milestone_keeps_every_earlier_plan() {
+        let dir = workspace_with_plan("one");
+        for (id, mark) in [("v2", "one"), ("v3", "two")] {
+            write_plan(dir.path(), mark);
+            let snap = init_new_milestone(dir.path(), None, id, "Next", 4, 2)
+                .await
+                .expect("new milestone");
+            assert_eq!(snap.active_milestone.expect("active").milestone_id, id);
+            assert_eq!(snap.phases.len(), 2);
+        }
+
+        let first = folders_with_plan(dir.path(), "one");
+        let second = folders_with_plan(dir.path(), "two");
+        assert_eq!(first.len(), 1, "the first plan is lost");
+        assert_eq!(second.len(), 1, "the second plan is lost");
+        assert_ne!(first, second, "the folder was used again");
+
+        let state = std::fs::read_to_string(dir.path().join(".planning/STATE.md")).expect("read");
+        assert!(
+            state.contains(&format!(".planning/{}", second[0])),
+            "STATE.md does not say where the earlier plan is: {state}"
+        );
+    }
+
+    #[tokio::test]
+    async fn new_milestone_changes_nothing_when_the_plan_cannot_be_moved() {
+        let dir = workspace_with_plan("one");
+        // A file where the folder for earlier plans belongs.
+        std::fs::write(dir.path().join(".planning/milestones"), "in the way").expect("write");
+        let before = planning_files(dir.path());
+
+        let result = init_new_milestone(dir.path(), None, "v2", "Next", 4, 2).await;
+
+        assert!(result.is_err(), "started a milestone over an existing plan");
+        assert_eq!(planning_files(dir.path()), before);
+    }
+
+    #[test]
+    fn set_aside_plan_puts_every_file_back_when_one_cannot_be_moved() {
+        let dir = workspace_with_plan("one");
+        let pdir = dir.path().join(".planning");
+        // The new folder has no `nested`, so the second move fails.
+        std::fs::create_dir(pdir.join("nested")).expect("mkdir");
+        std::fs::write(pdir.join("nested/STATE.md"), "nested").expect("write");
+        let before = planning_files(dir.path());
+
+        let result = set_aside_plan(&pdir, &["ROADMAP.md", "nested/STATE.md"], 7);
+
+        assert!(result.is_err());
+        assert_eq!(planning_files(dir.path()), before);
+        assert!(!pdir.join("milestones/replaced-plan-7").exists());
+    }
+
+    #[tokio::test]
+    async fn new_milestone_follows_a_finished_one() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let start = |id| init_new_milestone(dir.path(), None, id, "Title", 1, 1);
+        start("v1").await.expect("first milestone");
+        assert!(
+            !dir.path().join(".planning/milestones").exists(),
+            "nothing was replaced"
+        );
+        complete_milestone(dir.path(), None, "v1")
+            .await
+            .expect("complete");
+
+        let snap = start("v2").await.expect("second milestone");
+
+        assert_eq!(snap.active_milestone.expect("active").milestone_id, "v2");
+        assert!(
+            dir.path()
+                .join(".planning/milestones/v1-summary.md")
+                .is_file()
+        );
+    }
 }

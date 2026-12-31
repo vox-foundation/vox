@@ -127,8 +127,8 @@ test.describe('Universal palette', () => {
 
     // Skill (index gap-fill: not installed in the mock).
     await input.fill('');
-    await input.fill('algorithmic-art');
-    await expect(row('algorithmic-art')).toBeVisible({ timeout: 10_000 });
+    await input.fill('frontend-design');
+    await expect(row('frontend-design')).toBeVisible({ timeout: 10_000 });
   });
 
   test('Tab never leaves the palette (focus trap, WR-04)', async ({ page }) => {

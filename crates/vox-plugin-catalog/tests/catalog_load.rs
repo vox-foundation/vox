@@ -67,10 +67,8 @@ fn catalog_has_all_skill_plugins() {
         "skill-git",
         "skill-memory",
         "skill-orchestrator",
-        "skill-rag",
         "skill-testing",
         "skill-testing-validate",
-        "skill-v0",
     ];
     for id in expected {
         assert!(skill_ids.contains(&id), "missing skill plugin: {id}");
@@ -104,10 +102,10 @@ fn status_field_is_present_on_entries() {
     // webhook was explicitly set to stable.
     let webhook = plugins.iter().find(|p| p.id == "webhook").expect("webhook");
     assert_eq!(webhook.status, CatalogStatus::Stable);
-    // skill-v0 was marked deprecated.
-    let v0 = plugins
+    // populi-mesh is alpha, which is not the default either.
+    let mesh = plugins
         .iter()
-        .find(|p| p.id == "skill-v0")
-        .expect("skill-v0");
-    assert_eq!(v0.status, CatalogStatus::Deprecated);
+        .find(|p| p.id == "populi-mesh")
+        .expect("populi-mesh");
+    assert_eq!(mesh.status, CatalogStatus::Alpha);
 }

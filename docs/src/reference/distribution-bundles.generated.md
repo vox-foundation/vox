@@ -15,13 +15,13 @@ First-party Vox distribution bundles. Each bundle is the same host binary plus a
 | bundle | extends | direct plugins | total resolved plugins | default profile |
 |--------|---------|----------------|------------------------|-----------------|
 | `vox-base` | — | 0 | 0 | — |
-| `vox-fullstack` | — | 9 | 9 | `dev` |
-| `vox-ml` | `vox-fullstack` | 2 | 11 | `dev` |
-| `vox-ml-metal` | `vox-fullstack` | 1 | 10 | `dev` |
+| `vox-fullstack` | — | 7 | 7 | `dev` |
+| `vox-ml` | `vox-fullstack` | 2 | 9 | `dev` |
+| `vox-ml-metal` | `vox-fullstack` | 1 | 8 | `dev` |
 | `vox-mesh` | `vox-base` | 2 | 2 | `mesh` |
 | `vox-server` | `vox-base` | 5 | 5 | `orchestrator,knowledge,mesh` |
-| `vox-edge` | `vox-base` | 4 | 4 | `lang,skills` |
-| `vox-dev` | `vox-fullstack` | 7 | 16 | `dev` |
+| `vox-edge` | `vox-base` | 3 | 3 | `lang,skills` |
+| `vox-dev` | `vox-fullstack` | 7 | 14 | `dev` |
 | `vox-mobile` | `vox-base` | 0 | 0 | — |
 
 ## Per-bundle plugin lists
@@ -42,8 +42,6 @@ Default developer experience with all built-in skill plugins.
 - `skill-memory` — Agent-facing skill for memory and context management.
 - `skill-git` — Agent-facing skill describing Vox git integration tools.
 - `skill-orchestrator` — Agent-facing skill for task submission, status, budget, multi-agent coordination.
-- `skill-rag` — Agent-facing skill for retrieval-augmented generation.
-- `skill-v0` — Generate React/Vox UI components from text prompts (v0.dev-style synthesis).
 - `runtime-wasm` — Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills). Faster cold start than containers, no external daemon.
 
 ### `vox-ml`
@@ -58,8 +56,6 @@ Extends: `vox-fullstack`
 - `skill-memory` — Agent-facing skill for memory and context management.
 - `skill-git` — Agent-facing skill describing Vox git integration tools.
 - `skill-orchestrator` — Agent-facing skill for task submission, status, budget, multi-agent coordination.
-- `skill-rag` — Agent-facing skill for retrieval-augmented generation.
-- `skill-v0` — Generate React/Vox UI components from text prompts (v0.dev-style synthesis).
 - `runtime-wasm` — Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills). Faster cold start than containers, no external daemon.
 - `mens-candle-cuda` — ML training backend using Candle with CUDA acceleration.
 - `nvml-probe` — Probes NVIDIA GPUs via NVML for device count, names, memory, utilization, temperature.
@@ -76,8 +72,6 @@ Extends: `vox-fullstack`
 - `skill-memory` — Agent-facing skill for memory and context management.
 - `skill-git` — Agent-facing skill describing Vox git integration tools.
 - `skill-orchestrator` — Agent-facing skill for task submission, status, budget, multi-agent coordination.
-- `skill-rag` — Agent-facing skill for retrieval-augmented generation.
-- `skill-v0` — Generate React/Vox UI components from text prompts (v0.dev-style synthesis).
 - `runtime-wasm` — Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills). Faster cold start than containers, no external daemon.
 - `mens-candle-metal` — ML training backend using Candle with Metal acceleration.
 
@@ -110,7 +104,6 @@ Extends: `vox-base`
 
 - `skill-compiler` — Agent-facing skill describing the Vox compiler tools.
 - `skill-memory` — Agent-facing skill for memory and context management.
-- `skill-v0` — Generate React/Vox UI components from text prompts (v0.dev-style synthesis).
 - `runtime-wasm` — Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills). Faster cold start than containers, no external daemon.
 
 ### `vox-dev`
@@ -125,8 +118,6 @@ Extends: `vox-fullstack`
 - `skill-memory` — Agent-facing skill for memory and context management.
 - `skill-git` — Agent-facing skill describing Vox git integration tools.
 - `skill-orchestrator` — Agent-facing skill for task submission, status, budget, multi-agent coordination.
-- `skill-rag` — Agent-facing skill for retrieval-augmented generation.
-- `skill-v0` — Generate React/Vox UI components from text prompts (v0.dev-style synthesis).
 - `runtime-wasm` — Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills). Faster cold start than containers, no external daemon.
 - `mens-candle-cuda` — ML training backend using Candle with CUDA acceleration.
 - `nvml-probe` — Probes NVIDIA GPUs via NVML for device count, names, memory, utilization, temperature.
