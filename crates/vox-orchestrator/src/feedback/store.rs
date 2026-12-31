@@ -10,6 +10,8 @@ pub struct FeedbackStore {
     inner: Arc<RwLock<FeedbackStoreInner>>,
 }
 
+const MAX_FEEDBACK_ITEMS: usize = 512;
+
 #[derive(Debug, Default)]
 struct FeedbackStoreInner {
     seq: u64,
@@ -64,6 +66,19 @@ impl FeedbackStore {
             resolution: None,
             meta,
         };
+        while inner.items.len() >= MAX_FEEDBACK_ITEMS {
+            if let Some(pos) = inner.items.iter().position(|i| i.resolution.is_some()) {
+                inner.items.remove(pos);
+            } else if let Some(pos) = inner
+                .items
+                .iter()
+                .position(|i| i.surface == Surface::Withheld)
+            {
+                inner.items.remove(pos);
+            } else {
+                inner.items.remove(0);
+            }
+        }
         inner.items.push(req);
         id
     }
@@ -112,6 +127,19 @@ impl FeedbackStore {
             resolution: None,
             meta: None,
         };
+        while inner.items.len() >= MAX_FEEDBACK_ITEMS {
+            if let Some(pos) = inner.items.iter().position(|i| i.resolution.is_some()) {
+                inner.items.remove(pos);
+            } else if let Some(pos) = inner
+                .items
+                .iter()
+                .position(|i| i.surface == Surface::Withheld)
+            {
+                inner.items.remove(pos);
+            } else {
+                inner.items.remove(0);
+            }
+        }
         inner.items.push(req);
     }
 
@@ -219,5 +247,26 @@ mod tests {
             decided_by: "x".into(),
         };
         assert!(s.resolve(&FeedbackId("nope".into()), res).is_none());
+    }
+
+    #[test]
+    fn store_bounds_items_evicting_resolved_then_withheld() {
+        let s = FeedbackStore::new();
+        for i in 0..MAX_FEEDBACK_ITEMS {
+            let id = reg(&s, Surface::Withheld, 0.05);
+            if i == 0 {
+                let _ = s.resolve(
+                    &id,
+                    FeedbackResolution {
+                        action: FeedbackAction::Skip,
+                        decided_at_ms: 10,
+                        decided_by: "test".into(),
+                    },
+                );
+            }
+        }
+        let _extra = reg(&s, Surface::NeedsYou, 0.9);
+        assert!(s.inner.read().items.len() <= MAX_FEEDBACK_ITEMS);
+        assert_eq!(s.open_needs_you().len(), 1);
     }
 }

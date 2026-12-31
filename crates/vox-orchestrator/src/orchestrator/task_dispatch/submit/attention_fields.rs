@@ -63,13 +63,23 @@ pub(super) fn populate_task_attention_fields(
     agent_id: AgentId,
     file_manifest: &[FileAffinity],
 ) {
-    let config = crate::sync_lock::rw_read(&*orch.config);
-    let bm = crate::sync_lock::rw_read(&*orch.budget_manager);
-    let trust = bm
-        .trust_snapshot()
-        .get(&agent_id)
-        .cloned()
-        .unwrap_or_else(|| AgentTrustScore::new(agent_id));
+    // Acquire and drop each std::sync::RwLock sequentially to avoid lock-ordering inversions.
+    let (task_policy, tier_gate, base, tlx_weights) = {
+        let config = crate::sync_lock::rw_read(&*orch.config);
+        (
+            config.task_policy.clone(),
+            config.tier_gate.clone(),
+            config.attention_interrupt_cost_ms.max(1),
+            config.attention_tlx_weights.clone(),
+        )
+    };
+    let trust = {
+        let bm = crate::sync_lock::rw_read(&*orch.budget_manager);
+        bm.trust_snapshot()
+            .get(&agent_id)
+            .cloned()
+            .unwrap_or_else(|| AgentTrustScore::new(agent_id))
+    };
 
     let write_count = file_manifest
         .iter()
@@ -92,6 +102,15 @@ pub(super) fn populate_task_attention_fields(
             })
             .sum::<usize>()
     };
+    let session_key = task
+        .chat_session_id
+        .as_deref()
+        .or(task.session_id.as_deref());
+    let session_level = {
+        let reg = crate::sync_lock::rw_read(&*orch.oversight_registry);
+        reg.get_session_level(session_key)
+    };
+
     // T5.5: use the rolling window (last `DEFAULT_TRUST_WINDOW_MS`), not the lifetime
     // `successful_outcomes`/`total_outcomes` accumulators, so an agent's approve-rate and
     // repeated-approve count age out old behavior instead of weighing it equally forever.
@@ -112,12 +131,12 @@ pub(super) fn populate_task_attention_fields(
         concurrent_tasks: concurrent_tasks.max(1),
     };
     let entropy = decision_entropy_bits(approve_rate);
-    let tier = classify_tier(&trust, &action, entropy, &config.tier_gate);
+    let tier = classify_tier(&trust, &action, entropy, &tier_gate);
     // Task E/2.4: RiskPosture may *escalate* the trust-classified tier (e.g. Low
     // risk forces Review) but must never demote below what trust warranted. See
     // `effective_approval_tier` for the full precedence chain (explicit hint >
     // category policy > source policy).
-    let effective_tier = effective_approval_tier(task, &config.task_policy, tier);
+    let effective_tier = effective_approval_tier(task, &task_policy, tier);
     let write_paths: Vec<std::path::PathBuf> = file_manifest
         .iter()
         .filter(|f| f.access == AccessKind::Write)
@@ -126,15 +145,28 @@ pub(super) fn populate_task_attention_fields(
     let floor = crate::oversight::floor::classify_floor(
         &crate::oversight::floor::FloorInput::task(&write_paths, &task.tool_hints),
     );
-    let effective_tier = effective_tier.max_strictness(crate::oversight::floor::floor_tier(floor));
+    let stamp = crate::oversight::BackgroundTaskOversightStamp {
+        stamped_level: session_level,
+        is_floor_lifted: floor.is_some(),
+    };
+    task.oversight_stamp = Some(stamp);
+    let floor_tier = crate::oversight::floor::floor_tier(floor);
+    let effective_tier =
+        if session_level != crate::oversight::OversightLevel::Standard || floor.is_some() {
+            let bg_gate = crate::oversight::resolve_background_gate(
+                stamp,
+                session_level,
+                effective_tier.max_strictness(floor_tier),
+                false,
+            );
+            effective_tier
+                .max_strictness(floor_tier)
+                .max_strictness(bg_gate.approval_tier)
+        } else {
+            effective_tier.max_strictness(floor_tier)
+        };
     task.approval_tier = Some(effective_tier);
-    let base = config.attention_interrupt_cost_ms.max(1);
-    let cost = compute_attention_cost_ms(
-        &action,
-        trust.trust_score,
-        base,
-        &config.attention_tlx_weights,
-    );
+    let cost = compute_attention_cost_ms(&action, trust.trust_score, base, &tlx_weights);
     task.attention_weight = cost as f64 / base as f64;
 }
 

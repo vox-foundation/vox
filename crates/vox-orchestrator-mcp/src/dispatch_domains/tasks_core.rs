@@ -29,6 +29,7 @@ pub fn handles(name: &str) -> bool {
         "vox_pending_approvals" => true,
         "vox_resolve_approval" => true,
         "vox_add_approval_allowlist_entry" => true,
+        "vox_remove_approval_allowlist_entry" => true,
         "vox_list_approval_allowlist" => true,
         "vox_orchestrator_status" => true,
         "vox_orchestrator_persistence_outbox_lifecycle" => true,
@@ -115,9 +116,9 @@ pub async fn dispatch(
             args,
         )?)),
         // B3 HITL: list / resolve approvals awaiting a human decision (the
-        // dangerous-tool gate below parks on these).
+        // dangerous-tool gate below parks on these, plus `REV-<task_id>` review tasks).
         "vox_pending_approvals" => Ok(crate::params::ToolResult::ok(serde_json::json!({
-            "approvals": state.pending_approvals.list(),
+            "approvals": crate::floor_gate::list_pending_approvals_including_reviews(state),
         }))
         .to_json_compact()),
         "vox_resolve_approval" => {
@@ -130,11 +131,67 @@ pub async fn dispatch(
                 .or_else(|| args.get("decision"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let outcome = crate::pending_approvals::outcome_from_decision(decision);
+            let outcome = match decision {
+                "approve" | "approved" => vox_orchestrator::ApprovalOutcome::Approved,
+                "modify" | "modified" => vox_orchestrator::ApprovalOutcome::Modified,
+                "reject" | "rejected" => vox_orchestrator::ApprovalOutcome::Rejected,
+                other => {
+                    return Ok(crate::params::ToolResult::<()>::err(format!(
+                        "unrecognized approval decision {other:?}; expected approve|approved|modify|modified|reject|rejected"
+                    ))
+                    .to_json_compact());
+                }
+            };
             if let Some(refusal) =
                 crate::floor_gate::refuse_agent_floor_resolution(state, approval_id, outcome)
             {
                 return Ok(refusal);
+            }
+            if let Some(tid_str) = approval_id.strip_prefix("REV-")
+                && let Ok(tid) = tid_str.parse::<u64>()
+            {
+                let approved = matches!(
+                    outcome,
+                    vox_orchestrator::ApprovalOutcome::Approved
+                        | vox_orchestrator::ApprovalOutcome::Modified
+                );
+                let resolved = state
+                    .orchestrator
+                    .resolve_task_review_approval(vox_orchestrator::TaskId(tid), approved);
+                if resolved {
+                    let outcome_str = format!("{outcome:?}").to_lowercase();
+                    if let Some(db) = state.db.as_ref() {
+                        let resolved_ms = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as i64;
+                        let _ = db
+                            .hitl_approval_resolve(approval_id, &outcome_str, resolved_ms)
+                            .await;
+                    }
+                    state
+                        .orchestrator
+                        .record_operation(
+                            vox_orchestrator::AgentId(0),
+                            vox_orchestrator::oplog::OperationKind::ApprovalResolved {
+                                approval_id: approval_id.to_string(),
+                                outcome: outcome_str,
+                                resolver: None,
+                            },
+                            format!("Approval resolved for task review {approval_id}"),
+                            None,
+                            None,
+                            None,
+                            None,
+                        )
+                        .await;
+                }
+                return Ok(crate::params::ToolResult::ok(serde_json::json!({
+                    "resolved": resolved,
+                    "approval_id": approval_id,
+                    "outcome": format!("{outcome:?}"),
+                }))
+                .to_json_compact());
             }
             let resolution =
                 match crate::pending_approvals::parse_resolution_from_params(outcome, &args) {
@@ -177,6 +234,11 @@ pub async fn dispatch(
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.is_empty())
                 .unwrap_or(state.repository.repository_id.as_str());
+            let _project_id = args
+                .get("project_id")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             if tool.is_empty() {
                 return Ok(
                     crate::params::ToolResult::<()>::err("`tool` (string) is required")

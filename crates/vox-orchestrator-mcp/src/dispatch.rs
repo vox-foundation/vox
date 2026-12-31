@@ -314,12 +314,13 @@ async fn dispatch_tool_call(
 
     // Trust-Tier RBAC for dangerous operations. Gate membership is
     // `crate::permission_modes::RISK_CLASSES` OR the action-only safety floor
-    // (`crate::floor_gate::plan_gate`).
-    let gate = crate::floor_gate::plan_gate(
+    // (`crate::floor_gate::plan_gate_for_dispatch`).
+    let gate = crate::floor_gate::plan_gate_for_dispatch(
         name_canonical,
         &args,
         &state.repository.root,
-        crate::permission_modes::PermissionMode::from_wire(permission_mode),
+        permission_mode,
+        crate::floor_gate::in_agent_origin(),
     );
     let mut outer_hitl_approved = false;
     if gate.gated {

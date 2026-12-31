@@ -737,16 +737,55 @@ impl TaskProcessor for AiTaskProcessor {
         task: crate::types::AgentTask,
         cancel: Arc<AtomicBool>,
     ) -> anyhow::Result<crate::types::TaskId> {
+        let task = task;
         // Drive Console: a task's clutch (explicit hint, or category/source policy)
         // overrides the global cost preference and can force the free-only model
         // pool. RiskPosture governs grounding/Socrates/approval gates independently
         // without overriding the active clutch's cost_preference (`MODE-02`).
-        let (overrides, global_default) = {
+        let (overrides, global_default, attn_enabled, attn_alert_threshold, attn_base_cost_ms) = {
             let cfg = crate::sync_lock::rw_read(&*self.orchestrator.config);
-            (cfg.task_policy.clone(), cfg.cost_preference)
+            (
+                cfg.task_policy.clone(),
+                cfg.cost_preference,
+                cfg.attention_enabled,
+                cfg.attention_alert_threshold,
+                cfg.attention_interrupt_cost_ms,
+            )
         };
-        let (cost_pref, force_free_pool, _resolved_risk, clutch) =
+        let (cost_pref, force_free_pool, resolved_risk, clutch) =
             resolve_task_cost_policy(&task, &overrides, global_default);
+        let task_session_key = task
+            .chat_session_id
+            .as_deref()
+            .or(task.session_id.as_deref());
+        let session_oversight = {
+            let reg = crate::sync_lock::rw_read(&*self.orchestrator.oversight_registry);
+            reg.get_session_level(task_session_key)
+        };
+        let explicit_risk_level = task.risk_posture.map(|r| match r {
+            crate::mode::RiskPosture::High => crate::oversight::OversightLevel::Relaxed,
+            crate::mode::RiskPosture::Moderate => crate::oversight::OversightLevel::Standard,
+            crate::mode::RiskPosture::Low => crate::oversight::OversightLevel::Strict,
+        });
+        let effective_oversight_level = match (task.oversight_stamp, explicit_risk_level) {
+            (Some(stamp), Some(risk_lvl)) => {
+                stamp.stamped_level.max(session_oversight).max(risk_lvl)
+            }
+            (Some(stamp), None) => stamp.stamped_level.max(session_oversight),
+            (None, Some(risk_lvl)) => session_oversight.max(risk_lvl),
+            (None, None) => session_oversight,
+        };
+        let effective_oversight_policy = crate::oversight::resolve(effective_oversight_level);
+        let is_plan_or_readonly = task
+            .mode
+            .as_deref()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("plan"));
+        let dispatch_permission_mode = resolve_dispatch_permission_mode(
+            effective_oversight_level,
+            task.risk_posture,
+            is_plan_or_readonly,
+        );
+        let _ = resolved_risk;
         let mut allowed_providers = std::collections::HashSet::new();
         if let Some(db) = self.orchestrator.db() {
             let tracker = crate::usage::UsageTracker::new_ref(&db);
@@ -917,6 +956,7 @@ impl TaskProcessor for AiTaskProcessor {
             "fallback".to_string()
         };
         let dispatch_start = std::time::Instant::now();
+        let raw_task_description = task.description.clone();
 
         // Structured record of what's gone into the scratchpad so far — one
         // entry per phase output / tool-result block, in append order. This
@@ -926,6 +966,7 @@ impl TaskProcessor for AiTaskProcessor {
         // review finding #1). `notes` (the joined string form the prompt
         // actually wants) is recomputed from `notes_blocks` each iteration.
         let mut notes_blocks: Vec<String> = Vec::new();
+        let mut had_terminal_guard_or_rejection = false;
         let phases = [
             crate::types::TaskPhase::Inspect,
             crate::types::TaskPhase::Localize,
@@ -969,7 +1010,7 @@ impl TaskProcessor for AiTaskProcessor {
             notes_blocks = compact_notes(&self.compaction, &notes_blocks);
             let notes = notes_blocks.join("\n\n");
 
-            let phase_out = match self
+            let mut phase_out = match self
                 .run_phase_stream(
                     &client,
                     agent_id,
@@ -989,6 +1030,195 @@ impl TaskProcessor for AiTaskProcessor {
                     return Err(e);
                 }
             };
+
+            // Anti-pester 1-shot retry strictly on Act/Verify phases when non-plan/writable
+            // and the phase emitted no executable `@tool ` line.
+            if matches!(
+                phase,
+                crate::types::TaskPhase::Act | crate::types::TaskPhase::Verify
+            ) && dispatch_permission_mode != Some("plan")
+                && !phase_out
+                    .lines()
+                    .map(str::trim)
+                    .any(|line| line.starts_with("@tool "))
+            {
+                let (att_snap, trust_score) = {
+                    let bm = crate::sync_lock::rw_read(&*self.orchestrator.budget_manager);
+                    let trust = bm
+                        .trust_snapshot()
+                        .get(&agent_id)
+                        .map(|t| t.trust_score)
+                        .unwrap_or(0.5);
+                    (bm.attention_snapshot(), trust)
+                };
+                let pending_backlog = self.orchestrator.feedback.open_needs_you().len() as u32;
+                let agent_label = format!("agent-{}", agent_id.0);
+                let now_ms = crate::types::now_unix_ms();
+                let cal_offset = self
+                    .orchestrator
+                    .interruption_calibration()
+                    .task_submit_gain_offset_bits;
+                let pester_decision = {
+                    let mut inbox = crate::sync_lock::rw_write(&*self.orchestrator.attention_inbox);
+                    crate::attention::evaluate_pester_gate(
+                        &crate::attention::PesterEvaluationInput {
+                            raw_user_prompt: &raw_task_description,
+                            candidate_reply: &phase_out,
+                            agent_id_label: &agent_label,
+                            is_read_only_or_plan: false,
+                            json_mode: false,
+                            had_terminal_guard_or_rejection,
+                            auto_replies_used: 0,
+                            max_auto_replies: 1,
+                            iteration_can_continue: true,
+                            tool_calls_made: 0,
+                            attention: &att_snap,
+                            attention_enabled: attn_enabled,
+                            attention_alert_threshold: attn_alert_threshold,
+                            base_interrupt_cost_ms: attn_base_cost_ms,
+                            oversight_policy: &effective_oversight_policy,
+                            trust_score,
+                            pending_backlog,
+                            channel: crate::attention::InterruptionChannel::TaskSubmit,
+                            calibration_gain_offset_bits: cal_offset,
+                            now_ms,
+                        },
+                        Some(&mut inbox),
+                    )
+                };
+                match pester_decision {
+                    crate::attention::PesterGateDecision::AutoReplyAndContinue {
+                        auto_reply_message,
+                        policy_reason,
+                        deferred,
+                        expected_gain_bits,
+                        ..
+                    } => {
+                        let event_type = if deferred {
+                            crate::attention::AttentionEventType::PolicyDeferred
+                        } else {
+                            crate::attention::AttentionEventType::PolicyProceedAuto
+                        };
+                        crate::sync_lock::rw_read(&*self.orchestrator.budget_manager)
+                            .record_attention(&crate::attention::AttentionEvent {
+                                agent_id,
+                                task_id: Some(task.id),
+                                event_type,
+                                tier: crate::attention::ApprovalTier::AutoApprove,
+                                cost_ms: 0,
+                                outcome: crate::attention::ApprovalOutcome::AutoApproved,
+                                trust_score_at_time: trust_score,
+                                effective_complexity: 1.0,
+                                decision_entropy_bits: expected_gain_bits,
+                                timestamp_ms: now_ms,
+                                channel: Some("vox_submit_task".to_string()),
+                                policy_reason: Some(policy_reason.clone()),
+                            });
+                        self.orchestrator.feedback.register(
+                            crate::feedback::FeedbackKind::Clarification,
+                            phase_out.chars().take(400).collect(),
+                            vec![],
+                            vec![task.id],
+                            None,
+                            expected_gain_bits,
+                            0,
+                            crate::feedback::Surface::Withheld,
+                            task_session_key.map(str::to_string),
+                            Some(agent_id),
+                            now_ms,
+                            Some(serde_json::json!({ "policy_reason": policy_reason })),
+                        );
+                        notes_blocks.push(format!("[auto_steer]\n{auto_reply_message}"));
+                        let retry_notes = notes_blocks.join("\n\n");
+                        if let Ok(retried) = self
+                            .run_phase_stream(
+                                &client,
+                                agent_id,
+                                &task,
+                                phase,
+                                usage_model.as_str(),
+                                retry_notes.as_str(),
+                                route,
+                                &cancel,
+                            )
+                            .await
+                        {
+                            phase_out = retried;
+                        }
+                    }
+                    crate::attention::PesterGateDecision::AllowStop {
+                        pester_kind,
+                        debit_interrupt_ms,
+                        policy_reason,
+                    } => {
+                        if debit_interrupt_ms > 0 {
+                            let entropy_bits = match pester_kind {
+                                crate::attention::PesterKind::ClarificationPester {
+                                    gain_bits,
+                                    ..
+                                } => gain_bits,
+                                crate::attention::PesterKind::HighRiskConfirmation => 0.40,
+                                crate::attention::PesterKind::PermissionPester => 0.08,
+                                crate::attention::PesterKind::NotPestering => 0.0,
+                            };
+                            crate::sync_lock::rw_read(&*self.orchestrator.budget_manager)
+                                .record_attention(&crate::attention::AttentionEvent {
+                                    agent_id,
+                                    task_id: Some(task.id),
+                                    event_type: crate::attention::AttentionEventType::A2AInterrupt,
+                                    tier: crate::attention::ApprovalTier::Confirm,
+                                    cost_ms: debit_interrupt_ms,
+                                    outcome: crate::attention::ApprovalOutcome::Approved,
+                                    trust_score_at_time: trust_score,
+                                    effective_complexity: 5.0,
+                                    decision_entropy_bits: entropy_bits,
+                                    timestamp_ms: now_ms,
+                                    channel: Some("vox_submit_task".to_string()),
+                                    policy_reason: Some(policy_reason.clone()),
+                                });
+                            self.orchestrator.feedback.register(
+                                crate::feedback::FeedbackKind::Clarification,
+                                phase_out.chars().take(400).collect(),
+                                vec![],
+                                vec![task.id],
+                                None,
+                                entropy_bits,
+                                debit_interrupt_ms,
+                                crate::feedback::Surface::NeedsYou,
+                                task_session_key.map(str::to_string),
+                                Some(agent_id),
+                                now_ms,
+                                Some(serde_json::json!({ "policy_reason": policy_reason })),
+                            );
+                            if matches!(
+                                pester_kind,
+                                crate::attention::PesterKind::HighRiskConfirmation
+                            ) || (effective_oversight_level
+                                == crate::oversight::OversightLevel::Strict
+                                && !matches!(
+                                    pester_kind,
+                                    crate::attention::PesterKind::NotPestering
+                                ))
+                            {
+                                if let Some(q_lock) = self.orchestrator.agent_queue(agent_id) {
+                                    let mut q = crate::sync_lock::rw_write(&*q_lock);
+                                    if let Some(t) = q.find_task_mut(task.id) {
+                                        t.status = crate::types::TaskStatus::BlockedOnApproval;
+                                    } else if let Some(t) =
+                                        q.current_task_mut().filter(|t| t.id == task.id)
+                                    {
+                                        t.status = crate::types::TaskStatus::BlockedOnApproval;
+                                    }
+                                }
+                                return Err(anyhow::anyhow!(
+                                    "task {} halted awaiting human confirmation ({policy_reason})",
+                                    task.id.0
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
 
             // Drift detection (Doom-loop protection)
             let drift_decision = self.orchestrator.record_agent_iteration(
@@ -1041,15 +1271,14 @@ impl TaskProcessor for AiTaskProcessor {
                 );
                 if let Some(dispatcher) = self.tool_dispatcher.as_ref() {
                     let (tool_name, tool_args) = parse_tool_intent_line(tool_line);
-                    let dispatch_result = dispatcher
-                        .dispatch(
-                            task.id,
-                            agent_id,
-                            tool_name.as_str(),
-                            tool_args,
-                            None, // T0.3: autonomous execution has no operator-selected mode; safe default is `Ask`.
-                        )
-                        .await;
+                    let dispatch_fut = dispatcher.dispatch(
+                        task.id,
+                        agent_id,
+                        tool_name.as_str(),
+                        tool_args,
+                        dispatch_permission_mode,
+                    );
+                    let dispatch_result = dispatch_fut.await;
                     let ok = dispatch_result.is_ok();
                     self.event_bus.emit(AgentEventKind::ToolCallDispatched {
                         task_id: task.id,
@@ -1058,7 +1287,20 @@ impl TaskProcessor for AiTaskProcessor {
                         ok,
                     });
                     let result_block = match dispatch_result {
-                        Ok(json) => format!("[tool_result: {tool_name}]\n{json}"),
+                        Ok(json) => {
+                            if json.contains("was not approved (outcome:")
+                                || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
+                                || json.contains("READ_ONLY_REPO")
+                                || json.contains("QUARANTINE GUARDRAIL")
+                                || json.contains("TAINTED_FLOW_DENIED")
+                                || json.contains("SYSTEM_INTERVENTION")
+                                || json.contains("SCOPE_VIOLATION")
+                                || json.contains("Rule of Two")
+                            {
+                                had_terminal_guard_or_rejection = true;
+                            }
+                            format!("[tool_result: {tool_name}]\n{json}")
+                        }
                         Err(e) => {
                             tracing::warn!(
                                 agent_id = agent_id.0,
@@ -2294,5 +2536,174 @@ mod task_policy_wiring_tests {
             crate::mode::RiskPosture::Low,
             "the source's risk policy must be resolved and returned even though no clutch policy applied"
         );
+    }
+}
+
+/// Maps effective oversight level, optional risk posture, and read-only/plan mode
+/// to the `permission_mode` wire string passed to [`ToolDispatcher::dispatch`].
+#[must_use]
+pub(crate) fn resolve_dispatch_permission_mode(
+    effective_oversight_level: crate::oversight::OversightLevel,
+    risk_posture: Option<crate::mode::RiskPosture>,
+    is_plan_or_readonly: bool,
+) -> Option<&'static str> {
+    if is_plan_or_readonly {
+        Some("plan")
+    } else if matches!(
+        effective_oversight_level,
+        crate::oversight::OversightLevel::Cautious | crate::oversight::OversightLevel::Strict
+    ) || risk_posture == Some(crate::mode::RiskPosture::Low)
+    {
+        Some("oversight_ask")
+    } else if matches!(
+        effective_oversight_level,
+        crate::oversight::OversightLevel::Relaxed | crate::oversight::OversightLevel::Trusted
+    ) || risk_posture == Some(crate::mode::RiskPosture::High)
+    {
+        Some("accept_edits")
+    } else {
+        None
+    }
+}
+
+/// Maps effective oversight level, optional risk posture, and read-only/plan mode.
+#[cfg(test)]
+mod oversight_dispatch_tests {
+    use super::*;
+    use crate::attention::{
+        AttentionBudget, InterruptionChannel, PesterEvaluationInput, PesterGateDecision,
+        evaluate_pester_gate,
+    };
+    use crate::mode::RiskPosture;
+    use crate::oversight::{AttentionInbox, OversightLevel, resolve};
+
+    #[test]
+    fn resolve_dispatch_permission_mode_matrix() {
+        assert_eq!(
+            resolve_dispatch_permission_mode(
+                OversightLevel::Relaxed,
+                Some(RiskPosture::High),
+                true
+            ),
+            Some("plan")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(OversightLevel::Relaxed, None, false),
+            Some("accept_edits")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(OversightLevel::Trusted, None, false),
+            Some("accept_edits")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(
+                OversightLevel::Standard,
+                Some(RiskPosture::High),
+                false
+            ),
+            Some("accept_edits")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(OversightLevel::Cautious, None, false),
+            Some("oversight_ask")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(OversightLevel::Strict, None, false),
+            Some("oversight_ask")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(
+                OversightLevel::Standard,
+                Some(RiskPosture::Low),
+                false
+            ),
+            Some("oversight_ask")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(
+                OversightLevel::Strict,
+                Some(RiskPosture::High),
+                false
+            ),
+            Some("oversight_ask")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(
+                OversightLevel::Relaxed,
+                Some(RiskPosture::Low),
+                false
+            ),
+            Some("oversight_ask")
+        );
+        assert_eq!(
+            resolve_dispatch_permission_mode(OversightLevel::Standard, None, false),
+            None
+        );
+    }
+
+    #[test]
+    fn background_act_phase_pester_auto_steers_unless_plan_mode() {
+        let policy = resolve(OversightLevel::Relaxed);
+        let budget = AttentionBudget::with_max(10_000);
+        let mut inbox = AttentionInbox::default();
+        let act_decision = evaluate_pester_gate(
+            &PesterEvaluationInput {
+                raw_user_prompt: "Fix the greeting constant in src/demo.rs",
+                candidate_reply: "Would you like me to edit src/demo.rs now?",
+                agent_id_label: "agent-1",
+                is_read_only_or_plan: false,
+                json_mode: false,
+                had_terminal_guard_or_rejection: false,
+                auto_replies_used: 0,
+                max_auto_replies: 1,
+                iteration_can_continue: true,
+                tool_calls_made: 0,
+                attention: &budget,
+                attention_enabled: true,
+                attention_alert_threshold: 0.7,
+                base_interrupt_cost_ms: 23_250,
+                oversight_policy: &policy,
+                trust_score: 0.8,
+                pending_backlog: 0,
+                channel: InterruptionChannel::TaskSubmit,
+                calibration_gain_offset_bits: 0.0,
+                now_ms: 1_000,
+            },
+            Some(&mut inbox),
+        );
+        assert!(matches!(
+            act_decision,
+            PesterGateDecision::AutoReplyAndContinue { .. }
+        ));
+
+        let plan_decision = evaluate_pester_gate(
+            &PesterEvaluationInput {
+                raw_user_prompt: "Fix the greeting constant in src/demo.rs",
+                candidate_reply: "Would you like me to edit src/demo.rs now?",
+                agent_id_label: "agent-1",
+                is_read_only_or_plan: true,
+                json_mode: false,
+                had_terminal_guard_or_rejection: false,
+                auto_replies_used: 0,
+                max_auto_replies: 1,
+                iteration_can_continue: true,
+                tool_calls_made: 0,
+                attention: &budget,
+                attention_enabled: true,
+                attention_alert_threshold: 0.7,
+                base_interrupt_cost_ms: 23_250,
+                oversight_policy: &policy,
+                trust_score: 0.8,
+                pending_backlog: 0,
+                channel: InterruptionChannel::TaskSubmit,
+                calibration_gain_offset_bits: 0.0,
+                now_ms: 1_000,
+            },
+            Some(&mut inbox),
+        );
+        assert!(matches!(
+            plan_decision,
+            PesterGateDecision::AllowStop { .. }
+        ));
     }
 }

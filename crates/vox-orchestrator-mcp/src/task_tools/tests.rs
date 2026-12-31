@@ -163,7 +163,9 @@ fn enqueue_hints_maps_tier_mode_oversight_and_grounding_knobs() {
     params.grounding_check_enabled = Some(true);
     let hints = submission::enqueue_hints_from_submit_params(&params).expect("hints");
     assert_eq!(hints.mode.as_deref(), Some("verify"));
-    assert_eq!(hints.requires_approval, Some(true));
+    // v13.4: oversight_level="strict" routes through OversightSessionRegistry + ApprovalTier::Review
+    // rather than pre-enqueue BlockedOnApproval (`requires_approval = None`).
+    assert_eq!(hints.requires_approval, None);
     assert_eq!(hints.grounding_check_enabled, Some(true));
     assert_eq!(
         hints.required_labels.as_deref(),

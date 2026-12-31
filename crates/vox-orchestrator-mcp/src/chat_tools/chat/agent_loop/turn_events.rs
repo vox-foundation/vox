@@ -281,6 +281,10 @@ pub struct AgentTurnOutcome {
     pub prompt_tokens: u64,
     /// Phase 153 (SOTA-TELEM-CLOSE-01): Sum of completion tokens across iterations.
     pub completion_tokens: u64,
+    /// `true` when the anti-pester stop gate already debited a clarification interrupt for this turn.
+    pub clarification_interrupt_debited: bool,
+    /// Number of autonomous anti-pester continuation replies injected during this turn.
+    pub pester_auto_replies: usize,
 }
 
 /// Max chars of a model-authored string (e.g. a raw skill id) echoed into a
@@ -424,6 +428,198 @@ pub(crate) fn receipt_turn_event(
     })
 }
 
+/// Scrubs common bearer/API-key/token patterns via `vox_redact` plus `sk-` / `Bearer ` and bounds preview text (`TURN-OBS-01`).
+pub(crate) fn redact_and_truncate_preview(raw: &str, max_chars: usize) -> String {
+    let pre = vox_redact::redact_owned(raw);
+    let mut scrubbed = String::with_capacity(pre.len());
+    let mut rest = pre.as_str();
+    while let Some(pos) = match (rest.find("sk-"), rest.find("Bearer ")) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    } {
+        let is_bearer = rest[pos..].starts_with("Bearer ");
+        scrubbed.push_str(&rest[..pos]);
+        if is_bearer {
+            scrubbed.push_str("Bearer [REDACTED]");
+            let after = &rest[pos + "Bearer ".len()..];
+            let token_len = after
+                .find(|c: char| c.is_whitespace() || c == '"' || c == '\'' || c == ',')
+                .unwrap_or(after.len());
+            rest = &after[token_len..];
+        } else {
+            let after = &rest[pos..];
+            let token_len = after
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+                .unwrap_or(after.len());
+            if token_len >= 12 {
+                scrubbed.push_str("[REDACTED_KEY]");
+            } else {
+                scrubbed.push_str(&after[..token_len]);
+            }
+            rest = &after[token_len..];
+        }
+    }
+    scrubbed.push_str(rest);
+    if scrubbed.chars().count() > max_chars {
+        let mut out: String = scrubbed.chars().take(max_chars).collect();
+        out.push_str("...[truncated]");
+        out
+    } else {
+        scrubbed
+    }
+}
+
+/// Scope context attached to turn events for cross-project/repo observability (`TURN-OBS-01`).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct TurnEventScope<'a> {
+    pub project_id: Option<&'a str>,
+    pub repository_id: Option<&'a str>,
+    pub repo_root: Option<&'a std::path::Path>,
+}
+
+/// Extracts bounded, redacted candidate file paths from standard tool-argument keys.
+pub(crate) fn extract_tool_file_paths(args: &serde_json::Value) -> Vec<String> {
+    const MAX_PATHS: usize = 16;
+    const KEYS: &[&str] = &[
+        "path",
+        "file_path",
+        "target",
+        "worktree_path",
+        "paths",
+        "files",
+        "write_files",
+        "read_files",
+    ];
+    let mut out = Vec::new();
+    let Some(obj) = args.as_object() else {
+        return out;
+    };
+    let push_path = |raw: &str, dst: &mut Vec<String>| {
+        if dst.len() >= MAX_PATHS {
+            return;
+        }
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+            return;
+        }
+        let cleaned = redact_and_truncate_preview(trimmed, TURN_EVENT_STRING_CAP);
+        if !dst.contains(&cleaned) {
+            dst.push(cleaned);
+        }
+    };
+    for key in KEYS {
+        let Some(val) = obj.get(*key) else {
+            continue;
+        };
+        match val {
+            serde_json::Value::String(s) => push_path(s, &mut out),
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    if let Some(s) = item.as_str() {
+                        push_path(s, &mut out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Attaches `project_id`, `repository_id`, `repo_root`, and bounded `file_paths` onto turn events.
+/// Never echoes `file_paths` onto `receipt_claims` events (counts-only security contract).
+pub(crate) fn attach_scope_and_paths_to_turn_event(
+    mut event: serde_json::Value,
+    scope: TurnEventScope<'_>,
+    args: &serde_json::Value,
+) -> serde_json::Value {
+    if let Some(obj) = event.as_object_mut() {
+        let is_claims =
+            obj.get("kind").and_then(serde_json::Value::as_str) == Some("receipt_claims");
+        if let Some(pid) = scope.project_id.map(str::trim).filter(|s| !s.is_empty()) {
+            obj.insert("project_id".to_string(), serde_json::json!(pid));
+        }
+        if let Some(rid) = scope.repository_id.map(str::trim).filter(|s| !s.is_empty()) {
+            obj.insert("repository_id".to_string(), serde_json::json!(rid));
+        }
+        if let Some(root) = scope.repo_root {
+            let root_str = root.to_string_lossy();
+            if !root_str.trim().is_empty() {
+                obj.insert(
+                    "repo_root".to_string(),
+                    serde_json::json!(redact_and_truncate_preview(
+                        &root_str,
+                        TURN_EVENT_STRING_CAP
+                    )),
+                );
+            }
+        }
+        if !is_claims {
+            let paths = extract_tool_file_paths(args);
+            if !paths.is_empty() {
+                obj.insert("file_paths".to_string(), serde_json::json!(paths));
+            }
+        }
+    }
+    event
+}
+
+/// Attaches Clavis-safe bounded I/O previews and repo attribution onto a `tool_receipt` event.
+#[cfg(test)]
+pub(crate) fn enrich_receipt_turn_event(
+    event: serde_json::Value,
+    repository_id: Option<&str>,
+    args: &serde_json::Value,
+    result_text: &str,
+    succeeded: bool,
+    duration_ms: Option<u64>,
+) -> serde_json::Value {
+    enrich_receipt_turn_event_with_scope(
+        event,
+        TurnEventScope {
+            repository_id,
+            ..Default::default()
+        },
+        args,
+        result_text,
+        succeeded,
+        duration_ms,
+    )
+}
+
+/// Attaches full `EffectiveRepoContext` scope, bounded `file_paths`, and `error_text` onto a `tool_receipt`.
+pub(crate) fn enrich_receipt_turn_event_with_scope(
+    event: serde_json::Value,
+    scope: TurnEventScope<'_>,
+    args: &serde_json::Value,
+    result_text: &str,
+    succeeded: bool,
+    duration_ms: Option<u64>,
+) -> serde_json::Value {
+    const MAX_PREVIEW_CHARS: usize = 1024;
+    let mut event = attach_scope_and_paths_to_turn_event(event, scope, args);
+    if let Some(obj) = event.as_object_mut() {
+        if let Some(ms) = duration_ms {
+            obj.insert("duration_ms".to_string(), serde_json::json!(ms));
+        }
+        let args_str = serde_json::to_string(args).unwrap_or_default();
+        obj.insert(
+            "args".to_string(),
+            serde_json::json!(redact_and_truncate_preview(&args_str, MAX_PREVIEW_CHARS)),
+        );
+        let preview = redact_and_truncate_preview(result_text, MAX_PREVIEW_CHARS);
+        if succeeded {
+            obj.insert("result".to_string(), serde_json::json!(preview));
+        } else {
+            obj.insert("error".to_string(), serde_json::json!(preview.clone()));
+            obj.insert("error_text".to_string(), serde_json::json!(preview));
+        }
+    }
+    event
+}
+
 #[cfg(test)]
 mod turn_event_tests {
     use super::turn_event_for_result;
@@ -485,6 +681,99 @@ mod turn_event_tests {
     #[test]
     fn malformed_result_body_yields_no_event_rather_than_panicking() {
         assert!(turn_event_for_result("vox_spawn_agent", &json!({}), "not json", true).is_none());
+    }
+
+    #[test]
+    fn redact_and_truncate_preview_scrubs_secrets_and_bounds_length() {
+        let raw =
+            "Authorization: Bearer super_secret_tok_999 key=sk-abcdefghijklmnopqrstuvwxyz123456";
+        let scrubbed = super::redact_and_truncate_preview(raw, 200);
+        assert!(!scrubbed.contains("super_secret_tok_999"), "{scrubbed}");
+        assert!(
+            !scrubbed.contains("sk-abcdefghijklmnopqrstuvwxyz123456"),
+            "{scrubbed}"
+        );
+        assert!(
+            scrubbed.contains("Authorization: [REDACTED_KEY]"),
+            "{scrubbed}"
+        );
+        assert!(scrubbed.contains("[REDACTED_KEY]"), "{scrubbed}");
+
+        let long = "a".repeat(2000);
+        let bounded = super::redact_and_truncate_preview(&long, 128);
+        assert!(bounded.ends_with("...[truncated]"), "{bounded}");
+        assert!(bounded.len() < 160);
+    }
+
+    #[test]
+    fn enrich_receipt_turn_event_attaches_repo_args_and_outcome() {
+        let base = json!({
+            "kind": "tool_receipt",
+            "tool": "vox_read_file",
+            "receipt_id": "rec-1",
+            "fulfilled": true,
+            "verified": true,
+        });
+        let enriched = super::enrich_receipt_turn_event(
+            base,
+            Some("repo-alpha"),
+            &json!({ "path": "src/lib.rs" }),
+            "ok body",
+            true,
+            Some(42),
+        );
+        assert_eq!(enriched["repository_id"], "repo-alpha");
+        assert_eq!(enriched["duration_ms"], 42);
+        assert!(enriched["args"].as_str().unwrap().contains("src/lib.rs"));
+        assert_eq!(enriched["result"], "ok body");
+        assert!(enriched.get("error").is_none());
+        assert!(enriched.get("error_text").is_none());
+        assert_eq!(enriched["file_paths"], json!(["src/lib.rs"]));
+    }
+
+    #[test]
+    fn enrich_receipt_and_scope_attach_project_root_paths_and_error_text() {
+        let base = json!({
+            "kind": "tool_receipt",
+            "tool": "vox_write_file",
+            "receipt_id": "rec-err",
+            "fulfilled": false,
+            "verified": false,
+        });
+        let scope = super::TurnEventScope {
+            project_id: Some("proj-alpha"),
+            repository_id: Some("repo-alpha"),
+            repo_root: Some(std::path::Path::new("/tmp/repo-alpha")),
+        };
+        let enriched = super::enrich_receipt_turn_event_with_scope(
+            base,
+            scope,
+            &json!({ "path": "src/main.rs", "write_files": ["src/lib.rs"] }),
+            "Bearer secret_err_token boom",
+            false,
+            Some(17),
+        );
+        assert_eq!(enriched["project_id"], "proj-alpha");
+        assert_eq!(enriched["repository_id"], "repo-alpha");
+        assert_eq!(enriched["repo_root"], "/tmp/repo-alpha");
+        assert_eq!(enriched["file_paths"], json!(["src/main.rs", "src/lib.rs"]));
+        assert_eq!(enriched["error"], enriched["error_text"]);
+        assert!(
+            !enriched["error_text"]
+                .as_str()
+                .unwrap()
+                .contains("secret_err_token")
+        );
+
+        let claims =
+            json!({ "kind": "receipt_claims", "valid": 1, "fabricated": 0, "unverified": 0 });
+        let claims_scoped = super::attach_scope_and_paths_to_turn_event(
+            claims,
+            scope,
+            &json!({ "path": "evil-model-arg" }),
+        );
+        assert_eq!(claims_scoped["project_id"], "proj-alpha");
+        assert!(claims_scoped.get("file_paths").is_none());
     }
 
     #[test]

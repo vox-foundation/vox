@@ -627,6 +627,48 @@ impl Orchestrator {
     pub fn feedback(&self) -> &crate::feedback::FeedbackStore {
         &self.feedback
     }
+
+    pub fn oversight_registry_handle(
+        &self,
+    ) -> std::sync::Arc<std::sync::RwLock<crate::oversight::OversightSessionRegistry>> {
+        std::sync::Arc::clone(&self.oversight_registry)
+    }
+
+    pub fn attention_inbox_handle(
+        &self,
+    ) -> std::sync::Arc<std::sync::RwLock<crate::oversight::AttentionInbox>> {
+        std::sync::Arc::clone(&self.attention_inbox)
+    }
+
+    /// Resolve a `REV-<task_id>` review approval for a `BlockedOnApproval` task (`BG-02b`).
+    pub fn resolve_task_review_approval(&self, task_id: TaskId, approved: bool) -> bool {
+        let agents = crate::sync_lock::rw_read(&self.agents);
+        for queue_lock in agents.values() {
+            let mut queue = crate::sync_lock::rw_write(queue_lock);
+            let mut found_blocked = false;
+            for task in queue.all_tasks_mut() {
+                if task.id == task_id {
+                    if !matches!(task.status, crate::TaskStatus::BlockedOnApproval) {
+                        return false;
+                    }
+                    if approved {
+                        task.human_inbox_resolved = true;
+                        task.status = crate::TaskStatus::Queued;
+                        return true;
+                    }
+                    found_blocked = true;
+                    break;
+                }
+            }
+            if found_blocked {
+                if !queue.mark_failed(task_id, "Rejected by human reviewer".into()) {
+                    let _ = queue.cancel(task_id);
+                }
+                return true;
+            }
+        }
+        false
+    }
 }
 
 #[cfg(test)]

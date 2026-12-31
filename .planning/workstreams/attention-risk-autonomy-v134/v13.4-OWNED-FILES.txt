@@ -1,0 +1,44 @@
+# Milestone v13.4 owned files (attention-risk-autonomy-v134)
+# Created (2)
+crates/vox-orchestrator/src/attention/interruption_policy.rs
+crates/vox-orchestrator-mcp/tests/attention_risk_cross_model_e2e.rs
+# Modified vox-orchestrator (15)
+crates/vox-orchestrator/src/oversight/resolver.rs
+crates/vox-orchestrator/src/feedback/store.rs
+crates/vox-orchestrator/src/attention/budget.rs
+crates/vox-orchestrator/src/attention/calibrator.rs
+crates/vox-orchestrator/src/attention/mod.rs
+crates/vox-orchestrator/src/models/spec.rs
+crates/vox-orchestrator/src/gate.rs
+crates/vox-orchestrator/src/qa.rs
+crates/vox-orchestrator/src/types/tasks.rs
+crates/vox-orchestrator/src/orchestrator.rs
+crates/vox-orchestrator/src/orchestrator/core/mod.rs
+crates/vox-orchestrator/src/orchestrator/accessors.rs
+crates/vox-orchestrator/src/orchestrator/task_dispatch/submit/attention_fields.rs
+crates/vox-orchestrator/src/orchestrator/task_dispatch/complete/success/gates.rs
+crates/vox-orchestrator/src/runtime.rs
+# Modified vox-orchestrator-mcp (21)
+crates/vox-orchestrator-mcp/src/server_state.rs
+crates/vox-orchestrator-mcp/src/attention_policy.rs
+crates/vox-orchestrator-mcp/src/llm_bridge/infer.rs
+crates/vox-orchestrator-mcp/src/chat_socrates_meta.rs
+crates/vox-orchestrator-mcp/src/floor_gate.rs
+crates/vox-orchestrator-mcp/src/dispatch.rs
+crates/vox-orchestrator-mcp/src/dispatch_domains/tasks_core.rs
+crates/vox-orchestrator-mcp/src/daemon_extra.rs
+crates/vox-orchestrator-mcp/src/feedback_tools.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/system_prompt_vars.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/agent_loop/turn_events.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/agent_loop/salvage_and_stream.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/agent_loop.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/message/posture_and_routing.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/message/try_agent_turn.rs
+crates/vox-orchestrator-mcp/src/chat_tools/chat/message.rs
+crates/vox-orchestrator-mcp/src/chat_tools/plan.rs
+crates/vox-orchestrator-mcp/src/task_tools/submission.rs
+crates/vox-orchestrator-mcp/src/task_tools/tests.rs
+crates/vox-orchestrator-mcp/src/a2a_tools.rs
+crates/vox-orchestrator-mcp/src/qa_tools.rs
+# Planning & verification records
+.planning/workstreams/attention-risk-autonomy-v134/

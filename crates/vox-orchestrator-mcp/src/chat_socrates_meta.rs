@@ -400,7 +400,7 @@ pub(crate) fn spawn_questioning_trace_from_socrates(
                 max_clarification_turns: questioning_defaults.max_clarification_turns,
                 irreversible_or_high_risk: matches!(meta.risk_decision, RiskDecision::Abstain)
                     || meta.contradiction_ratio > 0.35,
-                base_interrupt_cost_ms: spend_state.orchestrator_config.attention_interrupt_cost_ms,
+                base_interrupt_cost_ms: spend_state.live_attention_config().2,
                 trust_score: trust,
                 open_question_session: open.is_some(),
                 spec_uncertainty: 0.0,
@@ -700,13 +700,8 @@ pub(crate) fn spawn_questioning_trace_from_socrates(
 
 #[must_use]
 fn interruption_channel_for_surface(surface: &str) -> vox_orchestrator::InterruptionChannel {
-    match surface {
-        "vox_plan" | "vox_replan" | "vox_plan_status" => {
-            vox_orchestrator::InterruptionChannel::PlanReview
-        }
-        "vox_inline_edit" | "vox_ghost_text" => vox_orchestrator::InterruptionChannel::InlineAssist,
-        _ => vox_orchestrator::InterruptionChannel::ChatClarification,
-    }
+    vox_orchestrator::attention::calibrator::try_interruption_channel_for_surface(surface)
+        .unwrap_or(vox_orchestrator::InterruptionChannel::ChatClarification)
 }
 
 #[must_use]
