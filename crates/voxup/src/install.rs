@@ -955,6 +955,36 @@ mod tests {
         assert_eq!(fs::read(&vox).unwrap()[0], 0x01, "vox was replaced");
     }
 
+    #[test]
+    fn place_tier_binaries_says_that_the_daemon_is_new_when_vox_is_stuck() {
+        let dir = tempdir().unwrap();
+        let bin_dir = dir.path().join("bin");
+        write_fake_binary(&dir.path().join("tc").join(daemon_exe()), 0x44);
+        let vox = crate::install_plan::exe_name("vox");
+        for name in [vox.clone(), format!("{vox}.old")] {
+            write_fake_binary(&bin_dir.join(name).join("file"), 0x02);
+        }
+
+        let err = place_vox_tier(dir.path(), &downloaded_voxup(dir.path())).unwrap_err();
+
+        let err = format!("{err:#}");
+        assert!(err.contains("vox-orchestrator-d"), "{err}");
+        assert!(err.contains("run voxup again"), "{err}");
+    }
+
+    #[test]
+    fn replace_file_keeps_the_old_file_when_the_copy_fails() {
+        let dir = tempdir().unwrap();
+        let dst = dir.path().join("vox");
+        fs::write(&dst, "old").unwrap();
+        // Stands for a full disk: a folder cannot be copied as a file.
+        let src = dir.path().join("src");
+        fs::create_dir(&src).unwrap();
+        replace_file(&src, &dst).unwrap_err();
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "old");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2, "left a file");
+    }
+
     /// `voxup update` runs from the very path that voxup is placed at.
     #[test]
     fn place_tier_binaries_keeps_the_running_voxup_when_it_is_already_in_place() {

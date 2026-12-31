@@ -432,6 +432,39 @@ mod stage_tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    /// A release is often built before the first use of the version it replaces, so
+    /// its daemon can be older than the staged copy, and still be the right one.
+    #[test]
+    fn stage_replaces_a_different_copy_even_when_the_source_is_older() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("vox-demo-d");
+        let bin = tmp.path().join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        std::fs::write(&src, b"release-2").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&src)
+            .unwrap()
+            .set_modified(std::time::SystemTime::UNIX_EPOCH)
+            .unwrap();
+        // Same length, so only the content tells them apart.
+        std::fs::write(bin.join("vox-demo-d"), b"release-1").unwrap();
+        // As a running daemon holds it.
+        #[cfg(unix)]
+        let mut running = std::fs::File::open(bin.join("vox-demo-d")).unwrap();
+
+        let staged = stage_binary(&src, &bin).unwrap();
+
+        assert_eq!(std::fs::read(&staged).unwrap(), b"release-2");
+        assert_eq!(std::fs::read_dir(&bin).unwrap().count(), 1, "left a file");
+        #[cfg(unix)]
+        {
+            let mut held = Vec::new();
+            std::io::Read::read_to_end(&mut running, &mut held).unwrap();
+            assert_eq!(held, b"release-1", "a running program was written over");
+        }
+    }
+
     #[test]
     fn resolve_or_stage_reports_none_version_hint_when_falling_back_with_no_probeable_binary() {
         let tmp =
