@@ -263,14 +263,14 @@ pub async fn gsd_execute_phase(
 pub async fn gsd_verify_work(
     state: State<'_, Arc<BackendState>>,
     phase: u32,
-    passed: Option<bool>,
+    passed: bool,
     evidence: Option<String>,
     milestone_id: Option<String>,
 ) -> Result<Value, String> {
     verify_work_impl(
         &state.current().await,
         phase,
-        passed.unwrap_or(true),
+        passed,
         evidence.unwrap_or_default(),
         milestone_id,
     )
