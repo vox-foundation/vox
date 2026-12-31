@@ -638,7 +638,14 @@ pub(crate) fn establish_single_binary(canonical: &Path, secondary: &Path) -> Res
 }
 
 /// Overwrite `dst` with a byte-for-byte copy of `src` (removing any prior stub).
+/// Does nothing when both are the same file, as for `voxup update` run from
+/// `~/.vox/bin`: removing `dst` would remove the source.
 fn replace_file(src: &Path, dst: &Path) -> Result<()> {
+    if let (Ok(src), Ok(dst)) = (src.canonicalize(), dst.canonicalize())
+        && src == dst
+    {
+        return Ok(());
+    }
     if dst.exists() {
         #[cfg(windows)]
         {
