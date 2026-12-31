@@ -1109,20 +1109,30 @@ pub fn porcelain_indicates_scope_dirty(porcelain: &str, scope_path: &str) -> boo
     false
 }
 
+// vox:defactored-from vox-git 2026-12-31
+fn git_status_porcelain(repo_root: &Path, scope_path: Option<&str>) -> Result<String, ()> {
+    // vox-arch-check: allow git-exec
+    let mut cmd = std::process::Command::new("git");
+    cmd.arg("-C").arg(repo_root).args(["status", "--porcelain"]);
+    if let Some(scope) = scope_path {
+        cmd.args(["--", scope]);
+    }
+    let out = cmd.output().map_err(|_| ())?;
+    if !out.status.success() {
+        return Err(());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// Consult git for uncommitted changes within `scope_path` (read-only, resilient).
 ///
 /// Returns `Some(true|false)` when git answers, or `None` when git is unavailable/errors
 /// (caller treats `None` as "unknown" and must NOT mark the corpus stale on that basis).
 fn scope_worktree_dirty(repo_root: &Path, scope_path: &str) -> Option<bool> {
     // Prefer a scope-filtered porcelain query; fall back to whole-repo + local filter.
-    let scoped = vox_git::read_only(repo_root, &["status", "--porcelain", "--", scope_path]);
-    let porcelain = match scoped {
-        Ok(out) => out,
-        Err(_) => match vox_git::read_only(repo_root, &["status", "--porcelain"]) {
-            Ok(out) => out,
-            Err(_) => return None,
-        },
-    };
+    let porcelain = git_status_porcelain(repo_root, Some(scope_path))
+        .or_else(|()| git_status_porcelain(repo_root, None))
+        .ok()?;
     Some(porcelain_indicates_scope_dirty(&porcelain, scope_path))
 }
 
@@ -1740,5 +1750,38 @@ mod tests {
         );
         assert!(!communities.is_empty());
         assert_eq!(communities[0].community_id, "c_0");
+    }
+
+    #[test]
+    fn scope_worktree_dirty_reports_clean_and_modified_repo() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path();
+        let run = |args: &[&str]| {
+            // vox-arch-check: allow git-exec
+            let st = std::process::Command::new("git")
+                .arg("-C")
+                .arg(repo)
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(st.success(), "git {args:?} failed");
+        };
+        let scoped_dir = repo.join("crates/demo");
+        fs::create_dir_all(&scoped_dir).unwrap();
+        let scoped_file = scoped_dir.join("lib.rs");
+        fs::write(&scoped_file, "pub fn a() {}\n").unwrap();
+
+        run(&["init", "-q"]);
+        run(&["config", "user.email", "test@example.com"]);
+        run(&["config", "user.name", "Test"]);
+        run(&["config", "commit.gpgsign", "false"]);
+        run(&["add", "."]);
+        run(&["commit", "-q", "-m", "init"]);
+
+        assert_eq!(scope_worktree_dirty(repo, "crates/demo"), Some(false));
+
+        fs::write(&scoped_file, "pub fn a() { let _ = 1; }\n").unwrap();
+        assert_eq!(scope_worktree_dirty(repo, "crates/demo"), Some(true));
+        assert_eq!(scope_worktree_dirty(repo, "crates/other"), Some(false));
     }
 }
