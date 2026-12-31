@@ -1599,7 +1599,7 @@
       "mcp_tool": "vox_gsd_new_milestone",
       "implicit": false,
       "title": "Gsd New Milestone",
-      "description_model": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.",
+      "description_model": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb. Existing plan files are first moved to a new folder under `.planning/milestones/`, which the new `STATE.md` names.",
       "side_effect_class": "writes_files",
       "curated": true
     },

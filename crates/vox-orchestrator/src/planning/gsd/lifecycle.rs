@@ -1,5 +1,6 @@
 //! End-to-end GSD workspace + `VoxDb` CAS lifecycle transitions.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -186,7 +187,61 @@ pub async fn load_workspace_status(
     })
 }
 
+/// Move the existing `files` of `.planning/` into a new folder below `.planning/milestones/`.
+///
+/// Returns the folder, or `None` if there was nothing to move. If a file cannot be moved, the
+/// ones before it are put back.
+fn set_aside_plan(
+    pdir: &Path,
+    files: &[&str],
+    now_ms: i64,
+) -> Result<Option<PathBuf>, OrchestratorError> {
+    let mut existing = Vec::new();
+    for name in files {
+        match pdir.join(name).symlink_metadata() {
+            Ok(_) => existing.push(*name),
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(io_err(e)),
+        }
+    }
+    if existing.is_empty() {
+        return Ok(None);
+    }
+
+    let parent = pdir.join("milestones");
+    std::fs::create_dir_all(&parent).map_err(io_err)?;
+    let mut stamp = now_ms;
+    let folder = loop {
+        let folder = parent.join(format!("replaced-plan-{stamp}"));
+        match std::fs::create_dir(&folder) {
+            Ok(()) => break folder,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => stamp += 1,
+            Err(e) => return Err(io_err(e)),
+        }
+    };
+
+    for (i, name) in existing.iter().enumerate() {
+        if let Err(e) = std::fs::rename(pdir.join(name), folder.join(name)) {
+            for moved in &existing[..i] {
+                let _ = std::fs::rename(folder.join(moved), pdir.join(moved));
+            }
+            // The folder can only be removed when every file is back.
+            let left = match std::fs::remove_dir(&folder) {
+                Ok(()) => String::new(),
+                Err(_) => format!("; part of the plan is in {}", folder.display()),
+            };
+            return Err(OrchestratorError::DatabaseError(format!(
+                "cannot move the existing plan file {name}: {e}{left}"
+            )));
+        }
+    }
+    Ok(Some(folder))
+}
+
 /// Initialize a new GSD milestone cleanly under `.planning/` and persist to `VoxDb`.
+///
+/// An existing `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md` and `state.json` are moved to a new
+/// folder below `.planning/milestones/` first, and the new `STATE.md` names that folder.
 pub async fn init_new_milestone(
     workspace_root: &Path,
     db: Option<&VoxDb>,
@@ -196,7 +251,6 @@ pub async fn init_new_milestone(
     phase_count: u32,
 ) -> Result<GsdProgressSnapshot, OrchestratorError> {
     let pdir = workspace_root.join(".planning");
-    std::fs::create_dir_all(pdir.join("phases")).map_err(io_err)?;
     let count = phase_count.max(1);
     let end_phase = start_phase + count - 1;
     let now = now_unix_ms();
@@ -217,7 +271,7 @@ pub async fn init_new_milestone(
             idx + 1
         ));
     }
-    let state_md = format!(
+    let mut state_md = format!(
         "---\nmilestone: \"{milestone_id}\"\nmilestone_name: \"{title}\"\n---\n\n# State\n\nActive milestone `{milestone_id}`, phase `{start_phase}` ready.\n"
     );
     let state_json = render_state_json(
@@ -228,6 +282,14 @@ pub async fn init_new_milestone(
         &format!("/gsd-plan-phase {start_phase}"),
     );
 
+    let plan_files = ["ROADMAP.md", "REQUIREMENTS.md", "STATE.md", "state.json"];
+    if let Some(folder) = set_aside_plan(&pdir, &plan_files, now)? {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy();
+        state_md.push_str(&format!(
+            "\nThe plan it replaced is in `.planning/milestones/{name}`.\n"
+        ));
+    }
+    std::fs::create_dir_all(pdir.join("phases")).map_err(io_err)?;
     if !pdir.join("PROJECT.md").is_file() {
         std::fs::write(pdir.join("PROJECT.md"), project_md).map_err(io_err)?;
     }
@@ -644,6 +706,22 @@ mod tests {
 
         assert!(result.is_err(), "started a milestone over an existing plan");
         assert_eq!(planning_files(dir.path()), before);
+    }
+
+    #[test]
+    fn set_aside_plan_puts_every_file_back_when_one_cannot_be_moved() {
+        let dir = workspace_with_plan("one");
+        let pdir = dir.path().join(".planning");
+        // The new folder has no `nested`, so the second move fails.
+        std::fs::create_dir(pdir.join("nested")).expect("mkdir");
+        std::fs::write(pdir.join("nested/STATE.md"), "nested").expect("write");
+        let before = planning_files(dir.path());
+
+        let result = set_aside_plan(&pdir, &["ROADMAP.md", "nested/STATE.md"], 7);
+
+        assert!(result.is_err());
+        assert_eq!(planning_files(dir.path()), before);
+        assert!(!pdir.join("milestones/replaced-plan-7").exists());
     }
 
     #[tokio::test]

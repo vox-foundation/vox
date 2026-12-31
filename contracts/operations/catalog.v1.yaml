@@ -23679,7 +23679,7 @@ operations:
   cli: null
 - id: gsd.new.milestone
   title: Gsd New Milestone
-  description: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.
+  description: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb. Existing plan files are first moved to a new folder under `.planning/milestones/`, which the new `STATE.md` names.
   description_human: null
   product_lane: ai
   intent_tags: []
