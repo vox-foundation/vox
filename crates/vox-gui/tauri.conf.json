@@ -51,7 +51,8 @@
     ],
     "externalBin": [
       "../../target/release/vox",
-      "../../target/release/vox-ml-cli"
+      "../../target/release/vox-ml-cli",
+      "../../target/release/vox-orchestrator-d"
     ],
     "createUpdaterArtifacts": false,
     "macOS": {

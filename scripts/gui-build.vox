@@ -53,6 +53,11 @@ fn main() {
         return
     }
 
+    print("  - Building vox-orchestrator-d (answers MCP tool calls)...")
+    if not run_in("cargo", ["build", "-p", "vox-orchestrator-d", "--release"], ".", "vox-orchestrator-d build") {
+        return
+    }
+
     print("  - Preparing Tauri external sidecar binaries...")
 
     let rustc_res = std.process.run_capture_ex("rustc", ["-vV"], ".", [])
@@ -68,7 +73,7 @@ fn main() {
 
     let ext = if host_triple.contains("windows") { ".exe" } else { "" }
 
-    for bin_name in ["vox", "vox-ml-cli"] {
+    for bin_name in ["vox", "vox-ml-cli", "vox-orchestrator-d"] {
         let source_bin = "target/release/" + bin_name + ext
         let target_bin = "target/release/" + bin_name + "-" + host_triple + ext
 
