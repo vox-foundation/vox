@@ -14,4 +14,4 @@ format-version = 1
 skill-md = "v0.skill.md"
 
 [plugin.payload.tools]
-exposes = ["vox_generate_code", "vox_write_file"]
+exposes = ["vox_generate_code"]

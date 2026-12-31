@@ -18,7 +18,7 @@ Vox adopts the open-source GSD (Get Shit Done) workflow suite as its canonical s
 
 ## Lifecycle & Architecture
 
-1. **Base Skills Layer (`assets/skills/gsd-*`, `crates/vox-skills/skills/gsd/`)**: `30` portable MIT-licensed skills replace the `13` retired procedural superpowers skills, while `brainstorming` remains active and transitions cleanly into `gsd-spec-phase` / `gsd-plan-phase`.
+1. **Base Skills Layer (`assets/skills/gsd-*`)**: `30` portable MIT-licensed skills replace the `13` retired procedural superpowers skills, while `brainstorming` remains active and transitions cleanly into `gsd-spec-phase` / `gsd-plan-phase`.
 2. **L0 Domain Models (`crates/vox-orchestrator-types/src/gsd.rs`)**: `GsdMilestone`, `GsdPhase`, `GsdRequirement`, `GsdDocument`, `GsdPlanWave`, and `GsdProgressSnapshot`.
 3. **Persistence (`crates/vox-db`, Baseline v98)**: Tables `gsd_milestones`, `gsd_phases`, `gsd_requirements`, and `gsd_documents` backed by `VoxDb::store` Arca CAS content hashes (`ops_gsd.rs`).
 4. **Native Orchestrator (`crates/vox-orchestrator/src/planning/gsd/`)**: `.planning/` markdown parser/writer, milestone/phase/verification state machine, wave-to-`PlanNode` DAG translation, and `GSD_FRAMEWORK_PROMPT`.

@@ -129,7 +129,8 @@ struct Touched {
 }
 
 /// What the changed paths touch, or `None` for everything. The one rule for a path, in order:
-/// a build-wide path is everything; a file of a workspace crate is that crate; a path in the
+/// a build-wide path is everything; a file of a workspace crate is that crate (a plugin's skill
+/// text or manifest is also read by `vox-cli`); a path in the
 /// reader map is its readers, which can be none; any other path is unknown, so everything.
 ///
 /// An empty list is everything too: it means that nobody knows what changed.
@@ -147,6 +148,13 @@ fn touched(changed_files: &[String], graph: &BTreeMap<String, Vec<String>>) -> O
         }
         if let Some(krate) = file_to_crate(path).filter(|k| graph.contains_key(*k)) {
             out.crates.insert(krate.to_string());
+            // `bundled_skills_lint_test.rs` in vox-cli reads these; most plugins are not its
+            // dependencies.
+            if krate.starts_with("vox-plugin-")
+                && (path.ends_with(".skill.md") || path.ends_with("/Plugin.toml"))
+            {
+                out.readers.insert("vox-cli".to_string());
+            }
         } else {
             let (_, readers, _) = row_for(path)?;
             out.readers.extend(readers.iter().map(|r| r.to_string()));
@@ -468,6 +476,23 @@ mod tests {
                     Affected::Crates(c) => assert!(c.contains(reader), "{name}: {path}: {c:?}"),
                     other => panic!("{name}: {path}: {other:?}"),
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn affected_skill_text_in_a_plugin_crate_runs_the_skill_checks() {
+        for file in ["populi.skill.md", "Plugin.toml"] {
+            let path = format!("crates/vox-plugin-populi-mesh/{file}");
+            for rule in [compute_affected as Rule, compute_narrow] {
+                let Affected::Crates(crates) = select(rule, &[&path]) else {
+                    panic!("{path} must select crates");
+                };
+                assert!(crates.contains("vox-cli"), "{path}: {crates:?}");
+                assert!(
+                    crates.contains("vox-plugin-populi-mesh"),
+                    "{path}: {crates:?}"
+                );
             }
         }
     }

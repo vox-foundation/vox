@@ -170,7 +170,7 @@ id = "skill-v0"
 payload-kind = "skill"
 description = "Generate React/Vox UI components from text prompts (v0.dev-style synthesis)."
 status = "deprecated"
-exposes-tools = ["vox_generate_code", "vox_write_file"]
+exposes-tools = ["vox_generate_code"]
 default-source = "local:crates/vox-plugin-skill-v0"
 bundled-in = ["vox-fullstack", "vox-edge"]
 
@@ -691,7 +691,7 @@ bundle-path = "assets/skills/theme-factory"
 
 [[skill-bundle]]
 id = "vox-graph"
-description = "Vox Graph structural discovery: call vox_search / vox_discover BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'."
+description = "Vox Graph structural discovery: call vox_search_structural / vox_search_neighbors BEFORE grep. Use this whenever tracing how code connects — call sites, surface coverage, dead-end commands, or 'what relates to X'."
 status = "stable"
 license = "Apache-2.0"
 source = "https://github.com/vox-foundation/vox"

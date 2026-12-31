@@ -83,16 +83,19 @@ fn parse_frontmatter(content: &str) -> Option<&str> {
     Some(&rest[..close])
 }
 
+/// Check the skills of the repository in the current directory.
 pub fn run() -> Result<()> {
+    let checked = run_at(Path::new("."))?;
+    println!("✓ agentskills-compliance ok ({checked} skill files checked)");
+    Ok(())
+}
+
+/// Check the skills of the repository at `root` and return how many were read.
+pub fn run_at(root: &Path) -> Result<usize> {
     let mut errors: Vec<String> = Vec::new();
     let mut checked = 0usize;
 
-    let crates_root = Path::new("crates");
-    if !crates_root.is_dir() {
-        println!("✓ no crates/ dir; nothing to check");
-        return Ok(());
-    }
-
+    let crates_root = &root.join("crates");
     for entry in walkdir::WalkDir::new(crates_root)
         .into_iter()
         .filter_map(|e| e.ok())
@@ -107,7 +110,8 @@ pub fn run() -> Result<()> {
         let path = entry.path();
 
         // Skip test fixtures — deliberately minimal, not real plugin skills.
-        if is_fixture_path(path) {
+        // Relative to `root`, which may itself be below a `tests` directory.
+        if is_fixture_path(path.strip_prefix(root).unwrap_or(path)) {
             continue;
         }
 
@@ -209,7 +213,7 @@ pub fn run() -> Result<()> {
 
     // Also check bare SKILL.md skills in assets/skills/ (agentskills.io layout:
     // `<root>/<skill-dir>/SKILL.md`, name must match the directory name).
-    let assets_skills = Path::new("assets/skills");
+    let assets_skills = &root.join("assets/skills");
     if assets_skills.is_dir()
         && let Ok(entries) = std::fs::read_dir(assets_skills)
     {
@@ -285,21 +289,20 @@ pub fn run() -> Result<()> {
         }
     }
 
-    if errors.is_empty() {
-        println!(
-            "✓ agentskills-compliance ok ({} skill files checked)",
-            checked
-        );
-        Ok(())
-    } else {
-        for e in &errors {
-            eprintln!("✗ {e}");
-        }
+    if !errors.is_empty() {
         anyhow::bail!(
-            "agentskills-compliance failed with {} error(s)",
-            errors.len()
-        )
+            "agentskills-compliance failed with {} error(s):\n✗ {}",
+            errors.len(),
+            errors.join("\n✗ ")
+        );
     }
+    if checked == 0 {
+        anyhow::bail!(
+            "agentskills-compliance: no skill files below {}",
+            root.display()
+        );
+    }
+    Ok(checked)
 }
 
 #[cfg(test)]
@@ -379,5 +382,41 @@ mod tests {
         let name = extract_scalar(fm, "name").expect("name");
         assert!(is_valid_name(name));
         assert!(extract_scalar(fm, "description").is_some());
+    }
+
+    /// A repository root with one skill in `assets/skills/good`.
+    fn tree_with_skill(skill_md: &str) -> tempfile::TempDir {
+        let root = tempfile::tempdir().expect("tempdir");
+        let skill = root.path().join("assets/skills/good");
+        std::fs::create_dir_all(&skill).expect("mkdir");
+        std::fs::create_dir(root.path().join("crates")).expect("mkdir");
+        std::fs::write(skill.join("SKILL.md"), skill_md).expect("write");
+        root
+    }
+
+    #[test]
+    fn run_at_counts_the_files_it_checked() {
+        let root = tree_with_skill("---\nname: good\ndescription: d\n---\n");
+        assert_eq!(run_at(root.path()).expect("valid"), 1);
+    }
+
+    #[test]
+    fn run_at_rejects_an_invalid_manifest() {
+        for (skill_md, fault) in [
+            ("---\nname: good\n---\n", "missing `description`"),
+            (
+                "---\nname: other\ndescription: d\n---\n",
+                "does not match directory name",
+            ),
+        ] {
+            let err = run_at(tree_with_skill(skill_md).path()).expect_err(fault);
+            assert!(err.to_string().contains(fault), "{err}");
+        }
+    }
+
+    #[test]
+    fn run_at_rejects_a_root_without_skills() {
+        let root = tempfile::tempdir().expect("tempdir");
+        run_at(root.path()).expect_err("no skill was read");
     }
 }

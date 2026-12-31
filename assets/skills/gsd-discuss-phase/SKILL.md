@@ -25,7 +25,7 @@ Gather phase implementation context and operator decisions through adaptive ques
 
 ## Execution Protocol
 
-1. Inspect codebase crates/files touched by the phase using `vox_search_query` or `rg`.
+1. Inspect codebase crates/files touched by the phase using `vox_repo_query_text` or `rg`.
 2. Identify gray areas (API boundaries, persistence schema, error handling, GUI wiring).
 3. Record concrete locked decisions and deferred items in `.planning/phases/<phase>/CONTEXT.md`.
 4. Sync `CONTEXT.md` through `vox_gsd_discuss_phase`.
