@@ -42,7 +42,6 @@ pub fn handles(name: &str) -> bool {
         "vox_pending_approvals" => true,
         "vox_resolve_approval" => true,
         "vox_add_approval_allowlist_entry" => true,
-        "vox_remove_approval_allowlist_entry" => true,
         "vox_list_approval_allowlist" => true,
         "vox_orchestrator_status" => true,
         "vox_orchestrator_persistence_outbox_lifecycle" => true,
