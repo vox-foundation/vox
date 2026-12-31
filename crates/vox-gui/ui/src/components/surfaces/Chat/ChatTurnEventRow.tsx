@@ -170,6 +170,30 @@ export function ChatTurnEventRow({
       sessionId ?? (typeof event.session_id === 'string' ? event.session_id : null);
     return <ChatCvFlywheelReceipt event={event} sessionId={resolvedSessionId} />;
   }
+  if (event.kind === 'pester_auto_steered') {
+    const kindLabel = String(event.pester_kind).replace(/_/g, ' ');
+    const levelLabel = String(event.oversight_level);
+    return (
+      <div
+        data-testid="chat-turn-pester-steered-row"
+        title={typeof event.reason === 'string' ? event.reason : undefined}
+        className={CHIP}
+      >
+        <span>
+          auto-steered · {kindLabel} suppressed ({levelLabel}) · continued
+        </span>
+        {onNavigate && (
+          <button
+            type="button"
+            className="text-brass hover:underline"
+            onClick={() => onNavigate('needs-you')}
+          >
+            Review in Needs You
+          </button>
+        )}
+      </div>
+    );
+  }
   return null;
 }
 

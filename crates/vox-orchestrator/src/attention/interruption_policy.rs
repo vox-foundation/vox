@@ -255,6 +255,19 @@ pub enum PesterKind {
     HighRiskConfirmation,
 }
 
+impl PesterKind {
+    /// Canonical snake_case wire label shared across chat turn events and feedback metadata.
+    #[must_use]
+    pub fn as_wire_str(&self) -> &'static str {
+        match self {
+            Self::NotPestering => "not_pestering",
+            Self::PermissionPester => "permission_pester",
+            Self::ClarificationPester { .. } => "clarification_pester",
+            Self::HighRiskConfirmation => "high_risk_confirmation",
+        }
+    }
+}
+
 /// Pure inputs to [`evaluate_pester_gate`].
 pub struct PesterEvaluationInput<'a> {
     pub raw_user_prompt: &'a str,
@@ -501,6 +514,13 @@ pub fn classify_pester_reply(raw_user_prompt: &str, candidate_reply: &str) -> Pe
     PesterKind::NotPestering
 }
 
+static NEXT_PESTER_ITEM_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_pester_item_id(tag: &str, agent_id_label: &str, now_ms: u64) -> String {
+    let seq = NEXT_PESTER_ITEM_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("pester-{tag}-{agent_id_label}-{now_ms}-{seq}")
+}
+
 /// Pure policy gate combining [`classify_pester_reply`], [`evaluate_interruption`],
 /// [`OversightLevel`](crate::oversight::OversightLevel), and optional [`AttentionInbox`](crate::oversight::AttentionInbox).
 #[must_use]
@@ -574,7 +594,7 @@ pub fn evaluate_pester_gate(
             if let Some(ref mut box_) = inbox {
                 box_.admit_at(
                     crate::oversight::AdmissionCandidate {
-                        item_id: format!("pester-hr-{}", input.now_ms),
+                        item_id: next_pester_item_id("hr", input.agent_id_label, input.now_ms),
                         agent_id: input.agent_id_label.to_string(),
                         action_class: "high_risk_confirmation".to_string(),
                         is_hard_floor: true,
@@ -614,7 +634,11 @@ pub fn evaluate_pester_gate(
                 if let Some(ref mut box_) = inbox {
                     box_.admit_at(
                         crate::oversight::AdmissionCandidate {
-                            item_id: format!("pester-perm-{}", input.now_ms),
+                            item_id: next_pester_item_id(
+                                "perm",
+                                input.agent_id_label,
+                                input.now_ms,
+                            ),
                             agent_id: input.agent_id_label.to_string(),
                             action_class: "permission_prompt".to_string(),
                             is_hard_floor: false,
@@ -648,7 +672,11 @@ pub fn evaluate_pester_gate(
                         let utility_score_bps = ((0.08_f64 / 0.35_f64) * 20_000.0).round() as i32;
                         box_.admit_at(
                             crate::oversight::AdmissionCandidate {
-                                item_id: format!("pester-perm-{}", input.now_ms),
+                                item_id: next_pester_item_id(
+                                    "perm",
+                                    input.agent_id_label,
+                                    input.now_ms,
+                                ),
                                 agent_id: input.agent_id_label.to_string(),
                                 action_class: "permission_prompt".to_string(),
                                 is_hard_floor: false,
@@ -714,7 +742,11 @@ pub fn evaluate_pester_gate(
                 if let Some(ref mut box_) = inbox {
                     box_.admit_at(
                         crate::oversight::AdmissionCandidate {
-                            item_id: format!("pester-clar-{}", input.now_ms),
+                            item_id: next_pester_item_id(
+                                "clar",
+                                input.agent_id_label,
+                                input.now_ms,
+                            ),
                             agent_id: input.agent_id_label.to_string(),
                             action_class: "clarification".to_string(),
                             is_hard_floor: false,
@@ -779,7 +811,11 @@ pub fn evaluate_pester_gate(
                     let surface = if let Some(ref mut box_) = inbox {
                         box_.admit_at(
                             crate::oversight::AdmissionCandidate {
-                                item_id: format!("pester-clar-{}", input.now_ms),
+                                item_id: next_pester_item_id(
+                                    "clar",
+                                    input.agent_id_label,
+                                    input.now_ms,
+                                ),
                                 agent_id: input.agent_id_label.to_string(),
                                 action_class: "clarification".to_string(),
                                 is_hard_floor: false,
@@ -1111,5 +1147,64 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn pester_item_ids_are_unique_within_same_millisecond() {
+        let mut inbox = crate::oversight::AttentionInbox::default();
+        let pol_strict = crate::oversight::resolve(crate::oversight::OversightLevel::Strict);
+        let att = AttentionBudget::default();
+        for _ in 0..2 {
+            let _ = evaluate_pester_gate(
+                &PesterEvaluationInput {
+                    raw_user_prompt: "Run migration",
+                    candidate_reply: "Should I run the destructive DROP TABLE migration?",
+                    agent_id_label: "agent-7",
+                    is_read_only_or_plan: false,
+                    json_mode: false,
+                    had_terminal_guard_or_rejection: false,
+                    auto_replies_used: 0,
+                    max_auto_replies: 2,
+                    iteration_can_continue: true,
+                    tool_calls_made: 0,
+                    attention: &att,
+                    attention_enabled: true,
+                    attention_alert_threshold: 0.7,
+                    base_interrupt_cost_ms: 23_250,
+                    oversight_policy: &pol_strict,
+                    trust_score: 0.5,
+                    pending_backlog: 0,
+                    channel: InterruptionChannel::ChatClarification,
+                    calibration_gain_offset_bits: 0.0,
+                    now_ms: 1_234_567,
+                },
+                Some(&mut inbox),
+            );
+        }
+        assert_eq!(inbox.needs_you.len(), 2);
+        assert_ne!(
+            inbox.needs_you[0].item_id, inbox.needs_you[1].item_id,
+            "IN-03: same-ms pester admissions must have unique item_ids"
+        );
+        assert!(inbox.needs_you[0].item_id.contains("agent-7"));
+        assert_eq!(PesterKind::NotPestering.as_wire_str(), "not_pestering");
+        assert_eq!(
+            PesterKind::PermissionPester.as_wire_str(),
+            "permission_pester"
+        );
+        assert_eq!(
+            PesterKind::ClarificationPester {
+                gain_bits: 0.2,
+                user_cost: 0.3,
+                spec_uncertainty: 0.4,
+                model_uncertainty: 0.1,
+            }
+            .as_wire_str(),
+            "clarification_pester"
+        );
+        assert_eq!(
+            PesterKind::HighRiskConfirmation.as_wire_str(),
+            "high_risk_confirmation"
+        );
     }
 }

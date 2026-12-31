@@ -512,15 +512,16 @@ pub fn resolve_background_gate(
     }
 }
 
-/// Closes Phase 12 residual `T-12-23` (`BG-02b`): a floor-lifted Review task cannot be satisfied
-/// by agent self-attestation (`checks_passed`); only a human inbox resolution can complete it.
+/// Closes Phase 12 residual `T-12-23` (`BG-02b`): a floor-lifted or explicit `Strict` Review task
+/// cannot be satisfied by agent self-attestation (`checks_passed`); only a human inbox resolution
+/// can complete it (`IN-05`).
 #[must_use]
 pub fn can_complete_background_review(
     stamp: BackgroundTaskOversightStamp,
     agent_self_attested_checks_passed: bool,
     human_inbox_resolved: bool,
 ) -> bool {
-    if stamp.is_floor_lifted {
+    if stamp.is_floor_lifted || stamp.stamped_level == OversightLevel::Strict {
         human_inbox_resolved
     } else {
         human_inbox_resolved || agent_self_attested_checks_passed
@@ -616,7 +617,14 @@ pub struct AttentionInbox {
 impl AttentionInbox {
     fn push_bounded(deque: &mut VecDeque<AdmissionVerdict>, verdict: AdmissionVerdict) {
         if deque.len() >= MAX_ATTENTION_INBOX_ITEMS {
-            deque.pop_front();
+            if let Some(idx) = deque
+                .iter()
+                .position(|v| v.why.floor_or_tier != "hard_floor")
+            {
+                deque.remove(idx);
+            } else {
+                deque.pop_front();
+            }
         }
         deque.push_back(verdict);
     }
@@ -873,9 +881,32 @@ mod tests {
         assert_eq!(gate_loosened.effective_level, OversightLevel::Cautious);
         assert!(gate_loosened.routes_to_approval_inbox);
 
-        // BG-02b: floor-lifted review cannot be satisfied by agent self-attestation
+        // BG-02b: floor-lifted or Strict review cannot be satisfied by agent self-attestation
         assert!(!can_complete_background_review(stamp, true, false));
         assert!(can_complete_background_review(stamp, false, true));
+        let strict_non_lifted = BackgroundTaskOversightStamp {
+            stamped_level: OversightLevel::Strict,
+            is_floor_lifted: false,
+        };
+        assert!(!can_complete_background_review(
+            strict_non_lifted,
+            true,
+            false
+        ));
+        assert!(can_complete_background_review(
+            strict_non_lifted,
+            false,
+            true
+        ));
+        let standard_non_lifted = BackgroundTaskOversightStamp {
+            stamped_level: OversightLevel::Standard,
+            is_floor_lifted: false,
+        };
+        assert!(can_complete_background_review(
+            standard_non_lifted,
+            true,
+            false
+        ));
 
         // CHAT-01..03: Relaxed auto-approves non-floored file edits; Standard/Strict ask; floor always asks
         let chat_relaxed = resolve_sync_chat_turn(OversightLevel::Relaxed, None, false, true);
@@ -1008,6 +1039,50 @@ mod tests {
             t0 + 1_000,
         );
         assert_eq!(v_blocked.surface, InboxSurface::WithheldDigest);
+
+        // IN-02: push_bounded preserves hard_floor entries ahead of non-hard-floor items.
+        let mut cap_inbox = AttentionInbox::default();
+        let strict_policy = resolve(OversightLevel::Strict);
+        cap_inbox.admit_at(
+            AdmissionCandidate {
+                item_id: "hard-floor-0".into(),
+                agent_id: "w1".into(),
+                action_class: "deploy".into(),
+                is_hard_floor: true,
+                is_blocking: true,
+                utility_score_bps: 10_000,
+                trust_score: 0.5,
+            },
+            &strict_policy,
+            t0,
+        );
+        for i in 1..=MAX_ATTENTION_INBOX_ITEMS {
+            cap_inbox.admit_at(
+                AdmissionCandidate {
+                    item_id: format!("norm-{i}"),
+                    agent_id: "w2".into(),
+                    action_class: "clarification".into(),
+                    is_hard_floor: false,
+                    is_blocking: true,
+                    utility_score_bps: 8_000,
+                    trust_score: 0.5,
+                },
+                &strict_policy,
+                t0 + i as u64,
+            );
+        }
+        assert_eq!(cap_inbox.needs_you.len(), MAX_ATTENTION_INBOX_ITEMS);
+        assert!(
+            cap_inbox
+                .needs_you
+                .iter()
+                .any(|v| v.item_id == "hard-floor-0"),
+            "IN-02: hard_floor verdict must not be evicted before non-hard-floor items"
+        );
+        assert!(
+            !cap_inbox.needs_you.iter().any(|v| v.item_id == "norm-1"),
+            "IN-02: oldest non-hard-floor verdict should be evicted first"
+        );
 
         // After > 15m sliding window, old timestamps expire automatically.
         let v_after = inbox.admit_at(

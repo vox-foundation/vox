@@ -428,13 +428,20 @@ pub(crate) fn receipt_turn_event(
     })
 }
 
+fn find_secret_sk_prefix(s: &str) -> Option<usize> {
+    s.match_indices("sk-").find_map(|(idx, _)| {
+        let left_is_boundary = idx == 0 || !s.as_bytes()[idx - 1].is_ascii_alphanumeric();
+        left_is_boundary.then_some(idx)
+    })
+}
+
 /// Scrubs common bearer/API-key/token patterns via `vox_redact` plus `sk-` / `Bearer ` and bounds preview text (`TURN-OBS-01`).
 #[allow(dead_code)]
 pub(crate) fn redact_and_truncate_preview(raw: &str, max_chars: usize) -> String {
     let pre = vox_redact::redact_owned(raw);
     let mut scrubbed = String::with_capacity(pre.len());
     let mut rest = pre.as_str();
-    while let Some(pos) = match (rest.find("sk-"), rest.find("Bearer ")) {
+    while let Some(pos) = match (find_secret_sk_prefix(rest), rest.find("Bearer ")) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) => Some(a),
         (None, Some(b)) => Some(b),
@@ -703,6 +710,20 @@ mod turn_event_tests {
             "{scrubbed}"
         );
         assert!(scrubbed.contains("[REDACTED_KEY]"), "{scrubbed}");
+
+        // C3-12: left token boundary preserves benign identifiers containing `sk-`.
+        let benign = "task-123456789012 attention-risk-cross-model";
+        assert_eq!(super::redact_and_truncate_preview(benign, 200), benign);
+        let secret_proj = "key=sk-proj-1234567890abcdef";
+        assert_eq!(
+            super::redact_and_truncate_preview(secret_proj, 200),
+            "key=[REDACTED_KEY]"
+        );
+        let secret_ant = "\"sk-ant-api03-1234567890\"";
+        assert_eq!(
+            super::redact_and_truncate_preview(secret_ant, 200),
+            "\"[REDACTED_KEY]\""
+        );
 
         let long = "a".repeat(2000);
         let bounded = super::redact_and_truncate_preview(&long, 128);

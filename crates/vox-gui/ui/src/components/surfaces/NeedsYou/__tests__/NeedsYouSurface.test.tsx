@@ -62,12 +62,18 @@ describe('NeedsYouSurface', () => {
   };
 
   it('renders an Approvals section from the shared inbox and resolves inline', async () => {
+    vi.spyOn(transport, 'getTaskDiff').mockResolvedValue('');
     render(<LanguageProvider><NeedsYouSurface onOpenContext={vi.fn()} pushToast={vi.fn()} attention={attention} /></LanguageProvider>);
     expect(await screen.findByText('rm -rf build')).toBeTruthy();
     expect(screen.getByTestId('needs-you-kpi-strip')).toBeTruthy();
     expect(screen.getByTestId('needs-you-live-dag')).toBeTruthy();
+    expect(screen.queryByText(/claude-sonnet/i)).toBeNull();
+    expect(screen.queryByText(/3 Running/i)).toBeNull();
+    expect(screen.queryByTestId('needs-you-bulk-approve-low-risk')).toBeNull();
     fireEvent.click(screen.getByTestId('needs-you-inspect-diff-A-1'));
-    expect(await screen.findByTestId('needs-you-diff-preview-A-1')).toBeTruthy();
+    const preview = await screen.findByTestId('needs-you-diff-preview-A-1');
+    expect(preview.textContent).toContain('No uncommitted working-tree diff available');
+    expect(preview.textContent).not.toContain('PolicyGuard::strict_with_audit');
     fireEvent.click(screen.getByRole('button', { name: /approve rm -rf build|^approve$/i }));
     await waitFor(() => expect(attention.resolveApproval).toHaveBeenCalledWith('A-1', 'approved'));
   });

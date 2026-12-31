@@ -21,7 +21,7 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
     let signals = vox_orchestrator::InterruptionSignals {
         channel: vox_orchestrator::InterruptionChannel::ChatClarification,
         expected_information_gain_bits: 0.8,
-        expected_user_cost: 3.0,
+        expected_user_cost: 0.35,
         confidence_estimate: 0.8,
         contradiction_ratio: 0.0,
         pending_clarification_backlog: pending_backlog,
@@ -71,7 +71,7 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
         cost_ms: cost,
         outcome,
         trust_score_at_time: trust,
-        effective_complexity: 30.0,
+        effective_complexity: 3.0,
         decision_entropy_bits: 0.8,
         timestamp_ms: ts,
         channel: Some("vox_ask_clarification".to_string()),
@@ -93,7 +93,10 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
         params.session_id,
         Some(agent_id),
         ts,
-        None,
+        Some(serde_json::json!({
+            "channel": "vox_ask_clarification",
+            "auto_steered": matches!(surface, Surface::Withheld),
+        })),
     );
 
     let surface_str = match surface {
@@ -138,6 +141,14 @@ pub async fn ask_clarification(state: &ServerState, params: AskClarificationPara
 }
 
 pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams) -> String {
+    if !crate::caller_role::CallerOrigin::resolve(crate::floor_gate::in_agent_origin())
+        .is_authenticated_human()
+    {
+        return ToolResult::<serde_json::Value>::err(
+            "FLOOR_SELF_APPROVAL_REFUSED: feedback resolution requires an authenticated human operator",
+        )
+        .to_json();
+    }
     let fid = vox_orchestrator::feedback::FeedbackId(params.feedback_id.clone());
     let Some(req) = state.feedback().get(&fid) else {
         return ToolResult::<serde_json::Value>::err("feedback not found").to_json();
@@ -175,6 +186,14 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
         }
         _ => vox_orchestrator::ApprovalOutcome::Approved,
     };
+    let origin_channel = req
+        .meta
+        .as_ref()
+        .and_then(|m| m.get("channel"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("vox_ask_clarification")
+        .to_string();
     let evt = vox_orchestrator::AttentionEvent {
         agent_id,
         task_id: None,
@@ -183,13 +202,65 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
         cost_ms: 0,
         outcome: resolved_outcome,
         trust_score_at_time: trust,
-        effective_complexity: 30.0,
+        effective_complexity: 3.0,
         decision_entropy_bits: req.info_gain_bits,
         timestamp_ms: now_ms,
-        channel: Some("vox_ask_clarification".to_string()),
-        policy_reason: Some("resolved".to_string()),
+        channel: Some(origin_channel),
+        policy_reason: Some(if req.surface == Surface::Withheld {
+            "withheld_feedback_resolved".to_string()
+        } else {
+            "resolved".to_string()
+        }),
     };
     state.record_attention_event(evt);
+
+    if let vox_orchestrator::feedback::FeedbackAction::Answer { option, text } = &action {
+        let answer_text = text
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| option.and_then(|i| req.options.get(i).cloned()))
+            .unwrap_or_else(|| "Approved by operator".to_string());
+        let formatted_answer = format!("[OPERATOR CLARIFICATION ANSWER]: {answer_text}");
+        if let Some(sid) = req
+            .session_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            state
+                .steered_prompts
+                .lock()
+                .entry(sid.to_string())
+                .or_default()
+                .push(formatted_answer.clone());
+        }
+        if let Some(corr_u64) = req
+            .meta
+            .as_ref()
+            .and_then(|m| m.get("correlation_id"))
+            .and_then(|v| v.as_u64())
+        {
+            let q_router = state.orchestrator.qa_router_handle();
+            let q_guard = vox_orchestrator::sync_lock::rw_read(&*q_router);
+            q_guard.answer(
+                vox_orchestrator::types::CorrelationId(corr_u64),
+                &answer_text,
+            );
+            drop(q_guard);
+            if let Some(aid) = req.agent_id
+                && aid.0 != 0
+            {
+                let _ = state.orchestrator.send_a2a(
+                    vox_orchestrator::AgentId(0),
+                    aid,
+                    vox_orchestrator::A2AMessageType::ProgressUpdate,
+                    formatted_answer,
+                );
+            }
+        }
+    }
 
     if req.kind == FeedbackKind::Doubt {
         if let (vox_orchestrator::feedback::FeedbackAction::Overrule, Some(tid)) =
@@ -283,8 +354,6 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
         .emit(vox_orchestrator::AgentEventKind::FeedbackResolved {
             feedback_id: fid.0.clone(),
         });
-
-    state.feedback().promote_withheld(|item| item.surface);
 
     if req.kind == FeedbackKind::SkillProposal
         && matches!(
@@ -447,7 +516,11 @@ mod tests {
                 text: None,
             },
         };
-        let resolve_json = resolve_feedback(&state, resolve_params).await;
+        let resolve_json = crate::caller_role::with_human_remote_operator(resolve_feedback(
+            &state,
+            resolve_params,
+        ))
+        .await;
         let resolve_val: serde_json::Value = serde_json::from_str(&resolve_json).unwrap();
         assert!(resolve_val.get("success").unwrap().as_bool().unwrap());
 
@@ -500,9 +573,59 @@ mod tests {
             action: crate::params::McpFeedbackAction::Overrule,
         };
 
-        let res_json = resolve_feedback(&state, resolve_params).await;
+        let res_json = crate::caller_role::with_human_remote_operator(resolve_feedback(
+            &state,
+            resolve_params,
+        ))
+        .await;
         let res_val: serde_json::Value = serde_json::from_str(&res_json).unwrap();
         assert!(res_val.get("success").unwrap().as_bool().unwrap());
+    }
+
+    #[tokio::test]
+    async fn resolve_feedback_refuses_non_human_caller_and_delivers_answer_to_session() {
+        let state = ServerState::new_test().await;
+        let fid = state.feedback().register(
+            FeedbackKind::Clarification,
+            "Which format?".to_string(),
+            vec!["json".to_string(), "toml".to_string()],
+            vec![],
+            None,
+            0.2,
+            0,
+            Surface::Withheld,
+            Some("sess-fb-1".to_string()),
+            Some(vox_orchestrator::AgentId(0)),
+            10,
+            Some(serde_json::json!({
+                "channel": "vox_chat_message",
+                "auto_steered": true,
+            })),
+        );
+        let params = ResolveFeedbackParams {
+            feedback_id: fid.0.clone(),
+            action: crate::params::McpFeedbackAction::Answer {
+                option: None,
+                text: Some("Use TOML".to_string()),
+            },
+        };
+        let denied = resolve_feedback(&state, params.clone()).await;
+        assert!(denied.contains("FLOOR_SELF_APPROVAL_REFUSED"), "{denied}");
+
+        let ok =
+            crate::caller_role::with_human_remote_operator(resolve_feedback(&state, params)).await;
+        let val: serde_json::Value = serde_json::from_str(&ok).unwrap();
+        assert_eq!(val["success"], true, "{val}");
+        let steered = state
+            .steered_prompts
+            .lock()
+            .get("sess-fb-1")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            steered.iter().any(|s| s.contains("Use TOML")),
+            "expected answer pushed to steered_prompts, got {steered:?}"
+        );
     }
 
     #[test]

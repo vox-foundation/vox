@@ -7,6 +7,8 @@ interface Props {
   budget: AttentionBudgetSnapshot | null | undefined;
   waitingQuestions?: number;
   blockedTasks?: number;
+  withheldCount?: number;
+  onOpenNeedsYou?: () => void;
   /**
    * Desired collapsed/expanded state, computed by the caller (ChatSurface)
    * from "is there an active, non-trivial conversation and nothing urgent
@@ -42,7 +44,14 @@ function focusLabel(freqPerHour: number): string {
  * row (focus label + pct/minutes) with the same `role="meter"` semantics
  * preserved so screen-reader users see no behavior change across states.
  */
-export function AttentionBudgetMeter({ budget, waitingQuestions, blockedTasks, defaultCollapsed = false }: Props) {
+export function AttentionBudgetMeter({
+  budget,
+  waitingQuestions,
+  blockedTasks,
+  withheldCount,
+  onOpenNeedsYou,
+  defaultCollapsed = false,
+}: Props) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const userToggledRef = useRef(false);
   useEffect(() => {
@@ -94,9 +103,19 @@ export function AttentionBudgetMeter({ budget, waitingQuestions, blockedTasks, d
       </div>
       {!collapsed && (
         <>
-          <div className="flex items-center gap-1.5 mt-2">
+          <div className="flex flex-wrap items-center gap-1.5 mt-2">
             {!!waitingQuestions && <Pill phase="Planning" label={`${waitingQuestions} waiting`} />}
             {!!blockedTasks && <Pill phase="Doubted" label={`${blockedTasks} blocked`} />}
+            {!!withheldCount && <Pill phase="Clarification" label={`${withheldCount} auto-steered`} />}
+            {onOpenNeedsYou && (!!waitingQuestions || !!blockedTasks || !!withheldCount) && (
+              <button
+                type="button"
+                onClick={onOpenNeedsYou}
+                className="font-mono text-[10px] text-brass hover:underline"
+              >
+                Review inbox
+              </button>
+            )}
           </div>
           <p>{min(budget.spent_ms)} / {min(budget.max_attention_ms)} min spent ({pct}%)</p>
           <p>Suppressed prompts (Deep focus): {budget.inbox_suppressed_count}</p>

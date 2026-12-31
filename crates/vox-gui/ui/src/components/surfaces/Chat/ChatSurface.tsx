@@ -1045,9 +1045,12 @@ export function ChatSurface({
                 budget={attention_budget}
                 waitingQuestions={waitingQuestions}
                 blockedTasks={blockedTasks}
+                withheldCount={attention?.withheld.length ?? 0}
+                onOpenNeedsYou={() => onNavigate?.('needs-you')}
                 defaultCollapsed={
                   !waitingQuestions &&
                   !blockedTasks &&
+                  !(attention?.withheld.length) &&
                   (attention_budget.max_attention_ms > 0
                     ? attention_budget.spent_ms / attention_budget.max_attention_ms
                     : 1) < 0.8

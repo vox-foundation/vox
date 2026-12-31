@@ -1392,7 +1392,8 @@ pub(crate) async fn run_agent_turn_with_governance(
                             channel: Some("vox_chat_message".to_string()),
                             policy_reason: Some(policy_reason.clone()),
                         });
-                        state.feedback().register(
+                        let pester_kind_wire = pester_kind.as_wire_str();
+                        let fid = state.feedback().register(
                             vox_orchestrator::feedback::FeedbackKind::Clarification,
                             resp.content.clone(),
                             vec![],
@@ -1404,8 +1405,21 @@ pub(crate) async fn run_agent_turn_with_governance(
                             session_id.map(str::to_string),
                             Some(agent_id),
                             now_ms,
-                            None,
+                            Some(serde_json::json!({
+                                "channel": "vox_chat_message",
+                                "pester_kind": pester_kind_wire,
+                                "auto_steered": true,
+                                "policy_reason": policy_reason,
+                            })),
                         );
+                        events.push(super::turn_events::pester_auto_steered_event(
+                            pester_kind_wire,
+                            oversight_policy.level.id(),
+                            pester_auto_replies,
+                            Some(&fid.0),
+                            Some("vox_chat_message"),
+                            Some(&policy_reason),
+                        ));
                         if trace_capture {
                             let eid = crate::trace_log::emit_trace_event(
                                 state,
@@ -1479,6 +1493,7 @@ pub(crate) async fn run_agent_turn_with_governance(
                                 policy_reason: Some(policy_reason.clone()),
                             };
                             state.record_clarification_interrupt(&q_key, debit_interrupt_ms, evt);
+                            let pester_kind_wire = pester_kind.as_wire_str();
                             state.feedback().register(
                                 vox_orchestrator::feedback::FeedbackKind::Clarification,
                                 resp.content.clone(),
@@ -1491,7 +1506,12 @@ pub(crate) async fn run_agent_turn_with_governance(
                                 session_id.map(str::to_string),
                                 Some(agent_id),
                                 now_ms,
-                                None,
+                                Some(serde_json::json!({
+                                    "channel": "vox_chat_message",
+                                    "pester_kind": pester_kind_wire,
+                                    "auto_steered": false,
+                                    "policy_reason": policy_reason,
+                                })),
                             );
                             clarification_interrupt_debited = true;
                             telemetry.insert(
@@ -1692,7 +1712,15 @@ async fn invoke_llm_once(
         return Ok(r);
     }
     match llm_chat(activity_options, messages.to_vec(), config.clone()).await {
-        vox_actor_runtime::ActivityResult::Ok(Ok(r)) => Ok(r),
+        vox_actor_runtime::ActivityResult::Ok(Ok(r)) => {
+            if stream_tokens
+                && !r.content.is_empty()
+                && r.tool_calls.as_ref().is_none_or(Vec::is_empty)
+            {
+                hydrate_resumable_stream_from_unary_fallback(state, session_id, &r.content);
+            }
+            Ok(r)
+        }
         vox_actor_runtime::ActivityResult::Ok(Err(e)) => Err(e),
         vox_actor_runtime::ActivityResult::Failed(e) => Err(format!("{e:?}")),
         vox_actor_runtime::ActivityResult::Cancelled => {

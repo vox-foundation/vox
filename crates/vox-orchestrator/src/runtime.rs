@@ -1087,11 +1087,11 @@ impl TaskProcessor for AiTaskProcessor {
                 };
                 match pester_decision {
                     crate::attention::PesterGateDecision::AutoReplyAndContinue {
+                        pester_kind,
                         auto_reply_message,
                         policy_reason,
                         deferred,
                         expected_gain_bits,
-                        ..
                     } => {
                         let event_type = if deferred {
                             crate::attention::AttentionEventType::PolicyDeferred
@@ -1125,7 +1125,12 @@ impl TaskProcessor for AiTaskProcessor {
                             task_session_key.map(str::to_string),
                             Some(agent_id),
                             now_ms,
-                            Some(serde_json::json!({ "policy_reason": policy_reason })),
+                            Some(serde_json::json!({
+                                "channel": "vox_submit_task",
+                                "pester_kind": pester_kind.as_wire_str(),
+                                "auto_steered": true,
+                                "policy_reason": policy_reason,
+                            })),
                         );
                         notes_blocks.push(format!("[auto_steer]\n{auto_reply_message}"));
                         let retry_notes = notes_blocks.join("\n\n");
@@ -1187,7 +1192,12 @@ impl TaskProcessor for AiTaskProcessor {
                                 task_session_key.map(str::to_string),
                                 Some(agent_id),
                                 now_ms,
-                                Some(serde_json::json!({ "policy_reason": policy_reason })),
+                                Some(serde_json::json!({
+                                    "channel": "vox_submit_task",
+                                    "pester_kind": pester_kind.as_wire_str(),
+                                    "auto_steered": false,
+                                    "policy_reason": policy_reason,
+                                })),
                             );
                             if matches!(
                                 pester_kind,

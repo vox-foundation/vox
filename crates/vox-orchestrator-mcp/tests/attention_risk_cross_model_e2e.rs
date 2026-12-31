@@ -210,6 +210,7 @@ fn json_tool_call_response(model: &str, call_id: &str, name: &str, args_json: &s
 #[derive(Default)]
 struct MockLlmState {
     hits: AtomicUsize,
+    rejected_write_hits: AtomicUsize,
     seen_auto_continuation: AtomicUsize,
 }
 
@@ -263,6 +264,7 @@ async fn handle_chat(
 
     // Scenario 2: Rejected write tool call must suppress auto-reply retries on follow-up.
     if all_text.contains("REJECTED_WRITE_TEST") {
+        st.rejected_write_hits.fetch_add(1, Ordering::SeqCst);
         if has_tool_result {
             let reply = "Understood, would you like me to try another edit?";
             return if wants_sse {
@@ -459,7 +461,35 @@ fn attention_risk_cross_model_and_orchestrator_e2e() {
                         withheld.len() > withheld_before,
                         "model {model_id} did not record suppressed pester in Withheld"
                     );
-                    assert_eq!(withheld.last().expect("last withheld").scaled_cost_ms, 0);
+                    let last_withheld = withheld.last().expect("last withheld");
+                    assert_eq!(last_withheld.scaled_cost_ms, 0);
+                    assert_eq!(
+                        last_withheld
+                            .meta
+                            .as_ref()
+                            .and_then(|m| m.get("channel"))
+                            .and_then(|v| v.as_str()),
+                        Some("vox_chat_message"),
+                        "model {model_id} withheld feedback must carry channel metadata"
+                    );
+                    assert_eq!(
+                        last_withheld
+                            .meta
+                            .as_ref()
+                            .and_then(|m| m.get("auto_steered"))
+                            .and_then(|v| v.as_bool()),
+                        Some(true),
+                        "model {model_id} withheld feedback must mark auto_steered=true"
+                    );
+                    let evs = v["data"]["events"].as_array().cloned().unwrap_or_default();
+                    assert!(
+                        evs.iter().any(|e| {
+                            e["kind"] == "pester_auto_steered"
+                                && e["oversight_level"] == "relaxed"
+                                && e["suppressed_count"].as_u64().unwrap_or(0) >= 1
+                        }),
+                        "model {model_id} must emit pester_auto_steered turn event, got {evs:?}"
+                    );
                     assert_eq!(
                         state.feedback().open_needs_you().len(),
                         needs_you_before,
@@ -511,7 +541,7 @@ fn attention_risk_cross_model_and_orchestrator_e2e() {
                 //             FLOOR-04, and REV-<task_id>
                 // -----------------------------------------------------------------
                 let state_rej = state.clone();
-                let hits_before_rej = llm_state.hits.load(Ordering::SeqCst);
+                let hits_before_rej = llm_state.rejected_write_hits.load(Ordering::SeqCst);
                 let cont_before_rej = llm_state.seen_auto_continuation.load(Ordering::SeqCst);
                 let chat_task = tokio::spawn(async move {
                     with_human_remote_operator(handle_tool_call(
@@ -571,7 +601,7 @@ fn attention_risk_cross_model_and_orchestrator_e2e() {
                     "rejected write guard must suppress anti-pester auto-reply"
                 );
                 assert_eq!(
-                    llm_state.hits.load(Ordering::SeqCst) - hits_before_rej,
+                    llm_state.rejected_write_hits.load(Ordering::SeqCst) - hits_before_rej,
                     2,
                     "expected exactly 2 LLM hits (tool call + stop after rejection)"
                 );
@@ -757,6 +787,173 @@ fn attention_risk_cross_model_and_orchestrator_e2e() {
                     );
                 }
 
+                // v13.5 HARDEN-01: human vox_gui_preference_set lowers Strict -> Relaxed live;
+                // non-human caller is refused with FLOOR_SELF_APPROVAL_REFUSED.
+                let denied_pref = with_untrusted_external_mcp(handle_tool_call(
+                    &state,
+                    "vox_gui_preference_set",
+                    json!({
+                        "key": "gui.chat_posture.sess-floor-pref",
+                        "value": r#"{"oversight_level":"relaxed"}"#
+                    }),
+                ))
+                .await
+                .expect("denied pref");
+                assert!(
+                    denied_pref.contains("FLOOR_SELF_APPROVAL_REFUSED"),
+                    "agent gui.chat_posture write must be refused: {denied_pref}"
+                );
+                {
+                    let reg_arc = state.orchestrator.oversight_registry_handle();
+                    let mut reg = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
+                    let _ = reg.set_session_level(
+                        Some("sess-floor-pref"),
+                        OversightLevel::Strict,
+                        true,
+                        false,
+                    );
+                }
+                let ok_pref = with_human_remote_operator(handle_tool_call(
+                    &state,
+                    "vox_gui_preference_set",
+                    json!({
+                        "key": "gui.chat_posture.sess-floor-pref",
+                        "value": r#"{"oversight_level":"relaxed"}"#
+                    }),
+                ))
+                .await
+                .expect("human pref");
+                assert_eq!(parse_tool_json(&ok_pref)["success"], true, "{ok_pref}");
+                {
+                    let reg_arc = state.orchestrator.oversight_registry_handle();
+                    let reg = vox_orchestrator::sync_lock::rw_read(&*reg_arc);
+                    assert_eq!(
+                        reg.get_session_level(Some("sess-floor-pref")),
+                        OversightLevel::Relaxed,
+                        "human vox_gui_preference_set must lower oversight_registry immediately"
+                    );
+                }
+
+                // v13.5 HARDEN-02: non-human resolve_feedback refused; human Answer delivers
+                // to steered_prompts and calibrates ChatClarification gain upward.
+                let cal_session = "sess-cal-teach";
+                let first_fb = state.feedback().register(
+                    vox_orchestrator::feedback::FeedbackKind::Clarification,
+                    "Ask before renaming?".to_string(),
+                    vec![],
+                    vec![],
+                    None,
+                    0.18,
+                    0,
+                    vox_orchestrator::feedback::Surface::Withheld,
+                    Some(cal_session.to_string()),
+                    Some(vox_orchestrator::AgentId(0)),
+                    10,
+                    Some(json!({ "channel": "vox_chat_message", "auto_steered": true })),
+                );
+                let agent_fb = with_untrusted_external_mcp(handle_tool_call(
+                    &state,
+                    "vox_resolve_feedback",
+                    json!({
+                        "feedback_id": first_fb.0,
+                        "action": { "action": "answer", "option": null, "text": "Spoofed" }
+                    }),
+                ))
+                .await
+                .expect("agent resolve_feedback");
+                assert!(
+                    agent_fb.contains("FLOOR_SELF_APPROVAL_REFUSED"),
+                    "agent resolve_feedback must be refused: {agent_fb}"
+                );
+                let cal_before = state
+                    .orchestrator
+                    .interruption_calibration()
+                    .chat_clarification_gain_offset_bits;
+                for idx in 0..15 {
+                    let fid = if idx == 0 {
+                        first_fb.clone()
+                    } else {
+                        state.feedback().register(
+                            vox_orchestrator::feedback::FeedbackKind::Clarification,
+                            format!("Skip sample {idx}?"),
+                            vec![],
+                            vec![],
+                            None,
+                            0.18,
+                            0,
+                            vox_orchestrator::feedback::Surface::Withheld,
+                            Some(cal_session.to_string()),
+                            Some(vox_orchestrator::AgentId(0)),
+                            20 + idx,
+                            Some(json!({ "channel": "vox_chat_message", "auto_steered": true })),
+                        )
+                    };
+                    let hr = with_human_remote_operator(handle_tool_call(
+                        &state,
+                        "vox_resolve_feedback",
+                        json!({
+                            "feedback_id": fid.0,
+                            "action": { "action": "skip" }
+                        }),
+                    ))
+                    .await
+                    .expect("human resolve_feedback skip");
+                    assert_eq!(parse_tool_json(&hr)["success"], true, "{hr}");
+                }
+                let cal_after_skips = state
+                    .orchestrator
+                    .interruption_calibration()
+                    .chat_clarification_gain_offset_bits;
+                assert!(
+                    cal_after_skips < 0.0 && cal_after_skips < cal_before,
+                    "expected Skip resolutions to drive chat_clarification offset below 0.0 and {cal_before}, got {cal_after_skips}"
+                );
+                for idx in 0..60 {
+                    let fid = state.feedback().register(
+                        vox_orchestrator::feedback::FeedbackKind::Clarification,
+                        format!("Ask sample {idx}?"),
+                        vec![],
+                        vec![],
+                        None,
+                        0.18,
+                        0,
+                        vox_orchestrator::feedback::Surface::Withheld,
+                        Some(cal_session.to_string()),
+                        Some(vox_orchestrator::AgentId(0)),
+                        40 + idx,
+                        Some(json!({ "channel": "vox_chat_message", "auto_steered": true })),
+                    );
+                    let hr = with_human_remote_operator(handle_tool_call(
+                        &state,
+                        "vox_resolve_feedback",
+                        json!({
+                            "feedback_id": fid.0,
+                            "action": { "action": "answer", "option": null, "text": format!("Operator reply {idx}") }
+                        }),
+                    ))
+                    .await
+                    .expect("human resolve_feedback");
+                    assert_eq!(parse_tool_json(&hr)["success"], true, "{hr}");
+                }
+                let steered = state
+                    .steered_prompts
+                    .lock()
+                    .get(cal_session)
+                    .cloned()
+                    .unwrap_or_default();
+                assert!(
+                    steered.iter().any(|s| s.contains("Operator reply 0")),
+                    "expected operator answer in steered_prompts, got {steered:?}"
+                );
+                let cal_after = state
+                    .orchestrator
+                    .interruption_calibration()
+                    .chat_clarification_gain_offset_bits;
+                assert!(
+                    cal_after > cal_after_skips && cal_after > 0.0,
+                    "expected chat_clarification calibration offset to rise above {cal_after_skips} and 0.0, got {cal_after}"
+                );
+
                 // REV-<task_id>: listed in vox_pending_approvals, agent refused, human resolves.
                 let a1 = state
                     .orchestrator
@@ -794,6 +991,19 @@ fn attention_risk_cross_model_and_orchestrator_e2e() {
                     }
                 }
                 let rev_aid = format!("REV-{}", rev_tid.0);
+                // IN-05: explicit non-floor-lifted Strict Review task also rejects self-attestation.
+                let strict_only_stamp = BackgroundTaskOversightStamp {
+                    stamped_level: OversightLevel::Strict,
+                    is_floor_lifted: false,
+                };
+                assert!(
+                    !vox_orchestrator::oversight::can_complete_background_review(
+                        strict_only_stamp,
+                        true,
+                        false
+                    ),
+                    "IN-05: Strict non-floor-lifted Review must reject agent self-attestation"
+                );
                 let pending_raw = handle_tool_call(&state, "vox_pending_approvals", json!({}))
                     .await
                     .expect("pending approvals");

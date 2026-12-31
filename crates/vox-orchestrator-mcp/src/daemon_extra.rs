@@ -243,7 +243,7 @@ impl ExtraDispatch for McpExtraDispatch {
                 let res = if agent_origin {
                     crate::floor_gate::with_agent_origin(fut).await
                 } else {
-                    fut.await
+                    crate::caller_role::with_human_remote_operator(fut).await
                 };
                 match res {
                     Ok(json) => {
@@ -300,11 +300,14 @@ impl ExtraDispatch for McpExtraDispatch {
                     })
                     .await
                 } else {
-                    crate::floor_gate::refuse_agent_floor_resolution(
-                        &self.state,
-                        approval_id,
-                        outcome,
-                    )
+                    crate::caller_role::with_human_remote_operator(async {
+                        crate::floor_gate::refuse_agent_floor_resolution(
+                            &self.state,
+                            approval_id,
+                            outcome,
+                        )
+                    })
+                    .await
                 };
                 if let Some(refusal) = refusal {
                     return Some(error(&req.id, refusal));

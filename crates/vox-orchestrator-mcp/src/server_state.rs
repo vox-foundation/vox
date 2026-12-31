@@ -842,6 +842,8 @@ impl ServerState {
         }
         let bm = self.orchestrator.budget_manager_handle();
         vox_orchestrator::sync_lock::rw_write(&*bm).record_attention(&event);
+        drop(bm);
+        self.orchestrator.recalibrate_interruption_now();
         self.persist_attention_event_if_possible(event);
     }
 

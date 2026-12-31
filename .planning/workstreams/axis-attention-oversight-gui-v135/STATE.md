@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v13.5
 milestone_name: "Vox Axis Attention Inbox, Live Oversight/Calibrator Loop, REV-Task Review UX & v13.4 Hardening"
-current_phase: 770
-current_phase_name: "v13.4 Provenance, Calibrator Answer Delivery & Backend Residual Hardening"
-status: ready_to_plan
+current_phase: 773
+current_phase_name: "Cross-Stack E2E Proof, Playwright Verification & Adversarial Doubt Reconciliation"
+status: ready_to_ship
 last_activity: 2026-12-31
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 4
   total_plans: 4
-  completed_plans: 0
-  percent: 0
+  completed_plans: 4
+  percent: 100
 ---
 
 # Project State
@@ -28,10 +28,10 @@ Target Isolation: `VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=axis-attention-oversight
 
 ## Current Position
 
-Phase: 770 (`v13.4 Provenance, Calibrator Answer Delivery & Backend Residual Hardening`) — READY TO PLAN
-Plan: 0 of 4 planned
-Status: Milestone initialized cleanly off `origin/main` (`ea99a1be3`). Ready for Phase 770 planning/execution.
-Last activity: 2026-12-31 — Milestone `v13.5` initialized (`Phases 770–773`, `15` requirements).
+Phase: 773 (`Cross-Stack E2E Proof, Playwright Verification & Adversarial Doubt Reconciliation`) — COMPLETE
+Plan: 4 of 4 completed
+Status: All `15/15` requirements verified, `0 Critical / 0 Warning` open in `DOUBT-RECONCILIATION.md`, `clippy -D warnings` clean across all 3 touched crates. Ready to ship (`/gsd-ship`).
+Last activity: 2026-12-31 — Phases `770–773` complete and verified locally.
 
 ## Decisions
 
@@ -47,4 +47,4 @@ Last activity: 2026-12-31 — Milestone `v13.5` initialized (`Phases 770–773`,
 
 ## Next Action
 
-Plan & execute Phase 770 (`/gsd-plan-phase 770 --ws axis-attention-oversight-gui-v135`) or execute `v13.5` Phases `770–773` end-to-end in the clean worktree.
+Run `/gsd-ship` to push `feat/v13.5-axis-attention-oversight-gui` and open the PR against `main`.

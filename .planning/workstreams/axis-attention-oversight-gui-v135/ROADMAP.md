@@ -14,12 +14,12 @@
 
 ## Phase Summary
 
-| Phase | Mode | Goal | Requirements | Success Criteria |
-|---|---|---|---|---|
-| **770** | `[SEQUENTIAL]` | Close `v13.4` provenance (`C3-2`), calibrator answer delivery, `IN-01..05`, `C3-12`, and emit `pester_auto_steered` | `HARDEN-01..05` | 4 |
-| **771** | `[PARALLEL-SAFE]` w/ `772` | Remove `NeedsYouSurface` demo data and ship suppressed-pester teaching cards + inline answer input | `INBOX-UI-01..03` | 3 |
-| **772** | `[PARALLEL-SAFE]` w/ `771` | Classify `REV-<task_id>` review gates in `ApprovalsView`, render `pester_auto_steered` in Chat, surface `withheldCount`, verify `Loquela` oversight sync | `CHAT-UI-01..04` | 4 |
-| **773** | `[SEQUENTIAL]` | Prove end-to-end Rust + GUI + Playwright flows and close fresh-context adversarial review to `0 Critical / 0 Warning` | `PROOF-01..03` | 3 |
+| Phase | Mode | Status | Goal | Requirements | Success Criteria |
+|---|---|---|---|---|---|
+| **770** | `[SEQUENTIAL]` | `[x]` Complete | Close `v13.4` provenance (`C3-2`), calibrator answer delivery, `IN-01..05`, `C3-12`, and emit `pester_auto_steered` | `HARDEN-01..05` | 4/4 |
+| **771** | `[PARALLEL-SAFE]` w/ `772` | `[x]` Complete | Remove `NeedsYouSurface` demo data and ship suppressed-pester teaching cards + inline answer input | `INBOX-UI-01..03` | 3/3 |
+| **772** | `[PARALLEL-SAFE]` w/ `771` | `[x]` Complete | Classify `REV-<task_id>` review gates in `ApprovalsView`, render `pester_auto_steered` in Chat, surface `withheldCount`, verify `Loquela` oversight sync | `CHAT-UI-01..04` | 4/4 |
+| **773** | `[SEQUENTIAL]` | `[x]` Complete | Prove end-to-end Rust + GUI + Playwright flows and close fresh-context adversarial review to `0 Critical / 0 Warning` | `PROOF-01..03` | 3/3 |
 
 ## Phase Details
 

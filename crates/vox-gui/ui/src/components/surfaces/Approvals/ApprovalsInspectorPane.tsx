@@ -32,9 +32,18 @@ export function formatRequestedAt(ms: number): string {
   return `${rel} · ${new Date(ms).toLocaleTimeString()}`;
 }
 
-export type RiskClassId = 'read_only' | 'writes_files' | 'shell_exec' | 'policy_mutation';
+export type RiskClassId = 'read_only' | 'writes_files' | 'shell_exec' | 'task_review' | 'policy_mutation';
 
-export function classifyApprovalRisk(tool: string): RiskClassId {
+export function isTaskReviewApproval(approvalId: string, tool: string): boolean {
+  return (
+    approvalId.startsWith('REV-') ||
+    tool === 'orchestrator.task_review' ||
+    tool === 'task_review_gate'
+  );
+}
+
+export function classifyApprovalRisk(tool: string, approvalId = ''): RiskClassId {
+  if (isTaskReviewApproval(approvalId, tool)) return 'task_review';
   if (/allowlist|policy|secret|permission/i.test(tool)) return 'policy_mutation';
   if (/shell|exec|bash|cmd|dispatch/i.test(tool)) return 'shell_exec';
   if (/patch|write|edit|delete|remove|store/i.test(tool)) return 'writes_files';
@@ -70,6 +79,13 @@ const RISK_MATRIX: Array<{
     badgeClass: 'border-(--color-status-warn)/35 bg-bg-surface text-(--color-status-warn)',
   },
   {
+    id: 'task_review',
+    badge: 'REVIEW GATE',
+    examples: 'REV-<task_id>, ApprovalTier::Review',
+    toneClass: 'text-brass',
+    badgeClass: 'border-brass/45 bg-brass/15 text-brass',
+  },
+  {
     id: 'policy_mutation',
     badge: 'ALWAYS HITL',
     examples: 'vox_add_approval_allowlist_entry',
@@ -83,6 +99,8 @@ interface ApprovalsInspectorPaneProps {
   permissionMode: PermissionMode;
   resolvingId: string | null;
   alwaysAllowChecked: boolean;
+  diffPreview?: string | null;
+  onInspectDiff?: () => void;
   onToggleAlwaysAllow: (checked: boolean) => void;
   onResolve: (approvalId: string, outcome: 'approved' | 'rejected', tool: string) => void;
 }
@@ -92,10 +110,13 @@ export function ApprovalsInspectorPane({
   permissionMode,
   resolvingId,
   alwaysAllowChecked,
+  diffPreview = null,
+  onInspectDiff,
   onToggleAlwaysAllow,
   onResolve,
 }: ApprovalsInspectorPaneProps) {
-  const activeRisk = selected ? classifyApprovalRisk(selected.tool) : null;
+  const activeRisk = selected ? classifyApprovalRisk(selected.tool, selected.approval_id) : null;
+  const isTaskReview = selected ? isTaskReviewApproval(selected.approval_id, selected.tool) : false;
   const busy = selected ? resolvingId === selected.approval_id : false;
 
   return (
@@ -127,17 +148,31 @@ export function ApprovalsInspectorPane({
             </div>
 
             <div className="mt-3 flex flex-col gap-2.5 border-t border-border-subtle pt-3">
-              <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={alwaysAllowChecked}
-                  onChange={(e) => onToggleAlwaysAllow(e.target.checked)}
-                  aria-label={`Persist repository allowlist rule for ${selected.tool}`}
-                />
-                <span>Persist tool in repository allowlist (requires HITL confirmation)</span>
-              </label>
+              {!isTaskReview && (
+                <label className="flex items-center gap-2 text-[11px] text-text-secondary cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={alwaysAllowChecked}
+                    onChange={(e) => onToggleAlwaysAllow(e.target.checked)}
+                    aria-label={`Persist repository allowlist rule for ${selected.tool}`}
+                  />
+                  <span>Persist tool in repository allowlist (requires HITL confirmation)</span>
+                </label>
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
+                {isTaskReview && onInspectDiff && (
+                  <Button
+                    type="button"
+                    data-testid="inspector-inspect-diff-btn"
+                    onClick={onInspectDiff}
+                    variant="outline"
+                    size="xs"
+                    className="border-brass/40 text-brass hover:bg-brass/10"
+                  >
+                    {diffPreview != null ? 'Hide Diff' : 'Inspect Working-Tree Diff'}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   data-testid="inspector-approve-btn"
@@ -165,6 +200,14 @@ export function ApprovalsInspectorPane({
                   Deny Execution
                 </Button>
               </div>
+              {diffPreview != null && (
+                <pre
+                  data-testid="inspector-diff-preview"
+                  className="max-h-48 overflow-auto rounded-lg border border-border-subtle bg-bg-base/80 p-2.5 font-mono text-[10px] text-text-primary"
+                >
+                  {diffPreview}
+                </pre>
+              )}
             </div>
           </div>
         ) : (

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Glass } from '../../ui/Glass';
 import { EmptyState } from '../../ui/EmptyState';
 import { FeedbackCard } from './FeedbackCard';
+import { classifyApprovalRisk, isTaskReviewApproval } from '../Approvals/ApprovalsInspectorPane';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { feedbackList, feedbackResolve, getTaskDiff, listenFeedbackChanged, type FeedbackRow } from '../../../transport';
 import { useLabel } from '../../../hooks/useLanguage';
@@ -22,44 +23,7 @@ interface Props {
   condensed?: boolean;
 }
 
-const LIVE_TOPOLOGY_NODES = [
-  {
-    id: 'orch-lead',
-    role: 'Orchestrator (Lead)',
-    model: 'anthropic/claude-sonnet',
-    velocity: '84 t/s',
-    tool: 'dispatch_subtasks',
-    status: 'Executing',
-    tone: 'text-[#785312] border-[#C59B27]/55 bg-[#D4AF37]/15 font-semibold',
-    spark: 'M1,18 L32,14 L64,15 L96,10 L128,11 L164,6 L199,7',
-    area: 'M1,18 L32,14 L64,15 L96,10 L128,11 L164,6 L199,7 L199,22 L1,22 Z',
-    stroke: '#B8860B',
-  },
-  {
-    id: 'agent-research',
-    role: 'Researcher',
-    model: 'google/gemini-pro',
-    velocity: '126 t/s',
-    tool: 'search_docs',
-    status: 'Grounding',
-    tone: 'text-[#6B4C12] border-[#B38728]/55 bg-[#F3E5AB]/30 font-semibold',
-    spark: 'M1,17 L32,15 L64,11 L96,12 L128,7 L164,8 L199,5',
-    area: 'M1,17 L32,15 L64,11 L96,12 L128,7 L164,8 L199,5 L199,22 L1,22 Z',
-    stroke: '#9A5812',
-  },
-  {
-    id: 'agent-verify',
-    role: 'Verifier',
-    model: 'mens-qwen-coder',
-    velocity: '210 t/s',
-    tool: 'run_tests',
-    status: 'Validated',
-    tone: 'text-[#14532D] border-[#1B6B3A]/45 bg-[#1B6B3A]/12 font-semibold',
-    spark: 'M1,18 L32,13 L64,14 L96,9 L128,6 L164,7 L199,4',
-    area: 'M1,18 L32,13 L64,14 L96,9 L128,6 L164,7 L199,4 L199,22 L1,22 Z',
-    stroke: '#3F5E1D',
-  },
-] as const;
+const NO_DIFF_MESSAGE = '(No uncommitted working-tree diff available)';
 
 export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed }: Props) {
   const embedded = useIsEmbeddedSurface();
@@ -68,7 +32,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
   const [loading, setLoading] = useState(!attention);
   const [error, setError] = useState<string | null>(null);
   const [diffByApproval, setDiffByApproval] = useState<Record<string, string | null>>({});
-  const [selectedDagId, setSelectedDagId] = useState<string>('orch-lead');
+  const [selectedLane, setSelectedLane] = useState<'approvals' | 'questions' | 'withheld'>('approvals');
   const [laneFilter, setLaneFilter] = useState<'all' | 'approvals' | 'questions' | 'withheld'>('all');
 
   const refresh = useCallback(async () => {
@@ -156,21 +120,18 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
       const raw = await getTaskDiff();
       const text =
         typeof raw === 'string' && raw.trim().length > 0
-          ? raw
-          : 'diff --git a/crates/vox-cli/src/main.rs b/crates/vox-cli/src/main.rs\n--- a/crates/vox-cli/src/main.rs\n+++ b/crates/vox-cli/src/main.rs\n@@ -14,2 +14,3 @@\n-  let guard = PolicyGuard::default();\n+  let guard = PolicyGuard::strict_with_audit();';
+          ? `# Shared working-tree diff (not task-scoped)\n${raw}`
+          : NO_DIFF_MESSAGE;
       setDiffByApproval((prev) => ({ ...prev, [approvalId]: text }));
-    } catch {
+    } catch (e: unknown) {
       setDiffByApproval((prev) => ({
         ...prev,
-        [approvalId]:
-          'diff --git a/crates/vox-cli/src/main.rs b/crates/vox-cli/src/main.rs\n--- a/crates/vox-cli/src/main.rs\n+++ b/crates/vox-cli/src/main.rs\n@@ -14,2 +14,3 @@\n-  let guard = PolicyGuard::default();\n+  let guard = PolicyGuard::strict_with_audit();',
+        [approvalId]: `${NO_DIFF_MESSAGE}: ${sanitizeErrorForToast(e)}`,
       }));
     }
   };
 
   const needsYouTitle = useLabel('needs-you');
-  const selectedDagNode =
-    LIVE_TOPOLOGY_NODES.find((n) => n.id === selectedDagId) ?? LIVE_TOPOLOGY_NODES[0];
 
   if (condensed) {
     const total = effectiveNeedsYou.length + effectiveWithheld.length + approvals.length;
@@ -198,9 +159,70 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
     );
   }
 
+  const lowRiskApprovals = approvals.filter(
+    (a) =>
+      !isTaskReviewApproval(a.approval_id, a.tool) &&
+      !a.summary.startsWith('[floor:') &&
+      classifyApprovalRisk(a.tool, a.approval_id) === 'read_only',
+  );
+  const doubtItems = effectiveNeedsYou.filter((i) => i.kind === 'doubt');
   const openAttentionTotal = approvals.length + effectiveNeedsYou.length;
   const totalFeedbackItems = openAttentionTotal + effectiveWithheld.length;
   const withheldShare = totalFeedbackItems > 0 ? effectiveWithheld.length / totalFeedbackItems : 0;
+  const degradedSources = attention?.degraded ?? [];
+  const blockedTasksCount = attention?.blockedTasksCount ?? 0;
+  const liveLaneNodes = [
+    {
+      id: 'approvals' as const,
+      role: 'Tool & Review Approvals',
+      count: approvals.length,
+      detail: `${approvals.filter((a) => a.approval_id.startsWith('REV-')).length} review gate(s)`,
+      status: approvals.length > 0 ? 'Pending HITL' : 'Clear',
+      tone:
+        approvals.length > 0
+          ? 'text-[#785312] border-[#C59B27]/55 bg-[#D4AF37]/15 font-semibold'
+          : 'text-[#14532D] border-[#1B6B3A]/45 bg-[#1B6B3A]/12 font-semibold',
+    },
+    {
+      id: 'questions' as const,
+      role: 'Needs You Clarifications & Doubts',
+      count: effectiveNeedsYou.length,
+      detail: `${effectiveNeedsYou.filter((i) => i.kind === 'doubt').length} doubt(s)`,
+      status: effectiveNeedsYou.length > 0 ? 'Awaiting Input' : 'Clear',
+      tone:
+        effectiveNeedsYou.length > 0
+          ? 'text-[#6B4C12] border-[#B38728]/55 bg-[#F3E5AB]/30 font-semibold'
+          : 'text-[#14532D] border-[#1B6B3A]/45 bg-[#1B6B3A]/12 font-semibold',
+    },
+    {
+      id: 'withheld' as const,
+      role: 'Auto-Steered (Withheld Digest)',
+      count: effectiveWithheld.length,
+      detail: `${Math.round(withheldShare * 100)}% of total items`,
+      status: effectiveWithheld.length > 0 ? 'Teach Calibrator' : 'None',
+      tone: 'text-[#14532D] border-[#1B6B3A]/45 bg-[#1B6B3A]/12 font-semibold',
+    },
+  ];
+  const selectedLaneSummary =
+    liveLaneNodes.find((n) => n.id === selectedLane) ?? liveLaneNodes[0];
+  const liveTelemetryRows = [
+    ...effectiveNeedsYou.map((item) => ({
+      id: item.feedbackId,
+      surface: 'needs_you',
+      channel: item.channel ?? item.kind,
+      gain: `${item.infoGainBits.toFixed(2)} bits`,
+      gate: item.kind === 'doubt' ? 'Doubt' : 'Needs You',
+      tone: 'border-[#C59B27]/55 bg-[#D4AF37]/15 text-[#785312] font-semibold',
+    })),
+    ...effectiveWithheld.map((item) => ({
+      id: item.feedbackId,
+      surface: 'withheld',
+      channel: item.channel ?? item.kind,
+      gain: `${item.infoGainBits.toFixed(2)} bits`,
+      gate: item.autoSteered ? 'Auto-Steered' : 'Withheld',
+      tone: 'border-[#1B6B3A]/45 bg-[#1B6B3A]/12 text-[#14532D] font-semibold',
+    })),
+  ];
 
   return (
     <div className="@container/surface flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-bg-base">
@@ -221,7 +243,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
           <RomanSurfaceHeader
             domainTag="ATTENTION · ORACLE GATE"
             title={needsYouTitle}
-            subtitle="Synchronized operator approvals, high-information clarifications, and live execution DAG"
+            subtitle="Synchronized operator approvals, high-information clarifications, and live attention gate flow"
             waxSealBadge={openAttentionTotal > 0 ? `${openAttentionTotal} OPEN` : 'CLEAR'}
             icon={<Icon.brazierTorch className="size-5 text-[#F3E5AB]" aria-hidden="true" />}
             gauges={[
@@ -271,48 +293,45 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
           >
             {[
               {
-                id: 'agents',
-                label: 'Active Agents',
-                value: '3 Running',
-                badge: '100% Healthy',
+                id: 'open-attention',
+                label: 'Open Attention',
+                value: `${openAttentionTotal} open`,
+                badge: `${approvals.length} approvals · ${effectiveNeedsYou.length} questions`,
+                badgeTone:
+                  openAttentionTotal > 0
+                    ? 'text-[#785312] border-[#C59B27]/55 bg-[#D4AF37]/15 font-semibold'
+                    : 'text-[#14532D] border-[#1B6B3A]/40 bg-[#1B6B3A]/12 font-semibold',
+              },
+              {
+                id: 'auto-steered',
+                label: 'Auto-Steered (Withheld)',
+                value: `${effectiveWithheld.length} suppressed`,
+                badge: `${Math.round(withheldShare * 100)}% focus saved`,
                 badgeTone: 'text-[#14532D] border-[#1B6B3A]/40 bg-[#1B6B3A]/12 font-semibold',
-                spark: 'M1,20 L34,16 L68,17 L102,11 L136,12 L170,7 L199,5',
-                area: 'M1,20 L34,16 L68,17 L102,11 L136,12 L170,7 L199,5 L199,24 L1,24 Z',
-                stroke: '#3F5E1D',
               },
               {
-                id: 'approvals',
-                label: 'Pending Approvals',
-                value: `${openAttentionTotal} Action${openAttentionTotal === 1 ? '' : 's'}`,
-                badge: 'Needs You',
-                badgeTone: 'text-[#785312] border-[#C59B27]/55 bg-[#D4AF37]/15 font-semibold',
-                spark: 'M1,18 L34,19 L68,14 L102,15 L136,10 L170,11 L199,7',
-                area: 'M1,18 L34,19 L68,14 L102,15 L136,10 L170,11 L199,7 L199,24 L1,24 Z',
-                stroke: '#B8860B',
+                id: 'blocked-tasks',
+                label: 'Blocked Tasks',
+                value: `${blockedTasksCount} parked`,
+                badge: blockedTasksCount > 0 ? 'Gated' : 'Clear',
+                badgeTone:
+                  blockedTasksCount > 0
+                    ? 'text-[#6B4C12] border-[#B38728]/50 bg-[#F3E5AB]/30 font-semibold'
+                    : 'text-[#14532D] border-[#1B6B3A]/40 bg-[#1B6B3A]/12 font-semibold',
               },
               {
-                id: 'budget',
-                label: 'Session Budget',
-                value: '$0.18 / $10.00',
-                badge: '1.8% Used',
-                badgeTone: 'text-[#6B4C12] border-[#B38728]/50 bg-[#F3E5AB]/30 font-semibold',
-                spark: 'M1,21 L34,19 L68,18 L102,16 L136,15 L170,13 L199,11',
-                area: 'M1,21 L34,19 L68,18 L102,16 L136,15 L170,13 L199,11 L199,24 L1,24 Z',
-                stroke: '#9A5812',
-              },
-              {
-                id: 'routing',
-                label: 'Routing Health',
-                value: '99.8%',
-                badge: '14ms p50',
-                badgeTone: 'text-[#14532D] border-[#1B6B3A]/40 bg-[#1B6B3A]/12 font-semibold',
-                spark: 'M1,15 L34,13 L68,14 L102,11 L136,12 L170,9 L199,8',
-                area: 'M1,15 L34,13 L68,14 L102,11 L136,12 L170,9 L199,8 L199,24 L1,24 Z',
-                stroke: '#3F5E1D',
+                id: 'inbox-health',
+                label: 'Inbox Health',
+                value: degradedSources.length > 0 ? `${degradedSources.length} degraded` : 'Synchronized',
+                badge: degradedSources.length > 0 ? degradedSources.join(', ') : 'Live',
+                badgeTone:
+                  degradedSources.length > 0
+                    ? 'text-rose-700 border-rose-500/40 bg-rose-500/10 font-semibold'
+                    : 'text-[#14532D] border-[#1B6B3A]/40 bg-[#1B6B3A]/12 font-semibold',
               },
             ].map((kpi) => (
               <div
-                key={kpi.label}
+                key={kpi.id}
                 className="flex flex-col justify-between rounded-xl border border-[#C59B27]/55 bg-bg-surface px-3 py-2.5 shadow-sm"
               >
                 <div className="flex items-center justify-between gap-1.5">
@@ -328,31 +347,6 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                     {kpi.value}
                   </span>
                 </div>
-                <div className="mt-1.5 w-full">
-                  <svg
-                    data-cv-sparkline="true"
-                    viewBox="0 0 200 24"
-                    preserveAspectRatio="none"
-                    className="h-6 w-full block overflow-visible"
-                    aria-hidden="true"
-                  >
-                    <defs>
-                      <linearGradient id={`ny-kpi-${kpi.id}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={kpi.stroke} stopOpacity="0.32" />
-                        <stop offset="100%" stopColor={kpi.stroke} stopOpacity="0.02" />
-                      </linearGradient>
-                    </defs>
-                    <path d={kpi.area} fill={`url(#ny-kpi-${kpi.id})`} />
-                    <path
-                      d={kpi.spark}
-                      fill="none"
-                      stroke={kpi.stroke}
-                      strokeWidth="1.75"
-                      vectorEffect="non-scaling-stroke"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
               </div>
             ))}
           </div>
@@ -363,27 +357,27 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
             <BentoCard as="section" className="gap-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="ds-section-head">Approvals</h3>
-                {approvals.length > 0 ? (
+                {lowRiskApprovals.length > 0 ? (
                   <RomanTooltip
                     title="Bulk Approve Low-Risk Actions"
-                    purpose="Immediately authorizes all pending tool calls categorized as read-only or low-risk to proceed without individual confirmation."
-                    actionHint="Authorize all low-risk pending tasks"
+                    purpose="Immediately authorizes only read-only, non-floored, non-review tool calls to proceed without individual confirmation."
+                    actionHint="Authorize qualifying read-only pending approvals"
                   >
                     <button
                       type="button"
                       data-testid="needs-you-bulk-approve-low-risk"
                       onClick={async () => {
-                        for (const a of approvals) {
+                        for (const a of lowRiskApprovals) {
                           await handleResolveApproval(a.approval_id, a.summary, 'approved');
                         }
                       }}
                       className="rounded-md border border-[#D4AF37]/50 bg-bg-elevated px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-primary hover:border-[#D4AF37] hover:bg-[#D4AF37]/15"
                     >
-                      Bulk approve low-risk
+                      {`Bulk approve low-risk (${lowRiskApprovals.length})`}
                     </button>
                   </RomanTooltip>
                 ) : (
-                  <span className="font-mono text-[10px] text-text-muted">0 pending</span>
+                  <span className="font-mono text-[10px] text-text-muted">{`${approvals.length} pending`}</span>
                 )}
               </div>
               <BentoScrollRegion ariaLabel="Pending approvals lane" className="max-h-96 pr-1">
@@ -407,7 +401,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                               {a.tool}
                             </div>
                           </div>
-                          <span className="font-mono text-[10px] text-text-muted">gate ·oversight</span>
+                          <span className="font-mono text-[10px] text-text-muted">gate · oversight</span>
                         </div>
                         <div className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-text-primary truncate">
                           {a.summary}
@@ -508,7 +502,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
             <BentoCard as="section" className="gap-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="ds-section-head">Withheld by policy ({effectiveWithheld.length})</h3>
-                <span className="font-mono text-[10px] text-text-muted">auto-gated</span>
+                <span className="font-mono text-[10px] text-text-muted">Auto-Steered &amp; Withheld Digest (Teach Calibrator)</span>
               </div>
               <BentoScrollRegion ariaLabel="Withheld by policy lane" className="max-h-96 pr-1">
                 {effectiveWithheld.length === 0 ? (
@@ -546,146 +540,30 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                     </RomanMedallion>
                     <div className="min-w-0">
                       <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
-                        Live Agent Topology &amp; Execution DAG
+                        Attention Gate Flow
                       </h3>
                       <p className="text-[10px] text-text-secondary">
-                        Real-time multi-agent dispatch, tool streams &amp; token velocity
+                        Live counts across approvals, Needs You escalations, and auto-steered suppressions
                       </p>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9px] text-emerald-700">
-                    <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                    <span>420 t/s agg</span>
+                    <span>{`${totalFeedbackItems} tracked`}</span>
                   </span>
                 </div>
 
-                {/* Animated SVG Execution DAG connecting Orchestrator -> Researcher & Verifier */}
-                <div className="relative my-2.5 rounded-lg border border-[#D4AF37]/25 bg-bg-elevated p-2.5">
-                  <svg viewBox="0 0 420 116" className="h-28 w-full overflow-visible" aria-label="Execution DAG">
-                    <defs>
-                      <linearGradient id="ny-dag-gold" x1="0" x2="1">
-                        <stop offset="0%" stopColor="#E5C158" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#D97706" stopOpacity="0.85" />
-                      </linearGradient>
-                      <linearGradient id="ny-dag-emerald" x1="0" x2="1">
-                        <stop offset="0%" stopColor="#E5C158" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#10B981" stopOpacity="0.85" />
-                      </linearGradient>
-                    </defs>
-                    {/* Animated Bezier Edges */}
-                    <path
-                      d="M 136 58 C 190 58, 200 28, 256 28"
-                      fill="none"
-                      stroke="rgba(212,175,55,0.22)"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M 136 58 C 190 58, 200 28, 256 28"
-                      fill="none"
-                      stroke="url(#ny-dag-gold)"
-                      strokeWidth="2.2"
-                      strokeDasharray="6 8"
-                    >
-                      <animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.4s" repeatCount="indefinite" />
-                    </path>
-                    <path
-                      d="M 136 58 C 190 58, 200 88, 256 88"
-                      fill="none"
-                      stroke="rgba(16,185,129,0.22)"
-                      strokeWidth="2"
-                    />
-                    <path
-                      d="M 136 58 C 190 58, 200 88, 256 88"
-                      fill="none"
-                      stroke="url(#ny-dag-emerald)"
-                      strokeWidth="2.2"
-                      strokeDasharray="6 8"
-                    >
-                      <animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.1s" repeatCount="indefinite" />
-                    </path>
-
-                    {/* Lead Orchestrator Node */}
-                    <g
-                      onClick={() => setSelectedDagId('orch-lead')}
-                      className="cursor-pointer"
-                    >
-                      <rect
-                        x="6"
-                        y="32"
-                        width="136"
-                        height="52"
-                        rx="10"
-                        fill="#FAF5E8"
-                        stroke={selectedDagId === 'orch-lead' ? '#B8860B' : '#C59B27'}
-                        strokeWidth={selectedDagId === 'orch-lead' ? '2.2' : '1.5'}
-                      />
-                      <text x="74" y="53" textAnchor="middle" fill="#1C140C" fontSize="9.5" fontWeight="700" fontFamily="'Cinzel', 'Palatino', Georgia, serif">
-                        ORCHESTRATOR
-                      </text>
-                      <text x="74" y="69" textAnchor="middle" fill="#5C4428" fontSize="8.5" fontFamily="'Palatino', 'Palatino Linotype', Georgia, serif">
-                        router.rs · 84 t/s
-                      </text>
-                    </g>
-
-                    {/* Researcher Node */}
-                    <g
-                      onClick={() => setSelectedDagId('agent-research')}
-                      className="cursor-pointer"
-                    >
-                      <rect
-                        x="252"
-                        y="6"
-                        width="156"
-                        height="44"
-                        rx="10"
-                        fill="#FAF5E8"
-                        stroke={selectedDagId === 'agent-research' ? '#B8860B' : '#C59B27'}
-                        strokeWidth={selectedDagId === 'agent-research' ? '2.2' : '1.5'}
-                      />
-                      <text x="330" y="24" textAnchor="middle" fill="#1C140C" fontSize="9.5" fontWeight="700" fontFamily="'Cinzel', 'Palatino', Georgia, serif">
-                        RESEARCHER · 126 t/s
-                      </text>
-                      <text x="330" y="38" textAnchor="middle" fill="#5C4428" fontSize="8.5" fontFamily="'Palatino', 'Palatino Linotype', Georgia, serif">
-                        crates/vox-search · docs
-                      </text>
-                    </g>
-
-                    {/* Verifier Node */}
-                    <g
-                      onClick={() => setSelectedDagId('agent-verify')}
-                      className="cursor-pointer"
-                    >
-                      <rect
-                        x="252"
-                        y="66"
-                        width="156"
-                        height="44"
-                        rx="10"
-                        fill="#FAF5E8"
-                        stroke={selectedDagId === 'agent-verify' ? '#6E7B2B' : '#C59B27'}
-                        strokeWidth={selectedDagId === 'agent-verify' ? '2.2' : '1.5'}
-                      />
-                      <text x="330" y="84" textAnchor="middle" fill="#3F4D1E" fontSize="9.5" fontWeight="700" fontFamily="'Cinzel', 'Palatino', Georgia, serif">
-                        VERIFIER · 210 t/s
-                      </text>
-                      <text x="324" y="98" textAnchor="middle" fill="#5C4428" fontSize="8.5" fontFamily="'Palatino', 'Palatino Linotype', Georgia, serif">
-                        crates/vox-compiler · tests
-                      </text>
-                      <Icon.check x={384} y={90} width={9} height={9} className="text-[#3F4D1E]" aria-hidden="true" />
-                    </g>
-                  </svg>
-                </div>
-
-                {/* Live Agent Node Telemetry Cards */}
-                <div className="space-y-2">
-                  {LIVE_TOPOLOGY_NODES.map((node) => (
+                <div className="mt-3 space-y-2">
+                  {liveLaneNodes.map((node) => (
                     <button
                       key={node.id}
                       type="button"
                       data-testid={`needs-you-dag-node-${node.id}`}
-                      onClick={() => setSelectedDagId(node.id)}
+                      onClick={() => {
+                        setSelectedLane(node.id);
+                        setLaneFilter(node.id);
+                      }}
                       className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                        selectedDagId === node.id
+                        selectedLane === node.id
                           ? 'border-brass/55 bg-brass/10'
                           : 'border-border-subtle bg-overlay-subtle hover:border-white/20'
                       }`}
@@ -700,28 +578,10 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                           </span>
                         </div>
                         <div className="mt-0.5 font-mono text-[10px] text-text-muted truncate">
-                          {node.model} · active tool: <span className="text-text-secondary">{node.tool}</span>
+                          {node.detail}
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <span className="font-mono text-[11px] font-semibold text-brass">{node.velocity}</span>
-                        <svg
-                          viewBox="0 0 200 22"
-                          preserveAspectRatio="none"
-                          className="h-5 w-24 overflow-visible"
-                          aria-hidden="true"
-                        >
-                          <path d={node.area} fill={node.stroke} fillOpacity="0.16" />
-                          <path
-                            d={node.spark}
-                            fill="none"
-                            stroke={node.stroke}
-                            strokeWidth="1.6"
-                            vectorEffect="non-scaling-stroke"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </div>
+                      <span className="font-mono text-[12px] font-semibold text-brass">{node.count}</span>
                     </button>
                   ))}
                 </div>
@@ -729,11 +589,9 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-2 font-mono text-[10px] text-text-secondary">
                 <span>
-                  Selected: <strong className="text-brass">{selectedDagNode.role}</strong> ({selectedDagNode.model})
+                  Selected: <strong className="text-brass">{selectedLaneSummary.role}</strong>
                 </span>
-                <span className="text-emerald-700">
-                  {selectedDagNode.tool} · {selectedDagNode.velocity}
-                </span>
+                <span>{`${selectedLaneSummary.count} items · ${selectedLaneSummary.status}`}</span>
               </div>
             </div>
 
@@ -743,70 +601,39 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
-                  Recent Route Decisions &amp; Run Telemetry
+                  Calibrator Feedback Stream
                 </span>
-                <span className="font-mono text-[10px] text-text-muted">Live K-prefix cache &amp; spoke telemetry</span>
+                <span className="font-mono text-[10px] text-text-muted">{`${liveTelemetryRows.length} live item(s)`}</span>
               </div>
-              <BentoScrollRegion ariaLabel="Recent route decisions and run telemetry" className="flex-1">
-                <table className="w-full min-w-[34rem] text-left font-mono text-[11px] tabular-nums">
-                  <thead>
-                    <tr className="border-b border-border-subtle text-[10px] uppercase tracking-wider text-text-muted">
-                      <th className="py-1.5 pl-2.5 pr-3">Run ID</th>
-                      <th className="py-1.5 pr-3">Task Class</th>
-                      <th className="py-1.5 pr-3">Model</th>
-                      <th className="py-1.5 pr-3">Velocity / Lat</th>
-                      <th className="py-1.5 pr-3">Cost</th>
-                      <th className="py-1.5 pr-2.5 text-right">Gate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle text-text-secondary">
-                    {[
-                      {
-                        runId: 'a091819-1761d53e',
-                        task: 'Schema Migration & Shell Gate',
-                        model: 'anthropic/claude-sonnet',
-                        vel: '84 t/s · 14ms',
-                        cost: '$0.014',
-                        gate: 'Running',
-                        tone: 'border-[#C59B27]/55 bg-[#D4AF37]/15 text-[#785312] font-semibold',
-                      },
-                      {
-                        runId: 'a021819-1891a599',
-                        task: 'Hybrid RRF Corpus Grounding',
-                        model: 'google/gemini-pro',
-                        vel: '126 t/s · 22ms',
-                        cost: '$0.008',
-                        gate: 'Running',
-                        tone: 'border-[#B38728]/55 bg-[#F3E5AB]/30 text-[#6B4C12] font-semibold',
-                      },
-                      {
-                        runId: 'a021846-1e44041d',
-                        task: '8-Spoke AST & TOESTUB Verification',
-                        model: 'mens/vox-qwen3-14b-r6',
-                        vel: '210 t/s · 6ms',
-                        cost: '$0.000',
-                        gate: 'Verified',
-                        tone: 'border-[#1B6B3A]/45 bg-[#1B6B3A]/12 text-[#14532D] font-semibold',
-                      },
-                    ].map((r) => (
-                      <tr key={r.runId}>
-                        <td className="py-2 pl-2.5 pr-3 text-text-muted">{r.runId}</td>
-                        <td className="py-2 pr-3">
-                          <span className="mr-1.5 rounded border border-[#1B6B3A]/40 bg-[#1B6B3A]/12 px-1 py-0.5 text-[9px] font-semibold text-[#14532D]">
-                            PASS
-                          </span>
-                          <span className="text-text-primary">{r.task}</span>
-                        </td>
-                        <td className="py-2 pr-3 text-brass">{r.model}</td>
-                        <td className="py-2 pr-3 text-[#14532D] font-medium">{r.vel}</td>
-                        <td className="py-2 pr-3">{r.cost}</td>
-                        <td className="py-2 pr-2.5 text-right">
-                          <span className={`rounded border px-1.5 py-0.5 text-[9px] ${r.tone}`}>{r.gate}</span>
-                        </td>
+              <BentoScrollRegion ariaLabel="Calibrator feedback stream" className="flex-1">
+                {liveTelemetryRows.length === 0 ? (
+                  <div className="rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-5 text-center font-mono text-[11px] text-text-muted">
+                    No active or withheld feedback items recorded yet.
+                  </div>
+                ) : (
+                  <table className="w-full min-w-[28rem] text-left font-mono text-[11px] tabular-nums">
+                    <thead>
+                      <tr className="border-b border-border-subtle text-[10px] uppercase tracking-wider text-text-muted">
+                        <th className="py-1.5 pl-2.5 pr-3">Feedback ID</th>
+                        <th className="py-1.5 pr-3">Channel</th>
+                        <th className="py-1.5 pr-3">Info Gain</th>
+                        <th className="py-1.5 pr-2.5 text-right">Surface</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle text-text-secondary">
+                      {liveTelemetryRows.map((r) => (
+                        <tr key={r.id}>
+                          <td className="py-2 pl-2.5 pr-3 text-text-muted">{r.id}</td>
+                          <td className="py-2 pr-3 text-brass">{r.channel}</td>
+                          <td className="py-2 pr-3">{r.gain}</td>
+                          <td className="py-2 pr-2.5 text-right">
+                            <span className={`rounded border px-1.5 py-0.5 text-[9px] ${r.tone}`}>{r.gate}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </BentoScrollRegion>
             </div>
           </BentoGrid>
@@ -832,7 +659,7 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
             <div className="flex items-center justify-between">
               <span className="font-display text-[10px] tracking-widest text-brass uppercase">Doubt Escalation</span>
               <span className="rounded border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-1.5 py-0.5 font-mono text-[9px] text-text-primary">
-                {effectiveNeedsYou.length} active
+                {doubtItems.length} active
               </span>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
@@ -847,11 +674,12 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                 <button
                   type="button"
                   aria-label="Overrule doubt"
+                  disabled={doubtItems.length === 0}
                   onClick={() => {
-                    const doubtItem = effectiveNeedsYou.find((i) => i.kind === 'doubt' || (i as any).isDoubt) ?? effectiveNeedsYou[0];
+                    const doubtItem = doubtItems[0];
                     if (doubtItem) handleResolve(doubtItem.feedbackId, { action: 'overrule' });
                   }}
-                  className="rounded border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 hover:bg-emerald-400/20"
+                  className="rounded border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700 hover:bg-emerald-400/20 disabled:opacity-50"
                 >
                   Overrule
                 </button>
@@ -864,11 +692,12 @@ export function NeedsYouSurface({ onOpenContext, pushToast, attention, condensed
                 <button
                   type="button"
                   aria-label="Let it verify"
+                  disabled={doubtItems.length === 0}
                   onClick={() => {
-                    const doubtItem = effectiveNeedsYou.find((i) => i.kind === 'doubt' || (i as any).isDoubt) ?? effectiveNeedsYou[0];
+                    const doubtItem = doubtItems[0];
                     if (doubtItem) handleResolve(doubtItem.feedbackId, { action: 'let_verify' });
                   }}
-                  className="rounded border border-[#D4AF37]/30 bg-bg-elevated px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-secondary hover:border-[#D4AF37]/50 hover:text-text-primary"
+                  className="rounded border border-[#D4AF37]/30 bg-bg-elevated px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-secondary hover:border-[#D4AF37]/50 hover:text-text-primary disabled:opacity-50"
                 >
                   Let it verify
                 </button>

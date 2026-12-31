@@ -96,7 +96,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         let reg_arc = state.orchestrator.oversight_registry_handle();
         let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
         let current = g.get_session_level(params.session_id.as_deref());
-        if persisted_lvl > current {
+        if !g.has_explicit_level(params.session_id.as_deref()) || persisted_lvl > current {
             let _ = g.set_session_level(params.session_id.as_deref(), persisted_lvl, true, false);
         }
     }
