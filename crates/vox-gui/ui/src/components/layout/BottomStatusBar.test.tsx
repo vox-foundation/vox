@@ -359,6 +359,18 @@ describe('BottomStatusBar cards (chat-surfaces plan 3a)', () => {
       expect(screen.getByRole('img', { name: 'Routing health: 2 problems' })).toBeInTheDocument();
     });
 
+    it('drops the pending scroll timer when the bar unmounts', () => {
+      vi.useFakeTimers();
+      const { unmount } = renderBar({});
+      fireEvent.click(screen.getByRole('button', { name: /^Open routing details/ }));
+      unmount();
+      const lookup = vi.spyOn(document, 'getElementById');
+      vi.runAllTimers();
+      expect(lookup).not.toHaveBeenCalledWith('routing-panel');
+      lookup.mockRestore();
+      vi.useRealTimers();
+    });
+
     it('is named "Open routing details" and opens Models', () => {
       const onNavigate = vi.fn();
       renderBar({ onNavigate });

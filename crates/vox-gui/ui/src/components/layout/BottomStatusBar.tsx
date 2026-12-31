@@ -163,6 +163,8 @@ export function BottomStatusBar({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const spendTriggerRef = useRef<HTMLButtonElement>(null);
   const routingTriggerRef = useRef<HTMLButtonElement>(null);
+  const scrollTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(scrollTimer.current), []);
 
   useEffect(() => {
     if (openPanel === null) return;
@@ -266,7 +268,8 @@ export function BottomStatusBar({
               onClick={() => {
                 onNavigate('models');
                 // ponytail: one timed retry for a surface that mounts after navigation; a ref handshake if it ever misses.
-                window.setTimeout(() => document.getElementById('routing-panel')?.scrollIntoView?.({ block: 'start' }), 150);
+                window.clearTimeout(scrollTimer.current);
+                scrollTimer.current = window.setTimeout(() => document.getElementById('routing-panel')?.scrollIntoView?.({ block: 'start' }), 150);
               }}
             />
             <button
