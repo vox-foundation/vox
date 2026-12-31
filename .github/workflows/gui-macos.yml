@@ -106,9 +106,11 @@ jobs:
             if [[ "$bin" == vox ]]; then expected=$'vox\nvox-orchestrator-d'; fi
             members="$(tar -tzf "$archive" | sed 's|^\./||' | sort)"
             [[ "$members" == "$expected" ]] || { echo "::error::unexpected members in $archive"; tar -tzf "$archive"; exit 1; }
-            tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
-            [[ -f "$dest/$bin" && ! -L "$dest/$bin" ]] || { echo "::error::$bin is not a regular file"; exit 1; }
-            chmod +x "$dest/$bin"
+            for name in $expected; do
+              tar --no-same-owner -xzf "$archive" -C "$dest" "$name"
+              [[ -f "$dest/$name" && ! -L "$dest/$name" ]] || { echo "::error::$name is not a regular file"; exit 1; }
+              chmod +x "$dest/$name"
+            done
           done
           ls -la "$dest"
 
@@ -182,7 +184,7 @@ jobs:
           [[ -d "$app" ]] || { echo "::error::no Vox.app at $app"; find target -maxdepth 6 -name '*.app' | head; exit 1; }
           mkdir -p dist-axis/bin out
           codesign --verify --deep --strict --verbose=2 "$app"
-          bin=$(find "$app/Contents/MacOS" -type f -perm -u+x ! -name vox ! -name vox-ml-cli | head -1)
+          bin=$(find "$app/Contents/MacOS" -type f -perm -u+x ! -name vox ! -name vox-ml-cli ! -name vox-orchestrator-d | head -1)
           [[ -n "$bin" ]] || { echo "::error::no vox-gui executable in $app"; ls -la "$app/Contents/MacOS"; exit 1; }
           cp "$bin" dist-axis/bin/vox-gui
           cp -R "$app" dist-axis/Vox.app

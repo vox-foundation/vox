@@ -283,8 +283,12 @@ jobs:
           for bin in vox vox-ml-cli; do
             archive="sidecar-archives/${bin}-${NIGHTLY_REF}-${{ matrix.target }}.tar.gz"
             [[ -f "$archive" ]] || { echo "::error::missing $archive"; exit 1; }
-            tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
-            chmod +x "$dest/$bin"
+            names="$bin"
+            if [[ "$bin" == vox ]]; then names="vox vox-orchestrator-d"; fi
+            for name in $names; do
+              tar --no-same-owner -xzf "$archive" -C "$dest" "$name"
+              chmod +x "$dest/$name"
+            done
           done
           ls -la "$dest"
 

@@ -6,7 +6,11 @@
 /// that owns that `[[bin]]` target. `cargo build -p <pkg> --bin <bin>` fails
 /// with "no bin target named ..." if these disagree, so a new sidecar must be
 /// added here (the test below fails until it is).
-const SIDECAR_PACKAGES: &[(&str, &str)] = &[("vox", "vox-cli"), ("vox-ml-cli", "vox-ml-cli")];
+const SIDECAR_PACKAGES: &[(&str, &str)] = &[
+    ("vox", "vox-cli"),
+    ("vox-ml-cli", "vox-ml-cli"),
+    ("vox-orchestrator-d", "vox-orchestrator-d"),
+];
 
 /// Argv (after `cargo`) that builds the release binary for sidecar `bin`.
 pub fn sidecar_build_args(bin: &str) -> Result<Vec<String>, String> {
@@ -41,6 +45,17 @@ mod tests {
                 "--release",
                 "--bin",
                 "vox-ml-cli"
+            ]
+        );
+        assert_eq!(
+            sidecar_build_args("vox-orchestrator-d").unwrap(),
+            [
+                "build",
+                "-p",
+                "vox-orchestrator-d",
+                "--release",
+                "--bin",
+                "vox-orchestrator-d"
             ]
         );
         assert!(sidecar_build_args("not-a-sidecar").is_err());

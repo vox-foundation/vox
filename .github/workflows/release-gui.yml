@@ -36,6 +36,11 @@ jobs:
       # `secrets` context is not available in `if:` at all, which is why
       # this env hop exists -- it just has to happen one scope up.
       AZURE_CODE_SIGNING_ACCOUNT: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT }}
+      # For the `dist` sidecars only. With full optimisation the Windows job took 137-142 of
+      # 180 minutes, 81-86 of them for two sidecars; a third would not fit. The macOS app
+      # already ships sidecars built with these settings.
+      CARGO_PROFILE_DIST_LTO: thin
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
     # No job-level permissions override: this job only builds and signs, and
     # inherits the workflow's top-level `contents: read`. It must never hold
     # a write-scoped token for a ~240-minute job that runs `pnpm install`
