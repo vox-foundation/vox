@@ -12,7 +12,7 @@ metadata:
 # GSD Verify Work
 
 > **Workflow Stage:** Phase Verification  
-> **CLI:** `vox gsd verify-work <phase>`  
+> **CLI:** `vox gsd verify-work <phase> [--passed] --evidence "<text>"` (without `--passed` the phase is recorded as failed)  
 > **MCP:** `vox_gsd_verify_work`
 
 ## Objective
@@ -21,18 +21,17 @@ Validate built features against phase requirements and UAT criteria before marki
 
 ## Artifacts Managed
 
-- `.planning/phases/<phase>/VERIFICATION.md`
+- `.planning/phases/<NNN>/VERIFICATION.md` (three digits, such as `005`)
 - `.planning/REQUIREMENTS.md`
 
 ## Execution Protocol
 
 1. Re-run unit, integration, guard, and UI/E2E tests covering every requirement ID in `<phase>`.
 2. Check requirements coverage row-by-row with file paths and command output evidence.
-3. Record pass/fail findings in `VERIFICATION.md` via `vox_gsd_verify_work`.
-4. Update requirement checkboxes in `.planning/REQUIREMENTS.md` and phase completion in `ROADMAP.md`.
+3. Record the result with `vox_gsd_verify_work`. Always pass `passed`: `true` only when every requirement of the phase holds, otherwise `false`. Pass the full findings as `evidence`, because the tool replaces `VERIFICATION.md` with that text.
+4. Only if the phase passed, tick its requirements in `.planning/REQUIREMENTS.md` and its line in `ROADMAP.md`. Vox reads the state of a phase from `ROADMAP.md` at every status call.
 
 ## Verification & Exit Criteria
 
-- All referenced artifact paths exist and parse cleanly via `vox_orchestrator::planning::gsd`.
 - Any `VoxDb` mutations persist CAS hashes via `ops_gsd` without inventing synthetic metrics.
 - **Next GSD step:** `/gsd-progress` or `/gsd-complete-milestone`

@@ -28,10 +28,9 @@ Gather phase implementation context and operator decisions through adaptive ques
 1. Inspect codebase crates/files touched by the phase using `vox_repo_query_text` or `rg`.
 2. Identify gray areas (API boundaries, persistence schema, error handling, GUI wiring).
 3. Record concrete locked decisions and deferred items in `.planning/phases/<phase>/CONTEXT.md`.
-4. Sync `CONTEXT.md` through `vox_gsd_discuss_phase`.
+4. Sync `CONTEXT.md` through `vox_gsd_discuss_phase`. It replaces the file with the text in `summary`, so pass the full text, not a summary of it.
 
 ## Verification & Exit Criteria
 
-- All referenced artifact paths exist and parse cleanly via `vox_orchestrator::planning::gsd`.
 - Any `VoxDb` mutations persist CAS hashes via `ops_gsd` without inventing synthetic metrics.
 - **Next GSD step:** `/gsd-plan-phase <N>`
