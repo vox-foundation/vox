@@ -147,6 +147,9 @@ async fn gsd_verify_work_without_a_result_records_nothing() {
         std::fs::read_to_string(dir.path().join(".planning/phases/001/VERIFICATION.md"))
             .unwrap_or_default()
     );
-    let message = result.expect_err("a call without a result must fail");
-    assert!(message.to_string().contains("passed"), "{message}");
+    let raw = result.expect("the tool answers");
+    let reply: serde_json::Value = serde_json::from_str(&raw).expect("json");
+    assert_eq!(reply["success"], false, "{raw}");
+    let error = reply["error"].as_str().unwrap_or_default();
+    assert!(error.contains("passed"), "{raw}");
 }
