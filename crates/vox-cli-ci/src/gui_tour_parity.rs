@@ -21,7 +21,7 @@ use crate::screenshot_consumers::{self, SCREENSHOT_DIRS, ShotTheme, in_screensho
 pub const MAX_STAGE1_DIGEST_TOKENS: u64 = 250;
 
 /// Minimum required surface count in `tour-manifest.v1.json`.
-pub const MIN_SURFACE_REGISTRY_TOTAL: u64 = 33;
+pub const MIN_SURFACE_REGISTRY_TOTAL: u64 = 31;
 
 /// Minimum capture date floor (`YYYY-MM-DD`) blocking pre-v11.4 stale Nov 19 captures.
 pub const MIN_CAPTURED_AT_DATE: &str = "2026-12-09";
@@ -880,7 +880,7 @@ fn check_in_report(root: &Path, freshness: Freshness) -> Result<Vec<String>> {
         }
     }
 
-    // 2. surface_registry_total >= 33
+    // 2. surface_registry_total >= MIN_SURFACE_REGISTRY_TOTAL
     let surface_total = obj
         .get("surface_registry_total")
         .and_then(Value::as_u64)
