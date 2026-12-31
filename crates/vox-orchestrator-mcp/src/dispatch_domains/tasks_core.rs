@@ -22,13 +22,16 @@ use crate::{oratio_tools, speech_pipeline_tools};
 fn parse_strict_approval_decision(
     decision: &str,
 ) -> Result<vox_orchestrator::ApprovalOutcome, String> {
-    match decision {
-        "approve" | "approved" => Ok(vox_orchestrator::ApprovalOutcome::Approved),
-        "modify" | "modified" => Ok(vox_orchestrator::ApprovalOutcome::Modified),
-        "reject" | "rejected" => Ok(vox_orchestrator::ApprovalOutcome::Rejected),
-        other => Err(format!(
-            "unrecognized approval decision {other:?}; expected approve|approved|modify|modified|reject|rejected"
-        )),
+    if decision == "approve" || decision == "approved" {
+        Ok(vox_orchestrator::ApprovalOutcome::Approved)
+    } else if decision == "modify" || decision == "modified" {
+        Ok(vox_orchestrator::ApprovalOutcome::Modified)
+    } else if decision == "reject" || decision == "rejected" {
+        Ok(vox_orchestrator::ApprovalOutcome::Rejected)
+    } else {
+        Err(format!(
+            "unrecognized approval decision {decision:?}; expected approve|approved|modify|modified|reject|rejected"
+        ))
     }
 }
 
