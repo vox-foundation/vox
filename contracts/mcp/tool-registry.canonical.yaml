@@ -1709,7 +1709,7 @@ tools:
   product_lane: interop
   http_read_role_eligible: false
   exposure: public
-  side_effect_class: writes_files
+  side_effect_class: network
   requires: []
 - name: vox_list_mcp_tools
   description: List the tool schemas of one lazily discovered external MCP server group (tier 2).

@@ -1056,6 +1056,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             github_output,
             shards,
             exclude,
+            narrow,
             shadow_plan_out,
             shadow_ran,
             shadow_junit,
@@ -1070,6 +1071,9 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             for e in exclude {
                 args.push("--exclude".into());
                 args.push(e);
+            }
+            if narrow {
+                args.push("--narrow".into());
             }
             if regen {
                 args.push("--regen".into());

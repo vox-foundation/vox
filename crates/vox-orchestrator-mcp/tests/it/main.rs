@@ -23,6 +23,7 @@ mod kb_legacy_migration;
 mod kb_retrieval_tavily;
 mod kb_retrieval_tiers;
 mod kb_status_inbox;
+mod mcp_fixture_chat;
 mod pending_approvals_floor_tests;
 mod pending_approvals_tests;
 mod research_search_mcp_test;

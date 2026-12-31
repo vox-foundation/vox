@@ -3161,12 +3161,46 @@ mod queue_scope {
             }
         }
 
+        /// The path list of `gui-rust` names few of the crates that `vox-gui` depends on, so it
+        /// may only skip the tests of a PR. The merge queue always runs them.
+        #[test]
+        fn gui_rust_tests_are_skipped_on_pull_requests_only() {
+            let doc = parse(CI);
+            let script = step(&doc["jobs"]["gui-rust"], "vox-gui inputs changed?")["run"]
+                .as_str()
+                .unwrap();
+            let docs = Repo::new("", "put docs/a.md x");
+            let gui = Repo::new("", "put crates/vox-gui/src/lib.rs x");
+            for (repo, event, wanted) in [
+                (&docs, "pull_request", "run=false"),
+                (&docs, "merge_group", "run=true"),
+                (&docs, "", "run=true"),
+                (&gui, "pull_request", "run=true"),
+                (&gui, "merge_group", "run=true"),
+            ] {
+                let tmp = repo.0.path();
+                let script = script.replace("/tmp/", &format!("{}/", tmp.display()));
+                let output = tmp.join("output");
+                std::fs::write(&output, "").unwrap();
+                let env = [
+                    ("BASE_SHA", &*repo.base()),
+                    ("GITHUB_EVENT_NAME", event),
+                    ("GITHUB_OUTPUT", output.to_str().unwrap()),
+                ];
+                bash(&tmp.join("repo"), &script, &env);
+                let got = std::fs::read_to_string(&output).unwrap();
+                assert!(got.lines().any(|l| l == wanted), "{event}: {got}");
+            }
+        }
+
         /// What the real "Affected crates" step does with a given answer of `vox`.
         mod affected_step {
             use super::*;
 
             struct Outcome {
                 passed: bool,
+                /// `vox` was called with `--narrow`.
+                narrow: bool,
                 /// `p_args` as the later steps see it.
                 p_args: Option<String>,
                 shard_list: Option<String>,
@@ -3176,6 +3210,13 @@ mod queue_scope {
 
             /// Runs the step in `repo` with a fake `vox` that writes `answer` and exits `code`.
             fn run(repo: &Repo, base: &str, answer: &str, code: i32) -> Outcome {
+                run_for("merge_group", repo, base, answer, code)
+            }
+
+            /// An `answer` of [`REAL`] calls the real `vox` instead.
+            const REAL: &str = "real";
+
+            fn run_for(event: &str, repo: &Repo, base: &str, answer: &str, code: i32) -> Outcome {
                 let tmp = repo.0.path();
                 let doc = parse(CI);
                 let step = step(&doc["jobs"]["build"], "Affected crates");
@@ -3184,12 +3225,14 @@ mod queue_scope {
                 let step = step.replace("/tmp/", &format!("{}/", tmp.display()));
                 // `answer` is a file, and the step gets its exit code as text.
                 let script = format!(
-                    "rm -f ../asked ../affected.out ../output; touch ../output\n\
+                    "rm -f ../asked ../narrow ../affected.out ../output; touch ../output\n\
                      mkdir -p target/debug\n\
                      cat > target/debug/vox <<'EOF'\n\
                      #!/bin/bash\n\
+                     [ \"$ANSWER\" != real ] || exec \"$REAL_VOX\" \"$@\"\n\
                      while [ $# -gt 0 ]; do\n\
                      case \"$1\" in\n\
+                     --narrow) touch ../narrow ;;\n\
                      --changed) cp \"$2\" ../asked ;;\n\
                      --github-output) printf '%s' \"$ANSWER\" > \"$2\" ;;\n\
                      esac; shift; done\n\
@@ -3201,6 +3244,9 @@ mod queue_scope {
                 let at = |name: &str| tmp.join(name).to_str().unwrap().to_string();
                 let env = [
                     ("ANSWER", answer),
+                    ("REAL_VOX", env!("CARGO_BIN_EXE_vox")),
+                    // Always set: these tests run inside GitHub Actions and would inherit it.
+                    ("GITHUB_EVENT_NAME", event),
                     ("STEP", &step),
                     ("BASE_SHA", base),
                     ("GITHUB_OUTPUT", &at("output")),
@@ -3214,6 +3260,7 @@ mod queue_scope {
                 };
                 Outcome {
                     passed,
+                    narrow: tmp.join("narrow").exists(),
                     p_args: value("p_args="),
                     shard_list: value("shard_list="),
                     asked: std::fs::read_to_string(at("asked"))
@@ -3244,6 +3291,45 @@ mod queue_scope {
                     assert_eq!(got.p_args.as_deref(), Some(p_args), "{answer}");
                     let shards = answer.lines().find_map(|l| l.strip_prefix("shard_list="));
                     assert_eq!(got.shard_list.as_deref(), shards, "{answer}");
+                }
+            }
+
+            #[test]
+            fn affected_step_narrows_pull_requests_and_nothing_else() {
+                let repo = Repo::new("", "");
+                let good = "full=false\naffected_p_args=\nshard_list=[]\n";
+                for (event, narrow) in [
+                    ("pull_request", true),
+                    ("merge_group", false),
+                    ("pull_request_target", false),
+                    ("push", false),
+                    ("", false),
+                ] {
+                    let got = run_for(event, &repo, &repo.base(), good, 0);
+                    assert!(got.passed, "{event}");
+                    assert_eq!(got.narrow, narrow, "{event}");
+                }
+            }
+
+            /// A break that only an indirect dependent shows: the PR run leaves that crate out,
+            /// the merge queue tests it.
+            #[test]
+            fn affected_step_tests_an_indirect_dependent_in_the_queue_only() {
+                let graph =
+                    r#"{"schema_version":1,"crates":{"leaf":[],"mid":["leaf"],"top":["mid"]}}"#;
+                let repo = Repo::new(
+                    &format!("put contracts/ci/crate-graph.v1.json '{graph}'"),
+                    // Only the crate changes: nobody knows who reads a file named README.
+                    "put README x; put crates/leaf/src/lib.rs x",
+                );
+                for (event, p_args) in [
+                    ("pull_request", "-p leaf -p mid"),
+                    ("merge_group", "-p leaf -p mid -p top"),
+                ] {
+                    let got = run_for(event, &repo, &repo.base(), REAL, 0);
+                    assert!(got.passed, "{event}");
+                    assert_eq!(got.p_args.as_deref(), Some(p_args), "{event}");
+                    assert!(got.shard_list.is_some(), "{event}");
                 }
             }
 

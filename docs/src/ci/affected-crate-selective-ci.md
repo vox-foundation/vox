@@ -1,6 +1,6 @@
 ---
 title: Affected-Crate Selective CI
-description: PR and merge-queue CI test only the crates a change affects, including crates that read a changed file outside the crates; nightly runs the full workspace. Shadow records measure a narrower selection.
+description: A PR tests the changed crates, their direct dependents and the crates that read a changed file. The merge queue adds the indirect dependents, and nightly runs the full workspace.
 category: "CI & Quality"
 ---
 
@@ -13,8 +13,14 @@ category: "CI & Quality"
 
 ## The rule
 
-- **`pull_request` and `merge_group`:** clippy and tests for the changed crates and the crates that read a changed file, plus everything that depends on them (reverse-dependency closure). The merge queue diffs against the base of its merge group.
+- **`pull_request`** (`compute_narrow`, option `--narrow`): clippy and tests for the changed crates, the crates that depend on them directly, and the crates that read a changed file.
+- **`merge_group`** (`compute_affected`): the same, plus everything that depends on those crates, directly or not (reverse-dependency closure). It diffs against the base of its merge group. Any run that is not a `pull_request` uses this rule.
+- **`vox-gui`** has its own job, `gui-rust`. The merge queue always runs it; a PR runs it when a path in its list changed.
 - **`nightly.yml`:** the full workspace.
+
+### When only the merge queue fails
+
+The PR broke a crate that depends on the change only indirectly. The failed test shard names the crate. Run `cargo nextest run -p <crate>` and `cargo clippy -p <crate> --all-targets -- -D warnings` locally, fix it on the branch, push, and queue the PR again.
 
 ## Intentional gaps (PR-time)
 
@@ -53,9 +59,9 @@ verify with `vox ci affected-crates --check`. Drift is enforced inside `vox ci s
 | Output | Meaning |
 |--------|---------|
 | `full` | `true` when the change selects the whole workspace; the crate lists are then empty |
-| `affected_crates` | space-separated reverse-dep closure; empty with `full=false` means that nothing reads the changed files |
+| `affected_crates` | the selected crates, separated by spaces: the closure, or less with `--narrow`; empty with `full=false` means that nothing reads the changed files |
 | `affected_p_args` | `-p crate1 -p crate2` for cargo scoping |
-| `affects_compiler` | `vox-compiler` / `vox-codegen` / `vox-integration-tests` in the closure, a golden change, or `full` |
+| `affects_compiler` | `vox-compiler` / `vox-codegen` / `vox-integration-tests` selected, a golden change, or `full` |
 | `affects_golden` | `examples/golden/**` changed |
 | `affects_contracts` | `contracts/**` changed |
 | `affects_scripts` | `scripts/**` or `examples/mesh-compose.yml` changed |
@@ -76,9 +82,9 @@ The "Affected crates" step writes the final cargo arguments to the GitHub job st
 
 Graph drift fails `ssot-drift` with `::error::crate-graph drift: …`.
 
-## Shadow records (measuring a narrower selection)
+## Shadow records (how the narrow rule was measured)
 
-Every PR run also records what a **narrow rule** would have run: the changed crates plus their direct dependents, instead of the full closure. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
+PR runs recorded what the narrow rule would have run while they still ran the full closure. Records made since PRs use the narrow rule show no miss, because a run then tests exactly the narrow set. Recording never picks tests and cannot fail a PR; `ci_workflow_contract` pins both.
 
 - **Narrow rule** (`compute_narrow`): the same rule for each path as above. It adds the direct dependents of a changed crate, and readers without their dependents. All paths stay in `changed_paths`.
 - **Where:** the `build` job uploads `shadow-plan`, each test shard uploads `shadow-shard-N`, and `ci-telemetry.yml` appends one line per run to `shadow/YYYY-MM-DD.jsonl` on the `ci-metrics` branch. The record format and its limits are in the comment at the top of that workflow.
@@ -99,10 +105,8 @@ A run without test jobs (no crate reads the change, or a failed `build` job) has
 
 ## Future work
 
-- **F1:** Decide on the narrow rule once 30 PRs are recorded.
 - **F3:** ✅ `vox ci check-changed` uses the same selection code as CI.
 - **F4:** Complete `pr_scope` on all CI checks.
-- **F5:** Update `rcicd-coverage-cost-matrix-2026.md`.
 
 
 ## Weighted sharding (`--shards`)
@@ -118,7 +122,7 @@ Transfer-budget CI artifact: `vox ci transfer-budget-report` writes
 
 ## Local parity
 
-- `vox ci affected-crates --changed <file>` — same closure as CI.
-- `vox ci check-changed [--base origin/main] [--dry-run] [--changed <list>]` — the one command before a push. It runs the fast tier, then clippy and tests for the crates with changed files, then `vitest related` for changed UI sources. It prints how many crates CI will test; that is usually more, because CI adds dependents and readers. An older installed `vox` gives a warning, not a refusal.
+- `vox ci affected-crates --changed <file> --github-output <out>` — the crates of the merge queue run; add `--narrow` for those of the PR run.
+- `vox ci check-changed [--base origin/main] [--dry-run] [--changed <list>]` — the one command before a push. It runs the fast tier, then clippy and tests for the crates with changed files, then `vitest related` for changed UI sources. It prints how many crates the PR run will test; that is usually more, because CI adds direct dependents and readers. The merge queue also adds indirect dependents. An older installed `vox` gives a warning, not a refusal.
 - `vox ci pre-push --full --since origin/main` — mirrors PR scope (note: pre-push may use a broader fallback for docs/scripts locally).
 - `vox ci pre-push --full --with-coverage --include-slow` — broader than the merge queue; closest to nightly.
