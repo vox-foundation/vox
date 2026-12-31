@@ -244,9 +244,9 @@ fn build_and_package_binary(
     let artifact_name = release_artifact_filename(archive_name, artifact_version, target);
     let artifact_path = out_dir_abs.join(&artifact_name);
     if is_windows_target(target) {
-        package_zip(&built_binary, &artifact_path, built_bin_name)?;
+        package_zip(&[(&built_binary, built_bin_name)], &artifact_path)?;
     } else {
-        package_tar_gz(&built_binary, &artifact_path, built_bin_name)?;
+        package_tar_gz(&[(&built_binary, built_bin_name)], &artifact_path)?;
     }
     println!("  artifact: {}", artifact_path.display());
     Ok(artifact_name)
@@ -271,7 +271,7 @@ mod tests {
         std::fs::write(&text, "not a program\n").expect("write");
         let target = "x86_64-unknown-linux-gnu";
         let archive = dir.path().join("vox-bad.tar.gz");
-        package_tar_gz(&text, &archive, member).expect("pack");
+        package_tar_gz(&[(&text, member)], &archive).expect("pack");
 
         let err = smoke_packaged_vox(&archive, target, &repo_root).expect_err("bad archive");
         assert!(!archive.exists(), "a failed archive must be deleted");
