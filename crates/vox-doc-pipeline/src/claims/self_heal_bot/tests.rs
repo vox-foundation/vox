@@ -1086,7 +1086,7 @@ fn a_run_continues_through_pages_hit_by_changed_code() {
         .unwrap();
     }
     let git = |args: &[&str]| {
-        let ok = std::process::Command::new("git")
+        let ok = crate::pipeline::openwiki_heal::sanitized_git_command(&root)
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args([
                 "-c",
@@ -1095,7 +1095,6 @@ fn a_run_continues_through_pages_hit_by_changed_code() {
                 "core.hooksPath=/dev/null",
             ])
             .args(args)
-            .current_dir(&root)
             .output()
             .unwrap()
             .status
