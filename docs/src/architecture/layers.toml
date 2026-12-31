@@ -141,6 +141,21 @@ crate    = "vox-corpus"
 forbidden = ["vox-repository"]
 reason   = "Phase 405: vox-corpus must stay decoupled from vox-repository"
 
+[[forbidden_deps]]
+crate    = "vox-gui"
+forbidden = ["vox-cli", "vox-publisher"]
+reason   = "L5 Tauri shell must consume shared CLI primitives via vox-cli-core and spawn the vox sidecar, never link the L5 vox-cli crate or unused vox-publisher"
+
+[[forbidden_deps]]
+crate    = "vox-config"
+forbidden = ["vox-git"]
+reason   = "vox-config (L2, 41+ dependents) must not pull vox-git/gix (L3); graphify porcelain check uses a defactored read-only git status helper"
+
+[[forbidden_deps]]
+crate    = "vox-cli-ci"
+forbidden = ["vox-orchestrator-mcp"]
+reason   = "vox-cli-ci must stay decoupled from the 40k-LoC MCP server; read-only git queries use vox-git and MCP surface parity lives in vox-cli"
+
 
 [crates]
 vox-scientia = { layer = 3, staleness_exempt = true, max_loc = 15_000 }  # umbrella: +8 SCIENTIA sub-crates folded in (was ~2.5K, now ~8.8K)
@@ -290,7 +305,7 @@ vox-plugin-webhook           = { layer = 4, kind = "plugin" }
 
 # ── L5 — surfaces ─────────────────────────────────────────────────────────────
 vox-cli               = { layer = 5, kind = "binary", max_loc = 90_000, max_workspace_deps = 50 }
-vox-gui               = { layer = 5, kind = "binary", max_loc = 25_000 } # Tauri desktop shell; depends on vox-cli / vox-orchestrator
+vox-gui               = { layer = 5, kind = "binary", max_loc = 25_000 } # Tauri desktop shell; depends on vox-cli-core / vox-orchestrator
 vox-cli-tests         = { layer = 5, kind = "test-only" }
 vox-cli-ci             = { layer = 5, kind = "library", max_loc = 15_000 }
 vox-cli-research       = { layer = 5, kind = "library" }   # research commands (run/eval/infra/mesh-intake) extracted from vox-cli; deps vox-orchestrator/vox-db (L3)
@@ -309,11 +324,6 @@ vox-langtool          = { layer = 5, kind = "binary" }                   # DB-fr
 # ── Permitted inversions ──────────────────────────────────────────────────────
 # Layer-check tolerates these specific lower-to-higher edges. Each entry
 # documents WHY and what would be required to remove it.
-
-[[known_inversions]]
-from   = "vox-config"
-to     = "vox-git"
-reason = "vox-config::graphify (corpus-staleness check) calls only vox_git::read_only, the dependency-free raw-`git status --porcelain` shim in read_cmd.rs — it never touches the gix-backed GitBridge machinery that makes vox-git L3. read_only has no deps beyond std + thiserror, so it is itself L0/L1-shaped; it is just physically colocated with the heavier gix bridge. Pre-existing on main; never evaluated by this rule before 2026-07-03 because a missing-crates-in-layers.toml gap short-circuited the whole tool. Prefer extracting read_cmd.rs into a small L1 crate (e.g. vox-git-read) shared by vox-config and vox-git's other L3+ callers over tightening vox-config's layer."
 
 [[known_inversions]]
 from   = "vox-ml-cli"

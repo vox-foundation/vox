@@ -326,36 +326,64 @@ fn yaml_files_in(dir: &Path) -> Result<Vec<std::path::PathBuf>> {
 
 /// Rule 4: workspace cache hygiene invariants that prevent cold rebuild storms and 10 GB LRU eviction.
 fn check_cache_hygiene(doc: &serde_yaml::Value, file: &str, out: &mut Vec<SaveViolation>) {
-    for step in steps_of(doc) {
-        let Some(uses) = str_field(step, "uses") else {
+    let Some(jobs) = doc
+        .as_mapping()
+        .and_then(|root| field(root, "jobs"))
+        .and_then(|j| j.as_mapping())
+    else {
+        return;
+    };
+    for (job_key, job_val) in jobs {
+        let job_id = job_key.as_str();
+        let Some(steps) = job_val
+            .as_mapping()
+            .and_then(|j| field(j, "steps"))
+            .and_then(|s| s.as_sequence())
+        else {
             continue;
         };
-        if !uses.starts_with(RUST_CACHE_PREFIX) {
-            continue;
-        }
-        let with = field(step, "with").and_then(|w| w.as_mapping());
-        if file == "cache-seed.yml" {
-            let caches_ws = with
-                .and_then(|w| field(w, "cache-workspace-crates"))
-                .is_some_and(|v| v.as_bool() == Some(true) || v.as_str() == Some("true"));
-            if !caches_ws {
-                out.push(SaveViolation {
-                    file: file.to_string(),
-                    step: step_name(step),
-                    why: "cache-seed.yml must set `cache-workspace-crates: true` so PR shards do not recompile all workspace crates cold".to_string(),
-                });
+        let requires_ws_crates = file == "cache-seed.yml"
+            || (file == "nightly.yml" && job_id == Some("windows-cache-seed"))
+            || (file == "ci.yml" && job_id == Some("windows"));
+        for step in steps.iter().filter_map(|s| s.as_mapping()) {
+            let Some(uses) = str_field(step, "uses") else {
+                continue;
+            };
+            if !uses.starts_with(RUST_CACHE_PREFIX) {
+                continue;
             }
-        }
-        if file == "setup-e2e.yml" {
-            let disabled = with.and_then(|w| field(w, "save-if")).is_some_and(|v| {
-                v.as_bool() == Some(false) || v.as_str().is_some_and(|s| s.trim() == "false")
-            });
-            if !disabled {
-                out.push(SaveViolation {
-                    file: file.to_string(),
-                    step: step_name(step),
-                    why: "setup-e2e.yml clean-room builds must set `save-if: false` so multi-GB platform caches do not evict the shared workspace cache".to_string(),
+            let with = field(step, "with").and_then(|w| w.as_mapping());
+            if requires_ws_crates {
+                let caches_ws = with
+                    .and_then(|w| field(w, "cache-workspace-crates"))
+                    .is_some_and(|v| v.as_bool() == Some(true) || v.as_str() == Some("true"));
+                if !caches_ws {
+                    let why = if file == "cache-seed.yml" {
+                        "cache-seed.yml must set `cache-workspace-crates: true` so PR shards do not recompile all workspace crates cold".to_string()
+                    } else {
+                        format!(
+                            "{file} job `{}` must set `cache-workspace-crates: true` so Windows workspace crates are cached and restored",
+                            job_id.unwrap_or("<unknown>")
+                        )
+                    };
+                    out.push(SaveViolation {
+                        file: file.to_string(),
+                        step: step_name(step),
+                        why,
+                    });
+                }
+            }
+            if file == "setup-e2e.yml" {
+                let disabled = with.and_then(|w| field(w, "save-if")).is_some_and(|v| {
+                    v.as_bool() == Some(false) || v.as_str().is_some_and(|s| s.trim() == "false")
                 });
+                if !disabled {
+                    out.push(SaveViolation {
+                        file: file.to_string(),
+                        step: step_name(step),
+                        why: "setup-e2e.yml clean-room builds must set `save-if: false` so multi-GB platform caches do not evict the shared workspace cache".to_string(),
+                    });
+                }
             }
         }
     }
@@ -687,5 +715,25 @@ mod tests {
         assert_eq!(hygiene_violations_for(e2e_bad, "setup-e2e.yml").len(), 1);
         let e2e_ok = "on:\n  schedule:\n    - cron: '0 2 * * *'\njobs:\n  test-setup:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace\n          cache-workspace-crates: true\n          save-if: false\n";
         assert!(hygiene_violations_for(e2e_ok, "setup-e2e.yml").is_empty());
+
+        let nightly_win_bad = "on:\n  schedule:\n    - cron: '0 3 * * *'\njobs:\n  windows-cache-seed:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace-windows\n          save-if: ${{ github.ref == 'refs/heads/main' }}\n  other:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: other\n";
+        let nightly_v = hygiene_violations_for(nightly_win_bad, "nightly.yml");
+        assert_eq!(nightly_v.len(), 1, "{nightly_v:?}");
+        assert!(
+            nightly_v[0].why.contains("windows-cache-seed"),
+            "{}",
+            nightly_v[0].why
+        );
+
+        let nightly_win_ok = "on:\n  schedule:\n    - cron: '0 3 * * *'\njobs:\n  windows-cache-seed:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace-windows\n          cache-workspace-crates: true\n          save-if: ${{ github.ref == 'refs/heads/main' }}\n  other:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: other\n";
+        assert!(hygiene_violations_for(nightly_win_ok, "nightly.yml").is_empty());
+
+        let ci_win_bad = "on:\n  merge_group:\njobs:\n  windows:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace-windows\n          save-if: false\n  other:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: other\n          save-if: false\n";
+        let ci_v = hygiene_violations_for(ci_win_bad, "ci.yml");
+        assert_eq!(ci_v.len(), 1, "{ci_v:?}");
+        assert!(ci_v[0].why.contains("windows"), "{}", ci_v[0].why);
+
+        let ci_win_ok = "on:\n  merge_group:\njobs:\n  windows:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: workspace-windows\n          cache-workspace-crates: true\n          save-if: false\n  other:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          shared-key: other\n          save-if: false\n";
+        assert!(hygiene_violations_for(ci_win_ok, "ci.yml").is_empty());
     }
 }
