@@ -521,7 +521,8 @@ async fn install_ml_plugins(
 }
 
 /// Place each binary the tier ships, plus `voxup` itself (so uninstall works
-/// even for `minimal`). `vox` also gets the disclosed `~/.cargo/bin/vox` hardlink.
+/// even for `minimal`). `vox` also gets the disclosed `~/.cargo/bin/vox` hardlink, and
+/// brings its daemon, which is in the same archive and in no tier list.
 pub(crate) fn place_tier_binaries(
     tc_dir: &Path,
     bin_dir: &Path,
@@ -545,6 +546,8 @@ pub(crate) fn place_tier_binaries(
         }
         let dest = bin_dir.join(&exe);
         if binary == "vox" {
+            // First, so that a daemon that cannot be replaced leaves `vox` as it was.
+            placed.extend(place_daemon(tc_dir, bin_dir)?);
             let secondary = cargo_vox_path(home).expect("cargo path");
             place_binaries(
                 &extracted,
@@ -569,6 +572,36 @@ pub(crate) fn place_tier_binaries(
     replace_file(current_voxup, voxup_canonical)?;
     info!("voxup installed at {}", voxup_canonical.display());
     Ok(placed)
+}
+
+/// Place `vox-orchestrator-d`, which `vox` starts for MCP tool calls, if the unpacked
+/// `vox` archive has it. Older releases do not.
+fn place_daemon(tc_dir: &Path, bin_dir: &Path) -> Result<Option<std::path::PathBuf>> {
+    let exe = crate::install_plan::exe_name("vox-orchestrator-d");
+    let extracted = tc_dir.join(&exe);
+    if !extracted.exists() {
+        return Ok(None);
+    }
+    fs::create_dir_all(bin_dir)?;
+    let dest = bin_dir.join(&exe);
+    let replaced = dest.exists();
+    replace_file(&extracted, &dest).with_context(|| {
+        let mut hint = format!("could not replace {}; vox was not changed", dest.display());
+        if cfg!(windows) {
+            hint.push_str(
+                ". The background program vox-orchestrator-d may still be running. Stop it in \
+                 PowerShell with `Stop-Process -Name vox-orchestrator-d`, then run voxup again",
+            );
+        }
+        hint
+    })?;
+    if replaced {
+        println!(
+            "A vox-orchestrator-d that is already running stays on the old version until it is \
+             stopped or the computer restarts."
+        );
+    }
+    Ok(Some(dest))
 }
 
 /// A real `vox` executable is multi-megabyte; the legacy proxy stub this

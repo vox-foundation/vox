@@ -98,9 +98,8 @@ fn extract_targz(data: &[u8], dest_dir: &Path) -> Result<()> {
     // Explicit entry loop rather than `archive.unpack()`. `unpack` SILENTLY
     // SKIPS escaping entries, so a tampered archive surfaces as "Extraction
     // succeeded but 'vox' not found" rather than a security error. It also
-    // writes symlinks. Real Vox archives contain exactly one regular file
-    // (release_artifacts::package_tar_gz calls append_path_with_name once), so
-    // this allowlist is non-breaking.
+    // writes symlinks. Real Vox archives contain only regular files at the root
+    // (release_artifacts::package_tar_gz), so this allowlist is non-breaking.
     let gz = GzDecoder::new(Cursor::new(data));
     let mut archive = Archive::new(gz);
 
@@ -195,7 +194,7 @@ fn extract_zip_capped(data: &[u8], dest_dir: &Path, max_uncompressed: u64) -> Re
                 continue;
             }
             // Allowlist regular files, mirroring the tar path. A real Vox
-            // archive holds exactly one regular file.
+            // archive holds only regular files.
             if entry.is_symlink() {
                 bail!(
                     "archive contains a symlink entry {:?}; refusing to extract",
