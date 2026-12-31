@@ -83,7 +83,16 @@ pub fn build_doc_symbol_span_hashes(
             let digest = if is_file_like && !is_permitted_evidence_rel_path(repo_root, file_part) {
                 None
             } else {
-                let base_hash = hasher::hash_anchor(repo_root, &sym).ok();
+                // The judge reads a named file's head here and its relevant windows below, so an
+                // edit anywhere else in that file must not retire the verdict.
+                let base_hash = if is_file_like && !sym.contains('#') {
+                    file_head(repo_root, file_part).map(|head| {
+                        vox_crypto::hex_encode(&vox_crypto::interop_sha256(head.text.as_bytes()))
+                    })
+                } else {
+                    None
+                }
+                .or_else(|| hasher::hash_anchor(repo_root, &sym).ok());
                 let mut extra_spans: Vec<EvidenceSpan> = if sym.contains('#') || sym.contains("::")
                 {
                     registry.resolve_symbol_evidence_spans(&sym)
@@ -497,5 +506,39 @@ mod dated_section_tests {
             &mut HashMap::new(),
         );
         assert_eq!(claims.iter().map(|c| c.line).collect::<Vec<_>>(), [9]);
+    }
+
+    #[test]
+    fn only_edits_to_what_the_judge_reads_retire_a_verdict() {
+        let root = std::env::temp_dir().join(format!("vox-key-scope-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("crates/vox-k/src")).unwrap();
+        let filler = "// nothing here\n".repeat(60);
+        let source = |head: &str, limit: u32, tail: &str| {
+            format!("//! {head}\n{filler}pub const RETRY_LIMIT: u32 = {limit};\n{filler}{tail}\n")
+        };
+        let key = |text: String| {
+            std::fs::write(root.join("crates/vox-k/src/lib.rs"), text).unwrap();
+            let registry = GroundTruthRegistry::load(&root).unwrap();
+            let md = "The `crates/vox-k/src/lib.rs` loop stops after `RETRY_LIMIT` tries.\n";
+            let mut memo = HashMap::new();
+            let claims =
+                extract_doc_claims_at_head(&root, &registry, "docs/src/k.md", md, &mut memo);
+            assert_eq!(claims.len(), 1);
+            claims[0].cache_key()
+        };
+        let before = key(source("Head.", 7, "fn unread() {}"));
+        assert_eq!(
+            before,
+            key(source("Head.", 7, "fn unread_too() {}")),
+            "unread line"
+        );
+        assert_ne!(before, key(source("Head.", 8, "fn unread() {}")), "window");
+        assert_ne!(
+            before,
+            key(source("Changed.", 7, "fn unread() {}")),
+            "file head"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

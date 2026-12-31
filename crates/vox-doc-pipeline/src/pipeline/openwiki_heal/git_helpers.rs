@@ -9,7 +9,7 @@ use crate::pipeline::openwiki_polyglot::{
 use super::anchor_repair::{AnchorIndex, repair_shifted_line_anchors_with_index};
 use super::blast_radius::resolve_blast_radius_with_snapshot;
 
-pub(super) fn sanitized_git_command(repo_root: &Path) -> std::process::Command {
+pub(crate) fn sanitized_git_command(repo_root: &Path) -> std::process::Command {
     // Read-only git lookup isolated from inherited GIT_* hook variables; `vox-doc-pipeline`
     // stays decoupled from `vox-git` / `GitExec` concurrency harness.
     // vox-arch-check: allow git-exec

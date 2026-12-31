@@ -123,7 +123,7 @@ pub fn run_advisory_claim_verification_with_options(
     let is_full_scan = filter_paths.is_none();
 
     let mut tier0_blast_docs = 0usize;
-    let mut ordered_docs: Vec<(PathBuf, String, bool)> = Vec::new();
+    let mut ordered_docs: Vec<(PathBuf, String, u8)> = Vec::new();
 
     if let Some(paths) = filter_paths {
         let canon_root = std::fs::canonicalize(repo_root).ok();
@@ -150,7 +150,7 @@ pub fn run_advisory_claim_verification_with_options(
         }
         filtered.sort_by(|a, b| a.1.cmp(&b.1));
         filtered.dedup_by(|a, b| a.1 == b.1);
-        ordered_docs.extend(filtered.into_iter().map(|(f, r)| (f, r, false)));
+        ordered_docs.extend(filtered.into_iter().map(|(f, r)| (f, r, 1)));
     } else if docs_dir.is_dir() {
         let mut active_docs: Vec<(PathBuf, String)> = Vec::new();
         for entry in walkdir::WalkDir::new(&docs_dir)
@@ -227,15 +227,20 @@ pub fn run_advisory_claim_verification_with_options(
         });
 
         tier2.sort_by(|a, b| a.1.cmp(&b.1));
+        // Tier 0 can hold nearly every page, so it resumes at the cursor too: restarting it at
+        // the first page would spend every run on the same few.
         if let Some(ref cursor) = cache.round_robin_cursor {
-            let split_idx = tier2.partition_point(|(_, rel)| rel.as_str() <= cursor.as_str());
-            if split_idx < tier2.len() {
-                tier2.rotate_left(split_idx);
+            for tier in [&mut tier0, &mut tier2] {
+                let split_idx = tier.partition_point(|(_, rel)| rel.as_str() <= cursor.as_str());
+                if split_idx < tier.len() {
+                    tier.rotate_left(split_idx);
+                }
             }
         }
 
-        ordered_docs.extend(tier0.into_iter().chain(tier1).map(|(f, r)| (f, r, false)));
-        ordered_docs.extend(tier2.into_iter().map(|(f, r)| (f, r, true)));
+        for (tier, docs) in [(0, tier0), (1, tier1), (2, tier2)] {
+            ordered_docs.extend(docs.into_iter().map(|(f, r)| (f, r, tier)));
+        }
     }
 
     let mut memo: HashMap<String, Option<String>> = HashMap::new();
@@ -245,8 +250,9 @@ pub fn run_advisory_claim_verification_with_options(
     let mut evaluated = 0usize;
     let mut any_judge_succeeded = false;
     let mut outage_failures = 0u64;
-    let mut tier2_outage_seen = false;
-    let mut last_completed_tier2_doc: Option<String> = None;
+    let mut rotation_outage_seen = false;
+    let mut last_completed_doc: Option<String> = None;
+    let mut in_tier0 = true;
     let cached_docs: HashSet<String> = cache
         .entries
         .values()
@@ -254,7 +260,13 @@ pub fn run_advisory_claim_verification_with_options(
         .collect();
     let mut live_doc_keys: HashSet<(String, String)> = HashSet::new();
 
-    for (full_path, rel, is_tier2) in ordered_docs {
+    for (full_path, rel, tier) in ordered_docs {
+        let in_rotation = tier != 1;
+        if in_tier0 && tier != 0 && !budget_exhausted {
+            // Tier 0 is done, so the cursor belongs to Tier 2 again.
+            in_tier0 = false;
+            last_completed_doc = None;
+        }
         if budget_exhausted && (!is_full_scan || !cached_docs.contains(&rel)) {
             if !is_full_scan {
                 break;
@@ -337,8 +349,8 @@ pub fn run_advisory_claim_verification_with_options(
                     is_outage_failure = true;
                     outage_failures = outage_failures.saturating_add(1);
                     outage_failures_in_doc = outage_failures_in_doc.saturating_add(1);
-                    if is_tier2 {
-                        tier2_outage_seen = true;
+                    if in_rotation {
+                        rotation_outage_seen = true;
                     }
                     doc_finished_in_budget = false;
                 }
@@ -368,10 +380,10 @@ pub fn run_advisory_claim_verification_with_options(
         let advance_cursor = (doc_finished_in_budget && !budget_exhausted)
             || (budget_exhausted
                 && evaluated_in_doc >= 1
-                && last_completed_tier2_doc.is_none()
+                && last_completed_doc.is_none()
                 && non_outage_fallback_in_doc >= 1);
-        if is_tier2 && !tier2_outage_seen && outage_failures_in_doc == 0 && advance_cursor {
-            last_completed_tier2_doc = Some(rel);
+        if in_rotation && !rotation_outage_seen && outage_failures_in_doc == 0 && advance_cursor {
+            last_completed_doc = Some(rel);
         }
     }
 
@@ -390,7 +402,7 @@ pub fn run_advisory_claim_verification_with_options(
     let provider_outage = judge.is_some() && !any_judge_succeeded && outage_failures > 0;
     if provider_outage {
         cache.round_robin_cursor = orig_cursor;
-    } else if let Some(cur) = last_completed_tier2_doc
+    } else if let Some(cur) = last_completed_doc
         && cache.round_robin_cursor.as_deref() != Some(cur.as_str())
     {
         cache.round_robin_cursor = Some(cur);

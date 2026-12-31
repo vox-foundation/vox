@@ -632,14 +632,12 @@ fn advisory_verification_does_not_freeze_failed_judge_claims_and_skips_clean_rew
     // Even if a pre-existing cache file already recorded a failed-judge Uncertain entry,
     // a working judge must retry and upgrade it.
     let mut legacy_fail_cache = LlmVerifyCache::default();
-    let mut sym_hashes = BTreeMap::new();
-    if let Ok(h) = super::super::hasher::hash_anchor(&root, "crates/vox-demo/src/lib.rs") {
-        sym_hashes.insert("crates/vox-demo/src/lib.rs".to_string(), h);
-    }
-    let claim = extract_claim_candidates(
+    let claim = extract_doc_claims_at_head(
+        &root,
+        &GroundTruthRegistry::load(&root).unwrap(),
         doc_rel,
         "The default timeout is defined in `crates/vox-demo/src/lib.rs` as 45s.\n",
-        &sym_hashes,
+        &mut std::collections::HashMap::new(),
     )
     .into_iter()
     .next()
@@ -1051,6 +1049,95 @@ fn advisory_verification_three_tier_ordering_and_round_robin_cursor_wrap() {
         r4.cache.round_robin_cursor.as_deref(),
         Some("docs/src/guides/a_doc.md")
     );
+}
+
+/// Most nights the changed code touches nearly every page. Each run must still go on where the
+/// last one stopped instead of judging the first pages again.
+#[test]
+fn a_run_continues_through_pages_hit_by_changed_code() {
+    struct Judge;
+    impl ClaimEntailmentJudge for Judge {
+        fn judge(
+            &self,
+            _: &super::super::llm_verifier::DocClaimCandidate,
+            _: &[EvidenceSpan],
+        ) -> Option<super::super::llm_verifier::JudgeOutput> {
+            Some(super::super::llm_verifier::JudgeOutput {
+                verdict: ClaimVerdictKind::Verified,
+                rationale: "ok".to_string(),
+                estimated_tokens: 10,
+            })
+        }
+    }
+    let root = std::env::temp_dir().join(format!("vox-tier0-rotation-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("crates/vox-demo/src")).unwrap();
+    fs::create_dir_all(root.join("docs/src/guides")).unwrap();
+    fs::write(
+        root.join("crates/vox-demo/Cargo.toml"),
+        "[package]\nname = \"vox-demo\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    for name in ["a", "b", "c"] {
+        fs::write(
+            root.join(format!("docs/src/guides/{name}.md")),
+            format!("---\ncode_anchors:\n  - crates/vox-demo/src/lib.rs\n---\n\nPage {name} uses `crates/vox-demo/src/lib.rs`.\n"),
+        )
+        .unwrap();
+    }
+    let git = |args: &[&str]| {
+        let ok = crate::pipeline::openwiki_heal::sanitized_git_command(&root)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    let mut visited = Vec::new();
+    for night in 0..4 {
+        // The code every page is about changes before each run, so every verdict goes stale.
+        fs::write(
+            root.join("crates/vox-demo/src/lib.rs"),
+            format!("pub const LIMIT: u64 = {night};\n"),
+        )
+        .unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-qm", "change"]);
+        if night == 0 {
+            continue;
+        }
+        let report = run_advisory_claim_verification_with_options(
+            &root,
+            &root.join("target-cache.json"),
+            DocVerifyBudget {
+                max_tokens_per_run: 5_000,
+                max_claims_per_run: 1,
+            },
+            None,
+            Some(&Judge),
+            &VerifyRunOptions {
+                since_commit: Some("HEAD~1".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(report.tier0_blast_docs, 3, "every page counts as affected");
+        visited.push(report.cache.round_robin_cursor.unwrap());
+    }
+    assert_eq!(
+        visited,
+        ["a", "b", "c"].map(|n| format!("docs/src/guides/{n}.md"))
+    );
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]

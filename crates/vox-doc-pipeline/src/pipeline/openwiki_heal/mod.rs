@@ -54,7 +54,7 @@ use crate::claims::self_heal_bot::BotMetricsLedger;
 #[cfg(test)]
 use crate::pipeline::openwiki_polyglot::{PolyglotWikiSnapshot, extract_polyglot_wiki_snapshot};
 #[cfg(test)]
-use git_helpers::sanitized_git_command;
+pub(crate) use git_helpers::sanitized_git_command;
 
 #[cfg(test)]
 #[path = "../openwiki_heal_tests.rs"]
