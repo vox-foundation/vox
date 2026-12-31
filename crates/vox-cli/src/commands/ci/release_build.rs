@@ -29,7 +29,16 @@ pub(crate) fn built_binary_path(repo_root: &Path, target: &str, bin: &str) -> Pa
 
 /// Crates the release builder shells `cargo build -p` for. Asserted against the
 /// workspace by `every_release_package_exists_in_the_workspace`.
-pub(crate) const RELEASE_PACKAGES: &[&str] = &["vox-cli", "vox-ml-cli", "vox-langtool", "vox-lsp"];
+pub(crate) const RELEASE_PACKAGES: &[&str] = &[
+    "vox-cli",
+    "vox-orchestrator-d",
+    "vox-ml-cli",
+    "vox-langtool",
+    "vox-lsp",
+];
+
+/// The daemon that `vox` sends MCP tool calls to. It ships in the `vox` archive.
+const DAEMON: &str = "vox-orchestrator-d";
 
 pub(crate) fn validate_release_target(target: &str) -> Result<()> {
     if SUPPORTED_RELEASE_TARGETS.contains(&target) {
@@ -67,8 +76,10 @@ pub fn run(
             out_dir_abs.as_path(),
             target,
             artifact_version,
-            "vox-cli",
-            executable_name(target),
+            &[
+                ("vox-cli", executable_name(target)),
+                (DAEMON, &plugin_executable_name(target, DAEMON)),
+            ],
             "vox",
         )?;
         // Before the checksum: a broken archive is deleted and must not be listed.
@@ -83,8 +94,7 @@ pub fn run(
             out_dir_abs.as_path(),
             target,
             artifact_version,
-            "vox-ml-cli",
-            &mens_bin,
+            &[("vox-ml-cli", &mens_bin)],
             "vox-ml-cli",
         )?;
         let digest = sha256_file(&out_dir_abs.join(&artifact_name))?;
@@ -97,8 +107,7 @@ pub fn run(
             out_dir_abs.as_path(),
             target,
             artifact_version,
-            "vox-langtool",
-            &langtool_bin,
+            &[("vox-langtool", &langtool_bin)],
             "vox-langtool",
         )?;
         let digest = sha256_file(&out_dir_abs.join(&artifact_name))?;
@@ -111,8 +120,7 @@ pub fn run(
             out_dir_abs.as_path(),
             target,
             artifact_version,
-            "vox-lsp",
-            &lsp_bin,
+            &[("vox-lsp", &lsp_bin)],
             "vox-lsp",
         )?;
         let digest = sha256_file(&out_dir_abs.join(&artifact_name))?;
@@ -129,15 +137,28 @@ pub fn run(
     Ok(())
 }
 
-/// Run the release smoke on `vox` as a user gets it: unpacked from the finished
-/// archive the way `vox upgrade` unpacks it. On failure the archive is deleted.
+/// Run the release smokes on `vox` and its daemon as a user gets them: unpacked from
+/// the finished archive the way `vox upgrade` unpacks it. On failure the archive is
+/// deleted.
 fn smoke_packaged_vox(archive: &Path, target: &str, repo_root: &Path) -> Result<()> {
     let smoke = || -> Result<()> {
         let unpacked = tempfile::tempdir().context("temp dir to unpack into")?;
-        let bin = executable_name(target);
-        extract_binary(archive, unpacked.path(), bin)?;
+        // Both before either is started. A missing one must fail here and never be
+        // taken from the build directory.
+        for bin in [
+            executable_name(target),
+            &plugin_executable_name(target, DAEMON),
+        ] {
+            extract_binary(archive, unpacked.path(), bin)
+                .with_context(|| format!("unpack {bin} from the archive"))?;
+        }
         // No chmod: an archive that lost the executable bit must fail here.
-        super::release_smoke::smoke_vox_binary(&unpacked.path().join(bin), repo_root)
+        let vox = unpacked.path().join(executable_name(target));
+        super::release_smoke::smoke_vox_binary(&vox, repo_root)?;
+        println!("release-smoke: OK vox {target}");
+        super::release_smoke::smoke_daemon_tool_call(&vox)?;
+        println!("release-smoke: OK tool-call {target}");
+        Ok(())
     };
     if let Err(error) = smoke() {
         let mut failure = format!("release smoke failed for {target}: {}", archive.display());
@@ -146,7 +167,6 @@ fn smoke_packaged_vox(archive: &Path, target: &str, repo_root: &Path) -> Result<
         }
         return Err(error.context(failure));
     }
-    println!("release-smoke: OK vox {target}");
     Ok(())
 }
 
@@ -194,59 +214,68 @@ fn release_features(package_name: &str) -> Option<&'static str> {
     }
 }
 
+/// Build each `(crate, program name)` pair and pack all of them into one archive.
+/// One cargo call each: a joint call would merge their features.
 fn build_and_package_binary(
     repo_root: &Path,
     out_dir_abs: &Path,
     target: &str,
     artifact_version: &str,
-    package_name: &str,
-    built_bin_name: &str,
+    programs: &[(&str, &str)],
     archive_name: &str,
 ) -> Result<String> {
-    // Fires because release-binaries.yml runs `cargo run` (debug) — not `--release`.
-    // If that invocation is ever release-optimized, promote this to a hard check.
-    debug_assert!(
-        RELEASE_PACKAGES.contains(&package_name),
-        "package '{package_name}' is not in RELEASE_PACKAGES; add it there so \
-         `every_release_package_exists_in_the_workspace` can verify it exists"
-    );
-    let mut cmd = Command::new(super::cargo_bin());
-    cmd.current_dir(repo_root).args([
-        "build",
-        "-p",
-        package_name,
-        "--profile",
-        DIST_PROFILE,
-        "--locked",
-        "--target",
-        target,
-    ]);
-    if let Some(features) = release_features(package_name) {
-        cmd.args(["--features", features]);
-    }
-    let status = cmd
-        .status()
-        .with_context(|| format!("spawn cargo build for {package_name} release artifact"))?;
-    if !status.success() {
-        return Err(anyhow!(
-            "cargo build failed for crate {package_name} target {target} with status {status}"
-        ));
+    let mut built = Vec::new();
+    for &(package_name, built_bin_name) in programs {
+        // Fires because release-binaries.yml runs `cargo run` (debug) — not `--release`.
+        // If that invocation is ever release-optimized, promote this to a hard check.
+        debug_assert!(
+            RELEASE_PACKAGES.contains(&package_name),
+            "package '{package_name}' is not in RELEASE_PACKAGES; add it there so \
+             `every_release_package_exists_in_the_workspace` can verify it exists"
+        );
+        let mut cmd = Command::new(super::cargo_bin());
+        cmd.current_dir(repo_root).args([
+            "build",
+            "-p",
+            package_name,
+            "--profile",
+            DIST_PROFILE,
+            "--locked",
+            "--target",
+            target,
+        ]);
+        if let Some(features) = release_features(package_name) {
+            cmd.args(["--features", features]);
+        }
+        let status = cmd
+            .status()
+            .with_context(|| format!("spawn cargo build for {package_name} release artifact"))?;
+        if !status.success() {
+            return Err(anyhow!(
+                "cargo build failed for crate {package_name} target {target} with status {status}"
+            ));
+        }
+
+        let built_binary = built_binary_path(repo_root, target, built_bin_name);
+        if !built_binary.is_file() {
+            return Err(anyhow!(
+                "built binary not found at {}",
+                built_binary.display()
+            ));
+        }
+        built.push((built_binary, built_bin_name));
     }
 
-    let built_binary = built_binary_path(repo_root, target, built_bin_name);
-    if !built_binary.is_file() {
-        return Err(anyhow!(
-            "built binary not found at {}",
-            built_binary.display()
-        ));
-    }
-
+    let members: Vec<_> = built
+        .iter()
+        .map(|(path, name)| (path.as_path(), *name))
+        .collect();
     let artifact_name = release_artifact_filename(archive_name, artifact_version, target);
     let artifact_path = out_dir_abs.join(&artifact_name);
     if is_windows_target(target) {
-        package_zip(&[(&built_binary, built_bin_name)], &artifact_path)?;
+        package_zip(&members, &artifact_path)?;
     } else {
-        package_tar_gz(&[(&built_binary, built_bin_name)], &artifact_path)?;
+        package_tar_gz(&members, &artifact_path)?;
     }
     println!("  artifact: {}", artifact_path.display());
     Ok(artifact_name)
