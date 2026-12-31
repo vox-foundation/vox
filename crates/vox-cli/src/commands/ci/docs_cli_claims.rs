@@ -1,12 +1,15 @@
 //! Gated check for CLI claims in documentation and agent instructions.
 //! Ensures `vox ...` mentions name real commands and flags, and flags stale "planned" claims.
+//! A second pass gives what the maintained pages say about skills and MCP to the real parser.
 
 use anyhow::{Context, Result, bail};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use vox_doc_pipeline::claims::{
-    ExtractedMention, MentionKind, MentionRole, extract_mentions, is_reader_facing_page,
+    ExtractedMention, MentionKind, MentionRole, extract_mentions, is_active_corpus_page,
+    is_reader_facing_page,
 };
+use vox_doc_pipeline::pipeline::openwiki_inplace::CodeFenceTracker;
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CompiledNode {
@@ -135,7 +138,9 @@ fn is_placeholder(token: &str) -> bool {
     false
 }
 
-pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
+/// The arguments after `vox` (or `cargo run -p vox-cli ... --`), up to the first shell operator.
+/// Empty when `mention` does not run the CLI.
+fn cli_tokens(mention: &str) -> Vec<&str> {
     let trimmed = mention.trim().trim_matches('`').trim();
 
     // Strip environment variables if present at start (e.g. CI=1 vox ...)
@@ -161,29 +166,21 @@ pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
             } else if let Some(after_pkg) = s.strip_prefix("vox") {
                 s = after_pkg.trim_start();
             } else {
-                return CliVerdict::Ok;
+                return Vec::new();
             }
         }
-        if let Some(after_dash) = s.strip_prefix("--") {
-            s = after_dash.trim_start();
-        }
-        rest = s;
+        // Cargo's own options, such as `--features gui`, come before the separator.
+        rest = match s.split_once("-- ") {
+            Some((_, after)) => after,
+            None => s.strip_prefix("--").unwrap_or(s),
+        };
     } else {
-        return CliVerdict::Ok;
-    }
-
-    if rest.is_empty() {
-        return CliVerdict::Ok;
-    }
-
-    let raw_tokens: Vec<&str> = rest.split_whitespace().collect();
-    if raw_tokens.is_empty() {
-        return CliVerdict::Ok;
+        return Vec::new();
     }
 
     // Stop at first shell operator token
     let mut tokens = Vec::new();
-    for t in raw_tokens {
+    for t in rest.split_whitespace() {
         let clean = t.trim_end_matches(';');
         if clean == "|"
             || clean == ">"
@@ -208,10 +205,11 @@ pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
             break;
         }
     }
+    tokens
+}
 
-    if tokens.is_empty() {
-        return CliVerdict::Ok;
-    }
+pub(crate) fn check_command(surface: &CliSurface, mention: &str) -> CliVerdict {
+    let mut tokens = cli_tokens(mention);
 
     // Skip leading root flags (tokens starting with '-' before the first command token)
     while !tokens.is_empty() && tokens[0].starts_with('-') {
@@ -570,6 +568,227 @@ fn is_under_retired_heading(content: &str, byte_offset: usize) -> bool {
     false
 }
 
+/// `README.md`, `AGENTS.md` and every page under `docs/src` that is not archived, generated or
+/// the changelog. New pages are included without listing them.
+fn maintained_pages(root: &Path) -> Vec<PathBuf> {
+    let mut pages: Vec<PathBuf> = walkdir::WalkDir::new(root.join("docs/src"))
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(walkdir::DirEntry::into_path)
+        .chain(["README.md", "AGENTS.md"].map(|name| root.join(name)))
+        .filter(|path| path.is_file() && is_active_corpus_page(&page_name(root, path)))
+        .collect();
+    pages.sort();
+    pages
+}
+
+fn page_name(root: &Path, path: &Path) -> String {
+    let rel = path.strip_prefix(root).unwrap_or(path);
+    rel.to_string_lossy().replace('\\', "/")
+}
+
+/// True for `vox`, `vox.exe` and any path that ends in one of them.
+fn is_vox_program(command: &str) -> bool {
+    matches!(command.rsplit(['/', '\\']).next(), Some("vox" | "vox.exe"))
+}
+
+/// Every MCP client entry in a fenced `json` or `jsonc` block that starts `vox`: the line the
+/// block opens on and the arguments, or `None` when the block or its `args` cannot be read.
+fn mcp_json_args(content: &str) -> Vec<(usize, Option<Vec<String>>)> {
+    let mut found = Vec::new();
+    let mut fence = CodeFenceTracker::default();
+    let mut block: Option<(usize, String)> = None;
+    for (idx, line) in content.lines().enumerate() {
+        let was_open = fence.is_in_fence();
+        fence.step(line);
+        if !fence.is_in_fence() {
+            found.extend(block.take().into_iter().flat_map(json_block_args));
+        } else if !was_open {
+            let info = line.trim_start_matches([' ', '>', '`', '~']).to_lowercase();
+            let lang = info.split(|c: char| !c.is_ascii_alphanumeric()).next();
+            if matches!(lang, Some("json" | "jsonc")) {
+                block = Some((idx + 1, String::new()));
+            }
+        } else if let Some((_, body)) = &mut block {
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    // A fence that is never closed runs to the end of the page.
+    found.extend(block.into_iter().flat_map(json_block_args));
+    found
+}
+
+fn json_block_args((line, body): (usize, String)) -> Vec<(usize, Option<Vec<String>>)> {
+    fn collect(value: &serde_json::Value, out: &mut Vec<Option<Vec<String>>>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                let command = map.get("command").and_then(|c| c.as_str());
+                if command.is_some_and(is_vox_program) {
+                    out.push(match map.get("args") {
+                        Some(args) => serde_json::from_value(args.clone()).ok(),
+                        None => Some(Vec::new()),
+                    });
+                }
+                map.values().for_each(|v| collect(v, out));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|v| collect(v, out)),
+            _ => {}
+        }
+    }
+
+    static COMMAND: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r#"\bcommand["']?\s*:\s*["']([^"'\n]*)["']"#).expect("command regex")
+    });
+
+    let mut args = Vec::new();
+    match serde_json::from_str(&body) {
+        Ok(value) => collect(&value, &mut args),
+        // A reader copies the block all the same, so not being able to check it is a finding.
+        Err(_) if COMMAND.captures_iter(&body).any(|c| is_vox_program(&c[1])) => args.push(None),
+        Err(_) => {}
+    }
+    args.into_iter().map(|a| (line, a)).collect()
+}
+
+/// Pages about skills and MCP on which every `vox` command is checked, not only the
+/// `skill`, `mcp` and `serve` ones.
+const ALL_COMMANDS_PAGES: &[&str] = &[
+    "docs/src/how-to/how-to-mcp-vox-validate.md",
+    "docs/src/reference/skill_marketplace.md",
+    "docs/src/reference/capability-profiles.md",
+    "AGENTS.md",
+];
+
+/// A `vox` command as a page writes it, without the leading `vox`.
+struct DocumentedCommand {
+    line: usize,
+    argv: Vec<String>,
+    /// A fenced line is copied as it stands, so it must parse completely. An inline mention may
+    /// leave out required arguments, and so may a line that goes on after a backslash.
+    complete: bool,
+}
+
+/// The commands on `page` that must parse. For `skill`, `mcp` and `serve` neither the page's
+/// status nor the words around the command excuse anything.
+fn documented_commands(page: &str, content: &str) -> Vec<DocumentedCommand> {
+    static PLACEHOLDER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"<[A-Za-z][^<>`\n]*>").expect("placeholder regex")
+    });
+
+    // The extractor takes a command with `<name>` in it for an illustration. Same length, so
+    // that lines and offsets stay right.
+    let text = PLACEHOLDER.replace_all(content, |c: &regex::Captures| "x".repeat(c[0].len()));
+    let mut commands = Vec::new();
+    for mention in extract_mentions(Path::new(page), &text) {
+        if mention.kind != MentionKind::CliCommand || !is_vox_cli_invocation(&mention.raw_text) {
+            continue;
+        }
+        // `#` starts a shell comment. A word outside ASCII is where a diagram or prose goes on.
+        let mut argv: Vec<String> = cli_tokens(&mention.raw_text)
+            .into_iter()
+            .take_while(|t| t.is_ascii() && !t.starts_with('#'))
+            .map(str::to_string)
+            .collect();
+        let group = argv.iter().find(|t| !t.starts_with('-'));
+        if !matches!(group.map(String::as_str), Some("skill" | "mcp" | "serve"))
+            && !(ALL_COMMANDS_PAGES.contains(&page) && mention.role == MentionRole::Prescribes)
+        {
+            continue;
+        }
+        let continued = argv.last().is_some_and(|t| t == "\\");
+        if continued {
+            argv.pop();
+        }
+        commands.push(DocumentedCommand {
+            line: mention.line_number,
+            argv,
+            complete: mention.fence_info.is_some() && !continued,
+        });
+    }
+    commands
+}
+
+/// Why the real parser rejects `command`, or `None` when it accepts it or only misses what a page
+/// may leave out.
+fn rejection(command: &DocumentedCommand) -> Option<clap::error::ErrorKind> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+
+    let err = parse_documented(&command.argv).err()?;
+    let about_placeholder = matches!(
+        err.kind(),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation
+    ) && matches!(
+        err.get(ContextKind::InvalidValue),
+        Some(ContextValue::String(value)) if value.contains("xxx")
+    );
+    let left_out = !command.complete
+        && match err.kind() {
+            ErrorKind::MissingSubcommand
+            | ErrorKind::MissingRequiredArgument
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => true,
+            ErrorKind::InvalidValue | ErrorKind::TooFewValues | ErrorKind::WrongNumberOfValues => {
+                command.argv.last().is_some_and(|t| t.starts_with('-'))
+            }
+            _ => false,
+        };
+    (!about_placeholder && !left_out).then(|| err.kind())
+}
+
+/// Parse `argv` (without the leading `vox`) with the parser the binary uses. Nothing is run.
+fn parse_documented(argv: &[String]) -> std::result::Result<(), clap::Error> {
+    use clap::{Parser, error::ErrorKind};
+
+    let argv = std::iter::once("vox").chain(argv.iter().map(String::as_str));
+    match crate::VoxCliRoot::try_parse_from(argv) {
+        Err(e) if !matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Findings (`page:line: ...`) for what the maintained pages tell a reader or an MCP client to
+/// run and the real parser rejects.
+fn check_skills_and_mcp_pages(root: &Path) -> Result<Vec<String>> {
+    crate::command_catalog::run_on_big_stack(|| {
+        let mut findings = Vec::new();
+        for path in maintained_pages(root) {
+            let page = page_name(root, &path);
+            let content = match vox_bounded_fs::read_utf8_path_capped(&path) {
+                Ok(content) => content,
+                Err(e) => {
+                    findings.push(format!("{page}: cannot be read: {e}"));
+                    continue;
+                }
+            };
+            for (line, args) in mcp_json_args(&content) {
+                let Some(args) = args else {
+                    findings.push(format!(
+                        "{page}:{line}: JSON block starts `vox` but is not valid JSON, so its arguments cannot be checked"
+                    ));
+                    continue;
+                };
+                if let Err(e) = parse_documented(&args) {
+                    findings.push(format!(
+                        "{page}:{line}: MCP client JSON runs `vox {}`, which does not parse: {}",
+                        args.join(" "),
+                        e.kind()
+                    ));
+                }
+            }
+            for command in documented_commands(&page, &content) {
+                if let Some(kind) = rejection(&command) {
+                    findings.push(format!(
+                        "{page}:{}: `vox {}` does not parse: {kind}",
+                        command.line,
+                        command.argv.join(" ")
+                    ));
+                }
+            }
+        }
+        Ok(findings)
+    })
+}
+
 pub(crate) fn run(root: &Path) -> Result<()> {
     let surface = cli_surface(root)?;
     let scopes = [Scope::AgentFiles, Scope::ReaderFacing];
@@ -632,6 +851,7 @@ pub(crate) fn run(root: &Path) -> Result<()> {
 
         fatal_findings.extend(scope_findings);
     }
+    fatal_findings.extend(check_skills_and_mcp_pages(root)?);
 
     if !fatal_findings.is_empty() {
         for f in &fatal_findings {
@@ -1105,5 +1325,175 @@ mod tests {
             check_command(&surface, "vox mens corpus generate --dry-run"),
             CliVerdict::Ok
         );
+    }
+
+    /// Findings of the second pass for a tree that holds only `pages`.
+    fn findings_for(pages: &[(&str, &str)]) -> Vec<String> {
+        let tmp = tempfile::tempdir().unwrap();
+        for (name, text) in pages {
+            let path = tmp.path().join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        check_skills_and_mcp_pages(tmp.path()).unwrap()
+    }
+
+    fn client_json(args: &str) -> String {
+        format!(
+            "# Page\n\n```json\n{{\"mcpServers\": {{\"vox\": {{\"command\": \"vox\", \"args\": {args}}}}}}}\n```\n"
+        )
+    }
+
+    #[test]
+    fn mcp_json_args_finds_every_vox_command() {
+        let args = |a: &[&str]| Some(a.iter().map(ToString::to_string).collect::<Vec<_>>());
+        let json = |body: &str| mcp_json_args(&format!("```json\n{body}\n```\n"));
+
+        assert_eq!(
+            mcp_json_args(&client_json(r#"["mcp"]"#)),
+            [(3, args(&["mcp"]))]
+        );
+        assert_eq!(
+            json(r#"[{"command": "/opt/bin/vox", "args": ["mcp", "--profile", "models"]}]"#),
+            [(1, args(&["mcp", "--profile", "models"]))]
+        );
+        assert_eq!(json(r#"{"command": "C:\\vox\\vox.exe"}"#), [(1, args(&[]))]);
+        assert_eq!(json(r#"{"command": "vox", "args": "mcp"}"#), [(1, None)]);
+        assert!(json(r#"{"command": "npx", "args": ["vox"]}"#).is_empty());
+        // Not JSON: a finding only when the block starts `vox`.
+        assert_eq!(
+            mcp_json_args(
+                "```jsonc\n{\"command\": \"vox\", // server\n\"args\": [\"mcp\"]}\n```\n"
+            ),
+            [(1, None)]
+        );
+        assert!(json(r#"{"command": "npx", }"#).is_empty());
+        assert!(mcp_json_args("```yaml\ncommand: \"vox\"\nargs: [x]\n```\n").is_empty());
+    }
+
+    #[test]
+    fn wrong_client_json_is_reported_on_any_maintained_page() {
+        let wrong = client_json(r#"["mcp-server"]"#);
+        let found = findings_for(&[
+            ("docs/src/how-to/brand-new.md", &wrong),
+            ("docs/src/archive/old.md", &wrong),
+        ]);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(
+            found[0].starts_with("docs/src/how-to/brand-new.md:3: ")
+                && found[0].contains("vox mcp-server"),
+            "{found:#?}"
+        );
+
+        let comment = "```jsonc\n{\"command\": \"vox\", \"args\": [\"mcp\"]} // ok\n```\n";
+        let found = findings_for(&[("docs/src/a.md", comment)]);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].starts_with("docs/src/a.md:1: "), "{found:#?}");
+
+        for right in [r#"["mcp"]"#, r#"["mcp", "--profile", "models"]"#] {
+            let found = findings_for(&[("docs/src/a.md", &client_json(right))]);
+            assert!(found.is_empty(), "{found:#?}");
+        }
+    }
+
+    /// Findings of the second pass for `text` alone on an ordinary page.
+    fn findings_in(text: &str) -> Vec<String> {
+        findings_for(&[("docs/src/reference/brand-new.md", text)])
+    }
+
+    #[test]
+    fn documented_commands_that_do_not_parse_are_reported() {
+        for wrong in [
+            "Run `vox skill no-such-verb`.",
+            "Run `vox skill no-such-verb <id>`.",
+            "Run `vox --json skill no-such-verb`.",
+            "Run `vox skill list|search`.",
+            "Run `cargo run -p vox-cli --features gui -- skill no-such-verb`.",
+            "Where a <b, run `vox mcp --no-such-flag`, not c> d.",
+            // Neither the words around it nor the page's status excuse one.
+            "`vox skill no-such-verb` was removed.",
+            "---\nstatus: research\n---\nRun `vox mcp --no-such-flag`.",
+            // A fenced line must be complete.
+            "```bash\nvox skill search\n```",
+            "```bash\nvox skill no-such-verb \\\n  more\n```",
+        ] {
+            let found = findings_in(wrong);
+            assert_eq!(found.len(), 1, "{wrong}: {found:#?}");
+        }
+        for right in [
+            "Run `vox skill search <query>`, `vox mcp --profile <ids>` or `vox serve`.",
+            "`vox mcp --profile`, the group `vox skill` and `vox skill search`.",
+            "```bash\nvox skill search foo   # by keyword\nvox skill list | head\n```",
+            "```bash\nvox skill search \\\n  foo\n```",
+            "```text\nvox mcp ──▶│ proxy\n```",
+        ] {
+            let found = findings_in(right);
+            assert!(found.is_empty(), "{right}: {found:#?}");
+        }
+    }
+
+    #[test]
+    fn wrong_command_is_reported_with_page_and_line_without_a_list() {
+        let found = findings_for(&[
+            ("README.md", "# Vox\n\nRun `vox mcp --no-such-flag`.\n"),
+            (
+                "docs/src/how-to/brand-new.md",
+                "# <Page>\n\nRun `vox mcp --no-such-flag`.\n",
+            ),
+        ]);
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(found[0].starts_with("README.md:3: "), "{found:#?}");
+        assert!(
+            found[1].starts_with("docs/src/how-to/brand-new.md:3: "),
+            "{found:#?}"
+        );
+    }
+
+    #[test]
+    fn other_commands_are_checked_on_the_short_list_only() {
+        let wrong = "Run `vox no-such-command`.\n";
+        assert!(findings_in(wrong).is_empty());
+        for page in ALL_COMMANDS_PAGES {
+            assert_eq!(findings_for(&[(page, wrong)]).len(), 1, "{page}");
+        }
+        let agents = |text: &str| findings_for(&[("AGENTS.md", text)]);
+        assert!(agents("`vox no-such-command` was removed.").is_empty());
+        // A placeholder stands for a right value, not for a right option.
+        assert!(agents("Run `vox ci toestub-scoped --mode <mode>`.").is_empty());
+        assert_eq!(agents("Run `vox ci toestub-scoped --mode no`.").len(), 1);
+        assert_eq!(agents("Run `vox ci toestub-scoped --no <mode>`.").len(), 1);
+    }
+
+    #[test]
+    fn skills_and_mcp_pages_parse() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let pages: Vec<String> = maintained_pages(&root)
+            .iter()
+            .map(|p| page_name(&root, p))
+            .collect();
+        for page in ["README.md"].iter().chain(ALL_COMMANDS_PAGES) {
+            assert!(pages.iter().any(|p| p == page), "{page} is not checked");
+        }
+        let read = |page: &str| vox_bounded_fs::read_utf8_path_capped(&root.join(page)).unwrap();
+        assert!(
+            !mcp_json_args(&read(ALL_COMMANDS_PAGES[0])).is_empty(),
+            "no client JSON read"
+        );
+        // Shown with `--no-capture`: every distinct command the pass checks.
+        let mut checked = std::collections::BTreeMap::<String, usize>::new();
+        for page in &pages {
+            for command in documented_commands(page, &read(page)) {
+                *checked.entry(command.argv.join(" ")).or_default() += 1;
+            }
+        }
+        for (command, times) in &checked {
+            println!("checked {times}x: vox {command}");
+        }
+        for group in ["skill", "mcp", "serve"] {
+            assert!(checked.contains_key(group), "`vox {group}` is not checked");
+        }
+
+        let findings = check_skills_and_mcp_pages(&root).unwrap();
+        assert!(findings.is_empty(), "documented commands: {findings:#?}");
     }
 }

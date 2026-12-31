@@ -134,7 +134,7 @@ pub fn build_catalog() -> CommandCatalog {
     let mut entries = Vec::new();
     // Iterative DFS (rather than a recursive walk) to keep our own stack usage flat over the
     // deep `vox` command tree. Note: clap's internal recursive build of that tree inside
-    // `command()` above is the dominant stack consumer — see `run_on_big_stack` (test-only),
+    // `command()` above is the dominant stack consumer — see `run_on_big_stack`,
     // which works around the default ~2 MiB libtest worker-thread stack on Windows.
     let mut stack: Vec<(&Command, Vec<String>)> = Vec::new();
     let top: Vec<_> = root.get_subcommands().collect();
@@ -687,13 +687,12 @@ pub fn prepare_execution(
 /// and masking every other test result. (It is depth-driven, not parallelism: a
 /// single-threaded run overflows on the first catalog test too.)
 ///
-/// Production is unaffected — `vox commands` / `vox ci …` call these on the main
-/// thread, which has an ample stack. Only libtest worker threads are too small,
-/// so the bump lives here in test-only code rather than changing the catalog
-/// builder. The recursion itself is inside `clap` (third-party), so a larger
-/// stack is the appropriate lever. Scoped so callers may borrow locals; a panic
-/// inside `f` (e.g. an assertion) is re-raised here so test output is preserved.
-#[cfg(test)]
+/// `vox commands` / `vox ci …` call these on the main thread, which has an ample
+/// stack, so the bump lives here rather than in the catalog builder; `docs_cli_claims`
+/// also uses it outside tests, because it parses many command lines. The recursion
+/// itself is inside `clap` (third-party), so a larger stack is the appropriate lever.
+/// Scoped so callers may borrow locals; a panic inside `f` (e.g. an assertion) is
+/// re-raised here so test output is preserved.
 pub(crate) fn run_on_big_stack<T, F>(f: F) -> T
 where
     F: FnOnce() -> T + Send,
@@ -703,7 +702,7 @@ where
         let handle = std::thread::Builder::new()
             .stack_size(32 * 1024 * 1024)
             .spawn_scoped(scope, f)
-            .expect("spawn big-stack test thread");
+            .expect("spawn big-stack thread");
         match handle.join() {
             Ok(value) => value,
             Err(payload) => std::panic::resume_unwind(payload),
