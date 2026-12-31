@@ -352,8 +352,8 @@ fn load_shard_weights(path: &std::path::Path) -> Option<ShardWeightsFile> {
 
 /// Weight of a crate for sharding: prefers `contracts/ci/shard-weights.v1.json`,
 /// else `.rs` file count (each integration-test file is a separate binary). Missing dir -> 1.
-fn crate_weight(name: &str) -> u64 {
-    if let Some(file) = load_shard_weights(std::path::Path::new(DEFAULT_SHARD_WEIGHTS))
+fn crate_weight_at(root: &std::path::Path, name: &str) -> u64 {
+    if let Some(file) = load_shard_weights(&root.join(DEFAULT_SHARD_WEIGHTS))
         && let Some(w) = file.crates.get(name)
     {
         return (*w).max(1);
@@ -372,7 +372,7 @@ fn crate_weight(name: &str) -> u64 {
                 .sum()
         })
     }
-    count(&std::path::Path::new("crates").join(name)).max(1)
+    count(&root.join("crates").join(name)).max(1)
 }
 
 fn write_github_output(path: &str, lines: &str) -> std::io::Result<()> {
@@ -463,6 +463,10 @@ fn run_shadow_plan(changed: &str, graph: &str, ran: &str, out: &str) -> Result<(
 }
 
 pub fn run_affected_cmd(args: &[String]) -> i32 {
+    run_affected_cmd_at(std::path::Path::new("."), args)
+}
+
+fn run_affected_cmd_at(root: &std::path::Path, args: &[String]) -> i32 {
     let get = |k: &str| {
         args.iter()
             .position(|a| a == k)
@@ -592,7 +596,7 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
             .into_iter()
             .filter(|c| !excluded.contains(c) && valid_crate_name(c))
             .map(|c| {
-                let w = crate_weight(&c);
+                let w = crate_weight_at(root, &c);
                 (c, w)
             })
             .collect();
@@ -697,15 +701,37 @@ mod tests {
 
     #[test]
     fn affected_cmd_caps_shards_for_small_changes_and_fans_out_for_full() {
-        let (code_small, out_small) = select(Some("packaging/x\n"), Some(GRAPH));
-        assert_eq!(code_small, 0);
-        assert!(
-            out_small.iter().any(|l| l == "shard_list=[]"),
-            "{out_small:?}"
-        );
-
         let dir = tempfile::tempdir().expect("tempdir");
         let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let run_case = |changed: &str, out_name: &str, extra: &[&str]| -> (i32, String) {
+            std::fs::write(at("changed.txt"), changed).unwrap();
+            std::fs::write(at("graph.json"), GRAPH).unwrap();
+            let mut argv = vec![
+                "--changed".to_string(),
+                at("changed.txt"),
+                "--graph".to_string(),
+                at("graph.json"),
+                "--github-output".to_string(),
+                at(out_name),
+                "--shards".to_string(),
+                "5".to_string(),
+                "--exclude".to_string(),
+                "vox-gui".to_string(),
+            ];
+            argv.extend(extra.iter().map(|s| (*s).to_string()));
+            let code = super::run_affected_cmd_at(&repo_root, &argv);
+            let out = std::fs::read_to_string(at(out_name)).unwrap_or_default();
+            (code, out)
+        };
+
+        let (code_small, small_out) = run_case("packaging/x\n", "out-small", &[]);
+        assert_eq!(code_small, 0);
+        assert!(
+            small_out.lines().any(|l| l == "shard_list=[]"),
+            "{small_out}"
+        );
+
         let pr1025 = [
             "contracts/reports/docs-freshness/external-links.v1.json",
             "contracts/reports/docs-freshness/findings.v1.json",
@@ -715,36 +741,18 @@ mod tests {
             "docs/src/.well-known/llms.txt",
         ]
         .join("\n");
-        std::fs::write(at("changed.txt"), pr1025).unwrap();
-        std::fs::write(at("graph.json"), GRAPH).unwrap();
-        let code_narrow = run_affected_cmd(
-            &[
-                "--changed",
-                &at("changed.txt"),
-                "--graph",
-                &at("graph.json"),
-                "--github-output",
-                &at("out"),
-                "--shards",
-                "5",
-                "--exclude",
-                "vox-gui",
-                "--narrow",
-            ]
-            .map(String::from),
-        );
+        let (code_narrow, narrow_out) = run_case(&pr1025, "out-narrow", &["--narrow"]);
         assert_eq!(code_narrow, 0);
-        let narrow_out = std::fs::read_to_string(at("out")).unwrap();
         assert!(
             narrow_out.lines().any(|l| l == "shard_list=[1,2]"),
             "{narrow_out}"
         );
 
-        let (code_full, out_full) = select(Some("Cargo.lock\n"), Some(GRAPH));
+        let (code_full, full_out) = run_case("Cargo.lock\n", "out-full", &[]);
         assert_eq!(code_full, 0);
         assert!(
-            out_full.iter().any(|l| l == "shard_list=[1,2,3,4,5]"),
-            "{out_full:?}"
+            full_out.lines().any(|l| l == "shard_list=[1,2,3,4,5]"),
+            "{full_out}"
         );
     }
 
