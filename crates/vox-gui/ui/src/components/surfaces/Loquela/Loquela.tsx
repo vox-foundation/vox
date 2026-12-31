@@ -821,6 +821,7 @@ export function Loquela({
       );
     });
   }, [tierQuery, liveSearchTiers, runtimeTiers]);
+  const postureLevel = CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch;
   const triggerLabel = isRoutingTierId(tierObj.id)
     ? tierObj.label.split(' · ')[0]
     : shortModelLabel(tierObj.id);
@@ -1621,7 +1622,7 @@ export function Loquela({
                 data-cv-popover-trigger="loquela-posture"
                 data-loquela-toolbar-item="true"
                 aria-expanded={postureOpen}
-                aria-label={`${CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch} · ${control.risk}: Execution posture and routing settings`}
+                aria-label={`${postureLevel} · ${control.risk}: Execution posture and routing settings`}
                 onClick={() => {
                   setPostureOpen((o) => !o);
                   setTierOpen(false);
@@ -1637,7 +1638,7 @@ export function Loquela({
               >
                 <Icon.bolt className="size-3 text-brass shrink-0" aria-hidden="true" />
                 <span>
-                  <span className="@max-[460px]:hidden">{CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch}</span>
+                  <span className="@max-[460px]:hidden">{postureLevel}</span>
                   <span className="@max-[720px]:hidden"> · {control.risk}</span>
                 </span>
                 <Icon.chevR className="size-2.5 rotate-90 text-brass shrink-0" aria-hidden="true" />
