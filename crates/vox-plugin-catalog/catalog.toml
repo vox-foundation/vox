@@ -412,7 +412,7 @@ bundle-path = "assets/skills/mcp-builder"
 
 [[skill-bundle]]
 id = "skill-creator"
-description = "Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, ru..."
+description = "Write new skills and improve existing ones. Use when users want to create a skill from scratch, turn a workflow into a skill, or edit an existing skill, including its descripti..."
 status = "stable"
 license = "Apache-2.0"
 source = "https://github.com/anthropics/skills"

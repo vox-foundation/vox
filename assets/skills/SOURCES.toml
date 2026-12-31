@@ -6,9 +6,11 @@
 # Skills sourced from proprietary or non-redistributable upstream licenses
 # MUST NOT be added to this directory.
 #
-# Patched here: `brainstorming` (path of the visual companion, next step) and every `gsd-*` skill
-# (paths, tools and steps as Vox has them). `scripts/vendor-skills.vox` copies the upstream text
-# over them, so make these changes again after running it.
+# Patched here: `brainstorming` (path of the visual companion, next step), every `gsd-*` skill
+# (paths, tools and steps as Vox has them) and `skill-creator` (cut to the writing guide; its
+# agents, assets, eval-viewer, references and scripts folders are left out).
+# `scripts/vendor-skills.vox` copies the upstream text and folders over them, so make these
+# changes again after running it.
 
 [[source]]
 repo = "https://github.com/anthropics/skills"
