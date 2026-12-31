@@ -32,11 +32,11 @@ on:
       verify_max_claims:
         description: "Maximum claims evaluated by --verify-llm in this run"
         type: number
-        default: 40
+        default: 250
       verify_max_tokens:
         description: "Maximum estimated LLM tokens spent by --verify-llm in this run"
         type: number
-        default: 25000
+        default: 100000
 
 concurrency:
   group: docs-self-heal-single-writer
@@ -152,8 +152,8 @@ jobs:
           RAW_VERIFY_MAX_TOKENS: ${{ inputs.verify_max_tokens }}
         run: |
           set -euo pipefail
-          case "${RAW_VERIFY_MAX_CLAIMS:-}" in ''|null) VERIFY_MAX_CLAIMS=40;; *) VERIFY_MAX_CLAIMS="$RAW_VERIFY_MAX_CLAIMS";; esac
-          case "${RAW_VERIFY_MAX_TOKENS:-}" in ''|null) VERIFY_MAX_TOKENS=25000;; *) VERIFY_MAX_TOKENS="$RAW_VERIFY_MAX_TOKENS";; esac
+          case "${RAW_VERIFY_MAX_CLAIMS:-}" in ''|null) VERIFY_MAX_CLAIMS=250;; *) VERIFY_MAX_CLAIMS="$RAW_VERIFY_MAX_CLAIMS";; esac
+          case "${RAW_VERIFY_MAX_TOKENS:-}" in ''|null) VERIFY_MAX_TOKENS=100000;; *) VERIFY_MAX_TOKENS="$RAW_VERIFY_MAX_TOKENS";; esac
           if ! [[ "$VERIFY_MAX_CLAIMS" =~ ^[0-9]+$ ]]; then
             echo "::error::verify_max_claims must be a non-negative integer, got '${VERIFY_MAX_CLAIMS}'"
             exit 1
