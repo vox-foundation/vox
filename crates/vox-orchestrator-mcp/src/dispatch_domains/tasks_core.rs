@@ -19,6 +19,19 @@ use crate::{news_tools, scientia_tools};
 #[cfg(feature = "oratio-rerank")]
 use crate::{oratio_tools, speech_pipeline_tools};
 
+fn parse_strict_approval_decision(
+    decision: &str,
+) -> Result<vox_orchestrator::ApprovalOutcome, String> {
+    match decision {
+        "approve" | "approved" => Ok(vox_orchestrator::ApprovalOutcome::Approved),
+        "modify" | "modified" => Ok(vox_orchestrator::ApprovalOutcome::Modified),
+        "reject" | "rejected" => Ok(vox_orchestrator::ApprovalOutcome::Rejected),
+        other => Err(format!(
+            "unrecognized approval decision {other:?}; expected approve|approved|modify|modified|reject|rejected"
+        )),
+    }
+}
+
 pub fn handles(name: &str) -> bool {
     match name {
         "vox_visual_rag_query" => true,
@@ -131,16 +144,9 @@ pub async fn dispatch(
                 .or_else(|| args.get("decision"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let outcome = match decision {
-                "approve" | "approved" => vox_orchestrator::ApprovalOutcome::Approved,
-                "modify" | "modified" => vox_orchestrator::ApprovalOutcome::Modified,
-                "reject" | "rejected" => vox_orchestrator::ApprovalOutcome::Rejected,
-                other => {
-                    return Ok(crate::params::ToolResult::<()>::err(format!(
-                        "unrecognized approval decision {other:?}; expected approve|approved|modify|modified|reject|rejected"
-                    ))
-                    .to_json_compact());
-                }
+            let outcome = match parse_strict_approval_decision(decision) {
+                Ok(o) => o,
+                Err(msg) => return Ok(crate::params::ToolResult::<()>::err(msg).to_json_compact()),
             };
             if let Some(refusal) =
                 crate::floor_gate::refuse_agent_floor_resolution(state, approval_id, outcome)

@@ -1035,32 +1035,15 @@ pub(crate) async fn run_agent_turn_with_governance(
                 // what dispatch actually did), never from `call.arguments` alone
                 // — see `turn_event_for_result`'s doc comment for why that
                 // distinction is security-load-bearing.
-                let ev_scope = turn_events::TurnEventScope {
-                    project_id: None,
-                    repository_id: Some(state.repository.repository_id.as_str()),
-                    repo_root: Some(state.repository.root.as_path()),
-                };
                 if let Some(ev) =
                     turn_event_for_result(&call.name, &call.arguments, &content, call_succeeded)
                 {
-                    events.push(turn_events::attach_scope_and_paths_to_turn_event(
-                        ev,
-                        ev_scope,
-                        &call.arguments,
-                    ));
+                    events.push(ev);
                 }
                 if let Some(r) = receipt {
-                    let base = receipt_turn_event(
+                    events.push(receipt_turn_event(
                         &r,
                         state.orchestrator.verify_tool_receipt(&r.receipt_id),
-                    );
-                    events.push(turn_events::enrich_receipt_turn_event_with_scope(
-                        base,
-                        ev_scope,
-                        &call.arguments,
-                        &content,
-                        call_succeeded,
-                        None,
                     ));
                 }
 
