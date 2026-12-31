@@ -6,26 +6,18 @@
 # Skills sourced from proprietary or non-redistributable upstream licenses
 # MUST NOT be added to this directory.
 #
-# Patched here: `brainstorming` (path of the visual companion) and `gsd-discuss-phase` (name of
-# the text search tool). `scripts/vendor-skills.vox` copies the upstream text over them, so make
-# these changes again after running it.
+# Patched here: `brainstorming` (path of the visual companion, next step) and `gsd-discuss-phase`
+# (name of the text search tool). `scripts/vendor-skills.vox` copies the upstream text over them,
+# so make these changes again after running it.
 
 [[source]]
 repo = "https://github.com/anthropics/skills"
 license = "Apache-2.0"
 pin = "b29e7cf65e5cb78a5ac33d582270551bc74a14eb"
 skills = [
-  "algorithmic-art",
-  "brand-guidelines",
-  "canvas-design",
-  "claude-api",
   "frontend-design",
-  "internal-comms",
   "mcp-builder",
   "skill-creator",
-  "slack-gif-creator",
-  "theme-factory",
-  "web-artifacts-builder",
   "webapp-testing",
 ]
 
@@ -45,34 +37,13 @@ repo = "https://github.com/open-gsd/gsd-core"
 license = "MIT"
 pin = "v7.0-gsd-core-vox-2026-11-13"
 skills = [
-  "gsd-add-tests",
-  "gsd-audit-fix",
-  "gsd-audit-milestone",
-  "gsd-audit-uat",
-  "gsd-autonomous",
-  "gsd-capture",
-  "gsd-code-review",
   "gsd-complete-milestone",
   "gsd-debug",
   "gsd-discuss-phase",
   "gsd-execute-phase",
-  "gsd-explore",
-  "gsd-extract-learnings",
-  "gsd-fast",
   "gsd-health",
-  "gsd-map-codebase",
-  "gsd-mvp-phase",
   "gsd-new-milestone",
-  "gsd-new-project",
-  "gsd-next",
-  "gsd-pause-work",
-  "gsd-phase",
   "gsd-plan-phase",
   "gsd-progress",
-  "gsd-quick",
-  "gsd-resume-work",
-  "gsd-ship",
-  "gsd-spec-phase",
-  "gsd-validate-phase",
   "gsd-verify-work",
 ]

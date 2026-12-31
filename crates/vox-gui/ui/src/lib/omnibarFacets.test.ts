@@ -204,7 +204,7 @@ describe('buildOmnibarFacets', () => {
           hit('mcp.vox_capability_explain', 1, 0.5),
           hit('crate.vox-actor-runtime', 1, 0.4),
           hit('surface.mesh', 1, 0.3),
-          hit('skill.algorithmic-art', 2, 0.5),
+          hit('skill.frontend-design', 2, 0.5),
           hit('doc.docs/src/architecture/where-things-live.md', 1, 0.2),
         ],
         federated: [settingEntry('Max concurrent agents', 50), policyEntry('fmt.rust', 50)],
@@ -220,7 +220,7 @@ describe('buildOmnibarFacets', () => {
     expect(facetOf(facets, 'surfaces').rows.map((r) => r.activate)).toEqual([{ type: 'navigate', viewKey: 'mesh' }]);
     const commands = facetOf(facets, 'commands').rows;
     expect(commands.map((r) => r.activate.type).sort()).toEqual(['explain', 'policy', 'setting']);
-    expect(commands.find((r) => r.activate.type === 'explain')!.activate).toEqual({ type: 'explain', rowId: 'skill.algorithmic-art' });
+    expect(commands.find((r) => r.activate.type === 'explain')!.activate).toEqual({ type: 'explain', rowId: 'skill.frontend-design' });
     expect(facetOf(facets, 'docs').rows.map((r) => r.activate)).toEqual([{ type: 'doc', path: 'architecture/where-things-live.md' }]);
   });
 
@@ -231,21 +231,21 @@ describe('buildOmnibarFacets', () => {
         indexHits: [
           hit('surface.mesh'),
           hit('cli.check'),
-          hit('skill.algorithmic-art', 2, 0.5),
+          hit('skill.frontend-design', 2, 0.5),
           hit('doc.docs/src/architecture/where-things-live.md', 0),
         ],
-        federated: [surface('mesh', 'Mesh'), skillEntry('algorithmic-art', 100), docEntry(WTL_DOC, 'Where Things Live', 100)],
+        federated: [surface('mesh', 'Mesh'), skillEntry('frontend-design', 100), docEntry(WTL_DOC, 'Where Things Live', 100)],
         backendHits: [cmdHit('check')],
         manifest: [manifestRow('mesh')],
         domains: DOMAINS,
-        installedSkillNames: new Set(['algorithmic-art']),
+        installedSkillNames: new Set(['frontend-design']),
       }),
     );
     const top = facets.filter((f) => f.key !== 'onScreen');
     const rows = allRows(top);
     expect(rows.filter((r) => r.activate.type === 'navigate' && r.activate.viewKey === 'mesh')).toHaveLength(1);
-    expect(rows.filter((r) => r.label === 'algorithmic-art')).toHaveLength(1);
-    expect(rows.filter((r) => r.label === 'algorithmic-art')[0].activate.type).toBe('skill');
+    expect(rows.filter((r) => r.label === 'frontend-design')).toHaveLength(1);
+    expect(rows.filter((r) => r.label === 'frontend-design')[0].activate.type).toBe('skill');
     expect(rows.filter((r) => r.label === 'Where Things Live')).toHaveLength(1);
     expect(rows.filter((r) => r.id === 'cmd:check' || r.label === 'vox check')).toHaveLength(1);
   });

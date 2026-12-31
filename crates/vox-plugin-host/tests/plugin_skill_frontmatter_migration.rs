@@ -147,30 +147,6 @@ fn orchestrator_skill_manifest() {
 }
 
 #[test]
-fn rag_skill_manifest() {
-    let content = include_str!("../../vox-plugin-skill-rag/rag.skill.md");
-    let bundle = parse_skill_md(content).expect("parse rag.skill.md");
-    assert_eq!(bundle.manifest.name, "skill-rag");
-    assert_eq!(
-        bundle.manifest.description,
-        "Multi-modal Visual Retrieval-Augmented Generation RAG handler orchestrating queries to connected intelligent backends."
-    );
-    assert_eq!(bundle.manifest.id, "vox.rag");
-    assert_eq!(bundle.manifest.version, "0.1.0");
-    assert_eq!(bundle.manifest.author, "vox-team");
-    assert_eq!(
-        bundle.manifest.category,
-        SkillCategory::Custom("research".to_string())
-    );
-    assert_eq!(bundle.manifest.tools, vec!["vox_visual_rag_query"]);
-    assert_eq!(
-        bundle.manifest.tags,
-        vec!["rag", "visual", "vision", "image", "multimodal", "search"]
-    );
-    assert_eq!(bundle.manifest.permissions, Vec::<SkillPermission>::new());
-}
-
-#[test]
 fn testing_skill_manifest() {
     let content = include_str!("../../vox-plugin-skill-testing/testing.skill.md");
     let bundle = parse_skill_md(content).expect("parse testing.skill.md");
@@ -227,27 +203,6 @@ fn testing_validate_skill_manifest() {
             SkillPermission::ShellExec
         ]
     );
-}
-
-#[test]
-fn v0_skill_manifest() {
-    let content = include_str!("../../vox-plugin-skill-v0/v0.skill.md");
-    let bundle = parse_skill_md(content).expect("parse v0.skill.md");
-    assert_eq!(bundle.manifest.name, "skill-v0");
-    assert_eq!(
-        bundle.manifest.description,
-        "Generate React/Vox UI components from text prompts using the v0.dev API."
-    );
-    assert_eq!(bundle.manifest.id, "vox.v0");
-    assert_eq!(bundle.manifest.version, "0.1.0");
-    // No vox-author key in the source frontmatter; parser defaults to "unknown".
-    assert_eq!(bundle.manifest.author, "unknown");
-    assert_eq!(
-        bundle.manifest.category,
-        SkillCategory::Custom("UI".to_string())
-    );
-    assert_eq!(bundle.manifest.tools, vec!["vox_generate_code"]);
-    assert_eq!(bundle.manifest.permissions, vec![SkillPermission::Network]);
 }
 
 #[test]

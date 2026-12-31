@@ -39,4 +39,4 @@ Start a new milestone cycle — update PROJECT.md, scope REQUIREMENTS.md, append
 
 - All referenced artifact paths exist and parse cleanly via `vox_orchestrator::planning::gsd`.
 - Any `VoxDb` mutations persist CAS hashes via `ops_gsd` without inventing synthetic metrics.
-- **Next GSD step:** `/gsd-spec-phase <N>` or `/gsd-plan-phase <N>`
+- **Next GSD step:** `/gsd-discuss-phase <N>` or `/gsd-plan-phase <N>`

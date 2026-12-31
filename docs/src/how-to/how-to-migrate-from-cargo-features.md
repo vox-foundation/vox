@@ -28,7 +28,7 @@ optional feature is now a runtime-installable plugin.
 
 The 8 built-in agent skills moved out of the `vox-skills` crate into
 standalone plugins. Most users do not need to do anything —
-`vox bundle apply vox-fullstack` installs them all.
+`vox bundle apply vox-fullstack` installs all that remain.
 
 | Old builtin (vox-skills) | New standalone plugin |
 |---|---|
@@ -36,10 +36,10 @@ standalone plugins. Most users do not need to do anything —
 | `vox.git` | `vox plugin install skill-git` |
 | `vox.memory` | `vox plugin install skill-memory` |
 | `vox.orchestrator` | `vox plugin install skill-orchestrator` |
-| `vox.rag` | `vox plugin install skill-rag` |
+| `vox.rag` | none; it named a tool that does nothing yet |
 | `vox.testing` | `vox plugin install skill-testing` |
 | `vox.testing.validate` | `vox plugin install skill-testing-validate` |
-| `vox.v0` | `vox plugin install skill-v0` |
+| `vox.v0` | none; it was outdated |
 | `vox.populi` (part of composite) | `vox plugin install populi-mesh` |
 
 The full list of available plugins is shown by `vox plugin list`.
