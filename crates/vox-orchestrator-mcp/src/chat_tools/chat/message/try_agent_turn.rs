@@ -62,18 +62,12 @@ pub(super) async fn try_run_agent_turn(
     .await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 pub(super) async fn try_run_agent_turn_with_cv(
     state: &ServerState,
     system_prompt: &str,
     prior_conversation: Vec<vox_actor_runtime::llm::LlmChatMessage>,
     user_prompt: &str,
-    // Task 8f: the user's own message for this turn (post-`@mention`-expansion,
-    // pre-context-assembly) — used ONLY for capability-requirement inference
-    // (`McpChatModelResolution::capability_prompt`). `user_prompt` above still
-    // carries the turn-local assembled prompt (files/retrieved context) for
-    // the actual LLM call below, while `prior_conversation` carries structured
-    // prior turns for KV-cache prefix reuse (`SOTA-PROMPT-01`).
     capability_prompt: &str,
     session_id: &str,
     active_skill_id: Option<String>,
@@ -87,6 +81,106 @@ pub(super) async fn try_run_agent_turn_with_cv(
     web_evidence_supplied: bool,
     cv_policy: Option<super::super::cv_flywheel::CvFlywheelPolicy>,
     workspace_ctx: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
+) -> Option<Result<AgentTurnResult, String>> {
+    try_run_agent_turn_with_cv_and_mode(
+        state,
+        system_prompt,
+        prior_conversation,
+        user_prompt,
+        capability_prompt,
+        session_id,
+        active_skill_id,
+        has_attachment,
+        temperature,
+        top_p,
+        request_model_override,
+        tier,
+        clutch,
+        risk,
+        web_evidence_supplied,
+        cv_policy,
+        workspace_ctx,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn try_run_agent_turn_with_cv_and_mode(
+    state: &ServerState,
+    system_prompt: &str,
+    prior_conversation: Vec<vox_actor_runtime::llm::LlmChatMessage>,
+    user_prompt: &str,
+    capability_prompt: &str,
+    session_id: &str,
+    active_skill_id: Option<String>,
+    has_attachment: bool,
+    temperature: Option<f32>,
+    top_p: Option<f32>,
+    request_model_override: Option<&str>,
+    tier: Option<&str>,
+    clutch: Option<&str>,
+    risk: Option<&str>,
+    web_evidence_supplied: bool,
+    cv_policy: Option<super::super::cv_flywheel::CvFlywheelPolicy>,
+    workspace_ctx: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
+    permission_mode: Option<&str>,
+) -> Option<Result<AgentTurnResult, String>> {
+    try_run_agent_turn_with_governance(
+        state,
+        system_prompt,
+        prior_conversation,
+        user_prompt,
+        capability_prompt,
+        None,
+        session_id,
+        active_skill_id,
+        has_attachment,
+        temperature,
+        top_p,
+        request_model_override,
+        tier,
+        clutch,
+        risk,
+        web_evidence_supplied,
+        cv_policy,
+        workspace_ctx,
+        permission_mode,
+        None,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn try_run_agent_turn_with_governance(
+    state: &ServerState,
+    system_prompt: &str,
+    prior_conversation: Vec<vox_actor_runtime::llm::LlmChatMessage>,
+    user_prompt: &str,
+    // Task 8f: the user's own message for this turn (post-`@mention`-expansion,
+    // pre-context-assembly) — used ONLY for capability-requirement inference
+    // (`McpChatModelResolution::capability_prompt`). `user_prompt` above still
+    // carries the turn-local assembled prompt (files/retrieved context) for
+    // the actual LLM call below, while `prior_conversation` carries structured
+    // prior turns for KV-cache prefix reuse (`SOTA-PROMPT-01`).
+    capability_prompt: &str,
+    raw_user_prompt: Option<String>,
+    session_id: &str,
+    active_skill_id: Option<String>,
+    has_attachment: bool,
+    temperature: Option<f32>,
+    top_p: Option<f32>,
+    request_model_override: Option<&str>,
+    tier: Option<&str>,
+    clutch: Option<&str>,
+    risk: Option<&str>,
+    web_evidence_supplied: bool,
+    cv_policy: Option<super::super::cv_flywheel::CvFlywheelPolicy>,
+    workspace_ctx: Option<vox_orchestrator::mode::ResolvedWorkspaceContext>,
+    permission_mode: Option<&str>,
+    effective_oversight_policy: Option<vox_orchestrator::oversight::EffectivePolicy>,
+    json_mode: bool,
 ) -> Option<Result<AgentTurnResult, String>> {
     if has_attachment {
         return None;
@@ -389,15 +483,14 @@ pub(super) async fn try_run_agent_turn_with_cv(
     // specifically) can call back into `chat_message` -> `try_run_agent_turn` ->
     // `run_agent_turn` — a real mutual-recursion cycle the compiler must be able
     // to size, hence the heap indirection here rather than a plain `.await`.
-    match Box::pin(super::super::agent_loop::run_agent_turn_with_cv(
+    match Box::pin(super::super::agent_loop::run_agent_turn_with_governance(
         state,
         Some(session_id),
         prior_conversation,
         system_prompt.to_string(),
         user_prompt.to_string(),
-        None, // permission_mode: `ChatMessageParams` carries no transport-authenticated
-        // permission mode; `handle_tool_call_with_mode`'s fail-safe default (Ask)
-        // applies, matching every other MCP call path that doesn't have one.
+        raw_user_prompt,
+        permission_mode,
         active_skill_id,
         llm_config,
         super::super::agent_loop::DEFAULT_MAX_ITERATIONS,
@@ -409,6 +502,8 @@ pub(super) async fn try_run_agent_turn_with_cv(
         stream_tokens,
         cv_policy,
         workspace_ctx,
+        effective_oversight_policy,
+        json_mode,
     ))
     .await
     {
@@ -588,6 +683,8 @@ pub(super) async fn try_run_agent_turn_with_cv(
                 events: std::iter::once(routing_event)
                     .chain(outcome.events)
                     .collect(),
+                clarification_interrupt_debited: outcome.clarification_interrupt_debited,
+                pester_auto_replies: outcome.pester_auto_replies,
             }))
         }
         Err(e) => Some(Err(e)),

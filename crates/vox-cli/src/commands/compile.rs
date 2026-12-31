@@ -335,10 +335,11 @@ fn maybe_archive_dist_binary(args: &CompileArgs, file: &Path) -> Result<()> {
     let version = env!("CARGO_PKG_VERSION");
     let archive_base = crate::utils::release_artifacts::artifact_filename(stem, version, triple);
     let archive_path = args.out_dir.join(&archive_base);
+    let members = [(bin_path.as_path(), bin_name.as_str())];
     if crate::utils::release_artifacts::is_windows_target(triple) {
-        crate::utils::release_artifacts::package_zip(&bin_path, &archive_path, &bin_name)?;
+        crate::utils::release_artifacts::package_zip(&members, &archive_path)?;
     } else {
-        crate::utils::release_artifacts::package_tar_gz(&bin_path, &archive_path, &bin_name)?;
+        crate::utils::release_artifacts::package_tar_gz(&members, &archive_path)?;
     }
     let digest = crate::utils::release_artifacts::sha256_file(&archive_path)?;
     let chk = args.out_dir.join("checksums-compile.txt");

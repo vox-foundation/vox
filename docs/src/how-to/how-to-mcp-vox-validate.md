@@ -22,11 +22,11 @@ The Vox orchestrator exposes three MCP tools that let an AI coding assistant val
 
 The first one is the iteration-loop primitive: an assistant proposes Vox source, calls `vox_validate_source`, receives structured diagnostics with `code` and `fixes` fields, applies a fix, re-validates — without writing intermediate files.
 
-Implementation: [crates/vox-orchestrator/src/mcp_tools/code_validator.rs](../../../crates/vox-orchestrator/src/mcp_tools/code_validator.rs). Registry entry in [contracts/mcp/tool-registry.canonical.yaml](../../../contracts/mcp/tool-registry.canonical.yaml). Tools are surfaced through the stdio MCP server at [crates/vox-cli/src/commands/mcp_server/](../../../crates/vox-cli/src/commands/mcp_server/).
+Implementation: the tools live in the crate `crates/vox-orchestrator-mcp`, in [code_validator.rs](../../../crates/vox-orchestrator-mcp/src/code_validator.rs). Registry entry in [contracts/mcp/tool-registry.canonical.yaml](../../../contracts/mcp/tool-registry.canonical.yaml). Tools are surfaced through the stdio MCP server at [crates/vox-cli/src/commands/mcp_server/](../../../crates/vox-cli/src/commands/mcp_server/).
 
 ## Prerequisites
 
-- `vox` built with the orchestrator and MCP server enabled (the default workspace build).
+- `vox`. A released `vox` includes the MCP server (`vox mcp`). Tool calls also need `vox-orchestrator-d` next to `vox`, in `~/.vox/bin` or on `PATH`.
 - An MCP-aware AI client (Claude Desktop, Cursor, Continue, any other MCP host).
 - The repo path you want the assistant to validate against.
 
@@ -39,7 +39,7 @@ Edit `claude_desktop_config.json` (location: `~/Library/Application Support/Clau
   "mcpServers": {
     "vox": {
       "command": "vox",
-      "args": ["mcp-server"],
+      "args": ["mcp"],
       "cwd": "/absolute/path/to/your/vox/repo"
     }
   }
@@ -57,7 +57,7 @@ In Cursor's MCP settings (Settings → Features → MCP), add:
   "mcpServers": {
     "vox": {
       "command": "vox",
-      "args": ["mcp-server"]
+      "args": ["mcp"]
     }
   }
 }

@@ -13,16 +13,25 @@ pub struct ChannelOutcomeCounts {
 }
 
 /// Bounded gain offset in `[-0.15, +0.05]` bits. NEGATIVE = raise the ask bar (channel wastes attention).
+/// Applies gentle suppression damping when most candidates are suppressed or deferred so channels
+/// like `ChatClarification` (which rarely see explicit `Rejected`) cannot ratchet one-way positive.
 #[must_use]
 pub fn channel_gain_offset(c: ChannelOutcomeCounts) -> f64 {
     const MIN_SAMPLES: u32 = 5;
     let shown = c.accepted + c.rejected;
     if shown < MIN_SAMPLES {
+        if c.suppressed >= MIN_SAMPLES {
+            return (-0.01 * (c.suppressed as f64)).clamp(-0.08, 0.0);
+        }
         return 0.0;
     }
     let reject_rate = c.rejected as f64 / shown as f64;
     // Center at a 25% acceptable reject rate. High reject ⇒ negative offset (ask less).
-    let raw = (0.25 - reject_rate) * 0.20;
+    let mut raw = (0.25 - reject_rate) * 0.20;
+    if c.rejected == 0 && c.suppressed > c.accepted {
+        let damp = ((c.suppressed - c.accepted) as f64 * 0.01).clamp(0.0, 0.05);
+        raw -= damp;
+    }
     raw.clamp(-0.15, 0.05)
 }
 
@@ -262,11 +271,21 @@ pub fn aggregate_events(
     map
 }
 
-fn interruption_channel_for_surface(surface: &str) -> InterruptionChannel {
+/// Map real recorded surface strings to their canonical [`InterruptionChannel`].
+/// Returns `None` for unknown or legacy strings so they never pollute or overwrite known channels.
+#[must_use]
+pub fn try_interruption_channel_for_surface(surface: &str) -> Option<InterruptionChannel> {
     match surface {
-        "vox_plan" | "vox_replan" | "vox_plan_status" => InterruptionChannel::PlanReview,
-        "vox_inline_edit" | "vox_ghost_text" => InterruptionChannel::InlineAssist,
-        _ => InterruptionChannel::ChatClarification,
+        "vox_plan" | "vox_replan" | "vox_plan_status" => Some(InterruptionChannel::PlanReview),
+        "vox_submit_task" => Some(InterruptionChannel::TaskSubmit),
+        "a2a_send" | "a2a_broadcast" | "vox_ask_agent" => Some(InterruptionChannel::A2AEscalation),
+        "vox_inline_edit" | "vox_ghost_text" => Some(InterruptionChannel::InlineAssist),
+        "vox_chat_message"
+        | "mcp_chat"
+        | "vox_questioning_submit_answer"
+        | "vox_ask_clarification"
+        | "clarification" => Some(InterruptionChannel::ChatClarification),
+        _ => None,
     }
 }
 
@@ -280,28 +299,51 @@ pub fn recalibrate(
     apply_learned_offsets(base, &aggregate_events(events))
 }
 
-/// Produce a calibrated config by overwriting the four channel gain-offset fields from learned
-/// per-channel counts. The HashMap keys are the REAL surface strings recorded in
-/// `AttentionEvent.channel` (e.g. "vox_plan", "vox_inline_edit", "vox_ghost_text", the chat
-/// surface) — NOT synthetic labels. We map them to channels via the existing
-/// `interruption_channel_for_surface` helper to avoid string drift (DRY/SSOT).
+fn channel_sort_key(ch: InterruptionChannel) -> u8 {
+    match ch {
+        InterruptionChannel::PlanReview => 0,
+        InterruptionChannel::TaskSubmit => 1,
+        InterruptionChannel::A2AEscalation => 2,
+        InterruptionChannel::InlineAssist => 3,
+        InterruptionChannel::ChatClarification => 4,
+        InterruptionChannel::Other => 5,
+    }
+}
+
+/// Produce a calibrated config by **deterministically pooling** counts across all surfaces
+/// mapped to the same [`InterruptionChannel`] before computing `channel_gain_offset`.
 /// Non-channel fields (backlog, trust) are preserved from `base`.
 #[must_use]
 pub fn apply_learned_offsets(
     base: InterruptionCalibrationConfig,
     counts: &std::collections::HashMap<String, ChannelOutcomeCounts>,
 ) -> InterruptionCalibrationConfig {
-    let mut cfg = base;
+    let mut pooled: std::collections::BTreeMap<u8, (InterruptionChannel, ChannelOutcomeCounts)> =
+        std::collections::BTreeMap::new();
     for (surface, c) in counts {
-        let offset = channel_gain_offset(*c);
-        match interruption_channel_for_surface(surface) {
+        let Some(ch) = try_interruption_channel_for_surface(surface) else {
+            continue;
+        };
+        let entry = pooled
+            .entry(channel_sort_key(ch))
+            .or_insert_with(|| (ch, ChannelOutcomeCounts::default()));
+        entry.1.accepted = entry.1.accepted.saturating_add(c.accepted);
+        entry.1.rejected = entry.1.rejected.saturating_add(c.rejected);
+        entry.1.suppressed = entry.1.suppressed.saturating_add(c.suppressed);
+    }
+
+    let mut cfg = base;
+    for (_, (ch, total)) in pooled {
+        let offset = channel_gain_offset(total);
+        match ch {
             InterruptionChannel::PlanReview => cfg.plan_review_gain_offset_bits = offset,
             InterruptionChannel::TaskSubmit => cfg.task_submit_gain_offset_bits = offset,
             InterruptionChannel::A2AEscalation => cfg.a2a_escalation_gain_offset_bits = offset,
-            InterruptionChannel::InlineAssist | InterruptionChannel::ChatClarification => {
-                cfg.inline_assist_gain_offset_bits = offset
+            InterruptionChannel::InlineAssist => cfg.inline_assist_gain_offset_bits = offset,
+            InterruptionChannel::ChatClarification => {
+                cfg.chat_clarification_gain_offset_bits = offset
             }
-            _ => {}
+            InterruptionChannel::Other => {}
         }
     }
     cfg
@@ -381,5 +423,58 @@ mod close_loop_tests {
             cfg.backlog_cost_penalty_per_item,
             InterruptionCalibrationConfig::default().backlog_cost_penalty_per_item
         );
+    }
+
+    #[test]
+    fn apply_learned_offsets_pools_multi_surface_channels_deterministically() {
+        let mut counts = std::collections::HashMap::new();
+        counts.insert(
+            "a2a_send".to_string(),
+            ChannelOutcomeCounts {
+                accepted: 1,
+                rejected: 9,
+                suppressed: 0,
+            },
+        );
+        // Below MIN_SAMPLES on its own: must NOT wipe out a2a_send's learned negative offset.
+        counts.insert(
+            "vox_ask_agent".to_string(),
+            ChannelOutcomeCounts {
+                accepted: 1,
+                rejected: 0,
+                suppressed: 0,
+            },
+        );
+        counts.insert(
+            "vox_submit_task".to_string(),
+            ChannelOutcomeCounts {
+                accepted: 0,
+                rejected: 6,
+                suppressed: 0,
+            },
+        );
+        // Unknown label must not pollute ChatClarification.
+        counts.insert(
+            "bogus_surface".to_string(),
+            ChannelOutcomeCounts {
+                accepted: 0,
+                rejected: 50,
+                suppressed: 0,
+            },
+        );
+        // Heavy suppression dampens ChatClarification even with zero explicit rejections.
+        counts.insert(
+            "vox_chat_message".to_string(),
+            ChannelOutcomeCounts {
+                accepted: 0,
+                rejected: 0,
+                suppressed: 6,
+            },
+        );
+        let cfg = apply_learned_offsets(InterruptionCalibrationConfig::default(), &counts);
+        assert!(cfg.a2a_escalation_gain_offset_bits < 0.0);
+        assert!(cfg.task_submit_gain_offset_bits < 0.0);
+        assert!(cfg.chat_clarification_gain_offset_bits < 0.0);
+        assert_eq!(cfg.inline_assist_gain_offset_bits, 0.0);
     }
 }

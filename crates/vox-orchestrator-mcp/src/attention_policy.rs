@@ -17,7 +17,8 @@ fn apply_calibration(
         InterruptionChannel::TaskSubmit => cal.task_submit_gain_offset_bits,
         InterruptionChannel::A2AEscalation => cal.a2a_escalation_gain_offset_bits,
         InterruptionChannel::InlineAssist => cal.inline_assist_gain_offset_bits,
-        _ => 0.0,
+        InterruptionChannel::ChatClarification => cal.chat_clarification_gain_offset_bits,
+        InterruptionChannel::Other => 0.0,
     };
     signals.expected_information_gain_bits =
         (signals.expected_information_gain_bits + gain_offset).clamp(0.0, 1.5);
@@ -79,19 +80,23 @@ pub(crate) fn trust_for_session(state: &ServerState, session_id: Option<&str>) -
         .unwrap_or(0.3)
 }
 
-#[must_use]
-pub(crate) fn pending_backlog_for_session(state: &ServerState, session_id: Option<&str>) -> u32 {
+/// Async backlog lookup safe on both multi-thread and current-thread Tokio runtimes.
+pub(crate) async fn pending_backlog_for_session_async(
+    state: &ServerState,
+    session_id: Option<&str>,
+) -> u32 {
+    let feedback_backlog = state.feedback().open_needs_you().len() as u32;
     let Some(db) = state.db.as_ref() else {
-        return 0;
+        return feedback_backlog;
     };
-    let Some(sid) = session_id else {
-        return 0;
+    let Some(sid) = session_id.map(str::trim).filter(|s| !s.is_empty()) else {
+        return feedback_backlog;
     };
-    db.block_on(async {
-        db.count_pending_clarifications_for_mcp_session(sid, &state.repository.repository_id)
-            .await
-            .unwrap_or(0)
-    })
+    let db_pending = db
+        .count_pending_clarifications_for_mcp_session(sid, &state.repository.repository_id)
+        .await
+        .unwrap_or(0);
+    feedback_backlog.saturating_add(db_pending)
 }
 
 #[must_use]
@@ -224,11 +229,12 @@ pub(crate) fn evaluate_with_state(
 ) -> InterruptionDecision {
     let cal = state.orchestrator.interruption_calibration();
     let calibrated = apply_calibration(signals.clone(), &cal);
+    let (attention_enabled, attention_alert_threshold, _) = state.live_attention_config();
     evaluate_interruption(
         &calibrated,
         attention_snapshot,
-        state.orchestrator_config.attention_enabled,
-        state.orchestrator_config.attention_alert_threshold,
+        attention_enabled,
+        attention_alert_threshold,
     )
 }
 

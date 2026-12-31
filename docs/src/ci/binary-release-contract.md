@@ -43,12 +43,14 @@ Example: `vox-v1.2.3-x86_64-unknown-linux-gnu.tar.gz`
 
 ## Archive contents
 
-| Platform | Single entry name |
-|----------|-------------------|
-| Unix archives | `vox` (executable) |
-| Windows zip | `vox.exe` |
+| Platform | Entry names |
+|----------|-------------|
+| Unix archives | `vox` and `vox-orchestrator-d` (both executable) |
+| Windows zip | `vox.exe` and `vox-orchestrator-d.exe` |
 
-No nested directory prefix inside the archive for the executable entry.
+No nested directory prefix inside the archive for the executable entries. `vox-orchestrator-d` is the
+daemon that `vox mcp` sends tool calls to; it has no archive of its own. Installers must still accept an
+older archive that holds `vox` alone.
 
 ## Checksums
 
@@ -85,6 +87,9 @@ The profile is enforced by `shipped_build_steps_use_the_dist_profile` and
 The **basename** for `latest` must match the **actual** filename on the latest release (same tag in the name as `tag_name` on that release). Installers **must not** invent a fake `vox-latest-…` filename.
 
 ## Smoke checks
+
+`vox ci release-build` unpacks the finished `vox` archive and runs `vox` from it, including one MCP tool
+call that the packed daemon must answer. If that fails, it deletes the archive and stops.
 
 Before artifacts are uploaded from a matrix build, each platform job extracts the produced archives and runs {
 
