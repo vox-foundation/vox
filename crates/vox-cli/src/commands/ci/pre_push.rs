@@ -1270,7 +1270,7 @@ pub fn run_check_changed(
         Affected::Crates(c) => format!("{} crate(s)", c.len()),
     };
     println!(
-        "check-changed: {} changed file(s); tested here: {here}; tested by CI: {in_ci}",
+        "check-changed: {} changed file(s); tested here: {here}; tested by the PR run: {in_ci}",
         files.len()
     );
     if plan.gui_rust {

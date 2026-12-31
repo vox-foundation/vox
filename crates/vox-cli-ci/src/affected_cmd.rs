@@ -615,14 +615,19 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
     };
 
     let path_flags = crate::affected::compute_path_flags(&changed);
-    let aff = crate::affected::compute_affected(&changed, &graph.crates);
+    // Only a pull_request run passes `--narrow`; without it the wide rule applies.
+    let aff = if args.iter().any(|a| a == "--narrow") {
+        crate::affected::compute_narrow(&changed, &graph.crates)
+    } else {
+        crate::affected::compute_affected(&changed, &graph.crates)
+    };
 
-    let closure = match &aff {
+    let selected = match &aff {
         crate::affected::Affected::Crates(s) => s.clone(),
         _ => BTreeSet::new(),
     };
 
-    for c in &closure {
+    for c in &selected {
         if !valid_crate_name(c) {
             eprintln!("::error::invalid crate name in affected set: {c}");
             return 1;
@@ -630,9 +635,9 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
     }
 
     let full = matches!(aff, crate::affected::Affected::Full);
-    let list: String = closure.iter().cloned().collect::<Vec<_>>().join(" ");
+    let list: String = selected.iter().cloned().collect::<Vec<_>>().join(" ");
     let affects_compiler =
-        full || crate::affected::set_includes_compiler(&closure) || path_flags.affects_golden;
+        full || crate::affected::set_includes_compiler(&selected) || path_flags.affects_golden;
 
     let p_args = if list.is_empty() {
         String::new()
@@ -673,7 +678,7 @@ pub fn run_affected_cmd(args: &[String]) -> i32 {
         let pool: Vec<String> = if full {
             graph.crates.keys().cloned().collect()
         } else {
-            closure.iter().cloned().collect()
+            selected.iter().cloned().collect()
         };
         let weights: Vec<(String, u64)> = pool
             .into_iter()
@@ -760,6 +765,49 @@ mod tests {
         let all: Vec<String> =
             partition_crates(&w(&[("a", 2), ("b", 2), ("c", 2), ("d", 2)]), 3).concat();
         assert_eq!(all.len(), 4);
+    }
+
+    #[test]
+    fn affected_cmd_leaves_out_indirect_dependents_only_with_narrow() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let graph = r#"{"schema_version":1,"crates":
+            {"leaf":[],"mid":["leaf"],"top":["mid"],"vox-cli":[],"vox-cli-ci":[]}}"#;
+        std::fs::write(at("graph.json"), graph).unwrap();
+        let lines = |changed: &str, narrow: &[&str]| {
+            std::fs::write(at("changed.txt"), changed).unwrap();
+            let _ = std::fs::remove_file(at("out.txt"));
+            let mut args = vec!["--changed".to_string(), at("changed.txt")];
+            args.extend(["--graph".into(), at("graph.json")]);
+            args.extend(["--github-output".into(), at("out.txt")]);
+            args.extend(["--shards".into(), "1".into()]);
+            args.extend(narrow.iter().map(|a| a.to_string()));
+            assert_eq!(run_affected_cmd(&args), 0);
+            let text = std::fs::read_to_string(at("out.txt")).unwrap();
+            let line = |key: &str| {
+                let found = text.lines().find_map(|l| l.strip_prefix(key));
+                found.unwrap_or_else(|| panic!("no {key}")).to_string()
+            };
+            [
+                line("full="),
+                line("affected_p_args="),
+                line("shard_1_p_args="),
+            ]
+        };
+        let some = |crates: &str| ["false", crates, crates].map(String::from);
+        let leaf = "crates/leaf/src/lib.rs";
+        assert_eq!(lines(leaf, &[]), some("-p leaf -p mid -p top"));
+        assert_eq!(lines(leaf, &["--narrow"]), some("-p leaf -p mid"));
+
+        // A file with readers: they run under both rules.
+        for narrow in [&[][..], &["--narrow"]] {
+            let got = lines("contracts/cli/command-registry.yaml", narrow);
+            assert!(got[1].contains("-p vox-cli-ci"), "{narrow:?} {got:?}");
+            // Nobody knows what these touch, so both rules run everything.
+            for unknown in ["Cargo.lock", "no-such-place/a.txt", ""] {
+                assert_eq!(lines(unknown, narrow)[0], "true", "{narrow:?} {unknown}");
+            }
+        }
     }
 
     /// Runs the command as CI does. `None` leaves that input file out.

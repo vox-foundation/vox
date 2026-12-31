@@ -163,7 +163,7 @@ fn some_or_none(crates: BTreeSet<String>) -> Affected {
     }
 }
 
-/// The rule CI uses: changed crates and readers, plus everything that depends on them.
+/// The merge queue rule: changed crates and readers, plus everything that depends on them.
 pub fn compute_affected(
     changed_files: &[String],
     graph: &BTreeMap<String, Vec<String>>,
@@ -175,9 +175,8 @@ pub fn compute_affected(
     some_or_none(reverse_closure(graph, &seeds))
 }
 
-/// The narrow rule under evaluation (recorded by the shadow steps, never used to pick tests):
-/// changed crates plus their direct dependents, one hop instead of the full closure, and the
-/// readers without their dependents.
+/// The pull request rule: changed crates plus their direct dependents, one hop instead of the
+/// full closure, and the readers without their dependents. The merge queue tests the rest.
 pub fn compute_narrow(changed_files: &[String], graph: &BTreeMap<String, Vec<String>>) -> Affected {
     let Some(Touched { crates, readers }) = touched(changed_files, graph) else {
         return Affected::Full;
