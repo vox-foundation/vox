@@ -262,8 +262,6 @@ graph {
     vox_orchestrator_mcp -> vox_diagram
     node vox_cli: "vox-cli"
     vox_cli -> vox_orchestrator_mcp
-    node vox_cli_ci: "vox-cli-ci"
-    vox_cli_ci -> vox_orchestrator_mcp
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_orchestrator_mcp
     node vox_gui: "vox-gui"
@@ -280,7 +278,6 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
-| [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |

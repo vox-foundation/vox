@@ -35,6 +35,7 @@ Shared library for CLI primitives.
 |---|---|
 | `db` | dep:vox-db, dep:vox-gamify, dep:vox-repository |
 | `default` | db, orchestrator |
+| `fuzzy-search` | dep:nucleo |
 | `orchestrator` | dep:vox-orchestrator |
 
 ## Workspace Dependencies
@@ -63,6 +64,7 @@ Shared library for CLI primitives.
 | `catalog_tier` | — |
 | `cli_actions` | — |
 | `cli_args` | — |
+| `command_catalog` | — |
 | `command_contract` | — |
 | `command_registry_model` | — |
 | `contributor_mode` | — |
@@ -70,7 +72,9 @@ Shared library for CLI primitives.
 | `daemon_ipc` | — |
 | `db_types` | — |
 | `diagnostics` | — |
+| `frontend_dev` | — |
 | `fs_utils` | — |
+| `fuzzy` | — |
 | `gamify_shim` | — |
 | `market` | — |
 | `ml_cli_handshake` | — |
@@ -148,9 +152,9 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `GlobalOpts` | `pub struct GlobalOpts` | [`crates/vox-cli-core/src/lib.rs#L36-L49`](../../../crates/vox-cli-core/src/lib.rs#L36-L49) | Global flags available before every subcommand. |
-| `fn` | `init_tracing_for_cli` | `pub fn init_tracing_for_cli()` | [`crates/vox-cli-core/src/lib.rs#L52-L54`](../../../crates/vox-cli-core/src/lib.rs#L52-L54) | Initialize [`tracing`] for CLI tools. |
-| `fn` | `apply_global_opts` | `pub fn apply_global_opts(opts: &GlobalOpts)` | [`crates/vox-cli-core/src/lib.rs#L58-L62`](../../../crates/vox-cli-core/src/lib.rs#L58-L62) | Apply global opts to the environment. |
+| `struct` | `GlobalOpts` | `pub struct GlobalOpts` | [`crates/vox-cli-core/src/lib.rs#L39-L52`](../../../crates/vox-cli-core/src/lib.rs#L39-L52) | Global flags available before every subcommand. |
+| `fn` | `init_tracing_for_cli` | `pub fn init_tracing_for_cli()` | [`crates/vox-cli-core/src/lib.rs#L55-L57`](../../../crates/vox-cli-core/src/lib.rs#L55-L57) | Initialize [`tracing`] for CLI tools. |
+| `fn` | `apply_global_opts` | `pub fn apply_global_opts(opts: &GlobalOpts)` | [`crates/vox-cli-core/src/lib.rs#L61-L65`](../../../crates/vox-cli-core/src/lib.rs#L61-L65) | Apply global opts to the environment. |
 | `enum` | `artifact_policy::ArtifactClass` | `pub enum ArtifactClass` | [`crates/vox-cli-core/src/artifact_policy.rs#L5-L13`](../../../crates/vox-cli-core/src/artifact_policy.rs#L5-L13) | — |
 | `enum` | `artifact_policy::TargetLane` | `pub enum TargetLane` | [`crates/vox-cli-core/src/artifact_policy.rs#L16-L22`](../../../crates/vox-cli-core/src/artifact_policy.rs#L16-L22) | — |
 | `fn` | `artifact_policy::canonical_workspace_target` | `pub fn canonical_workspace_target(root: &Path) -> PathBuf` | [`crates/vox-cli-core/src/artifact_policy.rs#L24-L28`](../../../crates/vox-cli-core/src/artifact_policy.rs#L24-L28) | — |
@@ -189,8 +193,8 @@ graph {
 | `enum` | `cli_args::BundleMode` | `pub enum BundleMode` | [`crates/vox-cli-core/src/cli_args.rs#L18-L24`](../../../crates/vox-cli-core/src/cli_args.rs#L18-L24) | Bundling mode: `app` (web + backend) or `script` (binary only). |
 | `enum` | `cli_args::CompileKind` | `pub enum CompileKind` | [`crates/vox-cli-core/src/cli_args.rs#L29-L45`](../../../crates/vox-cli-core/src/cli_args.rs#L29-L45) | `vox compile --target …` packaging lane. |
 | `enum` | `cli_args::UpgradeLane` | `pub enum UpgradeLane` | [`crates/vox-cli-core/src/cli_args.rs#L49-L55`](../../../crates/vox-cli-core/src/cli_args.rs#L49-L55) | `vox upgrade` lane: release binary vs local repository checkout. |
-| `fn` | `command_contract::merged_feature_gate_from_vox_cli_ops` | `pub fn merged_feature_gate_from_vox_cli_ops(` | [`crates/vox-cli-core/src/command_contract.rs#L30`](../../../crates/vox-cli-core/src/command_contract.rs#L30) | Merge `feature_gate` from all **`vox-cli`** registry rows sharing this path (stable dedupe). |
-| `fn` | `command_contract::merged_feature_gate` | `pub fn merged_feature_gate(path: &[String]) -> Option<String>` | [`crates/vox-cli-core/src/command_contract.rs#L64-L66`](../../../crates/vox-cli-core/src/command_contract.rs#L64-L66) | Merge `feature_gate` from all registry rows sharing this path (stable dedupe). |
-| `fn` | `command_contract::catalog_source_group` | `pub fn catalog_source_group(path: &[String]) -> String` | [`crates/vox-cli-core/src/command_contract.rs#L126-L134`](../../../crates/vox-cli-core/src/command_contract.rs#L126-L134) | `source_group` for `vox commands` JSON/text (registry-first, then heuristic). |
-| `fn` | `command_contract::fallback_source_group` | `pub fn fallback_source_group(path: &[String]) -> String` | [`crates/vox-cli-core/src/command_contract.rs#L150-L177`](../../../crates/vox-cli-core/src/command_contract.rs#L150-L177) | When no registry row matches this exact path (e.g. `fabrica build` shim), infer lane from the first segment. |
+| `enum` | `command_catalog::CatalogFormat` | `pub enum CatalogFormat` | [`crates/vox-cli-core/src/command_catalog/mod.rs#L18-L21`](../../../crates/vox-cli-core/src/command_catalog/mod.rs#L18-L21) | — |
+| `enum` | `command_catalog::ArgValueKind` | `pub enum ArgValueKind` | [`crates/vox-cli-core/src/command_catalog/mod.rs#L26-L33`](../../../crates/vox-cli-core/src/command_catalog/mod.rs#L26-L33) | Typed argument kind for GUI form generation, derived from the clap action. |
+| `struct` | `command_catalog::CommandCatalogArgument` | `pub struct CommandCatalogArgument` | [`crates/vox-cli-core/src/command_catalog/mod.rs#L36-L51`](../../../crates/vox-cli-core/src/command_catalog/mod.rs#L36-L51) | — |
+| `enum` | `command_catalog::ExecutionProfile` | `pub enum ExecutionProfile` | [`crates/vox-cli-core/src/command_catalog/mod.rs#L56-L65`](../../../crates/vox-cli-core/src/command_catalog/mod.rs#L56-L65) | Execution safety profile for GUI form execution (`execute_command` awaits `.output().await`). |
 

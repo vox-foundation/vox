@@ -131,7 +131,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | Crate | One-line scope |
 |---|---|
 | [`vox-actor-runtime`](../../../crates/vox-actor-runtime/) | Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives. |
-| [`vox-cli-core`](../../../crates/vox-cli-core/) | Shared internals for the vox CLI binary (argv parsing helpers, exit-code policy). |
+| [`vox-cli-core`](../../../crates/vox-cli-core/) | Shared CLI primitives consumed by `vox-cli` and `vox-gui`: argv/exit-code helpers, embedded command catalog snapshot & D-03 consent gate, fuzzy matcher, and dev Vite guard. |
 | [`vox-code-audit`](../../../crates/vox-code-audit/) | AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations. |
 | [`vox-drift-check`](../../../crates/vox-drift-check/) | Workspace drift and pattern-repetition linter (multi-language: Rust, TypeScript, Vox). |
 | [`vox-codegen`](../../../crates/vox-codegen/) | Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler. |
@@ -207,7 +207,7 @@ Workspace total (excluding `workspace-hack`): **123 crates** across 6 layers (`L
 | [`vox-cli-tests`](../../../crates/vox-cli-tests/) | End-to-end `vox build`/`vox new` CLI integration harness (test-only L5; assert_cmd subprocess + tsc/cargo check). |
 | [`vox-integration-tests`](../../../crates/vox-integration-tests/) | Cross-crate integration test harness (test-only L5). |
 | [`vox-orchestrator-d`](../../../crates/vox-orchestrator-d/) | Vox orchestrator daemon binary. Extracted from vox-orchestrator in 2026-05-08 reorg Phase 4. |
-| [`vox-gui`](../../../crates/vox-gui/) | Tauri desktop shell; depends on vox-cli / vox-orchestrator. |
+| [`vox-gui`](../../../crates/vox-gui/) | Tauri desktop shell; depends on vox-cli-core / vox-orchestrator. |
 | Axis Drive (`vox gui drive`) | Dedicated debug Axis + loopback drive bus. Contract [`contracts/gui/axis-drive.v1.yaml`](../../../contracts/gui/axis-drive.v1.yaml); Rust `crates/vox-gui/src/drive/`; CLI `crates/vox-cli/src/commands/gui/`; host `crates/vox-gui/ui/src/components/drive/AxisDriveHost.tsx`. Not Drive Console. |
 | Remote Axis (GUI ↔ `vox serve`) | `Backend`/`BackendState`, `GatewayClient`, TOFU pin, invoke gate in `crates/vox-gui/src/remote/`; commands `crates/vox-gui/src/commands/axis_remote.rs`; manifest [`contracts/gui/command-backends.v1.yaml`](../../../contracts/gui/command-backends.v1.yaml) (CI: `vox ci gui-catalog-parity`); UI `hooks/useBackendStatus.tsx`, `components/layout/SurfaceUnavailable.tsx`, Settings → Server. |
 | [`vox-audit`](../../../crates/vox-audit/) | CR-L gate runner binary (`vox audit <thing>`); implements the JSON report shape from `contracts/ci/vox-audit-contract.v1.yaml`. |

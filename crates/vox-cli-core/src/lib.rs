@@ -11,6 +11,7 @@ pub mod build_service;
 pub mod catalog_tier;
 pub mod cli_actions;
 pub mod cli_args;
+pub mod command_catalog;
 pub mod command_contract;
 pub mod command_registry_model;
 pub mod contributor_mode;
@@ -20,7 +21,9 @@ pub mod daemon_ipc;
 pub mod db_types;
 pub mod diagnostics;
 pub use diagnostics::DoctorCheck;
+pub mod frontend_dev;
 pub mod fs_utils;
+pub mod fuzzy;
 #[cfg(feature = "db")]
 pub mod gamify_shim;
 pub mod market;

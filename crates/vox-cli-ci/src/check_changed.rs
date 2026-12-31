@@ -7,8 +7,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use anyhow::{Context, Result, bail};
-use vox_orchestrator_mcp::git_exec::{GitExec, GitExecError};
+use anyhow::{Context, Result};
 
 use crate::affected::{Affected, compute_narrow, file_to_crate};
 use crate::affected_cmd::CrateGraph;
@@ -85,21 +84,10 @@ pub fn nextest_args(crates: &[String]) -> Vec<String> {
     with_packages(&["nextest", "run"], crates, &after)
 }
 
-fn git_stdout(git: &GitExec, args: &[&str]) -> Result<String> {
-    match git.run_blocking(args) {
-        Ok(out) => Ok(out.stdout),
-        Err(GitExecError::NonZero { stderr, .. }) => {
-            bail!("{stderr}");
-        }
-        Err(err) => Err(err.into()),
-    }
-}
-
 /// The merge-base diff plus uncommitted and untracked files.
 pub fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
-    let git = GitExec::new(root);
-    let mb = git_stdout(
-        &git,
+    let mb = vox_git::read_only(
+        root,
         &["-c", "core.autocrlf=false", "merge-base", "HEAD", base_ref],
     )
     .map_err(|_| {
@@ -108,8 +96,8 @@ pub fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
         )
     })?;
     let base = mb.trim().to_string();
-    let diff = git_stdout(
-        &git,
+    let diff = vox_git::read_only(
+        root,
         &[
             "-c",
             "core.autocrlf=false",
@@ -128,8 +116,8 @@ pub fn git_changed_files(root: &Path, base_ref: &str) -> Result<Vec<String>> {
         .filter(|l| !l.is_empty())
         .map(|s| s.to_string())
         .collect();
-    if let Ok(untracked) = git_stdout(
-        &git,
+    if let Ok(untracked) = vox_git::read_only(
+        root,
         &[
             "-c",
             "core.autocrlf=false",

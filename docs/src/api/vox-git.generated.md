@@ -88,8 +88,6 @@ graph {
     vox_cli_research -> vox_git
     node vox_cli_review: "vox-cli-review"
     vox_cli_review -> vox_git
-    node vox_config: "vox-config"
-    vox_config -> vox_git
     node vox_effort_audit: "vox-effort-audit"
     vox_effort_audit -> vox_git
     node vox_effort_route: "vox-effort-route"
@@ -109,7 +107,6 @@ graph {
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-cli-review`](./vox-cli-review.generated.md) | Direct workspace dependent |
-| [`vox-config`](./vox-config.generated.md) | Direct workspace dependent |
 | [`vox-effort-audit`](./vox-effort-audit.generated.md) | Direct workspace dependent |
 | [`vox-effort-route`](./vox-effort-route.generated.md) | Direct workspace dependent |
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
@@ -141,8 +138,10 @@ graph {
 | `fn` | `object::summary` | `pub fn summary(&self) -> &str` | [`crates/vox-git/src/object.rs#L75-L77`](../../../crates/vox-git/src/object.rs#L75-L77) | One-line summary (first line of message). |
 | `fn` | `object::is_merge` | `pub fn is_merge(&self) -> bool` | [`crates/vox-git/src/object.rs#L80-L82`](../../../crates/vox-git/src/object.rs#L80-L82) | True if this is a merge commit (>1 parent). |
 | `struct` | `object::TreeEntry` | `pub struct TreeEntry` | [`crates/vox-git/src/object.rs#L87-L96`](../../../crates/vox-git/src/object.rs#L87-L96) | A Git tree entry. |
-| `enum` | `read_cmd::GitReadError` | `pub enum GitReadError` | [`crates/vox-git/src/read_cmd.rs#L27-L42`](../../../crates/vox-git/src/read_cmd.rs#L27-L42) | Failure modes for [`read_only`]. |
-| `fn` | `read_cmd::read_only` | `pub fn read_only(repo: &Path, args: &[&str]) -> Result<String, GitReadError>` | [`crates/vox-git/src/read_cmd.rs#L51-L68`](../../../crates/vox-git/src/read_cmd.rs#L51-L68) | Run `git -C <repo> <args...>` for a read-only subcommand, returning stdout (lossy UTF-8).  Rejects any subcommand not in `READ_ONLY` (defense against accidental writes). The output is byte-for-byte the stdout of the underlying `git` process, so callers feeding diffs to an LLM judge/router see identical context to a direct invocation. |
+| `enum` | `read_cmd::GitReadError` | `pub enum GitReadError` | [`crates/vox-git/src/read_cmd.rs#L28-L43`](../../../crates/vox-git/src/read_cmd.rs#L28-L43) | Failure modes for [`read_only`]. |
+| `struct` | `read_cmd::GitReadOutput` | `pub struct GitReadOutput` | [`crates/vox-git/src/read_cmd.rs#L47-L54`](../../../crates/vox-git/src/read_cmd.rs#L47-L54) | Output captured from [`read_only_raw`], including non-zero exit statuses. |
+| `fn` | `read_cmd::read_only_raw` | `pub fn read_only_raw(repo: &Path, args: &[&str]) -> Result<GitReadOutput, GitReadError>` | [`crates/vox-git/src/read_cmd.rs#L61-L80`](../../../crates/vox-git/src/read_cmd.rs#L61-L80) | Run `git -C <repo> <args...>` for a read-only subcommand, returning raw exit code, stdout, and stderr for both zero and non-zero exits.  Leading `-c <key=val>` pairs are skipped when validating the subcommand against `READ_ONLY`, while the full `args` slice is passed to `git`. |
+| `fn` | `read_cmd::read_only` | `pub fn read_only(repo: &Path, args: &[&str]) -> Result<String, GitReadError>` | [`crates/vox-git/src/read_cmd.rs#L89-L98`](../../../crates/vox-git/src/read_cmd.rs#L89-L98) | Run `git -C <repo> <args...>` for a read-only subcommand, returning stdout (lossy UTF-8).  Rejects any subcommand not in `READ_ONLY` (defense against accidental writes). The output is byte-for-byte the stdout of the underlying `git` process, so callers feeding diffs to an LLM judge/router see identical context to a direct invocation. |
 | `struct` | `refs::RefName` | `pub struct RefName(pub String)` | [`crates/vox-git/src/refs.rs#L11`](../../../crates/vox-git/src/refs.rs#L11) | A fully-qualified Git ref name (e.g., `refs/heads/main`). |
 | `fn` | `refs::new` | `pub fn new(name: impl Into<String>) -> Self` | [`crates/vox-git/src/refs.rs#L15-L17`](../../../crates/vox-git/src/refs.rs#L15-L17) | Create from a string. |
 | `fn` | `refs::branch` | `pub fn branch(name: &str) -> Self` | [`crates/vox-git/src/refs.rs#L20-L22`](../../../crates/vox-git/src/refs.rs#L20-L22) | `refs/heads/<branch>` shortcut. |

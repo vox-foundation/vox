@@ -1,5 +1,5 @@
 use serde::Serialize;
-use vox_cli::command_registry_model::RegistryFile;
+use vox_cli_core::command_registry_model::RegistryFile;
 
 #[derive(Serialize)]
 pub struct CommandMetadata {

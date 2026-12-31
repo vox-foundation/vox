@@ -43,7 +43,6 @@ Precedence: CLI args > env > config file > defaults.
 | Dependency | Kind |
 |---|---|
 | [`vox-config-derive`](./vox-config-derive.generated.md) | Normal |
-| [`vox-git`](./vox-git.generated.md) | Normal |
 | [`vox-llm-config`](./vox-llm-config.generated.md) | Normal |
 | [`vox-llm-egress`](./vox-llm-egress.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
@@ -103,8 +102,6 @@ graph {
     node vox_config: "vox-config"
     node vox_config_derive: "vox-config-derive"
     vox_config -> vox_config_derive
-    node vox_git: "vox-git"
-    vox_config -> vox_git
     node vox_llm_config: "vox-llm-config"
     vox_config -> vox_llm_config
     node vox_llm_egress: "vox-llm-egress"

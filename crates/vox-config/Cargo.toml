@@ -25,7 +25,6 @@ vox-config-derive = { workspace = true }
 vox-llm-config = { workspace = true }
 vox-llm-egress = { workspace = true, optional = true }
 vox-telemetry  = { workspace = true }
-vox-git        = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 serde_yaml = { workspace = true }
 dirs = { workspace = true }

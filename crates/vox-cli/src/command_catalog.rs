@@ -1,133 +1,18 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use clap::{Command, CommandFactory, ValueEnum};
-use serde::Serialize;
+use clap::{Command, CommandFactory};
 
 use crate::command_contract;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
-pub enum CatalogFormat {
-    Text,
-    Json,
-}
-
-pub use vox_cli_core::catalog_tier::{CatalogTier, tier_for_path};
-
-/// Typed argument kind for GUI form generation, derived from the clap action.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ArgValueKind {
-    /// Boolean flag (clap `SetTrue`/`SetFalse`) — presence-only, no value.
-    Flag,
-    /// Takes one or more values (clap `Set`/`Append`).
-    Value,
-    /// Repeatable counter (clap `Count`), e.g. `-vvv`.
-    Count,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct CommandCatalogArgument {
-    pub name: String,
-    pub short: Option<char>,
-    pub long: Option<String>,
-    pub help: Option<String>,
-    pub required: bool,
-    pub takes_value: bool,
-    /// Typed argument kind for GUI form generation (flag vs value vs count).
-    pub value_kind: ArgValueKind,
-    /// Enumerated accepted values (clap `value_enum` / possible values); empty when unconstrained.
-    #[serde(default)]
-    pub possible_values: Vec<String>,
-    /// Default values clap applies when the argument is omitted; empty when none.
-    #[serde(default)]
-    pub default_values: Vec<String>,
-}
-
-/// Execution safety profile for GUI form execution (`execute_command` awaits `.output().await`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ExecutionProfile {
-    /// Bounded command that exits cleanly without TTY or persistent listener.
-    Oneshot,
-    /// Requires an interactive terminal / PTY (`vox term` / Scriptorium Console).
-    InteractiveTty,
-    /// Long-lived server/watcher/daemon; must use supervised IPC or terminal, never `execute_command`.
-    LongLivedDaemon,
-    /// Reads sensitive input from stdin (e.g. `vox secrets set`).
-    StdinSecret,
-}
-
-/// Deterministic classifier mapping a CLI path to its [`ExecutionProfile`].
-pub fn classify_execution_profile(path: &[String]) -> ExecutionProfile {
-    let joined = path.join(" ");
-    match joined.as_str() {
-        "repl" | "term" | "shell repl" => ExecutionProfile::InteractiveTty,
-        "serve"
-        | "lsp"
-        | "mcp"
-        | "dev"
-        | "share"
-        | "mens serve"
-        | "mens watch-telemetry"
-        | "mens watch"
-        | "populi serve"
-        | "populi node"
-        | "orchestrator serve" => ExecutionProfile::LongLivedDaemon,
-        "secrets set" => ExecutionProfile::StdinSecret,
-        _ => ExecutionProfile::Oneshot,
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct CommandCatalogEntry {
-    pub path: Vec<String>,
-    pub command: String,
-    pub about: String,
-    pub aliases: Vec<String>,
-    pub has_subcommands: bool,
-    pub compiled_in: bool,
-    pub source_group: String,
-    pub feature_gate: Option<String>,
-    pub tier: CatalogTier,
-    pub execution_profile: ExecutionProfile,
-    /// Transport-independent capability id (`cli.*`) when `contracts/capability` loads.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub capability_id: Option<String>,
-    #[serde(default)]
-    pub arguments: Vec<CommandCatalogArgument>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct CommandCatalog {
-    pub generated_from: String,
-    pub entries: Vec<CommandCatalogEntry>,
-}
-
-/// Top-level command groups that exist only behind a compile-time feature gate and are therefore
-/// absent from a default (non-`dei`) binary's clap command tree.
-///
-/// `build_catalog()` reflects over `VoxCliRoot::command()`, which is built at compile time, so
-/// `#[cfg(feature = "dei")]` clap variants (`crates/vox-cli/src/lib.rs`) are invisible to any
-/// consumer derived from the catalog (e.g. the GUI surface-registry gate). Callers that must
-/// reason about the *full* command surface — not just what this build compiled in — should union
-/// these `(group, feature)` pairs with the compiled groups.
-///
-/// Returns `(group_name, feature_flag)` pairs. The names are the clap-derived (lowercased)
-/// top-level command names.
-pub fn feature_gated_group_names() -> Vec<(&'static str, &'static str)> {
-    // Hand-listed: these are `#[cfg(feature = "dei")]` top-level variants in `lib.rs`. They are
-    // not enumerated as top-level rows in the command registry (only `dei` itself is), so we can't
-    // derive the full set from `command_contract::merged_feature_gate`. The
-    // `feature_gated_group_names_are_real_commands` test pins them to actual clap variants when
-    // the `dei` feature is compiled in, guarding against drift.
-    vec![
-        ("dei", "dei"),
-        ("visus", "dei"),
-        ("safety", "dei"),
-        ("attention", "dei"),
-    ]
-}
+pub use vox_cli_core::command_catalog::{
+    ArgValueKind, CONFIRMATION_REQUIRED_PREFIX, CatalogFormat, CatalogTier, CommandCatalog,
+    CommandCatalogArgument, CommandCatalogEntry, CommandCatalogSnapshot, DestructiveCliRow,
+    ExecutionProfile, GATED_ALIAS_SUPPLEMENT, SearchOutput, SearchResult, UNRESOLVED_ALIAS_ID,
+    classify_execution_profile, feature_gated_group_names, form_argv, render_nushell_completions,
+    render_search_results, render_text, search_entries, search_entries_scored, select_entries,
+    tier_for_path,
+};
 
 pub fn build_catalog() -> CommandCatalog {
     let root = crate::VoxCliRoot::command();
@@ -177,259 +62,35 @@ fn apply_capability_ids(entries: &mut [CommandCatalogEntry], repo_root: &Path) {
     }
 }
 
-pub fn render_text(entries: &[CommandCatalogEntry]) -> String {
-    let mut out = String::new();
-    out.push_str("Vox command catalog (clap-derived)\n");
-    out.push_str("Command | Tier | Description\n");
-    out.push_str("------- | ---- | -----------\n");
-    for e in entries {
-        let tier = match e.tier {
-            CatalogTier::Recommended => "recommended",
-            CatalogTier::Advanced => "advanced",
-            CatalogTier::FeatureGated => "feature_gated",
-        };
-        out.push_str(&format!(
-            "{} | {} | {}\n",
-            e.command,
-            tier,
-            sanitize_about(&e.about)
-        ));
+/// Build the full snapshot (live catalog + alias table + destructive CLI rows)
+/// embedded in `vox-cli-core/src/command_catalog/command-catalog.v1.json`.
+pub fn build_live_snapshot() -> CommandCatalogSnapshot {
+    let catalog = build_catalog();
+    let mut aliases = BTreeMap::new();
+    for (path, mut alts) in build_alias_table() {
+        alts.sort();
+        alts.dedup();
+        aliases.insert(path.join(" "), alts);
     }
-    out
-}
-
-/// Renders dynamic Nushell completion signatures (`extern "vox" [...]` and `extern "vox <subcommand>" [...]`).
-pub fn render_nushell_completions(catalog: &CommandCatalog) -> String {
-    let mut out = String::new();
-    out.push_str("# Nushell completions for vox\n");
-    out.push_str("# Generated dynamically by vox completions nushell\n\n");
-
-    // Root command declaration
-    out.push_str("extern \"vox\" [\n");
-    out.push_str("    --help(-h) # Display help for vox\n");
-    out.push_str("    --version(-V) # Display version for vox\n");
-    out.push_str("]\n\n");
-
-    for entry in &catalog.entries {
-        if !entry.compiled_in {
-            continue;
-        }
-        let full_cmd = format!("vox {}", entry.path.join(" "));
-        if !entry.about.is_empty() {
-            out.push_str(&format!("# {}\n", entry.about.replace('\n', " ").trim()));
-        }
-        out.push_str(&format!("extern \"{}\" [\n", full_cmd));
-
-        let mut has_help = false;
-        for arg in &entry.arguments {
-            if arg.name == "help" || arg.long.as_deref() == Some("help") {
-                has_help = true;
-            }
-
-            let mut line = String::from("    ");
-            if let Some(long) = &arg.long {
-                line.push_str(&format!("--{}", long));
-                if let Some(short) = arg.short {
-                    line.push_str(&format!("(-{})", short));
-                }
-                if arg.takes_value {
-                    line.push_str(": string");
-                }
-            } else {
-                let safe_name = arg.name.to_lowercase().replace('-', "_");
-                line.push_str(&safe_name);
-                if !arg.required {
-                    line.push('?');
-                }
-                line.push_str(": string");
-            }
-
-            if let Some(help) = &arg.help {
-                line.push_str(&format!(" # {}", help.replace('\n', " ").trim()));
-            }
-            line.push('\n');
-            out.push_str(&line);
-        }
-
-        if !has_help {
-            out.push_str("    --help(-h) # Display help\n");
-        }
-
-        out.push_str("]\n\n");
-    }
-
-    out
-}
-
-pub fn select_entries(
-    all_entries: Vec<CommandCatalogEntry>,
-    recommended_only: bool,
-    include_nested: bool,
-) -> Vec<CommandCatalogEntry> {
-    all_entries
-        .into_iter()
-        .filter(|e| include_nested || e.path.len() == 1)
-        .filter(|e| !recommended_only || e.tier == CatalogTier::Recommended)
-        .collect()
-}
-
-/// Filter and rank `entries` by fuzzy match against `pattern`.
-///
-/// Matches against the command path joined as a string (e.g. `"vox shell check"`)
-/// and the `about` description.  Returns entries sorted by descending score with
-/// zero-score (no match) entries excluded.
-///
-/// When the `fuzzy-search` feature is disabled, falls back to a case-insensitive
-/// substring filter so call-sites work unconditionally.
-/// Build the single searchable string for an entry.
-/// Includes command path, all aliases, and the about text so that e.g.
-/// searching `"fab"` surfaces `vox fabrica` (alias: `fab`).
-#[cfg(feature = "fuzzy-search")]
-fn entry_search_key(e: &CommandCatalogEntry) -> String {
-    if e.aliases.is_empty() {
-        format!("{} — {}", e.command, e.about)
-    } else {
-        format!("{} ({}) — {}", e.command, e.aliases.join(", "), e.about)
-    }
-}
-
-/// Filter and rank `entries` by fuzzy match against `pattern`.
-///
-/// Candidates are built from `command`, all `aliases`, and `about` so that
-/// alias-only matches (e.g. `"fab"` → `vox fabrica`) are surfaced.
-/// Returns entries sorted by descending score; zero-score entries excluded.
-///
-/// Falls back to case-insensitive substring filter when `fuzzy-search` is disabled.
-pub fn search_entries(
-    entries: Vec<CommandCatalogEntry>,
-    pattern: &str,
-) -> Vec<CommandCatalogEntry> {
-    search_entries_scored(entries, pattern)
-        .into_iter()
-        .map(|s| s.entry)
-        .collect()
-}
-
-/// A search hit carrying both the matched entry and its match score.
-///
-/// `score` is non-zero when the `fuzzy-search` feature is enabled (nucleo
-/// score; higher = better match) and `0` for the substring-fallback path
-/// (where ordering is preserved from the input).
-#[derive(Debug, Clone, Serialize)]
-pub struct SearchResult {
-    pub entry: CommandCatalogEntry,
-    pub score: u32,
-    /// Which field the pattern matched against ("command", "alias", or "about").
-    /// Best-effort: only populated by the substring-fallback path; the fuzzy
-    /// path scores against a concatenated key so it cannot attribute precisely.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub matched_via: Option<String>,
-}
-
-/// Same as [`search_entries`] but returns scores and match attribution for
-/// JSON output and richer rendering.
-pub fn search_entries_scored(
-    entries: Vec<CommandCatalogEntry>,
-    pattern: &str,
-) -> Vec<SearchResult> {
-    if pattern.is_empty() {
-        return entries
-            .into_iter()
-            .map(|entry| SearchResult {
-                entry,
-                score: 0,
-                matched_via: None,
+    let destructive_cli_rows = vox_capability_registry::bundled_index()
+        .rows
+        .iter()
+        .filter(|r| {
+            r.kind == vox_capability_registry::RowKind::Cli
+                && r.side_effect_class.as_deref() == Some("destructive")
+        })
+        .filter_map(|r| {
+            r.cli.as_ref().map(|c| DestructiveCliRow {
+                id: r.id.clone(),
+                path: c.path.clone(),
             })
-            .collect();
+        })
+        .collect();
+    CommandCatalogSnapshot {
+        catalog,
+        aliases,
+        destructive_cli_rows,
     }
-
-    #[cfg(feature = "fuzzy-search")]
-    {
-        let mut matcher = crate::fuzzy::FuzzyMatcher::new();
-        let candidates: Vec<String> = entries.iter().map(entry_search_key).collect();
-        matcher
-            .rank(pattern, &candidates)
-            .into_iter()
-            .map(|(idx, score)| SearchResult {
-                entry: entries[idx].clone(),
-                score,
-                matched_via: None,
-            })
-            .collect()
-    }
-
-    #[cfg(not(feature = "fuzzy-search"))]
-    {
-        let pat = pattern.to_ascii_lowercase();
-        entries
-            .into_iter()
-            .filter_map(|entry| {
-                let matched_via = if entry.command.to_ascii_lowercase().contains(&pat) {
-                    Some("command".to_owned())
-                } else if entry
-                    .aliases
-                    .iter()
-                    .any(|a| a.to_ascii_lowercase().contains(&pat))
-                {
-                    Some("alias".to_owned())
-                } else if entry.about.to_ascii_lowercase().contains(&pat) {
-                    Some("about".to_owned())
-                } else {
-                    return None;
-                };
-                Some(SearchResult {
-                    entry,
-                    score: 0,
-                    matched_via,
-                })
-            })
-            .collect()
-    }
-}
-
-/// JSON wrapper for search-mode output (richer than [`CommandCatalog`]).
-#[derive(Debug, Clone, Serialize)]
-pub struct SearchOutput {
-    pub generated_from: String,
-    pub pattern: String,
-    pub match_count: usize,
-    pub results: Vec<SearchResult>,
-}
-
-/// Render search results with alias context shown inline.
-///
-/// Differs from [`render_text`] in that the aliases column is included so users
-/// can see which alias triggered the match.
-pub fn render_search_results(entries: &[CommandCatalogEntry], pattern: &str) -> String {
-    let mut out = String::new();
-    out.push_str(&format!(
-        "Search results for {:?} ({} match{})\n",
-        pattern,
-        entries.len(),
-        if entries.len() == 1 { "" } else { "es" }
-    ));
-    out.push_str("Command | Aliases | Tier | Description\n");
-    out.push_str("------- | ------- | ---- | -----------\n");
-    for e in entries {
-        let tier = match e.tier {
-            CatalogTier::Recommended => "recommended",
-            CatalogTier::Advanced => "advanced",
-            CatalogTier::FeatureGated => "feature_gated",
-        };
-        let aliases = if e.aliases.is_empty() {
-            "-".to_owned()
-        } else {
-            e.aliases.join(", ")
-        };
-        out.push_str(&format!(
-            "{} | {} | {} | {}\n",
-            e.command,
-            aliases,
-            tier,
-            sanitize_about(&e.about)
-        ));
-    }
-    out
 }
 
 fn push_catalog_entry(cmd: &Command, path: &[String], out: &mut Vec<CommandCatalogEntry>) {
@@ -489,99 +150,6 @@ fn collect_aliases(cmd: &Command) -> Vec<String> {
     aliases.dedup();
     aliases
 }
-
-fn sanitize_about(about: &str) -> String {
-    about.replace('\n', " ").trim().to_string()
-}
-
-/// Prefix of the refusal `gate_execution` returns for a destructive invocation without consent
-/// (D-03). The TS mirror lives in `crates/vox-gui/ui/src/lib/capabilityRun.ts`; plan 06.3-09 adds
-/// a parity test that reads this literal.
-pub const CONFIRMATION_REQUIRED_PREFIX: &str = "confirmation_required: ";
-
-/// The GUI Catalog form -> CLI argv contract: `path`, then the structured `args` object
-/// (flags / `__positionals` / `__flags`), then raw `__argv` tokens (D-16: both reach the CLI).
-#[must_use]
-pub fn form_argv(path: Vec<String>, args: &serde_json::Value) -> Vec<String> {
-    use serde_json::Value;
-    let mut out = path;
-    if let Value::Object(map) = args {
-        for (k, v) in map {
-            match k.as_str() {
-                "__argv" => continue,
-                "__positionals" => {
-                    if let Value::Array(values) = v {
-                        for value in values {
-                            if let Some(s) = value.as_str() {
-                                out.push(s.to_string());
-                            } else if !value.is_null() {
-                                out.push(value.to_string());
-                            }
-                        }
-                    }
-                    continue;
-                }
-                "__flags" => {
-                    if let Value::Array(flags) = v {
-                        out.extend(
-                            flags
-                                .iter()
-                                .filter_map(Value::as_str)
-                                .map(|f| format!("--{f}")),
-                        );
-                    }
-                    continue;
-                }
-                _ => {}
-            }
-            let flag = format!("--{}", k.replace('_', "-"));
-            match v {
-                Value::Null | Value::Bool(true) => out.push(flag),
-                Value::String(s) if s.is_empty() => out.push(flag),
-                Value::String(s) => out.extend([flag, s.clone()]),
-                Value::Bool(false) => {}
-                Value::Array(items) => {
-                    for item in items {
-                        out.push(flag.clone());
-                        if let Some(s) = item.as_str() {
-                            out.push(s.to_string());
-                        } else if !item.is_null() {
-                            out.push(item.to_string());
-                        }
-                    }
-                }
-                other => out.extend([flag, other.to_string()]),
-            }
-        }
-    }
-    // D-16: raw `__argv` tokens are appended AFTER the structured args, never instead of them.
-    if let Some(argv) = args.get("__argv").and_then(Value::as_array) {
-        out.extend(
-            argv.iter()
-                .filter_map(Value::as_str)
-                .filter(|t| !t.trim().is_empty())
-                .map(str::to_string),
-        );
-    }
-    out
-}
-
-/// Id returned by the gate when the alias table could not be built: fail closed.
-pub const UNRESOLVED_ALIAS_ID: &str = "cli.unresolved";
-
-/// Aliases hidden behind a `#[cfg(feature = ...)]` variant are invisible to the compiled clap
-/// tree, but the sidecar binary may include them (e.g. `dei` -> `orchestrator`). Hand-listed;
-/// `gated_variant_aliases_in_source_are_all_known` fails when an alias in `lib.rs` / `ext.rs` is
-/// in neither the compiled tree nor this list. Entries are (canonical path, alias).
-const GATED_ALIAS_SUPPLEMENT: &[(&[&str], &str)] = &[
-    (&["recensio"], "rec"),
-    (&["gamify"], "ludus"),
-    (&["gui"], "axis"),
-    (&["bundle-app"], "bapp"),
-    (&["dei"], "orchestrator"),
-    (&["openclaw"], "oc"),
-    (&["ext", "openclaw"], "oc"),
-];
 
 /// CR-01: every clap alias in the command tree, keyed by the canonical path of the command it
 /// names, plus [`GATED_ALIAS_SUPPLEMENT`]. Built once, on a big-stack thread (clap's recursive
@@ -1170,7 +738,7 @@ mod tests {
             .expect("execute_command");
         let body = &src[start..src.find("#[cfg(test)]").expect("test module")];
         let prepare = body
-            .find("let shell_args = vox_cli::command_catalog::prepare_execution(path, &args, confirmed)?;")
+            .find("let shell_args = vox_cli_core::command_catalog::prepare_execution(path, &args, confirmed)?;")
             .expect("execute_command must bind its argv from prepare_execution(path, &args, confirmed)?");
         let spawn = body.find(".sidecar(").expect("sidecar spawn");
         assert!(
@@ -1315,6 +883,51 @@ mod tests {
                 .expect("`vox term` catalog entry must expose `--local`");
             assert!(!local_arg.takes_value);
             assert_eq!(local_arg.value_kind, ArgValueKind::Flag);
+        });
+    }
+
+    #[test]
+    fn embedded_command_catalog_matches_live_clap_and_destructive_index() {
+        run_on_big_stack(|| {
+            let live = build_live_snapshot();
+            let snap_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../vox-cli-core/src/command_catalog/command-catalog.v1.json");
+            if std::env::var_os("UPDATE_CLI_CATALOG_SNAPSHOT").is_some() {
+                let mut json = serde_json::to_string_pretty(&live).expect("serialize snapshot");
+                json.push('\n');
+                std::fs::write(&snap_path, json).expect("write command-catalog.v1.json");
+                return;
+            }
+            assert_eq!(
+                vox_cli_core::command_catalog::bundled_snapshot(),
+                &live,
+                "embedded command-catalog.v1.json drifted from live clap/destructive index; \
+                 run UPDATE_CLI_CATALOG_SNAPSHOT=1 cargo test -p vox-cli --lib \
+                 command_catalog::tests::embedded_command_catalog_matches_live_clap_and_destructive_index"
+            );
+            let table = cli_aliases().expect("alias table builds");
+            for row in vox_capability_registry::bundled_index()
+                .rows
+                .iter()
+                .filter(|r| {
+                    r.kind == vox_capability_registry::RowKind::Cli
+                        && r.side_effect_class.as_deref() == Some("destructive")
+                })
+            {
+                let Some(cli) = &row.cli else { continue };
+                for argv in spellings(&cli.path, table) {
+                    assert_eq!(
+                        vox_cli_core::command_catalog::gate_execution(&argv, None),
+                        gate_execution(&argv, None),
+                        "bundled gate diverged from live gate for {argv:?}"
+                    );
+                    assert_eq!(
+                        vox_cli_core::command_catalog::gate_execution(&argv, Some(true)),
+                        gate_execution(&argv, Some(true)),
+                        "bundled gate (confirmed) diverged from live gate for {argv:?}"
+                    );
+                }
+            }
         });
     }
 }

@@ -3,7 +3,7 @@
 //! Boots a real `ServerState` backed by an isolated `VoxDb` (`DbConfig::Memory`),
 //! exercises `/api/v2/*` HTTP gateway handlers (`api_v2_get` / `api_v2_post`),
 //! `vox_chat_session_*`, `gui_preference_*`, `SessionHost` (`LocalHost`), and
-//! `vox_cli::command_catalog::build_catalog()` without any browser mock stubs.
+//! `vox_cli_core::command_catalog::build_catalog()` without any browser mock stubs.
 
 use std::sync::Arc;
 
@@ -246,7 +246,7 @@ async fn real_backend_terminal_session_host_and_command_catalog_roundtrip() {
     host.close(&sid).expect("close session");
 
     // 2. Command Catalog (⌘K Palette + Explorer) & live read-only MCP tool execution (REAL-03)
-    let catalog = vox_cli::command_catalog::build_catalog();
+    let catalog = vox_cli_core::command_catalog::build_catalog();
     assert!(
         catalog.entries.len() > 20,
         "expected populated CLI command catalog, got {}",

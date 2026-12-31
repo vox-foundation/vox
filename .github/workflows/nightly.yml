@@ -2187,6 +2187,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace-windows
+          cache-workspace-crates: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
           # Same reasoning as the `full` job: sole writer, so a failed
           # `cargo check` must still refresh the seed.

@@ -1332,7 +1332,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
         CiCmd::PluginCatalogSync { write } => vox_cli_ci::plugin_catalog_sync::run(&root, write),
         CiCmd::PluginSkillParity { write } => vox_cli_ci::plugin_skill_parity::run(write),
         CiCmd::AgentSkillsCompliance => vox_cli_ci::agentskills_compliance::run(),
-        CiCmd::McpVoxSurfaceParity => vox_cli_ci::mcp_vox_surface_parity::run(),
+        CiCmd::McpVoxSurfaceParity => crate::commands::ci::mcp_vox_surface_parity::run(),
         CiCmd::CoolifyEval { cmd } => vox_cli_ci::coolify_eval::run(cmd).await,
         CiCmd::WatchRun {
             sha,

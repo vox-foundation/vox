@@ -46,7 +46,7 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 | `dei` | — |
 | `execution-api` | script-execution |
 | `extras-ludus` | vox-gamify, dep:vox-code-audit |
-| `fuzzy-search` | dep:nucleo |
+| `fuzzy-search` | vox-cli-core/fuzzy-search |
 | `gui` | — |
 | `heavy-retrieval` | vox-search/tantivy-lexical, vox-search/web-scrape, vox-orchestrator-mcp/web-scrape |
 | `keyring-store` | dep:keyring |
@@ -214,8 +214,6 @@ graph {
     vox_cli -> vox_code_audit
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_cli
-    node vox_gui: "vox-gui"
-    vox_gui -> vox_cli
     node vox_integration_tests: "vox-integration-tests"
     vox_integration_tests -> vox_cli
 }
@@ -226,7 +224,6 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | Direct workspace dependent |
-| [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
@@ -277,5 +274,5 @@ graph {
 | `enum` | `cli_args::UpgradeReleaseProvider` | `pub enum UpgradeReleaseProvider` | [`crates/vox-cli/src/cli_args.rs#L511-L519`](../../../crates/vox-cli/src/cli_args.rs#L511-L519) | Binary release host for `vox upgrade --source release` (`VOX_UPGRADE_PROVIDER`). |
 | `struct` | `cli_args::UpgradeToolchainArgs` | `pub struct UpgradeToolchainArgs` | [`crates/vox-cli/src/cli_args.rs#L523-L572`](../../../crates/vox-cli/src/cli_args.rs#L523-L572) | `vox upgrade` — toolchain only (never `Vox.toml` / `vox.lock`). |
 | `struct` | `cli_args::GenerateArgs` | `pub struct GenerateArgs` | [`crates/vox-cli/src/cli_args.rs#L576-L596`](../../../crates/vox-cli/src/cli_args.rs#L576-L596) | `vox generate` — generate Vox code from a natural-language prompt. |
-| `enum` | `command_catalog::CatalogFormat` | `pub enum CatalogFormat` | [`crates/vox-cli/src/command_catalog.rs#L10-L13`](../../../crates/vox-cli/src/command_catalog.rs#L10-L13) | — |
+| `fn` | `command_catalog::build_catalog` | `pub fn build_catalog() -> CommandCatalog` | [`crates/vox-cli/src/command_catalog.rs#L17-L45`](../../../crates/vox-cli/src/command_catalog.rs#L17-L45) | — |
 

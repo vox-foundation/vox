@@ -127,7 +127,7 @@ pub const ROWS: &[Row] = &[
     ("contracts/manifest", &[], &[]),
     ("contracts/market", &["vox-cli-core"], &[]),
     ("contracts/marquee", &["vox-audit"], &[]),
-    ("contracts/mcp", &["vox-cli", "vox-cli-ci", "vox-cli-research", "vox-doc-pipeline", "vox-mcp-registry", "vox-orchestrator-mcp"], &[]),
+    ("contracts/mcp", &["vox-cli", "vox-cli-research", "vox-doc-pipeline", "vox-mcp-registry", "vox-orchestrator-mcp"], &[]),
     ("contracts/mens", &["vox-cli-research", "vox-corpus", "vox-ml-cli", "vox-orchestrator-mcp", "vox-populi"], &[]),
     ("contracts/naming", &["vox-arch-check", "vox-compiler"], &[]),
     ("contracts/openclaw", &["vox-audit", "vox-cli-ci", "vox-openclaw-runtime"], &[]),
@@ -226,7 +226,7 @@ pub const ROWS: &[Row] = &[
     ("patches/qlora-rs-1.0.5", &["vox-corpus", "vox-plugin-mens-candle-core", "vox-plugin-mens-candle-cuda", "vox-plugin-mens-candle-metal", "vox-populi"], &[]),
     ("patches/webview2-com-sys-0.38.2", &[], &[]),
     ("rustfmt.toml", &["vox-cli"], &[]),
-    ("scripts", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-compiler", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-graph-reader", "vox-ml-cli", "vox-openclaw-runtime", "vox-rn-codegen", "vox-speech", "vox-terminal-core"], &["vox-codegen", "vox-gui", "vox-orchestrator-types", "vox-scientia"]), // sample paths, temp folders, and the `scripts` field of package.json
+    ("scripts", &["vox-arch-check", "vox-audit", "vox-capability-registry", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-code-audit", "vox-compiler", "vox-config", "vox-corpus", "vox-doc-inventory", "vox-doc-pipeline", "vox-graph-reader", "vox-ml-cli", "vox-openclaw-runtime", "vox-rn-codegen", "vox-speech", "vox-terminal-core"], &["vox-cli-core", "vox-codegen", "vox-gui", "vox-orchestrator-types", "vox-scientia"]), // sample paths, temp folders, and the `scripts` field of package.json
     ("tests", &["vox-arch-check", "vox-audit", "vox-cli", "vox-cli-ci", "vox-cli-research", "vox-cli-review", "vox-cli-tests", "vox-code-audit", "vox-codegen", "vox-compiler", "vox-config", "vox-corpus", "vox-diagram", "vox-doc-pipeline", "vox-drift-check", "vox-effort-audit", "vox-effort-route", "vox-eval", "vox-graph-reader", "vox-integration-tests", "vox-langtool", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-browser", "vox-populi", "vox-publisher", "vox-scientia", "vox-search"], &["vox-gui"]), // one recording, opened only when a speech model is installed, which CI does not have
     ("tools", &["vox-cli-ci", "vox-cli-research", "vox-corpus", "vox-doc-pipeline", "vox-eval", "vox-llm-egress", "vox-ml-cli", "vox-orchestrator", "vox-orchestrator-mcp", "vox-plugin-host", "vox-research-shim", "vox-scientia"], &["vox-gui"]), // a JSON field in a test
     ("tree-sitter-vox", &["vox-cli-ci", "vox-cli-review", "vox-grammar-export"], &[]),

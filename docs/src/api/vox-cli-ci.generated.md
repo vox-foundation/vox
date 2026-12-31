@@ -53,7 +53,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
-| [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
 | [`vox-plugin-catalog`](./vox-plugin-catalog.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
@@ -90,7 +89,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `gui_smoke` | — |
 | `helpers` | — |
 | `job_timings` | — |
-| `mcp_vox_surface_parity` | — |
 | `mens_scorecard` | — |
 | `overlay_parity` | — |
 | `reader_map` | — |

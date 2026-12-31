@@ -40,8 +40,8 @@
     {
       "crate": "vox-audit",
       "compile_s": 3.2,
-      "dependents": 5,
-      "blast_s": 57.0,
+      "dependents": 4,
+      "blast_s": 54.0,
       "fan_in": 2,
       "touches_90d": 19,
       "churn_compile_pain_score": 60.8
@@ -76,8 +76,8 @@
     {
       "crate": "vox-capability-registry",
       "compile_s": 0.9,
-      "dependents": 8,
-      "blast_s": 232.0,
+      "dependents": 7,
+      "blast_s": 212.0,
       "fan_in": 3,
       "touches_90d": 26,
       "churn_compile_pain_score": 23.4
@@ -85,17 +85,17 @@
     {
       "crate": "vox-cli",
       "compile_s": 47.4,
-      "dependents": 3,
-      "blast_s": 51.0,
-      "fan_in": 3,
+      "dependents": 2,
+      "blast_s": 47.0,
+      "fan_in": 2,
       "touches_90d": 735,
       "churn_compile_pain_score": 34839.0
     },
     {
       "crate": "vox-cli-ci",
       "compile_s": 19.4,
-      "dependents": 5,
-      "blast_s": 73.0,
+      "dependents": 4,
+      "blast_s": 70.0,
       "fan_in": 2,
       "touches_90d": 151,
       "churn_compile_pain_score": 2929.4
@@ -112,8 +112,8 @@
     {
       "crate": "vox-cli-research",
       "compile_s": 2.9,
-      "dependents": 4,
-      "blast_s": 53.0,
+      "dependents": 3,
+      "blast_s": 50.0,
       "fan_in": 1,
       "touches_90d": 27,
       "churn_compile_pain_score": 78.3
@@ -130,8 +130,8 @@
     {
       "crate": "vox-cli-share",
       "compile_s": 3.3,
-      "dependents": 4,
-      "blast_s": 54.0,
+      "dependents": 3,
+      "blast_s": 51.0,
       "fan_in": 1,
       "touches_90d": 5,
       "churn_compile_pain_score": 16.5
@@ -157,8 +157,8 @@
     {
       "crate": "vox-codegen",
       "compile_s": 10.9,
-      "dependents": 12,
-      "blast_s": 243.0,
+      "dependents": 11,
+      "blast_s": 224.0,
       "fan_in": 9,
       "touches_90d": 397,
       "churn_compile_pain_score": 4327.3
@@ -256,8 +256,8 @@
     {
       "crate": "vox-deploy-codegen",
       "compile_s": 0.7,
-      "dependents": 14,
-      "blast_s": 247.0,
+      "dependents": 13,
+      "blast_s": 228.0,
       "fan_in": 4,
       "touches_90d": 1,
       "churn_compile_pain_score": 0.7
@@ -274,8 +274,8 @@
     {
       "crate": "vox-doc-inventory",
       "compile_s": 1.2,
-      "dependents": 4,
-      "blast_s": 52.0,
+      "dependents": 3,
+      "blast_s": 49.0,
       "fan_in": 1,
       "touches_90d": 2,
       "churn_compile_pain_score": 2.4
@@ -292,8 +292,8 @@
     {
       "crate": "vox-drift-check",
       "compile_s": 2.9,
-      "dependents": 4,
-      "blast_s": 53.0,
+      "dependents": 3,
+      "blast_s": 50.0,
       "fan_in": 1,
       "touches_90d": 13,
       "churn_compile_pain_score": 37.7
@@ -301,8 +301,8 @@
     {
       "crate": "vox-effort-audit",
       "compile_s": 3.4,
-      "dependents": 6,
-      "blast_s": 60.0,
+      "dependents": 5,
+      "blast_s": 57.0,
       "fan_in": 3,
       "touches_90d": 4,
       "churn_compile_pain_score": 13.6
@@ -310,8 +310,8 @@
     {
       "crate": "vox-effort-route",
       "compile_s": 2.9,
-      "dependents": 5,
-      "blast_s": 56.0,
+      "dependents": 4,
+      "blast_s": 53.0,
       "fan_in": 2,
       "touches_90d": 8,
       "churn_compile_pain_score": 23.2
@@ -355,9 +355,9 @@
     {
       "crate": "vox-git",
       "compile_s": 1.1,
-      "dependents": 62,
-      "blast_s": 592.0,
-      "fan_in": 9,
+      "dependents": 10,
+      "blast_s": 80.0,
+      "fan_in": 8,
       "touches_90d": 2,
       "churn_compile_pain_score": 2.2
     },
@@ -499,8 +499,8 @@
     {
       "crate": "vox-mesh-transport",
       "compile_s": 0.0,
-      "dependents": 5,
-      "blast_s": 51.0,
+      "dependents": 4,
+      "blast_s": 47.0,
       "fan_in": 1,
       "touches_90d": 79,
       "churn_compile_pain_score": 0.0
@@ -571,9 +571,9 @@
     {
       "crate": "vox-orchestrator-mcp",
       "compile_s": 157.9,
-      "dependents": 7,
-      "blast_s": 231.0,
-      "fan_in": 6,
+      "dependents": 6,
+      "blast_s": 211.0,
+      "fan_in": 5,
       "touches_90d": 619,
       "churn_compile_pain_score": 97740.1
     },
@@ -733,8 +733,8 @@
     {
       "crate": "vox-plugin-sdk",
       "compile_s": 0.2,
-      "dependents": 7,
-      "blast_s": 54.0,
+      "dependents": 6,
+      "blast_s": 51.0,
       "fan_in": 3,
       "touches_90d": 2,
       "churn_compile_pain_score": 0.4
@@ -796,8 +796,8 @@
     {
       "crate": "vox-project-scaffold",
       "compile_s": 0.9,
-      "dependents": 9,
-      "blast_s": 235.0,
+      "dependents": 8,
+      "blast_s": 215.0,
       "fan_in": 3,
       "touches_90d": 4,
       "churn_compile_pain_score": 3.6
@@ -807,7 +807,7 @@
       "compile_s": 19.1,
       "dependents": 16,
       "blast_s": 391.0,
-      "fan_in": 7,
+      "fan_in": 6,
       "touches_90d": 32,
       "churn_compile_pain_score": 611.2
     },
@@ -859,8 +859,8 @@
     {
       "crate": "vox-research-shim",
       "compile_s": 6.8,
-      "dependents": 8,
-      "blast_s": 238.0,
+      "dependents": 7,
+      "blast_s": 218.0,
       "fan_in": 3,
       "touches_90d": 277,
       "churn_compile_pain_score": 1883.6
@@ -868,8 +868,8 @@
     {
       "crate": "vox-rn-codegen",
       "compile_s": 1.7,
-      "dependents": 4,
-      "blast_s": 52.0,
+      "dependents": 3,
+      "blast_s": 49.0,
       "fan_in": 1,
       "touches_90d": 2,
       "churn_compile_pain_score": 3.4
@@ -940,8 +940,8 @@
     {
       "crate": "vox-similarity",
       "compile_s": 0.4,
-      "dependents": 9,
-      "blast_s": 232.0,
+      "dependents": 8,
+      "blast_s": 212.0,
       "fan_in": 2,
       "touches_90d": 1,
       "churn_compile_pain_score": 0.4
@@ -949,8 +949,8 @@
     {
       "crate": "vox-skill-discovery",
       "compile_s": 0.6,
-      "dependents": 8,
-      "blast_s": 231.0,
+      "dependents": 7,
+      "blast_s": 212.0,
       "fan_in": 2,
       "touches_90d": 1,
       "churn_compile_pain_score": 0.6
@@ -985,8 +985,8 @@
     {
       "crate": "vox-sql",
       "compile_s": 9.8,
-      "dependents": 13,
-      "blast_s": 253.0,
+      "dependents": 12,
+      "blast_s": 234.0,
       "fan_in": 2,
       "touches_90d": 14,
       "churn_compile_pain_score": 137.2
@@ -1030,8 +1030,8 @@
     {
       "crate": "vox-term",
       "compile_s": 1.6,
-      "dependents": 4,
-      "blast_s": 52.0,
+      "dependents": 3,
+      "blast_s": 49.0,
       "fan_in": 1,
       "touches_90d": 14,
       "churn_compile_pain_score": 22.4
@@ -1075,8 +1075,8 @@
     {
       "crate": "vox-workflow-runtime",
       "compile_s": 0.0,
-      "dependents": 4,
-      "blast_s": 51.0,
+      "dependents": 3,
+      "blast_s": 47.0,
       "fan_in": 2,
       "touches_90d": 103,
       "churn_compile_pain_score": 0.0

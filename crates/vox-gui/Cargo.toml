@@ -16,7 +16,6 @@ default = ["gui"]
 oratio = ["dep:vox-ml-cli"]
 
 [dependencies]
-vox-cli = { workspace = true }
 vox-cli-core = { workspace = true }
 vox-git = { workspace = true }
 vox-foundation = { workspace = true }
@@ -42,7 +41,6 @@ tokio-tungstenite = { workspace = true, default-features = false, features = ["c
 futures-util = { workspace = true }
 vox-scientia = { workspace = true }
 vox-research-shim = { workspace = true }
-vox-publisher = { workspace = true }
 chrono = { workspace = true }
 vox-actor-runtime = { workspace = true }
 vox-identity = { workspace = true }

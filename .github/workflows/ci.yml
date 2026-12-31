@@ -677,6 +677,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: workspace-windows
+          cache-workspace-crates: true
           save-if: false   # nightly.yml windows-cache-seed on main is the only writer
       - run: cargo check --workspace --exclude vox-gui --all-targets --locked
 

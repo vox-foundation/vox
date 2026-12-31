@@ -201,7 +201,7 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
         },
         SsotDriftStage {
             name: "mcp_vox_surface_parity",
-            run: |_root, _| vox_cli_ci::mcp_vox_surface_parity::run(),
+            run: |_root, _| crate::commands::ci::mcp_vox_surface_parity::run(),
             regen: None,
         },
         SsotDriftStage {
