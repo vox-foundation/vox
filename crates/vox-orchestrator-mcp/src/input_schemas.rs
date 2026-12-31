@@ -831,6 +831,12 @@ mod tests {
     }
 
     #[test]
+    fn gsd_verify_work_schema_requires_the_result() {
+        let schema = tool_input_schema("vox_gsd_verify_work");
+        assert_eq!(schema["required"], serde_json::json!(["phase", "passed"]));
+    }
+
+    #[test]
     fn vox_plan_schema_defines_model_override() {
         let schema = tool_input_schema("vox_plan");
         let props = schema

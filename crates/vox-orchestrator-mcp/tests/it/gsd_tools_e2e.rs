@@ -127,3 +127,26 @@ async fn gsd_mcp_end_to_end_lifecycle() {
     assert_eq!(comp["success"], true);
     assert_eq!(comp["data"]["active_milestone"]["status"], "completed");
 }
+
+#[tokio::test]
+async fn gsd_verify_work_without_a_result_records_nothing() {
+    let dir = TempDir::new().expect("tempdir");
+    let mut state = ServerState::new_test().await;
+    state.workspace_root = Some(dir.path().to_path_buf());
+
+    let result = vox_orchestrator_mcp::handle_tool_call(
+        &state,
+        "vox_gsd_verify_work",
+        json!({ "phase": 1, "evidence": "2 of 3 tests failed" }),
+    )
+    .await;
+
+    assert!(
+        !dir.path().join(".planning").exists(),
+        "recorded a result that was not given: {}",
+        std::fs::read_to_string(dir.path().join(".planning/phases/001/VERIFICATION.md"))
+            .unwrap_or_default()
+    );
+    let message = result.expect_err("a call without a result must fail");
+    assert!(message.to_string().contains("passed"), "{message}");
+}

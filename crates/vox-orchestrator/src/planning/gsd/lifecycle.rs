@@ -551,3 +551,121 @@ pub async fn complete_milestone(
     }
     load_workspace_status(workspace_root, None).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    const PLAN_FILES: [&str; 4] = ["ROADMAP.md", "REQUIREMENTS.md", "STATE.md", "state.json"];
+
+    /// A workspace whose `.planning/` holds the four files, each with its own name and `mark`.
+    fn workspace_with_plan(mark: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_plan(dir.path(), mark);
+        dir
+    }
+
+    fn write_plan(root: &Path, mark: &str) {
+        std::fs::create_dir_all(root.join(".planning")).expect("mkdir");
+        for name in PLAN_FILES {
+            std::fs::write(root.join(".planning").join(name), format!("{name} {mark}"))
+                .expect("write");
+        }
+    }
+
+    /// Every file below `.planning/` with its text.
+    fn planning_files(root: &Path) -> BTreeMap<String, String> {
+        let base = root.join(".planning");
+        let (mut files, mut stack) = (BTreeMap::new(), vec![base.clone()]);
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("read_dir") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let rel = path.strip_prefix(&base).expect("below .planning");
+                    let text = std::fs::read_to_string(&path).expect("read");
+                    files.insert(rel.to_string_lossy().replace('\\', "/"), text);
+                }
+            }
+        }
+        files
+    }
+
+    /// The folders that hold a full copy of the plan written with `mark`.
+    fn folders_with_plan(root: &Path, mark: &str) -> Vec<String> {
+        let files = planning_files(root);
+        files
+            .keys()
+            .filter_map(|path| path.strip_suffix("/ROADMAP.md"))
+            .filter(|dir| {
+                PLAN_FILES.iter().all(|name| {
+                    files.get(&format!("{dir}/{name}")) == Some(&format!("{name} {mark}"))
+                })
+            })
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn new_milestone_keeps_every_earlier_plan() {
+        let dir = workspace_with_plan("one");
+        for (id, mark) in [("v2", "one"), ("v3", "two")] {
+            write_plan(dir.path(), mark);
+            let snap = init_new_milestone(dir.path(), None, id, "Next", 4, 2)
+                .await
+                .expect("new milestone");
+            assert_eq!(snap.active_milestone.expect("active").milestone_id, id);
+            assert_eq!(snap.phases.len(), 2);
+        }
+
+        let first = folders_with_plan(dir.path(), "one");
+        let second = folders_with_plan(dir.path(), "two");
+        assert_eq!(first.len(), 1, "the first plan is lost");
+        assert_eq!(second.len(), 1, "the second plan is lost");
+        assert_ne!(first, second, "the folder was used again");
+
+        let state = std::fs::read_to_string(dir.path().join(".planning/STATE.md")).expect("read");
+        assert!(
+            state.contains(&format!(".planning/{}", second[0])),
+            "STATE.md does not say where the earlier plan is: {state}"
+        );
+    }
+
+    #[tokio::test]
+    async fn new_milestone_changes_nothing_when_the_plan_cannot_be_moved() {
+        let dir = workspace_with_plan("one");
+        // A file where the folder for earlier plans belongs.
+        std::fs::write(dir.path().join(".planning/milestones"), "in the way").expect("write");
+        let before = planning_files(dir.path());
+
+        let result = init_new_milestone(dir.path(), None, "v2", "Next", 4, 2).await;
+
+        assert!(result.is_err(), "started a milestone over an existing plan");
+        assert_eq!(planning_files(dir.path()), before);
+    }
+
+    #[tokio::test]
+    async fn new_milestone_follows_a_finished_one() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let start = |id| init_new_milestone(dir.path(), None, id, "Title", 1, 1);
+        start("v1").await.expect("first milestone");
+        assert!(
+            !dir.path().join(".planning/milestones").exists(),
+            "nothing was replaced"
+        );
+        complete_milestone(dir.path(), None, "v1")
+            .await
+            .expect("complete");
+
+        let snap = start("v2").await.expect("second milestone");
+
+        assert_eq!(snap.active_milestone.expect("active").milestone_id, "v2");
+        assert!(
+            dir.path()
+                .join(".planning/milestones/v1-summary.md")
+                .is_file()
+        );
+    }
+}
