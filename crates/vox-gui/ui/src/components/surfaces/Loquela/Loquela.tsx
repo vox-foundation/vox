@@ -821,6 +821,7 @@ export function Loquela({
       );
     });
   }, [tierQuery, liveSearchTiers, runtimeTiers]);
+  const postureLevel = CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch;
   const triggerLabel = isRoutingTierId(tierObj.id)
     ? tierObj.label.split(' · ')[0]
     : shortModelLabel(tierObj.id);
@@ -1621,7 +1622,7 @@ export function Loquela({
                 data-cv-popover-trigger="loquela-posture"
                 data-loquela-toolbar-item="true"
                 aria-expanded={postureOpen}
-                aria-label="Execution posture and routing settings"
+                aria-label={`${postureLevel} · ${control.risk}: Execution posture and routing settings`}
                 onClick={() => {
                   setPostureOpen((o) => !o);
                   setTierOpen(false);
@@ -1637,7 +1638,7 @@ export function Loquela({
               >
                 <Icon.bolt className="size-3 text-brass shrink-0" aria-hidden="true" />
                 <span>
-                  <span className="@max-[460px]:hidden">{CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch}</span>
+                  <span className="@max-[460px]:hidden">{postureLevel}</span>
                   <span className="@max-[720px]:hidden"> · {control.risk}</span>
                 </span>
                 <Icon.chevR className="size-2.5 rotate-90 text-brass shrink-0" aria-hidden="true" />
@@ -1664,7 +1665,7 @@ export function Loquela({
                 data-keybind="Alt+T"
                 aria-keyshortcuts="Alt+T"
                 aria-expanded={tierOpen}
-                aria-label="Choose model tier"
+                aria-label={`Choose model tier: Run on ${triggerLabel}`}
                 aria-description={`Current model tier: ${triggerLabel}`}
                 onClick={() => { setTierOpen(o => !o); setPostureOpen(false); setSkillOpen(false); setModeOpen(false); if (!tierOpen) setTierQuery(''); }}
                 className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 transition ${
@@ -1673,6 +1674,7 @@ export function Loquela({
               >
                 <Icon.cpu className="size-3 shrink-0 text-(--color-status-info)" />
                 <span className="hidden @[741px]:inline text-text-muted">Run on</span>
+                {' '}
                 <span className="hidden @[521px]:inline max-w-[11ch] truncate text-text-primary">{triggerLabel}</span>
                 <Icon.chevR className="size-2.5 shrink-0 text-text-muted rotate-90" />
               </button>
@@ -1731,7 +1733,7 @@ export function Loquela({
                 data-keybind="Alt+M"
                 aria-keyshortcuts="Alt+M"
                 aria-expanded={modeOpen}
-                aria-label="Choose send mode"
+                aria-label={`${executionMode === 'chat' ? 'Chat' : executionMode === 'task' ? 'Task' : 'Plan'}: Choose send mode`}
                 aria-description={`Current send mode: ${SEND_MODES.find(m => m.id === executionMode)?.label ?? executionMode}`}
                 onClick={() => { setModeOpen(o => !o); setPostureOpen(false); setTierOpen(false); setSkillOpen(false); }}
                 className={`relative inline-flex h-7 items-center gap-1 rounded-full border px-2 transition ${SEND_MODE_TONE[executionMode]}`}

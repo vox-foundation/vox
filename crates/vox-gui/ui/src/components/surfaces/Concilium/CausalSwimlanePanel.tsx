@@ -192,7 +192,6 @@ export function CausalSwimlanePanel({
               tabIndex={0}
               data-slot="concilium-swimlane-row"
               data-testid={`swimlane-row-${lane.agent_id}`}
-              aria-label={`${lane.roster_name} — ${lane.role}`}
               aria-pressed={isSelected}
               onClick={() => onSelectAgent(lane.agent_id)}
               onKeyDown={(e) => {

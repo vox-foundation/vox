@@ -170,7 +170,7 @@ export function NowPlayingStrip({
             tabIndex={0}
             data-slot="button"
             onClick={onRefresh}
-            aria-label="Refresh Concilium snapshot"
+            aria-label="Sync Concilium snapshot"
             className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-surface px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary hover:border-brass"
           >
             <Icon.refresh className="size-3" aria-hidden="true" />

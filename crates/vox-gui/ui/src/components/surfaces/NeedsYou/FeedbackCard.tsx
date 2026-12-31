@@ -52,7 +52,7 @@ export function FeedbackCard({ row, onResolve, onOpenContext }: Props) {
       </div>
       <button
         className="text-xs text-text-secondary mb-2 text-left block w-full hover:underline"
-        aria-label="Open context"
+        title="Open context"
         onClick={() => onOpenContext(row.feedbackId)}
       >
         {row.prompt}
@@ -68,7 +68,7 @@ export function FeedbackCard({ row, onResolve, onOpenContext }: Props) {
               <Icon.gavel className="size-3.5" />Overrule
             </button>
             <button
-              aria-label="Let the agent verify"
+              title="Let the agent verify"
               className="text-[11px] font-semibold px-2.5 py-1 rounded-sm border border-border-subtle text-text-muted hover:bg-overlay-subtle"
               onClick={() => onResolve(row.feedbackId, { action: 'let_verify' })}
             >

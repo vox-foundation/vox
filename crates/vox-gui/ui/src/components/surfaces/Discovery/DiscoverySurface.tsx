@@ -181,7 +181,6 @@ export function DiscoverySurface({ pushToast, gamifyEnabled, condensed }: Discov
                   key={p.id}
                   type="button"
                   data-slot="button"
-                  aria-label={`Focus ${p.label} lane`}
                   onClick={() => selectPreset(p.id)}
                   className={`flex w-full flex-col gap-1 rounded-lg border p-3 text-left transition-colors ${
                     isCurrent

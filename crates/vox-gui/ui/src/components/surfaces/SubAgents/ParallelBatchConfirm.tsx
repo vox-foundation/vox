@@ -114,6 +114,7 @@ export function ParallelBatchConfirm({
             </span>
             <textarea
               data-testid={`parallel-child-prompt-${c.name}`}
+              aria-label={`Prompt for ${c.name}`}
               className="min-h-[48px] w-full rounded border border-border-subtle bg-transparent p-1 text-[12px] text-text-secondary"
               value={c.prompt}
               onChange={(e) => {
