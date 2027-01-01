@@ -298,6 +298,16 @@ export function installTauriMockRich(viewKey: string): void {
             },
           };
         }
+        // Repository screen: no capsules, no jj slots, an idle scheduler.
+        if (args?.tool === 'vox_project_capsule_list') {
+          return { tool: args.tool, is_error: false, result: { data: { capsules: [] } } };
+        }
+        if (args?.tool === 'vox_jj_workspace_status') {
+          return { tool: args.tool, is_error: false, result: { data: { workspaces: [] } } };
+        }
+        if (args?.tool === 'vox_scheduler_queue_status') {
+          return { tool: args.tool, is_error: false, result: { data: { foreground_share_pct: 0, entries: [] } } };
+        }
         if (args?.tool === 'vox_mesh_nodes') {
           return {
             tool: 'vox_mesh_nodes',

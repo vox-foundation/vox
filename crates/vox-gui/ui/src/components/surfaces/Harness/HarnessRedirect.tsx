@@ -18,7 +18,7 @@ export function HarnessRedirect(props: HarnessRedirectProps) {
 
   return (
     <div data-testid="harness-redirect-with-river" className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-auto">
         <HarnessRiverPanel {...props} />
       </div>
       <div className="max-h-48 shrink-0 border-t border-border-subtle">
