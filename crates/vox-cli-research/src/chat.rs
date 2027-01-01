@@ -340,7 +340,23 @@ async fn run_trace_subcmd(
     workspace: Option<std::path::PathBuf>,
     json: bool,
 ) -> Result<()> {
-    let state = build_cli_harness_state(workspace.as_deref()).await?;
+    let ws = match workspace.as_deref() {
+        Some(p) => p.to_path_buf(),
+        None => std::env::current_dir().context("resolve current dir for vox chat trace")?,
+    };
+    let db_path = ws.join(".vox").join("cli-chat.db");
+    if !db_path.is_file() {
+        if json {
+            println!("[]");
+        } else {
+            println!(
+                "No chat trace database found at {} (session={session_id}).",
+                db_path.display()
+            );
+        }
+        return Ok(());
+    }
+    let state = build_cli_harness_state(Some(&ws)).await?;
     let receipts =
         vox_orchestrator_mcp::chat_tools::chat::flight_recorder::load_session_receipts_with_db(
             &state,
@@ -1553,5 +1569,21 @@ mod tests {
             assert_ne!(id, "nonexistent/dead-model");
             assert_ne!(cfg.model, "nonexistent/dead-model");
         }
+    }
+
+    #[tokio::test]
+    async fn run_trace_subcmd_does_not_create_db_when_missing() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        run_trace_subcmd(
+            "missing-session".to_string(),
+            Some(dir.path().to_path_buf()),
+            true,
+        )
+        .await
+        .expect("trace should succeed cleanly when db missing");
+        assert!(
+            !dir.path().join(".vox").exists(),
+            "vox chat trace must not create .vox dir when db is absent"
+        );
     }
 }

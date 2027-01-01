@@ -178,18 +178,6 @@ impl FeedbackStore {
         }
         None
     }
-
-    pub fn promote_withheld<F>(&self, f: F)
-    where
-        F: Fn(&FeedbackRequest) -> Surface,
-    {
-        let mut inner = self.inner.write();
-        for item in inner.items.iter_mut() {
-            if item.resolution.is_none() && item.surface == Surface::Withheld {
-                item.surface = f(item);
-            }
-        }
-    }
 }
 
 #[cfg(test)]

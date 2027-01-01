@@ -256,6 +256,11 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     let retrieval_preamble_ms = preamble_started.elapsed().as_millis() as u64;
     let expanded_prompt = prepared.expanded_prompt;
     let turn_user_prompt = prepared.turn_user_prompt;
+    let retrieval_preamble_est_tokens = if prepared.retrieval_evidence.is_some() {
+        turn_user_prompt.len().saturating_sub(expanded_prompt.len()) / 4
+    } else {
+        0
+    };
     let explicit_search_result = prepared.explicit_search_result;
     let deep_answer = prepared.deep_answer;
     let retrieval_evidence = prepared.retrieval_evidence;
@@ -890,7 +895,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             prior_history_tokens_after: compaction_audit.bpe_tokens_after,
             compacted: compaction_audit.compacted,
             observations_masked: compaction_audit.observations_masked_count,
-            retrieval_preamble_est_tokens: retrieval_evidence.as_ref().map_or(0, |_| 256),
+            retrieval_preamble_est_tokens,
             tool_schema_count: turn_tool_schema_count,
             tool_schema_est_tokens: turn_tool_schema_est_tokens,
             wire_prompt_tokens: turn_prompt_tokens,

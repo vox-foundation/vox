@@ -89,7 +89,7 @@ pub(crate) use batch_and_eval_gate::checkpoint_root;
 #[cfg(feature = "eval-gate")]
 pub use batch_and_eval_gate::eval_gate_agent_loop_terminates_check;
 use batch_and_eval_gate::{
-    RepairEscalationCtx, SchemaShieldAttempts, dispatch_tool_calls_batch,
+    RepairEscalationCtx, SchemaShieldAttempts, dispatch_tool_calls_batch_timed,
     handle_repair_escalation_or_harvest_dpo, is_read_only_memoizable,
     record_harness_issue_if_crossed,
 };
@@ -885,7 +885,7 @@ pub(crate) async fn run_agent_turn_with_governance(
             });
 
             let batch_started = std::time::Instant::now();
-            let dispatched_outcomes = dispatch_tool_calls_batch(
+            let dispatched_outcomes = dispatch_tool_calls_batch_timed(
                 state,
                 session_id,
                 Some(turn_id.as_str()),
@@ -898,14 +898,12 @@ pub(crate) async fn run_agent_turn_with_governance(
             )
             .await;
             let batch_elapsed_ms = batch_started.elapsed().as_millis() as u64;
-            let batch_call_count = calls.len().max(1) as u64;
-            let per_call_est_ms = batch_elapsed_ms / batch_call_count;
             tool_exec_total_ms = tool_exec_total_ms.saturating_add(batch_elapsed_ms);
 
             let was_repair_escalated_at_iter_start = repair_escalated;
             let mut iter_all_calls_clean = true;
             let mut iter_failed_calls = 0usize;
-            for (call_idx, (call, (result, receipt))) in
+            for (call_idx, (call, (result, receipt, call_duration_ms))) in
                 calls.iter().zip(dispatched_outcomes).enumerate()
             {
                 tool_calls_made += 1;
@@ -935,7 +933,7 @@ pub(crate) async fn run_agent_turn_with_governance(
                         &vox_redact::redact_args(&call.arguments).to_string(),
                         240,
                     ),
-                    duration_ms: per_call_est_ms,
+                    duration_ms: call_duration_ms,
                     ok: call_succeeded,
                     memo_hit: is_deduped_read_hit,
                     result_bytes: content.len(),
