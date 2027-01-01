@@ -3638,6 +3638,105 @@
             "value_kind": "value",
             "possible_values": [],
             "default_values": []
+          },
+          {
+            "name": "session",
+            "short": null,
+            "long": "session",
+            "help": "Session id for multi-turn harness history, compaction, and flight-recorder traces",
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": [
+              "cli-default"
+            ]
+          },
+          {
+            "name": "workspace",
+            "short": null,
+            "long": "workspace",
+            "help": "Workspace root for the in-process harness (`@mention` expansion, edits, skills, `.vox/cli-chat.db`)",
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
+          {
+            "name": "mode",
+            "short": null,
+            "long": "mode",
+            "help": "Harness interaction mode (`plan`, `act`, or `verify`)",
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
+          {
+            "name": "oversight",
+            "short": null,
+            "long": "oversight",
+            "help": "Oversight level (`1`..`5`, `relaxed`, `trusted`, `standard`, `cautious`, `strict`, or `autonomous`)",
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
+          {
+            "name": "skill",
+            "short": null,
+            "long": "skill",
+            "help": "Optional skill id or name to pin for this turn",
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
+          {
+            "name": "dry_run",
+            "short": null,
+            "long": "dry-run",
+            "help": "Reject side-effecting tool writes during this turn",
+            "required": false,
+            "takes_value": false,
+            "value_kind": "flag",
+            "possible_values": [
+              "true",
+              "false"
+            ],
+            "default_values": []
+          },
+          {
+            "name": "raw_llm",
+            "short": null,
+            "long": "raw-llm",
+            "help": "Bypass the full orchestrator/agent harness and send a raw single-shot LLM call",
+            "required": false,
+            "takes_value": false,
+            "value_kind": "flag",
+            "possible_values": [
+              "true",
+              "false"
+            ],
+            "default_values": []
+          },
+          {
+            "name": "json_receipt",
+            "short": null,
+            "long": "json-receipt",
+            "help": "Print the full `HarnessTurnReceiptV1` JSON receipt to stderr instead of the compact footer",
+            "required": false,
+            "takes_value": false,
+            "value_kind": "flag",
+            "possible_values": [
+              "true",
+              "false"
+            ],
+            "default_values": []
           }
         ]
       },
@@ -3854,6 +3953,60 @@
         "execution_profile": "oneshot",
         "capability_id": "cli.chat.sessions",
         "arguments": [
+          {
+            "name": "json",
+            "short": null,
+            "long": "json",
+            "help": null,
+            "required": false,
+            "takes_value": false,
+            "value_kind": "flag",
+            "possible_values": [
+              "true",
+              "false"
+            ],
+            "default_values": []
+          }
+        ]
+      },
+      {
+        "path": [
+          "chat",
+          "trace"
+        ],
+        "command": "vox chat trace",
+        "about": "Inspect persisted flight-recorder receipts (`HarnessTurnReceiptV1`) for a session",
+        "aliases": [],
+        "has_subcommands": false,
+        "compiled_in": true,
+        "source_group": "ai",
+        "feature_gate": null,
+        "tier": "advanced",
+        "execution_profile": "oneshot",
+        "capability_id": "cli.chat.trace",
+        "arguments": [
+          {
+            "name": "session_id",
+            "short": null,
+            "long": null,
+            "help": null,
+            "required": true,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
+          {
+            "name": "workspace",
+            "short": null,
+            "long": "workspace",
+            "help": null,
+            "required": false,
+            "takes_value": true,
+            "value_kind": "value",
+            "possible_values": [],
+            "default_values": []
+          },
           {
             "name": "json",
             "short": null,

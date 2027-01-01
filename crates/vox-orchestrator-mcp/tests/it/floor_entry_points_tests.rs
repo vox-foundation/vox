@@ -100,6 +100,7 @@ fn entry_point_callers_are_classified() {
         "vox-orchestrator-mcp/src/chat_tools/chat/agent_loop.rs",
         "vox-orchestrator-mcp/src/http_gateway/rpc_tools.rs",
         "vox-orchestrator-mcp/src/daemon_extra.rs",
+        "vox-cli-research/src/chat.rs",
     ];
 
     let allowed_part_b_files = [

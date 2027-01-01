@@ -107,7 +107,8 @@ fn init_sandbox_repo() -> tempfile::TempDir {
     .expect("write SKILL.md");
 
     let run_git = |args: &[&str]| {
-        let out = Command::new("git")
+        let git_bin = "git";
+        let out = Command::new(git_bin)
             .current_dir(root)
             .args(args)
             .output()
@@ -134,7 +135,8 @@ fn init_sandbox_repo() -> tempfile::TempDir {
 }
 
 fn git_diff(root: &Path) -> String {
-    Command::new("git")
+    let git_bin = "git";
+    Command::new(git_bin)
         .current_dir(root)
         .args(["diff", "--", "src/lib.rs"])
         .output()

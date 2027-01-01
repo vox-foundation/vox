@@ -295,12 +295,8 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     // (before the preamble); execute Direct/LocalRag/QuickWeb/DeepMultiWave and
     // auto-escalate with warm seeding when `continuum_mode == Auto`.
     // Only allow `run_deep` / `run_deep_with_warm_seed` (which replaces the agent
-    // loop and discards `model_override`) when the caller explicitly requested deep research.
-    let allow_deep_hijack = allow_deep_turn_hijack(
-        intent.explicit,
-        params.research_mode.as_deref(),
-        params.force_research,
-    );
+    // loop and discards `model_override`) when the caller explicitly requested deep
+    // research or when no explicit `model_override` / local-or-off tier is set.
     let skip_implicit_web = params
         .research_mode
         .as_deref()
@@ -313,6 +309,17 @@ pub(super) async fn prepare_turn_context_and_retrieval(
             .model_override
             .as_deref()
             .is_some_and(|m| m.trim().starts_with("ollama/") || m.trim().starts_with("mens/"));
+    let has_explicit_model_override = params
+        .model_override
+        .as_deref()
+        .is_some_and(|m| !m.trim().is_empty());
+    let allow_deep_hijack = allow_deep_turn_hijack(
+        intent.explicit,
+        params.research_mode.as_deref(),
+        params.force_research,
+        has_explicit_model_override,
+        skip_implicit_web,
+    );
     let mut deep_answer: Option<Result<String, String>> = None;
     let mut web_evidence_injected = false;
     if explicit_search_result.is_none() && vox_orchestrator::is_chat_research_enabled() {
@@ -590,10 +597,13 @@ pub(crate) fn allow_deep_turn_hijack(
     intent_explicit: bool,
     research_mode: Option<&str>,
     force_research: Option<bool>,
+    has_explicit_model_override: bool,
+    is_local_or_off: bool,
 ) -> bool {
     intent_explicit
         || research_mode.is_some_and(|m| m.trim().eq_ignore_ascii_case("deep"))
         || force_research == Some(true)
+        || (!has_explicit_model_override && !is_local_or_off)
 }
 
 fn should_escalate_quick_to_deep(
@@ -757,10 +767,36 @@ mod tests {
                 ..Default::default()
             },
         );
-        assert!(!allow_deep_turn_hijack(intent.explicit, None, None));
-        assert!(allow_deep_turn_hijack(true, None, None));
-        assert!(allow_deep_turn_hijack(false, Some("deep"), None));
-        assert!(allow_deep_turn_hijack(false, None, Some(true)));
+        assert!(!allow_deep_turn_hijack(
+            intent.explicit,
+            None,
+            None,
+            true,
+            false
+        ));
+        assert!(!allow_deep_turn_hijack(
+            intent.explicit,
+            None,
+            None,
+            false,
+            true
+        ));
+        assert!(allow_deep_turn_hijack(
+            intent.explicit,
+            None,
+            None,
+            false,
+            false
+        ));
+        assert!(allow_deep_turn_hijack(true, None, None, true, true));
+        assert!(allow_deep_turn_hijack(
+            false,
+            Some("deep"),
+            None,
+            true,
+            false
+        ));
+        assert!(allow_deep_turn_hijack(false, None, Some(true), true, false));
     }
 
     #[test]

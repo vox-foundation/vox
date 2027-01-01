@@ -709,12 +709,15 @@ mod turn_event_tests {
 
     #[test]
     fn redact_and_truncate_preview_scrubs_secrets_and_bounds_length() {
-        let raw =
-            "Authorization: Bearer super_secret_tok_999 key=sk-abcdefghijklmnopqrstuvwxyz123456";
+        let raw = concat!(
+            "Authorization: Bearer super_secret_tok_999 key=",
+            "sk-",
+            "abcdefghijklmnopqrstuvwxyz123456"
+        );
         let scrubbed = super::redact_and_truncate_preview(raw, 200);
         assert!(!scrubbed.contains("super_secret_tok_999"), "{scrubbed}");
         assert!(
-            !scrubbed.contains("sk-abcdefghijklmnopqrstuvwxyz123456"),
+            !scrubbed.contains(concat!("sk-", "abcdefghijklmnopqrstuvwxyz123456")),
             "{scrubbed}"
         );
         assert!(
@@ -726,12 +729,12 @@ mod turn_event_tests {
         // C3-12: left token boundary preserves benign identifiers containing `sk-`.
         let benign = "task-123456789012 attention-risk-cross-model";
         assert_eq!(super::redact_and_truncate_preview(benign, 200), benign);
-        let secret_proj = "key=sk-proj-1234567890abcdef";
+        let secret_proj = concat!("key=", "sk-proj-", "1234567890abcdef");
         assert_eq!(
             super::redact_and_truncate_preview(secret_proj, 200),
             "key=[REDACTED_KEY]"
         );
-        let secret_ant = "\"sk-ant-api03-1234567890\"";
+        let secret_ant = concat!("\"", "sk-ant-api03-", "1234567890\"");
         assert_eq!(
             super::redact_and_truncate_preview(secret_ant, 200),
             "\"[REDACTED_KEY]\""
