@@ -2623,6 +2623,24 @@ curated:
   - chat
   - sessions
   parameters: null
+- id: cli.chat.trace
+  title: Chat Trace
+  description_human: null
+  description_model: Inspect flight-recorder turn receipts for a chat session.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - chat
+  - trace
+  parameters: null
 - id: cli.chat.unrewind
   title: Chat Unrewind
   description_human: Undo the latest rewind of a GUI chat session, restoring its messages and files.

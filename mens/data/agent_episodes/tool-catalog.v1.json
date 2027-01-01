@@ -881,16 +881,21 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "end_line": {
+            "minimum": 1,
+            "type": "integer"
+          },
           "file_path": {
-            "description": "Workspace-relative path to the file to edit",
             "type": "string"
           },
           "replacement_code": {
-            "description": "Replacement code snippet",
             "type": "string"
           },
+          "start_line": {
+            "minimum": 1,
+            "type": "integer"
+          },
           "target_content": {
-            "description": "Exact verbatim snippet currently in the file to replace (read the file with vox_repo_query_file first)",
             "type": "string"
           }
         },
