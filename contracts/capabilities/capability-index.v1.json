@@ -6932,6 +6932,54 @@
       }
     },
     {
+      "id": "cli.chat.trace",
+      "kind": "cli",
+      "title": "Chat Trace",
+      "summary": "Inspect flight-recorder turn receipts for a chat session.",
+      "op_id": "chat.trace",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "chat",
+          "trace"
+        ],
+        "invocation": "vox chat trace",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "chat",
+        "nav_label": "Chat",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.chat.unrewind",
       "kind": "cli",
       "title": "Chat Unrewind",
@@ -72576,6 +72624,7 @@
         "cli.chat.posture",
         "cli.chat.rewind",
         "cli.chat.sessions",
+        "cli.chat.trace",
         "cli.chat.unrewind",
         "mcp.vox_chat_compact_up_to",
         "mcp.vox_chat_edit_message_in_place",
