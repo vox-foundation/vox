@@ -295,3 +295,80 @@ fn pre_push_dry_run_act_lists_workflows() {
         "expected dry-run act command output in:\n{stdout}"
     );
 }
+
+/// Run the push hook's `vox ci pre-push` in a throwaway repo that is one commit
+/// ahead of this binary, i.e. the binary is stale.
+fn stale_pre_push(rs_source: &str) -> (std::process::Output, String) {
+    let dir = tempdir().expect("tempdir");
+    let root = dir.path();
+    let git = |args: &[&str], stdin: &str| {
+        use std::io::Write as _;
+        // vox-arch-check: allow git-exec — isolated tempdir fixture repo setup.
+        let mut cmd = Command::new("git");
+        for (key, _) in std::env::vars() {
+            if key.starts_with("GIT_") {
+                cmd.env_remove(key);
+            }
+        }
+        let mut child = cmd
+            .current_dir(root)
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn git");
+        let mut pipe = child.stdin.take().expect("git stdin");
+        pipe.write_all(stdin.as_bytes()).expect("write git stdin");
+        drop(pipe);
+        assert!(child.wait().expect("wait git").success(), "git {args:?}");
+    };
+    let commits = vox_cli::freshness::EMBEDDED_BUILD_NUMBER
+        .parse::<u64>()
+        .expect("numeric build number: run this test from a git checkout")
+        + 1;
+    let history: String = (0..commits)
+        .map(|_| "commit refs/heads/main\ncommitter t <t@vox.dev> 0 +0000\ndata 0\n\n")
+        .collect();
+    git(&["init", "-q", "-b", "main"], "");
+    git(&["fast-import", "--quiet"], &history);
+    std::fs::write(root.join("rustfmt.toml"), "edition = \"2024\"\n").expect("rustfmt.toml");
+    std::fs::write(root.join("new.rs"), rs_source).expect("new.rs");
+    git(&["add", "-A"], "");
+
+    // The env lefthook.yml sets for the hook.
+    let out = Command::new(env!("CARGO_BIN_EXE_vox"))
+        .args(["ci", "pre-push"])
+        .current_dir(root)
+        .env("VOX_REPO_ROOT", root)
+        .env("VOX_PREPUSH_BASE", "HEAD")
+        .env("VOX_SKIP_FRESHNESS_CHECK", "1")
+        .env("VOX_AUTO_HEAL", "1")
+        .env_remove("CI")
+        .env_remove("GITHUB_ACTIONS")
+        .env_remove("VOX_PRE_PUSH_CI")
+        .env_remove("VOX_PRE_PUSH_REFS")
+        .output()
+        .expect("spawn vox");
+    let after = std::fs::read_to_string(root.join("new.rs")).expect("read new.rs");
+    (out, after)
+}
+
+#[test]
+fn stale_binary_skips_checks_built_into_it() {
+    let (out, _) = stale_pre_push("fn main() {}\n");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "stdout: {stdout}\nstderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("SKIPPED"), "must say so:\n{stdout}");
+    assert!(!stdout.contains("ssot-drift\n"), "ran:\n{stdout}");
+}
+
+#[test]
+fn stale_binary_reports_unformatted_rust_but_does_not_rewrite_it() {
+    let source = "fn main( ) {}\n";
+    let (out, after) = stale_pre_push(source);
+    assert!(!out.status.success(), "unformatted Rust must still fail");
+    assert_eq!(after, source, "a stale binary must not rewrite files");
+}

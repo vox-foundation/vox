@@ -69,12 +69,22 @@ vox run scripts/setup.vox
 
 Setup installs lefthook's hooks from `lefthook.yml` and the binaries they call (`vox`, `toestub`,
 `vox-drift-check`, via `cargo install --debug --target-dir target`, which reuses your dev build). The
-pre-push hook runs the installed **`vox ci pre-push`** (fast profile) and refuses a push to `main`; no
-hook ever builds. The hook runs the tier once: the tier repairs what it can, and a second run after a
+pre-push hook runs the installed **`vox ci pre-push`** (fast profile) and allows a push to `main`
+(`lefthook.yml` sets `VOX_ALLOW_MAIN_PUSH=1`); no hook ever builds. The hook runs the tier once: the tier repairs what it can, and a second run after a
 failure would only fail again. `vox ci install-hooks` re-runs just the lefthook step.
 
 To check a change before you push, run **`vox ci check-changed`**. It runs the same fast tier, then
 clippy and tests for the crates with changed files. `--dry-run` prints the commands.
+
+## Stale `vox`
+
+The hook runs whatever `vox` is installed. When that binary is older than the checkout (commits since its build touched its sources or embedded files), its embedded data and generators are out of date, so the hook:
+
+- runs only **`rustfmt --check`** on changed `.rs` files and **`vox ci line-endings`**;
+- **rewrites no files** (no auto-heal);
+- prints that every other check was **SKIPPED**, and leaves the verdict to hosted CI.
+
+A stale binary is not a reason to use `--no-verify`. To run the full tier locally, refresh `vox` (`vox upgrade`, or rebuild from your checkout). A change to this behaviour reaches an installed `vox` only after it is reinstalled. A `vox` built from another branch with a higher commit count is not detected as stale.
 
 ## Bypass (emergency only)
 

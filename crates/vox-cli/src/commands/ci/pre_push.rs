@@ -189,7 +189,14 @@ pub fn run(root: &Path, opts: PrePushOpts) -> Result<()> {
     if opts.skip_complete && !opts.full {
         bail!("`--skip-complete` requires `--full`");
     }
-    let steps = build_steps(root, &opts)?;
+    // A stale binary judges the tree with old embedded data and repairs files with old
+    // generators, so it runs only the checks that depend on neither.
+    let stale = crate::freshness::staleness_warning(root).is_some();
+    let steps = if stale {
+        stale_steps(root)?
+    } else {
+        build_steps(root, &opts)?
+    };
     let mut step_records: Vec<PrePushStepTiming> = Vec::with_capacity(steps.len());
     if opts.dry_run {
         for s in &steps {
@@ -282,10 +289,17 @@ pub fn run(root: &Path, opts: PrePushOpts) -> Result<()> {
         run_act(root, false)?;
     }
     let total_ms = total.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
-    println!(
-        "pre-push: profile `{}` — all checks passed in {total_ms}ms",
-        profile_name(&opts)
-    );
+    if stale {
+        println!(
+            "pre-push: stale vox — only rustfmt and line-endings ran; every other check was \
+             SKIPPED. Hosted CI gives the verdict."
+        );
+    } else {
+        println!(
+            "pre-push: profile `{}` — all checks passed in {total_ms}ms",
+            profile_name(&opts)
+        );
+    }
     write_pre_push_report(
         root,
         &opts,
@@ -481,6 +495,40 @@ fn append_prepush_audit_log(root: &Path, opts: &PrePushOpts, total_ms: u64) -> R
     Ok(())
 }
 
+/// The stale-binary tier: read-only checks whose inputs all come from the checkout.
+fn stale_steps(root: &Path) -> Result<Vec<OwnedStep>> {
+    let changed_files = all_changed_relative_paths(root)?;
+    let changed_rs: Vec<PathBuf> = changed_files
+        .iter()
+        .filter(|f| is_fmt_scoped_rs_candidate(f))
+        .map(|f| root.join(f))
+        .filter(|p| p.is_file())
+        .collect();
+    let cargo_toml_changed = changed_files
+        .iter()
+        .any(|f| f.ends_with("Cargo.toml") && !f.starts_with("patches/"));
+    Ok(vec![
+        OwnedStep {
+            label: format!(
+                "rustfmt --check (scoped: {} changed .rs, no auto-heal)",
+                changed_rs.len()
+            ),
+            scope: None,
+            run: Box::new(move |r| step_fmt_scoped(r, &changed_rs, cargo_toml_changed, false)),
+        },
+        OwnedStep {
+            label: "vox ci line-endings (no auto-heal)".into(),
+            scope: None,
+            run: Box::new(|r| vox_cli_ci::line_endings::run(r, false, None, false)),
+        },
+        OwnedStep {
+            label: "stale vox: all other checks SKIPPED (hosted CI runs them)".into(),
+            scope: None,
+            run: Box::new(|_| Ok(())),
+        },
+    ])
+}
+
 fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
     let changed_files = all_changed_relative_paths(root)?;
     let is_ci = is_ci_active(opts);
@@ -514,7 +562,9 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
         v.push(OwnedStep {
             label,
             scope: None,
-            run: Box::new(move |r| step_fmt_scoped(r, &changed_rs_arc, cargo_toml_changed)),
+            run: Box::new(move |r| {
+                step_fmt_scoped(r, &changed_rs_arc, cargo_toml_changed, auto_heal_enabled())
+            }),
         });
     }
 
@@ -1527,7 +1577,16 @@ fn is_fmt_scoped_rs_candidate(rel: &str) -> bool {
         && rel != "crates/vox-gui/src/config/generated_fields.rs"
 }
 
-fn step_fmt_scoped(root: &Path, changed_rs: &[PathBuf], cargo_toml_changed: bool) -> Result<()> {
+fn auto_heal_enabled() -> bool {
+    std::env::var_os("CI").is_none() || std::env::var_os("VOX_AUTO_HEAL").is_some()
+}
+
+fn step_fmt_scoped(
+    root: &Path,
+    changed_rs: &[PathBuf],
+    cargo_toml_changed: bool,
+    auto_heal: bool,
+) -> Result<()> {
     if cargo_toml_changed {
         check_edition_alignment(root)?;
     }
@@ -1536,7 +1595,6 @@ fn step_fmt_scoped(root: &Path, changed_rs: &[PathBuf], cargo_toml_changed: bool
         return Ok(());
     }
     const CHUNK: usize = 50;
-    let auto_heal = std::env::var_os("CI").is_none() || std::env::var_os("VOX_AUTO_HEAL").is_some();
     let mut unformatted = false;
     for chunk in changed_rs.chunks(CHUNK) {
         let status = Command::new("rustfmt")
