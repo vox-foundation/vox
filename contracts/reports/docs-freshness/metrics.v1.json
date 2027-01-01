@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T12:44:35.620674029+00:00",
-  "inventory_claim_count": 1,
-  "findings_total": 1,
-  "findings_open": 1,
+  "generated_at": "2027-01-01T13:05:44.942065919+00:00",
+  "inventory_claim_count": 4,
+  "findings_total": 4,
+  "findings_open": 4,
   "findings_closed": 0,
   "counts_by_classification": {
-    "DocDeficit": 1
+    "DocDeficit": 4
   },
   "counts_by_status": {
-    "new": 1
+    "new": 4
   },
   "counts_by_priority_band": {
-    "P1": 1
+    "P1": 4
   },
   "open_p0": 0,
-  "open_p1": 1,
+  "open_p1": 4,
   "corpus_pages_scanned": 1115,
-  "total_mentions_extracted": 38219,
-  "resolved_mentions_count": 26433,
-  "dead_mentions_count": 1,
+  "total_mentions_extracted": 38220,
+  "resolved_mentions_count": 26424,
+  "dead_mentions_count": 4,
   "health_status": "deficits_found"
 }
