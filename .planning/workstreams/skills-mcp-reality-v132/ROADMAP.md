@@ -60,6 +60,19 @@ Plans:
 5. A skill in an untrusted project is not offered; after the user trusts the project, it is.
 6. An imported skill declaring `Read` and `Bash(git:*)` stays usable and limited, including through an agent it starts.
 **Plan order:** SKILL-01 first; the other chat items have no effect without it.
+**Plans:** 10 plans
+
+Plans:
+- [ ] 752-01-PLAN.md — chat lists the loaded skills and reloads them every turn; workspace skills stay out until trust exists (wave 1, may start before vox#1041 merges)
+- [ ] 752-02-PLAN.md — `allowed-tools` parsed, and safe access to a skill's bundled files (wave 1, may start before vox#1041 merges)
+- [ ] 752-03-PLAN.md — `vox_skill_use` returns full text, folder and files; one registry; failed loads reported (wave 2, after vox#1041)
+- [ ] 752-04-PLAN.md — project skills stay inactive until the user trusts the project (wave 3)
+- [ ] 752-05-PLAN.md — skill tools stop counting as untrusted input (D-01); remote skill import needs a person (wave 4)
+- [ ] 752-06-PLAN.md — active skill per project and session; pin, disable and unload from chat (wave 4)
+- [ ] 752-07-PLAN.md — `allowed-tools` limits what is offered and what runs (wave 5)
+- [ ] 752-08-PLAN.md — installed and pinned skills always offered, omissions shown (wave 5)
+- [ ] 752-09-PLAN.md — background tasks get the skill's instructions (wave 6)
+- [ ] 752-10-PLAN.md — tasks keep the caller's limit through delegation and restart (wave 7)
 
 ### Phase 753: Open ecosystem and scripts
 **Goal:** Skills from any git repository, folder or marketplace file can be installed, tracked, updated and run safely.
@@ -86,6 +99,16 @@ Plans:
 5. A caller cannot add or replace tool definitions through tool arguments.
 **Approved security change (2026-12-30, by the user):** a Rule-of-Two conflict on an external MCP call asks the user, where it was refused. It applies only to external MCP calls, no agent can answer the prompt, and the refusal stays for everything else.
 **Watch for:** tool selection uses `&'static` compile-time entries, so runtime tools need new plumbing. The approval allowlist is keyed by tool name only, so one shared wrapper name must not cover every server.
+**Plans:** 7 plans
+
+Plans:
+- [ ] 754-01-PLAN.md — external calls reach the server only after a yes; no injected tool definitions (wave 1, after vox#1041 and the 752 plans on the same files)
+- [ ] 754-07-PLAN.md — only the app can approve an external call, and only where it shows all of it (wave 2, same pull request as 754-01)
+- [ ] 754-02-PLAN.md — the wrapper tool is checked as the real server and tool; "allow" covers one server, tool and definition (wave 3)
+- [ ] 754-03-PLAN.md — `.mcp.json` at user and project level, two-step approval (wave 4)
+- [ ] 754-04-PLAN.md — external tools offered in chat within the cap, the rest by search (wave 5)
+- [ ] 754-05-PLAN.md — `vox mcp add/list/approve/remove`, with the four approved baseline lines (wave 5)
+- [ ] 754-06-PLAN.md — the same in the desktop app, off the daemon socket (wave 6)
 
 ### Phase 755: MCP reliability, auth and compatibility
 **Goal:** External servers keep working through hangs, crashes, authentication and protocol differences.
@@ -111,8 +134,8 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |---|---|---|---|
 | 751 | 0/8 | Planned | - |
-| 752 | 0/TBD | Not started | - |
+| 752 | 0/10 | Planned | - |
 | 753 | 0/TBD | Not started | - |
-| 754 | 0/TBD | Not started | - |
+| 754 | 0/7 | Planned | - |
 | 755 | 0/TBD | Not started | - |
 | 756 | 0/TBD | Not started | - |
