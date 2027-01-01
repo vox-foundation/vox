@@ -1,0 +1,43 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v13.2",
+  "phases": [
+    {
+      "number": "751",
+      "name": null,
+      "status": "in_progress"
+    },
+    {
+      "number": "752",
+      "name": null,
+      "status": "pending"
+    },
+    {
+      "number": "753",
+      "name": null,
+      "status": "pending"
+    },
+    {
+      "number": "754",
+      "name": null,
+      "status": "pending"
+    },
+    {
+      "number": "755",
+      "name": null,
+      "status": "pending"
+    },
+    {
+      "number": "756",
+      "name": null,
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd:progress --next",
+    "label": "Advance to the next step (plan phase 751)",
+    "reason": "Phase 751 of 6 — needs a plan"
+  },
+  "updated_at": "2026-12-30T11:33:51.575Z"
+}
