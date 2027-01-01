@@ -4,8 +4,101 @@
     {
       "id": "doc-deficit-0001",
       "claim_ids": [
-        "VOX_TELEMETRY_INGEST_TOKEN",
+        "VOX_LIVE_SPEND_CAP_USD",
         "claim-mention-0001"
+      ],
+      "doc_paths": [
+        "docs/src/api/vox-llm-egress.generated.md"
+      ],
+      "claim_type": "normative_requirement",
+      "classification": "DocDeficit",
+      "secondary_tags": [
+        "envvar"
+      ],
+      "scores": {
+        "impact": 2,
+        "blast_radius": 2,
+        "staleness": 2,
+        "enforcement_gap": 3,
+        "tractability": 3
+      },
+      "priority_score": 16,
+      "priority_band": "P1",
+      "recommended_action": "Update or remove missing mention 'VOX_LIVE_SPEND_CAP_USD' in docs/src/api/vox-llm-egress.generated.md",
+      "owner_candidate": "docs-team",
+      "status": "new",
+      "notes": "Env var VOX_LIVE_SPEND_CAP_USD not found in env-vars contract",
+      "source": "mention_extractor",
+      "fingerprint": "93e3cef615519721548ca3dc5c59f054680d65a911ff59fb2cd1e67cb63f08ac",
+      "detector": "mention_extractor::envvar"
+    },
+    {
+      "id": "doc-deficit-0003",
+      "claim_ids": [
+        "VOX_LIVE_SPEND_CAP_USD",
+        "claim-mention-0003"
+      ],
+      "doc_paths": [
+        "docs/src/api/vox-llm-egress.generated.md"
+      ],
+      "claim_type": "normative_requirement",
+      "classification": "DocDeficit",
+      "secondary_tags": [
+        "envvar"
+      ],
+      "scores": {
+        "impact": 2,
+        "blast_radius": 2,
+        "staleness": 2,
+        "enforcement_gap": 3,
+        "tractability": 3
+      },
+      "priority_score": 16,
+      "priority_band": "P1",
+      "recommended_action": "Update or remove missing mention 'VOX_LIVE_SPEND_CAP_USD' in docs/src/api/vox-llm-egress.generated.md",
+      "owner_candidate": "docs-team",
+      "status": "new",
+      "notes": "Env var VOX_LIVE_SPEND_CAP_USD not found in env-vars contract",
+      "source": "mention_extractor",
+      "fingerprint": "9b77bbbdd9ece591d985d84df5033e4b383f64da61fa7f9285214f2f2390ef28",
+      "detector": "mention_extractor::envvar"
+    },
+    {
+      "id": "doc-deficit-0002",
+      "claim_ids": [
+        "VOX_LIVE_SPEND_LEDGER_PATH",
+        "claim-mention-0002"
+      ],
+      "doc_paths": [
+        "docs/src/api/vox-llm-egress.generated.md"
+      ],
+      "claim_type": "normative_requirement",
+      "classification": "DocDeficit",
+      "secondary_tags": [
+        "envvar"
+      ],
+      "scores": {
+        "impact": 2,
+        "blast_radius": 2,
+        "staleness": 2,
+        "enforcement_gap": 3,
+        "tractability": 3
+      },
+      "priority_score": 16,
+      "priority_band": "P1",
+      "recommended_action": "Update or remove missing mention 'VOX_LIVE_SPEND_LEDGER_PATH' in docs/src/api/vox-llm-egress.generated.md",
+      "owner_candidate": "docs-team",
+      "status": "new",
+      "notes": "Env var VOX_LIVE_SPEND_LEDGER_PATH not found in env-vars contract",
+      "source": "mention_extractor",
+      "fingerprint": "b41a51359b3bffd30ec7c057739e898c5a6799faa08ddff8445a47877896b2a4",
+      "detector": "mention_extractor::envvar"
+    },
+    {
+      "id": "doc-deficit-0004",
+      "claim_ids": [
+        "VOX_TELEMETRY_INGEST_TOKEN",
+        "claim-mention-0004"
       ],
       "doc_paths": [
         "docs/src/ci/deploy-contract.md"
