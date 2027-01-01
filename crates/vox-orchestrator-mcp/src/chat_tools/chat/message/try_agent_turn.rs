@@ -465,6 +465,38 @@ pub(super) async fn try_run_agent_turn_with_governance(
     }
     let pinned = choice.pinned;
 
+    let system_prompt_est_tokens = system_prompt.len() / 4;
+    let user_prompt_est_tokens = user_prompt.len() / 4;
+    // CTX-01: Re-compact `prior_conversation` if the resolved model's context window
+    // is smaller than what pre-routing compaction assumed.
+    let prior_conversation = {
+        let est_prior_tokens: usize = prior_conversation.iter().map(|m| m.content.len() / 4).sum();
+        if model.max_tokens > 0
+            && est_prior_tokens + system_prompt_est_tokens + user_prompt_est_tokens
+                > (model.max_tokens as usize) / 2
+        {
+            let (recompacted, recompact_audit) =
+                super::super::conversation::load_conversation_with_model_audit(
+                    state,
+                    session_id,
+                    Some(&model.id),
+                )
+                .await;
+            tracing::debug!(
+                target: "vox_mcp::conversation",
+                session_id = %session_id,
+                model = %model.id,
+                compacted = recompact_audit.compacted,
+                messages_after = recompact_audit.messages_after,
+                bpe_tokens_after = recompact_audit.bpe_tokens_after,
+                "post-route re-compaction completed"
+            );
+            recompacted
+        } else {
+            prior_conversation
+        }
+    };
+
     let stream_tokens = !matches!(
         model.provider_type,
         vox_orchestrator::models::ProviderType::VoxLocal
@@ -483,28 +515,31 @@ pub(super) async fn try_run_agent_turn_with_governance(
     // specifically) can call back into `chat_message` -> `try_run_agent_turn` ->
     // `run_agent_turn` — a real mutual-recursion cycle the compiler must be able
     // to size, hence the heap indirection here rather than a plain `.await`.
-    match Box::pin(super::super::agent_loop::run_agent_turn_with_governance(
-        state,
-        Some(session_id),
-        prior_conversation,
-        system_prompt.to_string(),
-        user_prompt.to_string(),
-        raw_user_prompt,
-        permission_mode,
-        active_skill_id,
-        llm_config,
-        super::super::agent_loop::DEFAULT_MAX_ITERATIONS,
-        // Task G1: stream tokens over the existing agent-events bus as they
-        // arrive, carrying this turn's session_id so the GUI's
-        // `resolveSessionForEvent` can route the frame straight to the
-        // quick-chat bubble instead of only updating once the full reply is
-        // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
-        stream_tokens,
-        cv_policy,
-        workspace_ctx,
-        effective_oversight_policy,
-        json_mode,
-    ))
+    match crate::skills_tools::with_turn_active_skill(
+        active_skill_id.clone(),
+        Box::pin(super::super::agent_loop::run_agent_turn_with_governance(
+            state,
+            Some(session_id),
+            prior_conversation,
+            system_prompt.to_string(),
+            user_prompt.to_string(),
+            raw_user_prompt,
+            permission_mode,
+            active_skill_id,
+            llm_config,
+            super::super::agent_loop::DEFAULT_MAX_ITERATIONS,
+            // Task G1: stream tokens over the existing agent-events bus as they
+            // arrive, carrying this turn's session_id so the GUI's
+            // `resolveSessionForEvent` can route the frame straight to the
+            // quick-chat bubble instead of only updating once the full reply is
+            // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
+            stream_tokens,
+            cv_policy,
+            workspace_ctx,
+            effective_oversight_policy,
+            json_mode,
+        )),
+    )
     .await
     {
         Ok(outcome) => {
@@ -685,6 +720,13 @@ pub(super) async fn try_run_agent_turn_with_governance(
                     .collect(),
                 clarification_interrupt_debited: outcome.clarification_interrupt_debited,
                 pester_auto_replies: outcome.pester_auto_replies,
+                tool_calls_trace: outcome.tool_calls_trace,
+                tool_schema_count: outcome.tool_schema_count,
+                tool_schema_est_tokens: outcome.tool_schema_est_tokens,
+                tool_exec_total_ms: outcome.tool_exec_total_ms,
+                repair_interventions: outcome.repair_interventions,
+                system_prompt_est_tokens,
+                active_skill: outcome.active_skill,
             }))
         }
         Err(e) => Some(Err(e)),

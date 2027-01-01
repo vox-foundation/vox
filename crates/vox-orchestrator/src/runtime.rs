@@ -152,6 +152,20 @@ fn short_id_from_str(s: &str) -> &str {
 /// `line` is expected already `str::trim`-med and to start with `"@tool "`
 /// (callers filter for this); a defensive fallback still handles a bare
 /// `"@tool"` with no trailing name.
+fn is_terminal_guard_rejection(json: &str) -> bool {
+    json.contains("was not approved (outcome:")
+        || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
+        || json.contains("READ_ONLY_REPO")
+        || json.contains("DRY_RUN_OR_PLAN_MODE_READ_ONLY")
+        || json.contains("QUARANTINE GUARDRAIL")
+        || json.contains("TAINTED_FLOW_DENIED")
+        || json.contains("SYSTEM_INTERVENTION")
+        || json.contains("SCOPE_VIOLATION")
+        || json.contains("Rule of Two")
+}
+
+/// Parse a single `@tool <name> [json args]` line emitted by the bounded
+/// executor.
 fn parse_tool_intent_line(line: &str) -> (String, serde_json::Value) {
     let rest = line.strip_prefix("@tool").unwrap_or(line).trim_start();
     let rest = rest.trim();
@@ -279,6 +293,33 @@ pub trait ToolDispatcher: Send + Sync {
         args: serde_json::Value,
         permission_mode: Option<&str>,
     ) -> anyhow::Result<String>;
+
+    /// Return structured tool schemas offered to `AiTaskProcessor` (`TASK-01`).
+    fn select_tool_defs(
+        &self,
+        _task_description: &str,
+        _permission_mode: Option<&str>,
+        _active_skill: Option<&str>,
+    ) -> Vec<vox_actor_runtime::llm::LlmToolDef> {
+        Vec::new()
+    }
+
+    /// Resolve an installed skill's real `SKILL.md` body for background task execution (`SKILL-03`).
+    fn load_skill_body(&self, _skill_id_or_name: &str) -> Option<String> {
+        None
+    }
+
+    /// Resolve an [`vox_actor_runtime::llm::LlmConfig`] for the structured tool-calling loop (`TASK-02`).
+    fn resolve_task_llm_config(
+        &self,
+        _task_model_override: Option<&str>,
+        _routed_model: Option<&crate::models::ModelSpec>,
+    ) -> Option<vox_actor_runtime::llm::LlmConfig> {
+        None
+    }
+
+    /// Hand completed background task output back to its originating chat session (`TASK-03`).
+    fn notify_session_task_completed(&self, _session_id: &str, _task_id: TaskId, _summary: &str) {}
 }
 
 /// A real AI-powered task processor that streams tokens back to the event bus.
@@ -957,6 +998,398 @@ impl TaskProcessor for AiTaskProcessor {
         let dispatch_start = std::time::Instant::now();
         let raw_task_description = task.description.clone();
 
+        // Milestone v13.6 (`TASK-02`, `SKILL-03`): Prefer a bounded structured tool-calling
+        // loop over the legacy 6-phase blind `@tool` text scraper whenever a `ToolDispatcher`
+        // supplies tool schemas and an `LlmConfig`.
+        if let Some(dispatcher) = self.tool_dispatcher.as_ref()
+            && let Some(mut task_llm_cfg) =
+                dispatcher.resolve_task_llm_config(task.model_override.as_deref(), routed.as_ref())
+        {
+            let task_tool_defs = dispatcher.select_tool_defs(
+                &task.description,
+                dispatch_permission_mode,
+                task.active_skill.as_deref(),
+            );
+            if !task_tool_defs.is_empty() {
+                let mut system_lines = vec![
+                    "You are a Vox autonomous background task worker.".to_string(),
+                    "Use the provided structured tools to inspect, edit, and verify the task directly.".to_string(),
+                    "When complete, respond with a concise factual summary citing exact file paths and verification outputs.".to_string(),
+                ];
+                if let Some(ref skill_id) = task.active_skill {
+                    match dispatcher.load_skill_body(skill_id) {
+                        Some(body) => {
+                            system_lines.push(format!("\n### Active Skill: {skill_id}\n{body}"));
+                        }
+                        None => {
+                            system_lines.push(format!(
+                                "\n### Fallback Task Guidance (skill '{skill_id}' body unavailable)\n{GSD_FRAMEWORK_PROMPT}"
+                            ));
+                        }
+                    }
+                }
+                let mut user_lines = vec![format!("Task #{}: {}", task.id.0, task.description)];
+                if !task.transcript.is_empty() {
+                    user_lines.push("\n### Prior Turns".to_string());
+                    for t in task.transcript.iter().rev().take(3).rev() {
+                        user_lines
+                            .push(format!("[{}] {}: {}", t.agent_id, t.agent_name, t.message));
+                    }
+                }
+                let mut messages = vec![
+                    vox_actor_runtime::llm::LlmChatMessage {
+                        role: "system".to_string(),
+                        content: system_lines.join("\n"),
+                        ..Default::default()
+                    },
+                    vox_actor_runtime::llm::LlmChatMessage {
+                        role: "user".to_string(),
+                        content: user_lines.join("\n"),
+                        ..Default::default()
+                    },
+                ];
+                task_llm_cfg.tools = Some(task_tool_defs);
+                task_llm_cfg.telemetry_task_category = Some("orchestrator_ai_task".to_string());
+                task_llm_cfg.telemetry_skip_interaction = false;
+
+                const MAX_TASK_TOOL_ITERATIONS: usize = 8;
+                let opts = vox_actor_runtime::ActivityOptions::default();
+                let mut total_in_tok: u32 = 0;
+                let mut total_out_tok: u32 = 0;
+                let mut total_cost_usd: f64 = 0.0;
+                let mut saw_real_cost = false;
+                let mut tool_calls_run = 0usize;
+                let mut pester_retries = 0usize;
+                let mut final_summary = String::new();
+                let mut completed_with_final_answer = false;
+                let mut had_terminal_guard_or_rejection = false;
+                let phase_seq = [
+                    crate::types::TaskPhase::Inspect,
+                    crate::types::TaskPhase::Act,
+                    crate::types::TaskPhase::Verify,
+                    crate::types::TaskPhase::Decide,
+                ];
+
+                for iter in 0..MAX_TASK_TOOL_ITERATIONS {
+                    if cancel.load(Ordering::Acquire) {
+                        self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                        return Err(anyhow::anyhow!("task interrupted"));
+                    }
+                    let phase = phase_seq[iter.min(phase_seq.len() - 1)];
+                    if let Some(queue_lock) = self.orchestrator.agent_queue(agent_id) {
+                        let mut queue = crate::sync_lock::rw_write(&*queue_lock);
+                        if let Some(t) = queue.find_task_mut(task.id) {
+                            t.current_phase = Some(phase);
+                        }
+                    }
+                    self.orchestrator
+                        .record_workflow_phase_change(task.id, phase)
+                        .await;
+                    self.event_bus.emit(AgentEventKind::TaskPhaseChanged {
+                        task_id: task.id,
+                        agent_id,
+                        phase,
+                    });
+
+                    let resp = match vox_actor_runtime::llm::llm_chat(
+                        &opts,
+                        messages.clone(),
+                        task_llm_cfg.clone(),
+                    )
+                    .await
+                    {
+                        vox_actor_runtime::ActivityResult::Ok(Ok(r)) => r,
+                        vox_actor_runtime::ActivityResult::Ok(Err(e)) => {
+                            self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                            return Err(anyhow::anyhow!("structured task llm_chat error: {e}"));
+                        }
+                        vox_actor_runtime::ActivityResult::Failed(e) => {
+                            self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                            return Err(anyhow::anyhow!("structured task failed: {e}"));
+                        }
+                        vox_actor_runtime::ActivityResult::Cancelled => {
+                            self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                            return Err(anyhow::anyhow!("task interrupted"));
+                        }
+                    };
+                    total_in_tok = total_in_tok.saturating_add(resp.prompt_tokens);
+                    total_out_tok = total_out_tok.saturating_add(resp.completion_tokens);
+                    if let Some(c) = resp.cost_usd {
+                        total_cost_usd += c;
+                        saw_real_cost = true;
+                    }
+                    if !resp.content.is_empty() {
+                        self.event_bus.emit(AgentEventKind::TokenStreamed {
+                            agent_id,
+                            text: resp.content.clone(),
+                            session_id: task.session_id.clone(),
+                        });
+                    }
+
+                    // Structured tool calls, with `@tool <name> <json>` fallback when absent.
+                    let mut calls = resp.tool_calls.clone().unwrap_or_default();
+                    if calls.is_empty() {
+                        for (idx, line) in resp
+                            .content
+                            .lines()
+                            .map(str::trim)
+                            .filter(|l| l.starts_with("@tool "))
+                            .enumerate()
+                        {
+                            let (name, arguments) = parse_tool_intent_line(line);
+                            if !name.is_empty() {
+                                calls.push(vox_actor_runtime::llm::EgressToolCall {
+                                    id: format!("fallback_call_{iter}_{idx}"),
+                                    name,
+                                    arguments,
+                                });
+                            }
+                        }
+                    }
+
+                    if !calls.is_empty() {
+                        messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                            role: "assistant".to_string(),
+                            content: resp.content.clone(),
+                            tool_calls: Some(calls.clone()),
+                            ..Default::default()
+                        });
+                        for tc in calls {
+                            if cancel.load(Ordering::Acquire) {
+                                self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                                anyhow::bail!("Task {} cancelled during tool batch", task.id);
+                            }
+                            tool_calls_run += 1;
+                            let dispatch_res = dispatcher
+                                .dispatch(
+                                    task.id,
+                                    agent_id,
+                                    tc.name.as_str(),
+                                    tc.arguments,
+                                    dispatch_permission_mode,
+                                )
+                                .await;
+                            let ok = dispatch_res.is_ok();
+                            self.event_bus.emit(AgentEventKind::ToolCallDispatched {
+                                task_id: task.id,
+                                agent_id,
+                                tool_name: tc.name.clone(),
+                                ok,
+                            });
+                            let body = match dispatch_res {
+                                Ok(json) => {
+                                    if is_terminal_guard_rejection(&json) {
+                                        had_terminal_guard_or_rejection = true;
+                                    }
+                                    json
+                                }
+                                Err(e) => format!("ERROR: {e}"),
+                            };
+                            messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                                role: "tool".to_string(),
+                                content: body,
+                                tool_call_id: Some(tc.id),
+                                name: Some(tc.name),
+                                ..Default::default()
+                            });
+                        }
+                        continue;
+                    }
+
+                    // No tool calls: evaluate the shared pester gate so high-risk confirmations
+                    // and strict/cautious oversight policies always escalate to the human instead
+                    // of being auto-continued.
+                    if !had_terminal_guard_or_rejection
+                        && pester_retries == 0
+                        && tool_calls_run == 0
+                        && dispatch_permission_mode != Some("plan")
+                    {
+                        let (att_snap, trust_score) = {
+                            let bm = crate::sync_lock::rw_read(&*self.orchestrator.budget_manager);
+                            let trust = bm
+                                .trust_snapshot()
+                                .get(&agent_id)
+                                .map(|t| t.trust_score)
+                                .unwrap_or(0.5);
+                            (bm.attention_snapshot(), trust)
+                        };
+                        let pending_backlog =
+                            self.orchestrator.feedback.open_needs_you().len() as u32;
+                        let agent_label = format!("agent-{}", agent_id.0);
+                        let now_ms = crate::types::now_unix_ms();
+                        let cal_offset = self
+                            .orchestrator
+                            .interruption_calibration()
+                            .task_submit_gain_offset_bits;
+                        let pester_decision = {
+                            let mut inbox =
+                                crate::sync_lock::rw_write(&*self.orchestrator.attention_inbox);
+                            crate::attention::evaluate_pester_gate(
+                                &crate::attention::PesterEvaluationInput {
+                                    raw_user_prompt: &raw_task_description,
+                                    candidate_reply: &resp.content,
+                                    agent_id_label: &agent_label,
+                                    is_read_only_or_plan: false,
+                                    json_mode: false,
+                                    had_terminal_guard_or_rejection,
+                                    auto_replies_used: pester_retries,
+                                    max_auto_replies: 1,
+                                    iteration_can_continue: iter + 1 < MAX_TASK_TOOL_ITERATIONS,
+                                    tool_calls_made: tool_calls_run,
+                                    attention: &att_snap,
+                                    attention_enabled: attn_enabled,
+                                    attention_alert_threshold: attn_alert_threshold,
+                                    base_interrupt_cost_ms: attn_base_cost_ms,
+                                    oversight_policy: &effective_oversight_policy,
+                                    trust_score,
+                                    pending_backlog,
+                                    channel: crate::attention::InterruptionChannel::TaskSubmit,
+                                    calibration_gain_offset_bits: cal_offset,
+                                    now_ms,
+                                },
+                                Some(&mut inbox),
+                            )
+                        };
+                        if let crate::attention::PesterGateDecision::AutoReplyAndContinue {
+                            pester_kind,
+                            auto_reply_message,
+                            policy_reason,
+                            deferred,
+                            expected_gain_bits,
+                        } = pester_decision
+                        {
+                            let event_type = if deferred {
+                                crate::attention::AttentionEventType::PolicyDeferred
+                            } else {
+                                crate::attention::AttentionEventType::PolicyProceedAuto
+                            };
+                            crate::sync_lock::rw_read(&*self.orchestrator.budget_manager)
+                                .record_attention(&crate::attention::AttentionEvent {
+                                    agent_id,
+                                    task_id: Some(task.id),
+                                    event_type,
+                                    tier: crate::attention::ApprovalTier::AutoApprove,
+                                    cost_ms: 0,
+                                    outcome: crate::attention::ApprovalOutcome::AutoApproved,
+                                    trust_score_at_time: trust_score,
+                                    effective_complexity: 1.0,
+                                    decision_entropy_bits: expected_gain_bits,
+                                    timestamp_ms: now_ms,
+                                    channel: Some("vox_submit_task".to_string()),
+                                    policy_reason: Some(policy_reason.clone()),
+                                });
+                            self.orchestrator.feedback.register(
+                                crate::feedback::FeedbackKind::Clarification,
+                                resp.content.chars().take(400).collect(),
+                                vec![],
+                                vec![task.id],
+                                None,
+                                expected_gain_bits,
+                                0,
+                                crate::feedback::Surface::Withheld,
+                                task_session_key.map(str::to_string),
+                                Some(agent_id),
+                                now_ms,
+                                Some(serde_json::json!({
+                                    "channel": "vox_submit_task",
+                                    "pester_kind": pester_kind.as_wire_str(),
+                                    "auto_steered": true,
+                                    "policy_reason": policy_reason,
+                                })),
+                            );
+                            pester_retries += 1;
+                            messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                                role: "assistant".to_string(),
+                                content: resp.content,
+                                ..Default::default()
+                            });
+                            messages.push(vox_actor_runtime::llm::LlmChatMessage {
+                                role: "user".to_string(),
+                                content: auto_reply_message,
+                                ..Default::default()
+                            });
+                            continue;
+                        }
+                    }
+
+                    final_summary = resp.content;
+                    completed_with_final_answer = true;
+                    break;
+                }
+
+                let latency_ms = dispatch_start.elapsed().as_millis() as u64;
+                let routed_matches_executed = routed.as_ref().filter(|m| {
+                    m.id == task_llm_cfg.model || m.canonical_slug == task_llm_cfg.model
+                });
+                let cost_usd = if saw_real_cost {
+                    total_cost_usd
+                } else if let Some(m) = routed_matches_executed {
+                    (total_in_tok as f64 / 1000.0) * m.cost_per_1k_input
+                        + (total_out_tok as f64 / 1000.0) * m.cost_per_1k_output
+                } else {
+                    0.0
+                };
+                self.orchestrator
+                    .record_ai_usage(
+                        agent_id,
+                        task_llm_cfg.provider.as_str(),
+                        task_llm_cfg.model.as_str(),
+                        total_in_tok,
+                        total_out_tok,
+                        cost_usd,
+                        saw_real_cost.then_some(total_cost_usd),
+                        routed_matches_executed.map(|m| m.pricing_source.clone()),
+                    )
+                    .await;
+                if !completed_with_final_answer {
+                    self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                    return Err(anyhow::anyhow!(
+                        "Task #{} hit MAX_TASK_TOOL_ITERATIONS ({MAX_TASK_TOOL_ITERATIONS}) after {tool_calls_run} tool call(s) without producing a final summary",
+                        task.id.0
+                    ));
+                }
+                if final_summary.trim().is_empty() {
+                    final_summary = format!(
+                        "Completed task #{} with {} tool call(s).",
+                        task.id.0, tool_calls_run
+                    );
+                }
+                let agent_name = self
+                    .orchestrator
+                    .agent_queue(agent_id)
+                    .map(|q| crate::sync_lock::rw_read(&*q).name.clone())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let selected_model_record = crate::types::SelectedModelRecord {
+                    model_id: task_llm_cfg.model.clone(),
+                    provider: task_llm_cfg.provider.clone(),
+                    selection_reason: format!(
+                        "{selection_reason} (structured_tools={tool_calls_run})"
+                    ),
+                    request_tokens: Some(total_in_tok as u64),
+                    latency_ms: Some(latency_ms),
+                };
+                let turn_opt = if let Some(queue_lock) = self.orchestrator.agent_queue(agent_id) {
+                    let mut queue = crate::sync_lock::rw_write(&*queue_lock);
+                    if let Some(t) = queue.find_task_mut(task.id) {
+                        t.selected_model_record = Some(selected_model_record);
+                        t.append_turn(agent_id, agent_name, final_summary.clone());
+                        t.transcript.last().cloned()
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                if let Some(turn) = turn_opt {
+                    self.orchestrator.record_workflow_turn(task.id, &turn).await;
+                }
+                if let Some(sid) = task_session_key {
+                    dispatcher.notify_session_task_completed(sid, task.id, &final_summary);
+                }
+                return Ok(task.id);
+            }
+        }
+
         // Structured record of what's gone into the scratchpad so far — one
         // entry per phase output / tool-result block, in append order. This
         // (not a pre-joined `notes` string) is what `compact_notes` builds
@@ -1087,11 +1520,11 @@ impl TaskProcessor for AiTaskProcessor {
                 };
                 match pester_decision {
                     crate::attention::PesterGateDecision::AutoReplyAndContinue {
+                        pester_kind,
                         auto_reply_message,
                         policy_reason,
                         deferred,
                         expected_gain_bits,
-                        ..
                     } => {
                         let event_type = if deferred {
                             crate::attention::AttentionEventType::PolicyDeferred
@@ -1125,7 +1558,12 @@ impl TaskProcessor for AiTaskProcessor {
                             task_session_key.map(str::to_string),
                             Some(agent_id),
                             now_ms,
-                            Some(serde_json::json!({ "policy_reason": policy_reason })),
+                            Some(serde_json::json!({
+                                "channel": "vox_submit_task",
+                                "pester_kind": pester_kind.as_wire_str(),
+                                "auto_steered": true,
+                                "policy_reason": policy_reason,
+                            })),
                         );
                         notes_blocks.push(format!("[auto_steer]\n{auto_reply_message}"));
                         let retry_notes = notes_blocks.join("\n\n");
@@ -1187,7 +1625,12 @@ impl TaskProcessor for AiTaskProcessor {
                                 task_session_key.map(str::to_string),
                                 Some(agent_id),
                                 now_ms,
-                                Some(serde_json::json!({ "policy_reason": policy_reason })),
+                                Some(serde_json::json!({
+                                    "channel": "vox_submit_task",
+                                    "pester_kind": pester_kind.as_wire_str(),
+                                    "auto_steered": false,
+                                    "policy_reason": policy_reason,
+                                })),
                             );
                             if matches!(
                                 pester_kind,
@@ -1256,11 +1699,16 @@ impl TaskProcessor for AiTaskProcessor {
             // dispatched through the real MCP gate so autonomous dangerous-tool
             // calls go through the same approval path as GUI-invoked ones, and
             // the tool's result is fed back into `notes` for the next phase.
-            if let Some(tool_line) = phase_out
+            let tool_lines: Vec<&str> = phase_out
                 .lines()
                 .map(str::trim)
-                .find(|line| line.starts_with("@tool "))
-            {
+                .filter(|line| line.starts_with("@tool "))
+                .collect();
+            for tool_line in tool_lines {
+                if cancel.load(Ordering::Acquire) {
+                    self.orchestrator.abort_interrupted_task(task.id, agent_id);
+                    return Err(anyhow::anyhow!("task interrupted during tool dispatch"));
+                }
                 tracing::info!(
                     agent_id = agent_id.0,
                     task_id = task.id.0,
@@ -1287,15 +1735,7 @@ impl TaskProcessor for AiTaskProcessor {
                     });
                     let result_block = match dispatch_result {
                         Ok(json) => {
-                            if json.contains("was not approved (outcome:")
-                                || json.contains("FLOOR_SELF_APPROVAL_REFUSED")
-                                || json.contains("READ_ONLY_REPO")
-                                || json.contains("QUARANTINE GUARDRAIL")
-                                || json.contains("TAINTED_FLOW_DENIED")
-                                || json.contains("SYSTEM_INTERVENTION")
-                                || json.contains("SCOPE_VIOLATION")
-                                || json.contains("Rule of Two")
-                            {
+                            if is_terminal_guard_rejection(&json) {
                                 had_terminal_guard_or_rejection = true;
                             }
                             format!("[tool_result: {tool_name}]\n{json}")

@@ -169,7 +169,11 @@ pub async fn ask_agent(state: &ServerState, params: AskAgentParams) -> String {
                         sender_session_id.clone(),
                         Some(AgentId(params.from_agent)),
                         now_ms,
-                        None,
+                        Some(serde_json::json!({
+                            "channel": "vox_ask_agent",
+                            "correlation_id": corr_id.0,
+                            "auto_steered": true,
+                        })),
                     );
                     let bus = orch.event_bus().clone();
                     MessageGateway::publish_bulletin_inter_agent(
@@ -267,7 +271,11 @@ pub async fn ask_agent(state: &ServerState, params: AskAgentParams) -> String {
                         sender_session_id,
                         Some(AgentId(params.from_agent)),
                         now_ms,
-                        None,
+                        Some(serde_json::json!({
+                            "channel": "vox_ask_agent",
+                            "correlation_id": corr_id.0,
+                            "auto_steered": false,
+                        })),
                     );
                     let msg = vox_orchestrator::types::AgentMessage::Question {
                         from: AgentId(params.from_agent),
@@ -336,7 +344,11 @@ pub async fn ask_agent(state: &ServerState, params: AskAgentParams) -> String {
                         sender_session_id,
                         Some(AgentId(params.from_agent)),
                         now_ms,
-                        None,
+                        Some(serde_json::json!({
+                            "channel": "vox_ask_agent",
+                            "correlation_id": corr_id.0,
+                            "auto_steered": false,
+                        })),
                     );
                     let msg = vox_orchestrator::types::AgentMessage::Question {
                         from: AgentId(params.from_agent),

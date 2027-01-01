@@ -722,37 +722,93 @@ impl OllamaCatalog {
         }
     }
 
-    /// Queries Ollama's `/api/show` endpoint for a specific model's real
-    /// context length. `/api/tags` (used by `refresh`) does not return this,
-    /// so we need a follow-up call per model. Returns `None` (rather than an
-    /// error) on any failure — timeout, non-2xx, missing/unparseable field —
-    /// so a single bad model never fails the whole discovery pass; the
-    /// caller falls back to the 4096 default in that case.
-    async fn fetch_context_length(&self, model_name: &str) -> Option<u64> {
+    /// Queries Ollama's `/api/show` endpoint for a model's real context length and
+    /// capabilities (`tools`, `thinking`, `vision`). `/api/tags` does not return these,
+    /// so we fetch them per model with graceful fallback on timeout or older servers.
+    async fn fetch_show_metadata(&self, model_name: &str) -> OllamaShowMetadata {
         let url = format!("{}/api/show", self.base_url.trim_end_matches('/'));
-        let res = self
+        let Ok(res) = self
             .client
             .post(&url)
             .timeout(vox_config::timeouts::D_5S)
             .json(&serde_json::json!({ "name": model_name }))
             .send()
             .await
-            .ok()?;
+        else {
+            return OllamaShowMetadata::default();
+        };
         if !res.status().is_success() {
-            return None;
+            return OllamaShowMetadata::default();
         }
-        let body: serde_json::Value = res.json().await.ok()?;
-        // Real shape observed from a running Ollama instance:
-        // { ..., "model_info": { "<family>.context_length": 40960, ... }, ... }
-        // The key name is family-prefixed (e.g. "qwen3.context_length"), so
-        // scan model_info's entries for the first key ending in
-        // ".context_length" rather than hardcoding a family name.
-        let model_info = body.get("model_info")?.as_object()?;
-        model_info
-            .iter()
-            .find(|(k, _)| k.ends_with(".context_length"))
-            .and_then(|(_, v)| v.as_u64())
+        let Ok(body) = res.json::<serde_json::Value>().await else {
+            return OllamaShowMetadata::default();
+        };
+        let context_length =
+            body.get("model_info")
+                .and_then(|v| v.as_object())
+                .and_then(|model_info| {
+                    model_info
+                        .iter()
+                        .find(|(k, _)| k.ends_with(".context_length"))
+                        .and_then(|(_, v)| v.as_u64())
+                });
+        let caps_arr = body.get("capabilities").and_then(|v| v.as_array());
+        let has_explicit_capabilities = caps_arr.is_some_and(|arr| !arr.is_empty());
+        let has_cap = |needle: &str| {
+            caps_arr.is_some_and(|arr| {
+                arr.iter()
+                    .any(|c| c.as_str().is_some_and(|s| s.eq_ignore_ascii_case(needle)))
+            })
+        };
+        let template_has_tools = body
+            .get("template")
+            .and_then(|v| v.as_str())
+            .is_some_and(|t| {
+                t.contains(".Tools") || t.contains("<tools>") || t.contains("tool_call")
+            });
+        OllamaShowMetadata {
+            context_length,
+            has_explicit_capabilities,
+            supports_tools: has_cap("tools") || (!has_explicit_capabilities && template_has_tools),
+            supports_thinking: has_cap("thinking"),
+            supports_vision: has_cap("vision"),
+        }
     }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+struct OllamaShowMetadata {
+    context_length: Option<u64>,
+    has_explicit_capabilities: bool,
+    supports_tools: bool,
+    supports_thinking: bool,
+    supports_vision: bool,
+}
+
+fn ollama_family_supports_tools(model_name: &str) -> bool {
+    let lower = model_name.to_ascii_lowercase();
+    if ["embed", "bge", "nomic", "mxbai", "e5"]
+        .iter()
+        .any(|kw| lower.contains(kw))
+    {
+        return false;
+    }
+    [
+        "qwen2.5",
+        "qwen3",
+        "qwen4",
+        "gemma3",
+        "gemma4",
+        "llama3",
+        "llama4",
+        "mistral",
+        "devstral",
+        "deepseek",
+        "command-r",
+        "glm",
+    ]
+    .iter()
+    .any(|prefix| lower.contains(prefix))
 }
 
 #[async_trait::async_trait]
@@ -784,12 +840,29 @@ impl ModelCatalog for OllamaCatalog {
         let resp: OllamaTagsResponse = res.json().await?;
         let mut specs = Vec::new();
         for m in resp.models {
-            let max_tokens = self.fetch_context_length(&m.name).await.unwrap_or(4096);
+            let meta = self.fetch_show_metadata(&m.name).await;
+            let max_tokens = meta.context_length.unwrap_or(32_768);
             let param_count_b = m
                 .details
                 .as_ref()
                 .and_then(|d| d.parameter_size.as_deref())
                 .and_then(parse_ollama_parameter_size);
+            let supports_tool_use = if meta.has_explicit_capabilities {
+                meta.supports_tools
+            } else {
+                meta.supports_tools || ollama_family_supports_tools(&m.name)
+            };
+            let supports_vision =
+                meta.supports_vision || m.name.to_ascii_lowercase().contains("-vl");
+            let mut capabilities = ModelCapabilities {
+                tier: crate::models::ModelTier::Local,
+                param_count_b,
+                supports_json: true,
+                supports_vision,
+                ..Default::default()
+            };
+            capabilities.supports_tool_use = supports_tool_use;
+            capabilities.supports_reasoning = meta.supports_thinking;
             specs.push(ModelSpec {
                 id: m.name.clone(),
                 canonical_slug: format!("ollama/{}", m.name),
@@ -801,12 +874,12 @@ impl ModelCatalog for OllamaCatalog {
                 cost_per_1k_output: 0.0,
                 is_free: true,
                 strengths: vec![StrengthTag::Generalist],
-                capabilities: ModelCapabilities {
-                    tier: crate::models::ModelTier::Local,
-                    param_count_b,
-                    ..Default::default()
+                capabilities,
+                supported_parameters: if supports_tool_use {
+                    vec!["tools".to_string()]
+                } else {
+                    vec![]
                 },
-                supported_parameters: vec![],
                 observed_cost_per_1k: None,
                 cache_creation_cost_per_1k: 0.0,
                 cache_read_cost_per_1k: 0.0,
@@ -3052,5 +3125,14 @@ mod mens_catalog_tests {
             .await
             .expect("offline fallback must succeed");
         assert_eq!(offline.len(), 3);
+    }
+
+    #[test]
+    fn ollama_family_supports_tools_excludes_embedding_models() {
+        assert!(ollama_family_supports_tools("qwen3.8:27b"));
+        assert!(!ollama_family_supports_tools("qwen3-embedding:0.6b"));
+        assert!(!ollama_family_supports_tools("qwen3-embed:latest"));
+        assert!(!ollama_family_supports_tools("nomic-embed-text:latest"));
+        assert!(!ollama_family_supports_tools("bge-large:latest"));
     }
 }

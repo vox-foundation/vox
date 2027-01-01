@@ -421,9 +421,39 @@ impl ServerState {
         });
     }
 
-    /// Full-featured constructor for a native MCP server host.
+    /// Synchronously hydrate workspace external skills (`.agents/skills`, `.vox/skills`, `.claude/skills`)
+    /// into the registry and rebuild the BM25 skill search index.
+    pub async fn hydrate_workspace_skills_now(&self) {
+        let root = self
+            .workspace_root
+            .clone()
+            .unwrap_or_else(|| self.repository.root.clone());
+        crate::skills_hydrate::hydrate_external_skills(&self.skill_registry, &root).await;
+        self.skill_search_index
+            .write()
+            .rebuild(&self.skill_registry.list(None));
+    }
+
+    /// Full-featured constructor for a native MCP server host rooted at CWD.
     pub fn new_full(config: OrchestratorConfig) -> Self {
-        let build = vox_orchestrator::bootstrap::build_repo_scoped_orchestrator(config, None);
+        Self::new_full_at(config, None)
+    }
+
+    /// Full-featured constructor for a native MCP server host scoped to `start_dir`.
+    pub fn new_full_at(config: OrchestratorConfig, start_dir: Option<&std::path::Path>) -> Self {
+        let build = match start_dir {
+            Some(explicit_dir) => {
+                // Honor the explicit workspace root directly rather than letting
+                // `find_project_manifest_root` fall back to `std::env::current_dir()`
+                // on directories without a `Cargo.toml` or `Vox.toml`.
+                let repository = vox_repository::discover_repository_or_fallback(explicit_dir);
+                vox_orchestrator::bootstrap::build_repo_scoped_orchestrator_for_repository(
+                    config,
+                    &repository,
+                )
+            }
+            None => vox_orchestrator::bootstrap::build_repo_scoped_orchestrator(config, None),
+        };
         let repository = build.repository.clone();
 
         // Legacy migrations
@@ -842,6 +872,8 @@ impl ServerState {
         }
         let bm = self.orchestrator.budget_manager_handle();
         vox_orchestrator::sync_lock::rw_write(&*bm).record_attention(&event);
+        drop(bm);
+        self.orchestrator.recalibrate_interruption_now();
         self.persist_attention_event_if_possible(event);
     }
 
@@ -1119,8 +1151,14 @@ impl ServerState {
 }
 
 /// Returns true when JSON looks like `ToolResult` with `success: false` (MCP `is_error` signal).
+/// Uses streaming deserialization so trailing repair/recovery notes after the JSON envelope do not
+/// mask `success: false`.
 pub fn tool_json_envelope_is_error(json: &str) -> bool {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+    let trimmed = json.trim_start();
+    let Some(Ok(v)) = serde_json::Deserializer::from_str(trimmed)
+        .into_iter::<serde_json::Value>()
+        .next()
+    else {
         return false;
     };
     v.get("success").and_then(|s| s.as_bool()) == Some(false)
@@ -1132,6 +1170,29 @@ mod tests {
     use super::*;
     use vox_orchestrator::feedback::FeedbackKind;
     use vox_orchestrator::types::TaskId;
+
+    #[test]
+    fn tool_json_envelope_is_error_handles_trailing_repair_note() {
+        assert!(tool_json_envelope_is_error(
+            "{\"success\":false,\"error\":\"boom\"}\n\n[repair note: read file first]"
+        ));
+        assert!(!tool_json_envelope_is_error(
+            "{\"success\":true,\"data\":1}"
+        ));
+        assert!(!tool_json_envelope_is_error("plain text"));
+    }
+
+    #[tokio::test]
+    async fn new_full_at_uses_explicit_workspace_root() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let state = ServerState::new_full_at(OrchestratorConfig::for_testing(), Some(tmp.path()));
+        let expected =
+            std::fs::canonicalize(tmp.path()).unwrap_or_else(|_| tmp.path().to_path_buf());
+        let actual =
+            std::fs::canonicalize(state.workspace_root.as_deref().expect("workspace_root"))
+                .unwrap_or_else(|_| state.workspace_root.clone().expect("workspace_root"));
+        assert_eq!(actual, expected);
+    }
 
     #[tokio::test]
     async fn with_profile_replaces_active_profile_and_keeps_boot_report() {

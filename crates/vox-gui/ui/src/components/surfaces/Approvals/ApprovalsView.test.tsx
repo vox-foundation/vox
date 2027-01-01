@@ -106,4 +106,32 @@ describe('ApprovalsView', () => {
       expect(screen.getByText('Action Description')).toBeDefined();
     });
   });
+
+  it('classifies REV- task reviews as task_review, hides allowlist checkbox, and filters by Reviews', async () => {
+    invokeMock.mockImplementation((cmd: string, args: any) => {
+      if (cmd === 'get_task_diff') return Promise.resolve('diff --git a/src/lib.rs b/src/lib.rs\n+ok');
+      if (args?.tool === 'vox_pending_approvals') {
+        return Promise.resolve(
+          envelope([
+            { approval_id: 'ap-1', tool: 'vox_run_shell', summary: 'cargo check', requested_at_ms: Date.now() },
+            { approval_id: 'REV-42', tool: 'orchestrator.task_review', summary: 'Review task 42', requested_at_ms: Date.now() },
+          ]),
+        );
+      }
+      return Promise.resolve(envelope([]));
+    });
+    render(<LanguageProvider><ApprovalsView pushToast={vi.fn()} /></LanguageProvider>);
+    await screen.findByTestId('select-approval-REV-42');
+    screen.getByTestId('approvals-filter-reviews').click();
+    await waitFor(() => {
+      expect(screen.queryByText('cargo check')).toBeNull();
+      expect(screen.getByText('Review task 42')).toBeDefined();
+    });
+    expect(screen.queryByText('Always allow')).toBeNull();
+    expect(screen.getByTestId('approvals-inspector-pane').textContent).toContain('task_review');
+    screen.getByTestId('inspector-inspect-diff-btn').click();
+    await waitFor(() => {
+      expect(screen.getByTestId('inspector-diff-preview').textContent).toContain('diff --git a/src/lib.rs');
+    });
+  });
 });

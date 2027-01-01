@@ -30,7 +30,7 @@ pub(crate) fn refuse_agent_floor_resolution(
     if outcome == ApprovalOutcome::Rejected {
         return None;
     }
-    if !in_agent_origin() && !crate::caller_role::in_untrusted_external_mcp() {
+    if crate::caller_role::CallerOrigin::resolve(in_agent_origin()).is_authenticated_human() {
         return None;
     }
     if let Some(tid_str) = approval_id.strip_prefix("REV-")
@@ -548,10 +548,33 @@ mod tests {
         })
         .await;
 
-        // Outside the scope, every case -> None
-        assert!(refuse_agent_floor_resolution(&state, &id1, ApprovalOutcome::Approved).is_none());
-        assert!(refuse_agent_floor_resolution(&state, &id2, ApprovalOutcome::Approved).is_none());
-        assert!(refuse_agent_floor_resolution(&state, &id3, ApprovalOutcome::Approved).is_none());
+        // Authenticated human callers can resolve every approval.
+        crate::caller_role::with_human_remote_operator(async {
+            assert!(
+                refuse_agent_floor_resolution(&state, &id1, ApprovalOutcome::Approved).is_none()
+            );
+            assert!(
+                refuse_agent_floor_resolution(&state, &id2, ApprovalOutcome::Approved).is_none()
+            );
+            assert!(
+                refuse_agent_floor_resolution(&state, &id3, ApprovalOutcome::Approved).is_none()
+            );
+            assert!(
+                refuse_agent_floor_resolution(&state, &id4, ApprovalOutcome::Approved).is_none()
+            );
+        })
+        .await;
+
+        // C3-2: outside authenticated human scope (default CallerRole::Agent -> ExternalMcp),
+        // floored approvals are refused while unfloored approvals stay allowed.
+        for floored_id in [&id1, &id2, &id3] {
+            let res = refuse_agent_floor_resolution(&state, floored_id, ApprovalOutcome::Approved);
+            assert!(
+                res.as_deref()
+                    .is_some_and(|s| s.contains(FLOOR_SELF_APPROVAL_REFUSED)),
+                "expected refusal for {floored_id}, got {res:?}"
+            );
+        }
         assert!(refuse_agent_floor_resolution(&state, &id4, ApprovalOutcome::Approved).is_none());
 
         // Inside untrusted external MCP scope, floored approvals/modifications are also refused.

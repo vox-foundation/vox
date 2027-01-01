@@ -396,7 +396,11 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
                     params.sender_session_id.clone(),
                     Some(sender),
                     ts,
-                    None,
+                    Some(serde_json::json!({
+                        "channel": "a2a_send",
+                        "auto_steered": false,
+                        "policy_reason": reason,
+                    })),
                 );
                 // Do not drop ErrorReport / ConflictDetected / admitted escalations.
             }
@@ -448,7 +452,11 @@ pub async fn a2a_send(state: &ServerState, params: A2ASendParams) -> String {
                     params.sender_session_id.clone(),
                     Some(sender),
                     ts,
-                    None,
+                    Some(serde_json::json!({
+                        "channel": "a2a_send",
+                        "auto_steered": true,
+                        "policy_reason": reason,
+                    })),
                 );
                 if params.sender_id != CONSOLE_OPERATOR_SENDER_ID {
                     let _ = orch.send_a2a(
@@ -865,7 +873,11 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
                     params.sender_session_id.clone(),
                     Some(sender),
                     ts,
-                    None,
+                    Some(serde_json::json!({
+                        "channel": "a2a_broadcast",
+                        "auto_steered": false,
+                        "policy_reason": reason,
+                    })),
                 );
                 state.record_clarification_interrupt(
                     &format!("a2a_broadcast:{}", params.sender_id),
@@ -963,7 +975,11 @@ pub async fn a2a_broadcast(state: &ServerState, params: A2ABroadcastParams) -> S
                     params.sender_session_id.clone(),
                     Some(sender),
                     ts,
-                    None,
+                    Some(serde_json::json!({
+                        "channel": "a2a_broadcast",
+                        "auto_steered": false,
+                        "policy_reason": reason,
+                    })),
                 );
                 state.record_clarification_interrupt(
                     &format!("a2a_broadcast:{}", params.sender_id),

@@ -184,6 +184,28 @@ describe('ChatTurnEventRow', () => {
     );
     expect(c3).toBeEmptyDOMElement();
   });
+
+  it('renders a pester_auto_steered chip with Review in Needs You jump button', () => {
+    const onNavigate = vi.fn();
+    render(
+      <ChatTurnEventRow
+        event={{
+          kind: 'pester_auto_steered',
+          pester_kind: 'permission_pester',
+          oversight_level: 'standard',
+          suppressed_count: 1,
+          feedback_id: 'fb-1',
+          channel: 'vox_chat_message',
+          reason: 'permission_pester_suppressed_standard',
+        }}
+        onNavigate={onNavigate}
+      />,
+    );
+    const row = screen.getByTestId('chat-turn-pester-steered-row');
+    expect(row).toHaveTextContent('auto-steered · permission pester suppressed (standard) · continued');
+    fireEvent.click(screen.getByRole('button', { name: 'Review in Needs You' }));
+    expect(onNavigate).toHaveBeenCalledWith('needs-you');
+  });
 });
 
 

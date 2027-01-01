@@ -96,22 +96,37 @@ pub(crate) struct ConversationCompactionAudit {
 /// and the model registry's `max_tokens` window.
 pub(crate) async fn resolve_session_compaction_config(
     state: &ServerState,
-    _session_id: Option<&str>,
+    session_id: Option<&str>,
     model_hint: Option<&str>,
 ) -> (CompactionConfig, Option<String>) {
     let base_cfg = &state.orchestrator_config.compaction;
     let mut strategy = base_cfg.strategy;
-    if let Some(ref db) = state.db
-        && let Ok(Some(raw)) = db
-            .get_user_preference("local_user", "gui.context_budget.strategy")
-            .await
-    {
-        strategy = match raw.trim().to_ascii_lowercase().as_str() {
-            "aggressive" => CompactionStrategy::Aggressive,
-            "conservative" => CompactionStrategy::Conservative,
-            "balanced" => CompactionStrategy::Balanced,
-            _ => strategy,
-        };
+    if let Some(ref db) = state.db {
+        let mut raw_strategy: Option<String> = None;
+        if let Some(sid) = session_id.map(str::trim).filter(|s| !s.is_empty()) {
+            let posture_key = format!("gui.chat_posture.{sid}");
+            if let Ok(Some(raw_posture)) = db.get_user_preference("local_user", &posture_key).await
+                && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw_posture)
+                && let Some(s) = parsed.get("compaction_strategy").and_then(|v| v.as_str())
+            {
+                raw_strategy = Some(s.to_string());
+            }
+        }
+        if raw_strategy.is_none()
+            && let Ok(Some(raw)) = db
+                .get_user_preference("local_user", "gui.context_budget.strategy")
+                .await
+        {
+            raw_strategy = Some(raw);
+        }
+        if let Some(raw) = raw_strategy {
+            strategy = match raw.trim().to_ascii_lowercase().as_str() {
+                "aggressive" => CompactionStrategy::Aggressive,
+                "conservative" => CompactionStrategy::Conservative,
+                "balanced" => CompactionStrategy::Balanced,
+                _ => strategy,
+            };
+        }
     }
 
     let model_id = model_hint
@@ -151,10 +166,21 @@ pub(crate) async fn resolve_session_compaction_config(
         }
     }
 
+    let env_window_override = std::env::var("VOX_COMPACTION_MAX_CONTEXT_TOKENS")
+        .ok()
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .filter(|&n| n >= 512);
+    let (effective_max_ctx, effective_reserved) = if let Some(ov) = env_window_override {
+        let cap_ctx = max_ctx.min(ov);
+        (cap_ctx, base_cfg.reserved_tokens.min(cap_ctx / 8))
+    } else {
+        (max_ctx, base_cfg.reserved_tokens.min(max_ctx / 4))
+    };
+
     (
         CompactionConfig::for_model_window(
-            max_ctx,
-            base_cfg.reserved_tokens,
+            effective_max_ctx,
+            effective_reserved,
             base_cfg.compaction_threshold,
             strategy,
         ),
@@ -643,6 +669,14 @@ pub(crate) async fn load_conversation_with_model_audit(
     }
 
     if audit.compacted {
+        let archived_handles: Vec<String> = blobs
+            .iter()
+            .take(12)
+            .map(|b| match b.turn_id.as_deref() {
+                Some(tid) => format!("{}(digest={},turn_id={tid})", b.role, b.blake3_short),
+                None => format!("{}(digest={})", b.role, b.blake3_short),
+            })
+            .collect();
         let before_ctx = serde_json::json!({
             "session_id": session_id,
             "tokens_before": audit.bpe_tokens_before,
@@ -700,6 +734,38 @@ pub(crate) async fn load_conversation_with_model_audit(
             audit.summarizer_tokens_out = condense.tokens_out;
             audit.summarizer_latency_ms = condense.latency_ms;
             audit.summarizer_fallback = condense.used_fallback;
+        }
+        if !archived_handles.is_empty() {
+            let example_args =
+                serde_json::json!({ "turn_id": "<id>", "session_id": session_id }).to_string();
+            let handle_msg = format!(
+                "[ARCHIVED TURN HANDLES — call vox_context_fetch {{\"digest\": \"<short>\"}} or {example_args} for exact verbatim text: {}]",
+                archived_handles.join(", ")
+            );
+            let insert_at = bounded.iter().take_while(|m| m.role == "system").count();
+            bounded.insert(
+                insert_at,
+                LlmChatMessage {
+                    role: "system".to_string(),
+                    content: handle_msg,
+                    ..Default::default()
+                },
+            );
+            audit.messages_after = bounded.len();
+            audit.bpe_tokens_after = bounded
+                .iter()
+                .map(|m| {
+                    ContextCompactor::estimate_tokens_for_model(
+                        &m.content,
+                        resolved_model.as_deref(),
+                    )
+                })
+                .sum();
+            audit.compression_ratio = if audit.bpe_tokens_before > 0 {
+                audit.bpe_tokens_after as f64 / audit.bpe_tokens_before as f64
+            } else {
+                1.0
+            };
         }
 
         let after_count = state

@@ -82,6 +82,41 @@ pub(super) fn reset_resumable_stream_for_continuation(
         .clear_text_for_continuation(&session_key);
 }
 
+/// Hydrate `resumable_streams` and `resumable_stream_registry` when a streaming turn falls
+/// back to unary `llm_chat` after a partial stream failure or continuation reset (`IN-04`).
+pub(super) fn hydrate_resumable_stream_from_unary_fallback(
+    state: &ServerState,
+    session_id: Option<&str>,
+    text: &str,
+) {
+    // Clear any partial chunks written by a failed streaming attempt before recording unary text.
+    reset_resumable_stream_for_continuation(state, session_id);
+    let session_key = session_id
+        .filter(|s| !s.is_empty())
+        .unwrap_or("default")
+        .to_string();
+    {
+        let mut streams = state.resumable_streams.lock();
+        let entry = streams
+            .entry(session_key.clone())
+            .or_insert_with(|| (String::new(), false));
+        entry.0.push_str(text);
+    }
+    let mut reg = state.resumable_stream_registry.lock();
+    if !reg.is_generating(&session_key) {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        reg.start_turn(&session_key, format!("unary-fallback-{now_ms}"));
+    }
+    reg.append_chunk(
+        &session_key,
+        vox_orchestrator::models::spec::TurnStreamEventKind::TextDelta,
+        text.to_string(),
+    );
+}
+
 /// Stream one iteration's model call via [`llm_stream_events_activity`],
 /// parsing both `delta.content` and `delta.tool_calls` in a single HTTP pass,
 /// enforcing `vox_llm_egress::RepetitionGuard` (`vox_crypto::fast_hash`) to abort
@@ -1043,5 +1078,50 @@ mod t3_salvage_tests {
         let unclosed =
             "<think>\nMaybe call <tool_call><function=vox_git_status></function></tool_call>";
         assert!(salvage_tool_calls_from_text(unclosed, &tool_defs).is_empty());
+    }
+
+    #[tokio::test]
+    async fn unary_fallback_hydrates_resumable_stream_after_continuation_reset() {
+        let state = ServerState::new_test().await;
+        {
+            let mut reg = state.resumable_stream_registry.lock();
+            reg.start_turn("sess-in04", "run-in04");
+            reg.append_chunk(
+                "sess-in04",
+                vox_orchestrator::models::spec::TurnStreamEventKind::TextDelta,
+                "first draft".to_string(),
+            );
+        }
+        state
+            .resumable_streams
+            .lock()
+            .insert("sess-in04".to_string(), ("first draft".to_string(), false));
+
+        hydrate_resumable_stream_from_unary_fallback(
+            &state,
+            Some("sess-in04"),
+            "final unary reply",
+        );
+
+        let buf = state
+            .resumable_streams
+            .lock()
+            .get("sess-in04")
+            .cloned()
+            .expect("resumable stream buffer present");
+        assert_eq!(buf.0, "final unary reply");
+        assert!(!buf.1);
+
+        let reg = state.resumable_stream_registry.lock();
+        let (accumulated, _, _) = reg.accumulated_snapshot("sess-in04");
+        assert_eq!(
+            accumulated, "final unary reply",
+            "partial failed draft must be cleared before unary fallback hydration"
+        );
+        let chunks = reg.replay_after("sess-in04", 0);
+        assert!(
+            chunks.iter().any(|c| c.payload == "final unary reply"),
+            "expected unary fallback delta in registry, got {chunks:?}"
+        );
     }
 }

@@ -102,6 +102,14 @@ pub(super) struct AgentTurnResult {
     pub(super) clarification_interrupt_debited: bool,
     /// Number of autonomous anti-pester continuation replies injected during this turn.
     pub(super) pester_auto_replies: usize,
+    /// Flight Recorder fields (`OBS-03..04`).
+    pub(super) tool_calls_trace: Vec<super::super::flight_recorder::ToolCallTraceEntry>,
+    pub(super) tool_schema_count: usize,
+    pub(super) tool_schema_est_tokens: usize,
+    pub(super) tool_exec_total_ms: u64,
+    pub(super) repair_interventions: usize,
+    pub(super) system_prompt_est_tokens: usize,
+    pub(super) active_skill: Option<String>,
 }
 
 /// Phase 153 (`SOTA-TELEM-CLOSE-02`): Deterministic fallback cost calculation from

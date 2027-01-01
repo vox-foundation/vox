@@ -902,6 +902,51 @@ pub async fn generate_vox_code(state: &ServerState, args: serde_json::Value) -> 
 }
 
 /// Apply a structured edit with AST/HIR validation and an auto-repair loop.
+struct ShadowWriteRevertGuard<'a> {
+    path: &'a std::path::Path,
+    original: &'a str,
+    armed: bool,
+}
+
+impl Drop for ShadowWriteRevertGuard<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = std::fs::write(self.path, self.original.as_bytes());
+        }
+    }
+}
+
+fn nearest_cargo_package_name(file_path: &std::path::Path) -> Option<String> {
+    let mut dir = file_path.parent();
+    while let Some(cur) = dir {
+        let manifest = cur.join("Cargo.toml");
+        if manifest.is_file()
+            && let Ok(text) = std::fs::read_to_string(&manifest)
+        {
+            let mut in_package = false;
+            for line in text.lines() {
+                let trimmed = line.trim();
+                if trimmed.starts_with('[') {
+                    in_package = trimmed == "[package]";
+                    continue;
+                }
+                if in_package
+                    && let Some(rest) = trimmed.strip_prefix("name")
+                    && let Some(val) = rest.trim_start().strip_prefix('=')
+                {
+                    let val_no_comment = val.split('#').next().unwrap_or(val);
+                    let name = val_no_comment.trim().trim_matches('"').trim_matches('\'');
+                    if !name.is_empty() {
+                        return Some(name.to_string());
+                    }
+                }
+            }
+        }
+        dir = cur.parent();
+    }
+    None
+}
+
 pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value) -> String {
     let started = std::time::Instant::now();
     let file_path = match args.get("file_path").and_then(|v| v.as_str()) {
@@ -918,7 +963,32 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
     };
     let session_id = args.get("session_id").and_then(|v| v.as_str());
 
-    let abs_path = state.repository.root.join(file_path);
+    let ws_root = state
+        .workspace_root
+        .as_deref()
+        .unwrap_or(&state.repository.root);
+    let rel_path = std::path::Path::new(file_path);
+    if rel_path.is_absolute()
+        || rel_path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return ToolResult::<String>::err(format!(
+            "PATH_OUTSIDE_WORKSPACE: file_path '{file_path}' must be workspace-relative without '..'"
+        ))
+        .to_json();
+    }
+    let abs_path = ws_root.join(rel_path);
+    if let (Ok(canon_root), Ok(canon_target)) = (
+        std::fs::canonicalize(ws_root),
+        std::fs::canonicalize(&abs_path),
+    ) && !canon_target.starts_with(&canon_root)
+    {
+        return ToolResult::<String>::err(format!(
+            "PATH_OUTSIDE_WORKSPACE: '{file_path}' resolves outside workspace root"
+        ))
+        .to_json();
+    }
     let original_text = match tokio::fs::read_to_string(&abs_path).await {
         Ok(t) => t,
         Err(e) => {
@@ -927,7 +997,21 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
     };
 
     if !original_text.contains(target_content) {
-        return ToolResult::<String>::err("target_content not found in file").to_json();
+        let lower_path = file_path.to_ascii_lowercase();
+        let is_sensitive_path = lower_path.contains(".env")
+            || lower_path.ends_with(".pem")
+            || lower_path.ends_with(".key")
+            || lower_path.contains("credential")
+            || lower_path.contains("secret");
+        let msg = if !is_sensitive_path && original_text.lines().count() <= 160 {
+            let redacted = vox_redact::redact_owned(&original_text);
+            format!(
+                "target_content not found in {file_path}. Current file contents:\n```\n{redacted}\n```"
+            )
+        } else {
+            format!("target_content not found in {file_path}; read the exact snippet first")
+        };
+        return ToolResult::<String>::err(msg).to_json();
     }
 
     let extension = std::path::Path::new(file_path)
@@ -942,6 +1026,11 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
 
         let mut error_feedback = String::new();
 
+        let mut shadow_guard = ShadowWriteRevertGuard {
+            path: &abs_path,
+            original: &original_text,
+            armed: false,
+        };
         if extension == "vox" {
             let validation = vox_compiler::generated_vox::validate_generated_vox(&new_text, true);
             let errors: Vec<_> = validation.errors.iter().collect();
@@ -951,29 +1040,43 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
                 }
             }
         } else if extension == "rs" {
-            // Shadow Apply: write, cargo check, revert
+            // Shadow Apply: write, cargo check (never `--workspace`), revert on failure OR timeout/cancel via Drop guard.
             let _ = tokio::fs::write(&abs_path, new_text.as_bytes()).await;
+            shadow_guard.armed = true;
             let mut cmd = tokio::process::Command::new("cargo");
-            cmd.current_dir(&state.repository.root);
-            cmd.arg("check").arg("--message-format=short");
-            if state.repository.capabilities.cargo_workspace {
-                cmd.arg("--workspace");
+            cmd.current_dir(ws_root);
+            cmd.kill_on_drop(true);
+            cmd.arg("check")
+                .arg("--tests")
+                .arg("--message-format=short");
+            if state.repository.capabilities.cargo_workspace
+                && let Some(pkg) = nearest_cargo_package_name(&abs_path)
+            {
+                cmd.arg("-p").arg(pkg);
             }
-            if let Ok(output) = cmd.output().await {
-                if !output.status.success() {
-                    let stderr = String::from_utf8_lossy(&output.stderr);
-                    error_feedback = stderr.to_string();
+            match tokio::time::timeout(std::time::Duration::from_secs(180), cmd.output()).await {
+                Ok(Ok(output)) => {
+                    if !output.status.success() {
+                        let stderr = String::from_utf8_lossy(&output.stderr);
+                        error_feedback = stderr.to_string();
+                    }
                 }
-            } else {
-                error_feedback = "Failed to run cargo check".to_string();
+                Ok(Err(_)) => {
+                    error_feedback = "Failed to run cargo check".to_string();
+                }
+                Err(_) => {
+                    error_feedback = "cargo check timed out after 180s".to_string();
+                }
             }
             // Revert shadow apply if there was an error
             if !error_feedback.is_empty() {
                 let _ = tokio::fs::write(&abs_path, original_text.as_bytes()).await;
+                shadow_guard.armed = false;
             }
         }
 
         if error_feedback.is_empty() {
+            shadow_guard.armed = false;
             // Write validated code (already written if `.rs` and passed, but we'll ensure it here)
             if let Err(e) = tokio::fs::write(&abs_path, new_text.as_bytes()).await {
                 return ToolResult::<String>::err(format!("Failed to write file: {}", e)).to_json();
@@ -1096,4 +1199,37 @@ pub async fn apply_structured_edit(state: &ServerState, args: serde_json::Value)
     }
 
     ToolResult::<String>::err("Failed to repair edit automatically due to LLM error.").to_json()
+}
+
+#[cfg(test)]
+mod shadow_write_guard_tests {
+    use super::*;
+
+    #[test]
+    fn shadow_write_guard_reverts_when_dropped_armed_and_keeps_when_disarmed() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let p = dir.path().join("lib.rs");
+        std::fs::write(&p, "pub fn old() {}\n").expect("seed");
+
+        std::fs::write(&p, "pub fn broken() {}\n").expect("shadow write");
+        {
+            let _g = ShadowWriteRevertGuard {
+                path: &p,
+                original: "pub fn old() {}\n",
+                armed: true,
+            };
+        }
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "pub fn old() {}\n");
+
+        std::fs::write(&p, "pub fn good() {}\n").expect("commit write");
+        {
+            let mut g = ShadowWriteRevertGuard {
+                path: &p,
+                original: "pub fn old() {}\n",
+                armed: true,
+            };
+            g.armed = false;
+        }
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "pub fn good() {}\n");
+    }
 }

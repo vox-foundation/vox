@@ -14,6 +14,7 @@ export const TURN_EVENT_KINDS: readonly string[] = [
   'research_trace',
   'cv_flywheel_pass',
   'cv_flywheel_verdict',
+  'pester_auto_steered',
 ];
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -146,6 +147,16 @@ const VALIDATORS = new Map<string, (e: TurnEventDto) => boolean>([
       isCount(e.estimated_psnr_db) &&
       isFlag(e.converged) &&
       isFlag(e.promote_baseline_eligible),
+  ],
+  [
+    'pester_auto_steered',
+    (e) =>
+      isText(e.pester_kind) &&
+      isText(e.oversight_level) &&
+      isCount(e.suppressed_count) &&
+      optionalText(e.feedback_id) &&
+      optionalText(e.channel) &&
+      optionalText(e.reason),
   ],
 ]);
 

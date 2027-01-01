@@ -12,12 +12,17 @@ use serde::{Deserialize, Serialize};
 
 mod measured;
 pub mod repetition_guard;
+pub mod spend_guard;
 pub mod thinking_budget;
 pub mod throttle;
 mod wire;
 
 pub use measured::{MeasuredCompletion, stream_measured_once};
 pub use repetition_guard::{RepetitionGuard, RepetitionTripped};
+pub use spend_guard::{
+    LiveSpendEntry, check_spend_cap_before_call, current_live_spend_usd, record_egress_spend,
+    record_egress_spend_fields,
+};
 pub use thinking_budget::{
     apply_dialect_thinking_budget, is_openai_o_series_model, is_thinking_capable_model,
 };

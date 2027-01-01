@@ -15,8 +15,7 @@ pub use vox_orchestrator_mcp::gui_ops::dto::chat::{
 };
 
 use super::chat::{
-    APPEND_TOOL, CHAT_TOOL, create_session_impl, get_messages_impl, list_sessions_impl,
-    parse_chat_message_envelope,
+    APPEND_TOOL, CHAT_TOOL, create_session_impl, get_messages_impl, parse_chat_message_envelope,
 };
 use crate::remote::backend::BackendState;
 use crate::remote::calls::{BackendCalls, tool_data};

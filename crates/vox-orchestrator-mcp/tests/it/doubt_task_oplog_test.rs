@@ -115,14 +115,14 @@ async fn overrule_task_records_durable_oplog_entry() {
         .find(|item| item.doubted_task_id == Some(task_id))
         .expect("doubt_task must register a Needs-You feedback item carrying doubted_task_id");
 
-    let raw = handle_tool_call(
+    let raw = vox_orchestrator_mcp::caller_role::with_human_remote_operator(handle_tool_call(
         &state,
         "vox_resolve_feedback",
         serde_json::json!({
             "feedback_id": doubt_feedback.id.0,
             "action": { "action": "overrule" },
         }),
-    )
+    ))
     .await
     .expect("dispatch ok");
     assert!(

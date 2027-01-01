@@ -223,7 +223,39 @@ pub struct SkillUseResponse {
     pub body: String,
 }
 
-/// Resolve a pinned skill by id or name and set [`ServerState::active_skill_id`].
+tokio::task_local! {
+    /// Per-turn active skill scope (`SKILL-01`): prevents `vox_skill_use` inside one
+    /// chat session from mutating the process-global `ServerState::active_skill_id`.
+    static TURN_ACTIVE_SKILL_ID: std::cell::RefCell<Option<String>>;
+}
+
+/// Run `fut` with an isolated per-turn active skill scope initialized from `initial`.
+pub async fn with_turn_active_skill<F: std::future::Future>(
+    initial: Option<String>,
+    fut: F,
+) -> F::Output {
+    TURN_ACTIVE_SKILL_ID
+        .scope(std::cell::RefCell::new(initial), fut)
+        .await
+}
+
+/// Return the active skill for the current turn if running inside [`with_turn_active_skill`].
+#[must_use]
+pub fn current_turn_active_skill() -> Option<String> {
+    TURN_ACTIVE_SKILL_ID
+        .try_with(|cell| cell.borrow().clone())
+        .ok()
+        .flatten()
+}
+
+/// True when currently inside an isolated [`with_turn_active_skill`] scope.
+#[must_use]
+pub fn in_turn_active_skill_scope() -> bool {
+    TURN_ACTIVE_SKILL_ID.try_with(|_| ()).is_ok()
+}
+
+/// Resolve a pinned skill by id or name and activate it for the current turn scope
+/// (or [`ServerState::active_skill_id`] only when called outside a turn scope).
 pub fn activate_skill_for_id_or_name(state: &ServerState, id_or_name: &str) -> bool {
     let manifest = state
         .skill_registry
@@ -233,7 +265,14 @@ pub fn activate_skill_for_id_or_name(state: &ServerState, id_or_name: &str) -> b
     match manifest {
         Some(m) => {
             tracing::info!(skill = %m.id, source = "activate", "skill_activated");
-            *state.active_skill_id.write() = Some(m.id);
+            if TURN_ACTIVE_SKILL_ID
+                .try_with(|cell| {
+                    *cell.borrow_mut() = Some(m.id.clone());
+                })
+                .is_err()
+            {
+                *state.active_skill_id.write() = Some(m.id);
+            }
             true
         }
         None => false,

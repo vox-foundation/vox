@@ -70,6 +70,7 @@ chat/history
 chat/posture
 chat/rewind
 chat/sessions
+chat/trace
 chat/unrewind
 check
 ci

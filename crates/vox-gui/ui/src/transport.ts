@@ -1916,18 +1916,35 @@ export interface FeedbackRow {
   doubtedTaskId: number | null;
   surface: 'needs_you' | 'withheld';
   infoGainBits: number;
+  costMs?: number;
+  sessionId?: string | null;
+  createdAtMs?: number;
+  channel?: string | null;
+  pesterKind?: string | null;
+  autoSteered?: boolean;
+  policyReason?: string | null;
 }
 
-const toRow = (r: any): FeedbackRow => ({
-  feedbackId: r.id,
-  kind: r.kind,
-  prompt: r.prompt,
-  options: r.options ?? [],
-  gates: r.gates ?? [],
-  doubtedTaskId: r.doubted_task_id ?? null,
-  surface: r.surface,
-  infoGainBits: r.info_gain_bits ?? 0,
-});
+const toRow = (r: any): FeedbackRow => {
+  const meta = r?.meta && typeof r.meta === 'object' ? r.meta : undefined;
+  return {
+    feedbackId: r.id,
+    kind: r.kind,
+    prompt: r.prompt,
+    options: r.options ?? [],
+    gates: r.gates ?? [],
+    doubtedTaskId: r.doubted_task_id ?? null,
+    surface: r.surface,
+    infoGainBits: r.info_gain_bits ?? 0,
+    ...(typeof r.cost_ms === 'number' ? { costMs: r.cost_ms } : {}),
+    ...(r.session_id !== undefined ? { sessionId: r.session_id ?? null } : {}),
+    ...(typeof r.created_at_ms === 'number' ? { createdAtMs: r.created_at_ms } : {}),
+    ...(meta?.channel ? { channel: String(meta.channel) } : {}),
+    ...(meta?.pester_kind ? { pesterKind: String(meta.pester_kind) } : {}),
+    ...(typeof meta?.auto_steered === 'boolean' ? { autoSteered: meta.auto_steered } : {}),
+    ...(meta?.policy_reason ? { policyReason: String(meta.policy_reason) } : {}),
+  };
+};
 
 export function normalizeFeedback(raw: any): { needsYou: FeedbackRow[]; withheld: FeedbackRow[] } {
   const ny = (raw?.needs_you ?? []).map(toRow).sort((a: FeedbackRow, b: FeedbackRow) => {

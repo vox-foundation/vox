@@ -566,6 +566,10 @@
       "feature_gate": null
     },
     {
+      "path": "chat trace",
+      "feature_gate": null
+    },
+    {
       "path": "chat unrewind",
       "feature_gate": null
     },
@@ -4691,6 +4695,7 @@
     "chat.sessions",
     "chat.stream.cancel",
     "chat.stream.resume",
+    "chat.trace",
     "chat.unrewind",
     "check",
     "check.file.owner",

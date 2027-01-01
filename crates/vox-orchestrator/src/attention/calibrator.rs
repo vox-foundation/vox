@@ -237,6 +237,30 @@ mod tests {
             ChannelOutcomeCounts::default()
         );
     }
+
+    #[test]
+    fn canonical_channel_labels_map_to_expected_channels() {
+        assert_eq!(
+            try_interruption_channel_for_surface("plan_review"),
+            Some(InterruptionChannel::PlanReview)
+        );
+        assert_eq!(
+            try_interruption_channel_for_surface("task_submit"),
+            Some(InterruptionChannel::TaskSubmit)
+        );
+        assert_eq!(
+            try_interruption_channel_for_surface("a2a_escalation"),
+            Some(InterruptionChannel::A2AEscalation)
+        );
+        assert_eq!(
+            try_interruption_channel_for_surface("inline_assist"),
+            Some(InterruptionChannel::InlineAssist)
+        );
+        assert_eq!(
+            try_interruption_channel_for_surface("chat_clarification"),
+            Some(InterruptionChannel::ChatClarification)
+        );
+    }
 }
 
 use crate::attention::budget::{
@@ -276,15 +300,22 @@ pub fn aggregate_events(
 #[must_use]
 pub fn try_interruption_channel_for_surface(surface: &str) -> Option<InterruptionChannel> {
     match surface {
-        "vox_plan" | "vox_replan" | "vox_plan_status" => Some(InterruptionChannel::PlanReview),
-        "vox_submit_task" => Some(InterruptionChannel::TaskSubmit),
-        "a2a_send" | "a2a_broadcast" | "vox_ask_agent" => Some(InterruptionChannel::A2AEscalation),
-        "vox_inline_edit" | "vox_ghost_text" => Some(InterruptionChannel::InlineAssist),
+        "vox_plan" | "vox_replan" | "vox_plan_status" | "plan_review" => {
+            Some(InterruptionChannel::PlanReview)
+        }
+        "vox_submit_task" | "task_submit" => Some(InterruptionChannel::TaskSubmit),
+        "a2a_send" | "a2a_broadcast" | "vox_ask_agent" | "a2a_escalation" => {
+            Some(InterruptionChannel::A2AEscalation)
+        }
+        "vox_inline_edit" | "vox_ghost_text" | "inline_assist" => {
+            Some(InterruptionChannel::InlineAssist)
+        }
         "vox_chat_message"
         | "mcp_chat"
         | "vox_questioning_submit_answer"
         | "vox_ask_clarification"
-        | "clarification" => Some(InterruptionChannel::ChatClarification),
+        | "clarification"
+        | "chat_clarification" => Some(InterruptionChannel::ChatClarification),
         _ => None,
     }
 }

@@ -96,7 +96,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         let reg_arc = state.orchestrator.oversight_registry_handle();
         let mut g = vox_orchestrator::sync_lock::rw_write(&*reg_arc);
         let current = g.get_session_level(params.session_id.as_deref());
-        if persisted_lvl > current {
+        if !g.has_explicit_level(params.session_id.as_deref()) || persisted_lvl > current {
             let _ = g.set_session_level(params.session_id.as_deref(), persisted_lvl, true, false);
         }
     }
@@ -154,6 +154,29 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             }
         }
     }
+    // CHAT-ENG-01: Run safety canonicalizer on the raw user prompt BEFORE `@mention`
+    // file expansion with `order_invariant: false` so code blocks, `#` attributes,
+    // and short `{`/`}` lines are never shredded into "Objectives (...)".
+    let canonical_meta = match prompt_canonical::canonicalize_prompt(
+        &params.prompt,
+        false, // preserve exact prompt structure & code
+        true,  // run_safety_pass
+    ) {
+        Ok(c) => Some((
+            c.original_hash,
+            c.conflict_warnings.len(),
+            c.objectives.len(),
+        )),
+        Err(e) => {
+            emit_turn_hop(None, false, crate::chat_hop::TurnOutcome::Unknown);
+            return ToolResult::<String>::err_with_remediation(
+                format!("Prompt rejected by safety canonicalizer: {e}"),
+                REM_CHAT_CANONICAL,
+            )
+            .to_json();
+        }
+    };
+    let mention_started = std::time::Instant::now();
     let (prompt_without_term, term_context_block, term_mention_count) =
         super::term_mentions::expand_term_mentions(
             &params.prompt,
@@ -167,24 +190,8 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         &state.mention_path_cache,
         &rule_catalog,
     );
-    // Research (spec §4) classifies and searches from THIS prompt — the user's own
-    // words, NOT the @mention-expanded text (a mention inlines up to 8000 chars of
-    // file content, whose words must not trip research cues; and dispatch's
-    // `timeout_for_chat_message_args` classifies this same raw prompt, so the two
-    // must agree or a Deep turn gets the ordinary timeout) — and before
-    // `canonicalize_prompt` below wraps it in "Objectives
-    // (treat as a single set; order does not imply priority):\n\n1. ..."
-    // boilerplate for the LLM's own framing. That boilerplate is not the user's
-    // question: fed into a search engine verbatim it returns garbage (observed
-    // live: an astrophysics arXiv dump for a Gemini-model question), and it
-    // swallows a leading `/deepresearch`/`/research` slash command so
-    // `classify_research_intent`'s `strip_command` never matches, forcing every
-    // command onto the heuristic-cue fallback instead of the explicit path.
+    let mention_expand_ms = mention_started.elapsed().as_millis() as u64;
     let raw_prompt_for_research = params.prompt.clone();
-    // Research (spec §4): classify from the RAW (pre-canonicalization) prompt —
-    // see the doc comment above — and do it *before* the autonomous-retrieval
-    // preamble below, so the preamble knows whether this turn's numbered
-    // research sources (quick/deep) will already supply web evidence (Task 8d).
     let intent = super::research_intent::classify_research_intent_from_params(
         super::research_intent::ResearchIntentParams {
             prompt: &raw_prompt_for_research,
@@ -198,26 +205,6 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         },
     );
     let mut research_trace = super::research_turn::ResearchTrace::new(intent.clone());
-    let (expanded_prompt, canonical_meta) = match prompt_canonical::canonicalize_prompt(
-        &expanded_prompt,
-        true, // order_invariant
-        true, // run_safety_pass
-    ) {
-        Ok(c) => {
-            let hash = c.original_hash;
-            let conflict_count = c.conflict_warnings.len();
-            let objective_count = c.objectives.len();
-            (c.text, Some((hash, conflict_count, objective_count)))
-        }
-        Err(e) => {
-            emit_turn_hop(None, false, crate::chat_hop::TurnOutcome::Unknown);
-            return ToolResult::<String>::err_with_remediation(
-                format!("Prompt rejected by safety canonicalizer: {e}"),
-                REM_CHAT_CANONICAL,
-            )
-            .to_json();
-        }
-    };
     let expanded_prompt =
         super::term_mentions::attach_terminal_context(expanded_prompt, &term_context_block);
     let mention_count = mention_files.len() + term_mention_count;
@@ -247,16 +234,14 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         }
         .as_deref(),
     );
+    let compaction_started = std::time::Instant::now();
     let (prior_conversation, compaction_audit) =
         load_conversation_with_model_audit(state, session_id.as_str(), sticky_model_key.as_deref())
             .await;
+    let compaction_ms = compaction_started.elapsed().as_millis() as u64;
 
     // 2a. Build context preamble from editor state.
-    // Phase 143 (SOTA-PROMPT-01): Keep turn-local `context_parts` separate from
-    // `prior_conversation` so the structured multi-turn `run_agent_turn` path
-    // sends `[system, ...prior_conversation, turn_user_prompt]` with a stable
-    // KV-cache prefix, while the legacy single-string `call_llm` fallback still
-    // receives `[CONVERSATION HISTORY]` in `user_prompt`.
+    let preamble_started = std::time::Instant::now();
     let prepared = prepare_turn_context_and_retrieval(
         state,
         &params,
@@ -268,6 +253,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         &mut research_trace,
     )
     .await;
+    let retrieval_preamble_ms = preamble_started.elapsed().as_millis() as u64;
     let expanded_prompt = prepared.expanded_prompt;
     let turn_user_prompt = prepared.turn_user_prompt;
     let explicit_search_result = prepared.explicit_search_result;
@@ -433,8 +419,23 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             &sys_vars,
         )
     };
-    let turn_user_prompt = append_volatile_rider(turn_user_prompt, &volatile_rider);
-    let user_prompt = append_volatile_rider(user_prompt, &volatile_rider);
+    let verify_mode_rider = if params
+        .mode
+        .as_deref()
+        .is_some_and(|m| m.trim().eq_ignore_ascii_case("verify"))
+    {
+        "\n\n[VERIFY MODE CONTRACT]: Run concrete verification tools (e.g., `vox_validate_file`, `vox_run_tests`, `vox_repo_query_file`, or `vox_git_status`) or cite exact file:line evidence before concluding."
+    } else {
+        ""
+    };
+    let turn_user_prompt = format!(
+        "{}{verify_mode_rider}",
+        append_volatile_rider(turn_user_prompt, &volatile_rider)
+    );
+    let user_prompt = format!(
+        "{}{verify_mode_rider}",
+        append_volatile_rider(user_prompt, &volatile_rider)
+    );
     let llm_started = std::time::Instant::now();
 
     // The strict pin the chat model resolved through (Task 13) — set only by
@@ -450,6 +451,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     let mut turn_tool_ledger: Vec<String> = Vec::new();
     let mut turn_clarification_debited = false;
     let mut turn_pester_auto_replies = 0usize;
+    let mut turn_tool_calls_trace: Vec<super::flight_recorder::ToolCallTraceEntry> = Vec::new();
+    let mut turn_tool_schema_count: usize = 0;
+    let mut turn_tool_schema_est_tokens: usize = 0;
+    let mut turn_tool_exec_total_ms: u64 = 0;
+    let mut turn_repair_interventions: usize = 0;
+    let mut turn_system_prompt_est_tokens: usize = system_prompt.len() / 4;
+    let mut turn_active_skill: Option<String> = params.skill.clone();
     let explicit_deep_requested = intent.explicit
         || params
             .research_mode
@@ -587,6 +595,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     turn_tool_ledger = r.turn_tool_ledger;
                     turn_clarification_debited = r.clarification_interrupt_debited;
                     turn_pester_auto_replies = r.pester_auto_replies;
+                    turn_tool_calls_trace = r.tool_calls_trace;
+                    turn_tool_schema_count = r.tool_schema_count;
+                    turn_tool_schema_est_tokens = r.tool_schema_est_tokens;
+                    turn_tool_exec_total_ms = r.tool_exec_total_ms;
+                    turn_repair_interventions = r.repair_interventions;
+                    turn_system_prompt_est_tokens = r.system_prompt_est_tokens;
+                    turn_active_skill = r.active_skill.or(turn_active_skill);
                     (
                         r.text,
                         r.model_used,
@@ -694,6 +709,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         turn_tool_ledger = r.turn_tool_ledger;
                         turn_clarification_debited = r.clarification_interrupt_debited;
                         turn_pester_auto_replies = r.pester_auto_replies;
+                        turn_tool_calls_trace = r.tool_calls_trace;
+                        turn_tool_schema_count = r.tool_schema_count;
+                        turn_tool_schema_est_tokens = r.tool_schema_est_tokens;
+                        turn_tool_exec_total_ms = r.tool_exec_total_ms;
+                        turn_repair_interventions = r.repair_interventions;
+                        turn_system_prompt_est_tokens = r.system_prompt_est_tokens;
+                        turn_active_skill = r.active_skill.or(turn_active_skill);
                         (r.text, r.model_used, r.tokens, r.selection_reason, r.events)
                     }
                     Some(Err(e)) => {
@@ -836,6 +858,51 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         "mcp chat LLM round-trip"
     );
 
+    let flight_receipt = super::flight_recorder::HarnessTurnReceiptV1 {
+        schema: super::flight_recorder::HARNESS_TURN_RECEIPT_SCHEMA.to_string(),
+        timestamp_ms: super::flight_recorder::now_epoch_ms(),
+        session_id: session_id.clone(),
+        turn_id: hop_turn.clone().unwrap_or_else(|| journey_id.clone()),
+        surface: "chat".to_string(),
+        model_used: model_used.clone(),
+        provider: model_used
+            .split_once('/')
+            .map(|(p, _)| p.to_string())
+            .unwrap_or_else(|| "auto".to_string()),
+        selection_reason: selection_reason.clone(),
+        oversight_level: resolved_oversight_level.id().to_string(),
+        mode: params.mode.clone(),
+        dry_run: params.dry_run.unwrap_or(false),
+        active_skill: turn_active_skill,
+        stage_ms: super::flight_recorder::HarnessStageMs {
+            mention_expand_ms,
+            compaction_ms,
+            retrieval_preamble_ms,
+            model_resolve_ms: 0,
+            ttft_ms: turn_ttft_ms,
+            llm_wall_ms: llm_started.elapsed().as_millis() as u64,
+            tool_exec_total_ms: turn_tool_exec_total_ms,
+            total_turn_ms: hop_started.elapsed().as_millis() as u64,
+        },
+        token_budget: super::flight_recorder::HarnessTokenBudget {
+            system_prompt_est_tokens: turn_system_prompt_est_tokens,
+            prior_history_tokens_before: compaction_audit.bpe_tokens_before,
+            prior_history_tokens_after: compaction_audit.bpe_tokens_after,
+            compacted: compaction_audit.compacted,
+            observations_masked: compaction_audit.observations_masked_count,
+            retrieval_preamble_est_tokens: retrieval_evidence.as_ref().map_or(0, |_| 256),
+            tool_schema_count: turn_tool_schema_count,
+            tool_schema_est_tokens: turn_tool_schema_est_tokens,
+            wire_prompt_tokens: turn_prompt_tokens,
+            wire_cache_read_tokens: turn_cache_read_tokens,
+            wire_completion_tokens: turn_completion_tokens,
+            cost_usd: turn_cost_usd,
+        },
+        tool_calls: turn_tool_calls_trace,
+        pester_auto_replies: turn_pester_auto_replies,
+        repair_interventions: turn_repair_interventions,
+    };
+
     let result = persist_and_build_chat_envelope(
         state,
         &params,
@@ -867,6 +934,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         &intent,
         research_trace,
         &resolved_workspace_ctx,
+        flight_receipt,
     )
     .await;
     let turn_outcome = if response_text.contains("cut off after")

@@ -5922,6 +5922,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.chat.trace",
+      "cli_path": [
+        "chat",
+        "trace"
+      ],
+      "implicit": false,
+      "title": "Chat Trace",
+      "description_model": "Inspect flight-recorder turn receipts for a chat session.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.chat.unrewind",
       "cli_path": [
         "chat",

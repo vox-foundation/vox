@@ -190,6 +190,41 @@ pub(crate) fn cv_flywheel_verdict_event(
     ev
 }
 
+/// Auditable turn event emitted when the anti-pester gate suppresses a pestering reply
+/// and injects an autonomous continuation (`HARDEN-05`, `contracts/gui/turn-event-kinds.v1.json`).
+pub(crate) fn pester_auto_steered_event(
+    pester_kind: &str,
+    oversight_level: &str,
+    suppressed_count: usize,
+    feedback_id: Option<&str>,
+    channel: Option<&str>,
+    reason: Option<&str>,
+) -> Value {
+    let mut ev = json!({
+        "kind": "pester_auto_steered",
+        "pester_kind": pester_kind,
+        "oversight_level": oversight_level,
+        "suppressed_count": suppressed_count,
+    });
+    if let Some(fid) = feedback_id.filter(|s| !s.trim().is_empty()) {
+        ev["feedback_id"] = json!(fid);
+    }
+    if let Some(ch) = channel.filter(|s| !s.trim().is_empty()) {
+        ev["channel"] = json!(ch);
+    }
+    if let Some(r) = reason.map(str::trim).filter(|s| !s.is_empty()) {
+        let clean: String = r
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(REASON_CAP)
+            .collect();
+        if !clean.is_empty() {
+            ev["reason"] = json!(clean);
+        }
+    }
+    ev
+}
+
 /// Test-only spec builder shared by this module's tests and `message`'s turn-trace tests.
 #[cfg(test)]
 pub(crate) fn test_spec(
@@ -457,6 +492,14 @@ mod contract_tests {
                 Some("acme/widget-5.5"),
                 &[],
             ),
+            super::pester_auto_steered_event(
+                "permission_pester",
+                "standard",
+                1,
+                Some("fb-1"),
+                Some("vox_chat_message"),
+                Some("permission_pester_suppressed_standard"),
+            ),
         ]
     }
 
@@ -519,6 +562,14 @@ mod contract_tests {
                 true,
                 Some("acme/widget-5.5"),
                 &[],
+            )),
+            "pester_auto_steered" => Some(super::pester_auto_steered_event(
+                "permission_pester",
+                "standard",
+                1,
+                Some("fb-1"),
+                Some("vox_chat_message"),
+                Some("permission_pester_suppressed_standard"),
             )),
             _ => None,
         }

@@ -188,15 +188,9 @@ pub(crate) async fn set_posture_impl<B: BackendCalls>(
         )
         .await?;
     let _ = tool_data::<String>(PREF_SET_TOOL, env)?;
-    if key != "gui.chat_posture.default" {
-        let env_default = b
-            .call_tool(
-                PREF_SET_TOOL,
-                json!({ "key": "gui.chat_posture.default", "value": serialized }),
-            )
-            .await?;
-        let _ = tool_data::<String>(PREF_SET_TOOL, env_default)?;
-    }
+    // Do NOT mirror per-session posture edits into `gui.chat_posture.default`:
+    // relaxing one session must not silently lower the default oversight level for
+    // other sessions without explicit overrides.
     if let Some(strat) = posture
         .compaction_strategy
         .as_deref()
@@ -464,10 +458,6 @@ mod tests {
             )
             .on_tool(
                 PREF_SET_TOOL,
-                Ok(json!({ "success": true, "data": "saved-default" })),
-            )
-            .on_tool(
-                PREF_SET_TOOL,
                 Ok(json!({ "success": true, "data": "saved-strategy" })),
             )
             .on_tool(
@@ -478,6 +468,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(saved, posture);
+        assert!(
+            b.calls()
+                .iter()
+                .all(|(_, args)| args["key"] != "gui.chat_posture.default"),
+            "per-session posture save must not overwrite gui.chat_posture.default"
+        );
         let loaded = get_posture_impl(&b, Some("chat:42".into())).await.unwrap();
         assert_eq!(loaded, posture);
         assert_eq!(

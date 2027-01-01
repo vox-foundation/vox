@@ -166,6 +166,20 @@
         "promote_baseline_eligible": true,
         "model": "acme/widget-5.5"
       }
+    },
+    {
+      "kind": "pester_auto_steered",
+      "required": ["pester_kind", "oversight_level", "suppressed_count"],
+      "optional": ["feedback_id", "channel", "reason"],
+      "example": {
+        "kind": "pester_auto_steered",
+        "pester_kind": "permission_pester",
+        "oversight_level": "standard",
+        "suppressed_count": 1,
+        "feedback_id": "fb-1",
+        "channel": "vox_chat_message",
+        "reason": "permission_pester_suppressed_standard"
+      }
     }
   ],
   "golden_turn": {

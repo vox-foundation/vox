@@ -402,6 +402,39 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             seq.push((Ok(dedup_json), None));
             continue;
         }
+        // Milestone v13.6 (`CHAT-ENG-02`): hard read-only enforcement for `plan` / `dry_run`.
+        if permission_mode == Some("plan")
+            && (crate::scope_guard::WRITE_TOOLS.contains(&call.name.as_str())
+                || matches!(
+                    call.name.as_str(),
+                    "vox_write_file"
+                        | "vox_edit_file"
+                        | "vox_apply_structured_edit"
+                        | "vox_delete_file"
+                        | "write_file"
+                        | "edit_file"
+                        | "delete_file"
+                ))
+        {
+            let blocked = serde_json::json!({
+                "success": false,
+                "error": format!(
+                    "DRY_RUN_OR_PLAN_MODE_READ_ONLY: tool '{}' is blocked in read-only plan/dry_run mode",
+                    call.name
+                ),
+            })
+            .to_string();
+            let prev_blocks = telemetry
+                .get("dry_run_mode_blocks")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            telemetry.insert(
+                "dry_run_mode_blocks".to_string(),
+                serde_json::json!(prev_blocks + 1),
+            );
+            seq.push((Ok(blocked), None));
+            continue;
+        }
         // Milestone v4.9 (`URBS-QUARANTINE-02`): Hard pre-execution write guardrail for quarantined districts.
         if crate::scope_guard::WRITE_TOOLS.contains(&call.name.as_str())
             || matches!(
@@ -593,9 +626,9 @@ pub(super) fn record_harness_issue_if_crossed(
             let recent_activity = harness_scorer.recent_activity();
             let db = state.db.clone();
             let session_key = session_id.map(str::to_string);
-            // Resolve a concrete judge model ID rather than literal "auto".
+            // Use the cost-capped classifier intent so background judging never selects an expensive frontier model.
             let judge_model = vox_orchestrator::models::select_with_default_registry(
-                &vox_orchestrator::models::SelectionIntent::review(),
+                &vox_orchestrator::models::SelectionIntent::nli_classifier(),
             )
             .map(|o| o.model_id)
             .unwrap_or_else(|| vox_config::model_defaults::JUDGE.to_string());

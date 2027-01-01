@@ -86,10 +86,14 @@ pub fn check_approval_gate(
     };
 
     let attestation_ok = completion_attestation_satisfies_tier(tier, attestation);
-    // BG-02b: floor-lifted Review tasks cannot be satisfied by agent self-attestation;
-    // require explicit unspoofable `human_inbox_resolved`.
+    // BG-02b / IN-05: floor-lifted or explicit Strict Review tasks cannot be satisfied by agent
+    // self-attestation; require explicit unspoofable `human_inbox_resolved`.
     let ok = match task.oversight_stamp {
-        Some(stamp) if stamp.is_floor_lifted && tier == ApprovalTier::Review => {
+        Some(stamp)
+            if (stamp.is_floor_lifted
+                || stamp.stamped_level == crate::oversight::OversightLevel::Strict)
+                && tier == ApprovalTier::Review =>
+        {
             crate::oversight::can_complete_background_review(
                 stamp,
                 attestation_ok,
@@ -425,6 +429,27 @@ mod review_approval_gate_tests {
         assert!(
             blocked.needs_review_approval,
             "BG-02b: floor-lifted task must reject self-attestation"
+        );
+        task.human_inbox_resolved = true;
+        let allowed = check_approval_gate(&task, Some(&self_attested), 3).expect("ok");
+        assert!(!allowed.needs_review_approval);
+    }
+
+    #[test]
+    fn strict_non_floor_lifted_review_rejects_self_attestation_until_human_resolved() {
+        let mut task = make_task_with_tier(crate::ApprovalTier::Review);
+        task.oversight_stamp = Some(crate::oversight::BackgroundTaskOversightStamp {
+            stamped_level: crate::oversight::OversightLevel::Strict,
+            is_floor_lifted: false,
+        });
+        let self_attested = crate::types::CompletionAttestation {
+            checks_passed: vec!["human_review_approved".to_string()],
+            ..Default::default()
+        };
+        let blocked = check_approval_gate(&task, Some(&self_attested), 3).expect("ok");
+        assert!(
+            blocked.needs_review_approval,
+            "IN-05: Strict Review task must reject self-attestation even when not floor-lifted"
         );
         task.human_inbox_resolved = true;
         let allowed = check_approval_gate(&task, Some(&self_attested), 3).expect("ok");

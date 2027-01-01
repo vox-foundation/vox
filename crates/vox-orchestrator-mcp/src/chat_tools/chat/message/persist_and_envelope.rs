@@ -32,6 +32,7 @@ pub(super) async fn persist_and_build_chat_envelope(
     intent: &super::super::research_intent::ResearchIntent,
     mut research_trace: super::super::research_turn::ResearchTrace,
     workspace_ctx: &vox_orchestrator::mode::ResolvedWorkspaceContext,
+    flight_receipt: super::super::flight_recorder::HarnessTurnReceiptV1,
 ) -> Value {
     //
     // The history key is derived from `params.session_id` (defaulting to `"default"`).
@@ -561,6 +562,7 @@ pub(super) async fn persist_and_build_chat_envelope(
             None
         }
     };
+    super::super::flight_recorder::record_turn_receipt_with_db(state, &flight_receipt).await;
     let result = serde_json::json!({
         "message": asst_msg,
         "history": history,
@@ -577,6 +579,7 @@ pub(super) async fn persist_and_build_chat_envelope(
         "compaction_audit": compaction_audit,
         "posture_audit": posture_audit,
         "next_queued_follow_up": next_queued_follow_up,
+        "flight_receipt": flight_receipt,
         "events": events,
     });
 

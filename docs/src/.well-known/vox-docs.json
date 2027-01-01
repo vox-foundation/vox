@@ -87,7 +87,7 @@
       {
         "id": "orchestrator",
         "label": "Orchestrator & agents",
-        "cli": 59,
+        "cli": 60,
         "mcp": 86,
         "surfaces": 4
       },

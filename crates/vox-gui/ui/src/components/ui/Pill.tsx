@@ -5,6 +5,7 @@ export type PhaseKind =
   | 'Verifying' 
   | 'Executing' 
   | 'Planning' 
+  | 'Clarification'
   | 'Paused' 
   | 'Validated' 
   | 'Doubted' 
@@ -20,6 +21,7 @@ export const PHASE_TONE: Record<PhaseKind, { dot: string; ring: string; text: st
   // Discovery, Repository). Reuses the `brass` token, matching Executing,
   // per tokens.ts's STATUS_TONE (the SSOT these two maps mirror).
   Planning:    { dot: "bg-brass",      ring: "ring-brass/30",      text: "text-brass",       glow: "" },
+  Clarification: { dot: "bg-brass",    ring: "ring-brass/30",      text: "text-brass",       glow: "" },
   Paused:      { dot: "bg-text-muted",   ring: "ring-border-subtle/30",   text: "text-text-secondary",    glow: "" },
   Validated:   { dot: "bg-(--color-status-pass)", ring: "ring-(--color-status-pass)/30", text: "text-(--color-status-pass)", glow: "" },
   Doubted:     { dot: "bg-(--color-status-warn)", ring: "ring-(--color-status-warn)/30", text: "text-(--color-status-warn)", glow: "" },

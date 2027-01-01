@@ -669,6 +669,22 @@ impl Orchestrator {
         }
         false
     }
+
+    /// Recompute live interruption calibration offsets immediately from the newest 100
+    /// recorded attention events (dropping the budget lock before acquiring the config lock).
+    pub fn recalibrate_interruption_now(&self) {
+        let events = {
+            let bm = crate::sync_lock::rw_read(&self.budget_manager);
+            bm.attention_events_snapshot(100)
+        };
+        let base = {
+            let cfg = crate::sync_lock::rw_read(&self.config);
+            cfg.interruption_calibration.clone()
+        };
+        let updated = crate::attention::calibrator::recalibrate(base, &events);
+        let mut cfg = crate::sync_lock::rw_write(&self.config);
+        cfg.interruption_calibration = updated;
+    }
 }
 
 #[cfg(test)]
@@ -685,6 +701,38 @@ mod tests {
             orch.interruption_calibration()
                 .inline_assist_gain_offset_bits,
             -0.07
+        );
+    }
+
+    #[test]
+    fn recalibrate_interruption_now_shifts_chat_clarification_gain_upward() {
+        let orch = crate::Orchestrator::new(crate::config::OrchestratorConfig::for_testing());
+        {
+            let bm_arc = orch.budget_manager_handle();
+            let bm = crate::sync_lock::rw_read(&*bm_arc);
+            for i in 0..5 {
+                bm.record_attention(&crate::attention::AttentionEvent {
+                    agent_id: crate::types::AgentId(0),
+                    task_id: None,
+                    event_type: crate::attention::AttentionEventType::ClarificationAnswered,
+                    tier: crate::attention::ApprovalTier::Confirm,
+                    cost_ms: 0,
+                    outcome: crate::attention::ApprovalOutcome::Approved,
+                    trust_score_at_time: 0.5,
+                    effective_complexity: 3.0,
+                    decision_entropy_bits: 0.5,
+                    timestamp_ms: 1_000 + i,
+                    channel: Some("vox_chat_message".to_string()),
+                    policy_reason: Some("resolved".to_string()),
+                });
+            }
+        }
+        orch.recalibrate_interruption_now();
+        assert!(
+            orch.interruption_calibration()
+                .chat_clarification_gain_offset_bits
+                > 0.0,
+            "5 approved clarifications should shift chat_clarification_gain_offset_bits positive"
         );
     }
 

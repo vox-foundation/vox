@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { FeedbackCard } from '../FeedbackCard';
 
 const clar = {
@@ -64,5 +64,59 @@ describe('FeedbackCard', () => {
     render(<FeedbackCard row={doubt} onResolve={onResolve} onOpenContext={vi.fn()} />);
     fireEvent.click(screen.getByLabelText(/overrule/i));
     expect(onResolve).toHaveBeenCalledWith('F-2', { action: 'overrule' });
+  });
+
+  it('clarification: Answer… opens inline free-text input and submits answer text', async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    render(<FeedbackCard row={clar} onResolve={onResolve} onOpenContext={vi.fn()} />);
+    fireEvent.click(screen.getByLabelText('Answer in free text'));
+    const input = screen.getByLabelText('Clarification answer text');
+    fireEvent.change(input, { target: { value: 'Use shared schema' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Answer' }));
+    await waitFor(() =>
+      expect(onResolve).toHaveBeenCalledWith('F-1', {
+        action: 'answer',
+        option: null,
+        text: 'Use shared schema',
+      }),
+    );
+  });
+
+  it('withheld: renders Auto-Steered metadata and teaching actions', async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    render(
+      <FeedbackCard
+        row={{
+          ...clar,
+          feedbackId: 'F-W1',
+          options: [],
+          surface: 'withheld',
+          channel: 'vox_chat_message',
+          pesterKind: 'permission_pester',
+          autoSteered: true,
+          policyReason: 'permission_pester_suppressed_standard',
+          infoGainBits: 0.12,
+        }}
+        onResolve={onResolve}
+        onOpenContext={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('feedback-auto-steered-badge-F-W1')).toBeTruthy();
+    expect(screen.getByText(/vox_chat_message · permission_pester · 0.12 bits/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Confirm auto-steer suppression'));
+    expect(onResolve).toHaveBeenCalledWith('F-W1', { action: 'skip' });
+
+    fireEvent.click(screen.getByLabelText('Should have asked — Answer'));
+    fireEvent.change(screen.getByLabelText('Clarification answer text'), {
+      target: { value: 'Wait for confirmation first' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Answer' }));
+    await waitFor(() =>
+      expect(onResolve).toHaveBeenCalledWith('F-W1', {
+        action: 'answer',
+        option: null,
+        text: 'Wait for confirmation first',
+      }),
+    );
   });
 });
