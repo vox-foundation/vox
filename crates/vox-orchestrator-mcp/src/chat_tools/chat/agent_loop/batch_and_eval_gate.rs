@@ -255,6 +255,7 @@ pub(super) fn attach_compiler_repair_cards(body: &str) -> Option<String> {
 /// Dispatch a tool-call batch with per-turn SchemaShield enforcement: a drifted call gets a repair
 /// card, its next call of the same tool is sent with `__schemashield_attempt = 1` (one retry), and a
 /// second failure is a terminal rejection (`TRIAGE-05`).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn dispatch_tool_calls_batch(
     state: &ServerState,
@@ -270,6 +271,39 @@ pub(super) async fn dispatch_tool_calls_batch(
     Result<String, anyhow::Error>,
     Option<crate::dispatch::ToolReceiptOutcome>,
 )> {
+    dispatch_tool_calls_batch_timed(
+        state,
+        session_id,
+        turn_id,
+        permission_mode,
+        calls,
+        read_tool_memo,
+        parallel_tool_batches_executed,
+        telemetry,
+        schemashield_attempts,
+    )
+    .await
+    .into_iter()
+    .map(|(res, receipt, _)| (res, receipt))
+    .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn dispatch_tool_calls_batch_timed(
+    state: &ServerState,
+    session_id: Option<&str>,
+    turn_id: Option<&str>,
+    permission_mode: Option<&str>,
+    calls: &[vox_actor_runtime::llm::EgressToolCall],
+    read_tool_memo: &std::collections::HashMap<(String, String), (usize, String, String)>,
+    parallel_tool_batches_executed: &mut usize,
+    telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
+    schemashield_attempts: &mut SchemaShieldAttempts,
+) -> Vec<(
+    Result<String, anyhow::Error>,
+    Option<crate::dispatch::ToolReceiptOutcome>,
+    u64,
+)> {
     let out = dispatch_tool_calls_batch_inner(
         state,
         session_id,
@@ -282,7 +316,7 @@ pub(super) async fn dispatch_tool_calls_batch(
         schemashield_attempts,
     )
     .await;
-    for (call, (res, _)) in calls.iter().zip(&out) {
+    for (call, (res, _, _)) in calls.iter().zip(&out) {
         if let Ok(body) = res {
             record_schemashield_outcome(schemashield_attempts, &call.name, body);
         }
@@ -304,6 +338,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
 ) -> Vec<(
     Result<String, anyhow::Error>,
     Option<crate::dispatch::ToolReceiptOutcome>,
+    u64,
 )> {
     let all_read_only_batch =
         calls.len() >= 2 && calls.iter().all(|c| is_read_only_memoizable(&c.name));
@@ -330,7 +365,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 let hook_note = match hook_decision {
                     HookDecision::Block { reason } => {
                         let blocked = serde_json::json!({"success": false, "error": reason, "hook_event": "PreToolUse"}).to_string();
-                        return (Ok(blocked), None);
+                        return (Ok(blocked), None, 0u64);
                     }
                     HookDecision::Allow { updated_input, additional_context } => {
                         if let Some(u) = updated_input { dispatch_args = u; }
@@ -342,8 +377,9 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                         "success": true,
                         "data": {"deduped_read_hit": true, "tool": call.name, "first_iteration": first_iter, "blake3": short_hash, "preview": preview}
                     }).to_string();
-                    (Ok(dedup_json), None)
+                    (Ok(dedup_json), None, 0u64)
                 } else {
+                    let call_started = std::time::Instant::now();
                     arm_schemashield(&mut dispatch_args, attempt);
                     let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
                         .scope(
@@ -353,11 +389,12 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                             ),
                         )
                         .await;
+                    let elapsed_ms = call_started.elapsed().as_millis() as u64;
                     if let (Ok(body), Some(note)) = (&mut res, hook_note) {
                         body.push('\n');
                         body.push_str(&note);
                     }
-                    (res, receipt)
+                    (res, receipt, elapsed_ms)
                 }
             }
         });
@@ -376,7 +413,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
         match evaluate_pre_tool_use_hook_for_mode(&call.name, &dispatch_args, permission_mode) {
             HookDecision::Block { reason } => {
                 let blocked = serde_json::json!({"success": false, "error": reason, "hook_event": "PreToolUse"}).to_string();
-                seq.push((Ok(blocked), None));
+                seq.push((Ok(blocked), None, 0u64));
                 continue;
             }
             HookDecision::Allow {
@@ -399,7 +436,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 "success": true,
                 "data": {"deduped_read_hit": true, "tool": call.name, "first_iteration": first_iter, "blake3": short_hash, "preview": preview}
             }).to_string();
-            seq.push((Ok(dedup_json), None));
+            seq.push((Ok(dedup_json), None, 0u64));
             continue;
         }
         // Milestone v13.6 (`CHAT-ENG-02`): hard read-only enforcement for `plan` / `dry_run`.
@@ -432,7 +469,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 "dry_run_mode_blocks".to_string(),
                 serde_json::json!(prev_blocks + 1),
             );
-            seq.push((Ok(blocked), None));
+            seq.push((Ok(blocked), None, 0u64));
             continue;
         }
         // Milestone v4.9 (`URBS-QUARANTINE-02`): Hard pre-execution write guardrail for quarantined districts.
@@ -468,7 +505,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                     "quarantine_guardrail_blocks".to_string(),
                     serde_json::json!(1),
                 );
-                seq.push((Ok(blocked), None));
+                seq.push((Ok(blocked), None, 0u64));
                 continue;
             }
         }
@@ -538,6 +575,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             schemashield_attempts.get(&call.name).copied().unwrap_or(0),
         );
         let turn_segment = begin_turn_checkpoint(state, session_id, &call.name).await;
+        let call_started = std::time::Instant::now();
         let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
             .scope(
                 trace_ctx,
@@ -551,6 +589,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
                 ),
             )
             .await;
+        let call_elapsed_ms = call_started.elapsed().as_millis() as u64;
         if let Some((segment, session)) = turn_segment
             && let Err(e) = vox_orchestrator::agentos::turn_checkpoint::finish(
                 checkpoint_root(state),
@@ -582,7 +621,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
             body.push('\n');
             body.push_str(&note);
         }
-        seq.push((res, receipt));
+        seq.push((res, receipt, call_elapsed_ms));
     }
     if !hook_advisories.is_empty() {
         telemetry.insert(
@@ -591,7 +630,7 @@ pub(super) async fn dispatch_tool_calls_batch_inner(
         );
     }
     if let Some(batch_note) = evaluate_post_tool_batch_hook(calls) {
-        if let Some((Ok(last_body), _)) = seq.last_mut() {
+        if let Some((Ok(last_body), _, _)) = seq.last_mut() {
             last_body.push('\n');
             last_body.push_str(&batch_note);
         }

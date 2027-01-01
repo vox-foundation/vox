@@ -52,6 +52,10 @@
 
 ## Deferred / Documented Residual Items
 
-- **Residual IPC-auth boundary (`crates/vox-orchestrator-mcp/src/daemon_extra.rs`):** `daemon_extra_tests.rs::daemon_gui_path_can_approve_floored_park` and `floor_entry_points_tests.rs` explicitly lock in the existing `vox-gui` wire shape where `orch.tool_call` omits `agent_origin`. Migrating `HumanRemoteOperator` to a transport-authenticated token requires a coordinated `vox-foundation` + `vox-gui` protocol change and is deferred to a dedicated hardening PR.
-- **Per-call latency smearing / placeholder receipt fields (`agent_loop.rs`, `message.rs`), dead `FeedbackStore::promote_withheld` API audit, and read-only `vox chat trace` DB open:** Low-risk polish deferred out of this ship PR.
-- **Pre-existing `conversation.rs` `blobs.iter().take(12)` cap & `skill_permissions.rs` `vox_context_fetch` allowlist bypass:** Intentional bounds/infrastructure behavior; revisit only if sessions routinely archive >12 turns or skills require strict context-fetch isolation.
+- **Resolved in follow-up deferral PR (`fix/v13.6-review-deferrals`):**
+  - **Per-call latency & retrieval preamble tokens (`agent_loop.rs`, `batch_and_eval_gate.rs`, `message.rs`):** Added `dispatch_tool_calls_batch_timed` recording exact per-call `Instant::now()` elapsed ms (`0` ms for memo hits / blocked calls) and computed `retrieval_preamble_est_tokens` from `turn_user_prompt.len().saturating_sub(expanded_prompt.len()) / 4`.
+  - **Dead `FeedbackStore::promote_withheld` API (`crates/vox-orchestrator/src/feedback/store.rs`):** Removed unused method (zero production or test callers).
+  - **Read-only `vox chat trace` (`crates/vox-cli-research/src/chat.rs`):** Checked `<workspace>/.vox/cli-chat.db` before calling `build_cli_harness_state`, returning cleanly without creating `.vox/` or an empty DB; added `run_trace_subcmd_does_not_create_db_when_missing` unit test.
+- **Documented residual (no blast-radius change):**
+  - **IPC-auth boundary (`crates/vox-orchestrator-mcp/src/daemon_extra.rs`):** `DispatchRequest` already carries top-level `auth_token: Option<String>` (T0.2) enforced by `serve_listener_with_extra` before `try_handle`, and has 20+ struct-literal constructors across 8 crates. Left `DispatchRequest` unchanged rather than introducing a cross-crate breaking struct change.
+  - **Pre-existing `conversation.rs` `blobs.iter().take(12)` cap & `skill_permissions.rs` `vox_context_fetch` allowlist bypass:** Intentional bounds/infrastructure behavior.
