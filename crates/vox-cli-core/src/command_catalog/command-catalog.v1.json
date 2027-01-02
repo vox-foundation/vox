@@ -10935,7 +10935,7 @@
             "name": "since_commit",
             "short": null,
             "long": "since-commit",
-            "help": "Explicit base git commit SHA (<sha>..HEAD) for clean-checkout Tier-1 blast-radius & shifted-anchor healing",
+            "help": "Explicit base git commit SHA (`<sha>..HEAD`) for clean-checkout Tier-1 blast-radius & shifted-anchor healing",
             "required": false,
             "takes_value": true,
             "value_kind": "value",

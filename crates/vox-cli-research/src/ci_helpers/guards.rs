@@ -435,6 +435,9 @@ fn path_is_allowed_for_secret_guard(rel_norm: &str, hard_cut_strict: bool) -> bo
         // The canonical `Authorization: Bearer` builder (`bearer_auth_header[_string]`) must format
         // the token into the header; it is the sanctioned sink every other caller should use.
         "crates/vox-http-client/src/lib.rs",
+        // Telemetry upload reads its ingest token from env only, so that
+        // background uploads never raise a Keychain prompt.
+        "crates/vox-telemetry-otlp/src/upload.rs",
     ];
     const HARD_CUT_ALLOWLIST: &[&str] = &[
         "crates/vox-secrets/",
@@ -473,6 +476,9 @@ fn path_is_allowed_for_secret_guard(rel_norm: &str, hard_cut_strict: bool) -> bo
         "crates/vox-mesh-types/",
         "crates/vox-spool/",
         "crates/vox-sql/",
+        // Telemetry upload reads its ingest token from env only, so that
+        // background uploads never raise a Keychain prompt.
+        "crates/vox-telemetry-otlp/src/upload.rs",
     ];
     let entries = if hard_cut_strict {
         HARD_CUT_ALLOWLIST

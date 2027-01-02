@@ -124,6 +124,21 @@ const REPO_TREE_TOOLING_FILES: &[&str] = &[
     "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier1_heal.rs",
     "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier2_gates.rs",
     "crates/vox-doc-pipeline/src/pipeline/openwiki_heal/tier2_patch.rs",
+    // Repo-root-relative readers: doc claims, audit scaffolding, l10n and the
+    // MCP repo catalog all resolve these against the checked-out tree.
+    "crates/vox-orchestrator-mcp/src/repo_catalog_tools.rs",
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_inplace/contract_renderers.rs",
+    "crates/vox-doc-pipeline/src/claims/self_heal_bot/evidence_spans.rs",
+    "crates/vox-doc-pipeline/src/claims/self_heal_bot/verify_grounded.rs",
+    "crates/vox-doc-pipeline/src/claims/consolidation.rs",
+    "crates/vox-doc-pipeline/src/claims/wiki_enroll.rs",
+    "crates/vox-doc-pipeline/src/claims/lifecycle.rs",
+    "crates/vox-cli-research/src/audit/mod.rs",
+    "crates/vox-cli-research/src/audit/docs_handlers.rs",
+    "crates/vox-cli-research/src/audit/scaffold_cli.rs",
+    "crates/vox-cli/src/l10n_engine/types.rs",
+    "crates/vox-cli/src/l10n_engine/check.rs",
+    "crates/vox-cli/src/commands/l10n.rs",
 ];
 
 fn is_repo_tree_tooling(rel: &str) -> bool {
