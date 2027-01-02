@@ -416,7 +416,7 @@ tower              = { version = "0.5", default-features = false }
 tower-lsp-server   = "0.23"
 # Serde schemas (v0.8 alias used by some crates)
 # Rand extras
-rand_distr         = "0.4"
+rand_distr         = "0.5"
 rand09             = { package = "rand", version = "0.9", features = ["small_rng"] }
 # Nanopublications: build, RSA-sign, and offline-validate signed RDF/TriG nanopubs (MIT licensed)
 nanopub            = "0.2"
