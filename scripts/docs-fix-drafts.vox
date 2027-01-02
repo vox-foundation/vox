@@ -28,7 +28,14 @@ fn has_flag(xs: list[str], target: str) to bool {
     return false;
 }
 
-fn parse_cli_args(args: list[str]) to dict {
+type CliArgs {
+    dry_run: bool,
+    self_test: bool,
+    patch_plan: str,
+    err: str
+}
+
+fn parse_cli_args(args: list[str]) to CliArgs {
     let mut dry_run = false;
     let mut self_test = false;
     let mut patch_plan = "";

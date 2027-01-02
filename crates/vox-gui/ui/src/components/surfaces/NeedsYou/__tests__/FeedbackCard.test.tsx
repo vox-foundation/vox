@@ -103,7 +103,7 @@ describe('FeedbackCard', () => {
     );
     expect(screen.getByTestId('feedback-auto-steered-badge-F-W1')).toBeTruthy();
     expect(screen.getByText(/vox_chat_message · permission_pester · 0.12 bits/)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Confirm auto-steer suppression'));
+    fireEvent.click(screen.getByRole('button', { name: 'Good auto-steer (Keep suppressing)' }));
     expect(onResolve).toHaveBeenCalledWith('F-W1', { action: 'skip' });
 
     fireEvent.click(screen.getByLabelText('Should have asked — Answer'));

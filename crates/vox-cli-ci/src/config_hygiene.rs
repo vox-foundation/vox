@@ -638,6 +638,12 @@ pub fn build_recognized_env_vars(registry_yaml: &str) -> std::collections::HashS
 /// These are treated as "registered" for Check D purposes (bucket: third-party).
 pub const THIRD_PARTY_ALLOWLIST: &[&str] = &[
     "HOME",
+    // POSIX locale names.
+    "LANG",
+    "LC_ALL",
+    "LC_MESSAGES",
+    // Test-harness switch that rewrites the command catalog snapshot.
+    "UPDATE_CLI_CATALOG_SNAPSHOT",
     "PATH",
     "RUST_LOG",
     "RUST_BACKTRACE",

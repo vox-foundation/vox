@@ -88,8 +88,9 @@ async fn gui_relaunch_boots_daemon_and_core_surfaces_respond() {
         .env("VOX_ORCHESTRATOR_DAEMON_SOCKET", &addr)
         .env("VOX_ORCHESTRATOR_DAEMON_TOKEN", &spawned_token)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        // Inherited so a CI failure shows how far the daemon's boot got.
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
         .spawn()
         .unwrap_or_else(|e| panic!("failed to spawn daemon {}: {e}", bin.display()));
     let _guard = DaemonGuard(child);

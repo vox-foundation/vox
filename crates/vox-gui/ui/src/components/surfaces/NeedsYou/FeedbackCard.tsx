@@ -140,7 +140,6 @@ export function FeedbackCard({ row, onResolve, onOpenContext }: Props) {
                 </button>
                 <button
                   type="button"
-                  aria-label="Confirm auto-steer suppression"
                   className="text-[11px] font-semibold px-2.5 py-1 rounded-sm border border-border-subtle text-text-muted hover:bg-overlay-subtle"
                   onClick={() => onResolve(row.feedbackId, { action: 'skip' })}
                 >

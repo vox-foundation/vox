@@ -167,7 +167,7 @@ fn moved_file_target<'a>(old: &str, index: &'a HashMap<String, Vec<String>>) -> 
 }
 
 /// Plan one surgical fix per prescriptive reference to a file that no longer exists but has
-/// exactly one convincing new home (see [`moved_file_target`]). Nothing is written.
+/// exactly one convincing new home (see `moved_file_target`). Nothing is written.
 pub fn plan_moved_file_fixes(
     repo_root: &Path,
     mentions: &[crate::claims::ResolvedMention],

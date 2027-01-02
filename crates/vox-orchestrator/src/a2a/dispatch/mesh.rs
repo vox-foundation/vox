@@ -404,9 +404,8 @@ pub async fn drain_populi_remote_task_results(
                     );
                 }
                 budget = budget.saturating_sub(1);
-                if let Some(delegate) = delegate
-                    && let (Some(lease_id), Some(claimer_node_id)) =
-                        (delegate.lease_id, delegate.claimer_node_id)
+                if let (Some(lease_id), Some(claimer_node_id)) =
+                    (delegate.lease_id.clone(), delegate.claimer_node_id.clone())
                 {
                     let _ = client
                         .exec_lease_release(&vox_populi::transport::RemoteExecLeaseReleaseRequest {
