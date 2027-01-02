@@ -279,7 +279,7 @@ tree-sitter-python = "0.23.6"
 rayon              = "1.10"
 rand               = { version = "0.8", features = ["small_rng", "std_rng"] }
 candle-core         = { version = "0.10", default-features = false }
-candle-nn           = { version = "0.10", default-features = false }
+candle-nn           = { version = "0.11", default-features = false }
 candle-transformers = { version = "0.10", default-features = false }
 safetensors        = "0.7"
 tokenizers         = { version = "0.21", default-features = false, features = ["fancy-regex"] }
