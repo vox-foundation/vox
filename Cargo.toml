@@ -212,7 +212,7 @@ aho-corasick       = "1"
 nucleo             = { version = "0.5" }
 ratatui            = { version = "0.30" }
 crossterm          = { version = "0.29" }
-reedline           = { version = "0.48" }
+reedline           = { version = "0.49" }
 alacritty_terminal = { version = "0.26" }
 portable-pty       = "0.9"
 tokio              = { version = "1", features = ["rt", "macros", "sync", "time", "net", "process", "io-util", "fs", "rt-multi-thread", "signal"] }
