@@ -153,7 +153,7 @@ async fn main() {
 
             // Single persistent orchestrator daemon shared by tool calls,
             // approvals, and the status/event streams. Warm it synchronously
-            // so the first chat send is not racing a cold spawn (up to ~15s).
+            // so the first chat send is not racing a cold spawn (up to `DAEMON_CONNECT_TIMEOUT`).
             let daemon = app
                 .state::<std::sync::Arc<commands::daemon::PersistentDaemon>>()
                 .inner()

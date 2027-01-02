@@ -16,19 +16,22 @@
 //! fresh `vox-orchestrator-d` is spawned (staged into `~/.vox/bin` first, so
 //! the running daemon never locks a `target/` build dir), given a freshly
 //! generated token via `VOX_ORCHESTRATOR_DAEMON_TOKEN`, and polled for
-//! readiness up to a ~15s deadline.
+//! readiness until `DAEMON_CONNECT_TIMEOUT` passes or it exits.
 
 use std::process::Stdio;
 use std::sync::Mutex;
 
 use tokio::sync::OnceCell;
-use vox_config::timeouts::{D_15S, D_100MS};
+use vox_config::timeouts::{D_60S, D_100MS};
 use vox_orchestrator::orch_daemon::OrchDaemonClient;
 
 use super::process_supervision::{resolve_managed_binary_path, resolve_or_stage_daemon};
 
-/// Deadline for the spawned daemon to become reachable via ping.
-const DAEMON_CONNECT_TIMEOUT: std::time::Duration = D_15S;
+/// Deadline for the spawned daemon to become reachable via ping; the desktop
+/// app uses it too. A new program's first launch can take tens of seconds (an
+/// Intel build on Apple Silicon is translated first). A daemon that exits is
+/// reported at once, without waiting for this.
+pub const DAEMON_CONNECT_TIMEOUT: std::time::Duration = D_60S;
 /// Poll interval while waiting for the daemon to start.
 const DAEMON_POLL_INTERVAL: std::time::Duration = D_100MS;
 
@@ -113,7 +116,7 @@ impl OrchestratorDaemonEnsure {
     /// Cached on success (subsequent calls reuse the address); failures are
     /// not cached, so a later call retries. If no daemon answers an
     /// authenticated ping, one is spawned and this polls until it is ready
-    /// (or the ~15s deadline elapses).
+    /// (or `DAEMON_CONNECT_TIMEOUT` passes, or the daemon exits).
     #[inline(never)]
     pub async fn ensure(&self) -> Result<String, String> {
         self.addr
@@ -185,30 +188,10 @@ impl OrchestratorDaemonEnsure {
                     let _ = old.kill();
                 }
 
-                // Poll until the daemon answers an authenticated ping or the
-                // deadline elapses.
-                let deadline = std::time::Instant::now() + DAEMON_CONNECT_TIMEOUT;
-                while std::time::Instant::now() < deadline {
-                    if OrchDaemonClient::with_token(addr.clone(), spawned_token.clone())
-                        .ping()
-                        .await
-                        .is_ok()
-                    {
-                        let _ = self.token.set(spawned_token);
-                        return Ok(addr);
-                    }
-                    tokio::time::sleep(DAEMON_POLL_INTERVAL).await;
-                }
-
-                if let Ok(mut slot) = self.child.lock()
-                    && let Some(mut spawned) = slot.take()
-                {
-                    let _ = spawned.kill();
-                }
-
-                Err(format!(
-                    "vox-orchestrator-d did not become reachable at {addr} within 15s"
-                ))
+                wait_until_reachable(&self.child, &addr, &spawned_token, DAEMON_CONNECT_TIMEOUT)
+                    .await?;
+                let _ = self.token.set(spawned_token);
+                Ok(addr)
             })
             .await
             .cloned()
@@ -232,6 +215,47 @@ impl OrchestratorDaemonEnsure {
             None => OrchDaemonClient::new(addr),
         })
     }
+}
+
+/// Poll until the spawned daemon in `child` answers an authenticated ping, it
+/// exits, or `timeout` passes. On timeout the child is stopped.
+async fn wait_until_reachable(
+    child: &Mutex<Option<std::process::Child>>,
+    addr: &str,
+    token: &str,
+    timeout: std::time::Duration,
+) -> Result<(), String> {
+    let deadline = std::time::Instant::now() + timeout;
+    while std::time::Instant::now() < deadline {
+        if OrchDaemonClient::with_token(addr.to_string(), token.to_string())
+            .ping()
+            .await
+            .is_ok()
+        {
+            return Ok(());
+        }
+        if let Ok(mut slot) = child.lock()
+            && let Some(spawned) = slot.as_mut()
+            && let Ok(Some(status)) = spawned.try_wait()
+        {
+            let _ = slot.take();
+            return Err(format!(
+                "vox-orchestrator-d exited with {status} before becoming reachable at {addr}"
+            ));
+        }
+        tokio::time::sleep(DAEMON_POLL_INTERVAL).await;
+    }
+
+    if let Ok(mut slot) = child.lock()
+        && let Some(mut spawned) = slot.take()
+    {
+        let _ = spawned.kill();
+    }
+
+    Err(format!(
+        "vox-orchestrator-d did not become reachable at {addr} within {}s",
+        timeout.as_secs()
+    ))
 }
 
 /// Best-effort check for an **already-running** `vox-orchestrator-d`, without
@@ -322,6 +346,24 @@ mod tests {
             OrchestratorDaemonEnsure::for_profile("models").requested_profile(),
             "models"
         );
+    }
+
+    #[tokio::test]
+    async fn a_daemon_that_exits_is_reported_without_waiting_out_the_limit() {
+        // Any program that ends by itself; this test binary is one everywhere.
+        let exits = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let child = Mutex::new(Some(exits));
+        let limit = std::time::Duration::from_secs(20);
+
+        let err = wait_until_reachable(&child, "127.0.0.1:1", "token", limit)
+            .await
+            .unwrap_err();
+
+        assert!(err.contains("exited"), "{err}");
     }
 
     #[tokio::test]

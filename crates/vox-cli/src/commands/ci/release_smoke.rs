@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
+/// Longer than `vox` waits for its daemon, so that its own error is the one shown.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(90);
 /// Generous for a slow runner; it exists so that no command can hang a release job.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long the daemon may take to end after it was told to.
@@ -92,7 +93,7 @@ pub fn smoke_vox_binary(vox: &Path, repo_root: &Path) -> Result<()> {
 /// itself, in the home folder and on `PATH`. Home and `PATH` are empty here, so only
 /// a daemon next to `vox` can answer. The daemon is started once before (see
 /// `start_daemon_once`). The call itself is not retried: a daemon that misses the
-/// 15 second limit of `vox` is then a failure a user would see.
+/// start limit of `vox` is then a failure a user would see.
 ///
 /// The daemon outlives `vox mcp`, so it is stopped here on every path.
 pub fn smoke_daemon_tool_call(vox: &Path) -> Result<()> {

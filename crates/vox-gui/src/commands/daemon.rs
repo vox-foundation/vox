@@ -18,14 +18,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::process_util::quiet_command;
 
 use tokio::sync::RwLock;
+use vox_cli_core::daemon_ipc::orchestrator_daemon_ensure::DAEMON_CONNECT_TIMEOUT;
 use vox_cli_core::daemon_ipc::process_supervision::{
     resolve_managed_binary_path, resolve_or_stage_daemon_with_version_hint,
 };
-use vox_config::timeouts::{D_5S, D_15S, D_100MS};
+use vox_config::timeouts::{D_5S, D_100MS};
 use vox_orchestrator::orch_daemon::OrchDaemonClient;
 
-/// Deadline for the spawned daemon to become reachable via ping.
-const DAEMON_CONNECT_TIMEOUT: std::time::Duration = D_15S;
 /// Poll interval while waiting for the daemon to start.
 const DAEMON_POLL_INTERVAL: std::time::Duration = D_100MS;
 /// Interval for the background supervision task's liveness ping (T3.1).
@@ -165,7 +164,7 @@ impl PersistentDaemon {
     ///
     /// Cached on success (subsequent calls reuse the address); failures are not
     /// cached, so a later call retries. If no daemon answers a ping, one is
-    /// spawned and we poll until it is ready (or a ~15s deadline elapses).
+    /// spawned and we poll until it is ready (or `DAEMON_CONNECT_TIMEOUT` passes).
     ///
     /// Auth (T0.2): reusing an already-running daemon requires a
     /// token-authenticated ping to actually succeed — a process that merely
@@ -488,8 +487,10 @@ impl PersistentDaemon {
         let tail = read_daemon_stderr_tail(&stderr_path)
             .map(|t| format!(" ({t})"))
             .unwrap_or_default();
-        let err_msg =
-            format!("vox-orchestrator-d did not become reachable at {addr} within 15s{tail}");
+        let err_msg = format!(
+            "vox-orchestrator-d did not become reachable at {addr} within {}s{tail}",
+            DAEMON_CONNECT_TIMEOUT.as_secs()
+        );
         *self.last_resolve_error.write().await = Some(err_msg.clone());
         Err(err_msg)
     }
@@ -885,6 +886,7 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use tokio::net::TcpListener;
+    use vox_config::timeouts::D_15S;
     use vox_orchestrator::{Orchestrator, OrchestratorConfig, orch_daemon};
 
     /// Bind a fresh in-process orchestrator daemon on an ephemeral port with
