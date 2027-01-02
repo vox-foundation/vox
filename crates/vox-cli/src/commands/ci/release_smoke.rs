@@ -90,8 +90,9 @@ pub fn smoke_vox_binary(vox: &Path, repo_root: &Path) -> Result<()> {
 ///
 /// `vox` sends every tool call to `vox-orchestrator-d`, which it looks for next to
 /// itself, in the home folder and on `PATH`. Home and `PATH` are empty here, so only
-/// a daemon next to `vox` can answer. No retry: a daemon that misses the 15 second
-/// limit of `vox` is a failure a user would see.
+/// a daemon next to `vox` can answer. The daemon is started once before (see
+/// `start_daemon_once`). The call itself is not retried: a daemon that misses the
+/// 15 second limit of `vox` is then a failure a user would see.
 ///
 /// The daemon outlives `vox mcp`, so it is stopped here on every path.
 pub fn smoke_daemon_tool_call(vox: &Path) -> Result<()> {
@@ -101,6 +102,7 @@ pub fn smoke_daemon_tool_call(vox: &Path) -> Result<()> {
     std::fs::create_dir_all(temp.join("home"))?;
     let empty_path = temp.join("empty-path");
     std::fs::create_dir_all(&empty_path)?;
+    start_daemon_once(&vox, temp)?;
     // Taken and released, so the daemon can have it.
     let daemon = TcpListener::bind(("127.0.0.1", 0))?.local_addr()?;
 
@@ -114,6 +116,25 @@ pub fn smoke_daemon_tool_call(vox: &Path) -> Result<()> {
     mcp_session(cmd, temp, "`vox mcp` tool call", Some(TOOL_CALL), |child| {
         stop_with_daemon(child, daemon, DAEMON_STOP_TIMEOUT)
     })
+}
+
+/// Start the daemon beside `vox` once and let it end, before anything is timed.
+///
+/// A new program's first launch can be slow (an Intel build on Apple Silicon is
+/// translated first). `vox` also discards the daemon's stderr, so a daemon that
+/// cannot start is only explained here.
+fn start_daemon_once(vox: &Path, temp: &Path) -> Result<()> {
+    let name = format!("vox-orchestrator-d{}", std::env::consts::EXE_SUFFIX);
+    let daemon = vox.with_file_name(name);
+    // A missing daemon is for the tool call to report, as a user would meet it.
+    if !daemon.is_file() {
+        return Ok(());
+    }
+    // `stdio`: no port and no token file, and it ends when its stdin closes.
+    let mut cmd = smoke_command(&daemon, temp);
+    cmd.env("VOX_ORCHESTRATOR_DAEMON_SOCKET", "stdio");
+    run_to_end(cmd, temp, "first start of `vox-orchestrator-d`")?;
+    Ok(())
 }
 
 /// Both the name and the description: a "not installed" message repeats the name.
@@ -168,17 +189,23 @@ fn smoke_command(vox: &Path, temp: &Path) -> Command {
 
 /// Run `vox <args>`, require exit 0, and return its stdout.
 fn run_command(vox: &Path, temp: &Path, args: &[&str]) -> Result<String> {
-    let step = format!("`vox {}`", args.join(" "));
+    let mut cmd = smoke_command(vox, temp);
+    cmd.args(args);
+    run_to_end(cmd, temp, &format!("`vox {}`", args.join(" ")))
+}
+
+/// Run `cmd` with a closed stdin, require exit 0, and return its stdout.
+fn run_to_end(mut cmd: Command, temp: &Path, step: &str) -> Result<String> {
     // Files, not pipes: nothing to drain while waiting.
     let stdout_path = temp.join("command-stdout.log");
     let stderr_path = temp.join("command-stderr.log");
-    let mut child = smoke_command(vox, temp)
-        .args(args)
+    let program = cmd.get_program().to_owned();
+    let mut child = cmd
         .stdin(Stdio::null())
         .stdout(File::create(&stdout_path)?)
         .stderr(File::create(&stderr_path)?)
         .spawn()
-        .with_context(|| format!("{step}: could not run {}", vox.display()))?;
+        .with_context(|| format!("{step}: could not run {}", program.display()))?;
     let status = wait_with_deadline(&mut child, COMMAND_TIMEOUT);
     let stderr = std::fs::read(&stderr_path).unwrap_or_default();
     let stderr = last_lines(&String::from_utf8_lossy(&stderr));
@@ -459,6 +486,18 @@ mod tests {
         ] {
             assert!(require_tool_succeeded(bad).is_err(), "{bad}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_daemon_that_cannot_start_is_explained() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tmp");
+        let daemon = dir.path().join("vox-orchestrator-d");
+        std::fs::write(&daemon, "#!/bin/sh\necho lantern-broke >&2\nexit 3\n").expect("write");
+        std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let err = smoke_daemon_tool_call(&dir.path().join("vox")).expect_err("broken daemon");
+        assert!(format!("{err:#}").contains("lantern-broke"), "{err:#}");
     }
 
     /// A stand-in for `vox mcp` that leaves a process behind, as the daemon would be.
