@@ -35,11 +35,7 @@
       "vox-code-audit",
       "vox-compiler",
       "vox-config",
-      "vox-container",
-      "vox-deploy-codegen",
       "vox-http-client",
-      "vox-package",
-      "vox-project-scaffold",
       "vox-telemetry",
       "workspace-hack"
     ],
@@ -118,12 +114,10 @@
       "vox-graph-reader",
       "vox-http-client",
       "vox-jsonschema-util",
-      "vox-orchestrator",
       "vox-plugin-api",
       "vox-plugin-catalog",
       "vox-plugin-host",
       "vox-plugin-types",
-      "vox-publisher",
       "vox-repository",
       "vox-rule-pack",
       "vox-scaling-policy",
@@ -154,7 +148,6 @@
       "vox-codegen",
       "vox-compiler",
       "vox-config",
-      "vox-container",
       "vox-corpus",
       "vox-crypto",
       "vox-db",
@@ -166,11 +159,9 @@
       "vox-gamify",
       "vox-git",
       "vox-grammar-export",
-      "vox-graph-reader",
       "vox-http-client",
       "vox-identity",
       "vox-jsonschema-util",
-      "vox-kb-facets",
       "vox-mcp-registry",
       "vox-mesh-types",
       "vox-oauth-pkce",
@@ -188,7 +179,6 @@
       "vox-repository",
       "vox-research-events",
       "vox-research-shim",
-      "vox-scaling-policy",
       "vox-scientia",
       "vox-search",
       "vox-secrets",
@@ -640,7 +630,6 @@
       "vox-compiler",
       "vox-config",
       "vox-eval",
-      "vox-hf-layout",
       "vox-plugin-api",
       "vox-plugin-mens-candle-core",
       "vox-secrets",
@@ -674,7 +663,6 @@
       "vox-mesh-types",
       "vox-plugin-api",
       "vox-populi",
-      "vox-repository",
       "vox-secrets",
       "workspace-hack"
     ],
@@ -851,9 +839,7 @@
       "vox-db",
       "vox-http-client",
       "vox-openclaw-runtime",
-      "vox-package",
       "vox-plugin-host",
-      "vox-skill-runtime",
       "workspace-hack"
     ],
     "vox-speech": [
@@ -878,7 +864,6 @@
       "workspace-hack"
     ],
     "vox-tensor": [
-      "vox-actor-runtime",
       "workspace-hack"
     ],
     "vox-term": [

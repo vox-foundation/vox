@@ -153,8 +153,8 @@ reason   = "vox-config (L2, 41+ dependents) must not pull vox-git/gix (L3); grap
 
 [[forbidden_deps]]
 crate    = "vox-cli-ci"
-forbidden = ["vox-orchestrator-mcp"]
-reason   = "vox-cli-ci must stay decoupled from the 40k-LoC MCP server; read-only git queries use vox-git and MCP surface parity lives in vox-cli"
+forbidden = ["vox-orchestrator-mcp", "vox-orchestrator", "vox-publisher"]
+reason   = "vox-cli-ci must stay decoupled from the MCP server, orchestrator, and publisher; read-only git queries use vox-git, domain config aggregation and transfer-budget reporting live in vox-cli, and SCIENTIA parity guards live in vox-cli-research"
 
 
 [crates]

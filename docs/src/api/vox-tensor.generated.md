@@ -34,12 +34,6 @@ Used by:
 - `vox-plugin-mens-candle-cuda` for QLoRA training data ingestion
 
 
-## Workspace Dependencies
-
-| Dependency | Kind |
-|---|---|
-| [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
-
 ## Public API Surface
 
 ### Modules
@@ -55,8 +49,6 @@ Used by:
 graph {
     direction: right
     node vox_tensor: "vox-tensor"
-    node vox_actor_runtime: "vox-actor-runtime"
-    vox_tensor -> vox_actor_runtime
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_tensor
     node vox_plugin_mens_candle_core: "vox-plugin-mens-candle-core"

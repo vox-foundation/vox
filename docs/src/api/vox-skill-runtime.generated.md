@@ -67,8 +67,6 @@ graph {
     vox_plugin_runtime_container -> vox_skill_runtime
     node vox_plugin_runtime_wasm: "vox-plugin-runtime-wasm"
     vox_plugin_runtime_wasm -> vox_skill_runtime
-    node vox_skills: "vox-skills"
-    vox_skills -> vox_skill_runtime
 }
 ```
 
@@ -79,7 +77,6 @@ graph {
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-plugin-runtime-container`](./vox-plugin-runtime-container.generated.md) | Direct workspace dependent |
 | [`vox-plugin-runtime-wasm`](./vox-plugin-runtime-wasm.generated.md) | Direct workspace dependent |
-| [`vox-skills`](./vox-skills.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

@@ -113,8 +113,6 @@ graph {
     vox_cli -> vox_graph_reader
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_ci -> vox_graph_reader
-    node vox_cli_research: "vox-cli-research"
-    vox_cli_research -> vox_graph_reader
     node vox_cli_review: "vox-cli-review"
     vox_cli_review -> vox_graph_reader
     node vox_doc_pipeline: "vox-doc-pipeline"
@@ -130,7 +128,6 @@ graph {
 |---|---|
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
-| [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-cli-review`](./vox-cli-review.generated.md) | Direct workspace dependent |
 | [`vox-doc-pipeline`](./vox-doc-pipeline.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |

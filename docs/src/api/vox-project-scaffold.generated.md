@@ -67,8 +67,6 @@ graph {
     vox_project_scaffold -> vox_package_types
     node vox_repository: "vox-repository"
     vox_project_scaffold -> vox_repository
-    node vox_audit: "vox-audit"
-    vox_audit -> vox_project_scaffold
     node vox_cli: "vox-cli"
     vox_cli -> vox_project_scaffold
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
@@ -80,7 +78,6 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
-| [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 

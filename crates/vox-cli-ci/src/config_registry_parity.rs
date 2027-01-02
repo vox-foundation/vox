@@ -83,9 +83,13 @@ fn scan_env_uses(root: &Path) -> BTreeSet<String> {
 ///   1. the YAML registry (`contracts/config/registry.v1.yaml`, config-hygiene Check D),
 ///   2. Clavis-managed secret env names,
 ///   3. the typed Rust `CONFIG_KEYS` registry,
-///   4. keys contributed by every `#[derive(VoxConfig)]` domain (so derived knobs
-///      need no hand-written `CONFIG_KEYS` rows).
-pub fn unified_registered_set(root: &Path) -> BTreeSet<String> {
+///   4. keys contributed by caller-supplied `#[derive(VoxConfig)]` domains (so
+///      derived knobs need no hand-written `CONFIG_KEYS` rows while keeping
+///      `vox-cli-ci` decoupled from heavy domain crates such as `vox-orchestrator`).
+pub fn unified_registered_set_with_domains(
+    root: &Path,
+    domain_keys: &[vox_config::config_key::ConfigKey],
+) -> BTreeSet<String> {
     let mut set = BTreeSet::new();
     // Source 1: YAML registry — parse via the same helper Check D uses.
     if let Ok(yaml) = std::fs::read_to_string(root.join("contracts/config/registry.v1.yaml")) {
@@ -99,11 +103,17 @@ pub fn unified_registered_set(root: &Path) -> BTreeSet<String> {
     );
     // Source 3: typed Rust CONFIG_KEYS registry.
     set.extend(vox_config::config_registry::registered_keys().map(|k| k.to_string()));
-    // Source 4: keys from every #[derive(VoxConfig)] domain.
-    for k in crate::config_aggregate::all_domain_config_keys() {
+    // Source 4: keys from caller-supplied #[derive(VoxConfig)] domains.
+    for k in domain_keys {
         set.insert(k.key.to_string());
     }
     set
+}
+
+/// Convenience wrapper around [`unified_registered_set_with_domains`] with no extra
+/// domain-derived keys.
+pub fn unified_registered_set(root: &Path) -> BTreeSet<String> {
+    unified_registered_set_with_domains(root, &[])
 }
 
 /// Path to the registration-backlog baseline, relative to repo root.
@@ -126,16 +136,20 @@ fn load_baseline(root: &Path) -> BTreeSet<String> {
     set
 }
 
-/// Run the config-registry-parity gate.
+/// Run the config-registry-parity gate with caller-supplied `#[derive(VoxConfig)]`
+/// domain keys.
 ///
 /// Every operational `VOX_*` env knob read in code must be a registry row (or
 /// covered by a registered prefix row). A baseline ratchet grandfathers today's
 /// registration backlog; the gate fails only on NEW unregistered names. With
 /// `update_baseline`, regenerate the baseline from the current tree.
-pub fn run(update_baseline: bool) -> anyhow::Result<()> {
+pub fn run_with_domains(
+    update_baseline: bool,
+    domain_keys: &[vox_config::config_key::ConfigKey],
+) -> anyhow::Result<()> {
     let root = std::env::current_dir()?;
     let used = scan_env_uses(&root);
-    let registered = unified_registered_set(&root);
+    let registered = unified_registered_set_with_domains(&root, domain_keys);
 
     // Unregistered = used names not covered by any registered exact/prefix row.
     let unregistered: BTreeSet<String> = used
@@ -197,6 +211,11 @@ pub fn run(update_baseline: bool) -> anyhow::Result<()> {
         news.len(),
         grandfathered
     )
+}
+
+/// Run the config-registry-parity gate without extra domain-derived keys.
+pub fn run(update_baseline: bool) -> anyhow::Result<()> {
+    run_with_domains(update_baseline, &[])
 }
 
 /// Recursive `.rs` walker (copied from config_hygiene): skips `target/` and
@@ -264,5 +283,37 @@ mod tests {
         let reg: BTreeSet<String> = ["VOX_DB_".into()].into_iter().collect();
         assert!(is_registered("VOX_DB_PATH", &reg));
         assert!(!is_registered("VOX_OTHER", &reg));
+    }
+
+    #[test]
+    fn unified_registered_set_with_domains_merges_caller_domain_keys() {
+        use vox_config::config_key::{ConfigKey, ConfigKind, DefaultValue, Group, Home, Status};
+        use vox_config::operator_registry::ConfigClass;
+
+        let dir = tempfile::tempdir().unwrap();
+        let extra = [ConfigKey {
+            key: "VOX_SYNTHETIC_DOMAIN_KEY_TEST",
+            kind: ConfigKind::Int,
+            default: DefaultValue::Literal("1"),
+            bound: None,
+            group: Group::Runtime,
+            class: ConfigClass::NodeLocal,
+            home: Home::Env,
+            gui: None,
+            secret: false,
+            status: Status::Active,
+            label: "synthetic",
+            hint: "test domain key",
+        }];
+        let base = unified_registered_set(dir.path());
+        assert!(!base.contains("VOX_SYNTHETIC_DOMAIN_KEY_TEST"));
+        let merged = unified_registered_set_with_domains(dir.path(), &extra);
+        assert!(merged.contains("VOX_SYNTHETIC_DOMAIN_KEY_TEST"));
+    }
+
+    #[test]
+    fn run_with_domains_signature_callable() {
+        let _fn_ptr: fn(bool, &[vox_config::config_key::ConfigKey]) -> anyhow::Result<()> =
+            run_with_domains;
     }
 }

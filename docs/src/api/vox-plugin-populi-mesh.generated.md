@@ -50,7 +50,6 @@ the MeshDriver trait rather than calling vox-populi::transport directly.
 | [`vox-mesh-types`](./vox-mesh-types.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
 | [`vox-populi`](./vox-populi.generated.md) | Normal |
-| [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 
 ## Dependency Topology
@@ -79,8 +78,6 @@ graph {
     vox_plugin_populi_mesh -> vox_plugin_api
     node vox_populi: "vox-populi"
     vox_plugin_populi_mesh -> vox_populi
-    node vox_repository: "vox-repository"
-    vox_plugin_populi_mesh -> vox_repository
     node vox_secrets: "vox-secrets"
     vox_plugin_populi_mesh -> vox_secrets
 }

@@ -425,7 +425,7 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
         },
         SsotDriftStage {
             name: "scientia_worthiness_contract",
-            run: |root, _| vox_cli_ci::scientia_worthiness_contract::run(root),
+            run: |root, _| vox_cli_research::scientia_worthiness_contract::run(root),
             regen: None,
         },
         SsotDriftStage {

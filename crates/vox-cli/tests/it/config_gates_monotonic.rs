@@ -45,7 +45,11 @@ fn unified_set_is_superset_of_yaml_and_typed_registries() {
             .into_iter()
             .collect();
 
-    let unified = vox_cli_ci::config_registry_parity::unified_registered_set(&root);
+    let domain_keys = vox_cli::commands::ci::config_aggregate::all_domain_config_keys();
+    let unified = vox_cli_ci::config_registry_parity::unified_registered_set_with_domains(
+        &root,
+        &domain_keys,
+    );
 
     let missing_yaml: Vec<_> = yaml_vars.difference(&unified).cloned().collect();
     assert!(

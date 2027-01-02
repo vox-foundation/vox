@@ -43,3 +43,14 @@ pub fn run(repo_root: &Path) -> Result<()> {
     );
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repo_worthiness_contract_validates() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        run(&root).expect("scientia worthiness contract should validate");
+    }
+}
