@@ -52,7 +52,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-audit`](./vox-audit.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
-| [`vox-capability-registry`](./vox-capability-registry.generated.md) | Normal |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
@@ -207,8 +206,6 @@ graph {
     vox_cli_research -> vox_audit
     node vox_bounded_fs: "vox-bounded-fs"
     vox_cli_research -> vox_bounded_fs
-    node vox_capability_registry: "vox-capability-registry"
-    vox_cli_research -> vox_capability_registry
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_research -> vox_cli_ci
     node vox_cli_core: "vox-cli-core"
@@ -225,6 +222,8 @@ graph {
     vox_cli_research -> vox_corpus
     node vox_crypto: "vox-crypto"
     vox_cli_research -> vox_crypto
+    node vox_db: "vox-db"
+    vox_cli_research -> vox_db
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_research
 }

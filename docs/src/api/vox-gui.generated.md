@@ -43,7 +43,6 @@ Native Tauri GUI for Vox
 | [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Normal |
 | [`vox-foundation`](./vox-foundation.generated.md) | Normal |
-| [`vox-gamify`](./vox-gamify.generated.md) | Normal |
 | [`vox-git`](./vox-git.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-identity`](./vox-identity.generated.md) | Normal |
@@ -84,14 +83,14 @@ graph {
     vox_gui -> vox_db
     node vox_foundation: "vox-foundation"
     vox_gui -> vox_foundation
-    node vox_gamify: "vox-gamify"
-    vox_gui -> vox_gamify
     node vox_git: "vox-git"
     vox_gui -> vox_git
     node vox_http_client: "vox-http-client"
     vox_gui -> vox_http_client
     node vox_identity: "vox-identity"
     vox_gui -> vox_identity
+    node vox_ml_cli: "vox-ml-cli"
+    vox_gui -> vox_ml_cli
 }
 ```
 

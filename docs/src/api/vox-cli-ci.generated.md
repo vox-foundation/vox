@@ -40,7 +40,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | Dependency | Kind |
 |---|---|
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
-| [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
@@ -99,6 +98,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `affected_cmd` | — |
 | `agentskills_compliance` | — |
 | `ai_fixtures_coverage` | — |
+| `artifact_policy` | — |
 | `attention_ledger_parity` | — |
 | `attention_parity` | — |
 | `cache_key_lint` | — |
@@ -208,8 +208,6 @@ graph {
     node vox_cli_ci: "vox-cli-ci"
     node vox_bounded_fs: "vox-bounded-fs"
     vox_cli_ci -> vox_bounded_fs
-    node vox_cli_core: "vox-cli-core"
-    vox_cli_ci -> vox_cli_core
     node vox_code_audit: "vox-code-audit"
     vox_cli_ci -> vox_code_audit
     node vox_compiler: "vox-compiler"
@@ -230,6 +228,8 @@ graph {
     vox_cli_ci -> vox_graph_reader
     node vox_http_client: "vox-http-client"
     vox_cli_ci -> vox_http_client
+    node vox_jsonschema_util: "vox-jsonschema-util"
+    vox_cli_ci -> vox_jsonschema_util
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_ci
     node vox_cli_research: "vox-cli-research"
@@ -268,6 +268,9 @@ graph {
 | `fn` | `agentskills_compliance::run` | `pub fn run() -> Result<()>` | [`crates/vox-cli-ci/src/agentskills_compliance.rs#L87-L91`](../../../crates/vox-cli-ci/src/agentskills_compliance.rs#L87-L91) | Check the skills of the repository in the current directory. |
 | `fn` | `agentskills_compliance::run_at` | `pub fn run_at(root: &Path) -> Result<usize>` | [`crates/vox-cli-ci/src/agentskills_compliance.rs#L94`](../../../crates/vox-cli-ci/src/agentskills_compliance.rs#L94) | Check the skills of the repository at `root` and return how many were read. |
 | `fn` | `ai_fixtures_coverage::run` | `pub fn run(repo_root: &Path) -> Result<()>` | [`crates/vox-cli-ci/src/ai_fixtures_coverage.rs#L15-L55`](../../../crates/vox-cli-ci/src/ai_fixtures_coverage.rs#L15-L55) | Verify AI fixture catalog parity against shipped parser + HIR surfaces. |
+| `fn` | `artifact_policy::canonical_workspace_target` | `pub fn canonical_workspace_target(root: &Path) -> PathBuf` | [`crates/vox-cli-ci/src/artifact_policy.rs#L8-L10`](../../../crates/vox-cli-ci/src/artifact_policy.rs#L8-L10) | Return the canonical workspace Cargo `target/` directory. |
+| `fn` | `artifact_policy::transient_lane_roots` | `pub fn transient_lane_roots(root: &Path) -> [PathBuf; 2]` | [`crates/vox-cli-ci/src/artifact_policy.rs#L21-L24`](../../../crates/vox-cli-ci/src/artifact_policy.rs#L21-L24) | Isolated Cargo target dirs for this repo under OS temp (`…/vox-targets/<hash>/…`). |
+| `fn` | `artifact_policy::is_allowed_artifact_path` | `pub fn is_allowed_artifact_path(path: &Path, root: &Path) -> bool` | [`crates/vox-cli-ci/src/artifact_policy.rs#L27-L50`](../../../crates/vox-cli-ci/src/artifact_policy.rs#L27-L50) | True when `path` may be used as `CARGO_TARGET_DIR` (or similar) for this workspace. |
 | `fn` | `attention_ledger_parity::run` | `pub fn run(root: &Path) -> Result<()>` | [`crates/vox-cli-ci/src/attention_ledger_parity.rs#L16-L54`](../../../crates/vox-cli-ci/src/attention_ledger_parity.rs#L16-L54) | — |
 | `fn` | `attention_parity::run` | `pub fn run(root: &Path) -> Result<()>` | [`crates/vox-cli-ci/src/attention_parity.rs#L5-L38`](../../../crates/vox-cli-ci/src/attention_parity.rs#L5-L38) | — |
 | `fn` | `benchmark_telemetry::record_opt` | `pub async fn record_opt(name: &str, metric_value: Option<f64>, details: Option<serde_json::Value>)` | [`crates/vox-cli-ci/src/benchmark_telemetry.rs#L74-L76`](../../../crates/vox-cli-ci/src/benchmark_telemetry.rs#L74-L76) | Async: connect and write one benchmark row (no-op unless `VOX_BENCHMARK_TELEMETRY` is set). |
@@ -290,7 +293,4 @@ graph {
 | `fn` | `build_bench::by_id` | `pub fn by_id(&self) -> BTreeMap<&str, &BenchRecord>` | [`crates/vox-cli-ci/src/build_bench.rs#L163-L165`](../../../crates/vox-cli-ci/src/build_bench.rs#L163-L165) | — |
 | `struct` | `build_bench::DeltaRow` | `pub struct DeltaRow` | [`crates/vox-cli-ci/src/build_bench.rs#L169-L175`](../../../crates/vox-cli-ci/src/build_bench.rs#L169-L175) | — |
 | `fn` | `build_bench::compute_deltas` | `pub fn compute_deltas(base: &Snapshot, new: &Snapshot) -> Vec<DeltaRow>` | [`crates/vox-cli-ci/src/build_bench.rs#L177-L204`](../../../crates/vox-cli-ci/src/build_bench.rs#L177-L204) | — |
-| `fn` | `build_bench::baseline_is_unpopulated` | `pub fn baseline_is_unpopulated(base: &Snapshot) -> bool` | [`crates/vox-cli-ci/src/build_bench.rs#L213-L222`](../../../crates/vox-cli-ci/src/build_bench.rs#L213-L222) | True when `base` is a committed *placeholder* rather than a real measurement: it has at least one `ok` record and every `ok` record is `wall_ms == 0`.  This matters because [`compute_deltas`] defines `pct` as `0.0` whenever the base is zero, so an unpopulated baseline makes every scenario report a 0% delta and the gate can never fail. A real `cargo check` scenario cannot measure 0 ms, so all-zero is unambiguously "never filled in". |
-| `fn` | `build_bench::format_delta_markdown` | `pub fn format_delta_markdown(label: &str, rows: &[DeltaRow]) -> String` | [`crates/vox-cli-ci/src/build_bench.rs#L224-L235`](../../../crates/vox-cli-ci/src/build_bench.rs#L224-L235) | — |
-| `fn` | `build_bench::run_build_bench` | `pub fn run_build_bench(` | [`crates/vox-cli-ci/src/build_bench.rs#L271`](../../../crates/vox-cli-ci/src/build_bench.rs#L271) | — |
 

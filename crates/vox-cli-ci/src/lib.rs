@@ -48,9 +48,9 @@ pub use helpers::{
     resolve_tool,
 };
 pub mod affected_cmd;
-pub use vox_cli_core::artifact_policy;
 pub mod agentskills_compliance;
 pub mod ai_fixtures_coverage;
+pub mod artifact_policy;
 pub mod attention_ledger_parity;
 pub mod attention_parity;
 pub mod cache_key_lint;

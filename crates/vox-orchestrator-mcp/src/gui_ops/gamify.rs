@@ -15,6 +15,8 @@ use crate::http_gateway::GatewayState;
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
 
+pub use vox_gamify::db::apply_ludus_migrations;
+
 const LEADERBOARD_DEFAULT_LIMIT: u32 = 20;
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]

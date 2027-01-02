@@ -1,7 +1,10 @@
 //! Gamify (Ludus) wire DTOs for the dev-only Axis ops (plan 07 Task 11). Field names are part
 //! of the Axis UI contract — do NOT rename.
 use serde::{Deserialize, Serialize};
+pub use vox_gamify::kpi::LudusKpiSummary;
+pub use vox_gamify::notifications::{Notification, NotificationType};
 use vox_gamify::profile::LudusProfile;
+pub use vox_gamify::quest::Quest;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LudusProfileDto {

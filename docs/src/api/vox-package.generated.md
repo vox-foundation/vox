@@ -32,20 +32,11 @@ The `CodeStore` API (**Arca** internal storage) is backed by Turso (libSQL-compa
 Application code should use **`vox_db::Codex`** / `VoxDb` as the public facade (see ADR 004).
 
 
-## Features
-
-| Feature | Default / Enables |
-|---|---|
-| `default` | local |
-| `local` | vox-db/local |
-| `replication` | vox-db/replication |
-
 ## Workspace Dependencies
 
 | Dependency | Kind |
 |---|---|
 | [`vox-config`](./vox-config.generated.md) | Normal |
-| [`vox-db`](./vox-db.generated.md) | Normal |
 | [`vox-db-types`](./vox-db-types.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-package-types`](./vox-package-types.generated.md) | Normal |
@@ -70,8 +61,6 @@ graph {
     node vox_package: "vox-package"
     node vox_config: "vox-config"
     vox_package -> vox_config
-    node vox_db: "vox-db"
-    vox_package -> vox_db
     node vox_db_types: "vox-db-types"
     vox_package -> vox_db_types
     node vox_http_client: "vox-http-client"

@@ -1,11 +1,10 @@
-//! In-process ARS runtime: ties Codex to a lightweight execution harness.
+//! In-process ARS runtime: lightweight hook-backed execution harness.
 
 use std::sync::Arc;
 
 use serde_json::Value;
 use thiserror::Error;
 use uuid::Uuid;
-use vox_db::VoxDb;
 
 use crate::domain::ArsSkill;
 use crate::hooks::HookRegistry;
@@ -18,19 +17,15 @@ pub enum ArsRuntimeError {
     InvalidRun(String),
 }
 
-/// ARS runtime bound to Codex and hooks.
+/// ARS runtime bound to hooks.
 pub struct ArsRuntime {
-    _db: Arc<VoxDb>,
     _hooks: Arc<HookRegistry>,
 }
 
 impl ArsRuntime {
     /// Construct a runtime handle.
-    pub fn new(db: Arc<VoxDb>, hooks: Arc<HookRegistry>) -> Self {
-        Self {
-            _db: db,
-            _hooks: hooks,
-        }
+    pub fn new(hooks: Arc<HookRegistry>) -> Self {
+        Self { _hooks: hooks }
     }
 
     /// Allocate a new logical run id (UUID v4 string).

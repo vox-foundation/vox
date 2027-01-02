@@ -42,7 +42,6 @@ uuid = { workspace = true, features = ["v4"] }
 vox-actor-runtime = { workspace = true }
 vox-audit = { workspace = true }
 vox-bounded-fs = { workspace = true, features = ["async"] }
-vox-capability-registry = { workspace = true }
 vox-cli-ci = { workspace = true }
 vox-cli-core = { workspace = true }
 vox-code-audit = { workspace = true }
