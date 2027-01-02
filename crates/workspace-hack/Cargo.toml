@@ -72,7 +72,7 @@ getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-f
 gimli = { version = "0.33", default-features = false, features = ["read", "std", "write"] }
 gix = { version = "0.84", default-features = false, features = ["sha1"] }
 gix-hash = { version = "0.25", features = ["sha1"] }
-gix-pack = { version = "0.71", default-features = false, features = ["object-cache-dynamic", "sha1"] }
+gix-pack = { version = "0.77", default-features = false, features = ["object-cache-dynamic", "sha1"] }
 hashbrown-3575ec1268b04181 = { package = "hashbrown", version = "0.15" }
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", features = ["serde"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16", features = ["serde"] }
@@ -254,7 +254,7 @@ getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-f
 gimli = { version = "0.33", default-features = false, features = ["read", "std", "write"] }
 gix = { version = "0.84", default-features = false, features = ["sha1"] }
 gix-hash = { version = "0.25", features = ["sha1"] }
-gix-pack = { version = "0.71", default-features = false, features = ["object-cache-dynamic", "sha1"] }
+gix-pack = { version = "0.77", default-features = false, features = ["object-cache-dynamic", "sha1"] }
 hashbrown-3575ec1268b04181 = { package = "hashbrown", version = "0.15" }
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", features = ["serde"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16", features = ["serde"] }
