@@ -420,7 +420,7 @@ rand_distr         = "0.4"
 rand09             = { package = "rand", version = "0.9", features = ["small_rng"] }
 # Nanopublications: build, RSA-sign, and offline-validate signed RDF/TriG nanopubs (MIT licensed)
 nanopub            = "0.2"
-askama             = { version = "0.12", default-features = false, features = ["config"] }
+askama             = { version = "0.16", default-features = false, features = ["config"] }
 objc2-metal        = { version = "0.3.2", default-features = false }
 rcgen              = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 rusqlite           = { version = "0.41", default-features = false, features = ["bundled"] }
