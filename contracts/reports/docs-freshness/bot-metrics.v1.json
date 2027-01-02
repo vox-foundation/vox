@@ -1,7 +1,9 @@
 {
   "schema_version": 1,
-  "open_draft_branches": {},
-  "accepted_prs": 0,
+  "open_draft_branches": {
+    "bot/doc-self-heal-architecture": "docs/src/architecture/cli-gui-two-way-parity-ssot-2026.md"
+  },
+  "accepted_prs": 2,
   "rejected_prs": 0,
-  "discarded_candidates": 0
+  "discarded_candidates": 1
 }
