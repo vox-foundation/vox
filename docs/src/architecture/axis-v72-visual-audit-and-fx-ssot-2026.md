@@ -29,7 +29,7 @@ A multimodal computer-vision pass across all **33** `SURFACE_REGISTRY` surfaces 
 
 ## 2. Modular Photorealistic Diegetic FX Engine (`crates/vox-gui/ui/src/components/fx/`)
 
-All animated Roman architectural scenes share one composable, GPU-friendly 2D canvas FX library (`PhotorealisticCanvasFx.ts` + `<DiegeticFxStage />`) obeying `prefers-reduced-motion` and the 4-profile GUI theme contract (`contracts/gui/theme-contract.v1.json`):
+All animated Roman architectural scenes share one composable, GPU-friendly 2D canvas FX library (`PhotorealisticCanvasFx.ts` + `<DiegeticFxStage />`) obeying `prefers-reduced-motion` and the 5-theme GUI theme contract (`contracts/gui/theme-contract.v1.json`, `supported_themes`: arcane, slate, void, high-contrast, glacier):
 
 1. **Full-Bleed Panorama Framing (`computeSafePanoramaRect`):** Covers `100%` of wide/embedded container width (`drawW >= cw`) anchored on the architectural horizon (`0.42` vertical focal point), eliminating letterboxed sky/stone sidebands on `Dashboard` and docked `Urbs` views while anchoring monument callouts to `panoRect` UV coordinates.
 2. **Sunlit Volumetric God-Rays (`renderSunlitGodRays`):** Composite `screen` / `lighter` feathered crepuscular shafts drifting slowly across marble colonnades with warm dust motes catching sunlight.
