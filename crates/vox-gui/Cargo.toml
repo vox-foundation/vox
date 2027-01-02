@@ -39,13 +39,10 @@ reqwest = { workspace = true }
 rustls = { workspace = true }
 tokio-tungstenite = { workspace = true, default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
 futures-util = { workspace = true }
-vox-scientia = { workspace = true }
-vox-research-shim = { workspace = true }
 chrono = { workspace = true }
 vox-actor-runtime = { workspace = true }
 vox-identity = { workspace = true }
 vox-crypto = { workspace = true }
-vox-search = { workspace = true, features = ["web-scrape"] }
 vox-ml-cli = { workspace = true, optional = true, features = ["oratio-mic"] }
 vox-plugin-host = { workspace = true }
 vox-speech = { workspace = true, features = ["stt-sherpa", "compiler-rerank"] }
@@ -66,7 +63,6 @@ vox-terminal-core = { workspace = true, features = ["vox-lang"] }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
-turso = { workspace = true }
 base64 = { workspace = true }
 dirs = { workspace = true }
 ignore = { workspace = true }

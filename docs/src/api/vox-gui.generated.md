@@ -54,9 +54,6 @@ Native Tauri GUI for Vox
 | [`vox-package-types`](./vox-package-types.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
-| [`vox-research-shim`](./vox-research-shim.generated.md) | Normal |
-| [`vox-scientia`](./vox-scientia.generated.md) | Normal |
-| [`vox-search`](./vox-search.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 | [`vox-speech`](./vox-speech.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |

@@ -19,7 +19,6 @@ tracing = { workspace = true }
 vox-foundation = { workspace = true }
 
 vox-compiler = { workspace = true }
-vox-gamify = { workspace = true, optional = true }
 vox-secrets.workspace = true
 anyhow = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }

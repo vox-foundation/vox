@@ -11,7 +11,8 @@ use serde_json::json;
 use tauri::State;
 pub use vox_orchestrator_mcp::gui_ops::dto::research::{
     ArchiveStatusDto, AutofillResultDto, ClaimAwaitingReviewDto, CompletionReportDto,
-    DiscoveryInboxDto, NanopubResultDto, NoveltyAssessmentDto, ReviewDecisionDto,
+    DiscoveryInboxDto, EvidenceSuggestion, NanopubResultDto, NoveltyAssessmentDto,
+    ReviewDecisionDto,
 };
 
 use crate::remote::backend::BackendState;
@@ -72,7 +73,7 @@ pub(crate) async fn evidence_impl<B: BackendCalls>(
     b: &B,
     publication_id: &str,
     claim_id: i64,
-) -> Result<Vec<vox_scientia::evidence_assist::EvidenceSuggestion>, String> {
+) -> Result<Vec<EvidenceSuggestion>, String> {
     let rest = format!("claims/{claim_id}/evidence");
     api_data(
         b.api_v2_get(&publication_path(publication_id, &rest))
@@ -165,7 +166,7 @@ pub async fn suggest_evidence_improvements(
     backend: State<'_, Arc<BackendState>>,
     publication_id: String,
     claim_id: i64,
-) -> Result<Vec<vox_scientia::evidence_assist::EvidenceSuggestion>, String> {
+) -> Result<Vec<EvidenceSuggestion>, String> {
     evidence_impl(&backend.current().await, &publication_id, claim_id).await
 }
 

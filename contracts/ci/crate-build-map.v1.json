@@ -202,8 +202,8 @@
     {
       "crate": "vox-container",
       "compile_s": 0.4,
-      "dependents": 25,
-      "blast_s": 434.0,
+      "dependents": 17,
+      "blast_s": 374.0,
       "fan_in": 3,
       "touches_90d": 2,
       "churn_compile_pain_score": 0.8
@@ -211,8 +211,8 @@
     {
       "crate": "vox-container-types",
       "compile_s": 0.8,
-      "dependents": 30,
-      "blast_s": 448.0,
+      "dependents": 22,
+      "blast_s": 388.0,
       "fan_in": 3,
       "touches_90d": 1,
       "churn_compile_pain_score": 0.8
@@ -861,7 +861,7 @@
       "compile_s": 6.8,
       "dependents": 7,
       "blast_s": 218.0,
-      "fan_in": 3,
+      "fan_in": 2,
       "touches_90d": 277,
       "churn_compile_pain_score": 1883.6
     },
@@ -915,7 +915,7 @@
       "compile_s": 14.7,
       "dependents": 17,
       "blast_s": 406.0,
-      "fan_in": 6,
+      "fan_in": 5,
       "touches_90d": 43,
       "churn_compile_pain_score": 632.1
     },
@@ -924,7 +924,7 @@
       "compile_s": 5.2,
       "dependents": 18,
       "blast_s": 411.0,
-      "fan_in": 8,
+      "fan_in": 7,
       "touches_90d": 316,
       "churn_compile_pain_score": 1643.2
     },
@@ -967,9 +967,9 @@
     {
       "crate": "vox-skills",
       "compile_s": 1.6,
-      "dependents": 23,
-      "blast_s": 434.0,
-      "fan_in": 6,
+      "dependents": 15,
+      "blast_s": 374.0,
+      "fan_in": 5,
       "touches_90d": 4,
       "churn_compile_pain_score": 6.4
     },

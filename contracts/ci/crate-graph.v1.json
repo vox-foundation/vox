@@ -23,7 +23,6 @@
       "vox-orchestrator-types",
       "vox-plugin-host",
       "vox-secrets",
-      "vox-skills",
       "vox-telemetry",
       "workspace-hack"
     ],
@@ -370,9 +369,6 @@
       "vox-package-types",
       "vox-plugin-host",
       "vox-repository",
-      "vox-research-shim",
-      "vox-scientia",
-      "vox-search",
       "vox-secrets",
       "vox-speech",
       "vox-telemetry",

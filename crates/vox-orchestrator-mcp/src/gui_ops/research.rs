@@ -28,6 +28,10 @@ use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use crate::services::routes::{err, ok};
 
+pub use vox_research_shim::research::domain::polyglot_sandbox::{
+    PolyglotLanguage, verify_in_polyglot_sandbox,
+};
+
 const RESEARCH_SURFACES: &[&str] = &["research"];
 const DEFAULT_SESSION_LIMIT: u32 = 20;
 

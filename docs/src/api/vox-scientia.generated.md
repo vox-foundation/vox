@@ -113,8 +113,6 @@ graph {
     vox_scientia -> vox_secrets
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_scientia
-    node vox_gui: "vox-gui"
-    vox_gui -> vox_scientia
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_scientia
     node vox_plugin_publication: "vox-plugin-publication"
@@ -131,7 +129,6 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
-| [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-plugin-publication`](./vox-plugin-publication.generated.md) | Direct workspace dependent |
 | [`vox-publisher`](./vox-publisher.generated.md) | Direct workspace dependent |

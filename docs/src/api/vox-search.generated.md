@@ -142,8 +142,6 @@ graph {
     vox_cli -> vox_search
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_search
-    node vox_gui: "vox-gui"
-    vox_gui -> vox_search
     node vox_orchestrator: "vox-orchestrator"
     vox_orchestrator -> vox_search
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
@@ -163,7 +161,6 @@ graph {
 |---|---|
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
-| [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-plugin-publication`](./vox-plugin-publication.generated.md) | Direct workspace dependent |
