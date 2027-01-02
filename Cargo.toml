@@ -223,7 +223,7 @@ tracing-test       = { version = "0.2", features = ["no-env-filter"] }
 anyhow             = "1"
 reqwest            = { version = "0.12", features = ["json", "rustls-tls", "stream"], default-features = false }
 reqwest-middleware = { version = "0.4", default-features = false, features = ["json", "rustls-tls"] }
-reqwest-retry      = { version = "0.7", default-features = false }
+reqwest-retry      = { version = "0.9", default-features = false }
 http               = "1"
 bsky-sdk = { version = "0.1", default-features = false, features = ["atrium-xrpc-client", "rich-text", "default-client"] }
 atrium-api = { version = "0.25", default-features = false, features = ["bluesky"] }
