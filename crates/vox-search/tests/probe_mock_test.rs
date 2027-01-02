@@ -1,18 +1,5 @@
-#![allow(unused, dead_code)]
-
-#[path = "../src/commands/mod.rs"]
-pub mod commands;
-#[path = "../src/config/mod.rs"]
-pub mod config;
-#[path = "../src/remote/mod.rs"]
-pub mod remote;
-
-pub mod vox_gui {
-    pub use crate::commands;
-}
-
 use vox_search::probe::{
-    probe_all_search_providers, probe_all_search_providers_with_policy, probe_search_provider,
+    probe_all_search_providers_with_policy, probe_search_provider,
     probe_search_provider_with_policy,
 };
 

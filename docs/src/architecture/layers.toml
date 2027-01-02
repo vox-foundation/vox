@@ -142,9 +142,19 @@ forbidden = ["vox-repository"]
 reason   = "Phase 405: vox-corpus must stay decoupled from vox-repository"
 
 [[forbidden_deps]]
+crate    = "vox-actor-runtime"
+forbidden = ["vox-skills"]
+reason   = "vox-actor-runtime (foundational L3 runtime) must stay decoupled from vox-skills"
+
+[[forbidden_deps]]
+crate    = "vox-lsp"
+forbidden = ["vox-gamify"]
+reason   = "vox-lsp (reused by DB-free vox-langtool) must stay decoupled from vox-gamify"
+
+[[forbidden_deps]]
 crate    = "vox-gui"
-forbidden = ["vox-cli", "vox-publisher"]
-reason   = "L5 Tauri shell must consume shared CLI primitives via vox-cli-core and spawn the vox sidecar, never link the L5 vox-cli crate or unused vox-publisher"
+forbidden = ["vox-cli", "vox-publisher", "vox-search", "vox-scientia", "vox-research-shim", "turso"]
+reason   = "L5 Tauri shell must consume shared CLI primitives via vox-cli-core and daemon DTOs via vox-orchestrator-mcp::gui_ops, never link vox-cli, vox-publisher, vox-search (web-scrape), vox-scientia, vox-research-shim, or turso directly"
 
 [[forbidden_deps]]
 crate    = "vox-config"

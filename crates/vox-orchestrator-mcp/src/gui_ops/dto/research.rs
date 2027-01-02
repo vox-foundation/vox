@@ -4,6 +4,10 @@ use std::collections::HashMap;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+pub use vox_scientia::dashboard::QueueSnapshot;
+pub use vox_scientia::dashboard::cost::CostRollup;
+pub use vox_scientia::evidence_assist::EvidenceSuggestion;
+pub use vox_search::probe::ProviderProbeResult;
 
 // ─── Research sessions ───────────────────────────────────────────────────────
 

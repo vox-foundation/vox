@@ -77,9 +77,7 @@ pub async fn execute_sandbox_probe(
     code: String,
     language: String,
 ) -> Result<SandboxProbeOutcome, String> {
-    use vox_research_shim::research::domain::polyglot_sandbox::{
-        PolyglotLanguage, verify_in_polyglot_sandbox,
-    };
+    use vox_orchestrator_mcp::gui_ops::research::{PolyglotLanguage, verify_in_polyglot_sandbox};
     let lang = match language.trim().to_lowercase().as_str() {
         "python" => PolyglotLanguage::Python,
         "typescript" | "ts" => PolyglotLanguage::TypeScript,

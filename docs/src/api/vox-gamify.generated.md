@@ -133,8 +133,6 @@ graph {
     vox_cli_research -> vox_gamify
     node vox_gui: "vox-gui"
     vox_gui -> vox_gamify
-    node vox_lsp: "vox-lsp"
-    vox_lsp -> vox_gamify
     node vox_orchestrator: "vox-orchestrator"
     vox_orchestrator -> vox_gamify
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
@@ -154,7 +152,6 @@ graph {
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
-| [`vox-lsp`](./vox-lsp.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-populi`](./vox-populi.generated.md) | Direct workspace dependent |

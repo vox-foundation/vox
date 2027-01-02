@@ -37,7 +37,6 @@ Shared validation helpers used by the LSP binary and MCP / orchestrator quality 
 |---|---|
 | `db` | — |
 | `default` | — |
-| `vox-gamify` | dep:vox-gamify |
 
 ## Workspace Dependencies
 
@@ -45,7 +44,6 @@ Shared validation helpers used by the LSP binary and MCP / orchestrator quality 
 |---|---|
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-foundation`](./vox-foundation.generated.md) | Normal |
-| [`vox-gamify`](./vox-gamify.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 
 ## Public API Surface
@@ -84,8 +82,6 @@ graph {
     vox_lsp -> vox_compiler
     node vox_foundation: "vox-foundation"
     vox_lsp -> vox_foundation
-    node vox_gamify: "vox-gamify"
-    vox_lsp -> vox_gamify
     node vox_secrets: "vox-secrets"
     vox_lsp -> vox_secrets
     node vox_integration_tests: "vox-integration-tests"

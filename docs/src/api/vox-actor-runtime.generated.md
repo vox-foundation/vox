@@ -56,7 +56,6 @@ module; blanket Rustdoc on every `pub use` alias would add noise without semanti
 | [`vox-orchestrator-types`](./vox-orchestrator-types.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
-| [`vox-skills`](./vox-skills.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
 | [`vox-crypto`](./vox-crypto.generated.md) | Development |
 

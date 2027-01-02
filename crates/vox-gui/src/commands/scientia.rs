@@ -8,7 +8,8 @@ use std::sync::Arc;
 use tauri::Emitter;
 use tauri::State;
 pub use vox_orchestrator_mcp::gui_ops::dto::research::{
-    DiscoveryInboxDto, PublicationManifestDto, ResearchDetailDto, ResearchSessionDto,
+    CostRollup, DiscoveryInboxDto, PublicationManifestDto, QueueSnapshot, ResearchDetailDto,
+    ResearchSessionDto,
 };
 
 use crate::remote::backend::BackendState;
@@ -55,13 +56,13 @@ pub(crate) async fn list_manifests_impl<B: BackendCalls>(
 
 pub(crate) async fn scientia_dashboard_snapshot_impl<B: BackendCalls>(
     b: &B,
-) -> Result<vox_scientia::dashboard::QueueSnapshot, String> {
+) -> Result<QueueSnapshot, String> {
     api_data(b.api_v2_get("/scientia/queue").await?)
 }
 
 pub(crate) async fn scientia_cost_rollup_impl<B: BackendCalls>(
     b: &B,
-) -> Result<vox_scientia::dashboard::cost::CostRollup, String> {
+) -> Result<CostRollup, String> {
     api_data(b.api_v2_get("/scientia/cost").await?)
 }
 
@@ -296,7 +297,7 @@ pub async fn list_publication_manifests(
 #[tauri::command]
 pub async fn scientia_dashboard_snapshot(
     backend: State<'_, Arc<BackendState>>,
-) -> Result<vox_scientia::dashboard::QueueSnapshot, String> {
+) -> Result<QueueSnapshot, String> {
     scientia_dashboard_snapshot_impl(&backend.current().await).await
 }
 
@@ -304,7 +305,7 @@ pub async fn scientia_dashboard_snapshot(
 #[tauri::command]
 pub async fn scientia_cost_rollup(
     backend: State<'_, Arc<BackendState>>,
-) -> Result<vox_scientia::dashboard::cost::CostRollup, String> {
+) -> Result<CostRollup, String> {
     scientia_cost_rollup_impl(&backend.current().await).await
 }
 

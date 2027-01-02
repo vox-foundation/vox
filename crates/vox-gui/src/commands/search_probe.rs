@@ -8,9 +8,8 @@ use std::sync::Arc;
 use serde_json::json;
 use tauri::State;
 pub use vox_orchestrator_mcp::gui_ops::dto::research::{
-    ResearchEngineConfigDto, ResearchEngineStatusDto,
+    ProviderProbeResult, ResearchEngineConfigDto, ResearchEngineStatusDto,
 };
-pub use vox_search::probe::ProviderProbeResult;
 
 use crate::remote::backend::BackendState;
 use crate::remote::calls::{BackendCalls, api_data, tool_data};
