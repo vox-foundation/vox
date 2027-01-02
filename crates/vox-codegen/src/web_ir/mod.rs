@@ -33,6 +33,7 @@ pub mod semantic_ui_emit;
 mod semcov_wave20_tests;
 pub mod validate;
 pub mod validate_a11y;
+pub mod validate_extern_box;
 pub mod validate_keys;
 pub mod validate_layer;
 pub mod validate_layout;

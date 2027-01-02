@@ -11,7 +11,7 @@ pub use vox_cli_core::cli_args::{BuildMode, BundleMode, CompileKind, UpgradeLane
 /// `fullstack` is the default build mode. Use `--target=server` for Rust-only (no `dist/` TS),
 /// or `--target=client` for Library-shaped TS (`vox-client.ts`, `openapi.json`, …; no `target/generated/`),
 /// or `--target=mobile` for React Native + Expo TS that runs through `@vox/runtime-rn`,
-/// or `--target=svelte-ts` for Svelte 5 + TypeScript (`crates/vox-codegen-svelte/src/mod.rs`).
+/// or `--target=web` for the unified React 19 + Fine-Grained Signals frontend (`vox-codegen-ts`).
 #[derive(Clone, Copy, Debug, ValueEnum, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BuildTargetArg {
@@ -26,10 +26,10 @@ pub enum BuildTargetArg {
     /// The device-side Rust runtime ships via the uniffi-bridged `@vox/runtime-rn`
     /// package, not via this codegen path.
     Mobile,
-    /// Emit Svelte 5 / TypeScript (`Target::SvelteTs`, optionally paired with `--backend=rust-tauri`).
-    #[value(name = "svelte-ts")]
-    #[serde(rename = "svelte-ts")]
-    SvelteTs,
+    /// Emit unified React 19 + Fine-Grained Signals web frontend (`Target::TypeScript`, optionally paired with `--backend=rust-tauri`).
+    #[value(name = "web", alias = "react")]
+    #[serde(rename = "web")]
+    Web,
 }
 
 impl From<BuildTargetArg> for vox_config::BuildTarget {
@@ -37,8 +37,9 @@ impl From<BuildTargetArg> for vox_config::BuildTarget {
         match arg {
             BuildTargetArg::Fullstack => vox_config::BuildTarget::Fullstack,
             BuildTargetArg::Server => vox_config::BuildTarget::Server,
-            BuildTargetArg::Client | BuildTargetArg::SvelteTs => vox_config::BuildTarget::Client,
+            BuildTargetArg::Client => vox_config::BuildTarget::Client,
             BuildTargetArg::Mobile => vox_config::BuildTarget::Mobile,
+            BuildTargetArg::Web => vox_config::BuildTarget::Web,
         }
     }
 }
@@ -56,10 +57,10 @@ pub struct BuildArgs {
     #[arg(short, long, default_value = "dist")]
     pub out_dir: PathBuf,
     /// Build target: `fullstack` (default), `server` (backend-only), `client` (TS SDK),
-    /// `mobile` (RN/Expo), or `svelte-ts` (Svelte 5). Overrides `[build] target` in `Vox.toml`.
+    /// `mobile` (RN/Expo), or `web` / `react` (unified React 19 + Signals). Overrides `[build] target` in `Vox.toml`.
     #[arg(long = "target", value_enum)]
     pub build_target: Option<BuildTargetArg>,
-    /// Backend shell when compiling full-stack / Svelte targets (`axum` or `rust-tauri`).
+    /// Backend shell when compiling full-stack or `--target=web` (React 19 + Signals) targets (`axum` or `rust-tauri`).
     #[arg(long = "backend")]
     pub backend: Option<String>,
     /// Native mobile build target (e.g., ios, android, native). Distinct from `--target`.
@@ -214,7 +215,7 @@ pub struct DevArgs {
     pub file: PathBuf,
     #[arg(short, long, default_value = "dist")]
     pub out_dir: PathBuf,
-    /// Build target for watched rebuilds (`fullstack`, `server`, `client`). Same semantics as `vox build --target`.
+    /// Build target for watched rebuilds (`fullstack`, `server`, `client`, `web`). Same semantics as `vox build --target`.
     #[arg(long = "target", value_enum)]
     pub build_target: Option<BuildTargetArg>,
     #[arg(long)]
@@ -322,6 +323,18 @@ mod compile_args_parse_tests {
         assert_eq!(
             c.inner.file.as_deref(),
             Some(std::path::Path::new("foo.vox"))
+        );
+    }
+
+    #[test]
+    fn build_target_arg_web_maps_to_config_build_target_web() {
+        assert_eq!(
+            vox_config::BuildTarget::from(super::BuildTargetArg::Web),
+            vox_config::BuildTarget::Web
+        );
+        assert_eq!(
+            vox_config::BuildTarget::from(super::BuildTargetArg::Fullstack),
+            vox_config::BuildTarget::Fullstack
         );
     }
 }

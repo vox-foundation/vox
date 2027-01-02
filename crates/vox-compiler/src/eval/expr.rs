@@ -797,19 +797,36 @@ pub fn eval_expr(interp: &mut Interpreter, expr: &HirExpr) -> Result<VoxValue, E
                 return eval_host_result(result);
             }
 
-            if method == "load_exported"
-                && let VoxValue::Object(fields) = &o
+            if method == "to_svg"
+                && eval_args.is_empty()
+                && let VoxValue::PlotPlan(plan) = &o
+            {
+                let plan = plan.clone();
+                let caps = interp.caps.clone();
+                let result = super::builtins::materialize_plot_to_svg(&plan, &caps);
+                return eval_host_result(result);
+            }
+
+            if matches!(
+                method.as_str(),
+                "load_exported" | "load_safetensors" | "load_onnx"
+            ) && let VoxValue::Object(fields) = &o
                 && fields.iter().any(|(k, v)| {
                     k == "__namespace__" && matches!(v, VoxValue::Str(s) if s.as_ref() == "tensor")
                 })
             {
                 let Some(VoxValue::Str(path)) = eval_args.first() else {
-                    return Err(EvalError::AssertionFailed(
-                        "tensor.load_exported requires a model path string".into(),
-                    ));
+                    return Err(EvalError::AssertionFailed(format!(
+                        "tensor.{method} requires a model path string"
+                    )));
                 };
                 let caps = interp.caps.clone();
-                let result = super::builtins::materialize_tensor_load(interp, path.as_ref(), &caps);
+                let result = super::builtins::materialize_tensor_load_method(
+                    interp,
+                    method.as_str(),
+                    path.as_ref(),
+                    &caps,
+                );
                 return eval_host_result(result);
             }
 

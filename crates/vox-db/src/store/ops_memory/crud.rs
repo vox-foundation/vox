@@ -18,22 +18,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO memories
-                         (agent_id, session_id, memory_type, content, metadata, importance, vcs_snapshot_id)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        agent_id.as_str(),
-                        session_id.as_str(),
-                        memory_type.as_str(),
-                        content.as_str(),
-                        metadata.as_deref(),
-                        importance,
-                        vcs_snapshot_id.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO memories
+                             (agent_id, session_id, memory_type, content, metadata, importance, vcs_snapshot_id)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                         RETURNING id",
+                        params![
+                            agent_id.as_str(),
+                            session_id.as_str(),
+                            memory_type.as_str(),
+                            content.as_str(),
+                            metadata.as_deref(),
+                            importance,
+                            vcs_snapshot_id.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("memories: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

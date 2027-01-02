@@ -19,14 +19,14 @@ The crate set under `crates/` is frozen as of 2026-12-17 (v11.8). Enforced by
   SSOT rows (layers.toml, where-things-live.md, crate-edges, crate-graph,
   workspace-hack).
 - Directories without a `Cargo.toml` are not crates and are ignored:
-  `vox-codegen-ts/src` and `vox-codegen-svelte/src` are source trees compiled
-  inside `vox-codegen` via `#[path]`; `vox-plugin-skill-*` are skill data.
+  `vox-codegen-ts/src` is a source tree compiled inside `vox-codegen` via `#[path]`; `vox-plugin-skill-*` are skill data.
 
 ## Retired in v11.8
 
 | Crate | Now |
 | --- | --- |
-| `vox-codegen-ts`, `vox-codegen-svelte` | source-only, compiled as `vox_codegen::codegen_ts` / `codegen_svelte`; tests in `vox-codegen/tests/codegen_*` |
+| `vox-codegen-ts` | source-only, compiled as `vox_codegen::codegen_ts`; tests in `vox-codegen/tests/` |
+| `vox-codegen-svelte` | deleted in v14.0 Path A (unified on React 19 + Fine-Grained Signals via `Target::TypeScript` / `--target=web`) |
 | `vox-tauri-codegen` | `vox_codegen::tauri_codegen` |
 | `vox-orchestrator-test-helpers` | deleted (no users) |
 | `vox-orchestrator-driver` | `vox_cli_core::orchestrator_driver` |

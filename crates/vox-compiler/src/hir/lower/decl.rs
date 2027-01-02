@@ -449,6 +449,9 @@ impl LowerCtx {
             styles: r.styles.clone(),
             layer,
             extern_module: r.extern_module.clone(),
+            vuv_audited: r.vuv_audited,
+            intrinsic_min_w: r.intrinsic_min_w.clone(),
+            intrinsic_min_h: r.intrinsic_min_h.clone(),
             span: r.span,
         }
     }

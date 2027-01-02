@@ -38,7 +38,7 @@ component WorkbenchView(data: list[str]) {
     derived has_draft = draft_title isnt ""
     view: column() {
         surface_header() {
-            heading() { "Svelte 5 + Tauri 2 Workbench" }
+            heading() { "React 19 + Signals + Tauri 2 Workbench" }
             row() {
                 badge() { status_label }
                 text() { "Typed IPC + Channel<T>" }

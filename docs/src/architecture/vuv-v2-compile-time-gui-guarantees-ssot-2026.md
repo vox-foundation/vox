@@ -13,14 +13,14 @@ training_eligible: false
 # VUV v2 Compile-Time GUI Guarantees SSOT (2026)
 
 <!-- kb:summary -->
-This document specifies VUV v2, the compile-time GUI guarantee engine for Vox. It maps every recurring VoxAxis defect recorded across thirty-five runtime DOM and computer-vision metrics into static WebIR validation passes and forbidden-corpus regression tests. Key additions include simultaneous four-theme WCAG and OKLCH palette matrix checks, hard z-tier and portal enforcement, desktop and mobile intrinsic box-budget solvers, handler and IPC totality checks, and a unified thirty-primitive vocabulary spanning Svelte 5, React TSX, and React Native mobile targets alongside a structural TSX and Svelte UI importer.
+This document specifies VUV v2, the compile-time GUI guarantee engine for Vox. It maps every recurring VoxAxis defect recorded across thirty-five runtime DOM and computer-vision metrics into static WebIR validation passes and forbidden-corpus regression tests. Key additions include simultaneous four-theme WCAG and OKLCH palette matrix checks, hard z-tier and portal enforcement, desktop and mobile intrinsic box-budget solvers, handler and IPC totality checks, and a unified thirty-primitive vocabulary spanning unified React 19 plus Fine-Grained Signals (`--target=web`) and React Native mobile targets alongside a structural TSX and Svelte UI importer.
 <!-- /kb:summary -->
 
 ## Purpose and Scope
 
 Vox Axis (`crates/vox-gui`) accumulated 35 runtime DOM and pixel-level defect checks across milestones `v1.8` through `v10.0` in `crates/vox-gui/ui/e2e/review/audits.ts` (`GuiDomAuditMetrics`) and `vlmVisionFlywheel.ts`. Those milestones repeatedly fixed the same failure classes after code was written: multi-theme contrast regressions, digital sky-blue/emerald color leaks, z-fighting overlays, stacked headers, compact-viewport (`900x600`) overflow and button truncation, dead "paper" UI controls, untyped Tauri IPC calls, raw emojis/backticks, and font sprawl.
 
-VUV v1 (`crates/vox-codegen/src/web_ir/`) proved the core thesis: `validate_palette.rs`, `validate_layer.rs`, `validate_a11y.rs`, and `validate_overlay.rs` already catch single-theme gray-on-white contrast, tier inversion, missing accessible names, and raw `z-index` escape hatches at compile time (`examples/forbidden/`). **VUV v2** closes the remaining gap so that any `.vox` UI program that compiles cleanly is structurally incapable of reproducing the VoxAxis defect ledger, across desktop (`Target::SvelteTs`, `Target::TypeScript`) and mobile (`vox-rn-codegen`).
+VUV v1 (`crates/vox-codegen/src/web_ir/`) proved the core thesis: `validate_palette.rs`, `validate_layer.rs`, `validate_a11y.rs`, and `validate_overlay.rs` already catch single-theme gray-on-white contrast, tier inversion, missing accessible names, and raw `z-index` escape hatches at compile time (`examples/forbidden/`). **VUV v2** closes the remaining gap so that any `.vox` UI program that compiles cleanly is structurally incapable of reproducing the VoxAxis defect ledger, across web/desktop (`Target::TypeScript` / `--target=web`, React 19 + Fine-Grained Signals) and mobile (`vox-rn-codegen`).
 
 ```vox-diagram
 graph {
@@ -33,7 +33,7 @@ graph {
     node V2b: "Intrinsic Box Solver (900x600 / 375x812)"
     node V2c: "Handler + IPC Totality"
     node V2d: "Typography, Glyph & Portal Pass"
-    node Emitters: "Svelte 5 / React TSX / RN + Tauri 2"
+    node Emitters: "React 19 + Signals (--target=web) / RN + Tauri 2"
     Source -> Hir
     Hir -> WebIr
     WebIr -> V1
@@ -80,7 +80,7 @@ VUV v2 introduces **Theme-Matrix Verification**:
 ### 2. Real Portals, Hard Overlay Errors & Embedded Header Elision (`validate_overlay.rs`, `validate_layer.rs`)
 
 - **Hard Errors:** `web_ir_validate.overlay.duplicate_z` and `web_ir_validate.overlay.position_conflict` move from `is_advisory_diagnostic == true` (`validate.rs`) to **blocking errors**.
-- **True Portal Lowering:** Currently `modal` and `toast` in `primitives/mod.rs:429-466` emit inline `fixed` elements, which break when placed inside a parent with `transform`, `filter`, or `overflow: hidden`. VUV v2 lowers `modal`, `drawer`, `toast`, `popover`, and `sheet` through a dedicated `<Portal>` / Tauri-window-root mount in both React and Svelte 5 emitters, paired with focus-trap and opener-focus-restoration semantics (preventing the Radix-no-trigger focus drop documented in project memory).
+- **True Portal Lowering:** Currently `modal` and `toast` in `primitives/mod.rs:429-466` emit inline `fixed` elements, which break when placed inside a parent with `transform`, `filter`, or `overflow: hidden`. VUV v2 lowers `modal`, `drawer`, `toast`, `popover`, and `sheet` through a dedicated `<Portal>` / Tauri-window-root mount in the unified React 19 + Signals emitter (`--target=web`), paired with focus-trap and opener-focus-restoration semantics (preventing the Radix-no-trigger focus drop documented in project memory).
 - **Embedded Header Elision:** When a `component` containing `surface_header(...)` is rendered inside a `dock_shell` pane or `embedded=true` container, `WebIR` lowering automatically suppresses the duplicate outer frieze header (`friezeHeaderCount <= 1` guaranteed statically).
 
 ### 3. Static Intrinsic Layout & Mobile Touch-Target Solver (`validate_layout.rs`)
@@ -112,7 +112,7 @@ Zero-paper-code discipline moves directly into the Vox compiler for UI code:
 
 Expanding `crates/vox-codegen/src/web_ir/primitives/mod.rs` from 14 to **30 semantic primitives** lets LLMs compose rich desktop studios, SaaS dashboards, and mobile screens in low-K VUV calls without touching raw HTML/CSS or hand-rolling Radix/Bits-UI boilerplate:
 
-| Category | Primitives | Target Lowering (Svelte 5 / React TSX / RN Mobile) |
+| Category | Primitives | Target Lowering (React 19 + Signals / RN Mobile) |
 |---|---|---|
 | **Layout & Shells** | `stack`, `column`, `row`, `wrap`, `app_shell`, `dock_shell`, `split_pane`, `bento_grid`, `bento_card`, `scroll_area` | CSS Grid/Flex + `@container/surface` (`bento_grid`), Paneforge / `react-resizable-panels` (`split_pane`), `Dockview` / tabbed panes (`dock_shell`), RN `ScrollView`/`SafeAreaView` |
 | **Typography & Media** | `text`, `heading`, `link`, `image`, `icon`, `badge`, `avatar` | Semantic HTML + typed `lucide` / `Icons` SVG (`icon`), required `alt`/`aria-hidden` (`image`), RN `Text`/`Image` |
@@ -169,4 +169,4 @@ component PolicyToggleCard(policy_id: str, title: str, enabled: bool) {
 
 1. **Forbidden Corpus (`examples/forbidden/`):** Expand `forbidden_corpus_test.rs` with >= 25 new `.vox` fixtures (`// expect-error: <code>`) covering every `GuiDomAuditMetrics` defect class (multi-theme contrast failure, `#38bdf8` brass clash, duplicate overlay `z`, inline `modal` inside `overflow="hidden"`, `900x600` non-shrinking row overflow, `<44pt` mobile touch target, empty `button` handler, raw Unicode emoji, raw backtick label, `>2` font families, unbounded `skeleton`, raw `invoke(...)`).
 2. **Mutation Testing (Doubt-Driven):** Verify each VUV v2 validator test fails red before implementation and breaks if the corresponding validator branch is inverted or commented out.
-3. **Cross-Target Parity:** Confirm identical `WebIrDiagnostic` blocking codes fire across `Target::SvelteTs`, `Target::TypeScript`, and mobile (`vox-rn-codegen`).
+3. **Cross-Target Parity:** Confirm identical `WebIrDiagnostic` blocking codes fire across web/desktop (`Target::TypeScript` / `--target=web`, React 19 + Fine-Grained Signals) and mobile (`vox-rn-codegen`).

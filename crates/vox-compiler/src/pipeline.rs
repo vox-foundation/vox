@@ -20,6 +20,19 @@ use anyhow::Result;
 // these keywords are part of the stable public grammar. The historical scanner and its
 // `test_reject_*_adr028` regression tests were deleted at the same time.
 
+/// Structured parse-error carrier attached to [`run_frontend_str_with_options`] failures so
+/// callers (`vox check --for-llm`) can extract `ParseError` spans without re-running lex/parse.
+#[derive(Debug)]
+pub struct FrontendParseErrors(pub Vec<ParseError>);
+
+impl std::fmt::Display for FrontendParseErrors {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Parsing failed with {} error(s)", self.0.len())
+    }
+}
+
+impl std::error::Error for FrontendParseErrors {}
+
 /// Options for the unified compiler pipeline.
 #[derive(Debug, Clone, Default)]
 pub struct PipelineOptions {
@@ -144,8 +157,8 @@ pub fn run_frontend_str_with_options(
     } else {
         crate::parser::parse_and_warnings(tokens.clone())
     };
-    let (module, parse_warnings) = module_res
-        .map_err(|errors| anyhow::anyhow!("Parsing failed with {} error(s)", errors.len()))?;
+    let (module, parse_warnings) =
+        module_res.map_err(|errors| anyhow::Error::new(FrontendParseErrors(errors)))?;
 
     // 3. Lower to HIR + structural validation
     let mut hir = crate::hir::lower::lower_module_with_config(&module, &options.lower_config);
@@ -218,6 +231,27 @@ pub fn run_frontend_str_with_options(
     let jsx_leaks = ["className=", "onClick=", "onChange=", "onSubmit="];
     for line in source.lines() {
         let line_start_byte = (line.as_ptr() as usize).saturating_sub(source.as_ptr() as usize);
+        if line.trim_start().starts_with("@deprecated") {
+            let start = line_start_byte + line.find("@deprecated").unwrap_or(0);
+            diagnostics.push(Diagnostic {
+                severity: TypeckSeverity::Warning,
+                message: "Found @deprecated annotation. Consider removing this obsolete code."
+                    .to_string(),
+                span: crate::ast::span::Span::new(start, start + 11),
+                expected_type: None,
+                found_type: None,
+                context: None,
+                suggestions: vec![
+                    "Refactor dependents and remove this deprecated item.".to_string(),
+                ],
+                category: crate::typeck::diagnostics::DiagnosticCategory::Parse,
+                code: Some("W092".to_string()),
+                fixes: vec![],
+                line_col: None,
+                missing_cases: vec![],
+                ast_node_kind: None,
+            });
+        }
         for leak in jsx_leaks {
             if let Some(idx) = line.find(leak) {
                 let start = line_start_byte + idx;
@@ -654,5 +688,17 @@ fn step(x: int) to int {
                 .filter(|d| d.severity == crate::typeck::diagnostics::TypeckSeverity::Error)
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn run_frontend_str_attaches_downcastable_frontend_parse_errors() {
+        let err = run_frontend_str("fn (", "bad.vox")
+            .err()
+            .expect("syntax error must fail run_frontend_str");
+        let carrier = err
+            .downcast_ref::<FrontendParseErrors>()
+            .expect("downcast FrontendParseErrors");
+        assert!(!carrier.0.is_empty());
+        assert!(err.to_string().contains("Parsing failed with"));
     }
 }

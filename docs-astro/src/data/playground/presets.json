@@ -58,21 +58,21 @@
     },
     {
       "id": "vuv",
-      "label": "4. Svelte 5 + Tauri 2",
-      "buildCommand": "vox build workbench.vox --target=svelte-ts --backend=rust-tauri",
-      "summary": "VUV v2 desktop projection (`--target=svelte-ts --backend=rust-tauri`): Svelte 5 runes, typed `#[tauri::command]` IPC, `Channel<T>` streams, and `@uses(fs)` Tauri 2 ACLs.",
+      "label": "4. Web + Tauri 2",
+      "buildCommand": "vox build workbench.vox --target=web --backend=rust-tauri",
+      "summary": "Unified Path A (`v14.0-lean`) desktop/web projection (`--target=web --backend=rust-tauri`): React 19 + Fine-Grained Signals (`vox-signals.ts`, `3,033 B` gzipped), optional `@place(compute)` WASM compute, unified TursoDB, typed `#[tauri::command]` IPC, `Channel<T>` streams, and `@uses(fs)` Tauri 2 ACLs.",
       "flow": [
-        { "from": "state / derived", "to": "$state<T>() / $derived() / $props()", "note": "pure Svelte 5 runes in src/lib/WorkbenchView.svelte (enforced by audit_no_svelte4_syntax)" },
+        { "from": "state / derived", "to": "vox-signals.ts (useSyncExternalStore + voxBatch)", "note": "unified React 19 + Fine-Grained Signals runtime (3,033 B gzipped, 0 npm runtime deps)" },
         { "from": "button(@cancellable)", "to": "create_task() in vox-client.ts & commands.ts", "note": "dual-transport Tauri invoke / HTTP client with automatic list_tasks invalidation" },
         { "from": "@live Stream[str]", "to": "tauri::ipc::Channel<String>", "note": "stream_watch_events in src/lib/commands.ts bound to watch_events in src-tauri/src/main.rs" },
         { "from": "@uses(fs)", "to": "capabilities/default.json", "note": "projects least-privilege fs:allow-read / fs:allow-write Tauri 2 ACLs" }
       ],
       "notes": {
-        "runtime": "Captured from `examples/golden/svelte_tauri_workbench/`: `vox check` followed by `vox build --target=svelte-ts --backend=rust-tauri` and the emitted `src-tauri/capabilities/default.json` ACL.",
+        "runtime": "Path A (`v14.0-lean`) unified target: `vox check` followed by `vox build --target=web --backend=rust-tauri` emitting React 19 + `vox-signals.ts` (`2,602 B` gzipped), optional `@place(compute)` WASM compute, typed IPC, and `src-tauri/capabilities/default.json` ACLs. Live editing continues to run on `eval.voxlang.org`.",
         "sql": "No `table` is declared in `workbench.vox`, so no SQL DDL is emitted.",
         "rust": "Real `src-tauri/src/main.rs` emitted by `vox-codegen`: lowers queries, mutations, and `@live` streams into typed `#[tauri::command]` handlers and `tauri::ipc::Channel<String>`, initializing `tauri_plugin_fs` from `@uses(fs)`.",
         "client": "Real `src/lib/commands.ts` emitted by `vox-codegen` (`TAURI2-03`): typed `@tauri-apps/api/core` `invoke` bindings and `Channel<string>` stream subscriptions (`vox-client.ts` is also emitted for dual Tauri/HTTP routing).",
-        "ui": "Real `src/lib/WorkbenchView.svelte` emitted by `vox-codegen-svelte`: Svelte 5 runes (`$props`, `$state`, `$derived`) audited by `audit_no_svelte4_syntax`.",
+        "ui": "Legacy `vox-codegen-svelte` was deleted in Path A (`v14.0-lean`); `--target=web` now emits React 19 TSX backed by `vox-signals.ts` (`2,602 B` gzipped, `useSyncExternalStore` + `voxBatch`, zero `any`).",
         "mcp": "No `tool` is declared in `workbench.vox`, so no MCP server is emitted."
       }
     }

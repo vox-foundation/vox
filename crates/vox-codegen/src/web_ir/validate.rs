@@ -966,6 +966,7 @@ pub fn is_advisory_diagnostic(d: &WebIrDiagnostic) -> bool {
             | "web_ir_validate.a11y.anchor_missing_href"
             | "web_ir_validate.a11y.img_missing_alt"
             | "web_ir_validate.a11y.role_button_missing_keyboard"
+            | "web_ir_validate.interop.touch_target_small"
     ) || d.code.ends_with("_warning")
         // The a11y family is advisory so emit still produces JSX on a name gap —
         // EXCEPT the hard WCAG contrast failure, which can block while still emitting.
@@ -989,6 +990,7 @@ fn validate_web_ir_full(
     validate_styles_with_registry(module, &mut out, &mut metrics, registry);
     validate_scheduled_jobs(module, &mut out, &mut metrics);
     validate_interop(module, &mut out);
+    out.extend(super::validate_extern_box::validate_extern_component_contracts(module));
     out.extend(super::validate_keys::validate_keys(module));
     super::validate_a11y::validate_a11y(module, &mut out);
     if let Some(reg) = registry {
@@ -1475,5 +1477,28 @@ mod tests {
                 .any(|d| d.code == "web_ir_validate.route.unreachable"),
             "orphan <a href='/about'> should not suppress unreachable warning: {diags:?}"
         );
+    }
+
+    #[test]
+    fn validate_web_ir_runs_extern_component_touch_target_contract_as_advisory_warning() {
+        use crate::web_ir::{InteropNode, WebIrDiagnosticSeverity, WebIrModule};
+        let mut m = WebIrModule::default();
+        m.interop_nodes.push(InteropNode::ReactComponentRef {
+            component: "CompactPill".to_string(),
+            import_source: "./CompactPill.tsx".to_string(),
+            props: vec![
+                ("role".to_string(), "button".to_string()),
+                ("intrinsic_min_w".to_string(), "36px".to_string()),
+                ("intrinsic_min_h".to_string(), "28px".to_string()),
+            ],
+            span: None,
+        });
+        let diags = validate_web_ir(&m);
+        let hit = diags
+            .iter()
+            .find(|d| d.code == "web_ir_validate.interop.touch_target_small")
+            .expect("validate_web_ir must invoke validate_extern_component_contracts");
+        assert!(is_advisory_diagnostic(hit));
+        assert_eq!(hit.severity(), WebIrDiagnosticSeverity::Warning);
     }
 }

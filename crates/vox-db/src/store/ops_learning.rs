@@ -36,18 +36,26 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO behavior_events (user_id, event_type, context, metadata)
-                 VALUES (?1, ?2, ?3, ?4)",
-                    params![
-                        user_id.as_str(),
-                        event_type.as_str(),
-                        context.as_deref(),
-                        metadata.as_deref()
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO behavior_events (user_id, event_type, context, metadata)
+                     VALUES (?1, ?2, ?3, ?4)
+                     RETURNING id",
+                        params![
+                            user_id.as_str(),
+                            event_type.as_str(),
+                            context.as_deref(),
+                            metadata.as_deref()
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "behavior_events: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -149,21 +157,29 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO learned_patterns
-                     (user_id, pattern_type, category, description, confidence, vcs_snapshot_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        user_id.as_str(),
-                        pattern_type.as_str(),
-                        category.as_str(),
-                        description.as_str(),
-                        confidence,
-                        vcs_snapshot_id.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO learned_patterns
+                         (user_id, pattern_type, category, description, confidence, vcs_snapshot_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     RETURNING id",
+                        params![
+                            user_id.as_str(),
+                            pattern_type.as_str(),
+                            category.as_str(),
+                            description.as_str(),
+                            confidence,
+                            vcs_snapshot_id.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "learned_patterns: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -513,22 +529,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO snippets (language, title, code, description, tags, author_id, source_ref, embedding_ref)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        language.as_str(),
-                        title.as_str(),
-                        code.as_str(),
-                        description.as_deref(),
-                        tags.as_deref(),
-                        author_id.as_deref(),
-                        source_ref.as_deref(),
-                        embedding_ref.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO snippets (language, title, code, description, tags, author_id, source_ref, embedding_ref)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                     RETURNING id",
+                        params![
+                            language.as_str(),
+                            title.as_str(),
+                            code.as_str(),
+                            description.as_deref(),
+                            tags.as_deref(),
+                            author_id.as_deref(),
+                            source_ref.as_deref(),
+                            embedding_ref.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("snippets: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

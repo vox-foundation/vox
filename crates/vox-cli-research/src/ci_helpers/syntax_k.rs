@@ -248,7 +248,7 @@ pub fn run_source_token_budget(root: &Path, tolerance: f64, update: bool) -> Res
     Ok(())
 }
 
-/// Verify Milestone v11 Syntax-K source (`>= 45%`) and Svelte 5 emitted (`>= 55%`) token savings (`TOK-01`).
+/// Verify Milestone v11/v14 Syntax-K source (`>= 45%`) token savings and non-empty React 19 emitted output (`TOK-01`).
 pub fn run_syntax_k_v11_check(root: &Path, update: bool) -> Result<()> {
     let baseline_path = root.join("contracts/eval/syntax-k-v11-baseline.json");
     if update {
@@ -260,17 +260,19 @@ pub fn run_syntax_k_v11_check(root: &Path, update: bool) -> Result<()> {
                 report.aggregate_source_savings_pct
             );
         }
-        if report.aggregate_emitted_savings_pct < 55.0 {
+        if !report
+            .fixtures
+            .iter()
+            .all(|f| f.react_emitted_tokens > 0 && f.svelte_emitted_tokens == 0)
+        {
             anyhow::bail!(
-                "Syntax-K v11 emitted Svelte 5 savings {:.2}% below required 55.00%",
-                report.aggregate_emitted_savings_pct
+                "Syntax-K v11 expected non-empty React 19 emitted output and zero retired Svelte tokens across all fixtures"
             );
         }
         println!(
-            "Updated {} (source_savings={:.2}%, emitted_savings={:.2}%)",
+            "Updated {} (source_savings={:.2}%)",
             baseline_path.display(),
             report.aggregate_source_savings_pct,
-            report.aggregate_emitted_savings_pct
         );
         return Ok(());
     }
@@ -292,10 +294,22 @@ pub fn run_syntax_k_v11_check(root: &Path, update: bool) -> Result<()> {
             report.aggregate_source_savings_pct
         );
     }
-    if report.aggregate_emitted_savings_pct < 55.0 {
+    if !report
+        .fixtures
+        .iter()
+        .all(|f| f.react_emitted_tokens > 0 && f.svelte_emitted_tokens == 0)
+    {
         anyhow::bail!(
-            "Syntax-K v11 emitted Svelte 5 savings {:.2}% below required 55.00%",
-            report.aggregate_emitted_savings_pct
+            "Syntax-K v11 expected non-empty React 19 emitted output and zero retired Svelte tokens across all fixtures"
+        );
+    }
+    if !baseline
+        .fixtures
+        .iter()
+        .all(|f| f.react_emitted_tokens > 0 && f.svelte_emitted_tokens == 0)
+    {
+        anyhow::bail!(
+            "Syntax-K v11 baseline has stale non-zero svelte_emitted_tokens or empty react_emitted_tokens (run `vox ci syntax-k-check --update`)"
         );
     }
     if report.aggregate_source_savings_pct + 1.0 < baseline.aggregate_source_savings_pct {
@@ -305,18 +319,10 @@ pub fn run_syntax_k_v11_check(root: &Path, update: bool) -> Result<()> {
             baseline.aggregate_source_savings_pct
         );
     }
-    if report.aggregate_emitted_savings_pct + 1.0 < baseline.aggregate_emitted_savings_pct {
-        anyhow::bail!(
-            "Syntax-K v11 emitted Svelte 5 savings regressed: {:.2}% vs baseline {:.2}%",
-            report.aggregate_emitted_savings_pct,
-            baseline.aggregate_emitted_savings_pct
-        );
-    }
     println!(
-        "Syntax-K v11 OK ({} fixtures, source_savings={:.2}%, emitted_savings={:.2}%)",
+        "Syntax-K v11 OK ({} fixtures, source_savings={:.2}%)",
         report.fixtures.len(),
         report.aggregate_source_savings_pct,
-        report.aggregate_emitted_savings_pct
     );
     Ok(())
 }
@@ -429,6 +435,44 @@ fixtures:
         assert!(
             msg.contains("hello") && msg.contains("no source-token budget"),
             "expected missing-budget failure for hello, got: {msg}"
+        );
+    }
+
+    #[test]
+    fn syntax_k_v11_check_passes_on_repo_baseline() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        run_syntax_k_v11_check(&root, false).expect("repo syntax-k-v11-baseline.json must pass");
+    }
+
+    #[test]
+    fn syntax_k_v11_check_rejects_stale_svelte_baseline_entries() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        fs::create_dir_all(root.join("contracts/eval")).expect("eval dir");
+        fs::write(
+            root.join("contracts/eval/syntax-k-v11-baseline.json"),
+            r#"{
+  "schema_version": 1,
+  "fixtures": [
+    {
+      "fixture_id": "counter_form",
+      "vox_source_tokens": 115,
+      "react_tauri_source_tokens": 374,
+      "source_savings_pct": 69.25,
+      "svelte_emitted_tokens": 393,
+      "react_emitted_tokens": 5192,
+      "emitted_savings_pct": -1288.24
+    }
+  ],
+  "aggregate_source_savings_pct": 68.02,
+  "aggregate_emitted_savings_pct": -1300.16
+}"#,
+        )
+        .expect("write stale baseline");
+        let err = run_syntax_k_v11_check(root, false).expect_err("stale svelte baseline must fail");
+        assert!(
+            format!("{err:#}").contains("svelte_emitted_tokens"),
+            "expected svelte_emitted_tokens diagnostic, got: {err:#}"
         );
     }
 }

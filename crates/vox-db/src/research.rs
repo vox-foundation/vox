@@ -59,19 +59,24 @@ impl VoxDb {
         let nid = node_id.clone();
         let breaker = self.breaker.clone();
         let conn = self.conn.clone();
-        breaker
+        let packet_rowid = breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT OR REPLACE INTO knowledge_nodes (id, label, content, node_type, metadata, created_at)
-                 VALUES (?1, ?2, ?3, 'external_research', ?4, datetime('now'))",
-                    params![nid.as_str(), title.as_str(), body.as_str(), meta_exec.as_str()],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                let mut rows = conn
+                    .query(
+                        "INSERT OR REPLACE INTO knowledge_nodes (id, label, content, node_type, metadata, created_at)
+                 VALUES (?1, ?2, ?3, 'external_research', ?4, datetime('now'))
+                 RETURNING rowid",
+                        params![nid.as_str(), title.as_str(), body.as_str(), meta_exec.as_str()],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "knowledge_nodes: INSERT ... RETURNING rowid returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await?;
-
-        let packet_rowid = self.conn.last_insert_rowid();
 
         let source_url_cl = req.packet.source_url.clone();
         let breaker = self.breaker.clone();
@@ -101,24 +106,31 @@ impl VoxDb {
             let url_cl = source_url.clone();
             let breaker = self.breaker.clone();
             let conn = self.conn.clone();
-            breaker
+            let chunk_id = breaker
                 .call(|| async move {
-                    conn.execute(
-                        "INSERT INTO snippets (language, title, code, description, tags, author_id, source_ref, embedding_ref)
-                     VALUES ('research_chunk', ?1, ?2, ?3, ?4, NULL, ?5, NULL)",
-                        params![
-                            title.as_str(),
-                            chunk.as_str(),
-                            summary_cl.as_str(),
-                            tags_cl.as_str(),
-                            url_cl.as_str(),
-                        ],
-                    )
-                    .await?;
-                    Ok::<(), StoreError>(())
+                    let mut rows = conn
+                        .query(
+                            "INSERT INTO snippets (language, title, code, description, tags, author_id, source_ref, embedding_ref)
+                     VALUES ('research_chunk', ?1, ?2, ?3, ?4, NULL, ?5, NULL)
+                     RETURNING id",
+                            params![
+                                title.as_str(),
+                                chunk.as_str(),
+                                summary_cl.as_str(),
+                                tags_cl.as_str(),
+                                url_cl.as_str(),
+                            ],
+                        )
+                        .await?;
+                    let row = rows.next().await?.ok_or_else(|| {
+                        StoreError::Db(
+                            "snippets: INSERT ... RETURNING id returned no row".into(),
+                        )
+                    })?;
+                    Ok::<i64, StoreError>(row.get::<i64>(0)?)
                 })
                 .await?;
-            chunk_ids.push(self.conn.last_insert_rowid());
+            chunk_ids.push(chunk_id);
         }
 
         let document_id = self
@@ -273,29 +285,35 @@ impl VoxDb {
             let conn = self.conn.clone();
             breaker
                 .call(|| async move {
-                    conn.execute(
-                        "INSERT INTO codex_capability_map (
+                    let mut rows = conn
+                        .query(
+                            "INSERT INTO codex_capability_map (
                         topic, vendor, area, openclaw_capability, vox_evidence, status,
                         advantage_direction, recommended_action, linked_paths_json, metadata_json
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                        params![
-                            rec.topic.as_str(),
-                            rec.vendor.as_str(),
-                            rec.area.as_str(),
-                            rec.openclaw_capability.as_str(),
-                            rec.vox_evidence.as_str(),
-                            rec.status.as_str(),
-                            rec.advantage_direction.as_str(),
-                            rec.recommended_action.as_str(),
-                            linked.as_str(),
-                            meta.as_str(),
-                        ],
-                    )
-                    .await?;
-                    Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                    RETURNING id",
+                            params![
+                                rec.topic.as_str(),
+                                rec.vendor.as_str(),
+                                rec.area.as_str(),
+                                rec.openclaw_capability.as_str(),
+                                rec.vox_evidence.as_str(),
+                                rec.status.as_str(),
+                                rec.advantage_direction.as_str(),
+                                rec.recommended_action.as_str(),
+                                linked.as_str(),
+                                meta.as_str(),
+                            ],
+                        )
+                        .await?;
+                    let row = rows.next().await?.ok_or_else(|| {
+                        StoreError::Db(
+                            "codex_capability_map: INSERT ... RETURNING id returned no row".into(),
+                        )
+                    })?;
+                    Ok::<i64, StoreError>(row.get::<i64>(0)?)
                 })
-                .await?;
-            Ok(self.conn.last_insert_rowid())
+                .await
         })
     }
 
@@ -399,27 +417,33 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO research_eval_runs (
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO research_eval_runs (
                         run_id, model_id, config_json, metrics_json,
                         latency_p50_ms, latency_p99_ms, tier_distribution_json, created_at_ms
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        rec.run_id,
-                        rec.model_id,
-                        config_str,
-                        metrics_str,
-                        rec.latency_p50_ms,
-                        rec.latency_p99_ms,
-                        tier_str,
-                        rec.created_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                    RETURNING id",
+                        params![
+                            rec.run_id,
+                            rec.model_id,
+                            config_str,
+                            metrics_str,
+                            rec.latency_p50_ms,
+                            rec.latency_p99_ms,
+                            tier_str,
+                            rec.created_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "research_eval_runs: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
-            .await?;
-        Ok(self.conn.last_insert_rowid())
+            .await
     }
 
     /// Persist a single research evaluation sample.
@@ -434,29 +458,36 @@ impl VoxDb {
         let rec_cl = rec.clone();
         let breaker = self.breaker.clone();
         let conn = self.conn.clone();
-        breaker
+        let sample_id = breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO research_eval_samples (
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO research_eval_samples (
                         run_id, query, gold_answer, model_answer,
                         recall_at_5, groundedness, quality_score, latency_ms,
                         evidence_json, recorded_at_ms
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![
-                        rec_cl.run_id,
-                        rec_cl.query,
-                        rec_cl.gold_answer,
-                        rec_cl.model_answer,
-                        rec_cl.recall_at_5,
-                        rec_cl.groundedness,
-                        rec_cl.quality_score,
-                        rec_cl.latency_ms,
-                        evidence_str,
-                        rec_cl.recorded_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                    RETURNING id",
+                        params![
+                            rec_cl.run_id,
+                            rec_cl.query,
+                            rec_cl.gold_answer,
+                            rec_cl.model_answer,
+                            rec_cl.recall_at_5,
+                            rec_cl.groundedness,
+                            rec_cl.quality_score,
+                            rec_cl.latency_ms,
+                            evidence_str,
+                            rec_cl.recorded_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "research_eval_samples: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await?;
 
@@ -487,7 +518,7 @@ impl VoxDb {
             .await
             .ok();
 
-        Ok(self.conn.last_insert_rowid())
+        Ok(sample_id)
     }
 }
 

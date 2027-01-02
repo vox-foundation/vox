@@ -13,8 +13,6 @@ pub mod bundler;
 pub mod canonical_ladder;
 pub mod codegen_rust;
 pub mod codegen_shared;
-#[path = "../../vox-codegen-svelte/src/mod.rs"]
-pub mod codegen_svelte;
 #[path = "../../vox-codegen-ts/src/mod.rs"]
 pub mod codegen_ts;
 pub mod cv_digest;
@@ -25,8 +23,11 @@ pub mod hir_export;
 pub mod projection_bundle;
 pub mod syntax_k;
 pub mod tauri_codegen;
+pub mod turso_web;
 pub mod type_importer;
 pub mod ui_lifter;
+pub mod v14_benchmarks;
+pub mod wasm_compute;
 pub mod web_ir;
 pub mod web_migration_env;
 

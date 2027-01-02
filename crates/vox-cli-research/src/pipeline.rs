@@ -215,10 +215,12 @@ pub fn run_frontend_str_with_options(
                     }
                 }
             }
+            let mut diagnostics = res.diagnostics;
+            diagnostics.extend(collect_web_and_topology_diagnostics(&res.hir, file));
             Ok(FrontendResult {
                 module: res.module,
                 hir: res.hir,
-                diagnostics: res.diagnostics,
+                diagnostics,
                 source: res.source,
             })
         }
@@ -322,7 +324,77 @@ pub struct CheckForLlmEnvelope {
     pub lint_findings: Vec<LintFindingPayload>,
 }
 
-/// Full frontend diagnostics as one JSON object (`check_file`), including parse failures.
+fn collect_check_for_llm_diagnostics(
+    source: &str,
+    file: &Path,
+) -> Vec<vox_compiler::typeck::diagnostics::VoxCompilerDiagnosticPayload> {
+    use vox_compiler::pipeline::FrontendParseErrors;
+    use vox_compiler::typeck::diagnostics::{DiagnosticCategory, VoxCompilerDiagnosticPayload};
+
+    let file_path = file.to_string_lossy();
+    match vox_compiler::pipeline::run_frontend_str_with_options(
+        source,
+        &file_path,
+        &PipelineOptions::default(),
+    ) {
+        Ok(res) => {
+            let mut diags = res.diagnostics;
+            diags.extend(collect_web_and_topology_diagnostics(&res.hir, file));
+            diags
+                .iter()
+                .map(|d| VoxCompilerDiagnosticPayload::from_diagnostic(d, &file_path, &res.source))
+                .collect()
+        }
+        Err(err) => {
+            if let Some(FrontendParseErrors(parse_errors)) =
+                err.downcast_ref::<FrontendParseErrors>()
+            {
+                parse_errors
+                    .iter()
+                    .map(|e| {
+                        let diag = Diagnostic {
+                            severity: TypeckSeverity::Error,
+                            message: e.message.clone(),
+                            span: e.span,
+                            expected_type: None,
+                            found_type: None,
+                            context: None,
+                            suggestions: vec![],
+                            category: DiagnosticCategory::Parse,
+                            code: Some("E0001".to_string()),
+                            fixes: vec![],
+                            line_col: None,
+                            missing_cases: vec![],
+                            ast_node_kind: None,
+                        };
+                        VoxCompilerDiagnosticPayload::from_diagnostic(&diag, &file_path, source)
+                    })
+                    .collect()
+            } else {
+                let diag = Diagnostic {
+                    severity: TypeckSeverity::Error,
+                    message: err.to_string(),
+                    span: vox_compiler::ast::span::Span::new(0, 0),
+                    expected_type: None,
+                    found_type: None,
+                    context: None,
+                    suggestions: vec![],
+                    category: DiagnosticCategory::Parse,
+                    code: Some("E0001".to_string()),
+                    fixes: vec![],
+                    line_col: None,
+                    missing_cases: vec![],
+                    ast_node_kind: None,
+                };
+                vec![VoxCompilerDiagnosticPayload::from_diagnostic(
+                    &diag, &file_path, source,
+                )]
+            }
+        }
+    }
+}
+
+/// Full frontend diagnostics as one JSON object, including parse failures and VUV/topology guards.
 ///
 /// When the `stub-check` feature is enabled the envelope also includes
 /// [`CheckForLlmEnvelope::lint_findings`] from `vox-code-audit`'s Vox-language
@@ -330,7 +402,7 @@ pub struct CheckForLlmEnvelope {
 #[must_use]
 pub fn format_check_for_llm_json(source: &str, file: &Path) -> String {
     let file_path = file.to_string_lossy().to_string();
-    let diagnostics = vox_compiler::pipeline::check_file(source, &file_path);
+    let diagnostics = collect_check_for_llm_diagnostics(source, file);
     let error_count = diagnostics
         .iter()
         .filter(|d| d.severity == TypeckSeverity::Error)
@@ -439,7 +511,7 @@ fn line_col_to_byte(source: &str, target_line: usize, target_col: usize) -> usiz
 #[must_use]
 pub fn format_check_for_llm_compact(source: &str, file: &Path) -> (String, usize, usize) {
     let file_path = file.to_string_lossy();
-    let diagnostics = vox_compiler::pipeline::check_file(source, &file_path);
+    let diagnostics = collect_check_for_llm_diagnostics(source, file);
     let mut error_count = 0usize;
     let mut warning_count = 0usize;
     let mut lines = Vec::new();
@@ -728,4 +800,261 @@ fn print_parse_errors(errors: &[vox_compiler::parser::ParseError], source: &str,
         errors.len(),
         if errors.len() == 1 { "error" } else { "errors" }
     );
+}
+
+fn find_ancestor_file(start: &Path, filename: &str) -> Option<std::path::PathBuf> {
+    let mut dir = if start.is_dir() {
+        start.to_path_buf()
+    } else {
+        start.parent()?.to_path_buf()
+    };
+    for _ in 0..8 {
+        let candidate = dir.join(filename);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+fn load_ancestor_token_registry(file: &Path) -> Option<vox_compiler::tokens::TokenRegistry> {
+    let mut dir = if file.is_dir() {
+        file.to_path_buf()
+    } else {
+        file.parent()?.to_path_buf()
+    };
+    for _ in 0..8 {
+        if let Some(reg) = vox_compiler::tokens::TokenRegistry::load_from_project_dir(&dir) {
+            return Some(reg);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+fn load_ancestor_deploy_topology(file: &Path) -> Option<String> {
+    let candidate = find_ancestor_file(file, "Vox.toml")?;
+    let raw = std::fs::read_to_string(candidate).ok()?;
+    let val: toml::Value = toml::from_str(&raw).ok()?;
+    val.get("deploy")
+        .and_then(|d| d.get("topology"))
+        .and_then(|t| t.as_str())
+        .map(str::to_string)
+}
+
+fn collect_browser_topology_diagnostics(hir: &HirModule, file: &Path) -> Vec<Diagnostic> {
+    use vox_compiler::hir::{DurabilityKind, HirCapability};
+    use vox_compiler::typeck::diagnostics::DiagnosticCategory;
+
+    let mut out = Vec::new();
+    let Some(topology) = load_ancestor_deploy_topology(file) else {
+        return out;
+    };
+    if !matches!(
+        topology.as_str(),
+        "local-first" | "local_first" | "ephemeral"
+    ) {
+        return out;
+    }
+
+    for f in &hir.functions {
+        if matches!(
+            f.durability,
+            Some(DurabilityKind::Workflow | DurabilityKind::Activity)
+        ) {
+            out.push(Diagnostic {
+                severity: TypeckSeverity::Error,
+                code: Some("E-WORKFLOW-SERVER-ONLY".to_string()),
+                message: format!(
+                    "`{}` uses durable workflow/activity semantics, which are server/desktop-only and disallowed under `[deploy] topology = \"{topology}\"`",
+                    f.name
+                ),
+                span: f.span,
+                expected_type: None,
+                found_type: None,
+                context: None,
+                suggestions: vec![
+                    "Move durable workflow logic to a server/Tauri module or set `[deploy] topology = \"client-server\"`.".to_string(),
+                ],
+                category: DiagnosticCategory::RuntimeContract,
+                fixes: vec![],
+                line_col: None,
+                ast_node_kind: None,
+                missing_cases: vec![],
+            });
+        }
+        if f.capabilities.iter().any(|c| {
+            matches!(
+                c,
+                HirCapability::Spawn
+                    | HirCapability::Fs
+                    | HirCapability::Env
+                    | HirCapability::Python
+            )
+        }) {
+            out.push(Diagnostic {
+                severity: TypeckSeverity::Error,
+                code: Some("E-PLACE-BROWSER-CAP".to_string()),
+                message: format!(
+                    "`{}` requires host capability disallowed under `[deploy] topology = \"{topology}\"`",
+                    f.name
+                ),
+                span: f.span,
+                expected_type: None,
+                found_type: None,
+                context: None,
+                suggestions: vec![
+                    "Remove the host capability (`spawn`/`fs`/`env`/`python`) or route this call to a server endpoint.".to_string(),
+                ],
+                category: DiagnosticCategory::RuntimeContract,
+                fixes: vec![],
+                line_col: None,
+                ast_node_kind: None,
+                missing_cases: vec![],
+            });
+        }
+    }
+
+    out
+}
+
+/// Run VUV v2 `EmissionProfile` validation and `Vox.toml` browser-topology guards
+/// so `vox check` and `vox check --for-llm` surface UI, capability, and durability
+/// errors before code emission (`v14.0` Path A Phase 780).
+#[must_use]
+pub fn collect_web_and_topology_diagnostics(hir: &HirModule, file: &Path) -> Vec<Diagnostic> {
+    use vox_codegen::emission_profile::EmissionProfile;
+    use vox_codegen::projection_bundle::project_bundle_from_hir;
+    use vox_compiler::target::Target;
+
+    let mut out = Vec::new();
+    if !hir.components.is_empty() || !hir.client_routes.is_empty() {
+        let bundle = project_bundle_from_hir(hir);
+        let reg = load_ancestor_token_registry(file);
+        out.extend(
+            EmissionProfile::for_target(Target::TypeScript)
+                .web_ir_as_diagnostics(&bundle, reg.as_ref()),
+        );
+    }
+
+    out.extend(collect_browser_topology_diagnostics(hir, file));
+
+    out
+}
+
+#[cfg(test)]
+mod web_and_topology_check_tests {
+    use super::*;
+    use vox_compiler::ast::span::Span;
+    use vox_compiler::hir::{DurabilityKind, HirCapability, HirFn, HirReactiveComponent};
+
+    #[test]
+    fn collects_workflow_and_browser_cap_errors_for_local_first_topology() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(
+            dir.path().join("Vox.toml"),
+            "[deploy]\ntopology = \"local-first\"\n",
+        )
+        .expect("write Vox.toml");
+        let file = dir.path().join("app.vox");
+        for disallowed_cap in [
+            HirCapability::Spawn,
+            HirCapability::Fs,
+            HirCapability::Env,
+            HirCapability::Python,
+        ] {
+            let mut hir = HirModule::default();
+            hir.functions.push(HirFn {
+                id: vox_compiler::hir::nodes::DefId(1),
+                name: "run_job".to_string(),
+                generics: vec![],
+                params: vec![],
+                return_type: None,
+                body: vec![],
+                is_async: false,
+                is_pub: false,
+                is_mobile_native: false,
+                is_pure: false,
+                is_reactive: false,
+                is_versioned: false,
+                capabilities: vec![disallowed_cap.clone()],
+                is_remote: false,
+                is_llm: false,
+                llm_model: None,
+                ai_structured_output: None,
+                ai_fixture: None,
+                embed: None,
+                is_deprecated: false,
+                deprecated_reason: None,
+                is_traced: false,
+                schedule_interval: None,
+                durability: Some(DurabilityKind::Workflow),
+                actor_state_fields: vec![],
+                postconditions: vec![],
+                ts_extern_module: None,
+                generated_hash: None,
+                span: Span::new(0, 10),
+                inference_model: None,
+                training_step: false,
+                distributed_train: None,
+                placement_override: None,
+            });
+            let diags = collect_web_and_topology_diagnostics(&hir, &file);
+            assert!(
+                diags
+                    .iter()
+                    .any(|d| d.code.as_deref() == Some("E-WORKFLOW-SERVER-ONLY")),
+                "expected E-WORKFLOW-SERVER-ONLY for {disallowed_cap:?}, got: {diags:?}"
+            );
+            assert!(
+                diags
+                    .iter()
+                    .any(|d| d.code.as_deref() == Some("E-PLACE-BROWSER-CAP")),
+                "expected E-PLACE-BROWSER-CAP for {disallowed_cap:?}, got: {diags:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn collects_vuv_v2_diagnostics_when_component_present() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("view.vox");
+        let mut hir = HirModule::default();
+        hir.components.push(HirReactiveComponent {
+            id: vox_compiler::hir::nodes::DefId(1),
+            name: "Demo".to_string(),
+            params: vec![],
+            members: vec![],
+            view: None,
+            styles: vec![],
+            layer: None,
+            extern_module: None,
+            vuv_audited: false,
+            intrinsic_min_w: None,
+            intrinsic_min_h: None,
+            span: Span::new(0, 0),
+        });
+        let _diags = collect_web_and_topology_diagnostics(&hir, &file);
+    }
+
+    #[test]
+    fn format_check_for_llm_json_and_compact_handle_parse_and_type_errors_in_single_pass() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let bad_parse_file = dir.path().join("broken.vox");
+        let json_raw = format_check_for_llm_json("fn (", &bad_parse_file);
+        let parsed: serde_json::Value = serde_json::from_str(&json_raw).expect("valid json");
+        assert_eq!(parsed["ok"], false);
+        assert!(parsed["error_count"].as_u64().unwrap_or(0) >= 1);
+        assert_eq!(parsed["diagnostics"][0]["error_code"], "E0001");
+
+        let (compact, err_count, _warn_count) =
+            format_check_for_llm_compact("fn (", &bad_parse_file);
+        assert!(err_count >= 1);
+        assert!(compact.contains("[E0001]"), "got: {compact}");
+    }
 }

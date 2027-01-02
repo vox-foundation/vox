@@ -1,8 +1,8 @@
 ---
 title: "Svelte 5/6 + TypeScript + Tauri 2 Full-Stack Codegen Research (2026)"
-description: "Defines Target::SvelteTs, framework primitives synthesized from SvelteKit 3, TanStack Start, and Next.js 16, and typed Tauri 2 full-stack Rust and TypeScript code generation."
+description: "Superseded historical research for Target::SvelteTs (removed in v14.0 Path A Lean); typed Tauri 2 IPC, Channel streaming, and capability-derived ACL generation remain active."
 category: "Architecture SSOTs"
-status: "research"
+status: "deprecated"
 domain: "gui"
 topic: "web-frontend"
 authorship: "llm-generated"
@@ -13,8 +13,11 @@ training_eligible: false
 # Svelte 5/6 + TypeScript + Tauri 2 Full-Stack Codegen Research (2026)
 
 <!-- kb:summary -->
-This research specification defines how Vox adds first-class TypeScript, Svelte 5 and 6 runes, SvelteKit static adapter output, and typed Tauri 2 full-stack code generation alongside existing React TSX emission. Anchored on ProjectionBundle and WebIR, it introduces Target::SvelteTs, steals high-leverage primitives from SvelteKit 3, TanStack Start, and Next.js 16 with compile-time purity guarantees, replaces untyped serde_json::Value Tauri commands with typed parameter structs, Channel streaming, generated TypeScript command clients, and capability-derived ACL manifests, and specifies bidirectional Svelte and React component interop.
+This historical specification proposed adding dual frontend emission via Target::SvelteTs alongside React TSX, plus typed Tauri 2 full-stack Rust and TypeScript code generation. As of v14.0 (Path A Lean), the Target::SvelteTs frontend emitter and crates/vox-codegen-svelte crate are retired and deleted in favor of a single React 19 TypeScript target (--target=web) backed by the 3,033 B gzipped vox-signals.ts runtime, WASM compute modules, and TursoDB web topologies. The typed Tauri 2 IPC parameter structs, Channel streaming, generated TypeScript command clients, and capability-derived ACL manifests specified here remain active for desktop targets.
 <!-- /kb:summary -->
+
+> [!NOTE]
+> **Superseded in `v14.0` (Path A Lean):** `Target::SvelteTs` and `crates/vox-codegen-svelte/` have been removed to eliminate dual-framework split-brain. See [`browser-deployment-beyond-dual-delegation-research-2026.md`](browser-deployment-beyond-dual-delegation-research-2026.md) and [`sovereign-browser-execution-roadmap-2026.md`](sovereign-browser-execution-roadmap-2026.md) for the live architecture. Typed Tauri 2 IPC, `Channel<T>` streaming, and least-privilege ACL generation remain active.
 
 ## Architectural Evolution from 2026-05 Baseline
 

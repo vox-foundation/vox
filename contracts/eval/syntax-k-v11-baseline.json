@@ -3,50 +3,50 @@
   "fixtures": [
     {
       "fixture_id": "counter_form",
-      "vox_source_tokens": 85,
-      "react_tauri_source_tokens": 243,
-      "source_savings_pct": 65.02,
-      "svelte_emitted_tokens": 393,
-      "react_emitted_tokens": 3498,
-      "emitted_savings_pct": 88.77
+      "vox_source_tokens": 115,
+      "react_tauri_source_tokens": 374,
+      "source_savings_pct": 69.25,
+      "svelte_emitted_tokens": 0,
+      "react_emitted_tokens": 5192,
+      "emitted_savings_pct": -1288.24
     },
     {
       "fixture_id": "search_crud_table",
-      "vox_source_tokens": 187,
-      "react_tauri_source_tokens": 492,
-      "source_savings_pct": 61.99,
-      "svelte_emitted_tokens": 2658,
-      "react_emitted_tokens": 6604,
-      "emitted_savings_pct": 59.75
+      "vox_source_tokens": 252,
+      "react_tauri_source_tokens": 741,
+      "source_savings_pct": 65.99,
+      "svelte_emitted_tokens": 0,
+      "react_emitted_tokens": 9791,
+      "emitted_savings_pct": -1221.32
     },
     {
       "fixture_id": "live_stream_feed",
-      "vox_source_tokens": 78,
-      "react_tauri_source_tokens": 290,
-      "source_savings_pct": 73.1,
-      "svelte_emitted_tokens": 2204,
-      "react_emitted_tokens": 5175,
-      "emitted_savings_pct": 57.41
+      "vox_source_tokens": 103,
+      "react_tauri_source_tokens": 438,
+      "source_savings_pct": 76.48,
+      "svelte_emitted_tokens": 0,
+      "react_emitted_tokens": 7374,
+      "emitted_savings_pct": -1583.56
     },
     {
       "fixture_id": "modal_drawer_workbench",
-      "vox_source_tokens": 97,
-      "react_tauri_source_tokens": 247,
-      "source_savings_pct": 60.73,
-      "svelte_emitted_tokens": 480,
-      "react_emitted_tokens": 3584,
-      "emitted_savings_pct": 86.61
+      "vox_source_tokens": 128,
+      "react_tauri_source_tokens": 379,
+      "source_savings_pct": 66.23,
+      "svelte_emitted_tokens": 0,
+      "react_emitted_tokens": 5309,
+      "emitted_savings_pct": -1300.79
     },
     {
       "fixture_id": "cached_settings_tabs",
-      "vox_source_tokens": 164,
-      "react_tauri_source_tokens": 409,
-      "source_savings_pct": 59.9,
-      "svelte_emitted_tokens": 2277,
-      "react_emitted_tokens": 5402,
-      "emitted_savings_pct": 57.85
+      "vox_source_tokens": 215,
+      "react_tauri_source_tokens": 610,
+      "source_savings_pct": 64.75,
+      "svelte_emitted_tokens": 0,
+      "react_emitted_tokens": 7926,
+      "emitted_savings_pct": -1199.34
     }
   ],
-  "aggregate_source_savings_pct": 63.65,
-  "aggregate_emitted_savings_pct": 66.98
+  "aggregate_source_savings_pct": 68.02,
+  "aggregate_emitted_savings_pct": -1300.16
 }

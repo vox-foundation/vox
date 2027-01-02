@@ -286,22 +286,22 @@ The `surface` kwarg pulls a registered foreground/background pair from the token
 
 ## VUV v2 30-Primitive Vocabulary & Compile-Time Guarantees (`v11.0`)
 
-In addition to core layout primitives (`column`, `row`, `wrap`, `panel`, `card`, `button`, `text`, `heading`, `list`, `list_item`), VUV v2 provides semantic studio, chrome, overlay, and data-viz primitives enforced identically across React 19 (`Target::TypeScript`), Svelte 5 (`Target::SvelteTs`), and React Native (`vox-rn-codegen`):
+In addition to core layout primitives (`column`, `row`, `wrap`, `panel`, `card`, `button`, `text`, `heading`, `list`, `list_item`), VUV v2 provides semantic studio, chrome, overlay, and data-viz primitives enforced identically across React 19 + Fine-Grained Signals (`Target::TypeScript` / `--target=web`) and React Native (`vox-rn-codegen`):
 
 - **Workspace & Chrome:** `app_shell`, `dock_shell`, `surface_header`, `bento_grid`, `bento_card`, `toolbar`, `scroll_col`, `terminal_well`, `empty_state`, `skeleton`
 - **Controls & Overlays:** `switch`, `select`, `tabs`, `tab`, `dropdown_menu`, `tooltip`, `modal`, `drawer`, `toast`, `overlay`, `badge`, `icon`
 - **Telemetry & Data-Viz:** `stat_kpi`, `rotary_knob`, `sparkline`, `area_chart` (requires `fill_parent=true` responsive sizing)
 
-Every `.vox` UI module runs five blocking compile-time WebIR passes before emitting `.tsx` or `.svelte`:
+Every `.vox` UI module runs five blocking compile-time WebIR passes before emitting `.tsx`:
 1. **4-Theme Palette Matrix & Digital Hue Gate (`validate_palette`):** Blocks raw digital Tailwind hues (`sky.*`, `violet.*`), low-contrast combinations across `arcane`/`glacier`/`slate`/`high-contrast`, and ANSI colors outside `terminal_well`.
 2. **Layer & Portal Discipline (`validate_layer`, `validate_overlay`):** Rejects duplicate overlay `z` tiers, position conflicts, and nested `surface_header` inside embedded panes.
 3. **Intrinsic Box Layout & Touch Targets (`validate_layout`):** Rejects non-wrapping rows overflowing `900×600` desktop or `375×812` mobile (`safe_area="true"`), toolbars lacking `collapse_priority`, and `< 44px` interactive touch targets.
 4. **Control Totality & Typed IPC (`validate_totality`):** Rejects paper `button`/`input`/`switch` elements without handlers/bindings, hollow `{}` handlers, untyped `invoke("...")` strings, and unbounded `skeleton` placeholders.
 5. **Typography & Semiotics (`validate_typography`):** Rejects pictographic emojis (use `icon(name="...")`), raw backtick/`[TODO]` labels, `> 2` font families, sub-`11px` text, and `< 5px` unbeveled interactive corners.
 
-## Capability-Scoped Desktop IPC & Svelte 5 Runes Projection (`v11.4`)
+## Capability-Scoped Desktop IPC & React 19 Signals Projection (`v14.0`)
 
-A single VUV v2 `.vox` module compiles to either **React 19 + Axum** (`vox build app.vox -o dist/web`) or **Svelte 5 runes + Tauri 2 native desktop IPC** (`vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/desktop`). Static `@uses(...)` declarations on server/storage helpers project directly into least-privilege Tauri 2 `capabilities/default.json` ACLs (`vox-codegen`), while `state`, `derived`, `@live` `Stream[T]` queries, and `mutation(invalidates: [...])` lower to Svelte 5 `$state`, `$derived`, `$props`, and typed Tauri `Channel<T>` bindings (`vox-codegen`):
+A single VUV v2 `.vox` module compiles to either **React 19 + Fine-Grained Signals + Axum** (`vox build app.vox --target=web -o dist/web`) or **React 19 + Fine-Grained Signals + Tauri 2 native desktop IPC** (`vox build app.vox --target=web --backend=rust-tauri -o dist/desktop`). Static `@uses(...)` declarations on server/storage helpers project directly into least-privilege Tauri 2 `capabilities/default.json` ACLs (`crates/vox-codegen/src/tauri_codegen.rs`), while `state`, `derived`, `@live` `Stream[T]` queries, and `mutation(invalidates: [...])` lower to the zero-dependency `vox-signals.ts` runtime (`useVoxSignal`, `useVoxComputed`, `voxBatch`, `3,033 B` gzipped) and typed Tauri `Channel<T>` bindings:
 
 ```vox
 @uses(fs)
@@ -331,7 +331,7 @@ component WorkbenchDeck(items: list[str]) {
     derived has_draft = draft_title isnt ""
     view: column(gap=3) {
         surface_header() {
-            heading(level=2) { "Svelte 5 + Tauri 2 Workbench" }
+            heading(level=2) { "React 19 + Signals + Tauri 2 Workbench" }
         }
         card(pad=4, gap=2, radius="lg") {
             row(gap=2, items="center") {
@@ -374,7 +374,7 @@ To lift external `.tsx`, `.svelte`, or `.html` files into VUV v2 `.vox` (`--chec
 ```bash
 vox import-ui path/to/Widget.tsx --out path/to/Widget.vox --check
 vox import-types path/to/RomanSurfaceHeader.tsx --out path/to/header.vox
-vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/workbench
+vox build app.vox --target=web --backend=rust-tauri -o dist/workbench
 ```
 
 ## Where to read more
@@ -385,7 +385,9 @@ vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/workbench
 - [VUV v2 Compile-Time GUI Guarantees SSOT](../architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)
 - [In-Chat Auto CV Flywheel Routing SSOT](../architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)
 - [Dynamic GUI Auto-Tour & BLAKE3 CV Pipeline](../architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026.md)
-- [Svelte 5 + Tauri 2 Full-Stack Codegen Research](../architecture/svelte5-tauri2-fullstack-codegen-research-2026.md)
+- [Svelte 5 + Tauri 2 Full-Stack Codegen Research (superseded by Path A `v14.0-lean`)](../architecture/svelte5-tauri2-fullstack-codegen-research-2026.md)
+- [Browser Deployment Beyond Dual TS+Rust Delegation Research](../architecture/browser-deployment-beyond-dual-delegation-research-2026.md)
+- [Sovereign Browser Execution & Zero-Split-Brain Roadmap](../architecture/sovereign-browser-execution-roadmap-2026.md)
 - [GUI Authoring Syntax 2026 (design rationale)](../architecture/gui-authoring-syntax-2026.md)
 - [Token registry and contrast validation](../reference/token-system.md)
 

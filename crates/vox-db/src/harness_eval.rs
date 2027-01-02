@@ -20,34 +20,40 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO harness_eval_run (
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO harness_eval_run (
                         run_id, triggered_by, git_sha, git_branch, changed_files_json,
                         config_version, samples_per_task, task_count, pass_count, fail_count,
                         skip_count, total_cost_usd, started_at_ms, finished_at_ms
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
-                    params![
-                        rec.run_id,
-                        rec.triggered_by,
-                        rec.git_sha,
-                        rec.git_branch,
-                        changed_files_json,
-                        rec.config_version,
-                        rec.samples_per_task,
-                        rec.task_count,
-                        rec.pass_count,
-                        rec.fail_count,
-                        rec.skip_count,
-                        rec.total_cost_usd,
-                        rec.started_at_ms,
-                        rec.finished_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                    RETURNING id",
+                        params![
+                            rec.run_id,
+                            rec.triggered_by,
+                            rec.git_sha,
+                            rec.git_branch,
+                            changed_files_json,
+                            rec.config_version,
+                            rec.samples_per_task,
+                            rec.task_count,
+                            rec.pass_count,
+                            rec.fail_count,
+                            rec.skip_count,
+                            rec.total_cost_usd,
+                            rec.started_at_ms,
+                            rec.finished_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "harness_eval_run: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
-            .await?;
-        Ok(self.conn.last_insert_rowid())
+            .await
     }
 
     pub async fn record_harness_eval_task_result(
@@ -59,30 +65,36 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO harness_eval_task_result (
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO harness_eval_task_result (
                         run_id, task_id, category, checker_kind, status, pass_samples,
                         total_samples, latency_p50_ms, cost_usd, failure_detail, recorded_at_ms
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-                    params![
-                        rec.run_id,
-                        rec.task_id,
-                        rec.category,
-                        rec.checker_kind,
-                        rec.status,
-                        rec.pass_samples,
-                        rec.total_samples,
-                        rec.latency_p50_ms,
-                        rec.cost_usd,
-                        rec.failure_detail,
-                        rec.recorded_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                    RETURNING id",
+                        params![
+                            rec.run_id,
+                            rec.task_id,
+                            rec.category,
+                            rec.checker_kind,
+                            rec.status,
+                            rec.pass_samples,
+                            rec.total_samples,
+                            rec.latency_p50_ms,
+                            rec.cost_usd,
+                            rec.failure_detail,
+                            rec.recorded_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "harness_eval_task_result: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
-            .await?;
-        Ok(self.conn.last_insert_rowid())
+            .await
     }
 
     pub async fn record_model_selection_event(
@@ -94,26 +106,32 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO model_selection_event (
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO model_selection_event (
                         run_id, task_id, model_id, cost_tier, selection_reason,
                         was_privacy_gated, recorded_at_ms
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        rec.run_id,
-                        rec.task_id,
-                        rec.model_id,
-                        rec.cost_tier,
-                        rec.selection_reason,
-                        rec.was_privacy_gated as i64,
-                        rec.recorded_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                    RETURNING id",
+                        params![
+                            rec.run_id,
+                            rec.task_id,
+                            rec.model_id,
+                            rec.cost_tier,
+                            rec.selection_reason,
+                            rec.was_privacy_gated as i64,
+                            rec.recorded_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "model_selection_event: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
-            .await?;
-        Ok(self.conn.last_insert_rowid())
+            .await
     }
 
     /// Excludes `triggered_by = 'live_chat'` rows (written by [`Self::record_live_chat_turn`]

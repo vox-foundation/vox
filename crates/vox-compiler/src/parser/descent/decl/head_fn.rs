@@ -195,13 +195,19 @@ impl Parser {
                                 "native" => placement_override = Some(PlacementHint::Native),
                                 "gui" => placement_override = Some(PlacementHint::Gui),
                                 "shared" => placement_override = Some(PlacementHint::Shared),
+                                "compute" => placement_override = Some(PlacementHint::Compute),
                                 other => {
                                     self.errors.push(crate::parser::error::ParseError::classified(
                                         kw_span,
                                         format!(
-                                            "Unknown placement `{other}` in `@place(...)` — expected `native`, `shared`, or `gui`"
+                                            "Unknown placement `{other}` in `@place(...)` — expected `native`, `shared`, `gui`, or `compute`"
                                         ),
-                                        vec!["native".into(), "shared".into(), "gui".into()],
+                                        vec![
+                                            "native".into(),
+                                            "shared".into(),
+                                            "gui".into(),
+                                            "compute".into(),
+                                        ],
                                         Some(other.to_string()),
                                         crate::parser::error::ParseErrorClass::Declaration,
                                     ));
@@ -211,9 +217,14 @@ impl Parser {
                         other => {
                             self.errors.push(crate::parser::error::ParseError::classified(
                                 kw_span,
-                                "`@place(...)` requires a placement argument — `native`, `shared`, or `gui`"
+                                "`@place(...)` requires a placement argument — `native`, `shared`, `gui`, or `compute`"
                                     .to_string(),
-                                vec!["native".into(), "shared".into(), "gui".into()],
+                                vec![
+                                    "native".into(),
+                                    "shared".into(),
+                                    "gui".into(),
+                                    "compute".into(),
+                                ],
                                 Some(other.to_string()),
                                 crate::parser::error::ParseErrorClass::Declaration,
                             ));
@@ -1388,6 +1399,22 @@ mod tests {
         let module = crate::parser::parse(lex(src)).expect("must parse");
         match &module.declarations[0] {
             Decl::Function(f) => assert_eq!(f.name, "plain_handler"),
+            other => panic!("expected Decl::Function, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn place_compute_parses_as_placement_hint_compute() {
+        let src = "@place(compute)\nfn compute_kernel() to str {\n    return \"ok\"\n}\n";
+        let module = crate::parser::parse(lex(src)).expect("must parse");
+        match &module.declarations[0] {
+            Decl::Function(f) => {
+                assert_eq!(f.name, "compute_kernel");
+                assert_eq!(
+                    f.placement_override,
+                    Some(crate::ast::decl::fundecl::PlacementHint::Compute)
+                );
+            }
             other => panic!("expected Decl::Function, got {other:?}"),
         }
     }

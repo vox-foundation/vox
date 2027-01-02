@@ -1,6 +1,6 @@
 ---
 title: "Vox full-stack web UI — single source of truth"
-description: "Canonical reference for Vox full-stack UI compilation: VUV v2 30-primitive WebIR validation, React 19 + TanStack and Svelte 5 + Tauri 2 targets, extern component bridges, and vox-vuv-hybrid self-hosting."
+description: "Canonical reference for Vox full-stack UI compilation: VUV v2 30-primitive WebIR validation, unified React 19 + Fine-Grained Signals (--target=web), TanStack, and Tauri 2 targets, extern component bridges, and vox-vuv-hybrid self-hosting."
 category: "Language Reference"
 training_eligible: true
 
@@ -28,9 +28,9 @@ code_anchors:
 | Layer | Role |
 | ----- | ---- |
 | `vox-compiler` / `vox-codegen` (`web_ir`) | VUV v2 30-primitive lowering + compile-time WCAG 4-theme contrast, box-layout overflow, touch-target, totality, and typography gates |
-| `vox-codegen` (`Target::TypeScript`) | `component`, `routes {`, `extern component`, tables → React 19 `.tsx` / `.ts` + `commands.ts` / `vox-api.ts` |
-| `vox-codegen` (`Target::SvelteTs`) | Svelte 5/6 runes (`$props`, `$state`, `$derived`, `$effect`, `{#snippet}`), `.svelte.ts` stores, and SvelteKit `adapter-static` scaffolds |
-| `vox-codegen` / `vox-codegen` | Axum HTTP handlers + Turnkey Tauri 2 typed `#[tauri::command]`, `Channel<T>` `@live` streams, and least-privilege `capabilities/default.json` |
+| `vox-codegen-ts` (`Target::TypeScript` / `--target=web`) | Unified frontend target (`v14.0-lean` Path A): `component`, `routes {`, `extern component`, tables → React 19 `.tsx` / `.ts`, `vox-signals.ts` (`useSyncExternalStore` + `voxBatch`, `3,033 B` gzipped), and `commands.ts` / `vox-api.ts` |
+| `vox-codegen/src/wasm_compute/` & `turso_web/` | Optional `@place(compute)` WASM compute (`0` files when absent) and 3-topology browser TursoDB (`local-first`, `client-server`, `ephemeral`); legacy Svelte emitter retired in `v14.0-lean` |
+| `vox-codegen` (`tauri_codegen.rs`) | Axum HTTP handlers + Turnkey Tauri 2 typed `#[tauri::command]`, `Channel<T>` `@live` streams, and least-privilege `capabilities/default.json` |
 | `vox-rn-codegen` | Mobile React Native + Expo lowering (`safe_area`, `@back_button`, `@deep_link`, `@push`) sharing VUV v2 validation |
 | `vox import-ui` / `vox import-types` | Structural TSX/Svelte 5/HTML → `.vox` VUV v2 lifter and zero-`any` `.d.ts`/`.tsx`/`.svelte` `extern component` type importer |
 

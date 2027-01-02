@@ -21,26 +21,32 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO external_review_run
-                    (provider, repository_id, owner, repo, pr_number, commit_sha, trigger_kind, idempotency_key, item_count, metadata_json)
-                    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![
-                        p.provider,
-                        p.repository_id,
-                        p.owner,
-                        p.repo,
-                        p.pr_number,
-                        p.commit_sha,
-                        p.trigger_kind,
-                        p.idempotency_key,
-                        p.item_count,
-                        p.metadata_json,
-                    ],
-                )
-                .await?;
-                let mut rows = conn.query("SELECT last_insert_rowid()", ()).await?;
-                let id: i64 = rows.next().await?.and_then(|r| r.get(0).ok()).unwrap_or(0);
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO external_review_run
+                        (provider, repository_id, owner, repo, pr_number, commit_sha, trigger_kind, idempotency_key, item_count, metadata_json)
+                        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                        RETURNING id",
+                        params![
+                            p.provider,
+                            p.repository_id,
+                            p.owner,
+                            p.repo,
+                            p.pr_number,
+                            p.commit_sha,
+                            p.trigger_kind,
+                            p.idempotency_key,
+                            p.item_count,
+                            p.metadata_json,
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "external_review_run: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
                 Ok::<i64, StoreError>(id)
             })
             .await

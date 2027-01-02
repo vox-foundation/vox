@@ -482,7 +482,25 @@ impl Parser {
             self.expect(&Token::LParen)?;
             let params = self.parse_params()?;
             self.expect(&Token::RParen)?;
-            self.expect(&Token::Eq)?;
+            let mut vuv_audited = false;
+            let mut intrinsic_min_w = None;
+            let mut intrinsic_min_h = None;
+            if matches!(self.peek(), Token::With) {
+                self.parse_extern_box_with_clause(
+                    &mut vuv_audited,
+                    &mut intrinsic_min_w,
+                    &mut intrinsic_min_h,
+                )?;
+            }
+            let accepted_from = if matches!(self.peek(), Token::Ident(k) if k == "from") {
+                self.advance();
+                true
+            } else {
+                false
+            };
+            if !accepted_from {
+                self.expect(&Token::Eq)?;
+            }
             let module = match self.peek().clone() {
                 Token::StringLit(s) | Token::SingleStringLit(s) => {
                     self.advance();
@@ -492,13 +510,20 @@ impl Parser {
                     self.errors.push(ParseError::classified(
                         self.span(),
                         "Expected string literal module path after `=` in extern component",
-                        vec!["\"./Component.svelte\"".into()],
+                        vec!["\"./Component.tsx\"".into()],
                         Some(other.to_string()),
                         ParseErrorClass::Declaration,
                     ));
                     return Err(());
                 }
             };
+            if matches!(self.peek(), Token::With) {
+                self.parse_extern_box_with_clause(
+                    &mut vuv_audited,
+                    &mut intrinsic_min_w,
+                    &mut intrinsic_min_h,
+                )?;
+            }
             return Ok(crate::ast::decl::Decl::ReactiveComponent(
                 crate::ast::decl::ReactiveComponentDecl {
                     name,
@@ -508,6 +533,9 @@ impl Parser {
                     styles: vec![],
                     layer: None,
                     extern_module: Some(module),
+                    vuv_audited,
+                    intrinsic_min_w,
+                    intrinsic_min_h,
                     span: start.merge(self.span()),
                 },
             ));

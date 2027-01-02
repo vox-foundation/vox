@@ -19,10 +19,26 @@ pub enum Placement {
 
 fn hint_to_placement(h: PlacementHint) -> Placement {
     match h {
-        PlacementHint::Shared => Placement::Shared,
+        PlacementHint::Shared | PlacementHint::Compute => Placement::Shared,
         PlacementHint::Native => Placement::Native,
         PlacementHint::Gui => Placement::Gui,
     }
+}
+
+/// Returns `true` when `f` carries an explicit `@place(compute)` override,
+/// marking it for WASM compute-tier compilation.
+#[must_use]
+pub fn is_wasm_compute_fn(f: &HirFn) -> bool {
+    matches!(f.placement_override, Some(PlacementHint::Compute))
+}
+
+/// Returns all functions in `m` annotated with `@place(compute)`.
+#[must_use]
+pub fn wasm_compute_fns(m: &HirModule) -> Vec<&HirFn> {
+    m.functions
+        .iter()
+        .filter(|f| is_wasm_compute_fn(f))
+        .collect()
 }
 
 fn is_native_capability(cap: &HirCapability) -> bool {
@@ -304,9 +320,13 @@ pub fn check_override(f: &HirFn, source: &str) -> Vec<Diagnostic> {
         PlacementHint::Native => None,
         PlacementHint::Gui if needs_native => Some("it uses native-only effects"),
         PlacementHint::Gui => None,
-        PlacementHint::Shared if needs_native => Some("it uses native-only effects"),
-        PlacementHint::Shared if needs_gui => Some("it is `@reactive` (GUI-only)"),
-        PlacementHint::Shared => None,
+        PlacementHint::Shared | PlacementHint::Compute if needs_native => {
+            Some("it uses native-only effects")
+        }
+        PlacementHint::Shared | PlacementHint::Compute if needs_gui => {
+            Some("it is `@reactive` (GUI-only)")
+        }
+        PlacementHint::Shared | PlacementHint::Compute => None,
     };
     if let Some(reason) = unsat_reason {
         vec![
@@ -658,5 +678,93 @@ mod tests {
             n, 1,
             "duplicate calls must not duplicate diagnostics; got {n}"
         );
+    }
+
+    // ── Phase 782: @place(compute) WASM compute tier ──────────────────────────
+
+    #[test]
+    fn parses_place_compute_override() {
+        let m = hir_of("@place(compute) fn heavy(x: Int) -> Int { x + 1 }");
+        assert_eq!(
+            m.functions[0].placement_override,
+            Some(PlacementHint::Compute),
+            "placement_override should be Some(Compute)"
+        );
+        assert_eq!(seed_fn(&m.functions[0]), Placement::Shared);
+    }
+
+    #[test]
+    fn gui_and_native_calling_place_compute_have_no_conflicts() {
+        let m = hir_of(
+            "@place(compute) fn hash_buf(x: Int) -> Int { x }\n\
+             @reactive fn render_view() { hash_buf(1) }\n\
+             fn persist() uses db { hash_buf(2) }",
+        );
+        let diags = infer(&m, "");
+        assert!(
+            diags.is_empty(),
+            "both GUI and Native callers of @place(compute) should produce zero diagnostics; got: {diags:?}"
+        );
+    }
+
+    #[test]
+    fn place_compute_on_db_fn_is_unsat() {
+        let m = hir_of("@place(compute) fn bad() uses db { 0 }");
+        let diags = check_override(&m.functions[0], "");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.code.as_deref() == Some(codes::PLACEMENT_UNSAT)),
+            "expected PLACEMENT_UNSAT for @place(compute) with uses db; got: {diags:?}"
+        );
+        assert!(
+            diags[0].message.contains("it uses native-only effects"),
+            "unexpected diagnostic message: {}",
+            diags[0].message
+        );
+    }
+
+    #[test]
+    fn place_compute_on_reactive_fn_is_unsat() {
+        let m = hir_of("@place(compute) @reactive fn View() { 0 }");
+        let diags = check_override(&m.functions[0], "");
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.code.as_deref() == Some(codes::PLACEMENT_UNSAT)),
+            "expected PLACEMENT_UNSAT for @place(compute) with @reactive; got: {diags:?}"
+        );
+        assert!(
+            diags[0].message.contains("it is `@reactive` (GUI-only)"),
+            "unexpected diagnostic message: {}",
+            diags[0].message
+        );
+    }
+
+    #[test]
+    fn is_wasm_compute_fn_detects_compute_override() {
+        let m = hir_of(
+            "@place(compute) fn kernel() { 0 }\n\
+             fn plain() { 0 }\n\
+             @place(native) fn host_only() uses db { 0 }",
+        );
+        assert!(is_wasm_compute_fn(&m.functions[0]));
+        assert!(!is_wasm_compute_fn(&m.functions[1]));
+        assert!(!is_wasm_compute_fn(&m.functions[2]));
+    }
+
+    #[test]
+    fn wasm_compute_fns_returns_only_compute_functions() {
+        let m = hir_of(
+            "@place(compute) fn kernel_a() { 0 }\n\
+             fn plain() { 0 }\n\
+             @place(native) fn host_only() uses db { 0 }\n\
+             @place(compute) fn kernel_b() { 1 }",
+        );
+        let names: Vec<&str> = wasm_compute_fns(&m)
+            .into_iter()
+            .map(|f| f.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["kernel_a", "kernel_b"]);
     }
 }

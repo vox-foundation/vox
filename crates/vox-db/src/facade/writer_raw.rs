@@ -11,20 +11,30 @@ impl VoxDb {
         payload_json: Option<&str>,
         cli_version: Option<&str>,
     ) -> Result<i64, StoreError> {
-        self.conn.execute(
-            "INSERT INTO agent_events (agent_id, event_type, payload_json, cli_version, timestamp)
-             VALUES (?1, ?2, ?3, ?4, datetime('now'))",
-            params![
-                agent_id,
-                event_type,
-                payload_json.unwrap_or("{}"),
-                cli_version.unwrap_or("unknown"),
-            ],
-        )
-        .await
-        .map_err(|e| StoreError::Db(e.to_string()))?;
+        let mut rows = self
+            .conn
+            .query(
+                "INSERT INTO agent_events (agent_id, event_type, payload_json, cli_version, timestamp)
+             VALUES (?1, ?2, ?3, ?4, datetime('now'))
+             RETURNING id",
+                params![
+                    agent_id,
+                    event_type,
+                    payload_json.unwrap_or("{}"),
+                    cli_version.unwrap_or("unknown"),
+                ],
+            )
+            .await
+            .map_err(|e| StoreError::Db(e.to_string()))?;
 
-        Ok(self.conn.last_insert_rowid())
+        let row = rows
+            .next()
+            .await
+            .map_err(|e| StoreError::Db(e.to_string()))?
+            .ok_or_else(|| {
+                StoreError::Db("agent_events: INSERT ... RETURNING id returned no row".into())
+            })?;
+        row.get::<i64>(0).map_err(|e| StoreError::Db(e.to_string()))
     }
 
     /// Internal raw insert for cost records.
@@ -39,24 +49,34 @@ impl VoxDb {
         output_tokens: i64,
         cost_usd: f64,
     ) -> Result<i64, StoreError> {
-        self.conn.execute(
-            "INSERT INTO cost_records (agent_id, session_id, tenant_id, provider, model, input_tokens, output_tokens, cost_usd, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, datetime('now'))",
-            params![
-                agent_id,
-                session_id,
-                tenant_id,
-                provider,
-                model,
-                input_tokens,
-                output_tokens,
-                cost_usd,
-            ],
-        )
-        .await
-        .map_err(|e| StoreError::Db(e.to_string()))?;
+        let mut rows = self
+            .conn
+            .query(
+                "INSERT INTO cost_records (agent_id, session_id, tenant_id, provider, model, input_tokens, output_tokens, cost_usd, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, datetime('now'))
+             RETURNING id",
+                params![
+                    agent_id,
+                    session_id,
+                    tenant_id,
+                    provider,
+                    model,
+                    input_tokens,
+                    output_tokens,
+                    cost_usd,
+                ],
+            )
+            .await
+            .map_err(|e| StoreError::Db(e.to_string()))?;
 
-        Ok(self.conn.last_insert_rowid())
+        let row = rows
+            .next()
+            .await
+            .map_err(|e| StoreError::Db(e.to_string()))?
+            .ok_or_else(|| {
+                StoreError::Db("cost_records: INSERT ... RETURNING id returned no row".into())
+            })?;
+        row.get::<i64>(0).map_err(|e| StoreError::Db(e.to_string()))
     }
 
     /// Internal raw insert for execution history.

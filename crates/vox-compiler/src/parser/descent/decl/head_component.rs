@@ -199,6 +199,9 @@ impl Parser {
             styles: vec![],
             layer: None,
             extern_module: None,
+            vuv_audited: false,
+            intrinsic_min_w: None,
+            intrinsic_min_h: None,
             span: start.merge(self.span()),
         })
     }

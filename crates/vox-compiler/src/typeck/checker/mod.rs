@@ -669,6 +669,8 @@ impl<'a> Checker<'a> {
         match m {
             crate::hir::HirReactiveMember::State(s) => {
                 let init_ty = self.check_expr(&s.init, None);
+                let init_dev = self.infer_model_device(&s.init);
+                self.env.assign_model_device(&s.name, init_dev);
                 if let Some((_, decl_ty)) = state_vars.get(*state_idx) {
                     // `any` is an escape hatch — skip unification and accept
                     // any initializer value (mirrors TypeScript `any` semantics).
@@ -694,6 +696,8 @@ impl<'a> Checker<'a> {
             }
             crate::hir::HirReactiveMember::Derived(d) => {
                 let expr_ty = self.check_expr(&d.expr, None);
+                let expr_dev = self.infer_model_device(&d.expr);
+                self.env.assign_model_device(&d.name, expr_dev);
                 if let Some((_, decl_ty)) = derived_vars.get(*derived_idx) {
                     if let Err(msg) = self.uf.unify(&expr_ty, decl_ty) {
                         self.diags.push(
@@ -897,6 +901,10 @@ impl<'a> Checker<'a> {
                     val_ty
                 };
                 self.bind_pattern(pattern, &target_ty, *mutable);
+                if let HirPattern::Ident(name, _) = pattern {
+                    let dev = self.infer_model_device(value);
+                    self.env.define_model_device(name, dev);
+                }
                 Ty::Unit
             }
             HirStmt::Assign { target, value, .. } => {
@@ -914,6 +922,10 @@ impl<'a> Checker<'a> {
                 let target_ty = self.check_expr(target, None);
                 let value_ty = self.check_expr(value, None);
                 let _ = self.uf.unify(&target_ty, &value_ty);
+                if let HirExpr::Ident(name, _) = target {
+                    let dev = self.infer_model_device(value);
+                    self.env.assign_model_device(name, dev);
+                }
                 Ty::Unit
             }
             HirStmt::Return { value, span } => {

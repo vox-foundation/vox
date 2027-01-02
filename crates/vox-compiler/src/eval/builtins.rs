@@ -2642,6 +2642,7 @@ pub fn call_builtin_method(
                 };
                 Some(VoxValue::ArrayPlan(plan.astype(dtype)))
             }
+            "astype_f32" => Some(VoxValue::ArrayPlan(plan.astype("f32"))),
             "mean" => Some(VoxValue::ArrayPlan(plan.mean())),
             "std" => {
                 let Some(VoxValue::Int(correction)) = args.first() else {
@@ -2706,6 +2707,7 @@ pub fn call_builtin_method(
                 };
                 Some(VoxValue::PlotPlan(plan.legend(*enabled)))
             }
+            "to_svg" => Some(materialize_plot_to_svg(plan, caps)),
             _ => None,
         },
 
@@ -2962,24 +2964,104 @@ fn is_unsafe_pickle_model_path(path: &str) -> bool {
     !lower.ends_with(".pt2")
 }
 
+/// Pure-Rust SVG rendering for `Plot.to_svg()` honoring sandbox filesystem capabilities.
+pub(crate) fn materialize_plot_to_svg(
+    plan: &super::plot_plan::PlotPlan,
+    caps: &crate::eval::caps::CapabilitySet,
+) -> VoxValue {
+    let resolved_csv = if caps.allows_namespace("fs") {
+        fs_resolve_allowed(caps, plan.frame().path(), false)
+    } else {
+        None
+    };
+    match plan.to_svg_with_path(resolved_csv.as_deref()) {
+        Ok(svg) => VoxValue::Result(Ok(Box::new(VoxValue::Str(svg.into())))),
+        Err(err) => VoxValue::Result(Err(crate::eval::value::err_str(err))),
+    }
+}
+
 /// Host entry for `tensor.load_exported(path)`: denies pickle formats and validates `.pt2` in worker.
 pub fn materialize_tensor_load(
     interp: &mut super::Interpreter,
     path: &str,
     caps: &crate::eval::caps::CapabilitySet,
 ) -> VoxValue {
+    materialize_tensor_load_method(interp, "load_exported", path, caps)
+}
+
+/// Host entry for `tensor.{load_exported, load_safetensors, load_onnx}(path)`.
+pub(crate) fn materialize_tensor_load_method(
+    interp: &mut super::Interpreter,
+    method: &str,
+    path: &str,
+    caps: &crate::eval::caps::CapabilitySet,
+) -> VoxValue {
+    use super::tensor_model::{ModelFormat, validate_model_path};
+    use std::io::Read;
+
     if !caps.allows_namespace("py") {
-        return VoxValue::_Denied("py.load_exported".into());
+        return VoxValue::_Denied(format!("py.{method}"));
     }
-    if is_unsafe_pickle_model_path(path) {
-        return VoxValue::Result(Err(crate::eval::value::err_str(
-            "py: torch.load and pickle archives are denied; use torch.export (.pt2)".to_string(),
-        )));
+    let format = match validate_model_path(path) {
+        Ok(fmt) => fmt,
+        Err(msg) => {
+            if method == "load_exported" && is_unsafe_pickle_model_path(path) {
+                return VoxValue::Result(Err(crate::eval::value::err_str(
+                    "py: torch.load and pickle archives are denied; use torch.export (.pt2)"
+                        .to_string(),
+                )));
+            }
+            return VoxValue::Result(Err(crate::eval::value::err_str(msg)));
+        }
+    };
+
+    let expected_format = match method {
+        "load_exported" => ModelFormat::Pt2,
+        "load_safetensors" => ModelFormat::Safetensors,
+        "load_onnx" => ModelFormat::Onnx,
+        _ => {
+            return VoxValue::Result(Err(crate::eval::value::err_str(format!(
+                "py: unknown tensor loader `{method}`"
+            ))));
+        }
+    };
+    if format != expected_format {
+        return VoxValue::Result(Err(crate::eval::value::err_str(format!(
+            "py: tensor.{method} expects a {expected_format:?} archive, got `{path}`"
+        ))));
     }
+
     let Some(resolved) = fs_resolve_allowed(caps, path, false) else {
-        return VoxValue::_Denied("fs.load_exported".into());
+        return VoxValue::_Denied(format!("fs.{method}"));
     };
     let resolved_str = resolved.to_string_lossy().into_owned();
+
+    if matches!(format, ModelFormat::Safetensors | ModelFormat::Onnx) {
+        let mut file = match std::fs::File::open(&resolved) {
+            Ok(f) => f,
+            Err(e) => {
+                return VoxValue::Result(Err(crate::eval::value::err_str(format!(
+                    "py: tensor model not found or unreadable (`{resolved_str}`): {e}"
+                ))));
+            }
+        };
+        let mut head = [0_u8; 8];
+        let n = file.read(&mut head).unwrap_or(0);
+        if n == 0 {
+            return VoxValue::Result(Err(crate::eval::value::err_str(format!(
+                "py: empty tensor model archive: `{resolved_str}`"
+            ))));
+        }
+        if head[0] == 0x80 {
+            return VoxValue::Result(Err(crate::eval::value::err_str(
+                "py: torch.load and pickle archives are denied; pickle magic byte 0x80 rejected"
+                    .to_string(),
+            )));
+        }
+        let model = super::tensor_model::ExportedModel::new(resolved_str);
+        return VoxValue::Result(Ok(Box::new(VoxValue::TensorModel(model))));
+    }
+
     let params = serde_json::json!({
         "family": "tensor_load",
         "path": resolved_str,

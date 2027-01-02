@@ -75,27 +75,34 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO skill_executions
-                     (skill_id, version, session_id, workflow_id, agent_id, status, duration_ms,
-                      input_hash, output_size, error_kind, reflection_score)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-                    params![
-                        skill_id.as_str(),
-                        version.as_str(),
-                        session_id.as_deref(),
-                        workflow_id.as_deref(),
-                        agent_id.as_deref(),
-                        status.as_str(),
-                        duration_ms,
-                        input_hash.as_deref(),
-                        output_size,
-                        error_kind.as_deref(),
-                        reflection_score,
-                    ],
-                )
-                .await?;
-                let exec_id = conn.last_insert_rowid();
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO skill_executions
+                         (skill_id, version, session_id, workflow_id, agent_id, status, duration_ms,
+                          input_hash, output_size, error_kind, reflection_score)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                         RETURNING id",
+                        params![
+                            skill_id.as_str(),
+                            version.as_str(),
+                            session_id.as_deref(),
+                            workflow_id.as_deref(),
+                            agent_id.as_deref(),
+                            status.as_str(),
+                            duration_ms,
+                            input_hash.as_deref(),
+                            output_size,
+                            error_kind.as_deref(),
+                            reflection_score,
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "skill_executions: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let exec_id: i64 = row.get(0)?;
                 // Update skill_manifests counters (best-effort — ignore if skill not registered)
                 let ok = status == "ok";
                 let (sc_delta, inv_delta): (i64, i64) = if ok { (1, 1) } else { (0, 1) };
@@ -110,7 +117,7 @@ impl crate::VoxDb {
                         params![inv_delta, sc_delta, skill_id.as_str()],
                     )
                     .await;
-                Ok::<_, StoreError>(exec_id)
+                Ok::<i64, StoreError>(exec_id)
             })
             .await
     }
@@ -230,28 +237,34 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO execution_log (
-                    workflow_id, agent_id, skill_id, activity_name, status,
-                    attempt, duration_ms, output_size, input, output, error, options
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                    params![
-                        workflow_id.as_str(),
-                        agent_id.as_deref(),
-                        skill_id.as_deref(),
-                        activity_name.as_str(),
-                        status.as_str(),
-                        attempt,
-                        duration_ms,
-                        output_size,
-                        input.as_deref(),
-                        output.as_deref(),
-                        error.as_deref(),
-                        options.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO execution_log (
+                        workflow_id, agent_id, skill_id, activity_name, status,
+                        attempt, duration_ms, output_size, input, output, error, options
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                     RETURNING id",
+                        params![
+                            workflow_id.as_str(),
+                            agent_id.as_deref(),
+                            skill_id.as_deref(),
+                            activity_name.as_str(),
+                            status.as_str(),
+                            attempt,
+                            duration_ms,
+                            output_size,
+                            input.as_deref(),
+                            output.as_deref(),
+                            error.as_deref(),
+                            options.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("execution_log: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -336,19 +349,27 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO codex_change_log (topic, entity_kind, entity_id, change_kind, payload_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        topic.as_str(),
-                        entity_kind.as_deref(),
-                        entity_id.as_deref(),
-                        change_kind.as_str(),
-                        payload_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO codex_change_log (topic, entity_kind, entity_id, change_kind, payload_json)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     RETURNING id",
+                        params![
+                            topic.as_str(),
+                            entity_kind.as_deref(),
+                            entity_id.as_deref(),
+                            change_kind.as_str(),
+                            payload_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "codex_change_log: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -418,17 +439,25 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO codex_schema_lineage (baseline_id, schema_digest, provenance)
-                 VALUES (?1, ?2, ?3)",
-                    params![
-                        baseline_id.as_str(),
-                        schema_digest.as_str(),
-                        provenance.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO codex_schema_lineage (baseline_id, schema_digest, provenance)
+                     VALUES (?1, ?2, ?3)
+                     RETURNING id",
+                        params![
+                            baseline_id.as_str(),
+                            schema_digest.as_str(),
+                            provenance.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "codex_schema_lineage: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -510,23 +539,31 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversation_versions
-                     (conversation_id, version_index, label, snapshot_json)
-                 VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(conversation_id, version_index) DO UPDATE SET
-                     label         = excluded.label,
-                     snapshot_json = COALESCE(excluded.snapshot_json,
-                                              conversation_versions.snapshot_json)",
-                    params![
-                        conversation_id,
-                        version_index,
-                        label.as_str(),
-                        snapshot_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversation_versions
+                         (conversation_id, version_index, label, snapshot_json)
+                     VALUES (?1, ?2, ?3, ?4)
+                     ON CONFLICT(conversation_id, version_index) DO UPDATE SET
+                         label         = excluded.label,
+                         snapshot_json = COALESCE(excluded.snapshot_json,
+                                                  conversation_versions.snapshot_json)
+                     RETURNING id",
+                        params![
+                            conversation_id,
+                            version_index,
+                            label.as_str(),
+                            snapshot_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "conversation_versions: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -546,20 +583,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversation_edges
-                     (from_conversation_id, to_conversation_id, edge_kind, weight, metadata_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        from_conversation_id,
-                        to_conversation_id,
-                        edge_kind.as_str(),
-                        weight,
-                        metadata_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversation_edges
+                         (from_conversation_id, to_conversation_id, edge_kind, weight, metadata_json)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     RETURNING id",
+                        params![
+                            from_conversation_id,
+                            to_conversation_id,
+                            edge_kind.as_str(),
+                            weight,
+                            metadata_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "conversation_edges: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -581,20 +626,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO topic_evolution_events
-                     (topic_id, event_kind, prior_label, new_label, detail_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        topic_id,
-                        event_kind.as_str(),
-                        prior_label.as_deref(),
-                        new_label.as_deref(),
-                        detail_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO topic_evolution_events
+                         (topic_id, event_kind, prior_label, new_label, detail_json)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     RETURNING id",
+                        params![
+                            topic_id,
+                            event_kind.as_str(),
+                            prior_label.as_deref(),
+                            new_label.as_deref(),
+                            detail_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "topic_evolution_events: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

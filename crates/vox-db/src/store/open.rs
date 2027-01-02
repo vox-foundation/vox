@@ -637,6 +637,27 @@ impl crate::VoxDb {
             crate::ReadConsistency::ReplicaLatest => self.sync().await,
         }
     }
+
+    /// Push pending local writes to the remote sync target when backed by a synced database.
+    ///
+    /// Returns `Ok(true)` when a sync-backed store was flushed, or `Ok(false)` for pure
+    /// local/in-memory stores that have no remote sync target.
+    #[inline(never)]
+    pub async fn flush_sync(&self) -> Result<bool, StoreError> {
+        if let Some(db) = &self.sync_db {
+            db.push().await?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    /// Flush any pending remote sync writes and release this database handle.
+    #[inline(never)]
+    pub async fn close(self) -> Result<(), StoreError> {
+        self.flush_sync().await?;
+        Ok(())
+    }
 }
 
 fn sqlite_quote_ident(name: &str) -> String {
@@ -712,5 +733,18 @@ mod tests {
             }
             other => panic!("unexpected error: {other:?}"),
         }
+    }
+    #[tokio::test]
+    async fn flush_sync_returns_false_on_memory_store() {
+        let db = VoxDb::open_memory().await.expect("open");
+        let flushed = db.flush_sync().await.expect("flush_sync");
+        assert!(!flushed);
+    }
+
+    #[tokio::test]
+    async fn close_flushes_and_succeeds_on_memory_store() {
+        let db = VoxDb::open_memory().await.expect("open");
+        assert!(!db.flush_sync().await.expect("flush_sync"));
+        db.close().await.expect("close");
     }
 }

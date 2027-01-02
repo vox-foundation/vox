@@ -27,20 +27,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO question_sessions
-                 (session_id, repository_id, task_id, policy_version, started_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        session_id.as_str(),
-                        repository_id.as_str(),
-                        task_id.as_deref(),
-                        policy_version.as_str(),
-                        started_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO question_sessions
+                     (session_id, repository_id, task_id, policy_version, started_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     RETURNING id",
+                        params![
+                            session_id.as_str(),
+                            repository_id.as_str(),
+                            task_id.as_deref(),
+                            policy_version.as_str(),
+                            started_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "question_sessions: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -91,30 +99,38 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO question_events
-                 (question_session_id, question_id, turn_index, actor, question_kind, prompt,
-                  expected_information_gain_bits, expected_user_cost, utility_bits_per_cost,
-                  answer_text, answer_type, answered_at_ms, created_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
-                    params![
-                        question_session_id,
-                        question_id.as_str(),
-                        turn_index,
-                        actor.as_str(),
-                        question_kind.as_str(),
-                        prompt.as_str(),
-                        expected_information_gain_bits,
-                        expected_user_cost,
-                        utility_bits_per_cost,
-                        answer_text.as_deref(),
-                        answer_type.as_deref(),
-                        answered_at_ms,
-                        created_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO question_events
+                     (question_session_id, question_id, turn_index, actor, question_kind, prompt,
+                      expected_information_gain_bits, expected_user_cost, utility_bits_per_cost,
+                      answer_text, answer_type, answered_at_ms, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                     RETURNING id",
+                        params![
+                            question_session_id,
+                            question_id.as_str(),
+                            turn_index,
+                            actor.as_str(),
+                            question_kind.as_str(),
+                            prompt.as_str(),
+                            expected_information_gain_bits,
+                            expected_user_cost,
+                            utility_bits_per_cost,
+                            answer_text.as_deref(),
+                            answer_type.as_deref(),
+                            answered_at_ms,
+                            created_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "question_events: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -173,21 +189,29 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO question_option_outcomes
-                 (question_event_id, option_id, selected, diagnostic_weight, information_contribution_bits, created_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        question_event_id,
-                        option_id.as_str(),
-                        selected,
-                        diagnostic_weight,
-                        information_contribution_bits,
-                        created_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO question_option_outcomes
+                     (question_event_id, option_id, selected, diagnostic_weight, information_contribution_bits, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     RETURNING id",
+                        params![
+                            question_event_id,
+                            option_id.as_str(),
+                            selected,
+                            diagnostic_weight,
+                            information_contribution_bits,
+                            created_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "question_option_outcomes: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -208,23 +232,31 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO question_stop_events
-                 (question_session_id, stop_reason, confidence_at_stop, marginal_gain_bits,
-                  expected_user_cost, turn_index, created_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        question_session_id,
-                        stop_reason.as_str(),
-                        confidence_at_stop,
-                        marginal_gain_bits,
-                        expected_user_cost,
-                        turn_index,
-                        created_at_ms
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO question_stop_events
+                     (question_session_id, stop_reason, confidence_at_stop, marginal_gain_bits,
+                      expected_user_cost, turn_index, created_at_ms)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                     RETURNING id",
+                        params![
+                            question_session_id,
+                            stop_reason.as_str(),
+                            confidence_at_stop,
+                            marginal_gain_bits,
+                            expected_user_cost,
+                            turn_index,
+                            created_at_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "question_stop_events: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

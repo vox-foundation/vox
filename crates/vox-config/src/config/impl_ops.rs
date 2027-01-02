@@ -662,6 +662,8 @@ includes = ["inc-1"]
             "client".parse::<BuildTarget>().unwrap(),
             BuildTarget::Client
         );
+        assert_eq!("web".parse::<BuildTarget>().unwrap(), BuildTarget::Web);
+        assert_eq!("react".parse::<BuildTarget>().unwrap(), BuildTarget::Web);
         // case-insensitive
         assert_eq!(
             "SERVER".parse::<BuildTarget>().unwrap(),

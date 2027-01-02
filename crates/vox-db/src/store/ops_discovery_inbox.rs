@@ -72,19 +72,15 @@ impl VoxDb {
         let pid = publication_id.to_string();
         let tier = intake_tier.to_string();
         let codes = signal_codes_json.to_string();
-        self.conn
-            .execute(
-                "INSERT INTO scientia_discovery_inbox \
-                 (publication_id, surfaced_at_ms, intake_tier, signal_codes) \
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![pid, surfaced_at_ms, tier, codes],
-            )
-            .await
-            .map_err(StoreError::Turso)?;
-
         let mut rows = self
             .conn
-            .query("SELECT last_insert_rowid()", ())
+            .query(
+                "INSERT INTO scientia_discovery_inbox \
+                 (publication_id, surfaced_at_ms, intake_tier, signal_codes) \
+                 VALUES (?1, ?2, ?3, ?4) \
+                 RETURNING id",
+                params![pid, surfaced_at_ms, tier, codes],
+            )
             .await
             .map_err(StoreError::Turso)?;
         let id: i64 = rows
@@ -93,7 +89,7 @@ impl VoxDb {
             .map_err(StoreError::Turso)?
             .ok_or_else(|| {
                 StoreError::Db(
-                    "scientia_discovery_inbox: last_insert_rowid() returned no row".into(),
+                    "scientia_discovery_inbox: INSERT ... RETURNING id returned no row".into(),
                 )
             })?
             .get(0)

@@ -74,20 +74,25 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversations
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversations
                     (user_id, title, repository_id, external_session_id, thread_id, origin_surface)
-                 VALUES (NULL, ?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        title.as_str(),
-                        rid.as_str(),
-                        sid.as_str(),
-                        tid.as_deref(),
-                        origin.as_str(),
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                 VALUES (NULL, ?1, ?2, ?3, ?4, ?5)
+                 RETURNING id",
+                        params![
+                            title.as_str(),
+                            rid.as_str(),
+                            sid.as_str(),
+                            tid.as_deref(),
+                            origin.as_str(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("conversations: INSERT ... RETURNING id returned no row".into())
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await
     }
@@ -115,24 +120,34 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversation_messages
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversation_messages
                     (conversation_id, role, content_text, payload_json, external_turn_id,
                      model_used, token_count, context_files_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        conversation_id,
-                        role.as_str(),
-                        content_text.as_str(),
-                        journey_payload_json.as_deref(),
-                        external_turn_id.as_str(),
-                        model_used.as_deref(),
-                        token_count,
-                        context_files_json.as_deref(),
-                    ],
-                )
-                .await?;
-                let id = conn.last_insert_rowid();
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 RETURNING id",
+                        params![
+                            conversation_id,
+                            role.as_str(),
+                            content_text.as_str(),
+                            journey_payload_json.as_deref(),
+                            external_turn_id.as_str(),
+                            model_used.as_deref(),
+                            token_count,
+                            context_files_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let id: i64 = rows
+                    .next()
+                    .await?
+                    .ok_or_else(|| {
+                        StoreError::Db(
+                            "conversation_messages: INSERT ... RETURNING id returned no row".into(),
+                        )
+                    })?
+                    .get(0)?;
                 conn.execute(
                     "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?1",
                     params![conversation_id],
@@ -212,12 +227,16 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversations (user_id, title) VALUES (?1, ?2)",
-                    params![user_id.as_deref(), title.as_str()],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversations (user_id, title) VALUES (?1, ?2) RETURNING id",
+                        params![user_id.as_deref(), title.as_str()],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("conversations: INSERT ... RETURNING id returned no row".into())
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await
     }
@@ -253,18 +272,28 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversation_messages (conversation_id, role, content_text, payload_json)
-                 VALUES (?1, ?2, ?3, ?4)",
-                    params![
-                        conversation_id,
-                        role.as_str(),
-                        content_text.as_str(),
-                        payload_json.as_deref(),
-                    ],
-                )
-                .await?;
-                let id = conn.last_insert_rowid();
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversation_messages (conversation_id, role, content_text, payload_json)
+                 VALUES (?1, ?2, ?3, ?4)
+                 RETURNING id",
+                        params![
+                            conversation_id,
+                            role.as_str(),
+                            content_text.as_str(),
+                            payload_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let id: i64 = rows
+                    .next()
+                    .await?
+                    .ok_or_else(|| {
+                        StoreError::Db(
+                            "conversation_messages: INSERT ... RETURNING id returned no row".into(),
+                        )
+                    })?
+                    .get(0)?;
                 conn.execute(
                     "UPDATE conversations SET updated_at = datetime('now') WHERE id = ?1",
                     params![conversation_id],
@@ -314,21 +343,28 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversation_tool_calls
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversation_tool_calls
                     (conversation_message_id, ordinal, tool_name, arguments_json, status, started_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        conversation_message_id,
-                        ordinal,
-                        tool_name.as_str(),
-                        arguments_json.as_str(),
-                        status.as_str(),
-                        now
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 RETURNING id",
+                        params![
+                            conversation_message_id,
+                            ordinal,
+                            tool_name.as_str(),
+                            arguments_json.as_str(),
+                            status.as_str(),
+                            now
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "conversation_tool_calls: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await
     }
@@ -646,13 +682,18 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO conversations (title, external_session_id, origin_surface, repository_id)
-                     VALUES (?1, ?2, 'gui', ?3)",
-                    params![title.as_str(), sid.as_str(), repo.as_deref()],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO conversations (title, external_session_id, origin_surface, repository_id)
+                     VALUES (?1, ?2, 'gui', ?3)
+                     RETURNING id",
+                        params![title.as_str(), sid.as_str(), repo.as_deref()],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("conversations: INSERT ... RETURNING id returned no row".into())
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
             .await
     }

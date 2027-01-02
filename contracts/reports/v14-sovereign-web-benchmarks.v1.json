@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "milestone": "v14.0-path-a",
+  "workstream": "sovereign-browser-turso-v140",
+  "repro_command": "VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=sovereign-browser-turso-v140 cargo nextest run -p vox-codegen --test v14_sovereign_benchmarks_test",
+  "environment": {
+    "os": "macos",
+    "arch": "aarch64",
+    "crate_version": "0.7.0",
+    "build_profile": "dev/test",
+    "measured_at_utc": "2027-01-02T14:05:42.255343+00:00"
+  },
+  "syntax_k": {
+    "fixture_count": 5,
+    "aggregate_source_savings_pct": 68.02,
+    "aggregate_emitted_savings_pct": -1300.16,
+    "canonical_emitted_raw_bytes": 48084,
+    "k_est_compressed_bytes": 12434,
+    "kolmogorov_compression_ratio": 0.2586,
+    "ncd_median_vs_react_baseline": 0.9686
+  },
+  "bpe_token_efficiency": {
+    "fixture_count": 5,
+    "vox_source_compact_tokens": 813,
+    "react_tauri_baseline_compact_tokens": 2542,
+    "emitted_ui_compact_tokens": 35592,
+    "source_token_savings_pct": 68.02,
+    "emitted_ui_token_savings_pct": -1300.16
+  },
+  "compile_time_catch_ratio": {
+    "total_fixtures": 11,
+    "caught_fixtures": 11,
+    "catch_ratio": 1.0,
+    "cases": [
+      {
+        "fixture_id": "interop_dts_forbidden_any",
+        "category": "forbidden",
+        "caught": true,
+        "diagnostic_code": "vox/import-types/forbidden-any",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "interop_dts_forbidden_unknown",
+        "category": "forbidden",
+        "caught": true,
+        "diagnostic_code": "vox/import-types/forbidden-any",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "vuv_keyless_for_list",
+        "category": "vuv",
+        "caught": true,
+        "diagnostic_code": "validate.list_key.required",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "vuv_unaudited_sub44_extern_box",
+        "category": "vuv",
+        "caught": true,
+        "diagnostic_code": "web_ir_validate.interop.touch_target_small",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "vuv_web_ir_dom_id_oob",
+        "category": "vuv",
+        "caught": true,
+        "diagnostic_code": "web_ir_validate.dom.id_oob",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "webgpu_f64_dtype_rejected",
+        "category": "webgpu",
+        "caught": true,
+        "diagnostic_code": "E-WEBGPU-F64-UNSUPPORTED",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "wasm_compute_native_fs_unsat",
+        "category": "topology",
+        "caught": true,
+        "diagnostic_code": "vox/placement/unsat",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "turso_local_first_fts5_guard",
+        "category": "topology",
+        "caught": true,
+        "diagnostic_code": "W-TURSO-WASM-NO-FTS5",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "topology_browser_workflow_and_spawn_guard",
+        "category": "topology",
+        "caught": true,
+        "diagnostic_code": "E-WORKFLOW-SERVER-ONLY+E-PLACE-BROWSER-CAP",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "python_pickle_import_denied",
+        "category": "pickle",
+        "caught": true,
+        "diagnostic_code": "vox/python/denied-tier",
+        "has_remediation_hint": true
+      },
+      {
+        "fixture_id": "python_torch_load_and_pkl_path_denied",
+        "category": "pickle",
+        "caught": true,
+        "diagnostic_code": "vox/python/denied-tier",
+        "has_remediation_hint": true
+      }
+    ]
+  },
+  "llm_efficacy_contract": {
+    "diagnostic_code_coverage_pct": 100.0,
+    "remediation_hint_coverage_pct": 100.0,
+    "stage1_cv_digest_token_cap": 250,
+    "measured_stage1_cv_digest_tokens": 193,
+    "paired_mcnemar_min_tasks": 100,
+    "pass_at_k_targets": [
+      1,
+      3
+    ],
+    "max_repair_turns": 1,
+    "statistical_test": "exact_binomial_paired_mcnemar",
+    "measured_scope": "live_static_catch_diagnostics_and_stage1_cv_digest",
+    "paired_eval_protocol_status": "protocol_target_spec_not_executed_in_offline_cargo_test"
+  },
+  "compiled_output_bytes": {
+    "emitted_file_count": 21,
+    "raw_total_bytes": 50542,
+    "gzip_total_bytes": 13813,
+    "zstd_total_bytes": 13185,
+    "vox_signals_raw_bytes": 10825,
+    "vox_client_rpc_raw_bytes": 8355,
+    "turso_client_rpc_raw_bytes": 2957
+  },
+  "ui_reactivity_profile": {
+    "runtime_filename": "vox-signals.ts",
+    "raw_bytes": 10825,
+    "gzip_bytes": 3033,
+    "external_npm_runtime_deps": 0,
+    "uses_sync_external_store": true,
+    "supports_vox_batch": true,
+    "react_compiler_render_pure": true,
+    "zero_any_types": true
+  },
+  "wasm_compute_plane": {
+    "i64_above_2_pow_53_verified": true,
+    "ieee754_f64_loss_confirmed": true,
+    "zero_cost_when_absent": true,
+    "empty_bundle_file_count": 0,
+    "active_bundle_file_count": 3,
+    "emitted_wasm_bundle_bytes": 11931,
+    "emitted_rust_and_ts_scaffold_bytes": 11931,
+    "timing_methodology": "compiled_native_rust_kernel_proxy_vs_hir_interpreter_no_wasmtime_in_loop",
+    "kernel_iterations": 256,
+    "native_kernel_time_us": 1.5918,
+    "interp_kernel_time_us": 668.25,
+    "native_vs_interp_speedup": 419.81
+  },
+  "tursodb_data_plane": {
+    "production_last_insert_rowid_sites": 0,
+    "topologies_verified": [
+      "local-first",
+      "client-server",
+      "ephemeral"
+    ],
+    "local_first_tier_b_idb_tx_oncomplete_verified": true,
+    "client_server_zero_wasm_bytes_verified": true,
+    "ephemeral_memory_notice_verified": true,
+    "fts5_browser_schema_guard_verified": true,
+    "live_concurrent_returning_probe": {
+      "concurrent_tasks": 32,
+      "writes_per_task": 8,
+      "total_writes": 256,
+      "unique_returned_ids": 256,
+      "misuse_errors": 0,
+      "elapsed_ms": 67.6241,
+      "writes_per_sec": 3785.63,
+      "flush_sync_verified": true,
+      "close_verified": true
+    }
+  },
+  "interp_mode_latency_ms": {
+    "warm_sample_count": 9,
+    "cold_ms": 0.9478,
+    "warm_median_ms": 0.7796,
+    "warm_p95_ms": 0.9173
+  },
+  "compile_and_bundle_latency_ms": {
+    "frontend_check_and_vuv_v2_ms": 1.4983,
+    "projection_bundle_ms": 0.1645,
+    "codegen_ts_web_ms": 5.2781,
+    "codegen_rust_axum_ms": 29.0733,
+    "total_pipeline_ms": 35.85
+  },
+  "react19_ecosystem_interop": {
+    "total_packages": 20,
+    "passed_packages": 20,
+    "any_fallback_count": 0,
+    "end_to_end_wrapper_compiled": true,
+    "dts_fixture_kind": "hermetic_offline_react19_utility_type_surface_slices",
+    "verified_packages": [
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-tooltip",
+      "@radix-ui/react-popover",
+      "@tanstack/react-query",
+      "@tanstack/react-table",
+      "@tanstack/react-router",
+      "@tanstack/react-virtual",
+      "recharts",
+      "@xyflow/react",
+      "lucide-react",
+      "framer-motion",
+      "react-hook-form",
+      "cmdk",
+      "sonner",
+      "zustand",
+      "@monaco-editor/react",
+      "@uiw/react-codemirror",
+      "vaul",
+      "embla-carousel-react",
+      "react-day-picker"
+    ]
+  },
+  "python_ai_interop": {
+    "total_workflows": 15,
+    "passed_workflows": 15,
+    "curated_sidecars_verified": 12,
+    "any_fallback_count": 0,
+    "pickle_and_torch_load_blocked": true,
+    "webgpu_f64_guard_verified": true,
+    "deterministic_svg_verified": true
+  }
+}
