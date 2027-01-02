@@ -56,7 +56,6 @@ See: docs/src/architecture/plugin-system-redesign-2026.md
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-eval`](./vox-eval.generated.md) | Normal |
-| [`vox-hf-layout`](./vox-hf-layout.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
 | [`vox-plugin-mens-candle-core`](./vox-plugin-mens-candle-core.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
@@ -84,8 +83,6 @@ graph {
     vox_plugin_mens_candle_cuda -> vox_config
     node vox_eval: "vox-eval"
     vox_plugin_mens_candle_cuda -> vox_eval
-    node vox_hf_layout: "vox-hf-layout"
-    vox_plugin_mens_candle_cuda -> vox_hf_layout
     node vox_plugin_api: "vox-plugin-api"
     vox_plugin_mens_candle_cuda -> vox_plugin_api
     node vox_plugin_mens_candle_core: "vox-plugin-mens-candle-core"

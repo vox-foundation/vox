@@ -98,10 +98,10 @@ graph {
     vox_orchestrator_d -> vox_repository
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_repository
-    node vox_plugin_populi_mesh: "vox-plugin-populi-mesh"
-    vox_plugin_populi_mesh -> vox_repository
     node vox_populi: "vox-populi"
     vox_populi -> vox_repository
+    node vox_populi_types: "vox-populi-types"
+    vox_populi_types -> vox_repository
 }
 ```
 
@@ -119,7 +119,6 @@ graph {
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-d`](./vox-orchestrator-d.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
-| [`vox-plugin-populi-mesh`](./vox-plugin-populi-mesh.generated.md) | Direct workspace dependent |
 | [`vox-populi`](./vox-populi.generated.md) | Direct workspace dependent |
 | [`vox-populi-types`](./vox-populi-types.generated.md) | Direct workspace dependent |
 | [`vox-project-scaffold`](./vox-project-scaffold.generated.md) | Direct workspace dependent |

@@ -5,6 +5,7 @@ mod capability_sync;
 pub mod cli_synonyms;
 mod command_compliance;
 pub mod command_sync;
+pub mod config_aggregate;
 pub(crate) mod docs_cli_claims;
 pub(crate) mod docs_orphan_pages;
 pub(crate) mod docs_system_parity;
@@ -32,6 +33,7 @@ pub mod release_smoke;
 #[cfg(test)]
 mod sccache_workflow_guard;
 mod status;
+pub mod transfer_budget_report;
 pub mod workspace_artifacts;
 
 pub(crate) mod run_body;

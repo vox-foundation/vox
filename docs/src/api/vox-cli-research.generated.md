@@ -59,7 +59,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-codegen`](./vox-codegen.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
-| [`vox-container`](./vox-container.generated.md) | Normal |
 | [`vox-corpus`](./vox-corpus.generated.md) | Normal |
 | [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Normal |
@@ -71,11 +70,9 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-gamify`](./vox-gamify.generated.md) | Normal |
 | [`vox-git`](./vox-git.generated.md) | Normal |
 | [`vox-grammar-export`](./vox-grammar-export.generated.md) | Normal |
-| [`vox-graph-reader`](./vox-graph-reader.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-identity`](./vox-identity.generated.md) | Normal |
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Normal |
-| [`vox-kb-facets`](./vox-kb-facets.generated.md) | Normal |
 | [`vox-mcp-registry`](./vox-mcp-registry.generated.md) | Normal |
 | [`vox-mesh-types`](./vox-mesh-types.generated.md) | Normal |
 | [`vox-oauth-pkce`](./vox-oauth-pkce.generated.md) | Normal |
@@ -93,7 +90,6 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-research-events`](./vox-research-events.generated.md) | Normal |
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Normal |
-| [`vox-scaling-policy`](./vox-scaling-policy.generated.md) | Normal |
 | [`vox-scientia`](./vox-scientia.generated.md) | Normal |
 | [`vox-search`](./vox-search.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
@@ -157,9 +153,11 @@ Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 | `repo_init` | — |
 | `safety` | — |
 | `scientia` | — |
+| `scientia_heuristics_parity` | — |
 | `scientia_nanopub` | — |
 | `scientia_phase_handlers` | — |
 | `scientia_v76_audit` | — |
+| `scientia_worthiness_contract` | — |
 | `scientia_worthiness_enrich` | — |
 | `scout` | — |
 | `secrets` | — |
@@ -223,10 +221,10 @@ graph {
     vox_cli_research -> vox_compiler
     node vox_config: "vox-config"
     vox_cli_research -> vox_config
-    node vox_container: "vox-container"
-    vox_cli_research -> vox_container
     node vox_corpus: "vox-corpus"
     vox_cli_research -> vox_corpus
+    node vox_crypto: "vox-crypto"
+    vox_cli_research -> vox_crypto
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_research
 }
@@ -242,18 +240,18 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `enum` | `ResearchCmd` | `pub enum ResearchCmd` | [`crates/vox-cli-research/src/lib.rs#L83`](../../../crates/vox-cli-research/src/lib.rs#L83) | — |
-| `fn` | `run` | `pub async fn run(cmd: ResearchCmd) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L215-L278`](../../../crates/vox-cli-research/src/lib.rs#L215-L278) | — |
-| `fn` | `research_history` | `pub async fn research_history(limit: u32) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L285-L305`](../../../crates/vox-cli-research/src/lib.rs#L285-L305) | — |
-| `fn` | `research_show` | `pub async fn research_show(session_id: i64) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L307-L332`](../../../crates/vox-cli-research/src/lib.rs#L307-L332) | — |
-| `fn` | `research_preview` | `pub async fn research_preview(query: String, json: bool) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L334-L354`](../../../crates/vox-cli-research/src/lib.rs#L334-L354) | — |
-| `fn` | `research_result` | `pub async fn research_result(` | [`crates/vox-cli-research/src/lib.rs#L356`](../../../crates/vox-cli-research/src/lib.rs#L356) | — |
-| `fn` | `research_search` | `pub async fn research_search(query: String, limit: usize, json: bool) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L384-L401`](../../../crates/vox-cli-research/src/lib.rs#L384-L401) | — |
-| `fn` | `research_probe` | `pub async fn research_probe(` | [`crates/vox-cli-research/src/lib.rs#L452`](../../../crates/vox-cli-research/src/lib.rs#L452) | — |
-| `fn` | `research_flag` | `pub async fn research_flag(` | [`crates/vox-cli-research/src/lib.rs#L500`](../../../crates/vox-cli-research/src/lib.rs#L500) | — |
-| `fn` | `research_publish` | `pub async fn research_publish(session_id: i64, slug: Option<String>) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L550-L570`](../../../crates/vox-cli-research/src/lib.rs#L550-L570) | — |
-| `fn` | `research_watch` | `pub async fn research_watch(session_id: i64) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L580-L600`](../../../crates/vox-cli-research/src/lib.rs#L580-L600) | — |
-| `fn` | `run_research_query` | `pub async fn run_research_query(` | [`crates/vox-cli-research/src/lib.rs#L604`](../../../crates/vox-cli-research/src/lib.rs#L604) | Catalog handler anchor for `research.run` (`contracts/operations/catalog.v1.yaml`). |
+| `enum` | `ResearchCmd` | `pub enum ResearchCmd` | [`crates/vox-cli-research/src/lib.rs#L85`](../../../crates/vox-cli-research/src/lib.rs#L85) | — |
+| `fn` | `run` | `pub async fn run(cmd: ResearchCmd) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L217-L280`](../../../crates/vox-cli-research/src/lib.rs#L217-L280) | — |
+| `fn` | `research_history` | `pub async fn research_history(limit: u32) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L287-L307`](../../../crates/vox-cli-research/src/lib.rs#L287-L307) | — |
+| `fn` | `research_show` | `pub async fn research_show(session_id: i64) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L309-L334`](../../../crates/vox-cli-research/src/lib.rs#L309-L334) | — |
+| `fn` | `research_preview` | `pub async fn research_preview(query: String, json: bool) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L336-L356`](../../../crates/vox-cli-research/src/lib.rs#L336-L356) | — |
+| `fn` | `research_result` | `pub async fn research_result(` | [`crates/vox-cli-research/src/lib.rs#L358`](../../../crates/vox-cli-research/src/lib.rs#L358) | — |
+| `fn` | `research_search` | `pub async fn research_search(query: String, limit: usize, json: bool) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L386-L403`](../../../crates/vox-cli-research/src/lib.rs#L386-L403) | — |
+| `fn` | `research_probe` | `pub async fn research_probe(` | [`crates/vox-cli-research/src/lib.rs#L454`](../../../crates/vox-cli-research/src/lib.rs#L454) | — |
+| `fn` | `research_flag` | `pub async fn research_flag(` | [`crates/vox-cli-research/src/lib.rs#L502`](../../../crates/vox-cli-research/src/lib.rs#L502) | — |
+| `fn` | `research_publish` | `pub async fn research_publish(session_id: i64, slug: Option<String>) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L552-L572`](../../../crates/vox-cli-research/src/lib.rs#L552-L572) | — |
+| `fn` | `research_watch` | `pub async fn research_watch(session_id: i64) -> anyhow::Result<()>` | [`crates/vox-cli-research/src/lib.rs#L582-L602`](../../../crates/vox-cli-research/src/lib.rs#L582-L602) | — |
+| `fn` | `run_research_query` | `pub async fn run_research_query(` | [`crates/vox-cli-research/src/lib.rs#L606`](../../../crates/vox-cli-research/src/lib.rs#L606) | Catalog handler anchor for `research.run` (`contracts/operations/catalog.v1.yaml`). |
 | `struct` | `add_component::RegistryItem` | `pub struct RegistryItem` | [`crates/vox-cli-research/src/add_component.rs#L30-L43`](../../../crates/vox-cli-research/src/add_component.rs#L30-L43) | One registry item (`<name>.json`) returned by the shadcn registry. |
 | `struct` | `add_component::RegistryFile` | `pub struct RegistryFile` | [`crates/vox-cli-research/src/add_component.rs#L47-L55`](../../../crates/vox-cli-research/src/add_component.rs#L47-L55) | One file inside a registry item. |
 | `struct` | `add_component::ComponentsConfig` | `pub struct ComponentsConfig` | [`crates/vox-cli-research/src/add_component.rs#L59-L69`](../../../crates/vox-cli-research/src/add_component.rs#L59-L69) | Subset of `components.json` that drives placement and content transforms. |

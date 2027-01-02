@@ -170,7 +170,6 @@ graph {
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Direct workspace dependent |
 | [`vox-scientia`](./vox-scientia.generated.md) | Direct workspace dependent |
 | [`vox-search`](./vox-search.generated.md) | Direct workspace dependent |
-| [`vox-tensor`](./vox-tensor.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

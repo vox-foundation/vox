@@ -64,11 +64,7 @@ per-subcommand `gate` / `corpus` / `block_ga` / `cost_metered` fields.
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
-| [`vox-container`](./vox-container.generated.md) | Normal |
-| [`vox-deploy-codegen`](./vox-deploy-codegen.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
-| [`vox-package`](./vox-package.generated.md) | Normal |
-| [`vox-project-scaffold`](./vox-project-scaffold.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
 
 ## Public API Surface
@@ -134,16 +130,8 @@ graph {
     vox_audit -> vox_compiler
     node vox_config: "vox-config"
     vox_audit -> vox_config
-    node vox_container: "vox-container"
-    vox_audit -> vox_container
-    node vox_deploy_codegen: "vox-deploy-codegen"
-    vox_audit -> vox_deploy_codegen
     node vox_http_client: "vox-http-client"
     vox_audit -> vox_http_client
-    node vox_package: "vox-package"
-    vox_audit -> vox_package
-    node vox_project_scaffold: "vox-project-scaffold"
-    vox_audit -> vox_project_scaffold
     node vox_telemetry: "vox-telemetry"
     vox_audit -> vox_telemetry
     node vox_cli: "vox-cli"

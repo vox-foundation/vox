@@ -275,20 +275,24 @@ fn count_symbol_refs(root: &Path, symbols: &[String]) -> HashMap<String, usize> 
     counts
 }
 
-/// Run all config-hygiene checks across the workspace.
+/// Run all config-hygiene checks across the workspace with caller-supplied
+/// `#[derive(VoxConfig)]` domain keys.
 ///
 /// Uses a baseline ratchet: violations whose `(check, file)` key is already
 /// recorded in `contracts/config/config-hygiene-baseline.txt` are grandfathered,
 /// and the gate fails only on NEW (unbaselined) violations. With
 /// `update_baseline`, regenerate the baseline file from the current tree.
-pub fn run(update_baseline: bool) -> anyhow::Result<()> {
+pub fn run_with_domains(
+    update_baseline: bool,
+    domain_keys: &[vox_config::config_key::ConfigKey],
+) -> anyhow::Result<()> {
     let root = std::env::current_dir()?;
 
     // Registered set for Check D: the same federated SSOT `config-registry-parity`
     // uses (YAML registry + Clavis secrets + typed CONFIG_KEYS + VoxConfig domains),
     // so a knob registered in CONFIG_KEYS is not also demanded as a YAML row.
     let registered_env_vars: std::collections::HashSet<String> =
-        crate::config_registry_parity::unified_registered_set(&root)
+        crate::config_registry_parity::unified_registered_set_with_domains(&root, domain_keys)
             .into_iter()
             .collect();
 
@@ -372,6 +376,11 @@ pub fn run(update_baseline: bool) -> anyhow::Result<()> {
         news.len(),
         grandfathered
     )
+}
+
+/// Run all config-hygiene checks without extra domain-derived keys.
+pub fn run(update_baseline: bool) -> anyhow::Result<()> {
+    run_with_domains(update_baseline, &[])
 }
 
 // ---------------------------------------------------------------------------
@@ -997,5 +1006,11 @@ mod tests {
         assert!(!is_repo_tree_tooling(
             "crates/vox-gui/src/commands/docs_index.rs"
         ));
+    }
+
+    #[test]
+    fn run_with_domains_signature_callable() {
+        let _fn_ptr: fn(bool, &[vox_config::config_key::ConfigKey]) -> anyhow::Result<()> =
+            run_with_domains;
     }
 }

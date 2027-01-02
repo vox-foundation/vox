@@ -10,3 +10,14 @@ pub fn run(root: &Path) -> Result<()> {
     println!("scientia-heuristics-parity OK");
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repo_heuristics_seed_parses() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        run(&root).expect("scientia heuristics seed should parse");
+    }
+}

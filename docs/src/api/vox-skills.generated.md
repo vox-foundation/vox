@@ -48,9 +48,7 @@ Submodules carry detailed docs; the crate root re-exports stable types for embed
 | [`vox-container`](./vox-container.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-openclaw-runtime`](./vox-openclaw-runtime.generated.md) | Normal |
-| [`vox-package`](./vox-package.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
-| [`vox-skill-runtime`](./vox-skill-runtime.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Development |
 
 ## Public API Surface
@@ -96,12 +94,8 @@ graph {
     vox_skills -> vox_http_client
     node vox_openclaw_runtime: "vox-openclaw-runtime"
     vox_skills -> vox_openclaw_runtime
-    node vox_package: "vox-package"
-    vox_skills -> vox_package
     node vox_plugin_host: "vox-plugin-host"
     vox_skills -> vox_plugin_host
-    node vox_skill_runtime: "vox-skill-runtime"
-    vox_skills -> vox_skill_runtime
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_skills
     node vox_cli_research: "vox-cli-research"

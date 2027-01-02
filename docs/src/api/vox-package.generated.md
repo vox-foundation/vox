@@ -78,8 +78,6 @@ graph {
     vox_package -> vox_http_client
     node vox_package_types: "vox-package-types"
     vox_package -> vox_package_types
-    node vox_audit: "vox-audit"
-    vox_audit -> vox_package
     node vox_cli: "vox-cli"
     vox_cli -> vox_package
     node vox_cli_research: "vox-cli-research"
@@ -90,8 +88,6 @@ graph {
     vox_orchestrator_mcp -> vox_package
     node vox_populi: "vox-populi"
     vox_populi -> vox_package
-    node vox_skills: "vox-skills"
-    vox_skills -> vox_package
 }
 ```
 
@@ -99,13 +95,11 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
-| [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-populi`](./vox-populi.generated.md) | Direct workspace dependent |
-| [`vox-skills`](./vox-skills.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

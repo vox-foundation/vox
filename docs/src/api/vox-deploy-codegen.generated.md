@@ -67,8 +67,6 @@ graph {
     vox_deploy_codegen -> vox_config
     node vox_container_types: "vox-container-types"
     vox_deploy_codegen -> vox_container_types
-    node vox_audit: "vox-audit"
-    vox_audit -> vox_deploy_codegen
     node vox_cli: "vox-cli"
     vox_cli -> vox_deploy_codegen
     node vox_codegen: "vox-codegen"
@@ -82,7 +80,6 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
-| [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |

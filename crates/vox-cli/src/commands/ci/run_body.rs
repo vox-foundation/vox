@@ -24,9 +24,9 @@ use vox_cli_ci::grammar_ssot_parity;
 use vox_cli_ci::mens_scorecard;
 use vox_cli_ci::parse_status;
 use vox_cli_ci::scaling_audit;
-use vox_cli_ci::scientia_heuristics_parity;
 use vox_cli_ci::scientia_novelty_ledger_contract;
-use vox_cli_ci::scientia_worthiness_contract;
+use vox_cli_research::scientia_heuristics_parity;
+use vox_cli_research::scientia_worthiness_contract;
 
 /// Helpers live in `ci/run_body_helpers/`; `#[path]` keeps them out of `ci/run_body/` (submodule rule).
 #[path = "run_body_helpers/mod.rs"]
@@ -105,11 +105,13 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                     vox_cli_ci::config_hygiene::WriteRegistryOpts { root: root.clone() },
                 )
             } else {
-                vox_cli_ci::config_hygiene::run(update_baseline)
+                let domain_keys = super::config_aggregate::all_domain_config_keys();
+                vox_cli_ci::config_hygiene::run_with_domains(update_baseline, &domain_keys)
             }
         }
         CiCmd::ConfigRegistryParity { update_baseline } => {
-            vox_cli_ci::config_registry_parity::run(update_baseline)
+            let domain_keys = super::config_aggregate::all_domain_config_keys();
+            vox_cli_ci::config_registry_parity::run_with_domains(update_baseline, &domain_keys)
         }
         CiCmd::ConfigGuiCodegen {
             check,
@@ -1148,9 +1150,9 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             baseline,
             sample_json,
             measure,
-        } => vox_cli_ci::transfer_budget_report::run(
+        } => super::transfer_budget_report::run(
             &root,
-            vox_cli_ci::transfer_budget_report::TransferBudgetArgs {
+            super::transfer_budget_report::TransferBudgetArgs {
                 write,
                 out,
                 check,

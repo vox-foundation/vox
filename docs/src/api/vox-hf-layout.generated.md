@@ -85,8 +85,6 @@ graph {
     vox_hf_layout -> vox_bounded_fs
     node vox_plugin_mens_candle_core: "vox-plugin-mens-candle-core"
     vox_plugin_mens_candle_core -> vox_hf_layout
-    node vox_plugin_mens_candle_cuda: "vox-plugin-mens-candle-cuda"
-    vox_plugin_mens_candle_cuda -> vox_hf_layout
     node vox_plugin_mens_candle_metal: "vox-plugin-mens-candle-metal"
     vox_plugin_mens_candle_metal -> vox_hf_layout
     node vox_populi: "vox-populi"
@@ -99,7 +97,6 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-plugin-mens-candle-core`](./vox-plugin-mens-candle-core.generated.md) | Direct workspace dependent |
-| [`vox-plugin-mens-candle-cuda`](./vox-plugin-mens-candle-cuda.generated.md) | Direct workspace dependent |
 | [`vox-plugin-mens-candle-metal`](./vox-plugin-mens-candle-metal.generated.md) | Direct workspace dependent |
 | [`vox-populi`](./vox-populi.generated.md) | Direct workspace dependent |
 

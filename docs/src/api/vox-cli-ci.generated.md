@@ -52,12 +52,10 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | [`vox-graph-reader`](./vox-graph-reader.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Normal |
-| [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
 | [`vox-plugin-catalog`](./vox-plugin-catalog.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
 | [`vox-plugin-types`](./vox-plugin-types.generated.md) | Normal |
-| [`vox-publisher`](./vox-publisher.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-rule-pack`](./vox-rule-pack.generated.md) | Normal |
 | [`vox-scaling-policy`](./vox-scaling-policy.generated.md) | Normal |
@@ -112,7 +110,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `cmd_enums` | — |
 | `commit_lint` | — |
 | `compile_matrix` | — |
-| `config_aggregate` | — |
 | `config_gui_codegen` | — |
 | `config_hygiene` | — |
 | `config_registry_parity` | — |
@@ -178,8 +175,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `row_serde_lint` | — |
 | `safety_inventory` | — |
 | `sccache_workflow_guard` | — |
-| `scientia_heuristics_parity` | — |
-| `scientia_worthiness_contract` | — |
 | `screenshot_consumers` | — |
 | `soc_guard` | — |
 | `status` | — |
@@ -193,7 +188,6 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `toestub_budget` | — |
 | `toolchain_ssot` | — |
 | `toolchain_workflow_lint` | — |
-| `transfer_budget_report` | — |
 | `vouched_parse` | — |
 | `workflow_concurrency_guard` | — |
 | `workflow_permissions_guard` | — |

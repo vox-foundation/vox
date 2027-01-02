@@ -24,7 +24,7 @@ vox-compiler = { workspace = true }
 vox-git = { workspace = true }
 vox-config = { workspace = true }
 vox-repository = { workspace = true }
-vox-db = { workspace = true }
+vox-db = { workspace = true, features = ["host-integration"] }
 vox-telemetry = { workspace = true }
 tracing = { workspace = true }
 vox-code-audit = { workspace = true, optional = true }
@@ -39,12 +39,10 @@ vox-grammar-export = { workspace = true }
 vox-scaling-policy = { workspace = true }
 toml = { workspace = true }
 toml_edit = { workspace = true }
-vox-orchestrator = { workspace = true }
 vox-plugin-api = { workspace = true }
 vox-plugin-catalog = { workspace = true }
 vox-plugin-host = { workspace = true }
 vox-plugin-types = { workspace = true }
-vox-publisher = { workspace = true }
 owo-colors = { workspace = true }
 sysinfo = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "process", "fs", "io-util", "time"] }
@@ -54,7 +52,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 walkdir = { workspace = true }
-vox-cli-core = { workspace = true }
+# Opt out of default-on `db` + `orchestrator` features so CI guards only pull
+# pure-data CLI primitives (artifact_policy, command_contract, command_registry_model).
+vox-cli-core = { path = "../vox-cli-core", default-features = false }
 vox-crypto = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
