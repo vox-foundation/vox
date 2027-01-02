@@ -622,7 +622,7 @@
     }
   ],
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
-  "captured_at": "2027-01-01T11:14:52.865Z",
+  "captured_at": "2027-01-02T12:52:46.705Z",
   "surface_registry_total": 31,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -642,12 +642,12 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "gui_source_blake3": "f3374e4ec74d8aa9bbf2abc4d47ef3d9a4b7668d4a77fe578e9593c2b270717d",
+  "gui_source_blake3": "d09b605958f97877ecc8d34cf84c7c4c80eb8a8d301e37507947734355f2504d",
   "gui_source_file_count": 1060,
   "assets": {
     "crates/vox-gui/assets/screens/approvals.webp": {
-      "blake3": "f538eb3cc84785d007304ac1a439a1c963688ff0684a3f356c05e76d53a96911",
-      "bytes": 51738,
+      "blake3": "f6cc4aa029b433da0fc228f77fd022ef2efa7ff9cf73b215bf4afa61c7d3bd27",
+      "bytes": 54034,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -727,8 +727,8 @@
       ]
     },
     "crates/vox-gui/assets/screens/explorer.webp": {
-      "blake3": "f823d9056ed11730cad916cbd6a276377994ddfdf7a03442c188e569ff17e4df",
-      "bytes": 74704,
+      "blake3": "2ea5b09235e576996d783207179827d3bcf14f3d80e5e52fda199d87a6a184b5",
+      "bytes": 74696,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -799,8 +799,8 @@
       ]
     },
     "crates/vox-gui/assets/screens/mesh.webp": {
-      "blake3": "7c1cd15d9891f6eb379dbf40d9087f82cf15ce4aeb9c7a104c182ea210bfe711",
-      "bytes": 74202,
+      "blake3": "23fddef3631e8c357f28bab9f6c33d9f6d0ff1525fea37db66442a55368e0e58",
+      "bytes": 74694,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -817,8 +817,8 @@
       ]
     },
     "crates/vox-gui/assets/screens/needs-you.webp": {
-      "blake3": "9ec2eefd95d9f4a151285ca064402a20f33a9819e30cf3180388a44949c817d7",
-      "bytes": 73320,
+      "blake3": "f1817bb6321e2def8dbf15c65f2af508ff0c9f05c7bac404d876c2f428f193ac",
+      "bytes": 68698,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -844,8 +844,8 @@
       ]
     },
     "crates/vox-gui/assets/screens/populi.webp": {
-      "blake3": "8049995988320e9ff9ea4f015e2ff4d9ffece4260cd833a69982ba6d1a149e47",
-      "bytes": 74228,
+      "blake3": "feb46d2dc676ef8892c991cbb4a55b72049f805c1df99ecda4e6dbb48125b6b6",
+      "bytes": 74334,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -880,8 +880,8 @@
       ]
     },
     "crates/vox-gui/assets/screens/runs.webp": {
-      "blake3": "b1e567fa82ce4fd2a7145f0525b0ed9f386e476933e765eea54eab4f1c2ae9f2",
-      "bytes": 45524,
+      "blake3": "eb3c79b2a81d6416ea7e877939fdbb5b356b6e011b5e93e8c1bf6832ec63bfa1",
+      "bytes": 45548,
       "width": 1280,
       "height": 800,
       "consumers": [
@@ -1034,10 +1034,10 @@
       ]
     },
     "docs/src/assets/axis/hd/approvals-light-1280.webp": {
-      "bytes": 51738,
+      "bytes": 54034,
       "width": 1280,
       "height": 800,
-      "blake3": "f538eb3cc84785d007304ac1a439a1c963688ff0684a3f356c05e76d53a96911",
+      "blake3": "f6cc4aa029b433da0fc228f77fd022ef2efa7ff9cf73b215bf4afa61c7d3bd27",
       "consumers": []
     },
     "docs/src/assets/axis/hd/browser-light-1280.webp": {
@@ -1220,10 +1220,10 @@
       ]
     },
     "docs/src/assets/axis/hd/explorer-light-1280.webp": {
-      "bytes": 74704,
+      "bytes": 74696,
       "width": 1280,
       "height": 800,
-      "blake3": "f823d9056ed11730cad916cbd6a276377994ddfdf7a03442c188e569ff17e4df",
+      "blake3": "2ea5b09235e576996d783207179827d3bcf14f3d80e5e52fda199d87a6a184b5",
       "consumers": []
     },
     "docs/src/assets/axis/hd/flow-light-1280.webp": {
@@ -1441,10 +1441,10 @@
       "consumers": []
     },
     "docs/src/assets/axis/hd/mesh-light-1280.webp": {
-      "bytes": 74202,
+      "bytes": 74694,
       "width": 1280,
       "height": 800,
-      "blake3": "7c1cd15d9891f6eb379dbf40d9087f82cf15ce4aeb9c7a104c182ea210bfe711",
+      "blake3": "23fddef3631e8c357f28bab9f6c33d9f6d0ff1525fea37db66442a55368e0e58",
       "consumers": []
     },
     "docs/src/assets/axis/hd/models-light-1280.webp": {
@@ -1462,10 +1462,10 @@
       "consumers": []
     },
     "docs/src/assets/axis/hd/needs-you-light-1280.webp": {
-      "bytes": 73320,
+      "bytes": 68698,
       "width": 1280,
       "height": 800,
-      "blake3": "9ec2eefd95d9f4a151285ca064402a20f33a9819e30cf3180388a44949c817d7",
+      "blake3": "f1817bb6321e2def8dbf15c65f2af508ff0c9f05c7bac404d876c2f428f193ac",
       "consumers": []
     },
     "docs/src/assets/axis/hd/oratio-light-1280.webp": {
@@ -1483,10 +1483,10 @@
       "consumers": []
     },
     "docs/src/assets/axis/hd/populi-light-1280.webp": {
-      "bytes": 74228,
+      "bytes": 74334,
       "width": 1280,
       "height": 800,
-      "blake3": "8049995988320e9ff9ea4f015e2ff4d9ffece4260cd833a69982ba6d1a149e47",
+      "blake3": "feb46d2dc676ef8892c991cbb4a55b72049f805c1df99ecda4e6dbb48125b6b6",
       "consumers": []
     },
     "docs/src/assets/axis/hd/publications-dark-1280.webp": {
@@ -1574,10 +1574,10 @@
       ]
     },
     "docs/src/assets/axis/hd/runs-light-1280.webp": {
-      "bytes": 45524,
+      "bytes": 45548,
       "width": 1280,
       "height": 800,
-      "blake3": "b1e567fa82ce4fd2a7145f0525b0ed9f386e476933e765eea54eab4f1c2ae9f2",
+      "blake3": "eb3c79b2a81d6416ea7e877939fdbb5b356b6e011b5e93e8c1bf6832ec63bfa1",
       "consumers": []
     },
     "docs/src/assets/axis/hd/scientia-light-1280.webp": {
