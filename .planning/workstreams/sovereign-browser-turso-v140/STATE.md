@@ -4,7 +4,7 @@ milestone: v14.0
 milestone_name: "Path A Lean Sovereign Browser Architecture, Canonical WASM Compute, Unified TursoDB & 2-Lane Python AI"
 current_phase: 786
 current_phase_name: "Docs, voxlang.org, Federated READMEs, Codex Audit & Closure"
-status: ready_to_ship
+status: shipped
 last_activity: 2027-01-02
 progress:
   total_phases: 7
@@ -21,7 +21,7 @@ progress:
 See: `.planning/PROJECT.md` (shared; `## Current Milestone` unchanged while workstream is active)  
 Workstream: `sovereign-browser-turso-v140`  
 Phase Range: `780–786` (Path A Lean consolidation; continues after Milestone `v13.6` Phase `779`)  
-Branch: `feat/v13.1-axis-chat-ddd-isolation`  
+Branch: `feat/v14.0-sovereign-browser-turso` (PR #1059)  
 Target Isolation: `VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=sovereign-browser-turso-v140`
 
 **Core value:** Delete `vox-codegen-svelte` (`Target::SvelteTs`), unify browser UI emission on compiler-optimized **React 19 + Fine-Grained Signals** (`Target::TypeScript` / `--target=web` alias), wire all **35 VUV v2 checks + `Vox.toml` topology guards** into `vox check`, ship canonical **`@place(compute)` WASM compute**, unify **TursoDB** (native `INSERT ... RETURNING` + `flush_sync` + browser `local-first` OPFS / `client-server` / `ephemeral` topologies), deliver **2-Lane Python AI** (WebGPU/ONNX/SafeTensors + host Arrow IPC + 7 curated AI `.vox.pyi` sidecars), measure all **12 empirical dimensions**, and update docs/`voxlang.org`/READMEs under Doubt-Driven Development.
@@ -30,8 +30,8 @@ Target Isolation: `VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=sovereign-browser-turso-
 
 Phase: 786 (`Docs, voxlang.org, Federated READMEs, Codex Audit & Closure`) — COMPLETE
 Plan: 7 of 7 phases executed
-Status: Milestone `v14.0` Path A Lean complete (`28/28` requirements verified, `v14.0-MILESTONE-AUDIT.md` `status: passed`, `ready_to_ship`).
-Last activity: 2027-01-02 — Passed Wave 4 (`Gemini Neon (High)`), Cycle 3 (`OpenAI Codex v0.175.0` `gpt-6-luna`), all targeted test & CI verification gates, and wrote `v14.0-MILESTONE-AUDIT.md`.
+Status: Milestone v14.0 shipped — PR #1059 (`28/28` requirements verified, `786-REVIEW.md`/`786-REVIEW-FIX.md` `19/19` CR+WR fixed, `786-SECURITY.md` `threats_open: 0`, `v14.0-MILESTONE-AUDIT.md` `status: passed`).
+Last activity: 2027-01-02 — Completed all follow-ups (`layers.toml` cleanup, 4 clippy/dead-code fixes, 3 remaining KB docs, `commands::build` e2e tests), `/gsd-code-review --fix`, `ship:pre` security gate, and shipped PR #1059 (https://github.com/vox-foundation/vox/pull/1059) from clean branch off `origin/main`.
 
 ## Path A Decisions (Owner-Approved Relaxations)
 
