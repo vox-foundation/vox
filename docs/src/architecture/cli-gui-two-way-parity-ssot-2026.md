@@ -104,7 +104,7 @@ graph {
 
 ### 3.1 Why Existing Systems Failed
 
-1. **Blind `effective_tier` auto-pass (`gui_coverage_gate.rs:48–52`):** Any CLI group with `>= 1` verb promoted `None -> GenericForm` and passed CI without checking whether `execute_command` can safely run it.
+1. **Blind `effective_tier` auto-pass (`gui_coverage_gate.rs:48–52`):** Any CLI group with `compiled > 0` verbs formerly promoted `None -> GenericForm` blindly, passing CI without verifying if `is_generic_form_safe` permits oneshot `execute_command` for that group.
 2. **`docs_cli_claims` ignored GUI code (`docs_cli_claims.rs:341–426`):** Validated `.md`/`.mdc` docs only; `.ts`/`.tsx`/`.vox` GUI files were never scanned.
 3. **Unvalidated `executeCommand` call sites:** Zero static checks verified leaf subcommands, flags, required positionals, or sidecar Cargo feature flags.
 4. **Decoupled `cli_group: null` and mislinked rows in `surface-registry.v1.yaml`:** Hid dedicated surfaces from `capability-index` and `vox explain`.
