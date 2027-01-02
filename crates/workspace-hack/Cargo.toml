@@ -93,7 +93,7 @@ jsonschema = { version = "0.49", default-features = false, features = ["resolve-
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
-lock_api = { version = "0.4", features = ["arc_lock"] }
+lock_api = { version = "0.5", features = ["arc_lock"] }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
 miette = { version = "7", features = ["fancy"] }
@@ -276,7 +276,7 @@ jsonschema = { version = "0.49", default-features = false, features = ["resolve-
 lazy_static = { version = "1", default-features = false, features = ["spin_no_std"] }
 libc = { version = "0.2", features = ["extra_traits"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
-lock_api = { version = "0.4", features = ["arc_lock"] }
+lock_api = { version = "0.5", features = ["arc_lock"] }
 log = { version = "0.4", default-features = false, features = ["std"] }
 memchr = { version = "2" }
 miette = { version = "7", features = ["fancy"] }
