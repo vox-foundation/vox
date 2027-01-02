@@ -24,13 +24,14 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 182
+**Total knobs:** 195
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
 | `allow_main_push` | `VOX_ALLOW_MAIN_PUSH` | `vox-cli` | active | — | Emergency override that lets the pre-push hook allow a direct push to main. |
 | `bench_write` | `VOX_BENCH_WRITE` | `vox-terminal-core` | active | — | When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists. |
 | `broker_adaptive_jobs` | `VOX_BROKER_ADAPTIVE_JOBS` | `vox-cargo-shim` | active | `1` | Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load. |
+| `broker_fast_lane` | `VOX_BROKER_FAST_LANE` | `vox-build-queue` | active | `1` | Set to 0/false/no/off to disable the build broker fast lane. |
 | `broker_home` | `VOX_BROKER_HOME` | `vox-cli` | active | — | Install root of the cargo build-broker shim (checked by vox doctor); defaults under the user home. |
 | `broker_max_concurrent` | `VOX_BROKER_MAX_CONCURRENT` | `vox-build-queue` | active | — | Optional machine-wide upper bound on simultaneous broker-admitted cargo builds; unset derives from the machine. |
 | `browser_allowed_hosts` | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | active | — | Optional comma-separated browser navigation host allowlist (exact hosts or *.example.com wildcards). |
@@ -43,12 +44,14 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `camel_reader_url` | `VOX_CAMEL_READER_URL` | `vox-orchestrator-mcp` | active | — | Loopback http URL of the quarantined reader model; unset uses the extractive reader. |
 | `capability_profile` | `VOX_PROFILE` | `vox-mcp-registry` | active | `dev` | Comma-separated capability profile ids scoping MCP/HTTP tools and daemon boot; unset or empty means dev. |
 | `circuit_breaker_contract` | `VOX_CIRCUIT_BREAKER_CONTRACT` | `vox-orchestrator` | active | — | Override path for the circuit-breaker contract YAML (falls back to compiled-in default). |
+| `compaction_max_context_tokens` | `VOX_COMPACTION_MAX_CONTEXT_TOKENS` | `vox-orchestrator-mcp` | active | — | Overrides the context window size used to decide compaction. |
 | `cost_daily_budget_usd` | `VOX_COST_DAILY_BUDGET_USD` | `vox-scaling-policy` | declared | `25.0` | Daily LLM cost budget in USD. No live consumer yet — wired when vox-scaling-policy gains a consumer. |
 | `cost_monthly_budget_usd` | `VOX_COST_MONTHLY_BUDGET_USD` | `vox-scaling-policy` | declared | `500.0` | Monthly LLM cost budget in USD. No live consumer yet. |
 | `db_path` | `VOX_DB_PATH` | `vox-db` | active | — | Local database file path override for the Vox store. |
 | `disable_auto_kb_reindex` | `VOX_DISABLE_AUTO_KB_REINDEX` | `vox-orchestrator-d` | active | — | When set, vox-orchestrator-d skips the background knowledge-base reindex of the repository at startup. |
 | `embedding_search_candidate_mult` | `VOX_EMBEDDING_SEARCH_CANDIDATE_MULT` | `vox-db` | active | `10` | Multiplier on the result limit for brute-force embedding recall candidates (boosted when FTS5 is absent). |
 | `extract_workspace_learnings` | `VOX_EXTRACT_WORKSPACE_LEARNINGS` | `vox-corpus` | active | — | Opt-in for the vox-corpus test that extracts GSD learnings from the whole workspace and writes the corpus (any value enables it). |
+| `flight_recorder_path` | `VOX_FLIGHT_RECORDER_PATH` | `vox-orchestrator-mcp` | active | — | File the chat flight recorder writes to. |
 | `gamify_economy_path` | `VOX_GAMIFY_ECONOMY_PATH` | `vox-gamify` | active | — | Override path for the gamify economy contract YAML (falls back to compiled-in default). |
 | `git_sha` | `VOX_GIT_SHA` | `vox-orchestrator-mcp` | active | — | Harness git SHA stamped into training traces; read at build time, then at runtime, before falling back to git. |
 | `gui_bin` | `VOX_GUI_BIN` | `vox-cli-research` | active | — | Path to the Vox GUI binary `vox gui` launches, overriding the dev-build, installed and sibling-binary lookup. |
@@ -60,8 +63,12 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `gui_drive_token_path` | `VOX_GUI_DRIVE_TOKEN_PATH` | `vox-gui` | active | — | Path to the 0600 bearer file. Never put the token value in the environment. |
 | `gui_skip_auto_mens_serve` | `VOX_GUI_SKIP_AUTO_MENS_SERVE` | `vox-gui` | active | `0` | When set to a non-empty value other than "0", the GUI does not auto-start a local MENS inference server. |
 | `gui_skip_sidecar_autobuild` | `VOX_GUI_SKIP_SIDECAR_AUTOBUILD` | `vox-gui` | active | — | vox-gui build.rs does not auto-build missing sidecar binaries when set; it reports them as missing instead. |
+| `live_spend_cap_usd` | `VOX_LIVE_SPEND_CAP_USD` | `vox-llm-egress` | active | — | Hard USD cap on live LLM spend; unset means no cap. |
+| `live_spend_ledger_path` | `VOX_LIVE_SPEND_LEDGER_PATH` | `vox-llm-egress` | active | — | File that accumulates live LLM spend for the cap. |
 | `llm_request_timeout_ms` | — | `vox-actor-runtime` | active | `30000` | Per-request timeout for unary LLM HTTP calls (chat/embed). Set via LlmConfig.timeout_ms. |
 | `local_endpoint` | `VOX_LOCAL_ENDPOINT` | `vox-config` | active | — | Base URL of the VoxLocal (vox mens serve) inference server; unset probes 127.0.0.1:11434 then :11435. |
+| `locale` | `VOX_LOCALE` | `vox-foundation` | active | — | Preferred UI locale, ahead of LC_ALL, LC_MESSAGES and LANG. |
+| `mcp_context` | `VOX_MCP` | `vox-foundation` | active | `0` | Marks an MCP server context so output stays in the machine locale. |
 | `mcp_workspace_tools` | `VOX_MCP_WORKSPACE_TOOLS` | `vox-orchestrator-mcp` | active | `0` | Advertise workspace-federated @tool functions in MCP tools/list (dev profile only). Replaces the deprecated VOX_MCP_TIERS opt-in. |
 | `mens_adapter_digest` | `VOX_MENS_ADAPTER_DIGEST` | `vox-orchestrator-mcp` | active | — | Digest of the MENS adapter serving chat, recorded in training-trace provenance; unset or blank omits it. |
 | `mens_allow_spend` | `VOX_MENS_ALLOW_SPEND` | `vox-ml-cli` | active | — | MENS pipeline is allowed to make paid LLM calls (apply mode) when set to "1"; otherwise it only estimates spend. |
@@ -80,12 +87,14 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `mesh_mailbox_test_capacity_child` | `MAILBOX_TEST_CAPACITY_CHILD` | `vox-mesh-transport` | declared | — | Test-only. Marks a child process in the mailbox capacity multi-process test. |
 | `mesh_mailbox_test_child_index` | `MAILBOX_TEST_CHILD_INDEX` | `vox-mesh-transport` | declared | — | Test-only. Index of a mailbox capacity test child process. |
 | `mesh_mailbox_test_dir` | `MAILBOX_TEST_DIR` | `vox-mesh-transport` | declared | — | Test-only. Shared mailbox directory handed to mailbox capacity test child processes. |
+| `mesh_port` | `VOX_MESH_PORT` | `vox-ml-cli` | active | — | UDP listener port for the mesh when no --port flag is given. |
 | `model_force` | `VOX_MODEL_FORCE` | `vox-config` | active | — | Global strict model pin (env first, then ~/.vox/config.toml); a pinned model that is missing or gated errors. |
 | `offline_mode` | `VOX_OFFLINE` | `vox-telemetry` | active | `0` | Hard-disable all remote telemetry upload and optional network egress for air-gapped sovereignty. |
 | `openrouter_base_url` | `OPENROUTER_BASE_URL` | `vox-gamify` | active | — | Override the OpenRouter API base URL (test/mock server injection point in vox-gamify and vox-orchestrator's OpenRouter clients). Follows OpenRouter's own env-var naming, not the VOX_ prefix convention. |
 | `ops_ingest_token` | `VOX_OPS_INGEST_TOKEN` | `vox-telemetry-otlp` | active | — | Optional operator bearer token for vox-ops authenticated ingest and operator intelligence bundle sync. |
 | `oratio_domain_mode` | `VOX_ORATIO_DOMAIN_MODE` | `vox-speech` | active | — | Speech-to-text domain post-processing mode (vocabulary correction profile) for Oratio transcription. |
 | `oratio_sherpa_kind` | `VOX_ORATIO_SHERPA_KIND` | `vox-speech` | active | — | Shape of the sherpa-onnx model at VOX_ORATIO_SHERPA_MODEL_DIR ("whisper" selects the Whisper loader). |
+| `orchestrate_vite` | `VOX_ORCHESTRATE_VITE` | `vox-cli-core` | active | `1` | Set to 0 to stop the CLI starting Vite itself. |
 | `orchestrator_agentos_aci_envelope_enabled` | `VOX_ORCHESTRATOR_AGENTOS_ACI_ENVELOPE_ENABLED` | `vox-orchestrator` | active | `true` | Wrap agent completions in the ACI (Agent Completion Interface) envelope format. |
 | `orchestrator_agentos_checkpoint_hints_enabled` | `VOX_ORCHESTRATOR_AGENTOS_CHECKPOINT_HINTS_ENABLED` | `vox-orchestrator` | active | `false` | Emit checkpoint hints that agents may use to save and resume long-running tasks. |
 | `orchestrator_agentos_guardrail_kernel_enabled` | `VOX_ORCHESTRATOR_AGENTOS_GUARDRAIL_KERNEL_ENABLED` | `vox-orchestrator` | active | `false` | Enable the AgentOS guardrail kernel for runtime policy enforcement. |
@@ -199,7 +208,10 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `search_wikipedia_url` | `VOX_SEARCH_WIKIPEDIA_URL` | `vox-search` | active | — | Override base URL for the Wikipedia research lane API. |
 | `secrets_keyring` | `VOX_SECRETS_KEYRING` | `vox-secrets` | active | — | Set to `off` to skip the OS keychain and use only ~/.vox/.vox-master-key (dev machines where unsigned builds re-prompt the macOS keychain). |
 | `secrets_vault_keyring_service` | `VOX_SECRETS_VAULT_KEYRING_SERVICE` | `vox-secrets` | active | `vox-secrets-vault` | OS keychain service name holding the vault master key; tests override it to avoid the real entry. |
+| `server_port` | `VOX_PORT` | `vox-cli-core` | active | `3000` | HTTP port for run, dev and bundle servers. |
 | `speech_test_force_backend_fail` | `VOX_TEST_FORCE_BACKEND_FAIL` | `vox-speech` | declared | — | Test-only (cfg(test)). Forces ASR backend creation to fail to exercise the fallback path. |
+| `spoke_routing_policy` | `VOX_SPOKE_ROUTING_POLICY` | `vox-orchestrator-mcp` | active | — | Default spoke routing policy for chat turns. |
+| `ssr_dev_url` | `VOX_SSR_DEV_URL` | `vox-cli-core` | active | — | Upstream SSR dev server URL; set to use one already running. |
 | `swe_target_dir` | `VOX_SWE_TARGET_DIR` | `vox-corpus` | active | — | Shared cargo target directory across SWE evaluation tasks. |
 | `tier1_embed_model` | `VOX_TIER1_EMBED_MODEL` | `vox-orchestrator` | active | — | Model name sent to the Tier-1 embedding endpoint. |
 | `tier1_embed_url` | `VOX_TIER1_EMBED_URL` | `vox-orchestrator` | active | — | Embedding endpoint for the Tier-1 router; unset keeps the non-embedding encoder. |
@@ -210,3 +222,4 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `voxup_shortcut_lnk_path` | `VOX_LNK_PATH` | `voxup` | active | — | Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process. |
 | `voxup_shortcut_work_dir` | `VOX_WORK_DIR` | `voxup` | active | — | Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process. |
 | `wasm_skill_fuel` | `VOX_WASM_SKILL_FUEL` | `vox-plugin-runtime-wasm` | active | `1000000000` | Fuel budget (instruction count) for WASM skill execution. |
+| `workspace_target_profile` | `VOX_WORKSPACE_TARGET_PROFILE` | `vox-orchestrator-mcp` | active | — | Default workspace target profile for chat turns. |

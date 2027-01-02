@@ -940,10 +940,14 @@ jobs:
         id: checkout
         timeout-minutes: 3
         continue-on-error: true   # retried below
+        with:
+          fetch-depth: 0   # ci_pre_push tests need a numeric build number
       - name: Retry actions/checkout
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@v7
         timeout-minutes: 3
+        with:
+          fetch-depth: 0   # ci_pre_push tests need a numeric build number
       - uses: actions/download-artifact@v8
         with:
           name: vox-cli-bin

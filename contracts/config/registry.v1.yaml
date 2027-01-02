@@ -1379,3 +1379,85 @@ knobs:
     owner_crate: vox-telemetry-otlp
     status: active
     since: "2026-12-30"
+  - name: mcp_context
+    env_var: VOX_MCP
+    description: "Marks an MCP server context so output stays in the machine locale."
+    owner_crate: vox-foundation
+    status: active
+    default_value: "0"
+    since: "2027-01-01"
+  - name: locale
+    env_var: VOX_LOCALE
+    description: "Preferred UI locale, ahead of LC_ALL, LC_MESSAGES and LANG."
+    owner_crate: vox-foundation
+    status: active
+    since: "2027-01-01"
+  - name: live_spend_cap_usd
+    env_var: VOX_LIVE_SPEND_CAP_USD
+    description: "Hard USD cap on live LLM spend; unset means no cap."
+    owner_crate: vox-llm-egress
+    status: active
+    since: "2027-01-01"
+  - name: live_spend_ledger_path
+    env_var: VOX_LIVE_SPEND_LEDGER_PATH
+    description: "File that accumulates live LLM spend for the cap."
+    owner_crate: vox-llm-egress
+    status: active
+    since: "2027-01-01"
+  - name: mesh_port
+    env_var: VOX_MESH_PORT
+    description: "UDP listener port for the mesh when no --port flag is given."
+    owner_crate: vox-ml-cli
+    status: active
+    since: "2027-01-01"
+  - name: workspace_target_profile
+    env_var: VOX_WORKSPACE_TARGET_PROFILE
+    description: "Default workspace target profile for chat turns."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2027-01-01"
+  - name: spoke_routing_policy
+    env_var: VOX_SPOKE_ROUTING_POLICY
+    description: "Default spoke routing policy for chat turns."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2027-01-01"
+  - name: flight_recorder_path
+    env_var: VOX_FLIGHT_RECORDER_PATH
+    description: "File the chat flight recorder writes to."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2027-01-01"
+  - name: compaction_max_context_tokens
+    env_var: VOX_COMPACTION_MAX_CONTEXT_TOKENS
+    description: "Overrides the context window size used to decide compaction."
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2027-01-01"
+  - name: server_port
+    env_var: VOX_PORT
+    description: "HTTP port for run, dev and bundle servers."
+    owner_crate: vox-cli-core
+    status: active
+    default_value: "3000"
+    since: "2027-01-01"
+  - name: orchestrate_vite
+    env_var: VOX_ORCHESTRATE_VITE
+    description: "Set to 0 to stop the CLI starting Vite itself."
+    owner_crate: vox-cli-core
+    status: active
+    default_value: "1"
+    since: "2027-01-01"
+  - name: ssr_dev_url
+    env_var: VOX_SSR_DEV_URL
+    description: "Upstream SSR dev server URL; set to use one already running."
+    owner_crate: vox-cli-core
+    status: active
+    since: "2027-01-01"
+  - name: broker_fast_lane
+    env_var: VOX_BROKER_FAST_LANE
+    description: "Set to 0/false/no/off to disable the build broker fast lane."
+    owner_crate: vox-build-queue
+    status: active
+    default_value: "1"
+    since: "2027-01-01"

@@ -149,6 +149,7 @@ fn slug_matches_site_ids() {
         "milestone-v97-spoke-baselines-bake-off--blocking-gate-status",
         "release-versioning-and-lifecycle",
         "links",
+        "live-reference-auto-synced",
     ];
     assert_eq!(
         doc_slugs(DOCS_MD),

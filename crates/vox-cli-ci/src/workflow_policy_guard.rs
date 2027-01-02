@@ -16,7 +16,7 @@
 //!    the one allowlisted workflow is disabled at the repo level and stays
 //!    that way until a GPU runner exists.
 //! 5. No bash step reads `$?` into a variable or output while `-e` is on: the step ends at
-//!    the failing command, so the code is only ever recorded as 0 (see [`unreachable_captures`]).
+//!    the failing command, so the code is only ever recorded as 0 (see `unreachable_captures`).
 //!
 //! 6. [`WORKFLOW_TABLE`] has one row for each workflow file, with its triggers in alphabetical
 //!    order, and no row for a file that is gone.

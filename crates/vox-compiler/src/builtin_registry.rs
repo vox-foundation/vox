@@ -1788,3 +1788,60 @@ mod namespace_builtin_parity_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod lookup_tests {
+    use super::*;
+
+    #[test]
+    fn lookup_builtin_needs_namespace_name_and_arity_to_match() {
+        let hit = lookup_builtin("std", "uuid", 0).expect("std.uuid/0");
+        assert_eq!((hit.namespace, hit.name, hit.arg_count), ("std", "uuid", 0));
+        assert!(lookup_builtin("nope", "uuid", 0).is_none());
+        assert!(lookup_builtin("std", "nope", 0).is_none());
+        assert!(lookup_builtin("std", "uuid", 99).is_none());
+    }
+
+    #[test]
+    fn std_root_field_ty_types_every_field() {
+        let namespaces = [
+            ("fs", "Fs"),
+            ("path", "Path"),
+            ("env", "Env"),
+            ("process", "Process"),
+            ("csv", "Csv"),
+            ("toml", "Toml"),
+            ("yaml", "Yaml"),
+            ("io", "Io"),
+            ("json", "Json"),
+            ("http", "Http"),
+            ("crypto", "Crypto"),
+            ("time", "Time"),
+            ("log", "Log"),
+            ("mobile", "Mobile"),
+            ("regex", "Regex"),
+            ("agentos", "Agentos"),
+            ("array", "Array"),
+            ("frame", "Frame"),
+            ("plot", "Plot"),
+            ("tensor", "Tensor"),
+        ];
+        for (field, ns) in namespaces {
+            assert_eq!(
+                std_root_field_ty(field),
+                Some(Ty::Named(format!("Std{ns}Ns"))),
+                "std.{field}"
+            );
+        }
+        let str_fn = |args| Some(Ty::Fn(args, Box::new(Ty::Str)));
+        assert_eq!(std_root_field_ty("uuid"), str_fn(vec![]));
+        assert_eq!(std_root_field_ty("hash_fast"), str_fn(vec![Ty::Str]));
+        assert_eq!(std_root_field_ty("hash_secure"), str_fn(vec![Ty::Str]));
+        assert_eq!(
+            std_root_field_ty("now_ms"),
+            Some(Ty::Fn(vec![], Box::new(Ty::Int)))
+        );
+        assert_eq!(std_root_field_ty("args"), Some(Ty::List(Box::new(Ty::Str))));
+        assert_eq!(std_root_field_ty("nope"), None);
+    }
+}
