@@ -213,6 +213,15 @@ pub struct ReactiveComponentDecl {
     /// Optional external Svelte/React/TSX module specifier (`extern component Name(...) = "./File.svelte"`).
     #[serde(default)]
     pub extern_module: Option<String>,
+    /// Whether this `extern component` carries `@vuv_audited` waiving sub-44px touch-target warnings.
+    #[serde(default)]
+    pub vuv_audited: bool,
+    /// Optional declared intrinsic minimum width (`"32px"`, `"88"`, etc.) for VUV v2 box validation.
+    #[serde(default)]
+    pub intrinsic_min_w: Option<String>,
+    /// Optional declared intrinsic minimum height (`"24px"`, `"44"`, etc.) for VUV v2 box validation.
+    #[serde(default)]
+    pub intrinsic_min_h: Option<String>,
     /// Source span.
     pub span: Span,
 }

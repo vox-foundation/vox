@@ -70,19 +70,27 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO skill_candidates
-                         (candidate_name, source, raw_json, status, created_at_ms)
-                     VALUES (?1, ?2, ?3, 'pending', ?4)",
-                    params![
-                        candidate_name.as_str(),
-                        source.as_str(),
-                        raw_json.as_str(),
-                        now_ms
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO skill_candidates
+                             (candidate_name, source, raw_json, status, created_at_ms)
+                         VALUES (?1, ?2, ?3, 'pending', ?4)
+                         RETURNING id",
+                        params![
+                            candidate_name.as_str(),
+                            source.as_str(),
+                            raw_json.as_str(),
+                            now_ms
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "skill_candidates: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

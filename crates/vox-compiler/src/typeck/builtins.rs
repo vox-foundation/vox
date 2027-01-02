@@ -1981,17 +1981,26 @@ impl BuiltinTypes {
                 Box::new(Ty::Result(Box::new(Ty::Unit), Box::new(Ty::Str))),
             ),
         );
+        plot_methods.insert(
+            "to_svg".into(),
+            Ty::Fn(
+                vec![],
+                Box::new(Ty::Result(Box::new(Ty::Str), Box::new(Ty::Str))),
+            ),
+        );
         methods.insert("Plot".into(), plot_methods);
 
         let model_ty = Ty::Named("Model".into());
         let mut tensor_ns = std::collections::HashMap::new();
-        tensor_ns.insert(
-            "load_exported".into(),
-            Ty::Fn(
-                vec![Ty::Str],
-                Box::new(Ty::Result(Box::new(model_ty.clone()), Box::new(Ty::Str))),
-            ),
-        );
+        for load_fn in ["load_exported", "load_safetensors", "load_onnx"] {
+            tensor_ns.insert(
+                load_fn.into(),
+                Ty::Fn(
+                    vec![Ty::Str],
+                    Box::new(Ty::Result(Box::new(model_ty.clone()), Box::new(Ty::Str))),
+                ),
+            );
+        }
         methods.insert("StdTensorNs".into(), tensor_ns);
 
         let mut model_methods = std::collections::HashMap::new();
@@ -2183,6 +2192,12 @@ impl BuiltinTypes {
                 return Some(Ty::Fn(
                     vec![Ty::Int],
                     Box::new(Ty::Array(Box::new(Ty::GenericParam(0)))),
+                ));
+            }
+            if method == "astype_f32" {
+                return Some(Ty::Fn(
+                    vec![],
+                    Box::new(Ty::Array(Box::new(Ty::Named("f32".into())))),
                 ));
             }
             return crate::python_array_support::python_array_ops()
@@ -2619,6 +2634,46 @@ fn pipeline(path: str) {
         assert!(
             builtins.lookup_method(&records, "get").is_none(),
             "Records must not reuse Ty::Record get"
+        );
+    }
+
+    #[test]
+    fn tensor_loaders_astype_f32_and_plot_to_svg_registered() {
+        let mut env = TypeEnv::new();
+        let builtins = BuiltinTypes::register_all(&mut env);
+
+        let tensor_ns = Ty::Named("StdTensorNs".into());
+        let expected_load = Ty::Fn(
+            vec![Ty::Str],
+            Box::new(Ty::Result(
+                Box::new(Ty::Named("Model".into())),
+                Box::new(Ty::Str),
+            )),
+        );
+        for method in ["load_exported", "load_safetensors", "load_onnx"] {
+            assert_eq!(
+                builtins.lookup_method(&tensor_ns, method),
+                Some(expected_load.clone()),
+                "StdTensorNs.{method} must be registered"
+            );
+        }
+
+        let arr_f64 = Ty::Array(Box::new(Ty::Named("f64".into())));
+        assert_eq!(
+            builtins.lookup_method(&arr_f64, "astype_f32"),
+            Some(Ty::Fn(
+                vec![],
+                Box::new(Ty::Array(Box::new(Ty::Named("f32".into())))),
+            ))
+        );
+
+        let plot_ty = Ty::Named("Plot".into());
+        assert_eq!(
+            builtins.lookup_method(&plot_ty, "to_svg"),
+            Some(Ty::Fn(
+                vec![],
+                Box::new(Ty::Result(Box::new(Ty::Str), Box::new(Ty::Str))),
+            ))
         );
     }
 }

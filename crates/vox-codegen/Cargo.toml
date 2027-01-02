@@ -42,7 +42,10 @@ anyhow.workspace = true
 [dev-dependencies]
 insta = "1"
 proptest = { workspace = true }
+rust_decimal = { workspace = true }
 tempfile = { workspace = true }
+tokio = { workspace = true }
+vox-crypto = { workspace = true }
 vox-db = { workspace = true }
 criterion = { workspace = true }
 serial_test = { workspace = true }

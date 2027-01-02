@@ -6,6 +6,7 @@ fn clamp01(x: f64) -> f64 {
 }
 
 /// Missing or empty Socrates evidence is not "clean": discount epistemic and reliability.
+#[allow(dead_code)]
 fn penalize_missing_socrates(inputs: &mut WorthinessInputs) {
     inputs.epistemic = clamp01(inputs.epistemic * 0.68);
     inputs.reliability = clamp01(inputs.reliability * 0.68);

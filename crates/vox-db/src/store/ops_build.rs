@@ -66,24 +66,28 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO build_run (repository_id, run_name, rustc_version, profile, total_ms,
-             crate_count, fresh_count, dep_fingerprint)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        repository_id.as_str(),
-                        run_name.as_deref(),
-                        rustc_version.as_deref(),
-                        profile.as_str(),
-                        total_ms,
-                        crate_count,
-                        fresh_count,
-                        dep_fingerprint.as_deref(),
-                    ],
-                )
-                .await?;
-                let mut rows = conn.query("SELECT last_insert_rowid()", ()).await?;
-                let id: i64 = rows.next().await?.and_then(|r| r.get(0).ok()).unwrap_or(0);
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO build_run (repository_id, run_name, rustc_version, profile, total_ms,
+                 crate_count, fresh_count, dep_fingerprint)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 RETURNING id",
+                        params![
+                            repository_id.as_str(),
+                            run_name.as_deref(),
+                            rustc_version.as_deref(),
+                            profile.as_str(),
+                            total_ms,
+                            crate_count,
+                            fresh_count,
+                            dep_fingerprint.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("build_run: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
                 Ok::<i64, StoreError>(id)
             })
             .await

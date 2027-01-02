@@ -399,22 +399,21 @@ impl VoxDb {
 /// output) that do `conn.query(..)` / `conn.execute(..)` / `conn.execute_batch(..)` get the lock
 /// automatically without any call-site changes.
 ///
-/// ## Known residual gap
+/// ## Closed residual gap (`INSERT ... RETURNING`)
 ///
 /// `turso::Connection::last_insert_rowid()` is a synchronous, non-blocking read of
 /// connection-local state and does **not** go through `ConcurrentGuard` at all (confirmed by
 /// reading `turso-0.6.1`'s source), so it is intentionally left un-guarded here — wrapping it
-/// would require holding the lock across the `execute` + `last_insert_rowid` pair (a call-site
-/// change) rather than per-call. Callers that do this pairing (e.g.
-/// `codex_chat.rs::chat_ensure_workspace_conversation`) are *not* actually safe from this crate's
-/// concurrency bug class: on the multi-threaded Tokio runtime this crate runs under, a different
-/// task on a different OS thread can execute its own guarded `execute()` (acquiring and releasing
-/// the lock) between this caller's `execute()` and its `last_insert_rowid()` read, since nothing
-/// holds the lock across that gap — no explicit `.await` yield is required for that interleaving.
-/// This does not reproduce the `Misuse("concurrent use forbidden")` bug this type fixes (the two
-/// individual calls are each correctly guarded), but it can silently return the *other* task's
-/// row id. It is noted here as a narrower, pre-existing (not introduced by this change)
-/// correctness edge case for future hardening (e.g. `INSERT ... RETURNING`).
+/// would require holding the lock across the `execute` + `last_insert_rowid` pair rather than
+/// per-call. Without `RETURNING`, a different task on a different OS thread could execute its
+/// own guarded `execute()` (acquiring and releasing the lock) between a caller's `execute()`
+/// and its `last_insert_rowid()` read, silently returning the *other* task's row id.
+///
+/// That gap is closed across all production `vox-db` code by using atomic
+/// `INSERT ... RETURNING <pk_or_rowid>` queries (with conflict-path fallback `SELECT` for
+/// `INSERT OR IGNORE` / `ON CONFLICT DO NOTHING`), enforced by
+/// `tests/no_last_insert_rowid_contract.rs`. Do not reintroduce `last_insert_rowid()` in
+/// production code.
 #[derive(Clone)]
 pub struct GuardedConnection {
     inner: turso::Connection,

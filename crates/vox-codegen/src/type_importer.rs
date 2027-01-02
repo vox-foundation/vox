@@ -6,7 +6,7 @@
 //! fast with [`TypeImportError`] (`zero any fallback`).
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,35 +79,79 @@ pub fn extract_types_from_source(
     let mut seen_components = BTreeSet::new();
     let mut seen_records = BTreeSet::new();
     let mut seen_functions = BTreeSet::new();
+    let mut known_object_shapes: BTreeMap<String, Vec<ImportedProp>> = BTreeMap::new();
+    let mut type_aliases: BTreeMap<String, String> = BTreeMap::new();
 
-    // 1. Named `interface Foo { ... }` and `type Foo = { ... }` declarations.
-    for (name, body) in extract_brace_type_decls(&script_body) {
-        let props = parse_object_type_members(&name, &body, &mut errors);
-        if name == "Props" {
-            let comp_name = default_stem.clone();
-            if seen_components.insert(comp_name.clone()) {
-                components.push(ImportedComponent {
-                    name: comp_name,
-                    module_spec: module_spec.clone(),
-                    props,
-                });
-            }
-        } else if let Some(prefix) = name.strip_suffix("Props")
-            && !prefix.is_empty()
-            && is_pascal_case(prefix)
-        {
-            if seen_components.insert(prefix.to_string()) {
-                components.push(ImportedComponent {
-                    name: prefix.to_string(),
-                    module_spec: module_spec.clone(),
-                    props,
-                });
-            }
-        } else if is_pascal_case(&name) && seen_records.insert(name.clone()) {
-            records.push(ImportedRecord {
+    // 1. Named `interface Foo [extends ...] { ... }` and `type Foo = ...` declarations.
+    for decl in extract_ts_type_decls(&script_body) {
+        match decl {
+            TsTypeDecl::Interface {
                 name,
-                fields: props,
-            });
+                extends,
+                body,
+            } => {
+                let mut merged_props = Vec::new();
+                for base_expr in &extends {
+                    if let Some(base_props) = try_resolve_object_type_expr(
+                        &name,
+                        base_expr,
+                        &known_object_shapes,
+                        &type_aliases,
+                        &mut errors,
+                    ) {
+                        merge_imported_props(&mut merged_props, base_props);
+                    }
+                }
+                let own_props = parse_object_type_members_with_aliases(
+                    &name,
+                    &body,
+                    &type_aliases,
+                    &mut errors,
+                );
+                merge_imported_props(&mut merged_props, own_props);
+                known_object_shapes.insert(name.clone(), merged_props.clone());
+                register_named_object_decl(
+                    &name,
+                    merged_props,
+                    &default_stem,
+                    &module_spec,
+                    &mut seen_components,
+                    &mut seen_records,
+                    &mut components,
+                    &mut records,
+                );
+            }
+            TsTypeDecl::TypeAlias { name, rhs } => {
+                if let Some(props) = try_resolve_object_type_expr(
+                    &name,
+                    &rhs,
+                    &known_object_shapes,
+                    &type_aliases,
+                    &mut errors,
+                ) {
+                    known_object_shapes.insert(name.clone(), props.clone());
+                    register_named_object_decl(
+                        &name,
+                        props,
+                        &default_stem,
+                        &module_spec,
+                        &mut seen_components,
+                        &mut seen_records,
+                        &mut components,
+                        &mut records,
+                    );
+                } else if contains_explicit_any_or_unknown_token(&rhs) {
+                    errors.push(TypeImportError {
+                        code: "vox/import-types/forbidden-any".to_string(),
+                        message: format!(
+                            "Type alias `{name}` rejected: `any`/`unknown` is forbidden; provide a concrete type"
+                        ),
+                        symbol: name,
+                    });
+                } else if let Ok(vox_ty) = map_ts_type_with_aliases(&rhs, &type_aliases) {
+                    type_aliases.insert(name, vox_ty);
+                }
+            }
         }
     }
 
@@ -116,7 +160,12 @@ pub fn extract_types_from_source(
         && let Some(inline_body) = extract_svelte_inline_props(&script_body)
     {
         let comp_name = default_stem.clone();
-        let props = parse_object_type_members(&comp_name, &inline_body, &mut errors);
+        let props = parse_object_type_members_with_aliases(
+            &comp_name,
+            &inline_body,
+            &type_aliases,
+            &mut errors,
+        );
         if seen_components.insert(comp_name.clone()) {
             components.push(ImportedComponent {
                 name: comp_name,
@@ -126,13 +175,55 @@ pub fn extract_types_from_source(
         }
     }
 
-    // 3. Exported React components with inline prop object annotations + exported functions.
+    // 3. Exported React 19 `const` / `declare const` component wrappers (`FC`, `FunctionComponent`,
+    //    `MemoExoticComponent`, `ForwardRefExoticComponent`).
+    for (name, ty_raw) in extract_exported_const_type_annotations(&script_body) {
+        if !is_pascal_case(&name) {
+            continue;
+        }
+        let Some(props_expr) = unwrap_react_component_type_expr(&ty_raw) else {
+            continue;
+        };
+        let props = resolve_component_props_expr(
+            &name,
+            &props_expr,
+            &known_object_shapes,
+            &type_aliases,
+            &mut errors,
+        );
+        if seen_components.insert(name.clone()) {
+            components.push(ImportedComponent {
+                name,
+                module_spec: module_spec.clone(),
+                props,
+            });
+        }
+    }
+
+    // 4. Exported React components with prop annotations + exported functions.
     for (name, params_raw, ret_raw) in extract_exported_functions(&script_body) {
         if is_pascal_case(&name) {
-            if !seen_components.contains(&name)
-                && let Some(inline_body) = extract_inline_component_props(&params_raw)
+            if let Some(ret) = ret_raw.as_deref().map(str::trim).filter(|s| !s.is_empty())
+                && contains_explicit_any_or_unknown_token(ret)
             {
-                let props = parse_object_type_members(&name, &inline_body, &mut errors);
+                errors.push(TypeImportError {
+                    code: "vox/import-types/untyped-return".to_string(),
+                    message: format!(
+                        "Component `{name}` return type `{ret}` rejected: `any`/`unknown` is forbidden"
+                    ),
+                    symbol: name.clone(),
+                });
+            }
+            if !seen_components.contains(&name)
+                && let Some(props_expr) = extract_component_param_type_expr(&params_raw)
+            {
+                let props = resolve_component_props_expr(
+                    &name,
+                    &props_expr,
+                    &known_object_shapes,
+                    &type_aliases,
+                    &mut errors,
+                );
                 seen_components.insert(name.clone());
                 components.push(ImportedComponent {
                     name,
@@ -145,14 +236,14 @@ pub fn extract_types_from_source(
         if !seen_functions.insert(name.clone()) {
             continue;
         }
-        let params = parse_fn_params(&name, &params_raw, &mut errors);
+        let params = parse_fn_params_with_aliases(&name, &params_raw, &type_aliases, &mut errors);
         let ret_ts = ret_raw
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("void")
             .to_string();
-        let return_vox_type = match ts_type_to_vox(&ret_ts, false) {
+        let return_vox_type = match ts_type_to_vox_with_aliases(&ret_ts, false, &type_aliases) {
             Ok(v) => v,
             Err(reason) => {
                 errors.push(TypeImportError {
@@ -365,24 +456,151 @@ fn find_matching_delim(src: &str, open_idx: usize, open: u8, close: u8) -> Optio
     None
 }
 
-fn extract_brace_type_decls(src: &str) -> Vec<(String, String)> {
+#[derive(Debug, Clone)]
+enum TsTypeDecl {
+    Interface {
+        name: String,
+        extends: Vec<String>,
+        body: String,
+    },
+    TypeAlias {
+        name: String,
+        rhs: String,
+    },
+}
+
+#[allow(clippy::too_many_arguments)]
+fn register_named_object_decl(
+    name: &str,
+    props: Vec<ImportedProp>,
+    default_stem: &str,
+    module_spec: &str,
+    seen_components: &mut BTreeSet<String>,
+    seen_records: &mut BTreeSet<String>,
+    components: &mut Vec<ImportedComponent>,
+    records: &mut Vec<ImportedRecord>,
+) {
+    if name == "Props" {
+        let comp_name = default_stem.to_string();
+        if seen_components.insert(comp_name.clone()) {
+            components.push(ImportedComponent {
+                name: comp_name,
+                module_spec: module_spec.to_string(),
+                props,
+            });
+        }
+    } else if let Some(prefix) = name.strip_suffix("Props")
+        && !prefix.is_empty()
+        && is_pascal_case(prefix)
+    {
+        if seen_components.insert(prefix.to_string()) {
+            components.push(ImportedComponent {
+                name: prefix.to_string(),
+                module_spec: module_spec.to_string(),
+                props,
+            });
+        }
+    } else if is_pascal_case(name) && seen_records.insert(name.to_string()) {
+        records.push(ImportedRecord {
+            name: name.to_string(),
+            fields: props,
+        });
+    }
+}
+
+fn merge_imported_props(into: &mut Vec<ImportedProp>, next: Vec<ImportedProp>) {
+    for prop in next {
+        if let Some(existing) = into.iter_mut().find(|p| p.name == prop.name) {
+            *existing = prop;
+        } else {
+            into.push(prop);
+        }
+    }
+}
+
+fn scan_ts_type_rhs(after_eq: &str) -> (String, usize) {
+    let mut depth_paren = 0i32;
+    let mut depth_brace = 0i32;
+    let mut depth_bracket = 0i32;
+    let mut depth_angle = 0i32;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+
+    for (i, ch) in after_eq.char_indices() {
+        if let Some(q) = quote {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' {
+                escaped = true;
+                continue;
+            }
+            if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        let at_top = depth_paren == 0 && depth_brace == 0 && depth_bracket == 0 && depth_angle == 0;
+        match ch {
+            '"' | '\'' | '`' => quote = Some(ch),
+            '(' => depth_paren += 1,
+            ')' => depth_paren = (depth_paren - 1).max(0),
+            '{' => depth_brace += 1,
+            '}' => depth_brace = (depth_brace - 1).max(0),
+            '[' => depth_bracket += 1,
+            ']' => depth_bracket = (depth_bracket - 1).max(0),
+            '<' => depth_angle += 1,
+            '>' if !after_eq[..i].ends_with('=') => {
+                depth_angle = (depth_angle - 1).max(0);
+            }
+            ';' if at_top => {
+                return (after_eq[..i].trim().to_string(), i + 1);
+            }
+            '\n' if at_top => {
+                let trimmed_so_far = after_eq[..i].trim();
+                let next_line = after_eq[i + 1..].trim_start();
+                let continues = trimmed_so_far.is_empty()
+                    || trimmed_so_far.ends_with('|')
+                    || trimmed_so_far.ends_with('&')
+                    || trimmed_so_far.ends_with('=')
+                    || next_line.starts_with('|')
+                    || next_line.starts_with('&');
+                if !continues {
+                    return (trimmed_so_far.to_string(), i + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    (after_eq.trim().to_string(), after_eq.len())
+}
+
+fn extract_ts_type_decls(src: &str) -> Vec<TsTypeDecl> {
     let mut out = Vec::new();
     let mut idx = 0;
     while idx < src.len() {
         let slice = &src[idx..];
         let next_iface = slice.find("interface ");
         let next_type = slice.find("type ");
-        let (rel, kw_len) = match (next_iface, next_type) {
-            (Some(a), Some(b)) if a <= b => (a, "interface ".len()),
-            (Some(_), Some(b)) => (b, "type ".len()),
-            (Some(a), None) => (a, "interface ".len()),
-            (None, Some(b)) => (b, "type ".len()),
+        let (rel, is_iface, kw_len) = match (next_iface, next_type) {
+            (Some(a), Some(b)) if a <= b => (a, true, "interface ".len()),
+            (Some(_), Some(b)) => (b, false, "type ".len()),
+            (Some(a), None) => (a, true, "interface ".len()),
+            (None, Some(b)) => (b, false, "type ".len()),
             (None, None) => break,
         };
         let abs = idx + rel;
         let boundary_ok = abs == 0
             || !src.as_bytes()[abs - 1].is_ascii_alphanumeric() && src.as_bytes()[abs - 1] != b'_';
         if !boundary_ok {
+            idx = abs + kw_len;
+            continue;
+        }
+        // Reject `import type ...` or `export type { ... }` re-exports.
+        let line_start = src[..abs].rfind('\n').map_or(0, |n| n + 1);
+        let line_prefix = src[line_start..abs].trim();
+        if !is_iface && line_prefix.ends_with("import") {
             idx = abs + kw_len;
             continue;
         }
@@ -395,28 +613,146 @@ fn extract_brace_type_decls(src: &str) -> Vec<(String, String)> {
             idx = abs + kw_len;
             continue;
         }
-        let rest_after_name = after_kw[name_end..].trim_start();
-        let is_match = if kw_len == "interface ".len() {
-            rest_after_name.starts_with('{') || rest_after_name.starts_with("extends ")
-        } else {
-            rest_after_name.starts_with('=') && rest_after_name[1..].trim_start().starts_with('{')
-        };
-        if !is_match {
-            idx = abs + kw_len + name_end;
-            continue;
+        let mut rest_after_name = after_kw[name_end..].trim_start();
+        // Skip optional generic parameter list `<T, ...>` on declaration head.
+        if rest_after_name.starts_with('<') {
+            let angle_abs = src.len() - rest_after_name.len();
+            if let Some(angle_close) = find_matching_delim(src, angle_abs, b'<', b'>') {
+                rest_after_name = src[angle_close + 1..].trim_start();
+            } else {
+                break;
+            }
         }
-        let brace_rel = match src[abs..].find('{') {
-            Some(b) => abs + b,
-            None => break,
-        };
-        if let Some(close_idx) = find_matching_delim(src, brace_rel, b'{', b'}') {
-            out.push((name.to_string(), src[brace_rel + 1..close_idx].to_string()));
-            idx = close_idx + 1;
+        if is_iface {
+            let mut extends = Vec::new();
+            let brace_abs = if let Some(after_ext) = rest_after_name.strip_prefix("extends ") {
+                let ext_abs = src.len() - after_ext.len();
+                let Some(rel_brace) = find_top_level_char(&src[ext_abs..], '{') else {
+                    break;
+                };
+                let ext_clause = src[ext_abs..ext_abs + rel_brace].trim();
+                extends = split_top_level_entries(ext_clause, &[',']);
+                ext_abs + rel_brace
+            } else if rest_after_name.starts_with('{') {
+                src.len() - rest_after_name.len()
+            } else {
+                idx = abs + kw_len + name_end;
+                continue;
+            };
+            if let Some(close_idx) = find_matching_delim(src, brace_abs, b'{', b'}') {
+                out.push(TsTypeDecl::Interface {
+                    name: name.to_string(),
+                    extends,
+                    body: src[brace_abs + 1..close_idx].to_string(),
+                });
+                idx = close_idx + 1;
+            } else {
+                break;
+            }
         } else {
-            break;
+            if !rest_after_name.starts_with('=') || rest_after_name.starts_with("==") {
+                idx = abs + kw_len + name_end;
+                continue;
+            }
+            let eq_abs = src.len() - rest_after_name.len();
+            let after_eq = &src[eq_abs + 1..];
+            let (rhs, consumed) = scan_ts_type_rhs(after_eq);
+            if !rhs.is_empty() {
+                out.push(TsTypeDecl::TypeAlias {
+                    name: name.to_string(),
+                    rhs,
+                });
+            }
+            idx = eq_abs + 1 + consumed;
         }
     }
     out
+}
+
+fn extract_exported_const_type_annotations(src: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut idx = 0;
+    while let Some(rel) = src[idx..].find("const ") {
+        let abs = idx + rel;
+        let boundary_ok = abs == 0
+            || !src.as_bytes()[abs - 1].is_ascii_alphanumeric() && src.as_bytes()[abs - 1] != b'_';
+        if !boundary_ok {
+            idx = abs + "const ".len();
+            continue;
+        }
+        let line_start = src[..abs].rfind('\n').map_or(0, |n| n + 1);
+        let prefix = src[line_start..abs].trim();
+        let is_exported = prefix.split_whitespace().any(|w| w == "export");
+        if !is_exported {
+            idx = abs + "const ".len();
+            continue;
+        }
+        let after_const = src[abs + "const ".len()..].trim_start();
+        let name_end = after_const
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(after_const.len());
+        let name = after_const[..name_end].trim();
+        let after_name = after_const[name_end..].trim_start();
+        let Some(after_colon) = after_name.strip_prefix(':') else {
+            idx = abs + "const ".len() + name_end;
+            continue;
+        };
+        let colon_rhs_abs = src.len() - after_colon.len();
+        let (raw_ty, consumed) = scan_const_type_annotation(after_colon);
+        if !name.is_empty() && !raw_ty.is_empty() {
+            out.push((name.to_string(), raw_ty));
+        }
+        idx = colon_rhs_abs + consumed;
+    }
+    out
+}
+
+fn scan_const_type_annotation(after_colon: &str) -> (String, usize) {
+    let mut depth_paren = 0i32;
+    let mut depth_brace = 0i32;
+    let mut depth_bracket = 0i32;
+    let mut depth_angle = 0i32;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+
+    for (i, ch) in after_colon.char_indices() {
+        if let Some(q) = quote {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if ch == '\\' {
+                escaped = true;
+                continue;
+            }
+            if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        let at_top = depth_paren == 0 && depth_brace == 0 && depth_bracket == 0 && depth_angle == 0;
+        match ch {
+            '"' | '\'' | '`' => quote = Some(ch),
+            '(' => depth_paren += 1,
+            ')' => depth_paren = (depth_paren - 1).max(0),
+            '{' => depth_brace += 1,
+            '}' => depth_brace = (depth_brace - 1).max(0),
+            '[' => depth_bracket += 1,
+            ']' => depth_bracket = (depth_bracket - 1).max(0),
+            '<' => depth_angle += 1,
+            '>' if !after_colon[..i].ends_with('=') => {
+                depth_angle = (depth_angle - 1).max(0);
+            }
+            ';' | '\n' if at_top => {
+                return (after_colon[..i].trim().to_string(), i + 1);
+            }
+            '=' if at_top && !after_colon[i..].starts_with("=>") => {
+                return (after_colon[..i].trim().to_string(), i + 1);
+            }
+            _ => {}
+        }
+    }
+    (after_colon.trim().to_string(), after_colon.len())
 }
 
 fn extract_svelte_inline_props(src: &str) -> Option<String> {
@@ -640,18 +976,19 @@ fn extract_exported_functions(src: &str) -> Vec<(String, String, Option<String>)
     out
 }
 
-fn extract_inline_component_props(params_raw: &str) -> Option<String> {
+fn extract_component_param_type_expr(params_raw: &str) -> Option<String> {
     let trimmed = params_raw.trim();
     if trimmed.is_empty() {
         return Some(String::new());
     }
     let colon = find_top_level_char(trimmed, ':')?;
-    let ty = trimmed[colon + 1..].trim();
-    if ty.starts_with('{') && ty.ends_with('}') {
-        Some(ty[1..ty.len() - 1].to_string())
-    } else {
-        None
+    let mut ty = trimmed[colon + 1..].trim();
+    if let Some(eq_idx) = find_top_level_char(ty, '=')
+        && !ty[eq_idx..].starts_with("=>")
+    {
+        ty = ty[..eq_idx].trim();
     }
+    Some(ty.to_string())
 }
 
 fn split_top_level_entries(body: &str, seps: &[char]) -> Vec<String> {
@@ -785,9 +1122,347 @@ fn find_top_level_char(s: &str, target: char) -> Option<usize> {
     None
 }
 
-fn parse_object_type_members(
+fn strip_wrapping_parens(mut t: &str) -> &str {
+    t = t.trim();
+    while t.starts_with('(')
+        && let Some(close) = find_matching_delim(t, 0, b'(', b')')
+        && close == t.len() - 1
+    {
+        t = t[1..close].trim();
+    }
+    t
+}
+
+fn contains_explicit_any_or_unknown_token(src: &str) -> bool {
+    let bytes = src.as_bytes();
+    let mut quote: Option<u8> = None;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == b'\\' && i + 1 < bytes.len() {
+                i += 2;
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if matches!(b, b'"' | b'\'' | b'`') {
+            quote = Some(b);
+            i += 1;
+            continue;
+        }
+        for kw in ["any", "unknown"] {
+            let kw_bytes = kw.as_bytes();
+            if bytes[i..].starts_with(kw_bytes) {
+                let prev_ok = i == 0
+                    || (!bytes[i - 1].is_ascii_alphanumeric()
+                        && bytes[i - 1] != b'_'
+                        && bytes[i - 1] != b'$'
+                        && bytes[i - 1] != b'-');
+                let end = i + kw_bytes.len();
+                let next_ok = end == bytes.len()
+                    || (!bytes[end].is_ascii_alphanumeric()
+                        && bytes[end] != b'_'
+                        && bytes[end] != b'$'
+                        && bytes[end] != b'-');
+                if prev_ok && next_ok {
+                    return true;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn extract_string_literal_keys(expr: &str) -> Result<BTreeSet<String>, String> {
+    if contains_explicit_any_or_unknown_token(expr) {
+        return Err("`any`/`unknown` is forbidden in `Pick`/`Omit` key selector".to_string());
+    }
+    let mut keys = BTreeSet::new();
+    for part in split_top_level_entries(expr, &['|']) {
+        let p = strip_wrapping_parens(&part);
+        if (p.starts_with('"') && p.ends_with('"') && p.len() >= 2)
+            || (p.starts_with('\'') && p.ends_with('\'') && p.len() >= 2)
+        {
+            keys.insert(p[1..p.len() - 1].to_string());
+        } else if let Some(rest) = p.strip_prefix("keyof ")
+            && is_valid_qualified_type_name(rest.trim())
+        {
+            // Symbolic `keyof T` allowed as valid non-any key filter.
+        } else {
+            return Err(format!(
+                "unsupported `Pick`/`Omit` key selector `{p}`; expected string literal key(s)"
+            ));
+        }
+    }
+    Ok(keys)
+}
+
+fn unwrap_react_component_type_expr(raw_ty: &str) -> Option<String> {
+    let t = strip_wrapping_parens(raw_ty);
+    if matches!(
+        t,
+        "FC" | "React.FC"
+            | "FunctionComponent"
+            | "React.FunctionComponent"
+            | "ComponentType"
+            | "React.ComponentType"
+    ) {
+        return Some(String::new());
+    }
+    if let Some(lt) = find_top_level_char(t, '<')
+        && t.ends_with('>')
+    {
+        let base = t[..lt].trim();
+        let inner = t[lt + 1..t.len() - 1].trim();
+        let args = split_top_level_entries(inner, &[',']);
+        match base {
+            "FC"
+            | "React.FC"
+            | "FunctionComponent"
+            | "React.FunctionComponent"
+            | "ComponentType"
+            | "React.ComponentType"
+            | "ForwardRefExoticComponent"
+            | "React.ForwardRefExoticComponent"
+            | "NamedExoticComponent"
+            | "React.NamedExoticComponent" => {
+                return Some(args.first().cloned().unwrap_or_default());
+            }
+            "MemoExoticComponent" | "React.MemoExoticComponent" => {
+                let first = args.first()?;
+                return unwrap_react_component_type_expr(first).or_else(|| Some(first.clone()));
+            }
+            _ => {}
+        }
+    }
+    if t.starts_with('(')
+        && let Some(close) = find_matching_delim(t, 0, b'(', b')')
+        && let Some(arrow_rest) = t[close + 1..].trim_start().strip_prefix("=>")
+        && let Ok(ret_vox) = map_ts_type_core(arrow_rest.trim())
+        && ret_vox == "Element"
+    {
+        let params = t[1..close].trim();
+        if params.is_empty() {
+            return Some(String::new());
+        }
+        return extract_component_param_type_expr(params);
+    }
+    None
+}
+
+fn try_resolve_object_type_expr(
+    owner: &str,
+    expr: &str,
+    known_shapes: &BTreeMap<String, Vec<ImportedProp>>,
+    aliases: &BTreeMap<String, String>,
+    errors: &mut Vec<TypeImportError>,
+) -> Option<Vec<ImportedProp>> {
+    let t = strip_wrapping_parens(expr);
+    if t.is_empty() || t == "{}" || t == "Record<string, never>" {
+        return Some(Vec::new());
+    }
+    if t.starts_with('{')
+        && let Some(close) = find_matching_delim(t, 0, b'{', b'}')
+        && close == t.len() - 1
+    {
+        return Some(parse_object_type_members_with_aliases(
+            owner,
+            &t[1..close],
+            aliases,
+            errors,
+        ));
+    }
+    let intersection_parts = split_top_level_entries(t, &['&']);
+    if intersection_parts.len() > 1 {
+        let mut merged = Vec::new();
+        for part in &intersection_parts {
+            let part_props =
+                try_resolve_object_type_expr(owner, part, known_shapes, aliases, errors)?;
+            merge_imported_props(&mut merged, part_props);
+        }
+        return Some(merged);
+    }
+    if let Some(lt) = find_top_level_char(t, '<')
+        && t.ends_with('>')
+    {
+        let base = t[..lt].trim();
+        let inner = &t[lt + 1..t.len() - 1];
+        let args = split_top_level_entries(inner, &[',']);
+        match base {
+            "PropsWithChildren" | "React.PropsWithChildren" => {
+                if args.is_empty() {
+                    return Some(Vec::new());
+                }
+                if args.len() == 1 {
+                    return try_resolve_object_type_expr(
+                        owner,
+                        &args[0],
+                        known_shapes,
+                        aliases,
+                        errors,
+                    );
+                }
+            }
+            "Readonly" | "NonNullable" if args.len() == 1 => {
+                return try_resolve_object_type_expr(
+                    owner,
+                    &args[0],
+                    known_shapes,
+                    aliases,
+                    errors,
+                );
+            }
+            "Partial" if args.len() == 1 => {
+                let inner_props =
+                    try_resolve_object_type_expr(owner, &args[0], known_shapes, aliases, errors)?;
+                return Some(
+                    inner_props
+                        .into_iter()
+                        .map(|mut p| {
+                            p.optional = true;
+                            if !p.vox_type.starts_with("Option[") {
+                                p.vox_type = format!("Option[{}]", p.vox_type);
+                            }
+                            p
+                        })
+                        .collect(),
+                );
+            }
+            "Required" if args.len() == 1 => {
+                let inner_props =
+                    try_resolve_object_type_expr(owner, &args[0], known_shapes, aliases, errors)?;
+                return Some(
+                    inner_props
+                        .into_iter()
+                        .map(|mut p| {
+                            p.optional = false;
+                            if let Some(stripped) = p
+                                .vox_type
+                                .strip_prefix("Option[")
+                                .and_then(|s| s.strip_suffix(']'))
+                            {
+                                p.vox_type = stripped.to_string();
+                            }
+                            p
+                        })
+                        .collect(),
+                );
+            }
+            "Pick" | "Omit" if args.len() == 2 => {
+                let keys = match extract_string_literal_keys(&args[1]) {
+                    Ok(k) => k,
+                    Err(reason) => {
+                        errors.push(TypeImportError {
+                            code: "vox/import-types/forbidden-any".to_string(),
+                            message: format!("Type `{owner}` rejected: {reason}"),
+                            symbol: owner.to_string(),
+                        });
+                        return Some(Vec::new());
+                    }
+                };
+                if keys.is_empty() {
+                    errors.push(TypeImportError {
+                        code: "vox/import-types/unresolved-key-selector".to_string(),
+                        message: format!(
+                            "Type `{owner}` uses `{base}` with no statically resolvable string literal keys"
+                        ),
+                        symbol: owner.to_string(),
+                    });
+                    return Some(Vec::new());
+                }
+                let inner_props =
+                    try_resolve_object_type_expr(owner, &args[0], known_shapes, aliases, errors)?;
+                let is_pick = base == "Pick";
+                return Some(
+                    inner_props
+                        .into_iter()
+                        .filter(|p| {
+                            if is_pick {
+                                keys.contains(&p.name)
+                            } else {
+                                !keys.contains(&p.name)
+                            }
+                        })
+                        .collect(),
+                );
+            }
+            "RefAttributes"
+            | "React.RefAttributes"
+            | "ClassAttributes"
+            | "React.ClassAttributes"
+                if args.len() == 1 =>
+            {
+                if contains_explicit_any_or_unknown_token(&args[0]) {
+                    errors.push(TypeImportError {
+                        code: "vox/import-types/forbidden-any".to_string(),
+                        message: format!(
+                            "Type `{owner}` rejected: `any`/`unknown` is forbidden inside `{base}`"
+                        ),
+                        symbol: owner.to_string(),
+                    });
+                }
+                return Some(Vec::new());
+            }
+            _ => {}
+        }
+    }
+    known_shapes.get(t).cloned()
+}
+
+fn resolve_component_props_expr(
+    owner: &str,
+    expr: &str,
+    known_shapes: &BTreeMap<String, Vec<ImportedProp>>,
+    aliases: &BTreeMap<String, String>,
+    errors: &mut Vec<TypeImportError>,
+) -> Vec<ImportedProp> {
+    let trimmed = strip_wrapping_parens(expr);
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    if let Some(props) = try_resolve_object_type_expr(owner, trimmed, known_shapes, aliases, errors)
+    {
+        return props;
+    }
+    if contains_explicit_any_or_unknown_token(trimmed) {
+        errors.push(TypeImportError {
+            code: "vox/import-types/forbidden-any".to_string(),
+            message: format!(
+                "Component `{owner}` props `{trimmed}` rejected: `any`/`unknown` is forbidden"
+            ),
+            symbol: owner.to_string(),
+        });
+        return Vec::new();
+    }
+    match ts_type_to_vox_with_aliases(trimmed, false, aliases) {
+        Ok(vox_ty) if vox_ty == "Unit" => Vec::new(),
+        Ok(vox_ty) => vec![ImportedProp {
+            name: "props".to_string(),
+            ts_type: trimmed.to_string(),
+            vox_type: vox_ty,
+            optional: false,
+        }],
+        Err(reason) => {
+            errors.push(TypeImportError {
+                code: "vox/import-types/forbidden-any".to_string(),
+                message: format!("Component `{owner}` props rejected: {reason}"),
+                symbol: owner.to_string(),
+            });
+            Vec::new()
+        }
+    }
+}
+
+fn parse_object_type_members_with_aliases(
     owner: &str,
     body: &str,
+    aliases: &BTreeMap<String, String>,
     errors: &mut Vec<TypeImportError>,
 ) -> Vec<ImportedProp> {
     let mut out = Vec::new();
@@ -814,17 +1489,47 @@ fn parse_object_type_members(
             });
             continue;
         };
-        let raw_name = entry[..colon].trim();
-        let (name, optional) = if let Some(n) = raw_name.strip_suffix('?') {
-            (n.trim().to_string(), true)
+        let raw_lhs = entry[..colon].trim();
+        let ret_or_prop_ty = entry[colon + 1..].trim();
+        // Support both standard property syntax (`name?: T`) and TS interface method syntax (`name?(a: A): R`).
+        let (name, optional, ts_type) = if let Some(paren_idx) = raw_lhs.find('(')
+            && raw_lhs.ends_with(')')
+        {
+            let raw_method_name = raw_lhs[..paren_idx].trim();
+            let (m_name, m_opt) = if let Some(n) = raw_method_name.strip_suffix('?') {
+                (n.trim().to_string(), true)
+            } else {
+                (raw_method_name.to_string(), false)
+            };
+            let params_inside = &raw_lhs[paren_idx + 1..raw_lhs.len() - 1];
+            for p in split_top_level_entries(params_inside, &[',']) {
+                if !p.trim().is_empty() && find_top_level_char(&p, ':').is_none() {
+                    errors.push(TypeImportError {
+                        code: "vox/import-types/untyped-param".to_string(),
+                        message: format!(
+                            "Method `{owner}.{m_name}` parameter `{p}` lacks a type annotation"
+                        ),
+                        symbol: format!("{owner}.{m_name}"),
+                    });
+                }
+            }
+            (
+                m_name,
+                m_opt,
+                format!("({params_inside}) => {ret_or_prop_ty}"),
+            )
         } else {
-            (raw_name.to_string(), false)
+            let (p_name, p_opt) = if let Some(n) = raw_lhs.strip_suffix('?') {
+                (n.trim().to_string(), true)
+            } else {
+                (raw_lhs.to_string(), false)
+            };
+            (p_name, p_opt, ret_or_prop_ty.to_string())
         };
         if name == "children" {
             continue;
         }
-        let ts_type = entry[colon + 1..].trim().to_string();
-        match ts_type_to_vox(&ts_type, optional) {
+        match ts_type_to_vox_with_aliases(&ts_type, optional, aliases) {
             Ok(vox_type) => {
                 let is_opt = optional || vox_type.starts_with("Option[");
                 out.push(ImportedProp {
@@ -846,9 +1551,10 @@ fn parse_object_type_members(
     out
 }
 
-fn parse_fn_params(
+fn parse_fn_params_with_aliases(
     owner: &str,
     params_raw: &str,
+    aliases: &BTreeMap<String, String>,
     errors: &mut Vec<TypeImportError>,
 ) -> Vec<ImportedProp> {
     let mut out = Vec::new();
@@ -874,7 +1580,7 @@ fn parse_fn_params(
             (raw_name.to_string(), false)
         };
         let ts_type = entry[colon + 1..].trim().to_string();
-        match ts_type_to_vox(&ts_type, optional) {
+        match ts_type_to_vox_with_aliases(&ts_type, optional, aliases) {
             Ok(vox_type) => {
                 let is_opt = optional || vox_type.starts_with("Option[");
                 out.push(ImportedProp {
@@ -896,7 +1602,25 @@ fn parse_fn_params(
 
 /// Strictly map TypeScript types to canonical Vox types with ZERO `any` fallback.
 pub fn ts_type_to_vox(ts_type: &str, optional: bool) -> Result<String, String> {
-    let inner = map_ts_type_core(ts_type.trim())?;
+    ts_type_to_vox_with_aliases(ts_type, optional, &BTreeMap::new())
+}
+
+/// Map a standalone TypeScript type annotation to its canonical Vox type, unwrapping
+/// React 19 utility types and failing fast with [`TypeImportError`] on `any`/`unknown`.
+pub fn map_ts_type_to_vox(ts_type: &str) -> Result<String, TypeImportError> {
+    ts_type_to_vox(ts_type, false).map_err(|reason| TypeImportError {
+        code: "vox/import-types/forbidden-any".to_string(),
+        message: reason,
+        symbol: ts_type.trim().to_string(),
+    })
+}
+
+fn ts_type_to_vox_with_aliases(
+    ts_type: &str,
+    optional: bool,
+    aliases: &BTreeMap<String, String>,
+) -> Result<String, String> {
+    let inner = map_ts_type_with_aliases(ts_type.trim(), aliases)?;
     if optional && !inner.starts_with("Option[") {
         Ok(format!("Option[{inner}]"))
     } else {
@@ -919,8 +1643,58 @@ fn is_valid_qualified_type_name(s: &str) -> bool {
     })
 }
 
+fn is_ts_string_literal(s: &str) -> bool {
+    let t = s.trim();
+    t.len() >= 2
+        && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\'')))
+}
+
+fn is_ts_number_literal(s: &str) -> bool {
+    let t = s.trim();
+    if t.is_empty() {
+        return false;
+    }
+    let digits = t
+        .strip_prefix('-')
+        .or_else(|| t.strip_prefix('+'))
+        .unwrap_or(t);
+    !digits.is_empty()
+        && digits.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && digits.replace('_', "").parse::<f64>().is_ok()
+}
+
+fn is_ref_attributes_expr(expr: &str, aliases: &BTreeMap<String, String>) -> Result<bool, String> {
+    let t = strip_wrapping_parens(expr);
+    if let Some(lt) = find_top_level_char(t, '<')
+        && t.ends_with('>')
+    {
+        let base = t[..lt].trim();
+        if matches!(
+            base,
+            "RefAttributes" | "React.RefAttributes" | "ClassAttributes" | "React.ClassAttributes"
+        ) {
+            let inner = &t[lt + 1..t.len() - 1];
+            for arg in split_top_level_entries(inner, &[',']) {
+                let _ = map_ts_type_with_aliases(&arg, aliases)?;
+            }
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn map_ts_type_core(ts: &str) -> Result<String, String> {
-    let t = ts.trim().trim_start_matches("readonly ").trim();
+    map_ts_type_with_aliases(ts, &BTreeMap::new())
+}
+
+fn map_ts_type_with_aliases(
+    ts: &str,
+    aliases: &BTreeMap<String, String>,
+) -> Result<String, String> {
+    let mut t = ts.trim();
+    while let Some(rest) = t.strip_prefix("readonly ") {
+        t = rest.trim();
+    }
     if t.is_empty() {
         return Err("empty type".to_string());
     }
@@ -942,7 +1716,7 @@ fn map_ts_type_core(ts: &str) -> Result<String, String> {
         && let Some(close) = find_matching_delim(t, 0, b'(', b')')
         && close == t.len() - 1
     {
-        return map_ts_type_core(&t[1..close]);
+        return map_ts_type_with_aliases(&t[1..close], aliases);
     }
     // Function signature: `(a: A, ...) => R`
     if t.starts_with('(')
@@ -952,51 +1726,106 @@ fn map_ts_type_core(ts: &str) -> Result<String, String> {
         let args_str = &t[1..close];
         let mut arg_types = Vec::new();
         for arg in split_top_level_entries(args_str, &[',']) {
-            let arg_ty = match find_top_level_char(&arg, ':') {
-                Some(colon) => arg[colon + 1..].trim(),
-                None => arg.trim(),
+            let arg_clean = arg.trim().trim_start_matches("...");
+            let (arg_ty, arg_opt) = match find_top_level_char(arg_clean, ':') {
+                Some(colon) => {
+                    let pname = arg_clean[..colon].trim();
+                    (arg_clean[colon + 1..].trim(), pname.ends_with('?'))
+                }
+                None => (arg_clean, false),
             };
-            arg_types.push(map_ts_type_core(arg_ty)?);
+            let mapped = ts_type_to_vox_with_aliases(arg_ty, arg_opt, aliases)?;
+            arg_types.push(mapped);
         }
-        let ret = map_ts_type_core(arrow_rest.trim())?;
+        let ret = map_ts_type_with_aliases(arrow_rest.trim(), aliases)?;
         return Ok(format!("fn({}) to {ret}", arg_types.join(", ")));
     }
-    // Top-level union with null/undefined -> `Option[T]`
+    // Top-level union (`T | null`, string/number/boolean literal unions, homogeneous element unions)
     let union_parts = split_top_level_entries(t, &['|']);
     if union_parts.len() > 1 {
+        for arm in &union_parts {
+            let trimmed_arm = strip_wrapping_parens(arm);
+            if trimmed_arm == "any" || trimmed_arm == "unknown" {
+                return Err(format!(
+                    "`{trimmed_arm}` is forbidden inside union `{t}`; provide a concrete type"
+                ));
+            }
+        }
+        let total_arms = union_parts.len();
         let non_null: Vec<String> = union_parts
             .into_iter()
             .filter(|p| {
-                let p = p.trim();
+                let p = strip_wrapping_parens(p);
                 p != "undefined" && p != "null"
             })
             .collect();
-        if non_null.len() == 1 {
-            let mapped = map_ts_type_core(&non_null[0])?;
-            return Ok(if mapped.starts_with("Option[") {
-                mapped
+        let had_nullish = non_null.len() < total_arms;
+        let wrap_opt = |ty: String| -> String {
+            if had_nullish && ty != "Unit" && !ty.starts_with("Option[") {
+                format!("Option[{ty}]")
             } else {
-                format!("Option[{mapped}]")
-            });
+                ty
+            }
+        };
+        if non_null.is_empty() {
+            return Ok("Unit".to_string());
         }
-        if non_null.iter().all(|p| {
-            let trimmed = p.trim();
-            trimmed.len() >= 2
-                && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
-                    || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
-        }) {
-            return Ok("str".to_string());
+        if non_null.len() == 1 {
+            let mapped = map_ts_type_with_aliases(&non_null[0], aliases)?;
+            return Ok(wrap_opt(mapped));
+        }
+        if non_null.iter().all(|p| is_ts_string_literal(p)) {
+            return Ok(wrap_opt("str".to_string()));
+        }
+        if non_null.iter().all(|p| is_ts_number_literal(p)) {
+            return Ok(wrap_opt("float".to_string()));
+        }
+        if non_null
+            .iter()
+            .all(|p| matches!(p.trim(), "true" | "false"))
+        {
+            return Ok(wrap_opt("bool".to_string()));
+        }
+        let mapped_arms: Result<Vec<String>, String> = non_null
+            .iter()
+            .map(|p| map_ts_type_with_aliases(p, aliases))
+            .collect();
+        if let Ok(arms) = mapped_arms
+            && let Some(first) = arms.first()
+            && arms.iter().all(|a| a == first)
+        {
+            return Ok(wrap_opt(first.clone()));
         }
         return Err(format!(
             "complex TypeScript union `{t}` requires a named Vox `type` ADT"
         ));
     }
+    // Top-level intersection (`Props & RefAttributes<HTMLInputElement>`)
+    let intersection_parts = split_top_level_entries(t, &['&']);
+    if intersection_parts.len() > 1 {
+        let mut kept = Vec::new();
+        for arm in &intersection_parts {
+            if is_ref_attributes_expr(arm, aliases)? {
+                continue;
+            }
+            kept.push(arm.as_str());
+        }
+        if kept.is_empty() {
+            return Ok("Unit".to_string());
+        }
+        if kept.len() == 1 {
+            return map_ts_type_with_aliases(kept[0], aliases);
+        }
+        return Err(format!(
+            "inline intersection type `{t}` requires a named `interface` or `type` record"
+        ));
+    }
     // Array suffixes `T[]`
     if let Some(elem) = t.strip_suffix("[]") {
-        let mapped = map_ts_type_core(elem)?;
+        let mapped = map_ts_type_with_aliases(elem, aliases)?;
         return Ok(format!("list[{mapped}]"));
     }
-    // Generic wrappers `Array<T>`, `Promise<T>`, `Record<K, V>`
+    // Generic wrappers & React 19 utility types
     if let Some(lt) = find_top_level_char(t, '<')
         && t.ends_with('>')
     {
@@ -1004,22 +1833,100 @@ fn map_ts_type_core(ts: &str) -> Result<String, String> {
         let inner = &t[lt + 1..t.len() - 1];
         let args = split_top_level_entries(inner, &[',']);
         match base {
-            "Array" | "ReadonlyArray" if args.len() == 1 => {
-                let mapped = map_ts_type_core(&args[0])?;
+            "Array" | "ReadonlyArray" | "Set" | "ReadonlySet" if args.len() == 1 => {
+                let mapped = map_ts_type_with_aliases(&args[0], aliases)?;
                 return Ok(format!("list[{mapped}]"));
             }
             "Promise" if args.len() == 1 => {
-                return map_ts_type_core(&args[0]);
+                return map_ts_type_with_aliases(&args[0], aliases);
             }
-            "Record" if args.len() == 2 => {
-                let k = map_ts_type_core(&args[0])?;
-                let v = map_ts_type_core(&args[1])?;
+            "Record" | "Map" | "ReadonlyMap" if args.len() == 2 => {
+                let k = map_ts_type_with_aliases(&args[0], aliases)?;
+                let v = map_ts_type_with_aliases(&args[1], aliases)?;
                 return Ok(format!("Map[{k}, {v}]"));
             }
-            "Snippet" => return Ok("Element".to_string()),
+            "PropsWithChildren" | "React.PropsWithChildren" => {
+                if args.is_empty() {
+                    return Ok("Unit".to_string());
+                }
+                if args.len() == 1 {
+                    return map_ts_type_with_aliases(&args[0], aliases);
+                }
+            }
+            "Readonly" | "Partial" | "Required" | "NonNullable" if args.len() == 1 => {
+                return map_ts_type_with_aliases(&args[0], aliases);
+            }
+            "Pick" | "Omit" if args.len() == 2 => {
+                let _ = extract_string_literal_keys(&args[1])?;
+                return map_ts_type_with_aliases(&args[0], aliases);
+            }
+            "FC"
+            | "React.FC"
+            | "FunctionComponent"
+            | "React.FunctionComponent"
+            | "ComponentType"
+            | "React.ComponentType" => {
+                if args.is_empty()
+                    || args[0].trim() == "{}"
+                    || args[0].trim() == "Record<string, never>"
+                {
+                    return Ok("fn() to Element".to_string());
+                }
+                if args.len() == 1 {
+                    let props_ty = map_ts_type_with_aliases(&args[0], aliases)?;
+                    return if props_ty == "Unit" {
+                        Ok("fn() to Element".to_string())
+                    } else {
+                        Ok(format!("fn({props_ty}) to Element"))
+                    };
+                }
+            }
+            "MemoExoticComponent"
+            | "React.MemoExoticComponent"
+            | "NamedExoticComponent"
+            | "React.NamedExoticComponent"
+                if args.len() == 1 =>
+            {
+                let inner_ty = map_ts_type_with_aliases(&args[0], aliases)?;
+                return if inner_ty.starts_with("fn(") {
+                    Ok(inner_ty)
+                } else if inner_ty == "Unit" {
+                    Ok("fn() to Element".to_string())
+                } else {
+                    Ok(format!("fn({inner_ty}) to Element"))
+                };
+            }
+            "ForwardRefExoticComponent" | "React.ForwardRefExoticComponent" if args.len() == 1 => {
+                let inner_ty = map_ts_type_with_aliases(&args[0], aliases)?;
+                return if inner_ty.starts_with("fn(") {
+                    Ok(inner_ty)
+                } else if inner_ty == "Unit" {
+                    Ok("fn() to Element".to_string())
+                } else {
+                    Ok(format!("fn({inner_ty}) to Element"))
+                };
+            }
+            "RefAttributes"
+            | "React.RefAttributes"
+            | "ClassAttributes"
+            | "React.ClassAttributes"
+                if args.len() == 1 =>
+            {
+                let _ = map_ts_type_with_aliases(&args[0], aliases)?;
+                return Ok("Unit".to_string());
+            }
+            "ReactElement" | "React.ReactElement" | "JSX.Element" | "React.JSX.Element"
+            | "Snippet" => {
+                for a in &args {
+                    let _ = map_ts_type_with_aliases(a, aliases)?;
+                }
+                return Ok("Element".to_string());
+            }
             other if is_valid_qualified_type_name(other) => {
-                let mapped: Result<Vec<String>, String> =
-                    args.iter().map(|a| map_ts_type_core(a)).collect();
+                let mapped: Result<Vec<String>, String> = args
+                    .iter()
+                    .map(|a| map_ts_type_with_aliases(a, aliases))
+                    .collect();
                 return Ok(format!("{other}[{}]", mapped?.join(", ")));
             }
             other => {
@@ -1031,22 +1938,30 @@ fn map_ts_type_core(ts: &str) -> Result<String, String> {
         "string" => Ok("str".to_string()),
         "number" => Ok("float".to_string()),
         "bigint" => Ok("int".to_string()),
-        "boolean" => Ok("bool".to_string()),
+        "boolean" | "true" | "false" => Ok("bool".to_string()),
         "void" | "undefined" | "null" => Ok("Unit".to_string()),
-        "ReactNode" | "React.ReactNode" | "JSX.Element" | "ReactElement" | "Snippet" => {
-            Ok("Element".to_string())
+        "ReactNode" | "React.ReactNode" | "JSX.Element" | "React.JSX.Element" | "ReactElement"
+        | "React.ReactElement" | "Snippet" => Ok("Element".to_string()),
+        "FC"
+        | "React.FC"
+        | "FunctionComponent"
+        | "React.FunctionComponent"
+        | "ComponentType"
+        | "React.ComponentType" => Ok("fn() to Element".to_string()),
+        literal if is_ts_string_literal(literal) => Ok("str".to_string()),
+        num_lit if is_ts_number_literal(num_lit) => Ok("float".to_string()),
+        other => {
+            if let Some(aliased) = aliases.get(other) {
+                return Ok(aliased.clone());
+            }
+            if is_valid_qualified_type_name(other) {
+                Ok(other.to_string())
+            } else {
+                Err(format!(
+                    "unsupported TypeScript type `{other}`; declare a named `interface` or `type` record"
+                ))
+            }
         }
-        literal
-            if literal.len() >= 2
-                && ((literal.starts_with('"') && literal.ends_with('"'))
-                    || (literal.starts_with('\'') && literal.ends_with('\''))) =>
-        {
-            Ok("str".to_string())
-        }
-        other if is_valid_qualified_type_name(other) => Ok(other.to_string()),
-        other => Err(format!(
-            "unsupported TypeScript type `{other}`; declare a named `interface` or `type` record"
-        )),
     }
 }
 
@@ -1257,6 +2172,150 @@ export function leakMeta(id: string): { payload: any } {
                 .iter()
                 .any(|e| e.code == "vox/import-types/untyped-return"),
             "expected untyped-return error, got: {err_ret:#?}"
+        );
+    }
+
+    #[test]
+    fn unwraps_react19_utility_types_literal_unions_and_callbacks_with_zero_any() {
+        assert_eq!(
+            map_ts_type_to_vox("PropsWithChildren<CardConfig>").expect("PropsWithChildren"),
+            "CardConfig"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("React.PropsWithChildren<Readonly<CardConfig>>")
+                .expect("React.PropsWithChildren"),
+            "CardConfig"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("Partial<Required<CardConfig>>").expect("Partial/Required"),
+            "CardConfig"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("Pick<CardConfig, 'id' | 'title'>").expect("Pick"),
+            "CardConfig"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("Omit<CardConfig, 'internal'>").expect("Omit"),
+            "CardConfig"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("FC<CardConfig>").expect("FC"),
+            "fn(CardConfig) to Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("React.FunctionComponent<CardConfig>")
+                .expect("React.FunctionComponent"),
+            "fn(CardConfig) to Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("MemoExoticComponent<FC<CardConfig>>").expect("MemoExoticComponent"),
+            "fn(CardConfig) to Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox(
+                "ForwardRefExoticComponent<CardConfig & RefAttributes<HTMLDivElement>>"
+            )
+            .expect("ForwardRefExoticComponent"),
+            "fn(CardConfig) to Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("ReactNode").expect("ReactNode"),
+            "Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("React.ReactNode").expect("React.ReactNode"),
+            "Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("JSX.Element").expect("JSX.Element"),
+            "Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("React.JSX.Element").expect("React.JSX.Element"),
+            "Element"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("200 | 204 | 404").expect("numeric literal union"),
+            "float"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("'sm' | 'md' | 'lg' | undefined")
+                .expect("nullable string literal union"),
+            "Option[str]"
+        );
+        assert_eq!(
+            map_ts_type_to_vox("(id: string, active?: boolean) => React.JSX.Element")
+                .expect("callback"),
+            "fn(str, Option[bool]) to Element"
+        );
+
+        // Strict zero-any rejection inside every utility wrapper
+        for bad in [
+            "PropsWithChildren<any>",
+            "React.FC<unknown>",
+            "Readonly<any>",
+            "Partial<unknown>",
+            "Omit<CardConfig, any>",
+            "Pick<unknown, 'id'>",
+            "ForwardRefExoticComponent<any>",
+            "CardConfig & RefAttributes<any>",
+            "(arg: unknown) => void",
+            "'ok' | any",
+        ] {
+            let err = map_ts_type_to_vox(bad).expect_err(bad);
+            assert_eq!(err.code, "vox/import-types/forbidden-any");
+        }
+    }
+
+    #[test]
+    fn extracts_react19_fc_memo_forward_ref_and_utility_type_decls() {
+        let dts = r#"
+export type Tone = 'neutral' | 'accent' | 'danger';
+export type Elevation = 0 | 1 | 2 | 3;
+export interface BaseControl {
+    id: string;
+    label: string;
+    tone?: Tone;
+    elevation?: Elevation;
+    secretToken?: string;
+}
+export type CompactControlProps = Pick<BaseControl, 'id' | 'label'>;
+export declare const ActionButton: React.FC<PropsWithChildren<{
+    caption: string;
+    disabled?: boolean;
+    onPress: (code: Elevation) => void;
+}>>;
+export declare const MemoToolbar: MemoExoticComponent<FunctionComponent<Omit<BaseControl, 'secretToken'>>>;
+export declare const TextInput: ForwardRefExoticComponent<PropsWithChildren<BaseControl> & RefAttributes<HTMLInputElement>>;
+"#;
+        let out = extract_types_from_source(dts, "controls.d.ts", Some("@acme/controls"))
+            .expect("React 19 component wrappers must extract cleanly");
+
+        let comp_names: Vec<&str> = out.components.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(
+            comp_names,
+            vec!["CompactControl", "ActionButton", "MemoToolbar", "TextInput"]
+        );
+        assert!(!out.vox_source.contains("any") && !out.vox_source.contains("unknown"));
+        assert!(
+            out.vox_source.contains(
+                "extern component CompactControl(id: str, label: str) = \"@acme/controls\""
+            )
+        );
+        assert!(
+            out.vox_source.contains(
+                "extern component ActionButton(caption: str, disabled: Option[bool], onPress: fn(float) to Unit) = \"@acme/controls\""
+            )
+        );
+        assert!(
+            !out.components
+                .iter()
+                .find(|c| c.name == "MemoToolbar")
+                .expect("MemoToolbar")
+                .props
+                .iter()
+                .any(|p| p.name == "secretToken"),
+            "Omit<BaseControl, 'secretToken'> must strip secretToken from MemoToolbar props"
         );
     }
 }

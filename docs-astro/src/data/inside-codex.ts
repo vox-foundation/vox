@@ -53,7 +53,7 @@ export const codexPillars: CodexPillar[] = [
       '35 blocking VUV v2 checks audit 4-theme contrast, z-layers, and handler wiring (dogfooded across 7 `.vox` Axis decks + `vox import-ui`).',
       '57 auto-exported ISO EBNF, Lark, JSON-Schema, and `XGrammar-2` productions (`vox grammar`) plus 202 typed `VoxDiagram` SVGs.',
     ],
-    crates: ['vox-compiler', 'vox-codegen-svelte', 'vox-tauri-codegen', 'vox-grammar-export', 'vox-diagram'],
+    crates: ['vox-compiler', 'vox-codegen', 'vox-grammar-export', 'vox-diagram'],
     cli: 'vox check examples/golden/svelte_tauri_workbench/workbench.vox',
     proofCode:
       '$ vox check MockPanel.vox\nerror[vox/vuv/hollow-handler]: Interactive event handler has an empty body:\n  wire a state mutation, state_machine transition, or typed endpoint call.\n\n$ vox grammar --format ebnf | head -n 5\n(* EBNF Grammar for Vox 0.6.0 — auto-generated from parser/descent/ *)\n(* 57 production rules — do not hand-edit *)\n(* mod.rs: parse_module, parse_decl *)\nmodule = { decl } ;',

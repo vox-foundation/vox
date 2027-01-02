@@ -71,6 +71,9 @@ pub enum BuildTarget {
     /// stage; mobile apps that need on-device Rust pull it in via the uniffi-bridged
     /// `@vox/runtime-rn` package (see `docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md`).
     Mobile,
+    /// Emit unified Path A (`v14.0-lean`) web bundle: React 19 + Fine-Grained Signals (`vox-signals.ts`),
+    /// `@place(compute)` WASM compute artifacts (when present), and topology-aware TursoDB browser data plane.
+    Web,
 }
 
 impl FromStr for BuildTarget {
@@ -82,6 +85,7 @@ impl FromStr for BuildTarget {
             "server" => Ok(Self::Server),
             "client" => Ok(Self::Client),
             "mobile" | "rn" | "expo" => Ok(Self::Mobile),
+            "web" | "react" => Ok(Self::Web),
             _ => Err(()),
         }
     }
@@ -96,6 +100,7 @@ impl BuildTarget {
             Self::Server => "server",
             Self::Client => "client",
             Self::Mobile => "mobile",
+            Self::Web => "web",
         }
     }
 }
@@ -140,6 +145,7 @@ mod semcov_wave1f_tests {
         assert_eq!(BuildTarget::Server.as_config_str(), "server");
         assert_eq!(BuildTarget::Client.as_config_str(), "client");
         assert_eq!(BuildTarget::Mobile.as_config_str(), "mobile");
+        assert_eq!(BuildTarget::Web.as_config_str(), "web");
     }
 
     #[test]

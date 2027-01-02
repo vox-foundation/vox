@@ -7,8 +7,7 @@ exclude = [
     "crates/vox-cargo-shim",
     # Offline generator with its own standalone manifest (see its Cargo.toml).
     "crates/vox-scientia-jsonschema-codegen",
-    # Source-only: embedded into vox-codegen via #[path] (codegen_ts / codegen_svelte).
-    "crates/vox-codegen-svelte",
+    # Source-only: embedded into vox-codegen via #[path] (codegen_ts).
     "crates/vox-codegen-ts",
     "crates/vox-arch-check/tests/fixtures/missing-desc",
 

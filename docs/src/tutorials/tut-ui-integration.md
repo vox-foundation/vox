@@ -17,7 +17,7 @@ code_anchors:
 # Tutorial: Building UI with VUV view-calls
 
 <!-- kb:summary -->
-Introduces reactive frontend authoring in Vox using the view-call (VUV) syntax inside `component` declarations. Demonstrates typed style keyword arguments, component composition, `.map(...)` iteration and conditionals inside trailing child blocks, `routes` wiring, binding UI events directly to `mutation` handlers with `Id[T]` row identity fields, and `raw_class` escape hatches.
+Introduces reactive frontend authoring in Vox using the view-call (VUV) syntax inside `component` declarations. Demonstrates typed style keyword arguments, component composition, `.map(...)` iteration and conditionals inside trailing child blocks, `routes` wiring, binding UI events directly to `mutation` handlers with `Id[T]` row identity fields, `raw_class` escape hatches, and building unified React 19 plus Fine-Grained Signals (`--target=web`) apps for Axum or Tauri 2 desktop targets.
 <!-- /kb:summary -->
 
 > [!NOTE]
@@ -171,17 +171,17 @@ For escapes, use `raw_class="…"` to drop in Tailwind utilities verbatim. Use s
 
 ## 7. Building for web or desktop
 
-Run `vox build` to emit either React 19 + Axum or Svelte 5 runes + Tauri 2 desktop IPC (running all 35 VUV v2 WebIR checks first):
+Run `vox build` to emit unified React 19 + Fine-Grained Signals (`--target=web`) with either Axum or Tauri 2 desktop IPC (running all 35 VUV v2 WebIR checks first):
 
 ```bash
-# Default React 19 + Axum full-stack build:
-vox build app.vox -o dist/web
+# Default React 19 + Fine-Grained Signals + Axum full-stack build:
+vox build app.vox --target=web -o dist/web
 
-# Svelte 5 runes + Tauri 2 native desktop build:
-vox build app.vox --target svelte-ts --backend rust-tauri -o dist/desktop
+# React 19 + Fine-Grained Signals + Tauri 2 native desktop build:
+vox build app.vox --target=web --backend=rust-tauri -o dist/desktop
 ```
 
-For `@uses(...)` Tauri 2 capability ACL projection, `@live` `Stream[T]` `Channel<T>` bindings, and the 30-primitive VUV v2 reference, see [How to author Vox views](../how-to/how-to-author-views.md#capability-scoped-desktop-ipc--svelte-5-runes-projection-v114) and [`examples/golden/svelte_tauri_workbench/workbench.vox`](../../../examples/golden/svelte_tauri_workbench/workbench.vox).
+For `@uses(...)` Tauri 2 capability ACL projection, `@live` `Stream[T]` `Channel<T>` bindings, and the 30-primitive VUV v2 reference, see [How to author Vox views](../how-to/how-to-author-views.md#capability-scoped-desktop-ipc--react-19-signals-projection-v140) and [`examples/golden/svelte_tauri_workbench/workbench.vox`](../../../examples/golden/svelte_tauri_workbench/workbench.vox).
 
 ---
 

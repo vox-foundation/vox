@@ -444,25 +444,30 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO checkpoint_blobs \
-                     (repository_id, op_id_lo, op_id_hi, blake3, payload, created_at_ms) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        repository_id.as_str(),
-                        op_id_lo as i64,
-                        op_id_hi as i64,
-                        blake3_hex.as_str(),
-                        payload.as_slice(),
-                        created_at_ms,
-                    ],
-                )
-                .await?;
-                let mut rows = conn.query("SELECT last_insert_rowid()", ()).await?;
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO checkpoint_blobs \
+                         (repository_id, op_id_lo, op_id_hi, blake3, payload, created_at_ms) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+                         RETURNING id",
+                        params![
+                            repository_id.as_str(),
+                            op_id_lo as i64,
+                            op_id_hi as i64,
+                            blake3_hex.as_str(),
+                            payload.as_slice(),
+                            created_at_ms,
+                        ],
+                    )
+                    .await?;
                 let id: i64 = rows
                     .next()
                     .await?
-                    .ok_or_else(|| StoreError::Db("last_insert_rowid returned no row".into()))?
+                    .ok_or_else(|| {
+                        StoreError::Db(
+                            "checkpoint_blobs: INSERT ... RETURNING id returned no row".into(),
+                        )
+                    })?
                     .get(0)
                     .map_err(|e| StoreError::Db(e.to_string()))?;
                 Ok::<u64, StoreError>(id as u64)

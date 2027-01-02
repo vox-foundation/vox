@@ -39,22 +39,32 @@ pub async fn add_entry(
 
     breaker
         .call(|| async move {
-            conn.execute(
-                "INSERT INTO history_entries (repo_id, kind, text, redacted_text, created_at, pinned, source, token_estimate)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                params![
-                    repo_id.as_str(),
-                    kind.as_str(),
-                    text.as_str(),
-                    redacted_text.as_str(),
-                    created_at,
-                    0i64, // pinned = false
-                    source.as_str(),
-                    0i64, // token_estimate = 0 (placeholder)
-                ],
-            )
-            .await?;
-            let id = conn.last_insert_rowid();
+            let mut rows = conn
+                .query(
+                    "INSERT INTO history_entries (repo_id, kind, text, redacted_text, created_at, pinned, source, token_estimate)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                 RETURNING id",
+                    params![
+                        repo_id.as_str(),
+                        kind.as_str(),
+                        text.as_str(),
+                        redacted_text.as_str(),
+                        created_at,
+                        0i64, // pinned = false
+                        source.as_str(),
+                        0i64, // token_estimate = 0 (placeholder)
+                    ],
+                )
+                .await?;
+            let id: i64 = rows
+                .next()
+                .await?
+                .ok_or_else(|| {
+                    StoreError::Db(
+                        "history_entries: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?
+                .get(0)?;
 
             // Auto-evict with default caps
             let default_caps = HistoryCaps::default();

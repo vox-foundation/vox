@@ -49,15 +49,14 @@ pub struct UnsupportedCell {
     pub message: String,
 }
 
-/// A row of the matrix: the support state for one feature across all five targets,
-/// in [`Target::ALL`] order (`Interpreter`, `RustAxum`, `RustTauri`, `TypeScript`, `SvelteTs`).
+/// A row of the matrix: the support state for one feature across all four targets,
+/// in [`Target::ALL`] order (`Interpreter`, `RustAxum`, `RustTauri`, `TypeScript`).
 #[derive(Debug, Clone, Copy)]
 struct Row {
     interpreter: Support,
     rust_axum: Support,
     rust_tauri: Support,
     typescript: Support,
-    svelte_ts: Support,
 }
 
 impl Row {
@@ -67,7 +66,6 @@ impl Row {
             Target::RustAxum => self.rust_axum,
             Target::RustTauri => self.rust_tauri,
             Target::TypeScript => self.typescript,
-            Target::SvelteTs => self.svelte_ts,
         }
     }
 }
@@ -79,7 +77,6 @@ const fn all_targets() -> Row {
         rust_axum: Support::Implemented,
         rust_tauri: Support::Implemented,
         typescript: Support::Implemented,
-        svelte_ts: Support::Implemented,
     }
 }
 
@@ -90,7 +87,6 @@ const fn unverified() -> Row {
         rust_axum: Support::Unverified,
         rust_tauri: Support::Unverified,
         typescript: Support::Unverified,
-        svelte_ts: Support::Unverified,
     }
 }
 
@@ -124,14 +120,13 @@ const fn is_ladder_proven_decorator(d: DecoratorFeature) -> bool {
     )
 }
 
-/// Implemented only by frontend emitters (TypeScript & SvelteTs); unsupported elsewhere.
+/// Implemented only by the unified frontend emitter (`Target::TypeScript` / `--target=web`); unsupported elsewhere.
 const fn frontend_only(code: &'static str) -> Row {
     Row {
         interpreter: Support::Unsupported(code),
         rust_axum: Support::Unsupported(code),
         rust_tauri: Support::Unsupported(code),
         typescript: Support::Implemented,
-        svelte_ts: Support::Implemented,
     }
 }
 
@@ -142,7 +137,6 @@ const fn backend_only(code: &'static str) -> Row {
         rust_axum: Support::Implemented,
         rust_tauri: Support::Implemented,
         typescript: Support::Unsupported(code),
-        svelte_ts: Support::Unsupported(code),
     }
 }
 
@@ -153,7 +147,6 @@ const fn none_yet(code: &'static str) -> Row {
         rust_axum: Support::Unsupported(code),
         rust_tauri: Support::Unsupported(code),
         typescript: Support::Unsupported(code),
-        svelte_ts: Support::Unsupported(code),
     }
 }
 
@@ -594,7 +587,6 @@ fn decorator_row(d: DecoratorFeature) -> Row {
             rust_axum: Support::Implemented,
             rust_tauri: Support::Implemented,
             typescript: Support::Unsupported(codes::DECORATOR_SCHEDULED_TARGET_UNSUPPORTED),
-            svelte_ts: Support::Unsupported(codes::DECORATOR_SCHEDULED_TARGET_UNSUPPORTED),
         },
 
         // `@webhook`: `webhook: None` is hardcoded on every Rust route struct in
@@ -607,7 +599,6 @@ fn decorator_row(d: DecoratorFeature) -> Row {
             rust_axum: Support::Unsupported(codes::DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED),
             rust_tauri: Support::Unsupported(codes::DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED),
             typescript: Support::Unverified,
-            svelte_ts: Support::Unverified,
         },
 
         d if is_ladder_proven_decorator(d) => all_targets(),

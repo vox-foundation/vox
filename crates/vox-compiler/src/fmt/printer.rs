@@ -294,6 +294,30 @@ impl Printer {
     }
 
     fn print_reactive_component(&mut self, r: &ReactiveComponentDecl) {
+        if r.vuv_audited {
+            self.write_indent();
+            self.out.push_str("@vuv_audited");
+            if r.intrinsic_min_w.is_some() || r.intrinsic_min_h.is_some() {
+                self.out.push('(');
+                let mut first = true;
+                if let Some(w) = &r.intrinsic_min_w {
+                    self.out.push_str("intrinsic_min_w=\"");
+                    self.out.push_str(w);
+                    self.out.push('"');
+                    first = false;
+                }
+                if let Some(h) = &r.intrinsic_min_h {
+                    if !first {
+                        self.out.push_str(", ");
+                    }
+                    self.out.push_str("intrinsic_min_h=\"");
+                    self.out.push_str(h);
+                    self.out.push('"');
+                }
+                self.out.push(')');
+            }
+            self.out.push('\n');
+        }
         self.write_indent();
         if r.extern_module.is_some() {
             self.out.push_str("extern ");
@@ -312,7 +336,27 @@ impl Printer {
             }
         }
         if let Some(module) = &r.extern_module {
-            self.out.push_str(") = \"");
+            self.out.push(')');
+            if !r.vuv_audited && (r.intrinsic_min_w.is_some() || r.intrinsic_min_h.is_some()) {
+                self.out.push_str(" with (");
+                let mut first = true;
+                if let Some(w) = &r.intrinsic_min_w {
+                    self.out.push_str("intrinsic_min_w=\"");
+                    self.out.push_str(w);
+                    self.out.push('"');
+                    first = false;
+                }
+                if let Some(h) = &r.intrinsic_min_h {
+                    if !first {
+                        self.out.push_str(", ");
+                    }
+                    self.out.push_str("intrinsic_min_h=\"");
+                    self.out.push_str(h);
+                    self.out.push('"');
+                }
+                self.out.push(')');
+            }
+            self.out.push_str(" = \"");
             self.out.push_str(module);
             self.out.push_str("\"\n\n");
             return;

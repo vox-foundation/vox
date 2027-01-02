@@ -27,18 +27,26 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO research_metrics (session_id, metric_type, metric_value, metadata_json)
-                 VALUES (?1, ?2, ?3, ?4)",
-                    params![
-                        session_id.as_str(),
-                        metric_type.as_str(),
-                        metric_value,
-                        metadata_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO research_metrics (session_id, metric_type, metric_value, metadata_json)
+                     VALUES (?1, ?2, ?3, ?4)
+                     RETURNING id",
+                        params![
+                            session_id.as_str(),
+                            metric_type.as_str(),
+                            metric_value,
+                            metadata_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "research_metrics: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -181,27 +189,35 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO trusted_evidence_bundles
-                     (bundle_key, repository_id, session_key, evidence_json,
-                      contradiction_count, expires_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT(bundle_key) DO UPDATE SET
-                     evidence_json       = excluded.evidence_json,
-                     contradiction_count = excluded.contradiction_count,
-                     expires_at          = excluded.expires_at,
-                     created_at          = datetime('now')",
-                    params![
-                        bundle_key.as_str(),
-                        repository_id.as_str(),
-                        session_key.as_str(),
-                        evidence_json.as_str(),
-                        contradiction_count,
-                        expires_at.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO trusted_evidence_bundles
+                         (bundle_key, repository_id, session_key, evidence_json,
+                          contradiction_count, expires_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT(bundle_key) DO UPDATE SET
+                         evidence_json       = excluded.evidence_json,
+                         contradiction_count = excluded.contradiction_count,
+                         expires_at          = excluded.expires_at,
+                         created_at          = datetime('now')
+                     RETURNING id",
+                        params![
+                            bundle_key.as_str(),
+                            repository_id.as_str(),
+                            session_key.as_str(),
+                            evidence_json.as_str(),
+                            contradiction_count,
+                            expires_at.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "trusted_evidence_bundles: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -549,24 +565,30 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         let row_id = breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT OR REPLACE INTO eval_runs
-                     (run_id, model_path, format_validity, safety_rejection_rate,
-                      quality_proxy, skills_discovered, workflows_discovered, metadata_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        run_id.as_str(),
-                        model_path.as_deref(),
-                        format_validity,
-                        safety_rejection_rate,
-                        quality_proxy,
-                        skills_discovered,
-                        workflows_discovered,
-                        metadata_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT OR REPLACE INTO eval_runs
+                         (run_id, model_path, format_validity, safety_rejection_rate,
+                          quality_proxy, skills_discovered, workflows_discovered, metadata_json)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                     RETURNING id",
+                        params![
+                            run_id.as_str(),
+                            model_path.as_deref(),
+                            format_validity,
+                            safety_rejection_rate,
+                            quality_proxy,
+                            skills_discovered,
+                            workflows_discovered,
+                            metadata_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("eval_runs: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await?;
 
@@ -638,19 +660,37 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT OR IGNORE INTO corpus_snapshots
-                     (fingerprint, generator_version, total_pairs, pair_breakdown_json)
-                 VALUES (?1, ?2, ?3, ?4)",
-                    params![
-                        fingerprint.as_str(),
-                        generator_version.as_str(),
-                        total_pairs,
-                        pair_breakdown_json.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT OR IGNORE INTO corpus_snapshots
+                         (fingerprint, generator_version, total_pairs, pair_breakdown_json)
+                     VALUES (?1, ?2, ?3, ?4)
+                     RETURNING id",
+                        params![
+                            fingerprint.as_str(),
+                            generator_version.as_str(),
+                            total_pairs,
+                            pair_breakdown_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                if let Some(row) = rows.next().await? {
+                    let id: i64 = row.get(0)?;
+                    return Ok::<i64, StoreError>(id);
+                }
+                let mut existing = conn
+                    .query(
+                        "SELECT id FROM corpus_snapshots WHERE fingerprint = ?1 LIMIT 1",
+                        params![fingerprint.as_str()],
+                    )
+                    .await?;
+                let row = existing.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "corpus_snapshots: INSERT OR IGNORE conflict row not found".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

@@ -285,6 +285,9 @@ pub enum Token {
     /// `@layer` — VUV layered-layout tier decorator (GA-26).
     #[token("@layer")]
     AtLayer,
+    /// `@vuv_audited` — VUV v2 extern component box/touch-target audit decorator (Phase 781).
+    #[token("@vuv_audited")]
+    AtVuvAudited,
     /// `@remote` — marks a function for cross-node dispatch via the mesh (P1-T3).
     #[token("@remote")]
     AtRemote,
@@ -659,6 +662,7 @@ impl std::fmt::Display for Token {
             Token::AtOfflineCapable => write!(f, "@offline_capable"),
             Token::AtCollaborative => write!(f, "@collaborative"),
             Token::AtLayer => write!(f, "@layer"),
+            Token::AtVuvAudited => write!(f, "@vuv_audited"),
             Token::AtRemote => write!(f, "@remote"),
             Token::AtInference => write!(f, "@inference"),
             Token::AtTrainingStep => write!(f, "@training_step"),

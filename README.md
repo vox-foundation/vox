@@ -2,7 +2,7 @@
   Maintaining this README & Repository Separation of Concerns (README-SYNC-MAP):
   - Single Source of Ownership across the `vox-foundation` monorepo + private ops repo:
     1. `vox-foundation/vox/README.md` (this file): Language grammar, effect/capability algebra, VUV v2 compile-time UI engine,
-       compiler/interpreter lanes (React 19 + Axum & Svelte 5 + Tauri 2), durable workflows & signed MCP harness,
+       compiler/interpreter lanes (unified React 19 + Signals --target=web, WASM compute, TursoDB, Axum & Tauri 2), durable workflows & signed MCP harness,
        3-layer HippoRAG KB & 7-stage Scientia pipeline, pure-Rust Candle QLoRA + Apple Silicon oMLX lane,
        sandboxed Polars/Arrow stdlib, 5-shell OSC 633 PTY, Clavis/vox-crypto boundaries, and the 60-row status matrix.
     2. `crates/vox-gui/README.md`: Desktop Tauri 2 operator console (Vox Axis, consolidated into the monorepo),
@@ -36,7 +36,7 @@
   <p>
     <a href="https://voxlang.org"><strong>voxlang.org</strong></a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-getting-started/">Quickstart</a> &nbsp;·&nbsp;
-    <a href="https://voxlang.org/tutorials/tut-ui-integration/">UI &amp; Svelte/Tauri</a> &nbsp;·&nbsp;
+    <a href="https://voxlang.org/tutorials/tut-ui-integration/">UI &amp; React/Tauri</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-deep-research-and-scientia/">Research &amp; Scientia</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-knowledgebase-and-openwiki/">KB &amp; OpenWiki</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/reference/ref-syntax/">Syntax</a> &nbsp;·&nbsp;
@@ -69,9 +69,9 @@
 Prefer stepping through live compiler outputs and desktop captures interactively? [voxlang.org](https://voxlang.org) mounts the 6-target compiler inspector, the `BLAKE3`-verified **Vox Axis** workbench tour, the live **Pass-1 / Pass-2 CV wipe loupe**, and the 6-tablet **Roman Codex**.
 
 <div align="center">
-  <img src="docs/src/assets/vox_language_suite_tour.webp" alt="Five-stop guided tour of the Vox suite (6.5s per stop): (1) Syntax-K and VUV v2 35-check UI guard, (2) React 19 + Axum and Svelte 5 + Tauri 2 targets, (3) Clutch 3-stage CV visual self-repair, (4) 3-layer HippoRAG KB and 7-stage Scientia, and (5) multi-turn compiler repair benchmark plus pure-Rust MENS and oMLX" width="94%" />
+  <img src="docs/src/assets/vox_language_suite_tour.webp" alt="Five-stop guided tour of the Vox suite (6.5s per stop): (1) Syntax-K and VUV v2 35-check UI guard, (2) unified React 19 + Signals (--target=web), WASM Compute, TursoDB, and Tauri 2 targets, (3) Clutch 3-stage CV visual self-repair, (4) 3-layer HippoRAG KB and 7-stage Scientia, and (5) multi-turn compiler repair benchmark plus pure-Rust MENS and oMLX" width="94%" />
   <p>
-    <em>Five paced stops (<code>6.5s–7.5s</code> each): <code>Syntax-K</code> &amp; VUV v2 compile-time checks → React/Axum &amp; Svelte 5/Tauri 2 codegen → <code>$0</code> Stage-1 CV visual self-repair → HippoRAG KB &amp; 7-stage Scientia → paired McNemar benchmark &amp; pure-Rust MENS / <code>oMLX</code>.</em>
+    <em>Five paced stops (<code>6.5s–7.5s</code> each): <code>Syntax-K</code> &amp; VUV v2 compile-time checks → React 19 + Signals (<code>--target=web</code>) &amp; Tauri 2 codegen → <code>$0</code> Stage-1 CV visual self-repair → HippoRAG KB &amp; 7-stage Scientia → paired McNemar benchmark &amp; pure-Rust MENS / <code>oMLX</code>.</em>
   </p>
 </div>
 
@@ -134,13 +134,13 @@ fn main() {
 ```
 
 <div align="center">
-  <img src="docs/src/assets/vox_two_lanes_architecture.webp" alt="One checked Vox compiler pipeline feeding Lane 1 (vox run --interp --caps instant sandbox) and Lane 2 (vox build native React 19 + Axum or Svelte 5 + Tauri 2)" width="92%" />
+  <img src="docs/src/assets/vox_two_lanes_architecture.webp" alt="One checked Vox compiler pipeline feeding Lane 1 (vox run --interp --caps instant sandbox) and Lane 2 (vox build unified React 19 + Signals --target=web, WASM Compute, TursoDB, Axum & Tauri 2)" width="92%" />
 </div>
 
 | Lane | CLI Entrypoint | Security & Runtime Model | Primary Use |
 |:---|:---|:---|:---|
 | **1. Capability Sandbox** | `vox run --interp --caps deterministic file.vox` | In-memory AST evaluator + embedded `VoxDb v100` + explicit `PURE` vs. `GATED` `CapabilitySet` grants (`canonicalize`d `fs:ro`/`fs:rw` roots) + counting allocator (`--max-memory`)[^3]. Zero Cargo startup. | Repo automation (`scripts/*.vox`), inner-loop verification, and stateless `eval.voxlang.org/v1/eval`. |
-| **2. Native Projection** | `vox build file.vox -o dist`<br/>`vox build --target=svelte-ts --backend=rust-tauri` | Lowers `ProjectionBundle` to SQLite/Turso DDL, **Rust/Axum** or **Tauri 2 `Channel<T>` + `@uses` capability ACLs**, **React 19 TSX** or **Svelte 5 Runes** (`$state`/`$derived`/`$props`), typed TS client, and signed MCP schemas[^1][^15]. | Deployed web apps, native desktop workbenches, and brownfield UI lifts (`vox import-ui`, `vox import-types`). |
+| **2. Native Projection** | `vox build file.vox -o dist`<br/>`vox build --target=web --backend=rust-tauri` | Lowers `ProjectionBundle` to unified **TursoDB** (native `GuardedConnection` + `INSERT ... RETURNING`; browser `local-first` OPFS/IDB, `client-server` zero-WASM, `ephemeral`), **Rust/Axum** or **Tauri 2 `Channel<T>` + `@uses` capability ACLs**, **React 19 + Fine-Grained Signals** (`vox-signals.ts`, `3,033 B` gzipped), optional `@place(compute)` WASM compute, typed TS client, and signed MCP schemas[^1][^15]. | Deployed web apps, native desktop workbenches, and brownfield UI lifts (`vox import-ui`, `vox import-types`). |
 
 ---
 
@@ -150,7 +150,7 @@ The `crates/` tree comprises **142 directories**: **134 Rust Cargo crates** orga
 
 | Architectural Pillar | Core Mechanisms & Guarantees | Primary Commands & Key Crates |
 |:---|:---|:---|
-| **A. Language, Capability Algebra, VUV v2 & Grammar (`L0`–`L1`)** | 57-rule parser, HM + `@pure`/`@uses` capability typechecker[^1][^2] → Tauri 2 `capabilities/default.json` ACLs, `--caps` sandbox + counting allocator[^3], `Option`/`Result`/phantom `Id[T]`, **`-63.7%` `Syntax-K`** compression (`TOK-01`), **35-check WebIR VUV v2** across 30 UI primitives (`7` dogfooded Vox Axis `.vox` decks), brownfield TSX/Svelte lifters, 57-rule ISO EBNF / JSON-Schema / `XGrammar-2` export (mitigating GBNF recursion limits such as `CVE-2026-2069`), and **`202` `VoxDiagram` SVGs** (`#![forbid(unsafe_code)]`). | `vox check`, `vox run`, `vox build`, `vox import-ui`, `vox import-types`, `vox grammar`, `vox diagram` (`vox-ast`, `vox-compiler`, `vox-codegen`, `vox-codegen`, `vox-codegen`, `vox-grammar-export`, `vox-diagram`) |
+| **A. Language, Capability Algebra, VUV v2 & Grammar (`L0`–`L1`)** | 57-rule parser, HM + `@pure`/`@uses` capability typechecker[^1][^2] → Tauri 2 `capabilities/default.json` ACLs, `--caps` sandbox + counting allocator[^3], `Option`/`Result`/phantom `Id[T]`, **`-63.7%` `Syntax-K`** compression (`TOK-01`), **35-check WebIR VUV v2** across 30 UI primitives (`7` dogfooded Vox Axis `.vox` decks), unified `--target=web` React 19 + `vox-signals.ts` (`3,033 B` gz) + `@place(compute)` WASM compute + 3-topology TursoDB, brownfield TSX/Svelte lifters, 57-rule ISO EBNF / JSON-Schema / `XGrammar-2` export (mitigating GBNF recursion limits such as `CVE-2026-2069`), and **`202` `VoxDiagram` SVGs** (`#![forbid(unsafe_code)]`). | `vox check`, `vox run`, `vox build`, `vox import-ui`, `vox import-types`, `vox grammar`, `vox diagram` (`vox-ast`, `vox-compiler`, `vox-codegen`, `vox-grammar-export`, `vox-diagram`) |
 | **B. Durable Workflows, Concilium Swarms & Signed Harness (`L0`–`L4`)** | `VoxDbTracker` ordinal activity replay (`workflow_activity_log`, `ADR-019` / `ADR-021`)[^4], stateful actors (`vox-actor-runtime`), `CausalSwarmStamp` (`#seq` + W3C `traceparent` + `0 tok/s` parked wakeups) & Iroh QUIC Populi mesh (`ADR-047`), SQLite hopper TTL resource leases (`ADR-025`)[^5], **`BLAKE3/HMAC` tool receipts** (`ADR-029`, `vox_verify_task_claims`), **`1,444` catalog ops / `424` MCP tools**[^6] (`DEFAULT_RANKED_MAX_TOOLS = 20` per turn), **3-breakpoint ephemeral KV prompt caching**, and 3-stage Clutch CV self-repair (`<= 250`-token Stage-1 DOM/Axe digests). | `vox mcp`, `vox serve`, `vox chat`, `vox harness eval`, `vox explain`, `vox plan` (`vox-workflow-runtime`, `vox-orchestrator`, `vox-orchestrator-mcp`, `vox-orchestrator-queue`, `vox-llm-egress`, `vox-mesh-transport`) |
 | **C. 3-Layer HippoRAG KB, 7-Language `vox graph` & OpenWiki (`L0`–`L3`)** | 3 federated shards (`docs/src/`, `~/.vox/library/`, plus zero-footprint `--read-only` mounts; `docs/wiki/` back-compat for external repos) under `VoxDb v100`, 4-leg RRF fusing Tantivy 0.22 BM25 + vectors + cross-edges + **HippoRAG Personalized PageRank & Leiden clustering**[^8][^13], **4 fail-closed trust tiers** (`Untrusted`..`SystemVerified`), polyglot **7-language `vox graph`** (`404` federated nodes, `8` cross-repo edges across Rust, `.vox`, TS/JS, Python, Go, SQL, Markdown), and 2-tier AST self-healing 5-layer OpenWiki (`openwiki:auto` fences). | `vox repo init --read-only`, `vox kb`, `vox graph`, `vox ci wiki-sync --polyglot --heal`, `vox audit docs --check-drift` (`vox-db`, `vox-search`, `vox-graph-reader`, `vox-kb-facets`, `vox-doc-pipeline`) |
 | **D. Socrates Epistemic Continuum → 7-Stage `arXiv` Scientia (`L2`–`L3`)** | 4 statistical archetypes + Live KB Prior-Art Preflight, `Off \| Auto \| Fast \| Deep` lanes across `General`/`CodeGen`/`Scholarly`/`Shopping` with Corrective RAG & `+1 Wave` steering, **Socrates 3-tier NLI** (`Supported`, `Contradicted`, `Abstained`) + Anti-Ouroboros synthetic-citation taint gate (`ADR-005`), and **7-stage `arXiv.org` Scientia** lifecycle with `SHA3-256` content-bound dual-reviewer `ApprovalToken`s, Nanopublication Trusty URIs, and zero-stub LaTeX `.tar.gz` bundles (`ADR-011`)[^9][^14]. | `vox research probe`, `vox research run`, `vox scientia publication-prepare`, `vox scientia publication-preflight`, `vox scientia publication-arxiv-bundle` (`vox-scientia`, `vox-publisher`, `vox-research-shim`) |
@@ -178,7 +178,7 @@ The `crates/` tree comprises **142 directories**: **134 Rust Cargo crates** orga
 
 | Bet | Engineering Cost & Operational Constraint |
 |:---|:---|
-| **Two verified codegen stacks** (React 19 + Axum & Svelte 5 + Tauri 2 over SQLite/Turso) | **Framework boundary.** Teams requiring Django, Spring, Go, or Vue cannot swap the generated target stack; brownfield UI components integrate via `extern component` (`vox import-types`) or `vox import-ui`. |
+| **Unified web + desktop stack** (React 19 + Signals `--target=web`, WASM compute, & Tauri 2 over unified TursoDB) | **Framework boundary.** Teams requiring Django, Spring, Go, or Vue cannot swap the generated target stack; brownfield React/NPM components integrate via `extern component` (`vox import-types`) or `vox import-ui`. |
 | **Mandatory `Option[T]`, `Result[T]`, `Id[T]` & 35 VUV v2 checks** | **Upfront ceremony.** Every fallible DB/tool call and interactive UI handler must be wired and type-checked before `vox check` or `vox build` emits a byte. |
 | **Dual execution lanes** (`vox run --interp` vs. `vox build`) | **Conformance & checkout requirement.** Interpreter vs. compiled Rust parity requires continuous conformance tests, and compiling emitted Rust servers outside this repo still needs `VOX_REPO_ROOT`. |
 | **4-tier RAG quarantine & digest-bound `ApprovalToken`s** | **Deliberate promotion friction.** External scrapes stay `Untrusted` in `kb_findings` until they pass Socrates NLI review or explicit operator-scoped `Index Now`. |
@@ -204,14 +204,14 @@ Verification pass: **2026-12-09** across **134 Rust crates** (`L0`–`L5`) and *
 |:---|:---|:---|:---|
 | Parser, type checker & VUV v2 (`vox check`) | Working | 2026-12-09 | 57-rule parser, HM + `@pure`/`@uses` capability typechecker, `@ai(structured_output = T)` JSON-Schema emission, **`-63.7%` `Syntax-K` token surface**, and **35-check WebIR VUV v2 UI validator** across 30 primitives (4-theme WCAG palette, layer/z-index, `900×600`/`375×812` intrinsic layout, `>=44pt` touch targets, handler/IPC totality, `>=11px` typography). |
 | Interpreter & sandbox (`vox run`, `--interp`, `--caps`) | Working | 2026-12-09 | Evaluates scripts and modules in memory under explicit `PURE` vs. `GATED` `CapabilitySet` grants (`canonicalize`d `fs:ro`/`fs:rw` roots, `--caps deterministic`) + counting allocator (`--max-memory`); powers `scripts/*.vox` and `eval.voxlang.org/v1/eval`. |
-| Full-stack & Svelte/Tauri codegen (`vox build`) | Prototype | 2026-12-09 | Dual frontend/backend projection via `ProjectionBundle`: emits **React 19 / TSX + Rust/Axum** or **Svelte 5 runes (`.svelte` / `.svelte.ts`, zero Svelte 4 syntax) + Tauri 2 typed `Channel<T>` IPC & `@uses`-derived `capabilities/default.json` ACLs** (`--target=svelte-ts --backend=rust-tauri`), plus SQLite/Turso DDL. External Rust server builds still require `VOX_REPO_ROOT`. |
+| Full-stack web & Tauri codegen (`vox build`) | Prototype | 2027-01-02 | Path A (`v14.0-lean`) unified projection via `ProjectionBundle` (legacy Svelte codegen target retired): emits **React 19 + Fine-Grained Signals (`vox-signals.ts`, `3,033 B` gzipped)**, optional `@place(compute)` WASM compute (`0` files when absent), **unified TursoDB** (native `GuardedConnection` + `0` prod `last_insert_rowid` sites; browser `local-first`/`client-server`/`ephemeral`), and **Tauri 2 typed `Channel<T>` IPC & `@uses`-derived `capabilities/default.json` ACLs** (`--target=web --backend=rust-tauri`). External Rust server builds still require `VOX_REPO_ROOT`. |
 | OpenAPI, client & brownfield UI import (`vox emit`, `import-ui`, `import-types`) | Prototype | 2026-12-09 | `vox emit client` emits `vox-client.ts` & OpenAPI 3.1; **`vox import-types`** extracts `.d.ts`/`.tsx`/`.svelte` into zero-`any` `extern component`/`extern fn`; **`vox import-ui`** lifts TSX/Svelte 5/HTML into VUV-checked `.vox` (`--check` fails clean without writing broken output). |
 | Formatter (`vox fmt`) | Prototype | 2026-11-10 | Enforces the `layout_only` token-equivalence guard so formatting never drops tokens or unsupported comment trivia. |
 | Tests (`vox test`, `@test`) | Prototype | 2026-11-10 | Lowers `@test` functions through Rust codegen + Cargo test execution (`BuildLaneEnvelope` `--json`); shares `VOX_REPO_ROOT` requirement. |
 | REPL (`vox repl`) | Prototype | 2026-11-18 | `ReplSession` persists top-level declarations across lines (`VoxReplSession` persists `fn`, `type`, `import`, `@decorator`, and `let` bindings across `.vox` blocks inside `vox term`). |
 | Dev loop (`vox dev`) | Working | 2026-11-10 | Watches `.vox` sources and triggers incremental rebuilds via `vox-compilerd`. |
 | Durable workflows (`workflow` / `activity`) | Prototype | 2026-11-18 | `VoxDbTracker` journals activity call ordinals (`workflow_activity_log`), `workflow.version` patches, signals, and wake timers under `VOX_WORKFLOW_RUN_ID` ([ADR-019](docs/src/adr/019-durable-workflow-journal-contract-v1.md), [ADR-021](docs/src/adr/021-generated-workflow-durability-parity.md)). |
-| Desktop packaging (`vox compile`) | Prototype | 2026-12-08 | Scaffolds and compiles Tauri 2 desktop bundles (React 19 or Svelte 5 + capability-derived `capabilities/default.json` ACLs) verified by `svelte_tauri_workbench_e2e_test`. |
+| Desktop packaging (`vox compile`) | Prototype | 2027-01-02 | Scaffolds and compiles Tauri 2 desktop bundles (React 19 + Signals `--target=web` + capability-derived `capabilities/default.json` ACLs; legacy pre-`v14.0` Svelte workbench fixture test remains in `crates/vox-codegen/tests/svelte_tauri_workbench_e2e_test.rs`). |
 | Mobile (`--target mobile`, React Native) | Research | 2026-12-07 | `vox-rn-codegen` runs VUV v2 `validate_web_ir` (`375×812` safe-area & `>=44pt` touch rules); on-device Expo runtime parity remains incomplete. |
 | LSP (`vox lsp`) | Prototype | 2026-11-10 | Diagnostics, hover, completion, document symbols, semantic tokens, and code actions ([SSOT](docs/src/architecture/vox-lsp-capabilities-ssot-2026.md)); cross-module go-to-definition partial. |
 | Scaffolding (`vox init`, `vox new`) | Working | 2026-11-10 | Scaffolds starter `.vox` projects (`Vox.toml`, `.voxignore`, `src/main.vox`). |
@@ -302,8 +302,9 @@ Longer-horizon targets: [v1.0 release criteria](docs/src/architecture/v1-release
 
 Newest first.
 
+- **2027-01-02** (`v14.0-lean` Path A, Phases `780–786`): Retired the legacy Svelte codegen target and unified frontend codegen on `--target=web` (React 19 + `vox-signals.ts` `3,033 B` gzipped, `useSyncExternalStore` + `voxBatch`), shipped canonical `@place(compute)` WASM compute (`0` cost when absent), unified TursoDB (`0` prod `last_insert_rowid` sites via `INSERT ... RETURNING` + `local-first`/`client-server`/`ephemeral` browser topologies with Safari-safe two-slot atomic IDB fallback), shipped 2-lane Python AI (`12` curated `.vox.pyi` sidecars, WebGPU `f64` guard, `std.plot.to_svg()`; Pyodide dropped), retained `eval.voxlang.org`, and recorded 12-dimension empirical benchmarks in [`contracts/reports/v14-sovereign-web-benchmarks.v1.json`](contracts/reports/v14-sovereign-web-benchmarks.v1.json) (`68.02%` source token savings vs `-1300.16%` emitted React app token expansion).
 - **2026-12-09** (`v11.4`): Unified `voxlang.org` and the monorepo entrypoint under Vox Axis's **Classical Roman Polychrome** palette (`Imperial Carrara` & `Obsidian Basalt` + self-hosted `Cinzel` & `EB Garamond`), wired the **`BLAKE3`-verified live-GUI auto-tour + seeded `#view=harness-health` Pass-1/Pass-2 CV capture pipeline**, replaced `<VoxSubsystemsCarousel />` with the 6-pillar **`<VoxInsideCodex />` Roman Bento + Scriptorium Proof Well**, retired the duplicate `why_vox` frontpage clone under **`SINGLE-DEMO-01`**, and synchronized deep 6-pillar documentation across all `134` Cargo crates and `8` skill packages.
-- **2026-12-08** (`v11.0–v11.3`): Shipped the **35-check VUV v2 compile-time UI guarantee engine** ([SSOT](docs/src/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)), **Svelte 5 runes + Tauri 2 typed `Channel<T>` IPC & `@uses` ACL codegen** (`vox-codegen`, `vox-codegen`), structural `.tsx`/`.svelte` → `.vox` lifters (`vox import-ui`, `vox import-types`), **Apple Silicon `oMLX` serving & Candle-to-MLX LoRA export** + 13-spoke `spoke-scope-policy.v1.yaml` (8 deterministic spokes blocked) + 16-suite `HeldoutFirewall`, the **Clutch-Aware 3-Stage In-Chat CV Flywheel** ([SSOT](docs/src/architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)), and **in-place `.vox` self-hosting across 7 VoxAxis surfaces** (`vox ci gui-vuv-sync`).
+- **2026-12-08** (`v11.0–v11.3`): Shipped the **35-check VUV v2 compile-time UI guarantee engine** ([SSOT](docs/src/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)), **Tauri 2 typed `Channel<T>` IPC & `@uses` ACL codegen** (`vox-codegen`; legacy Svelte 5 runes emitter later retired in `v14.0-lean`), structural `.tsx`/`.svelte` → `.vox` lifters (`vox import-ui`, `vox import-types`), **Apple Silicon `oMLX` serving & Candle-to-MLX LoRA export** + 13-spoke `spoke-scope-policy.v1.yaml` (8 deterministic spokes blocked) + 16-suite `HeldoutFirewall`, the **Clutch-Aware 3-Stage In-Chat CV Flywheel** ([SSOT](docs/src/architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)), and **in-place `.vox` self-hosting across 7 VoxAxis surfaces** (`vox ci gui-vuv-sync`).
 - **2026-11-19** (`v9.0`): Refreshed `16:10` captures (`axeViolations: 0`), promoted `<VoxGuiTourCarousel />` above the fold, cut `10 Mbps` WAN initial load (`5,824 ms -> 319 ms`, `CLS = 0`), and verified sibling button/card alignment (`<= 2px`).
 - **2026-11-18** (`v8.1–v8.9`): Shipped interactive `.mdx` tutorials ([Deep Research & Scientia](docs/src/tutorials/tut-deep-research-and-scientia.mdx), [KB & OpenWiki](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx)), closed the 7-stage `arXiv.org` Scientia `.tar.gz` pipeline + Live KB Preflight + `+1 Wave` steering, and added the workspace-wide **Non-Modal Multi-Format Doc Dock** (`vox://open-doc`).
 - **2026-11-17** (`v7.9–v8.0`): Shipped Universal Multi-Repo Onboarding (`vox repo`), polyglot 7-language Graphify + **HippoRAG PageRank + Leiden** (`vox-search`), **5-layer Self-Healing OpenWiki** (`vox ci wiki-sync --polyglot --heal`), and 5-shell `OSC 633` PTY (`0.0061 ms` p50) + `!nu` structured pipelines.
@@ -325,7 +326,7 @@ Vox exposes a unified CLI across `1,444` cataloged operations covering compilati
 
 ## Trying It
 
-Requires **Rust `1.98.1`** (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) + platform C compiler (zero `cmake`, `nasm`, `perl`, `Go`, or `libclang` dependencies); **Node.js + `pnpm`** are optional for `vox run --interp` and used only when bundling generated React/Svelte UIs or `vox-gui`.
+Requires **Rust `1.98.1`** (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) + platform C compiler (zero `cmake`, `nasm`, `perl`, `Go`, or `libclang` dependencies); **Node.js + `pnpm`** are optional for `vox run --interp` and used only when bundling generated React 19 UIs or `vox-gui`.
 
 ```bash
 # 1. Install CLI from source & check toolchain health
@@ -338,10 +339,10 @@ vox doctor
 vox check examples/golden/hello.vox
 vox run --interp --caps deterministic examples/golden/hello.vox
 
-# 3. Emit React 19 + Axum web stack OR Svelte 5 runes + Tauri 2 desktop stack
+# 3. Emit unified React 19 + Signals (--target=web) web stack OR Tauri 2 desktop stack
 vox init my-app && cd my-app
 vox build src/main.vox -o dist
-vox build src/main.vox --target=svelte-ts --backend=rust-tauri -o dist-desktop
+vox build src/main.vox --target=web --backend=rust-tauri -o dist-desktop
 
 # 4. Lift brownfield TSX/Svelte into VUV-checked .vox, or query HippoRAG KB & Research
 vox import-ui path/to/Card.svelte --check
@@ -351,7 +352,7 @@ vox research run "HippoRAG vs BM25 retrieval"
 
 > **Notes:** `vox run file.vox` on a file with `component`/`server` enters the app bundler lane (needs `pnpm`); pass `--interp` for pure AST evaluation. Compiling generated Rust servers outside a Vox checkout requires setting `VOX_REPO_ROOT` to your local clone.
 
-Guides: [Installation](docs/src/reference/installation.md) · [Getting Started](docs/src/tutorials/tut-getting-started.md) · [UI & Svelte/Tauri Integration](docs/src/tutorials/tut-ui-integration.md) · [Authoring VUV v2 Views](docs/src/how-to/how-to-author-views.md) · [Vox Axis Workbench](docs/src/how-to/how-to-axis-workbench.md) · [Train MENS on Metal & oMLX](docs/src/how-to/how-to-train-mens-macos-metal.md) · [CLI Surface (`1,444` ops)](docs/src/reference/cli.md) · [MCP Tools (`424` tools)](docs/src/reference/mcp-tools.generated.md).
+Guides: [Installation](docs/src/reference/installation.md) · [Getting Started](docs/src/tutorials/tut-getting-started.md) · [UI & React/Tauri Integration](docs/src/tutorials/tut-ui-integration.md) · [Authoring VUV v2 Views](docs/src/how-to/how-to-author-views.md) · [Vox Axis Workbench](docs/src/how-to/how-to-axis-workbench.md) · [Train MENS on Metal & oMLX](docs/src/how-to/how-to-train-mens-macos-metal.md) · [CLI Surface (`1,444` ops)](docs/src/reference/cli.md) · [MCP Tools (`424` tools)](docs/src/reference/mcp-tools.generated.md).
 
 ---
 
@@ -379,4 +380,4 @@ Guides: [Installation](docs/src/reference/installation.md) · [Getting Started](
 [^12]: **3D Software City & Vitruvian Cartography (`VRBS ROMA`, `AQVAEDUCTUS`, **Vox Axis**):** Credits Richard Wettel & Michele Lanza (*CodeCity*, *VISSOFT* 2007), the Severan *Forma Urbis Romae* (c. 203–211 CE), Vitruvius's *De Architectura*, and Impressions Games' *Caesar III* (1998).
 [^13]: **Associative Knowledge Graphs (`vox-graph-reader`, `vox-search`):** Combines Bernal Jiménez Gutiérrez et al., *"HippoRAG"* (*NeurIPS* 2024), with Vincent A. Traag, Ludo Waltman, & Nees Jan van Eck, *"From Louvain to Leiden"* (*Sci. Rep.* 2019).
 [^14]: **Open Scholarly Preprints (`vox research`, `vox scientia`):** Builds on Paul Ginsparg's [**arXiv.org**](https://arxiv.org/) and Jason Priem, Heather Piwowar, & Richard Orr's **OpenAlex** (2022).
-[^15]: **Fine-Grained Compiled Reactivity & Capability-Scoped Desktop IPC (`vox-codegen`, `vox-codegen`):** Targets Rich Harris & the Svelte team's **Svelte 5 Runes** (`$state`, `$derived`, `$props`) and the **Tauri 2** capability ACL & typed `Channel<T>` architecture (Daniel Thompson-Yvetot, Lucas Nogueira, & FabianLars).
+[^15]: **Fine-Grained Signals, Canonical WASM Compute & Capability-Scoped Desktop IPC (`vox-codegen`):** Path A (`v14.0-lean`) unified frontend emission on `--target=web` (React 19 + `vox-signals.ts`, `3,033 B` gzipped, `useSyncExternalStore` + `voxBatch`), added `@place(compute)` WASM compute (`crates/vox-codegen/src/wasm_compute/`), unified 3-topology browser TursoDB (`crates/vox-codegen/src/turso_web/`), and kept **Tauri 2** capability ACLs & typed `Channel<T>` IPC (`crates/vox-codegen/src/tauri_codegen.rs`).

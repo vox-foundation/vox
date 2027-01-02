@@ -692,8 +692,10 @@ impl<'a> Checker<'a> {
                             }
                             if (method == "save"
                                 && matches!(&obj_ty, Ty::Named(name) if name == "Plot"))
-                                || (method == "load_exported"
-                                    && matches!(&obj_ty, Ty::Named(name) if name == "StdTensorNs"))
+                                || (matches!(
+                                    method.as_str(),
+                                    "load_exported" | "load_safetensors" | "load_onnx"
+                                ) && matches!(&obj_ty, Ty::Named(name) if name == "StdTensorNs"))
                             {
                                 let has_python = self
                                     .current_caps
@@ -713,16 +715,38 @@ impl<'a> Checker<'a> {
                             }
                             if method == "run"
                                 && matches!(&obj_ty, Ty::Named(name) if name == "Model")
-                                && !self
+                            {
+                                let has_python = self
                                     .current_caps
                                     .iter()
-                                    .any(|cap| matches!(cap, crate::hir::HirCapability::Python))
-                            {
-                                self.diags.push(Diagnostic::error(
-                                    "Model.run requires `uses python`".into(),
-                                    *span,
-                                    self.source,
-                                ));
+                                    .any(|cap| matches!(cap, crate::hir::HirCapability::Python));
+                                let has_gpu_compute = self.current_caps.iter().any(|cap| {
+                                    matches!(cap, crate::hir::HirCapability::GpuCompute)
+                                });
+                                if !has_python && !has_gpu_compute {
+                                    self.diags.push(Diagnostic::error(
+                                        "Model.run requires `uses python`".into(),
+                                        *span,
+                                        self.source,
+                                    ));
+                                }
+                                let target_device = self.infer_model_device(object);
+                                if let (Some(device), Some(first_param)) =
+                                    (target_device.as_deref(), params.first())
+                                {
+                                    let resolved_input = self.uf.resolve(first_param);
+                                    if let Some(mut diag) =
+                                        crate::python_escape_support::check_webgpu_array_dtype(
+                                            device,
+                                            &resolved_input,
+                                            *span,
+                                        )
+                                    {
+                                        diag.context =
+                                            Some(Diagnostic::capture_context(self.source, *span));
+                                        self.diags.push(diag);
+                                    }
+                                }
                             }
                             if method == "col"
                                 && matches!(&obj_ty, Ty::Named(name) if name == "StdFrameNs")
@@ -1417,6 +1441,34 @@ impl<'a> Checker<'a> {
                 attr.name.as_str(),
                 "class" | "className" | "key" | "ref" | "id" | "style" | "children"
             ) {
+                continue;
+            }
+            if sig.is_extern
+                && matches!(
+                    attr.name.as_str(),
+                    "intrinsic_min_w" | "intrinsic_min_h" | "vuv_audited"
+                )
+                && !sig.params.iter().any(|p| p.name == attr.name)
+            {
+                let resolved_actual = self.uf.resolve(actual_ty);
+                let ok = if attr.name == "vuv_audited" {
+                    matches!(resolved_actual, Ty::Bool)
+                } else {
+                    matches!(resolved_actual, Ty::Int | Ty::Float | Ty::Str)
+                };
+                if !ok {
+                    self.diags.push(
+                        Diagnostic::error(
+                            format!(
+                                "Invalid VUV box metadata '{}' on extern component '{}'",
+                                attr.name, tag
+                            ),
+                            super::hir_expr_span(&attr.value),
+                            self.source,
+                        )
+                        .with_code(crate::typeck::diagnostics::codes::TYPES_ARG_TYPE_MISMATCH),
+                    );
+                }
                 continue;
             }
             let Some(param) = sig.params.iter().find(|p| p.name == attr.name) else {

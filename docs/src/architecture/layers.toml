@@ -441,13 +441,6 @@ allow_annotation = "// vox-arch-check: allow-direct-projection"
 reason           = "HIR projections for emit must go through projection_bundle (WebIR/AppContract/Runtime/Shell/RequiredCapabilities SSOT)."
 
 [[forbidden_pattern]]
-name             = "projection-bundle-svelte-emit-boundary"
-pattern          = '(?-u)\b(lower_hir_to_web_ir|project_web_from_core|project_app_contract|project_runtime_from_hir|project_shell_from_hir|project_required_capabilities)\s*\('
-file_glob        = "crates/vox-codegen-svelte/src/**/*.rs"
-allow_annotation = "// vox-arch-check: allow-direct-projection"
-reason           = "HIR projections for emit must go through projection_bundle (WebIR/AppContract/Runtime/Shell/RequiredCapabilities SSOT)."
-
-[[forbidden_pattern]]
 name             = "projection-bundle-rust-emit-boundary"
 pattern          = '(?-u)\b(lower_hir_to_web_ir|project_web_from_core|project_app_contract|project_runtime_from_hir|project_shell_from_hir|project_required_capabilities)\s*\('
 file_glob        = "crates/vox-codegen/src/codegen_rust/**/*.rs"

@@ -434,10 +434,16 @@ async fn run_inner(
         return Ok(());
     }
 
-    // 5. Generate TypeScript (Frontend) — fullstack default
+    // 5. Generate TypeScript (Frontend) — fullstack / unified web default
+    let is_web_target = resolved_target == vox_config::BuildTarget::Web;
     let ts_opts = vox_codegen::codegen_ts::CodegenOptions {
         tanstack_start: vox_config::VoxConfig::load().web_tanstack_start,
-        target: mobile_target.clone(),
+        target: if is_web_target {
+            Some("web".to_string())
+        } else {
+            mobile_target.clone()
+        },
+        emit_signals: is_web_target,
         mode: match mode {
             BuildMode::App => vox_codegen::codegen_ts::emitter::BuildMode::App,
             BuildMode::Library => vox_codegen::codegen_ts::emitter::BuildMode::Library,
@@ -454,10 +460,57 @@ async fn run_inner(
         eprintln!("warning[{}]: {}", d.code, d.message);
     }
 
+    // 5b. Validate optional `@place(compute)` WASM compute plane and topology-aware TursoDB web plane (`v14.0` Path A).
+    // Writes happen after Rust codegen succeeds (below) so failed builds never leave partial web artifacts.
+    let pending_web_artifacts = if is_web_target {
+        let wasm_artifacts = vox_codegen::wasm_compute::emit_wasm_compute_artifacts(&hir);
+        if !wasm_artifacts.diagnostics.is_empty() {
+            for diag in &wasm_artifacts.diagnostics {
+                eprintln!("error: {diag}");
+            }
+            anyhow::bail!(
+                "WASM compute lowering failed with {} diagnostic(s)",
+                wasm_artifacts.diagnostics.len()
+            );
+        }
+
+        let topology = load_deploy_topology_for_web_build(file)?;
+        let turso_artifacts = vox_codegen::turso_web::emit_turso_web_artifacts(&hir, topology);
+        for d in &turso_artifacts.diagnostics {
+            eprintln!("warning[{}]: {}", d.code, d.message);
+        }
+        Some((topology, wasm_artifacts, turso_artifacts))
+    } else {
+        None
+    };
+
     // 6. Generate Rust (Backend)
     let rust_output =
         vox_codegen::codegen_rust::generate(&hir, "vox_generated_app", rust_app_shell)
             .map_err(|e| anyhow::anyhow!("Rust code generation failed: {e}"))?;
+
+    if let Some((topology, wasm_artifacts, turso_artifacts)) = pending_web_artifacts {
+        for (rel_path, content) in &wasm_artifacts.files {
+            let path = out_dir.join(rel_path);
+            write_generated_file(&path, content)?;
+            crate::vox_note!(json, "  wrote {}", path.display());
+        }
+        for (rel_path, content) in &turso_artifacts.files {
+            let path = out_dir.join(rel_path);
+            write_generated_file(&path, content)?;
+            crate::vox_note!(json, "  wrote {}", path.display());
+        }
+        if topology == vox_codegen::turso_web::WebDbTopology::ClientServer {
+            for stale_rel in ["src/turso-worker.ts", "public/_headers"] {
+                let stale = out_dir.join(stale_rel);
+                if stale.is_file() {
+                    fs::remove_file(&stale)
+                        .with_context(|| format!("Failed to remove stale {}", stale.display()))?;
+                    crate::vox_note!(json, "  removed stale {}", stale.display());
+                }
+            }
+        }
+    }
 
     // Write generated TS files
     for (filename, content) in &ts_output.files {
@@ -648,211 +701,37 @@ async fn run_inner(
     Ok(())
 }
 
-fn portable_src_tauri_cargo_toml(content: &str, out_dir: &Path) -> String {
-    let repo_root = crate::commands::ci::repo_root();
-    let Ok(repo_abs) = std::fs::canonicalize(&repo_root) else {
-        return content.to_string();
+fn parse_deploy_topology_from_toml(raw: &str) -> Result<vox_codegen::turso_web::WebDbTopology> {
+    let val: toml::Value = toml::from_str(raw).context("failed to parse Vox.toml")?;
+    let Some(raw_topology) = val
+        .get("deploy")
+        .and_then(|d| d.get("topology"))
+        .and_then(toml::Value::as_str)
+    else {
+        return Ok(vox_codegen::turso_web::WebDbTopology::ClientServer);
     };
-    let Ok(out_abs) = std::fs::canonicalize(out_dir) else {
-        return content.to_string();
-    };
-    let tauri_abs = out_abs.join("src-tauri");
-    let rel_prefix = if let Ok(rel) = tauri_abs.strip_prefix(&repo_abs) {
-        let depth = rel.components().count();
-        format!("{}crates/", "../".repeat(depth))
-    } else {
-        "../../../crates/".to_string()
-    };
-    let repo_crates = format!("{}/crates/", repo_abs.to_string_lossy().replace('\\', "/"));
-    let repo_raw_crates = format!("{}/crates/", repo_root.to_string_lossy().replace('\\', "/"));
-    let mut normalized = content.replace(&repo_crates, &rel_prefix);
-    normalized = normalized.replace(&repo_raw_crates, &rel_prefix);
-    let quoted_fallback = "\"../../../crates/";
-    if rel_prefix != "../../../crates/" {
-        normalized = normalized.replace(quoted_fallback, &format!("\"{rel_prefix}"));
-    }
-    normalized
-}
-
-fn sanitize_cargo_pkg_name(raw: &str) -> String {
-    let mut s: String = raw
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' {
-                c.to_ascii_lowercase()
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    s = s.trim_matches('_').to_string();
-    if s.is_empty() {
-        "vox_svelte_tauri_app".to_string()
-    } else {
-        s
-    }
-}
-
-/// Build a `Target::SvelteTs` frontend (optionally paired with `--backend=rust-tauri`).
-#[allow(clippy::too_many_arguments)]
-pub async fn run_svelte_ts(
-    file: &Path,
-    out_dir: &Path,
-    backend: Option<&str>,
-    emit_scaffold: bool,
-    emit_ir: bool,
-    mode: BuildMode,
-    app_name: Option<String>,
-    _app_id: Option<String>,
-) -> Result<()> {
-    let json = crate::pipeline::global_json_enabled();
-    let result = run_svelte_ts_inner(
-        file,
-        out_dir,
-        backend,
-        emit_scaffold,
-        emit_ir,
-        mode,
-        app_name,
-        json,
-    )
-    .await;
-    if json {
-        let envelope = match &result {
-            Ok(()) => {
-                crate::pipeline::format_command_result_envelope_json("build", file, true, None)
-            }
-            Err(e) => match e.downcast_ref::<BuildFailure>() {
-                Some(BuildFailure(frontend)) => {
-                    crate::pipeline::format_build_lane_envelope_json("build", file, frontend, None)
-                }
-                None => {
-                    crate::pipeline::format_command_result_envelope_json("build", file, false, None)
-                }
-            },
-        };
-        println!("{envelope}");
-    }
-    result.map_err(|e| match e.downcast::<BuildFailure>() {
-        Ok(BuildFailure(frontend)) => anyhow::anyhow!(
-            "Build failed with {} error(s) and {} warning(s)",
-            frontend.error_count(),
-            frontend.warning_count()
-        ),
-        Err(e) => e,
+    Ok(match raw_topology {
+        "local-first" | "local_first" => vox_codegen::turso_web::WebDbTopology::LocalFirst,
+        "ephemeral" => vox_codegen::turso_web::WebDbTopology::Ephemeral,
+        _ => vox_codegen::turso_web::WebDbTopology::ClientServer,
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn run_svelte_ts_inner(
+fn load_deploy_topology_for_web_build(
     file: &Path,
-    out_dir: &Path,
-    backend: Option<&str>,
-    emit_scaffold: bool,
-    emit_ir: bool,
-    mode: BuildMode,
-    app_name: Option<String>,
-    json: bool,
-) -> Result<()> {
-    let frontend = crate::pipeline::run_frontend(file, false).await?;
-    if !json {
-        crate::pipeline::print_diagnostics(&frontend, file, false);
-    }
-    if frontend.has_errors() {
-        return Err(BuildFailure(frontend).into());
-    }
-    let crate::pipeline::FrontendResult { hir, .. } = frontend;
-
-    fs::create_dir_all(out_dir)
-        .with_context(|| format!("Failed to create output directory: {}", out_dir.display()))?;
-
-    let use_tauri = matches!(backend, Some("rust-tauri") | Some("tauri"));
-    let resolved_name = app_name.clone().or_else(|| {
-        file.file_stem()
-            .and_then(|s| s.to_str())
-            .map(ToString::to_string)
-    });
-
-    let ts_opts = vox_codegen::codegen_ts::CodegenOptions {
-        mode: match mode {
-            BuildMode::App => vox_codegen::codegen_ts::emitter::BuildMode::App,
-            BuildMode::Library => vox_codegen::codegen_ts::emitter::BuildMode::Library,
-        },
-        app_name: resolved_name.clone(),
-        no_emit_entry: false,
-        ..Default::default()
-    };
-    let svelte_out = vox_codegen::frontend_backend::emit_frontend(
-        vox_compiler::target::Target::SvelteTs,
-        &hir,
-        ts_opts,
-    )
-    .map_err(|e| anyhow::anyhow!("Svelte 5 codegen error: {e}"))?;
-
-    for d in &svelte_out.diagnostics {
-        eprintln!("warning[{}]: {}", d.code, d.message);
-    }
-    let mut written_paths = std::collections::HashSet::new();
-    for (filename, content) in &svelte_out.files {
-        let path = out_dir.join(filename);
-        write_generated_file(&path, content)?;
-        written_paths.insert(filename.as_str());
-        crate::vox_note!(json, "  wrote {}", path.display());
-    }
-
-    if (emit_scaffold || use_tauri) && !written_paths.contains("package.json") {
-        for (filename, content) in vox_codegen::codegen_svelte::scaffold::emit_sveltekit_scaffold(
-            resolved_name.as_deref(),
-            use_tauri,
-        ) {
-            let path = out_dir.join(&filename);
-            write_generated_file(&path, &content)?;
-            crate::vox_note!(json, "  wrote {}", path.display());
+) -> Result<vox_codegen::turso_web::WebDbTopology> {
+    let mut dir = file.parent();
+    while let Some(d) = dir {
+        let candidate = d.join("Vox.toml");
+        if candidate.is_file() {
+            let raw = fs::read_to_string(&candidate)
+                .with_context(|| format!("failed to read {}", candidate.display()))?;
+            return parse_deploy_topology_from_toml(&raw)
+                .with_context(|| format!("invalid topology config in {}", candidate.display()));
         }
+        dir = d.parent();
     }
-
-    if emit_ir {
-        let web_ir = vox_codegen::web_ir::lower::lower_hir_to_web_ir(&hir);
-        let ir_json =
-            serde_json::to_string_pretty(&web_ir).context("Failed to serialize WebIR to JSON")?;
-        let ir_path = out_dir.join("web-ir.v1.json");
-        fs::write(&ir_path, ir_json)
-            .with_context(|| format!("Failed to write IR file: {}", ir_path.display()))?;
-        crate::vox_note!(json, "  wrote {}", ir_path.display());
-    }
-
-    let mut rust_file_count = 0usize;
-    if use_tauri {
-        let pkg_raw = resolved_name
-            .as_deref()
-            .or_else(|| out_dir.file_name().and_then(|s| s.to_str()))
-            .unwrap_or("vox_svelte_tauri_app");
-        let pkg_name = sanitize_cargo_pkg_name(pkg_raw);
-        let rust_output =
-            vox_codegen::codegen_rust::generate(&hir, &pkg_name, RustAppShell::TauriApp)
-                .map_err(|e| anyhow::anyhow!("Tauri Rust codegen failed: {e}"))?;
-        rust_file_count = rust_output.files.len();
-        for (filename, content) in &rust_output.files {
-            let normalized = if filename == "src-tauri/Cargo.toml" {
-                portable_src_tauri_cargo_toml(content, out_dir)
-            } else {
-                content.clone()
-            };
-            let path = out_dir.join(filename);
-            write_generated_file(&path, &normalized)?;
-            crate::vox_note!(json, "  wrote {}", path.display());
-        }
-        vox_codegen::tauri_codegen::seed_placeholder_icon(&out_dir.join("src-tauri"))
-            .context("seed placeholder Tauri icon")?;
-    }
-
-    crate::vox_note!(
-        json,
-        "Build complete (svelte-ts): {} frontend file(s), {} Tauri/Rust file(s)",
-        svelte_out.files.len(),
-        rust_file_count
-    );
-    Ok(())
+    Ok(vox_codegen::turso_web::WebDbTopology::ClientServer)
 }
 
 #[cfg(test)]
@@ -875,6 +754,138 @@ mod tests {
             generated_backend_dir(Some(&nested)),
             crate::fs_utils::strip_windows_verbatim_path(nested.join("target/generated"))
         );
+    }
+
+    #[tokio::test]
+    async fn web_target_emits_signals_wasm_compute_and_local_first_turso_artifacts() -> Result<()> {
+        let dir = tempfile::tempdir().context("tempdir for web target e2e build test")?;
+        let root = dir.path();
+        fs::write(
+            root.join("Vox.toml"),
+            "[deploy]\ntopology = \"local-first\"\n",
+        )
+        .context("write Vox.toml")?;
+        let src_file = root.join("app.vox");
+        fs::write(
+            &src_file,
+            r#"
+table Note {
+    title: str
+    views: int
+}
+
+@pure
+@place(compute)
+fn add_i64(a: int, b: int) to int {
+    return a + b
+}
+
+component Home() {
+    state n: int = 0
+    view: text() { "ok" }
+}
+"#,
+        )
+        .context("write app.vox")?;
+        let out_dir = root.join("dist-web");
+        run(
+            &src_file,
+            &out_dir,
+            None,
+            Some(vox_config::BuildTarget::Web),
+            false,
+            false,
+            BuildMode::App,
+            RustAppShell::AxumLocalServer,
+            None,
+            None,
+        )
+        .await
+        .context("vox build --target=web must succeed")?;
+
+        for rel in [
+            "vox-signals.ts",
+            "wasm-compute/Cargo.toml",
+            "wasm-compute/src/lib.rs",
+            "src/vox-wasm-compute.ts",
+            "src/turso-worker.ts",
+            "src/turso-client.ts",
+            "public/_headers",
+        ] {
+            assert!(
+                out_dir.join(rel).is_file(),
+                "expected generated web artifact `{rel}` under {}",
+                out_dir.display()
+            );
+        }
+        let lib_rs = fs::read_to_string(out_dir.join("wasm-compute/src/lib.rs"))
+            .context("read wasm-compute/src/lib.rs")?;
+        assert!(
+            lib_rs.contains("pub extern \"C\" fn add_i64(a: i64, b: i64) -> i64"),
+            "expected lossless i64 export in lib.rs: {lib_rs}"
+        );
+        let headers =
+            fs::read_to_string(out_dir.join("public/_headers")).context("read public/_headers")?;
+        assert!(
+            headers.contains("Cross-Origin-Opener-Policy: same-origin")
+                && headers.contains("Cross-Origin-Embedder-Policy: require-corp"),
+            "expected COOP/COEP headers for local-first topology: {headers}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn web_target_bails_on_unsupported_wasm_compute_hir() -> Result<()> {
+        let dir = tempfile::tempdir().context("tempdir for unsupported wasm compute test")?;
+        let root = dir.path();
+        fs::write(
+            root.join("Vox.toml"),
+            "[deploy]\ntopology = \"client-server\"\n",
+        )
+        .context("write Vox.toml")?;
+        let src_file = root.join("unsupported.vox");
+        fs::write(
+            &src_file,
+            r#"
+@pure
+@place(compute)
+fn double_val(x: int) to int {
+    return x * 2
+}
+
+@pure
+@place(compute)
+fn piped(n: int) to int {
+    return n |> double_val
+}
+
+component Home() {
+    state n: int = 0
+    view: text() { "ok" }
+}
+"#,
+        )
+        .context("write unsupported.vox")?;
+        let out_dir = root.join("dist-web");
+        let err = run(
+            &src_file,
+            &out_dir,
+            None,
+            Some(vox_config::BuildTarget::Web),
+            false,
+            false,
+            BuildMode::App,
+            RustAppShell::AxumLocalServer,
+            None,
+            None,
+        )
+        .await
+        .expect_err("expected unsupported HIR in @place(compute) to fail build");
+        assert!(
+            err.to_string().contains("WASM compute lowering failed"),
+            "expected WASM compute diagnostic bail, got: {err}"
+        );
+        Ok(())
     }
 }
 

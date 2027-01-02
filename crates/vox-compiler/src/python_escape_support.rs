@@ -39,7 +39,7 @@ pub fn is_denied_python_target(module: &str, symbol: Option<&str>) -> Option<&'s
     let top = m.split('.').next().unwrap_or(m);
     if matches!(top, "pickle" | "marshal" | "shelve" | "_pickle") {
         return Some(
-            "Use `std.tensor.load_exported` for `.pt2` models or structured JSON instead of Python pickle/marshal serialization.",
+            "Use `std.tensor.load_safetensors`, `std.tensor.load_onnx`, or `std.tensor.load_exported` (`.pt2`) for models, or structured JSON instead of Python pickle/marshal serialization.",
         );
     }
     if matches!(top, "subprocess" | "_posixsubprocess") {
@@ -71,7 +71,7 @@ pub fn is_denied_python_target(module: &str, symbol: Option<&str>) -> Option<&'s
         }
         if (m == "torch" || m.starts_with("torch.")) && sym == "load" {
             return Some(
-                "Use `std.tensor.load_exported` with `.pt2` files instead of `torch.load`.",
+                "Use `std.tensor.load_safetensors`, `std.tensor.load_onnx`, or `std.tensor.load_exported` (`.pt2`) instead of `torch.load`.",
             );
         }
         if matches!(top, "os" | "posix" | "nt")
@@ -92,7 +92,7 @@ pub fn is_denied_python_target(module: &str, symbol: Option<&str>) -> Option<&'s
 
 fn denied_symbol_hint(target: &str) -> &'static str {
     if target.starts_with("torch") {
-        "Use `std.tensor.load_exported` with `.pt2` files instead of `torch.load`."
+        "Use `std.tensor.load_safetensors`, `std.tensor.load_onnx`, or `std.tensor.load_exported` (`.pt2`) instead of `torch.load`."
     } else if target.starts_with("os.") || target.starts_with("posix.") || target.starts_with("nt.")
     {
         "Use `std.process` or `std.fs` instead of `os` process spawning."
@@ -390,6 +390,46 @@ pub fn load_curated_sidecar(
     load_curated_from_start(module, &filename, &start_dir)
 }
 
+/// Read and parse a `.vox.pyi` sidecar directly from an explicit file path.
+pub fn load_sidecar_file(module: &str, path: &Path) -> Result<PySidecar, String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    parse_sidecar_text(module, &text, path.to_path_buf(), true)
+}
+
+/// Reject `Array[f64]` inputs when targeting a WebGPU device (`WGSL` lacks `shader-f64` on
+/// Apple Silicon Metal and mobile GPUs), guiding callers to cast via `.astype_f32()` or
+/// `.astype(f32)`.
+#[must_use]
+pub fn check_webgpu_array_dtype(
+    device: &str,
+    input_ty: &Ty,
+    span: crate::ast::span::Span,
+) -> Option<crate::typeck::diagnostics::Diagnostic> {
+    let dev = device.trim().to_ascii_lowercase();
+    if dev != "webgpu" && !dev.starts_with("webgpu:") {
+        return None;
+    }
+    let is_f64 = matches!(
+        input_ty,
+        Ty::Array(inner)
+            if matches!(inner.as_ref(), Ty::Float)
+                || matches!(inner.as_ref(), Ty::Named(name) if name == "f64")
+    );
+    if !is_f64 {
+        return None;
+    }
+    Some(
+        crate::typeck::diagnostics::Diagnostic::error(
+            "WebGPU (WGSL) shaders do not support `Array[f64]` inputs; cast to `f32` via `.astype_f32()` or `.astype(f32)` before calling `.run(...)`.".to_string(),
+            span,
+            "",
+        )
+        .with_code("E-WEBGPU-F64-UNSUPPORTED")
+        .with_suggestion("Convert input tensor to `Array[f32]` with `.astype_f32()` or `.astype(f32)`."),
+    )
+}
+
 fn verify_sidecar_freshness(
     project_root: &Path,
     module: &str,
@@ -496,5 +536,65 @@ fn json_any_to_vox_value(raw: &serde_json::Value) -> Result<crate::eval::value::
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(VoxValue::object(out))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::span::Span;
+
+    #[test]
+    fn denied_hints_recommend_safetensors_onnx_and_exported() {
+        let pkl_hint = is_denied_python_target("pickle", None).expect("pickle denied");
+        assert!(pkl_hint.contains("std.tensor.load_safetensors"));
+        assert!(pkl_hint.contains("std.tensor.load_onnx"));
+        assert!(pkl_hint.contains("std.tensor.load_exported"));
+
+        let torch_hint = is_denied_python_target("torch", Some("load")).expect("torch.load denied");
+        assert!(torch_hint.contains("std.tensor.load_safetensors"));
+        assert!(torch_hint.contains("std.tensor.load_onnx"));
+        assert!(torch_hint.contains("std.tensor.load_exported"));
+
+        let torch_dotted_hint =
+            is_denied_python_target("torch.load", None).expect("torch.load dotted denied");
+        assert!(torch_dotted_hint.contains("std.tensor.load_safetensors"));
+        assert!(torch_dotted_hint.contains("std.tensor.load_onnx"));
+    }
+
+    #[test]
+    fn load_sidecar_file_reads_curated_sidecar() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../contracts/python/sidecars/pandas.vox.pyi");
+        let sidecar = load_sidecar_file("pandas", &path).expect("load pandas sidecar");
+        assert_eq!(sidecar.module, "pandas");
+        assert!(sidecar.is_curated);
+        assert!(!sidecar.fns.is_empty());
+    }
+
+    #[test]
+    fn check_webgpu_array_dtype_rejects_f64_and_allows_f32_and_cpu() {
+        let f64_arr = Ty::Array(Box::new(Ty::Named("f64".into())));
+        let float_arr = Ty::Array(Box::new(Ty::Float));
+        let f32_arr = Ty::Array(Box::new(Ty::Named("f32".into())));
+        let span = Span::new(0, 10);
+
+        let diag = check_webgpu_array_dtype("webgpu", &f64_arr, span)
+            .expect("Array[f64] on webgpu must diagnose");
+        assert_eq!(diag.code.as_deref(), Some("E-WEBGPU-F64-UNSUPPORTED"));
+        assert!(diag.message.contains("astype_f32"));
+
+        let diag_float = check_webgpu_array_dtype("WebGPU:0", &float_arr, span)
+            .expect("Array[float] on WebGPU:0 must diagnose");
+        assert_eq!(diag_float.code.as_deref(), Some("E-WEBGPU-F64-UNSUPPORTED"));
+
+        assert!(
+            check_webgpu_array_dtype("webgpu", &f32_arr, span).is_none(),
+            "Array[f32] on webgpu must be allowed"
+        );
+        assert!(
+            check_webgpu_array_dtype("cpu", &f64_arr, span).is_none(),
+            "Array[f64] on cpu must be allowed"
+        );
     }
 }

@@ -495,7 +495,8 @@ pub fn resolve_has_frontend(target: vox_config::BuildTarget, heuristic: bool) ->
         vox_config::BuildTarget::Server => false,
         vox_config::BuildTarget::Fullstack
         | vox_config::BuildTarget::Client
-        | vox_config::BuildTarget::Mobile => heuristic,
+        | vox_config::BuildTarget::Mobile
+        | vox_config::BuildTarget::Web => heuristic,
     }
 }
 
@@ -563,6 +564,12 @@ mod build_target_gate_tests {
     fn client_target_preserves_heuristic_result() {
         assert!(resolve_has_frontend(BuildTarget::Client, true));
         assert!(!resolve_has_frontend(BuildTarget::Client, false));
+    }
+
+    #[test]
+    fn resolve_has_frontend_handles_web_target() {
+        assert!(resolve_has_frontend(BuildTarget::Web, true));
+        assert!(!resolve_has_frontend(BuildTarget::Web, false));
     }
 
     #[test]

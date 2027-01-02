@@ -14,7 +14,7 @@ const TARGETS = [
   { id: 'sql', label: 'SQL', file: 'sql.sql' },
   { id: 'rust', label: 'Rust / Tauri', file: 'rust.rs' },
   { id: 'client', label: 'TS / IPC client', file: 'client.ts' },
-  { id: 'ui', label: 'UI (React · Svelte)', file: 'ui.tsx' },
+  { id: 'ui', label: 'UI (React · Signals)', file: 'ui.tsx' },
   { id: 'mcp', label: 'MCP tools', file: 'mcp.rs' },
 ];
 
@@ -71,7 +71,7 @@ const first = presets[0];
     <div class="playground-split-grid">
       <div class="playground-left-pane">
         <div class="schematic-card" aria-label="AST to Compiler Targets Interactive Map">
-          <svg class="schematic-svg" viewBox="0 0 520 172" role="img" aria-label="One checked .vox file projects run output, SQL, Rust Axum or Tauri 2, TypeScript client, React 19 or Svelte 5 UI, and MCP tools">
+          <svg class="schematic-svg" viewBox="0 0 520 172" role="img" aria-label="One checked .vox file projects run output, SQL, Rust Axum or Tauri 2, TypeScript client, React 19 + Fine-Grained Signals UI, and MCP tools">
             <defs>
               <radialGradient id="glowBrass" cx="50%" cy="50%" r="62%">
                 <stop offset="0%" stop-color="#d4af37" stop-opacity="0.32" />
@@ -149,7 +149,7 @@ const first = presets[0];
               <text x="423" y="117" text-anchor="middle" fill="#d1fae5" font-size="11.5" font-weight="600" font-family="Inter, sans-serif">Rust / Tauri</text>
             </g>
             <!-- Target 4: Client, UI, MCP -->
-            <g class="schematic-target-btn" data-target-tab="client" role="button" tabindex="0" aria-pressed="false" aria-label="Show generated TypeScript client, React 19 or Svelte 5 UI, and MCP tools">
+            <g class="schematic-target-btn" data-target-tab="client" role="button" tabindex="0" aria-pressed="false" aria-label="Show generated TypeScript client, React 19 + Fine-Grained Signals UI, and MCP tools">
               <rect x="372" y="136" width="102" height="30" rx="6" fill="url(#glowVerdigris)" stroke="#79c8ba" stroke-width="1.5" />
               <text x="423" y="155" text-anchor="middle" fill="#d7f3ee" font-size="11.5" font-weight="600" font-family="Inter, sans-serif">Client · UI · MCP</text>
             </g>
@@ -958,7 +958,7 @@ const first = presets[0];
           const cmd =
             activeTarget === 'runtime'
               ? active.buildCommand
-                ? 'vox check + vox build --target=svelte-ts'
+                ? 'vox check + vox build --target=web'
                 : runtimeCmd
               : buildCmd;
           const msg = edited

@@ -134,6 +134,7 @@ pub struct ExecutionOutcome {
     pub failed: Vec<(DeltaItem, String)>,
 }
 
+#[allow(clippy::result_large_err)]
 async fn translate_item_with_retries<B: TranslationBackend + ?Sized>(
     item: &DeltaItem,
     glossary: &GlossaryV1,

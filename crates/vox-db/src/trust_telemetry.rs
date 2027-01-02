@@ -125,31 +125,43 @@ impl crate::VoxDb {
 
             breaker
                 .call(|| async move {
-                    conn.execute(
-                        "INSERT INTO trust_observations
+                    let mut rows = conn
+                        .query(
+                            "INSERT INTO trust_observations
                          (entity_type, entity_id, dimension, domain, task_class, provider, model_id,
                           repository_id, source_kind, observation_value, confidence_weight, sample_size,
                           artifact_ref, metadata_json, created_at_ms)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
-                        params![
-                            entity_type.as_str(),
-                            entity_id.as_str(),
-                            dimension.as_str(),
-                            domain.as_str(),
-                            task_class.as_str(),
-                            provider.as_str(),
-                            model_id.as_str(),
-                            repository_id.as_str(),
-                            source_kind.as_str(),
-                            score,
-                            confidence_weight,
-                            sample_size,
-                            artifact_ref.as_deref(),
-                            metadata_json.as_deref(),
-                            now_ms,
-                        ],
-                    )
-                    .await?;
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                         RETURNING id",
+                            params![
+                                entity_type.as_str(),
+                                entity_id.as_str(),
+                                dimension.as_str(),
+                                domain.as_str(),
+                                task_class.as_str(),
+                                provider.as_str(),
+                                model_id.as_str(),
+                                repository_id.as_str(),
+                                source_kind.as_str(),
+                                score,
+                                confidence_weight,
+                                sample_size,
+                                artifact_ref.as_deref(),
+                                metadata_json.as_deref(),
+                                now_ms,
+                            ],
+                        )
+                        .await?;
+                    let obs_id: i64 = rows
+                        .next()
+                        .await?
+                        .ok_or_else(|| {
+                            StoreError::Db(
+                                "trust_observations: INSERT ... RETURNING id returned no row"
+                                    .into(),
+                            )
+                        })?
+                        .get(0)?;
 
                     conn.execute(
                         "INSERT INTO trust_rollups
@@ -179,7 +191,7 @@ impl crate::VoxDb {
                     )
                     .await?;
 
-                    Ok::<i64, StoreError>(conn.last_insert_rowid())
+                    Ok::<i64, StoreError>(obs_id)
                 })
                 .await?
         };

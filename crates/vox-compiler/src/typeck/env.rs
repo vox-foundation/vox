@@ -8,6 +8,8 @@ struct Scope {
     bindings: HashMap<String, Binding>,
     /// Local type bindings (e.g. generic parameters): name → type
     type_bindings: HashMap<String, Ty>,
+    /// Tracked target device (`"cpu"`, `"webgpu"`, etc.) for `Model` variables in this scope.
+    model_devices: HashMap<String, String>,
 }
 
 impl Scope {
@@ -15,6 +17,7 @@ impl Scope {
         Self {
             bindings: HashMap::new(),
             type_bindings: HashMap::new(),
+            model_devices: HashMap::new(),
         }
     }
 }
@@ -249,6 +252,50 @@ impl TypeEnv {
         self.scopes
             .last()
             .is_some_and(|scope| scope.bindings.contains_key(name))
+    }
+
+    /// Record or clear the tracked target device (`"cpu"`, `"webgpu"`, etc.) for a `Model`
+    /// variable newly bound in the current (innermost) scope.
+    pub(crate) fn define_model_device(&mut self, name: &str, device: Option<String>) {
+        if let Some(scope) = self.scopes.last_mut() {
+            match device {
+                Some(dev) => {
+                    scope.model_devices.insert(name.to_string(), dev);
+                }
+                None => {
+                    scope.model_devices.remove(name);
+                }
+            }
+        }
+    }
+
+    /// Update the tracked target device for an existing `Model` variable on reassignment.
+    pub(crate) fn assign_model_device(&mut self, name: &str, device: Option<String>) {
+        for scope in self.scopes.iter_mut().rev() {
+            if scope.bindings.contains_key(name) {
+                match device {
+                    Some(dev) => {
+                        scope.model_devices.insert(name.to_string(), dev);
+                    }
+                    None => {
+                        scope.model_devices.remove(name);
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    /// Look up the tracked target device for a `Model` variable in the nearest lexical scope
+    /// binding `name`.
+    #[must_use]
+    pub(crate) fn lookup_model_device(&self, name: &str) -> Option<&str> {
+        for scope in self.scopes.iter().rev() {
+            if scope.bindings.contains_key(name) {
+                return scope.model_devices.get(name).map(String::as_str);
+            }
+        }
+        None
     }
 
     // ── Type (ADT) registration ───────────────────────────────

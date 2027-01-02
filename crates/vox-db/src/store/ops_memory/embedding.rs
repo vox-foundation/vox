@@ -24,19 +24,25 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO embeddings (source_type, source_id, dim, vector, metadata)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![
-                        source_type.as_str(),
-                        source_id.as_str(),
-                        dim,
-                        blob,
-                        metadata.as_deref()
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO embeddings (source_type, source_id, dim, vector, metadata)
+                         VALUES (?1, ?2, ?3, ?4, ?5)
+                         RETURNING id",
+                        params![
+                            source_type.as_str(),
+                            source_id.as_str(),
+                            dim,
+                            blob,
+                            metadata.as_deref()
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("embeddings: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

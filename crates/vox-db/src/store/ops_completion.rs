@@ -28,21 +28,25 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO ci_completion_run (repository_id, branch, commit_sha, workflow, run_kind, tool_versions_json)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        repository_id.as_str(),
-                        branch.as_deref(),
-                        commit_sha.as_deref(),
-                        workflow.as_str(),
-                        run_kind.as_str(),
-                        tool_versions_json.as_deref(),
-                    ],
-                )
-                .await?;
-                let mut rows = conn.query("SELECT last_insert_rowid()", ()).await?;
-                let id: i64 = rows.next().await?.and_then(|r| r.get(0).ok()).unwrap_or(0);
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO ci_completion_run (repository_id, branch, commit_sha, workflow, run_kind, tool_versions_json)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                         RETURNING id",
+                        params![
+                            repository_id.as_str(),
+                            branch.as_deref(),
+                            commit_sha.as_deref(),
+                            workflow.as_str(),
+                            run_kind.as_str(),
+                            tool_versions_json.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("ci_completion_run: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
                 Ok::<i64, StoreError>(id)
             })
             .await

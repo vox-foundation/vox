@@ -491,6 +491,67 @@ impl<'a> Checker<'a> {
         }
     }
 
+    pub(super) fn infer_model_device(&self, expr: &HirExpr) -> Option<String> {
+        match expr {
+            HirExpr::MethodCall(recv, method, args, _, _) => match method.as_str() {
+                "to_device" => args.first().and_then(|arg| match &arg.value {
+                    HirExpr::StringLit(dev, _) => Some(dev.clone()),
+                    _ => None,
+                }),
+                "load_exported" | "load_safetensors" | "load_onnx" => Some("cpu".to_string()),
+                "unwrap" | "expect" => self.infer_model_device(recv),
+                _ => None,
+            },
+            HirExpr::Try(t) => self.infer_model_device(&t.target),
+            HirExpr::Ident(name, _) => self.env.lookup_model_device(name).map(str::to_string),
+            HirExpr::Block(stmts, _) => Self::infer_stmts_tail_device(self, stmts),
+            HirExpr::If(_, then_stmts, else_stmts, _) => {
+                let then_dev = Self::infer_stmts_tail_device(self, then_stmts);
+                let else_dev = else_stmts
+                    .as_deref()
+                    .and_then(|s| Self::infer_stmts_tail_device(self, s));
+                if then_dev
+                    .as_deref()
+                    .is_some_and(|d| d.trim().to_ascii_lowercase().starts_with("webgpu"))
+                {
+                    then_dev
+                } else if else_dev
+                    .as_deref()
+                    .is_some_and(|d| d.trim().to_ascii_lowercase().starts_with("webgpu"))
+                {
+                    else_dev
+                } else {
+                    then_dev.or(else_dev)
+                }
+            }
+            HirExpr::Match(_, arms, _) => {
+                let mut fallback = None;
+                for arm in arms {
+                    if let Some(dev) = self.infer_model_device(&arm.body) {
+                        if dev.trim().to_ascii_lowercase().starts_with("webgpu") {
+                            return Some(dev);
+                        }
+                        if fallback.is_none() {
+                            fallback = Some(dev);
+                        }
+                    }
+                }
+                fallback
+            }
+            _ => None,
+        }
+    }
+
+    fn infer_stmts_tail_device(&self, stmts: &[HirStmt]) -> Option<String> {
+        match stmts.last()? {
+            HirStmt::Expr { expr, .. }
+            | HirStmt::Return {
+                value: Some(expr), ..
+            } => self.infer_model_device(expr),
+            _ => None,
+        }
+    }
+
     pub(super) fn bind_pattern(&mut self, pattern: &HirPattern, ty: &Ty, mutable: bool) {
         let ty = self.uf.resolve(ty);
         match pattern {

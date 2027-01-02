@@ -68,6 +68,11 @@ pub struct CodegenOptions {
     /// `bundleIdentifier` and Android `package` (`vox build --app-id`).
     /// `None` → `"com.vox.app"`.
     pub app_id: Option<String>,
+    /// Emit `vox-signals.ts` fine-grained React 19 signals runtime when the module declares
+    /// components. Enabled automatically when `target` is `"web"` or via [`generate_with_signals`];
+    /// defaults to `false` on bare [`CodegenOptions::default`] / [`CodegenOptions::from_env`] so
+    /// existing whole-bundle golden TS snapshots stay byte-identical.
+    pub emit_signals: bool,
 }
 
 impl CodegenOptions {
@@ -87,6 +92,7 @@ impl CodegenOptions {
             no_emit_entry: super::web_migration_env::no_emit_entry_gate_enabled(),
             app_name: None,
             app_id: None,
+            emit_signals: false,
         }
     }
 }
@@ -103,6 +109,14 @@ pub fn no_emit_entry_from_env() -> bool {
 /// Generate TypeScript files from a Vox module (options from [`CodegenOptions::from_env`]).
 pub fn generate(hir: &HirModule) -> Result<CodegenOutput, String> {
     generate_with_options(hir, CodegenOptions::from_env())
+}
+
+/// Generate TypeScript files from a Vox module with `vox-signals.ts` enabled whenever the module
+/// declares one or more components.
+pub fn generate_with_signals(hir: &HirModule) -> Result<CodegenOutput, String> {
+    let mut opts = CodegenOptions::from_env();
+    opts.emit_signals = true;
+    generate_with_options(hir, opts)
 }
 
 /// Check that every `HirExpr::For` inside a reactive component's view has a `key` expression.
@@ -267,6 +281,17 @@ pub fn generate_with_options(
                 };
                 files.push((css_filename, css));
             }
+        }
+        let should_emit_signals = options.emit_signals
+            || options
+                .target
+                .as_deref()
+                .is_some_and(|t| t.eq_ignore_ascii_case("web"));
+        if should_emit_signals {
+            files.push((
+                super::vox_signals_emit::VOX_SIGNALS_FILENAME.to_string(),
+                super::vox_signals_emit::emit_vox_signals_runtime().to_string(),
+            ));
         }
     }
 
@@ -790,6 +815,9 @@ mod semcov_wave2_tests {
             styles: vec![],
             layer: None,
             extern_module: None,
+            vuv_audited: false,
+            intrinsic_min_w: None,
+            intrinsic_min_h: None,
             span: span(),
         }
     }
@@ -992,6 +1020,48 @@ component Host() {
         assert!(
             host.contains("import { Widget } from \"./Widget.tsx\";"),
             "must emit named import for .tsx extern component; got:\n{host}"
+        );
+    }
+
+    #[test]
+    fn generate_with_signals_and_web_target_emit_vox_signals_when_components_exist() {
+        let empty = empty_hir();
+        let empty_out = generate_with_signals(&empty).expect("empty module");
+        assert!(
+            !empty_out
+                .files
+                .iter()
+                .any(|(n, _)| n == super::super::vox_signals_emit::VOX_SIGNALS_FILENAME),
+            "component-free module must not emit vox-signals.ts"
+        );
+
+        let mut hir = empty_hir();
+        hir.components.push(empty_component(
+            "CounterView",
+            Some(HirExpr::JsxFragment(vec![], span())),
+        ));
+
+        let with_helper = generate_with_signals(&hir).expect("generate_with_signals");
+        let signals_ts = with_helper
+            .files
+            .iter()
+            .find(|(n, _)| n == "vox-signals.ts")
+            .map(|(_, c)| c.as_str())
+            .expect("vox-signals.ts emitted by generate_with_signals");
+        assert!(signals_ts.contains("export function useVoxSignal"));
+        assert!(signals_ts.contains("export function voxBatch"));
+
+        let web_opts = CodegenOptions {
+            target: Some("web".to_string()),
+            ..default_opts()
+        };
+        let with_web_target = generate_with_options(&hir, web_opts).expect("target=web");
+        assert!(
+            with_web_target
+                .files
+                .iter()
+                .any(|(n, _)| n == "vox-signals.ts"),
+            "target=web must emit vox-signals.ts when components exist"
         );
     }
 }

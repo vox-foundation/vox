@@ -802,17 +802,23 @@ impl VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO scientia_provider_runs \
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO scientia_provider_runs \
                      (session_id, provider_name, started_at_ms) \
-                     VALUES (?1, ?2, ?3)",
-                    params![session_id, pn.as_str(), now],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
+                     VALUES (?1, ?2, ?3) \
+                     RETURNING id",
+                        params![session_id, pn.as_str(), now],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "scientia_provider_runs: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
             })
-            .await?;
-        Ok(self.conn.last_insert_rowid())
+            .await
     }
 
     /// Record a research source URL found during a provider run.
@@ -828,21 +834,36 @@ impl VoxDb {
         let label = title.unwrap_or(url).to_string();
         let breaker = self.breaker.clone();
         let conn = self.conn.clone();
-        breaker
-            .call(|| async move {
-                conn.execute(
-                    "INSERT OR IGNORE INTO knowledge_nodes \
-                     (id, label, content, node_type, metadata, created_at) \
-                     VALUES (?1, ?2, '', 'research_source', '{}', datetime('now'))",
-                    params![u.as_str(), label.as_str()],
-                )
-                .await?;
-                Ok::<(), StoreError>(())
-            })
-            .await?;
         // session_id correlation handled at the provider_runs level
         let _ = session_id;
-        Ok(self.conn.last_insert_rowid())
+        breaker
+            .call(|| async move {
+                let mut rows = conn
+                    .query(
+                        "INSERT OR IGNORE INTO knowledge_nodes \
+                     (id, label, content, node_type, metadata, created_at) \
+                     VALUES (?1, ?2, '', 'research_source', '{}', datetime('now')) \
+                     RETURNING rowid",
+                        params![u.as_str(), label.as_str()],
+                    )
+                    .await?;
+                if let Some(row) = rows.next().await? {
+                    return Ok::<i64, StoreError>(row.get::<i64>(0)?);
+                }
+                let mut existing = conn
+                    .query(
+                        "SELECT rowid FROM knowledge_nodes WHERE id = ?1",
+                        params![u.as_str()],
+                    )
+                    .await?;
+                let row = existing.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "knowledge_nodes: INSERT OR IGNORE fallback SELECT returned no row".into(),
+                    )
+                })?;
+                Ok::<i64, StoreError>(row.get::<i64>(0)?)
+            })
+            .await
     }
 
     /// Upsert a model profile metric using a running average (Mesh §5.7 / Phase 6).
@@ -969,17 +990,28 @@ impl VoxDb {
                     turso::Value::Integer(now),
                 ];
 
-                conn.execute(
-                    "INSERT INTO research_misguidance_events \
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO research_misguidance_events \
                      (session_id, defect_class, culprit_url, culprit_domain, \
                       claim_id, research_query, misleading_excerpt, generated_code_snippet, \
                       failure_diagnostic, correction_diff, reporter, domain_penalty, created_at_ms) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
-                    insert_params,
-                )
-                .await?;
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) \
+                     RETURNING id",
+                        insert_params,
+                    )
+                    .await?;
 
-                let event_id = conn.last_insert_rowid();
+                let event_id: i64 = rows
+                    .next()
+                    .await?
+                    .ok_or_else(|| {
+                        StoreError::Db(
+                            "research_misguidance_events: INSERT ... RETURNING id returned no row"
+                                .into(),
+                        )
+                    })?
+                    .get(0)?;
 
                 let mut rep_rows = conn
                     .query(

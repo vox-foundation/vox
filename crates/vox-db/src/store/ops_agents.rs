@@ -109,18 +109,24 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO agent_events (agent_id, event_type, payload_json, cli_version, timestamp)
-             VALUES (?1, ?2, ?3, ?4, datetime('now'))",
-                    params![
-                        agent_id.as_str(),
-                        event_type.as_str(),
-                        payload_json.as_str(),
-                        cli_version.as_str(),
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO agent_events (agent_id, event_type, payload_json, cli_version, timestamp)
+                 VALUES (?1, ?2, ?3, ?4, datetime('now'))
+                 RETURNING id",
+                        params![
+                            agent_id.as_str(),
+                            event_type.as_str(),
+                            payload_json.as_str(),
+                            cli_version.as_str(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("agent_events: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -184,25 +190,33 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO agent_operations
-                       (ts_ms, session_id, agent_id, tool_name, args_redacted, result_redacted, duration_ms, is_error, turn_id, tool_call_id)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![
-                        ts_ms,
-                        session_id.as_deref(),
-                        agent_id.as_deref(),
-                        tool_name.as_str(),
-                        args_redacted.as_str(),
-                        result_redacted.as_deref(),
-                        duration_ms,
-                        is_error as i64,
-                        turn_id.as_deref(),
-                        tool_call_id.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO agent_operations
+                           (ts_ms, session_id, agent_id, tool_name, args_redacted, result_redacted, duration_ms, is_error, turn_id, tool_call_id)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                         RETURNING id",
+                        params![
+                            ts_ms,
+                            session_id.as_deref(),
+                            agent_id.as_deref(),
+                            tool_name.as_str(),
+                            args_redacted.as_str(),
+                            result_redacted.as_deref(),
+                            duration_ms,
+                            is_error as i64,
+                            turn_id.as_deref(),
+                            tool_call_id.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "agent_operations: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -320,23 +334,31 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO llm_interactions
-                         (session_id, user_id, prompt, response, model_version, latency_ms, input_tokens, output_tokens)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                    params![
-                        session_id.as_str(),
-                        user_id.as_deref(),
-                        prompt.as_str(),
-                        response.as_str(),
-                        model_version.as_str(),
-                        latency_ms,
-                        input_tokens,
-                        output_tokens
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO llm_interactions
+                             (session_id, user_id, prompt, response, model_version, latency_ms, input_tokens, output_tokens)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                         RETURNING id",
+                        params![
+                            session_id.as_str(),
+                            user_id.as_deref(),
+                            prompt.as_str(),
+                            response.as_str(),
+                            model_version.as_str(),
+                            latency_ms,
+                            input_tokens,
+                            output_tokens
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "llm_interactions: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -392,34 +414,41 @@ impl crate::VoxDb {
         breaker
             .call(|| async move {
                 // 1. Insert detailed interaction
-                conn.execute(
-                    "INSERT INTO llm_interactions
-                         (session_id, user_id, tenant_id, prompt, response, model_version, task_category, strength_tag, trace_id, context_utilization_pct, cache_read_tokens, success, latency_ms, input_tokens, output_tokens, cost_usd, ttft_ms, tpot_ms)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
-                    params![
-                        session_id.as_str(),
-                        user_id.as_deref(),
-                        outcome.tenant_id,
-                        prompt.as_str(),
-                        response.as_str(),
-                        model_id.as_str(),
-                        task_category.as_str(),
-                        strength_tag.as_str(),
-                        trace_id.as_deref(),
-                        context_utilization_pct,
-                        cache_read_tokens,
-                        if success { 1 } else { 0 },
-                        latency_ms,
-                        input_tokens,
-                        output_tokens,
-                        cost_usd,
-                        ttft_ms,
-                        tpot_ms
-                    ],
-                )
-                .await?;
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO llm_interactions
+                             (session_id, user_id, tenant_id, prompt, response, model_version, task_category, strength_tag, trace_id, context_utilization_pct, cache_read_tokens, success, latency_ms, input_tokens, output_tokens, cost_usd, ttft_ms, tpot_ms)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+                         RETURNING id",
+                        params![
+                            session_id.as_str(),
+                            user_id.as_deref(),
+                            outcome.tenant_id,
+                            prompt.as_str(),
+                            response.as_str(),
+                            model_id.as_str(),
+                            task_category.as_str(),
+                            strength_tag.as_str(),
+                            trace_id.as_deref(),
+                            context_utilization_pct,
+                            cache_read_tokens,
+                            if success { 1 } else { 0 },
+                            latency_ms,
+                            input_tokens,
+                            output_tokens,
+                            cost_usd,
+                            ttft_ms,
+                            tpot_ms
+                        ],
+                    )
+                    .await?;
 
-                let rowid = conn.last_insert_rowid();
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "llm_interactions: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let rowid: i64 = row.get(0)?;
 
                 // 2. Upsert to model_scoreboard (7-day window)
                 // Skip model_scoreboard rollup for synthetic benchmark or canary probes so
@@ -535,21 +564,27 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO llm_feedback
-                         (interaction_id, user_id, rating, feedback_type, correction_text, preferred_response)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        interaction_id,
-                        user_id.as_deref(),
-                        rating,
-                        feedback_type.as_str(),
-                        correction_text.as_deref(),
-                        preferred_response.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok::<_, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO llm_feedback
+                             (interaction_id, user_id, rating, feedback_type, correction_text, preferred_response)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                         RETURNING id",
+                        params![
+                            interaction_id,
+                            user_id.as_deref(),
+                            rating,
+                            feedback_type.as_str(),
+                            correction_text.as_deref(),
+                            preferred_response.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("llm_feedback: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -879,29 +914,37 @@ impl crate::VoxDb {
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO agent_session_events (
-                        session_id, event_type, payload_json, created_at_ms,
-                        turn_id, trace_id, seq, schema_version, redaction_version,
-                        consent_tier, actor, parent_event_id
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                    params![
-                        session_id.as_str(),
-                        event_type.as_str(),
-                        payload_json.as_str(),
-                        now_ms,
-                        turn_id.as_deref(),
-                        trace_id.as_deref(),
-                        seq,
-                        schema_version.as_deref(),
-                        redaction_version.as_deref(),
-                        consent_tier.as_deref(),
-                        actor.as_deref(),
-                        parent_event_id,
-                    ],
-                )
-                .await?;
-                Ok::<i64, StoreError>(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO agent_session_events (
+                            session_id, event_type, payload_json, created_at_ms,
+                            turn_id, trace_id, seq, schema_version, redaction_version,
+                            consent_tier, actor, parent_event_id
+                         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                         RETURNING id",
+                        params![
+                            session_id.as_str(),
+                            event_type.as_str(),
+                            payload_json.as_str(),
+                            now_ms,
+                            turn_id.as_deref(),
+                            trace_id.as_deref(),
+                            seq,
+                            schema_version.as_deref(),
+                            redaction_version.as_deref(),
+                            consent_tier.as_deref(),
+                            actor.as_deref(),
+                            parent_event_id,
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db(
+                        "agent_session_events: INSERT ... RETURNING id returned no row".into(),
+                    )
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -1062,22 +1105,28 @@ impl crate::VoxDb {
 
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO llm_attempts
-                         (trace_id, attempt_number, model_id, provider, outcome, latency_ms, error_class)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![
-                        trace_id.as_str(),
-                        attempt_number,
-                        model_id.as_str(),
-                        provider.as_str(),
-                        outcome.as_str(),
-                        latency_ms,
-                        error_class.as_deref(),
-                    ],
-                )
-                .await?;
-                Ok(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO llm_attempts
+                             (trace_id, attempt_number, model_id, provider, outcome, latency_ms, error_class)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                         RETURNING id",
+                        params![
+                            trace_id.as_str(),
+                            attempt_number,
+                            model_id.as_str(),
+                            provider.as_str(),
+                            outcome.as_str(),
+                            latency_ms,
+                            error_class.as_deref(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("llm_attempts: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }
@@ -1108,23 +1157,29 @@ impl crate::VoxDb {
 
         breaker
             .call(|| async move {
-                conn.execute(
-                    "INSERT INTO llm_attempts
-                         (trace_id, attempt_number, model_id, provider, outcome, latency_ms, error_class, created_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, datetime('now', ?8))",
-                    params![
-                        trace_id.as_str(),
-                        attempt_number,
-                        model_id.as_str(),
-                        provider.as_str(),
-                        outcome.as_str(),
-                        latency_ms,
-                        error_class.as_deref(),
-                        created_at_modifier.as_str(),
-                    ],
-                )
-                .await?;
-                Ok(conn.last_insert_rowid())
+                let mut rows = conn
+                    .query(
+                        "INSERT INTO llm_attempts
+                             (trace_id, attempt_number, model_id, provider, outcome, latency_ms, error_class, created_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, datetime('now', ?8))
+                         RETURNING id",
+                        params![
+                            trace_id.as_str(),
+                            attempt_number,
+                            model_id.as_str(),
+                            provider.as_str(),
+                            outcome.as_str(),
+                            latency_ms,
+                            error_class.as_deref(),
+                            created_at_modifier.as_str(),
+                        ],
+                    )
+                    .await?;
+                let row = rows.next().await?.ok_or_else(|| {
+                    StoreError::Db("llm_attempts: INSERT ... RETURNING id returned no row".into())
+                })?;
+                let id: i64 = row.get(0)?;
+                Ok::<i64, StoreError>(id)
             })
             .await
     }

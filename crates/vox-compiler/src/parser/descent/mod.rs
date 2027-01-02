@@ -458,6 +458,7 @@ impl Parser {
                     | Token::AtOfflineCapable
                     | Token::AtCollaborative
                     | Token::AtLayer
+                    | Token::AtVuvAudited
                     | Token::AtLive
                     | Token::AtCache
                     | Token::AtPublic
@@ -667,6 +668,7 @@ impl Parser {
                 | Token::AtOfflineCapable
                 | Token::AtCollaborative
                 | Token::AtLayer
+                | Token::AtVuvAudited
                 | Token::AtLive
                 | Token::AtCache
                 | Token::Let
@@ -767,6 +769,118 @@ impl Parser {
         }
     }
 
+    pub(crate) fn parse_extern_box_kv_list(
+        &mut self,
+        vuv_audited: &mut bool,
+        intrinsic_min_w: &mut Option<String>,
+        intrinsic_min_h: &mut Option<String>,
+    ) -> Result<(), ()> {
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), Token::RParen | Token::Eof) {
+                break;
+            }
+            if matches!(self.peek(), Token::True) {
+                self.advance();
+                *vuv_audited = true;
+            } else if matches!(self.peek(), Token::False) {
+                self.advance();
+                *vuv_audited = false;
+            } else if let Token::Ident(key) = self.peek().clone() {
+                self.advance();
+                if matches!(self.peek(), Token::Eq | Token::Colon) {
+                    self.advance();
+                    match key.as_str() {
+                        "audited" | "vuv_audited" => match self.peek().clone() {
+                            Token::True => {
+                                self.advance();
+                                *vuv_audited = true;
+                            }
+                            Token::False => {
+                                self.advance();
+                                *vuv_audited = false;
+                            }
+                            Token::StringLit(s) | Token::SingleStringLit(s) => {
+                                self.advance();
+                                *vuv_audited = !s.eq_ignore_ascii_case("false") && s != "0";
+                            }
+                            _ => {
+                                self.advance();
+                            }
+                        },
+                        "intrinsic_min_w" | "min_w" | "w" | "width" => {
+                            if let Some(dim) = self.parse_extern_box_dim_token() {
+                                *intrinsic_min_w = Some(dim);
+                            }
+                        }
+                        "intrinsic_min_h" | "min_h" | "h" | "height" => {
+                            if let Some(dim) = self.parse_extern_box_dim_token() {
+                                *intrinsic_min_h = Some(dim);
+                            }
+                        }
+                        _ => {
+                            self.advance();
+                        }
+                    }
+                }
+            } else {
+                self.advance();
+            }
+            if !self.eat(&Token::Comma) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_extern_box_dim_token(&mut self) -> Option<String> {
+        match self.peek().clone() {
+            Token::IntLit(v) => {
+                self.advance();
+                Some(format!("{v}px"))
+            }
+            Token::FloatLit(v) => {
+                self.advance();
+                Some(format!("{v}px"))
+            }
+            Token::StringLit(s) | Token::SingleStringLit(s) => {
+                self.advance();
+                Some(s)
+            }
+            _ => {
+                self.advance();
+                None
+            }
+        }
+    }
+
+    pub(crate) fn parse_extern_box_with_clause(
+        &mut self,
+        vuv_audited: &mut bool,
+        intrinsic_min_w: &mut Option<String>,
+        intrinsic_min_h: &mut Option<String>,
+    ) -> Result<(), ()> {
+        self.expect(&Token::With)?;
+        self.expect(&Token::LParen)?;
+        self.parse_extern_box_kv_list(vuv_audited, intrinsic_min_w, intrinsic_min_h)?;
+        self.expect(&Token::RParen)?;
+        Ok(())
+    }
+
+    fn parse_vuv_audited_decorator(
+        &mut self,
+    ) -> Result<(bool, Option<String>, Option<String>), ()> {
+        self.advance(); // eat @vuv_audited
+        let mut audited = true;
+        let mut min_w = None;
+        let mut min_h = None;
+        if self.eat(&Token::LParen) {
+            self.parse_extern_box_kv_list(&mut audited, &mut min_w, &mut min_h)?;
+            self.expect(&Token::RParen)?;
+        }
+        Ok((audited, min_w, min_h))
+    }
+
     /// Warning-first deprecation for a retired Tier-1 decorator. The decorator
     /// still parses during the rollout; the diagnostic carries a machine-readable
     /// [`crate::parser::error::Replacement`] so tooling/LLMs can auto-fix. The final
@@ -817,6 +931,25 @@ impl Parser {
                     }
                     other => Ok(other),
                 }
+            }
+            Token::AtVuvAudited => {
+                let (audited, min_w, min_h) = self.parse_vuv_audited_decorator()?;
+                self.skip_newlines();
+                let mut decl = match self.peek() {
+                    Token::Extern => self.parse_extern_fn()?,
+                    Token::Component => self.parse_reactive_component()?,
+                    _ => self.parse_decl()?,
+                };
+                if let crate::ast::decl::Decl::ReactiveComponent(ref mut inner) = decl {
+                    inner.vuv_audited = audited;
+                    if min_w.is_some() {
+                        inner.intrinsic_min_w = min_w;
+                    }
+                    if min_h.is_some() {
+                        inner.intrinsic_min_h = min_h;
+                    }
+                }
+                Ok(decl)
             }
             Token::Fragment => self.parse_fragment_decl(),
             Token::AtV0 => self.parse_v0_component(),

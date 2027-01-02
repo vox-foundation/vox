@@ -66,6 +66,8 @@ Downstream **`vox-codegen`** consumes analysis artifacts for Web IR and extracte
 
 ## Related docs
 
+- [Browser Deployment Beyond Dual TS+Rust Delegation Research (2026)](browser-deployment-beyond-dual-delegation-research-2026.md)
+- [Sovereign Browser Execution & Zero-Split-Brain Roadmap (2026)](sovereign-browser-execution-roadmap-2026.md)
 - [GUI-Native Roadmap Execution Status](gui-native-roadmap-status-2026.md)
 - [Feature growth boundaries](feature-growth-boundaries.md)
 - [Mesh Phase 1 — Language spine](mesh-phase1-language-spine-plan-2026.md) (distributed language features)

@@ -49,9 +49,8 @@ spokes:
 
   - id: ui-interop
     disposition: experimental_gated
-    rationale: "Conditional post-cutoff drift bake-off spoke for Svelte 5/6 runes vs Svelte 4, Tauri v2 vs v1, Tailwind v4, .mjs ESM guards, and TSX/Svelte-to-VUV v2 translation; ships only if Arm B beats compiler+base Arm A."
+    rationale: "Conditional post-cutoff drift bake-off spoke for React 19 + vox-signals.ts (--target=web), Tauri v2 vs v1, Tailwind v4, .mjs ESM guards, and TSX-to-VUV v2 translation; ships only if Arm B beats compiler+base Arm A."
     owned_by_compiler_or_codegen:
-      - crates/vox-codegen-svelte
       - crates/vox-codegen-ts
     eval_suite: polyglot_ui_interop_bench
     gate_p_value_max: 0.05

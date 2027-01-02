@@ -694,6 +694,15 @@ pub struct HirReactiveComponent {
     /// Optional external Svelte/React/TSX module specifier (`extern component Name(...) = "./File.svelte"`).
     #[serde(default)]
     pub extern_module: Option<String>,
+    /// Whether this `extern component` carries `@vuv_audited`.
+    #[serde(default)]
+    pub vuv_audited: bool,
+    /// Optional declared intrinsic minimum width for VUV v2 extern-box checks.
+    #[serde(default)]
+    pub intrinsic_min_w: Option<String>,
+    /// Optional declared intrinsic minimum height for VUV v2 extern-box checks.
+    #[serde(default)]
+    pub intrinsic_min_h: Option<String>,
     pub span: Span,
 }
 

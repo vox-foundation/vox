@@ -98,16 +98,13 @@ impl Collection {
     pub async fn insert(&self, doc: &Value) -> Result<i64, CollectionError> {
         let table = self.validated_table()?;
         let json_str = serde_json::to_string(doc)?;
-        let sql = format!("INSERT INTO {table} (_data) VALUES (?1)");
-        self.conn.execute(&sql, params![json_str]).await?;
-
-        // Get last inserted row id
-        let mut rows = self.conn.query("SELECT last_insert_rowid()", ()).await?;
+        let sql = format!("INSERT INTO {table} (_data) VALUES (?1) RETURNING _id");
+        let mut rows = self.conn.query(&sql, params![json_str]).await?;
         let row = rows.next().await?;
         match row {
             Some(r) => Ok(r.get::<i64>(0)?),
             None => Err(CollectionError::InvalidInput(
-                "last_insert_rowid returned no rows".into(),
+                "INSERT ... RETURNING _id returned no rows".into(),
             )),
         }
     }

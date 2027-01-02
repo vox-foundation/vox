@@ -70,13 +70,18 @@ pub mod tokens_emit;
 pub mod url_emit;
 /// `vox-client.ts` typed `fetch` SDK.
 pub mod vox_client;
+/// Fine-grained React 19 signals runtime emission (`vox-signals.ts`).
+pub mod vox_signals_emit;
 /// `vox-app.tsx` web app bootstrap (dependency-free router / flat mount).
 pub mod web_entry;
 /// Zod schema emission.
 pub mod zod_emit;
 
-pub use emitter::{CodegenOptions, CodegenOutput, generate, generate_with_options};
+pub use emitter::{
+    CodegenOptions, CodegenOutput, generate, generate_with_options, generate_with_signals,
+};
 pub use schema::{generate_voxdb_schema, generate_voxdb_schema_from_hir};
+pub use vox_signals_emit::{VOX_SIGNALS_FILENAME, emit_vox_signals_runtime};
 
 /// The set of component names that are SCREEN ROOTS: the top-level view of any
 /// component referenced by a `routes { }` entry (recursively, including nested

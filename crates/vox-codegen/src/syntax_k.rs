@@ -874,7 +874,6 @@ pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
     let mut results = Vec::new();
     let mut tot_vox_src = 0usize;
     let mut tot_react_src = 0usize;
-    let mut tot_svelte_emit = 0usize;
     let mut tot_react_emit = 0usize;
 
     for spec in v11_canonical_fixtures() {
@@ -884,14 +883,6 @@ pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
 
         let react_out = crate::codegen_ts::generate(&hir)
             .map_err(|e| format!("react codegen {}: {e}", spec.id))?;
-        let svelte_out = crate::codegen_svelte::generate_with_options(
-            &hir,
-            crate::codegen_ts::CodegenOptions {
-                no_emit_entry: true,
-                ..Default::default()
-            },
-        )
-        .map_err(|e| format!("svelte codegen {}: {e}", spec.id))?;
 
         let vox_src_tok = crate::cv_digest::count_compact_tokens(spec.vox_src);
         let react_src_tok = crate::cv_digest::count_compact_tokens(spec.react_tauri_src);
@@ -902,16 +893,14 @@ pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
         };
 
         let react_emit_tok = count_emitted_ui_tokens(&react_out, ".tsx");
-        let svelte_emit_tok = count_emitted_ui_tokens(&svelte_out, ".svelte");
-        let emit_pct = if react_emit_tok > 0 {
-            ((react_emit_tok as f64 - svelte_emit_tok as f64) / react_emit_tok as f64) * 100.0
+        let emit_pct = if react_src_tok > 0 {
+            ((react_src_tok as f64 - react_emit_tok as f64) / react_src_tok as f64) * 100.0
         } else {
             0.0
         };
 
         tot_vox_src += vox_src_tok;
         tot_react_src += react_src_tok;
-        tot_svelte_emit += svelte_emit_tok;
         tot_react_emit += react_emit_tok;
 
         results.push(SyntaxKV11FixtureResult {
@@ -919,7 +908,7 @@ pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
             vox_source_tokens: vox_src_tok,
             react_tauri_source_tokens: react_src_tok,
             source_savings_pct: (src_pct * 100.0).round() / 100.0,
-            svelte_emitted_tokens: svelte_emit_tok,
+            svelte_emitted_tokens: 0,
             react_emitted_tokens: react_emit_tok,
             emitted_savings_pct: (emit_pct * 100.0).round() / 100.0,
         });
@@ -930,8 +919,8 @@ pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
     } else {
         0.0
     };
-    let agg_emit = if tot_react_emit > 0 {
-        ((tot_react_emit as f64 - tot_svelte_emit as f64) / tot_react_emit as f64) * 100.0
+    let agg_emit = if tot_react_src > 0 {
+        ((tot_react_src as f64 - tot_react_emit as f64) / tot_react_src as f64) * 100.0
     } else {
         0.0
     };
@@ -1116,9 +1105,11 @@ fn run_both(xs: list[float]) {
             report.aggregate_source_savings_pct
         );
         assert!(
-            report.aggregate_emitted_savings_pct >= 55.0,
-            "expected >=55% aggregate emitted UI token savings, got {:.2}%",
-            report.aggregate_emitted_savings_pct
+            report
+                .fixtures
+                .iter()
+                .all(|f| f.react_emitted_tokens > 0 && f.svelte_emitted_tokens == 0),
+            "expected non-empty React 19 emitted tokens and zero deleted Svelte tokens"
         );
     }
 }

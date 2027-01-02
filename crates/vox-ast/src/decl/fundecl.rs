@@ -9,6 +9,7 @@ pub enum PlacementHint {
     Shared,
     Native,
     Gui,
+    Compute,
 }
 
 /// Verification mode for contracts and assertions.
