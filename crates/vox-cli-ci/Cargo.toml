@@ -52,9 +52,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 walkdir = { workspace = true }
-# Opt out of default-on `db` + `orchestrator` features so CI guards only pull
-# pure-data CLI primitives (artifact_policy, command_contract, command_registry_model).
-vox-cli-core = { path = "../vox-cli-core", default-features = false }
 vox-crypto = { workspace = true }
 workspace-hack = { version = "0.7", path = "../workspace-hack" }
 

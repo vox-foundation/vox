@@ -9,7 +9,7 @@ pub struct GamifySettingsDto {
 
 #[tauri::command]
 pub async fn get_gamify_settings() -> Result<GamifySettingsDto, String> {
-    let cfg = vox_gamify::config_gate::load_disk();
+    let cfg = vox_config::VoxConfig::load();
     Ok(GamifySettingsDto {
         enabled: cfg.gamify_enabled,
         mode: cfg.gamify_mode.as_config_str().to_string(),
@@ -18,7 +18,7 @@ pub async fn get_gamify_settings() -> Result<GamifySettingsDto, String> {
 
 #[tauri::command]
 pub async fn set_gamify_settings(enabled: bool, mode: String) -> Result<(), String> {
-    let mut cfg = vox_gamify::config_gate::load_disk();
+    let mut cfg = vox_config::VoxConfig::load();
     cfg.gamify_enabled = enabled;
     cfg.gamify_mode = match mode.to_lowercase().as_str() {
         "serious" => vox_config::GamifyMode::Serious,

@@ -263,14 +263,49 @@ fn enforce_policy(report: &SurfaceCoverageReport) -> Result<()> {
     Ok(())
 }
 
+// vox:defactored-from crates/vox-cli-core/src/command_contract.rs
+#[derive(serde::Deserialize)]
+struct RegistryFile {
+    operations: Vec<RegistryOperation>,
+}
+
+#[derive(serde::Deserialize)]
+struct RegistryOperation {
+    surface: String,
+    path: Vec<String>,
+    #[serde(default = "default_active_status")]
+    status: String,
+    #[serde(default)]
+    feature_gate: Option<String>,
+}
+
+fn default_active_status() -> String {
+    "active".to_string()
+}
+
+fn merged_feature_gate_from_vox_cli_ops(
+    vox_ops: &[RegistryOperation],
+    path: &[String],
+) -> Option<String> {
+    let mut seen = std::collections::HashSet::<String>::new();
+    let out: Vec<String> = vox_ops
+        .iter()
+        .filter(|op| op.path.as_slice() == path)
+        .filter_map(|op| op.feature_gate.clone())
+        .filter(|g| seen.insert(g.clone()))
+        .collect();
+    if out.is_empty() {
+        None
+    } else {
+        Some(out.join("|"))
+    }
+}
+
 /// Command paths come from `contracts/cli/command-registry.yaml` (verified against clap by
 /// `command-sync`), NOT the compiled clap tree: the tree varies with cargo features, so a
 /// feature-built CI binary and a default-built local binary would disagree on the committed
 /// report. Feature-gated commands are listed unconditionally, marked with their gate.
 pub fn collect_command_paths(repo_root: &Path) -> Result<Vec<CliCommandPath>> {
-    use vox_cli_core::command_contract::merged_feature_gate_from_vox_cli_ops;
-    use vox_cli_core::command_registry_model::RegistryFile;
-
     let path = repo_root.join(COMMAND_REGISTRY);
     let raw = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
     let reg: RegistryFile =

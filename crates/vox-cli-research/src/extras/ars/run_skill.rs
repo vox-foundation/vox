@@ -7,12 +7,8 @@ use super::registry::make_registry;
 
 pub async fn run(id: &str, input_json: Option<&str>, workflow: bool) -> Result<()> {
     let registry = make_registry().await;
-    let db = vox_db::Codex::connect_default()
-        .await
-        .context("Database connection required for ARS run")?;
-    let db = Arc::new(db);
     let hooks = Arc::new(HookRegistry::new());
-    let runtime = ArsRuntime::new(db.clone(), hooks);
+    let runtime = ArsRuntime::new(hooks);
 
     let input: serde_json::Value = if let Some(j) = input_json {
         serde_json::from_str(j).context("Invalid input JSON")?
@@ -60,6 +56,5 @@ pub async fn run(id: &str, input_json: Option<&str>, workflow: bool) -> Result<(
         println!("\n✗ Execution run {} failed", run_id);
     }
 
-    db.shutdown_for_drop();
     Ok(())
 }

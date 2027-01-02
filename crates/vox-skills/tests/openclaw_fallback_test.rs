@@ -34,13 +34,8 @@ async fn test_execute_skill_deny_by_default() {
     use vox_openclaw_runtime::domain::ArsSkill;
     use vox_openclaw_runtime::runtime::{ArsRuntime, ArsRuntimeError};
 
-    let db = Arc::new(
-        vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
-            .await
-            .unwrap(),
-    );
     let hooks = Arc::new(vox_openclaw_runtime::hooks::HookRegistry::new());
-    let runtime = ArsRuntime::new(db, hooks);
+    let runtime = ArsRuntime::new(hooks);
 
     let skill = ArsSkill {
         id: "test_denied_secret".into(),

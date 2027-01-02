@@ -42,7 +42,6 @@ import from `vox_openclaw_runtime::*`.
 | Dependency | Kind |
 |---|---|
 | [`vox-config`](./vox-config.generated.md) | Normal |
-| [`vox-db`](./vox-db.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
@@ -75,8 +74,6 @@ graph {
     node vox_openclaw_runtime: "vox-openclaw-runtime"
     node vox_config: "vox-config"
     vox_openclaw_runtime -> vox_config
-    node vox_db: "vox-db"
-    vox_openclaw_runtime -> vox_db
     node vox_http_client: "vox-http-client"
     vox_openclaw_runtime -> vox_http_client
     node vox_plugin_host: "vox-plugin-host"

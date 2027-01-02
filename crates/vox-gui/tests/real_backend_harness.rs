@@ -453,7 +453,7 @@ async fn real_backend_operational_surfaces_settings_models_approvals_policies_su
 #[tokio::test]
 async fn real_backend_data_surfaces_kb_research_scientia_atlas_mesh_and_telemetry_roundtrip() {
     let (state, db) = boot_hermetic_backend().await;
-    vox_gamify::db::apply_ludus_migrations(&db)
+    vox_orchestrator_mcp::gui_ops::gamify::apply_ludus_migrations(&db)
         .await
         .expect("apply ludus migrations");
 

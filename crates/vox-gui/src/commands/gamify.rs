@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use serde_json::json;
 use tauri::State;
-use vox_gamify::notifications::{Notification, NotificationType};
 pub use vox_orchestrator_mcp::gui_ops::dto::gamify::{
-    CompanionDto, DueActionDto, GuiEventResultDto, LeaderboardEntryDto, LudusProfileDto,
+    CompanionDto, DueActionDto, GuiEventResultDto, LeaderboardEntryDto, LudusKpiSummary,
+    LudusProfileDto, Notification, NotificationType, Quest,
 };
 
 use crate::remote::backend::BackendState;
@@ -37,7 +37,7 @@ pub struct KpiSummaryDto {
 }
 
 impl KpiSummaryDto {
-    fn from_summary(s: &vox_gamify::kpi::LudusKpiSummary) -> Self {
+    fn from_summary(s: &LudusKpiSummary) -> Self {
         let grind_ratio = if s.events_recorded > 0 {
             (s.grind_capped_events as f64 / s.events_recorded as f64).clamp(0.0, 1.0)
         } else {
@@ -106,7 +106,7 @@ pub struct QuestDto {
 }
 
 impl QuestDto {
-    fn from_quest(q: &vox_gamify::quest::Quest) -> Self {
+    fn from_quest(q: &Quest) -> Self {
         Self {
             id: q.id.clone(),
             quest_type: format!("{:?}", q.quest_type),
@@ -130,12 +130,12 @@ struct NotificationsData {
 
 #[derive(serde::Deserialize)]
 struct ProgressData {
-    kpi: vox_gamify::kpi::LudusKpiSummary,
+    kpi: LudusKpiSummary,
 }
 
 #[derive(serde::Deserialize)]
 struct QuestsData {
-    quests: Vec<vox_gamify::quest::Quest>,
+    quests: Vec<Quest>,
 }
 
 /// Map GUI hook names from the TypeScript layer to reward_policy event types.
@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn kpi_to_dto() {
-        let summary = vox_gamify::kpi::LudusKpiSummary {
+        let summary = LudusKpiSummary {
             events_recorded: 10,
             total_xp_awarded: 50,
             total_crystals_awarded: 5,

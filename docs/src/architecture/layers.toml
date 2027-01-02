@@ -152,9 +152,19 @@ forbidden = ["vox-gamify"]
 reason   = "vox-lsp (reused by DB-free vox-langtool) must stay decoupled from vox-gamify"
 
 [[forbidden_deps]]
+crate    = "vox-package"
+forbidden = ["vox-db", "turso"]
+reason   = "vox-package (manifest, lockfile, artifact cache, resolver) uses L0 vox-db-types for content hashing and must not pull vox-db or turso"
+
+[[forbidden_deps]]
+crate    = "vox-openclaw-runtime"
+forbidden = ["vox-db"]
+reason   = "vox-openclaw-runtime (consumed by vox-actor-runtime) must stay DB-free so default vox-actor-runtime stays free of vox-db and turso"
+
+[[forbidden_deps]]
 crate    = "vox-gui"
-forbidden = ["vox-cli", "vox-publisher", "vox-search", "vox-scientia", "vox-research-shim", "turso"]
-reason   = "L5 Tauri shell must consume shared CLI primitives via vox-cli-core and daemon DTOs via vox-orchestrator-mcp::gui_ops, never link vox-cli, vox-publisher, vox-search (web-scrape), vox-scientia, vox-research-shim, or turso directly"
+forbidden = ["vox-cli", "vox-publisher", "vox-search", "vox-scientia", "vox-research-shim", "vox-gamify", "turso"]
+reason   = "L5 Tauri shell must consume shared CLI primitives via vox-cli-core and daemon DTOs via vox-orchestrator-mcp::gui_ops, never link vox-cli, vox-publisher, vox-search (web-scrape), vox-scientia, vox-research-shim, vox-gamify, or turso directly"
 
 [[forbidden_deps]]
 crate    = "vox-config"
@@ -163,8 +173,8 @@ reason   = "vox-config (L2, 41+ dependents) must not pull vox-git/gix (L3); grap
 
 [[forbidden_deps]]
 crate    = "vox-cli-ci"
-forbidden = ["vox-orchestrator-mcp", "vox-orchestrator", "vox-publisher"]
-reason   = "vox-cli-ci must stay decoupled from the MCP server, orchestrator, and publisher; read-only git queries use vox-git, domain config aggregation and transfer-budget reporting live in vox-cli, and SCIENTIA parity guards live in vox-cli-research"
+forbidden = ["vox-orchestrator-mcp", "vox-orchestrator", "vox-publisher", "vox-cli-core"]
+reason   = "vox-cli-ci must stay decoupled from the MCP server, orchestrator, publisher, and vox-cli-core; read-only git queries use vox-git, target-lane and registry helpers are defactored locally, domain config aggregation and transfer-budget reporting live in vox-cli, and SCIENTIA parity guards live in vox-cli-research"
 
 
 [crates]

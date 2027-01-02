@@ -408,7 +408,7 @@ const GAMIFY_ALERT_LIMIT: u32 = 20;
 
 #[derive(serde::Deserialize)]
 struct GamifyNotifications {
-    notifications: Vec<vox_gamify::notifications::Notification>,
+    notifications: Vec<vox_orchestrator_mcp::gui_ops::dto::gamify::Notification>,
 }
 
 /// Unread gamify notifications mapped to the `LudusBanner` alert shape (`{id, level, title,
