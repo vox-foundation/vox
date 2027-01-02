@@ -255,11 +255,6 @@
       "url": "https://github.com/predibase/lorax",
       "status": "Rejected status code: 404 Not Found (404)",
       "sources": ["docs/src/architecture/voxmens-hub-and-spoke-ssot-research-2026-06-18.md"]
-    },
-    {
-      "url": "https://guides.monmouth.edu/legal_research/shepardizing",
-      "status": "Network error: Network error: Connection reset by peer (os error 104) (error sending request for url (https://guides.monmouth.edu/legal_research/shepardizing))",
-      "sources": ["docs/src/architecture/deep-research-cross-domain-methods-survey-2026-08-01.md"]
     }
   ]
 }
